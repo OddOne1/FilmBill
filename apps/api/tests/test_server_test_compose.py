@@ -388,3 +388,16 @@ def test_the_example_holds_no_real_secret():
             f"{key} in {EXAMPLE_ENV.name} is {vals[key]!r} — the committed "
             "template must never carry a usable value"
         )
+
+
+# ── Gotenberg loads nothing but the page (D161) ────────────────────────────
+
+
+def test_gotenberg_resolves_with_its_url_restrictions_intact(resolved):
+    """As Docker resolves it, not as the YAML reads: an expression with a `$`
+    or a `{` in it is exactly what compose interpolation mangles silently."""
+    from .test_gotenberg_hardening import REQUIRED
+
+    command = resolved["services"]["gotenberg"]["command"]
+    for flag in REQUIRED:
+        assert flag in command, f"gotenberg resolves without {flag}: {command}"

@@ -108,6 +108,33 @@ jobs:
       - name: pip check
         run: pip check
 
+      # D1: a real Gotenberg, so the PDF tests (tests/test_documents_gotenberg.py)
+      # RUN here instead of skipping — they fail rather than skip when CI is set
+      # and this is missing. Not a `services:` entry because a service
+      # container cannot be given a command, and these are exactly the flags
+      # the three compose files use (tests/test_gotenberg_hardening.py keeps
+      # them equal): a CI Gotenberg kinder than production would prove the
+      # harness, not the server (rule 17b).
+      - name: Start Gotenberg
+        run: |
+          docker run -d --name gotenberg -p 3000:3000 gotenberg/gotenberg:8.21.1 gotenberg \
+            '--chromium-allow-list=^(file:///tmp/.*|data:.*)' \
+            '--chromium-deny-list=^(?!(file:///tmp/|data:)).*' \
+            '--chromium-disable-javascript=true' \
+            '--api-disable-download-from' \
+            '--webhook-disable' \
+            '--api-timeout=60s'
+          for attempt in $(seq 1 60); do
+            if curl -sf http://localhost:3000/health > /dev/null; then
+              echo "Gotenberg is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs gotenberg
+          echo "::error::Gotenberg did not become healthy."
+          exit 1
+
       # `-rs` so every skip and its reason is IN THE LOG. A skip nobody can
       # see is the shape that has cost this project three green runs that had
       # not run — see the real-database guard two steps down, and

@@ -179,7 +179,23 @@ services:
     labels: *labels
     command:
       - "gotenberg"
-      - "--chromium-disable-javascript=false"
+      # D161: Chromium may load the page Gotenberg wrote to /tmp and data:
+      # URIs, and nothing else — no host on this network, the LAN or the
+      # internet. FilmBill's HTML names no URL at all (the renderer is
+      # tested for it); these flags are the second wall. Flag names from
+      # `gotenberg --help` of this exact image (8.21.1). Every sub-resource
+      # is checked, not only the page: probed with a page asking for an
+      # <img>, a <link>, an <iframe> and a CSS url() on another container —
+      # none was requested, each was logged as "does not match the
+      # expression from the allowed list". JavaScript is off because no
+      # FilmBill page has any; the page numbers are Chromium's own, not a
+      # script. download-from and webhooks are the two features that make
+      # Gotenberg itself fetch a URL a request names; neither is used.
+      - "--chromium-allow-list=^(file:///tmp/.*|data:.*)"
+      - "--chromium-deny-list=^(?!(file:///tmp/|data:)).*"
+      - "--chromium-disable-javascript=true"
+      - "--api-disable-download-from"
+      - "--webhook-disable"
       - "--api-timeout=60s"
     # No published port — reachable from api and worker on this network only.
     healthcheck:

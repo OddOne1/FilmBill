@@ -85,3 +85,17 @@ zxcvbn==4.4.28
 # transitively; declared because test_declared_dependencies.py is right
 # that an undeclared import works only until whatever pulls it in changes.
 PyYAML==6.0.3
+
+# The document engine's rich-text allow-list (billing/documents/sanitize.py,
+# D161). nh3 binds `ammonia`, a sanitiser written for exactly this: an
+# allow-list of tags, attributes and URL schemes, parsed by a real HTML5
+# parser. Pure wheels, no runtime downloads. Free text is printed by a
+# headless Chromium on the internal network, so this is a security boundary
+# rather than tidying — a regex "sanitiser" is how such boundaries are lost.
+nh3==0.3.8
+
+# Reading a rendered PDF back in tests (tests/test_documents_gotenberg.py):
+# page count and the text of each page, to prove the contacts table's header
+# row repeats on page 2 and a free container is never split. Nothing in the
+# app imports it; no PDF text tool was declared before D1. Pure Python.
+pypdf==7.2.0

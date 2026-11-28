@@ -37,6 +37,9 @@ def render_html_to_pdf(
     margin_inches: float = 0.4,
     print_background: bool = True,
     timeout_seconds: int | None = None,
+    margins_inches: tuple[float, float, float, float] | None = None,
+    header_html: str | None = None,
+    footer_html: str | None = None,
 ) -> bytes:
     """Render a standalone HTML page to PDF bytes via Gotenberg's Chromium route.
 
@@ -44,6 +47,17 @@ def render_html_to_pdf(
     the internal network with no route back to this API, so a `<link>` or
     `<img src>` pointing at FilmBill resolves to nothing. Inline the CSS and
     embed images as data: URIs.
+
+    D1 adds three optional arguments, each defaulting to what the one older
+    call site (`/health/pdf`) has always sent:
+
+    * `margins_inches` — `(top, right, bottom, left)`, overriding the single
+      `margin_inches` for a layout with its own margins;
+    * `header_html` / `footer_html` — Gotenberg's header and footer pages
+      (sent as `header.html` / `footer.html`; Chromium fills
+      `<span class="pageNumber">` and `<span class="totalPages">`). They are
+      printed inside the top and bottom margins and must be as
+      self-contained as the page.
     """
     url = f"{settings.gotenberg_url.rstrip('/')}/forms/chromium/convert/html"
     timeout = timeout_seconds if timeout_seconds is not None else settings.gotenberg_timeout_seconds
@@ -51,14 +65,19 @@ def render_html_to_pdf(
     # Gotenberg identifies the entry point by the FILENAME "index.html", not
     # by the form field name. Sending it as anything else is a 400 whose
     # message does not say so.
-    files = {"files": ("index.html", html.encode("utf-8"), "text/html")}
+    files = [("files", ("index.html", html.encode("utf-8"), "text/html"))]
+    if header_html is not None:
+        files.append(("files", ("header.html", header_html.encode("utf-8"), "text/html")))
+    if footer_html is not None:
+        files.append(("files", ("footer.html", footer_html.encode("utf-8"), "text/html")))
+    top, right, bottom, left = margins_inches or (margin_inches,) * 4
     data = {
         "paperWidth": str(paper_width_inches),
         "paperHeight": str(paper_height_inches),
-        "marginTop": str(margin_inches),
-        "marginBottom": str(margin_inches),
-        "marginLeft": str(margin_inches),
-        "marginRight": str(margin_inches),
+        "marginTop": str(top),
+        "marginBottom": str(bottom),
+        "marginLeft": str(left),
+        "marginRight": str(right),
         "printBackground": "true" if print_background else "false",
     }
 
