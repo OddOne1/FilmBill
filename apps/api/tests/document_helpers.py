@@ -42,7 +42,7 @@ class _Scan(HTMLParser):
             value = value or ""
             if tag == "a" and name == "href":
                 # A link is navigation: nothing fetches it while printing
-                # (D161). Its scheme is the sanitiser's business, tested there.
+                # (D168). Its scheme is the sanitiser's business, tested there.
                 continue
             if name in ("src", "srcset", "poster", "data", "action", "formaction", "background"):
                 if not value.startswith("data:image/"):

@@ -91,6 +91,8 @@ EXPECTED_TAGS = {
     #: is its own permission (`locations.*`), and because "what can tell
     #: somebody where the crew sleeps" should be answerable from one tag.
     "locations",
+    # D1: document themes, layouts, images and the preview.
+    "documents",
     "notifications",
     #: P0b-3. Settings → Company → Number series. A tag of its own rather
     #: than `companies`, because this is one subject with four endpoints and

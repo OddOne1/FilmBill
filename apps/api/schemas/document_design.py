@@ -1,0 +1,297 @@
+"""Document themes, layouts, images and the preview (D1).
+
+The layout's shape is typed here so the web app gets generated types for it
+(rule 10), but the RULES — widths that fit, R1, depth, free containers — are
+the engine's (`billing/documents`), which answers in sentences. So the types
+are deliberately loose where a rule could be broken: a width's value is any
+number, a colour any short string, a block's settings an open object whose
+contents each block type checks itself.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from typing import Any, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+WidthUnit = Literal["cols", "mm", "percent", "fill"]
+TitleSource = Literal["auto", "manual"]
+LayoutKind = Literal["sheet", "letter"]
+SampleSize = Literal[5, 10, 25, 40]
+
+
+# ─── the layout's shape ─────────────────────────────────────────────────────
+
+
+class BlockWidth(BaseModel):
+    unit: WidthUnit = "cols"
+    value: Optional[float] = None
+
+
+class BlockTitle(BaseModel):
+    text: str = Field(default="", max_length=500)
+    source: TitleSource = "auto"
+
+
+class BlockStyle(BaseModel):
+    """The four colours a block may override (a theme token or a hex), and
+    whether it has an outline. Nothing else."""
+
+    outline: bool = True
+    outline_color: Optional[str] = Field(default=None, max_length=32)
+    background: Optional[str] = Field(default=None, max_length=32)
+    header_background: Optional[str] = Field(default=None, max_length=32)
+    font_color: Optional[str] = Field(default=None, max_length=32)
+
+
+class BlockFrame(BaseModel):
+    """A child's place inside a free container, in mm."""
+
+    x: float = 0
+    y: float = 0
+    w: float = 0
+    h: float = 0
+
+
+class LayoutBlock(BaseModel):
+    id: str = Field(max_length=64)
+    type: str = Field(max_length=32)
+    width: BlockWidth = Field(default_factory=BlockWidth)
+    title: BlockTitle = Field(default_factory=BlockTitle)
+    style: BlockStyle = Field(default_factory=BlockStyle)
+    #: Each block type's own options; checked by the engine.
+    settings: dict[str, Any] = Field(default_factory=dict)
+    #: Inside a free container only.
+    frame: Optional[BlockFrame] = None
+    #: A flow container's content.
+    rows: Optional[list["LayoutRow"]] = Field(default=None, max_length=60)
+    #: A free container's content.
+    items: Optional[list["LayoutBlock"]] = Field(default=None, max_length=60)
+
+
+class LayoutRow(BaseModel):
+    id: str = Field(max_length=64)
+    blocks: list[LayoutBlock] = Field(default_factory=list, max_length=24)
+
+
+LayoutBlock.model_rebuild()
+
+
+class PageMargins(BaseModel):
+    top: float = 12
+    right: float = 12
+    bottom: float = 14
+    left: float = 12
+
+
+class LayoutPage(BaseModel):
+    size: Literal["A4", "Letter"] = "A4"
+    orientation: Literal["portrait", "landscape"] = "portrait"
+    margins_mm: PageMargins = Field(default_factory=PageMargins)
+    page_numbers: bool = True
+    column_gap_mm: float = 4
+    row_gap_mm: float = 4
+
+
+class LayoutContent(BaseModel):
+    """The page and the rows: what the editor edits and the engine checks."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page: LayoutPage = Field(default_factory=LayoutPage)
+    rows: list[LayoutRow] = Field(default_factory=list, max_length=120)
+
+
+# ─── themes ─────────────────────────────────────────────────────────────────
+
+
+class TextStyle(BaseModel):
+    font: Literal["heading", "body"] = "body"
+    size_pt: float = 10
+    weight: int = 400
+    line_height: float = 1.35
+    #: A palette token or a hex colour.
+    color: str = Field(default="text", max_length=32)
+    uppercase: bool = False
+
+
+class ThemeContent(BaseModel):
+    palette: dict[str, str] = Field(default_factory=dict)
+    fonts: dict[str, str] = Field(default_factory=dict)
+    text_styles: dict[str, TextStyle] = Field(default_factory=dict)
+
+
+class ThemeCreate(ThemeContent):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120)
+
+
+class ThemeUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    palette: Optional[dict[str, str]] = None
+    fonts: Optional[dict[str, str]] = None
+    text_styles: Optional[dict[str, TextStyle]] = None
+
+
+class ThemeDuplicate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+
+
+class ThemeResponse(ThemeContent):
+    id: uuid.UUID
+    name: str
+    is_default: bool
+    is_active: bool
+    schema_version: int
+    #: Active layouts using this theme by name.
+    used_by: list[str]
+    created_at: dt.datetime
+    updated_at: dt.datetime
+
+
+class ThemeList(BaseModel):
+    themes: list[ThemeResponse]
+
+
+# ─── layouts ────────────────────────────────────────────────────────────────
+
+
+class LayoutCreate(LayoutContent):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120)
+    kind: LayoutKind = "sheet"
+    theme_id: Optional[uuid.UUID] = None
+
+
+class LayoutUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    theme_id: Optional[uuid.UUID] = None
+    page: Optional[LayoutPage] = None
+    rows: Optional[list[LayoutRow]] = Field(default=None, max_length=120)
+    #: The version the editor loaded; a save over a newer one is refused.
+    expected_version: Optional[int] = None
+
+
+class LayoutDuplicate(ThemeDuplicate):
+    pass
+
+
+class LayoutSummary(BaseModel):
+    id: uuid.UUID
+    name: str
+    kind: LayoutKind
+    theme_id: Optional[uuid.UUID]
+    theme_name: Optional[str]
+    version: int
+    is_active: bool
+    block_count: int
+    updated_at: dt.datetime
+
+
+class LayoutResponse(LayoutSummary):
+    page: LayoutPage
+    rows: list[LayoutRow]
+    schema_version: int
+    created_at: dt.datetime
+
+
+class LayoutList(BaseModel):
+    layouts: list[LayoutSummary]
+
+
+class LayoutProblem(BaseModel):
+    block_id: Optional[str]
+    message: str
+
+
+class LayoutCheck(BaseModel):
+    """What the editor asks before it applies a drag or a keyboard move."""
+
+    ok: bool
+    problems: list[LayoutProblem]
+    #: The page's row width, so the editor can draw a block's width to scale.
+    content_width_mm: float
+    widths_mm: dict[str, float]
+    flowing: dict[str, bool]
+    levels: dict[str, int]
+
+
+# ─── images ─────────────────────────────────────────────────────────────────
+
+
+class AssetResponse(BaseModel):
+    id: uuid.UUID
+    content_type: str
+    bytes: int
+    width: int
+    height: int
+    alt_text: Optional[str]
+    original_name: Optional[str]
+    #: A token-scoped URL for the editor's thumbnail (the object proxy).
+    url: Optional[str]
+    is_active: bool
+    used_by: list[str]
+    created_at: dt.datetime
+
+
+class AssetList(BaseModel):
+    assets: list[AssetResponse]
+
+
+# ─── preview and the catalog ────────────────────────────────────────────────
+
+
+class PreviewRequest(LayoutContent):
+    """An UNSAVED layout: the editor previews what is on screen."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    theme_id: Optional[uuid.UUID] = None
+    theme: Optional[ThemeContent] = None
+    sample_size: SampleSize = 10
+
+
+class PreviewResponse(BaseModel):
+    html: str
+    warnings: list[str]
+
+
+class BlockTypeInfo(BaseModel):
+    type: str
+    label: str
+    description: str
+    #: "fixed", "flowing", or "depends" (a container: from its content).
+    behaviour: Literal["fixed", "flowing", "depends"]
+    default_block: LayoutBlock
+
+
+class FontInfo(BaseModel):
+    id: str
+    label: str
+    category: str
+
+
+class NamedToken(BaseModel):
+    name: str
+    label: str
+
+
+class DesignCatalog(BaseModel):
+    blocks: list[BlockTypeInfo]
+    fonts: list[FontInfo]
+    palette_tokens: list[NamedToken]
+    text_styles: list[NamedToken]
+    default_theme: ThemeContent
+    default_page: LayoutPage
+    sample_sizes: list[int]
+    max_depth: int

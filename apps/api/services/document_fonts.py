@@ -1,4 +1,4 @@
-"""The bundled document fonts' bytes, read from `apps/api/data/fonts/` (D162).
+"""The bundled document fonts' bytes, read from `apps/api/data/fonts/` (D169).
 
 The renderer is pure and takes the bytes as an argument; this is the one
 place that reads the files. Read once per process: they are part of the image

@@ -21,6 +21,7 @@ from .routers import (
     gear_bookings,
     locations,
     project_locations,
+    documents,
     health,
     notifications,
     number_series,
@@ -106,6 +107,7 @@ app.include_router(devices.router)
 app.include_router(gear_bookings.router)
 app.include_router(locations.router)
 app.include_router(project_locations.router)
+app.include_router(documents.router)
 app.include_router(projects.router)
 app.include_router(project_calendar.router)
 app.include_router(budgets.router)

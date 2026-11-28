@@ -1,4 +1,4 @@
-"""Themes: named colours, two font roles and seven named text styles (D159).
+"""Themes: named colours, two font roles and seven named text styles (D166).
 
 A block never carries a raw size or a font. It names a text style (``h1`` …
 ``caption``) and the theme decides what that style is; a block may override

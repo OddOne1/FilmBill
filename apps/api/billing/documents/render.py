@@ -1,15 +1,15 @@
 """The one renderer: layout + theme + data + assets + fonts → one HTML page.
 
-SCOPE §7.3 and D158. The editor's preview shows this string in a sandboxed
+SCOPE §7.3 and D165. The editor's preview shows this string in a sandboxed
 iframe and the PDF is this string sent to Gotenberg; there is no second
 renderer, in the browser or anywhere else, that could drift from it.
 
-**Self-contained** (D161): inline CSS, fonts as ``@font-face`` data URIs,
+**Self-contained** (D168): inline CSS, fonts as ``@font-face`` data URIs,
 images as ``data:`` URIs the caller resolved. Nothing in the output names a
 host, so the Chromium that prints it has nothing to fetch — and Gotenberg is
 also told to refuse anything but the page itself and ``data:``.
 
-**Pagination** (D157), for Chromium's print layout:
+**Pagination** (D164), for Chromium's print layout:
 
 * a FIXED block, and a row of fixed blocks, is ``break-inside: avoid`` — it
   moves to the next page whole;

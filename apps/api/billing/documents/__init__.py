@@ -4,7 +4,7 @@ Pure, like `billing/calc`: no database, no web framework, no network. The
 services load the layout, the theme, the company's images and the bundled
 font files and pass them in; this package decides what the page is.
 
-Sheet mode only so far (call sheets, D155). Letter mode — §7.1's free grid
+Sheet mode only so far (call sheets, D162). Letter mode — §7.1's free grid
 with an address window and a flow region, for quotes and invoices — uses this
 same engine and is built with the documents phase; a layout's `kind` already
 has room for it.

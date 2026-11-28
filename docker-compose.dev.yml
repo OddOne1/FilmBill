@@ -115,7 +115,7 @@ services:
     container_name: filmbill_gotenberg
     command:
       - "gotenberg"
-      # D161: Chromium may load the page Gotenberg wrote to /tmp and data:
+      # D168: Chromium may load the page Gotenberg wrote to /tmp and data:
       # URIs, and nothing else — no host on this network, the LAN or the
       # internet. FilmBill's HTML names no URL at all (the renderer is
       # tested for it); these flags are the second wall. Flag names from

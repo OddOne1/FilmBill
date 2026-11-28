@@ -1,4 +1,4 @@
-"""The rich-text allow-list (D161). Security, not tidying.
+"""The rich-text allow-list (D168). Security, not tidying.
 
 Free text is typed or pasted by a person and then printed by a headless
 Chromium that sits on a network with the API, Redis and the database. Any

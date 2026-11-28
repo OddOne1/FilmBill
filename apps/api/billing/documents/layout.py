@@ -1,4 +1,4 @@
-"""The sheet-mode rules: widths, rule R1, containers and depth (D156).
+"""The sheet-mode rules: widths, rule R1, containers and depth (D163).
 
 `plan(layout)` reads a normalised layout and answers two things at once —
 the width in mm of every block, and every reason the layout cannot be saved

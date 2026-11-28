@@ -1,4 +1,4 @@
-"""The bundled fonts (D162). No upload, no CDN, no network.
+"""The bundled fonts (D169). No upload, no CDN, no network.
 
 The files live in `apps/api/data/fonts/` with their licences and
 `FONTS.md`; `services/document_fonts.py` reads them and hands the bytes to

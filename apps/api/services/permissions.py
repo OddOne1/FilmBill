@@ -97,6 +97,11 @@ _DEVICE_VIEW: set[CompanyRole] = _PRODUCTION | {CompanyRole.staff}
 #: name for the same reason the three above have theirs.
 _LOCATION_VIEW: set[CompanyRole] = _PRODUCTION | {CompanyRole.staff}
 
+#: D1. Who sees the document designs: everybody but the tax advisor, who
+#: reads the books and has no business with a call sheet's look. Who edits
+#: them: the people who make the paper go out — owner, admin, producer.
+_DESIGN_VIEW: set[CompanyRole] = _PRODUCTION | {CompanyRole.staff}
+
 #: Every permission this system knows about, and which roles hold it.
 #:
 #: Keys are dotted and read noun-first (`company.settings.edit`, not
@@ -263,6 +268,8 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     #: plan a production.
     "locations.view": _LOCATION_VIEW,
     "locations.edit": _PARTY_EDIT,
+    "design.view": _DESIGN_VIEW,
+    "design.edit": _PARTY_EDIT,
     "budgets.view": _PRODUCTION,
     "budgets.edit": _PARTY_EDIT,
     #: P5. The archive of finalized documents. The tax advisor's entire

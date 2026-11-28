@@ -40,6 +40,7 @@ from .crew import CrewAssignment, CrewAssignmentDay, CrewUnavailability, PartyCr
 from .device import Device, DeviceAlternative, DeviceAssociation, DeviceUnit
 from .gear import GearBooking, GearBookingDay
 from .location import HotelStay, Location, LocationAttachment, ProjectLocation
+from .document_design import DocumentAsset, DocumentLayout, DocumentTheme
 from .party import (
     Party,
     PartyAddress,
@@ -103,4 +104,7 @@ __all__ = [
     "RentalFactor",
     "RentalFactorGroup",
     "Unit",
+    "DocumentTheme",
+    "DocumentLayout",
+    "DocumentAsset",
 ]

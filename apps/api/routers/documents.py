@@ -1,0 +1,552 @@
+"""Document design (D1): themes, sheet layouts, images, preview and PDF preview.
+
+**Permissions.** Reading — the lists, the catalog, the preview — needs
+`design.view` (everybody but the tax advisor). Writing needs `design.edit`
+(owner, admin, producer). A missing permission is a 404 (rule 6), as is a
+theme, layout or image of another company, named in a path or in a body.
+
+**One renderer.** `POST /documents/preview` returns the HTML the engine
+renders for an UNSAVED layout; `POST /documents/preview/pdf` sends that same
+string to Gotenberg (`_rendered` is the one place both get it from). The web
+app shows the HTML in a sandboxed iframe and never draws a sheet itself.
+
+**No DELETE route.** Themes and layouts are archived and restored; an image
+is removed (soft), and not while an active layout uses it.
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
+
+from ..billing import documents as engine
+from ..database import get_db
+from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
+from ..models.document_design import DocumentAsset, DocumentLayout, DocumentTheme
+from ..schemas.document_design import (
+    AssetList,
+    AssetResponse,
+    BlockTypeInfo,
+    DesignCatalog,
+    FontInfo,
+    LayoutCheck,
+    LayoutContent,
+    LayoutCreate,
+    LayoutDuplicate,
+    LayoutList,
+    LayoutPage,
+    LayoutProblem,
+    LayoutResponse,
+    LayoutSummary,
+    LayoutUpdate,
+    NamedToken,
+    PreviewRequest,
+    PreviewResponse,
+    ThemeContent,
+    ThemeCreate,
+    ThemeDuplicate,
+    ThemeList,
+    ThemeResponse,
+    ThemeUpdate,
+)
+from ..services import audit, document_design_service as service, document_images
+from ..services.document_pdf import pdf_from_rendered
+from ..services.pdf_service import PdfRenderError
+from .files import proxy_url_for
+
+router = APIRouter(tags=["documents"])
+
+#: A preview request is bounded work: the engine caps rows and blocks, and
+#: this caps the body before it is parsed.
+MAX_PREVIEW_BODY = 1024 * 1024
+PDF_FAILED = (
+    "The PDF preview could not be made because the PDF service did not answer. "
+    "Try again in a minute; if it keeps failing, tell your administrator."
+)
+
+
+def _not_found():
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+
+
+def _run(db: Session, call):
+    try:
+        result = call()
+    except service.DesignConflict as error:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from None
+    except service.DesignError as error:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from None
+    except LookupError:
+        db.rollback()
+        _not_found()
+    db.commit()
+    return result
+
+
+def _bounded(request: Request) -> None:
+    length = request.headers.get("content-length")
+    if length and length.isdigit() and int(length) > MAX_PREVIEW_BODY:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="This layout is too large to preview. Remove some blocks or shorten the free text.",
+        )
+
+
+# ─── responses ──────────────────────────────────────────────────────────────
+
+
+def _themes(db: Session, membership: Membership, rows: list[DocumentTheme]) -> list[ThemeResponse]:
+    users = service.theme_users(db, membership.company_id, [r.id for r in rows])
+    return [
+        ThemeResponse(
+            id=row.id,
+            name=row.name,
+            palette=row.palette or {},
+            fonts=row.fonts or {},
+            text_styles=row.text_styles or {},
+            is_default=row.is_default,
+            is_active=row.is_active,
+            schema_version=row.schema_version,
+            used_by=users.get(row.id, []),
+            created_at=row.created_at,
+            updated_at=row.updated_at,
+        )
+        for row in rows
+    ]
+
+
+def _theme_names(db: Session, membership: Membership, ids) -> dict:
+    ids = [i for i in ids if i]
+    if not ids:
+        return {}
+    return dict(db.query(DocumentTheme.id, DocumentTheme.name).filter(DocumentTheme.company_id == membership.company_id, DocumentTheme.id.in_(ids)).all())
+
+
+def _summary(row: DocumentLayout, names: dict) -> dict:
+    return dict(
+        id=row.id,
+        name=row.name,
+        kind=row.kind,
+        theme_id=row.theme_id,
+        theme_name=names.get(row.theme_id),
+        version=row.version,
+        is_active=row.is_active,
+        block_count=service.block_count(row.rows or []),
+        updated_at=row.updated_at,
+    )
+
+
+def _layout(db: Session, membership: Membership, row: DocumentLayout) -> LayoutResponse:
+    db.refresh(row)
+    names = _theme_names(db, membership, [row.theme_id])
+    return LayoutResponse(
+        **_summary(row, names),
+        page=row.page or {},
+        rows=row.rows or [],
+        schema_version=row.schema_version,
+        created_at=row.created_at,
+    )
+
+
+def _assets(db: Session, membership: Membership, rows: list[DocumentAsset]) -> list[AssetResponse]:
+    users = service.asset_users(db, membership.company_id)
+    out = []
+    for row in rows:
+        try:
+            url = proxy_url_for(row.s3_key)
+        except Exception:  # noqa: BLE001 - a URL that cannot be minted shows no thumbnail
+            url = None
+        out.append(
+            AssetResponse(
+                id=row.id,
+                content_type=row.content_type,
+                bytes=row.bytes,
+                width=row.width,
+                height=row.height,
+                alt_text=row.alt_text,
+                original_name=row.original_name,
+                url=url,
+                is_active=row.is_active,
+                used_by=users.get(str(row.id), []),
+                created_at=row.created_at,
+            )
+        )
+    return out
+
+
+def _theme_or_404(db, membership, theme_id) -> DocumentTheme:
+    row = service.theme(db, membership, theme_id)
+    if row is None:
+        _not_found()
+    return row
+
+
+def _layout_or_404(db, membership, layout_id) -> DocumentLayout:
+    row = service.layout(db, membership, layout_id)
+    if row is None:
+        _not_found()
+    return row
+
+
+# ─── the catalog ────────────────────────────────────────────────────────────
+
+
+@router.get("/documents/catalog", response_model=DesignCatalog)
+def catalog(membership: Membership = Depends(require("design.view"))):
+    """What the editor offers: the block types (fixed or growing, with a
+    ready-made block of each), the bundled fonts, the theme's colour names
+    and text styles, the defaults and the sample sizes."""
+    blocks = []
+    for kind in engine.BLOCK_TYPES.values():
+        behaviour = "depends" if kind.type == "container" else ("flowing" if kind.flowing else "fixed")
+        blocks.append(
+            BlockTypeInfo(
+                type=kind.type,
+                label=kind.label,
+                description=kind.description,
+                behaviour=behaviour,
+                default_block=engine.new_block(kind.type, "new"),
+            )
+        )
+    from ..billing.documents.theme import PALETTE_LABELS, TEXT_STYLE_LABELS
+
+    return DesignCatalog(
+        blocks=blocks,
+        fonts=[FontInfo(id=f.id, label=f.label, category=f.category) for f in engine.FONT_FAMILIES.values()],
+        palette_tokens=[NamedToken(name=t, label=PALETTE_LABELS[t]) for t in engine.PALETTE_TOKENS],
+        text_styles=[NamedToken(name=s, label=TEXT_STYLE_LABELS[s]) for s in engine.TEXT_STYLES],
+        default_theme=ThemeContent(**engine.default_theme()),
+        default_page=LayoutPage(**engine.normalise_layout({})["page"]),
+        sample_sizes=list(engine.SAMPLE_SIZES),
+        max_depth=engine.MAX_DEPTH,
+    )
+
+
+# ─── themes ─────────────────────────────────────────────────────────────────
+
+
+@router.get("/documents/themes", response_model=ThemeList)
+def list_themes(
+    include_archived: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.view")),
+):
+    return ThemeList(themes=_themes(db, membership, service.themes(db, membership, include_archived=include_archived)))
+
+
+@router.post("/documents/themes", response_model=ThemeResponse, status_code=status.HTTP_201_CREATED)
+def create_theme(
+    body: ThemeCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    actor = audit.actor_from(request, membership=membership)
+    row = _run(db, lambda: service.create_theme(db, membership, body.model_dump(exclude_unset=True), actor=actor))
+    db.refresh(row)
+    return _themes(db, membership, [row])[0]
+
+
+@router.get("/documents/themes/{theme_id}", response_model=ThemeResponse)
+def read_theme(theme_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(require("design.view"))):
+    return _themes(db, membership, [_theme_or_404(db, membership, theme_id)])[0]
+
+
+@router.patch("/documents/themes/{theme_id}", response_model=ThemeResponse)
+def update_theme(
+    theme_id: uuid.UUID,
+    body: ThemeUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _theme_or_404(db, membership, theme_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: service.update_theme(db, membership, row, body.model_dump(exclude_unset=True), actor=actor))
+    db.refresh(row)
+    return _themes(db, membership, [row])[0]
+
+
+@router.post("/documents/themes/{theme_id}/duplicate", response_model=ThemeResponse, status_code=status.HTTP_201_CREATED)
+def duplicate_theme(
+    theme_id: uuid.UUID,
+    body: ThemeDuplicate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _theme_or_404(db, membership, theme_id)
+    actor = audit.actor_from(request, membership=membership)
+    copy = _run(db, lambda: service.duplicate_theme(db, membership, row, body.name, actor=actor))
+    db.refresh(copy)
+    return _themes(db, membership, [copy])[0]
+
+
+@router.post("/documents/themes/{theme_id}/default", response_model=ThemeResponse)
+def make_default_theme(
+    theme_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    """The theme a layout without its own theme uses. One per company."""
+    row = _theme_or_404(db, membership, theme_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: service.make_default(db, membership, row, actor=actor))
+    db.refresh(row)
+    return _themes(db, membership, [row])[0]
+
+
+@router.post("/documents/themes/{theme_id}/archive", response_model=ThemeResponse)
+def archive_theme(
+    theme_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _theme_or_404(db, membership, theme_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: service.archive_theme(db, membership, row, actor=actor))
+    db.refresh(row)
+    return _themes(db, membership, [row])[0]
+
+
+@router.post("/documents/themes/{theme_id}/restore", response_model=ThemeResponse)
+def restore_theme(
+    theme_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _theme_or_404(db, membership, theme_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: service.restore_theme(db, membership, row, actor=actor))
+    db.refresh(row)
+    return _themes(db, membership, [row])[0]
+
+
+# ─── layouts ────────────────────────────────────────────────────────────────
+
+
+@router.get("/documents/layouts", response_model=LayoutList)
+def list_layouts(
+    include_archived: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.view")),
+):
+    rows = service.layouts(db, membership, include_archived=include_archived)
+    names = _theme_names(db, membership, {r.theme_id for r in rows})
+    return LayoutList(layouts=[LayoutSummary(**_summary(r, names)) for r in rows])
+
+
+@router.post("/documents/layouts/check", response_model=LayoutCheck)
+def check_layout(
+    body: LayoutContent,
+    request: Request,
+    membership: Membership = Depends(require("design.view")),
+):
+    """The engine's verdict on a layout, without saving it: what the editor
+    asks before it applies a drag or a keyboard move, so the rules have one
+    home (the engine) and the sentence is the engine's."""
+    _bounded(request)
+    result = service.check(body.model_dump(mode="json"))
+    return LayoutCheck(
+        ok=result.ok,
+        problems=[LayoutProblem(block_id=p.block_id, message=p.message) for p in result.problems],
+        content_width_mm=result.content_width_mm,
+        widths_mm=result.widths,
+        flowing=result.flowing,
+        levels=result.levels,
+    )
+
+
+@router.post("/documents/layouts", response_model=LayoutResponse, status_code=status.HTTP_201_CREATED)
+def create_layout(
+    body: LayoutCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    _bounded(request)
+    actor = audit.actor_from(request, membership=membership)
+    payload = body.model_dump(mode="json")
+    payload["theme_id"] = body.theme_id
+    row = _run(db, lambda: service.create_layout(db, membership, payload, actor=actor))
+    return _layout(db, membership, row)
+
+
+@router.get("/documents/layouts/{layout_id}", response_model=LayoutResponse)
+def read_layout(layout_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(require("design.view"))):
+    return _layout(db, membership, _layout_or_404(db, membership, layout_id))
+
+
+@router.patch("/documents/layouts/{layout_id}", response_model=LayoutResponse)
+def update_layout(
+    layout_id: uuid.UUID,
+    body: LayoutUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    """Every save is checked by the engine and counts as a new `version`.
+    `expected_version` refuses a save over somebody else's newer one."""
+    _bounded(request)
+    row = _layout_or_404(db, membership, layout_id)
+    actor = audit.actor_from(request, membership=membership)
+    changes = body.model_dump(mode="json", exclude_unset=True)
+    if "theme_id" in changes and changes["theme_id"] is not None:
+        changes["theme_id"] = uuid.UUID(changes["theme_id"])
+    _run(db, lambda: service.update_layout(db, membership, row, changes, actor=actor))
+    return _layout(db, membership, row)
+
+
+@router.post("/documents/layouts/{layout_id}/duplicate", response_model=LayoutResponse, status_code=status.HTTP_201_CREATED)
+def duplicate_layout(
+    layout_id: uuid.UUID,
+    body: LayoutDuplicate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _layout_or_404(db, membership, layout_id)
+    actor = audit.actor_from(request, membership=membership)
+    copy = _run(db, lambda: service.duplicate_layout(db, membership, row, body.name, actor=actor))
+    return _layout(db, membership, copy)
+
+
+@router.post("/documents/layouts/{layout_id}/archive", response_model=LayoutResponse)
+def archive_layout(
+    layout_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _layout_or_404(db, membership, layout_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: service.archive_layout(db, membership, row, actor=actor))
+    return _layout(db, membership, row)
+
+
+@router.post("/documents/layouts/{layout_id}/restore", response_model=LayoutResponse)
+def restore_layout(
+    layout_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _layout_or_404(db, membership, layout_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: service.restore_layout(db, membership, row, actor=actor))
+    return _layout(db, membership, row)
+
+
+# ─── images ─────────────────────────────────────────────────────────────────
+
+
+@router.get("/documents/assets", response_model=AssetList)
+def list_assets(db: Session = Depends(get_db), membership: Membership = Depends(require("design.view"))):
+    return AssetList(assets=_assets(db, membership, service.assets(db, membership)))
+
+
+@router.post("/documents/assets", response_model=AssetResponse, status_code=status.HTTP_201_CREATED)
+async def upload_asset(
+    request: Request,
+    file: UploadFile = File(...),
+    alt_text: Optional[str] = Form(default=None, max_length=255),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    """PNG, JPEG or WebP by CONTENT, at most 2 MB, decoded and re-encoded.
+    An SVG is refused with its own sentence."""
+    payload = await file.read(document_images.MAX_BYTES + 1)
+    actor = audit.actor_from(request, membership=membership)
+    row = _run(
+        db,
+        lambda: service.upload_asset(
+            db,
+            membership,
+            payload,
+            filename=file.filename,
+            content_type=file.content_type,
+            alt=alt_text,
+            actor=actor,
+        ),
+    )
+    db.refresh(row)
+    return _assets(db, membership, [row])[0]
+
+
+@router.post("/documents/assets/{asset_id}/remove", response_model=AssetResponse)
+def remove_asset(
+    asset_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    """Refused while an active layout uses the image, naming the layout."""
+    row = service.asset(db, membership, asset_id)
+    if row is None:
+        _not_found()
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: service.remove_asset(db, membership, row, actor=actor))
+    db.refresh(row)
+    return _assets(db, membership, [row])[0]
+
+
+# ─── the preview ────────────────────────────────────────────────────────────
+
+
+def _rendered(db: Session, membership: Membership, body: PreviewRequest) -> engine.Rendered:
+    """The ONE place both preview routes get their page from."""
+    payload = body.model_dump(mode="json")
+    payload["theme_id"] = body.theme_id
+    # Only what the editor sent: a style it left out keeps the theme
+    # default's values, not the schema's.
+    payload["theme"] = body.theme.model_dump(exclude_unset=True) if body.theme is not None else None
+    try:
+        return service.preview(db, membership, payload)
+    except service.DesignError as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from None
+    except LookupError:
+        _not_found()
+
+
+@router.post("/documents/preview", response_model=PreviewResponse)
+def preview(
+    body: PreviewRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.view")),
+):
+    """The HTML the engine renders for an unsaved layout, with `sample_size`
+    people in every growing block. This string IS the PDF's page."""
+    _bounded(request)
+    rendered = _rendered(db, membership, body)
+    return PreviewResponse(html=rendered.html, warnings=rendered.warnings)
+
+
+@router.post("/documents/preview/pdf", responses={200: {"content": {"application/pdf": {}}}})
+def preview_pdf(
+    body: PreviewRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.view")),
+):
+    """The same page through Gotenberg. Page breaks are exact only here."""
+    _bounded(request)
+    rendered = _rendered(db, membership, body)
+    try:
+        pdf = pdf_from_rendered(rendered)
+    except PdfRenderError:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=PDF_FAILED) from None
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'inline; filename="sheet-preview.pdf"', "Cache-Control": "no-store"},
+    )

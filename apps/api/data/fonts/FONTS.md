@@ -1,4 +1,4 @@
-# Document fonts (bundled, D162)
+# Document fonts (bundled, D169)
 
 The fonts a document theme can choose from. The renderer
 (`apps/api/billing/documents/`) embeds the families a theme uses into the
@@ -36,5 +36,5 @@ sheet, a letter and a technical list; each extra family is more bytes in every
 page that uses it. Source Serif 4 was the first serif tried and was dropped
 at 428 KB as WOFF2 (Lora: 85 KB).
 
-**Custom font upload is later** (D162): a font licence may forbid embedding
+**Custom font upload is later** (D169): a font licence may forbid embedding
 in a PDF, and the person uploading would carry that.

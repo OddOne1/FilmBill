@@ -1,4 +1,4 @@
-"""Gotenberg may load the page and data: URIs, and nothing else (D161).
+"""Gotenberg may load the page and data: URIs, and nothing else (D168).
 
 The flag names come from `gotenberg --help` of the pinned image (8.21.1), not
 from memory. What they do was observed, not assumed: a page asking for an

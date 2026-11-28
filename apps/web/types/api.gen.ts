@@ -3598,6 +3598,331 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assets */
+        get: operations["list_assets_documents_assets_get"];
+        put?: never;
+        /**
+         * Upload Asset
+         * @description PNG, JPEG or WebP by CONTENT, at most 2 MB, decoded and re-encoded.
+         *     An SVG is refused with its own sentence.
+         */
+        post: operations["upload_asset_documents_assets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/assets/{asset_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Asset
+         * @description Refused while an active layout uses the image, naming the layout.
+         */
+        post: operations["remove_asset_documents_assets__asset_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catalog
+         * @description What the editor offers: the block types (fixed or growing, with a
+         *     ready-made block of each), the bundled fonts, the theme's colour names
+         *     and text styles, the defaults and the sample sizes.
+         */
+        get: operations["catalog_documents_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/layouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Layouts */
+        get: operations["list_layouts_documents_layouts_get"];
+        put?: never;
+        /** Create Layout */
+        post: operations["create_layout_documents_layouts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/layouts/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Layout
+         * @description The engine's verdict on a layout, without saving it: what the editor
+         *     asks before it applies a drag or a keyboard move, so the rules have one
+         *     home (the engine) and the sentence is the engine's.
+         */
+        post: operations["check_layout_documents_layouts_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/layouts/{layout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Layout */
+        get: operations["read_layout_documents_layouts__layout_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Layout
+         * @description Every save is checked by the engine and counts as a new `version`.
+         *     `expected_version` refuses a save over somebody else's newer one.
+         */
+        patch: operations["update_layout_documents_layouts__layout_id__patch"];
+        trace?: never;
+    };
+    "/documents/layouts/{layout_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Layout */
+        post: operations["archive_layout_documents_layouts__layout_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/layouts/{layout_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate Layout */
+        post: operations["duplicate_layout_documents_layouts__layout_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/layouts/{layout_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Layout */
+        post: operations["restore_layout_documents_layouts__layout_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description The HTML the engine renders for an unsaved layout, with `sample_size`
+         *     people in every growing block. This string IS the PDF's page.
+         */
+        post: operations["preview_documents_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/preview/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Pdf
+         * @description The same page through Gotenberg. Page breaks are exact only here.
+         */
+        post: operations["preview_pdf_documents_preview_pdf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/themes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Themes */
+        get: operations["list_themes_documents_themes_get"];
+        put?: never;
+        /** Create Theme */
+        post: operations["create_theme_documents_themes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/themes/{theme_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Theme */
+        get: operations["read_theme_documents_themes__theme_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Theme */
+        patch: operations["update_theme_documents_themes__theme_id__patch"];
+        trace?: never;
+    };
+    "/documents/themes/{theme_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Theme */
+        post: operations["archive_theme_documents_themes__theme_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/themes/{theme_id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Default Theme
+         * @description The theme a layout without its own theme uses. One per company.
+         */
+        post: operations["make_default_theme_documents_themes__theme_id__default_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/themes/{theme_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate Theme */
+        post: operations["duplicate_theme_documents_themes__theme_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/themes/{theme_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Theme */
+        post: operations["restore_theme_documents_themes__theme_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/email-settings": {
         parameters: {
             query?: never;
@@ -6165,6 +6490,42 @@ export interface components {
             /** Price Hint */
             price_hint?: string | null;
         };
+        /** AssetList */
+        AssetList: {
+            /** Assets */
+            assets: components["schemas"]["AssetResponse"][];
+        };
+        /** AssetResponse */
+        AssetResponse: {
+            /** Alt Text */
+            alt_text: string | null;
+            /** Bytes */
+            bytes: number;
+            /** Content Type */
+            content_type: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Height */
+            height: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Original Name */
+            original_name: string | null;
+            /** Url */
+            url: string | null;
+            /** Used By */
+            used_by: string[];
+            /** Width */
+            width: number;
+        };
         /** AttachmentDownload */
         AttachmentDownload: {
             /** Url */
@@ -6594,6 +6955,32 @@ export interface components {
              */
             start_date: string;
         };
+        /**
+         * BlockFrame
+         * @description A child's place inside a free container, in mm.
+         */
+        BlockFrame: {
+            /**
+             * H
+             * @default 0
+             */
+            h: number;
+            /**
+             * W
+             * @default 0
+             */
+            w: number;
+            /**
+             * X
+             * @default 0
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0
+             */
+            y: number;
+        };
         /** BlockMove */
         BlockMove: {
             /**
@@ -6620,6 +7007,55 @@ export interface components {
             start_date?: string | null;
         };
         /**
+         * BlockStyle
+         * @description The four colours a block may override (a theme token or a hex), and
+         *     whether it has an outline. Nothing else.
+         */
+        BlockStyle: {
+            /** Background */
+            background?: string | null;
+            /** Font Color */
+            font_color?: string | null;
+            /** Header Background */
+            header_background?: string | null;
+            /**
+             * Outline
+             * @default true
+             */
+            outline: boolean;
+            /** Outline Color */
+            outline_color?: string | null;
+        };
+        /** BlockTitle */
+        BlockTitle: {
+            /**
+             * Source
+             * @default auto
+             * @enum {string}
+             */
+            source: "auto" | "manual";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** BlockTypeInfo */
+        BlockTypeInfo: {
+            /**
+             * Behaviour
+             * @enum {string}
+             */
+            behaviour: "fixed" | "flowing" | "depends";
+            default_block: components["schemas"]["LayoutBlock-Output"];
+            /** Description */
+            description: string;
+            /** Label */
+            label: string;
+            /** Type */
+            type: string;
+        };
+        /**
          * BlockUpdate
          * @description A strip's own fields. Its dates move through `move` and `resize`,
          *     which say what they do to its days; changing the main type carries every
@@ -6642,6 +7078,17 @@ export interface components {
             position?: number | null;
             /** Type */
             type?: ("prep" | "shoot" | "travel" | "wrap" | "post" | "office" | "off") | null;
+        };
+        /** BlockWidth */
+        BlockWidth: {
+            /**
+             * Unit
+             * @default cols
+             * @enum {string}
+             */
+            unit: "cols" | "mm" | "percent" | "fill";
+            /** Value */
+            value?: number | null;
         };
         /** Body_add_file_attachment_projects__project_id__locations__location_id__attachments_post */
         Body_add_file_attachment_projects__project_id__locations__location_id__attachments_post: {
@@ -6749,6 +7196,16 @@ export interface components {
         };
         /** Body_preview_item_import_catalog_items_import_preview_post */
         Body_preview_item_import_catalog_items_import_preview_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** Body_upload_asset_documents_assets_post */
+        Body_upload_asset_documents_assets_post: {
+            /** Alt Text */
+            alt_text?: string | null;
             /**
              * File
              * Format: binary
@@ -9857,6 +10314,23 @@ export interface components {
             /** Show On Documents */
             show_on_documents?: boolean | null;
         };
+        /** DesignCatalog */
+        DesignCatalog: {
+            /** Blocks */
+            blocks: components["schemas"]["BlockTypeInfo"][];
+            default_page: components["schemas"]["LayoutPage"];
+            default_theme: components["schemas"]["ThemeContent"];
+            /** Fonts */
+            fonts: components["schemas"]["FontInfo"][];
+            /** Max Depth */
+            max_depth: number;
+            /** Palette Tokens */
+            palette_tokens: components["schemas"]["NamedToken"][];
+            /** Sample Sizes */
+            sample_sizes: number[];
+            /** Text Styles */
+            text_styles: components["schemas"]["NamedToken"][];
+        };
         /** DeviceAlternativeResponse */
         DeviceAlternativeResponse: {
             alternative: components["schemas"]["DeviceRef"];
@@ -10728,6 +11202,15 @@ export interface components {
              * @default false
              */
             confirm_open_commitment: boolean;
+        };
+        /** FontInfo */
+        FontInfo: {
+            /** Category */
+            category: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
         };
         /** FutureBookingResponse */
         FutureBookingResponse: {
@@ -11761,6 +12244,233 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** LayoutBlock */
+        "LayoutBlock-Input": {
+            frame?: components["schemas"]["BlockFrame"] | null;
+            /** Id */
+            id: string;
+            /** Items */
+            items?: components["schemas"]["LayoutBlock-Input"][] | null;
+            /** Rows */
+            rows?: components["schemas"]["LayoutRow-Input"][] | null;
+            /** Settings */
+            settings?: Record<string, never>;
+            style?: components["schemas"]["BlockStyle"];
+            title?: components["schemas"]["BlockTitle"];
+            /** Type */
+            type: string;
+            width?: components["schemas"]["BlockWidth"];
+        };
+        /** LayoutBlock */
+        "LayoutBlock-Output": {
+            frame?: components["schemas"]["BlockFrame"] | null;
+            /** Id */
+            id: string;
+            /** Items */
+            items?: components["schemas"]["LayoutBlock-Output"][] | null;
+            /** Rows */
+            rows?: components["schemas"]["LayoutRow-Output"][] | null;
+            /** Settings */
+            settings?: Record<string, never>;
+            style?: components["schemas"]["BlockStyle"];
+            title?: components["schemas"]["BlockTitle"];
+            /** Type */
+            type: string;
+            width?: components["schemas"]["BlockWidth"];
+        };
+        /**
+         * LayoutCheck
+         * @description What the editor asks before it applies a drag or a keyboard move.
+         */
+        LayoutCheck: {
+            /** Content Width Mm */
+            content_width_mm: number;
+            /** Flowing */
+            flowing: {
+                [key: string]: boolean;
+            };
+            /** Levels */
+            levels: {
+                [key: string]: number;
+            };
+            /** Ok */
+            ok: boolean;
+            /** Problems */
+            problems: components["schemas"]["LayoutProblem"][];
+            /** Widths Mm */
+            widths_mm: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * LayoutContent
+         * @description The page and the rows: what the editor edits and the engine checks.
+         */
+        LayoutContent: {
+            page?: components["schemas"]["LayoutPage"];
+            /** Rows */
+            rows?: components["schemas"]["LayoutRow-Input"][];
+        };
+        /** LayoutCreate */
+        LayoutCreate: {
+            /**
+             * Kind
+             * @default sheet
+             * @enum {string}
+             */
+            kind: "sheet" | "letter";
+            /** Name */
+            name: string;
+            page?: components["schemas"]["LayoutPage"];
+            /** Rows */
+            rows?: components["schemas"]["LayoutRow-Input"][];
+            /** Theme Id */
+            theme_id?: string | null;
+        };
+        /** LayoutDuplicate */
+        LayoutDuplicate: {
+            /** Name */
+            name?: string | null;
+        };
+        /** LayoutList */
+        LayoutList: {
+            /** Layouts */
+            layouts: components["schemas"]["LayoutSummary"][];
+        };
+        /** LayoutPage */
+        LayoutPage: {
+            /**
+             * Column Gap Mm
+             * @default 4
+             */
+            column_gap_mm: number;
+            margins_mm?: components["schemas"]["PageMargins"];
+            /**
+             * Orientation
+             * @default portrait
+             * @enum {string}
+             */
+            orientation: "portrait" | "landscape";
+            /**
+             * Page Numbers
+             * @default true
+             */
+            page_numbers: boolean;
+            /**
+             * Row Gap Mm
+             * @default 4
+             */
+            row_gap_mm: number;
+            /**
+             * Size
+             * @default A4
+             * @enum {string}
+             */
+            size: "A4" | "Letter";
+        };
+        /** LayoutProblem */
+        LayoutProblem: {
+            /** Block Id */
+            block_id: string | null;
+            /** Message */
+            message: string;
+        };
+        /** LayoutResponse */
+        LayoutResponse: {
+            /** Block Count */
+            block_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sheet" | "letter";
+            /** Name */
+            name: string;
+            page: components["schemas"]["LayoutPage"];
+            /** Rows */
+            rows: components["schemas"]["LayoutRow-Output"][];
+            /** Schema Version */
+            schema_version: number;
+            /** Theme Id */
+            theme_id: string | null;
+            /** Theme Name */
+            theme_name: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** LayoutRow */
+        "LayoutRow-Input": {
+            /** Blocks */
+            blocks?: components["schemas"]["LayoutBlock-Input"][];
+            /** Id */
+            id: string;
+        };
+        /** LayoutRow */
+        "LayoutRow-Output": {
+            /** Blocks */
+            blocks?: components["schemas"]["LayoutBlock-Output"][];
+            /** Id */
+            id: string;
+        };
+        /** LayoutSummary */
+        LayoutSummary: {
+            /** Block Count */
+            block_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sheet" | "letter";
+            /** Name */
+            name: string;
+            /** Theme Id */
+            theme_id: string | null;
+            /** Theme Name */
+            theme_name: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** LayoutUpdate */
+        LayoutUpdate: {
+            /** Expected Version */
+            expected_version?: number | null;
+            /** Name */
+            name?: string | null;
+            page?: components["schemas"]["LayoutPage"] | null;
+            /** Rows */
+            rows?: components["schemas"]["LayoutRow-Input"][] | null;
+            /** Theme Id */
+            theme_id?: string | null;
+        };
         /**
          * LineTrackingResponse
          * @description One line's cost picture. Every number the API's, none the browser's.
@@ -12354,6 +13064,13 @@ export interface components {
              */
             upcoming: components["schemas"]["MyScheduleEntry"][];
         };
+        /** NamedToken */
+        NamedToken: {
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+        };
         /**
          * NoTaxCategoryOption
          * @description One of the six, with the line the dialog shows beside it.
@@ -12547,6 +13264,29 @@ export interface components {
             latest_number?: string | null;
             /** Message */
             message: string;
+        };
+        /** PageMargins */
+        PageMargins: {
+            /**
+             * Bottom
+             * @default 14
+             */
+            bottom: number;
+            /**
+             * Left
+             * @default 12
+             */
+            left: number;
+            /**
+             * Right
+             * @default 12
+             */
+            right: number;
+            /**
+             * Top
+             * @default 12
+             */
+            top: number;
         };
         /** PartyAddressResponse */
         PartyAddressResponse: {
@@ -13379,6 +14119,31 @@ export interface components {
             requires_special: boolean;
             /** Requires Upper */
             requires_upper: boolean;
+        };
+        /**
+         * PreviewRequest
+         * @description An UNSAVED layout: the editor previews what is on screen.
+         */
+        PreviewRequest: {
+            page?: components["schemas"]["LayoutPage"];
+            /** Rows */
+            rows?: components["schemas"]["LayoutRow-Input"][];
+            /**
+             * Sample Size
+             * @default 10
+             * @enum {integer}
+             */
+            sample_size: 5 | 10 | 25 | 40;
+            theme?: components["schemas"]["ThemeContent"] | null;
+            /** Theme Id */
+            theme_id?: string | null;
+        };
+        /** PreviewResponse */
+        PreviewResponse: {
+            /** Html */
+            html: string;
+            /** Warnings */
+            warnings: string[];
         };
         /**
          * ProductionFeeResponse
@@ -14869,6 +15634,139 @@ export interface components {
             detail: string;
             /** Success */
             success: boolean;
+        };
+        /** TextStyle */
+        TextStyle: {
+            /**
+             * Color
+             * @default text
+             */
+            color: string;
+            /**
+             * Font
+             * @default body
+             * @enum {string}
+             */
+            font: "heading" | "body";
+            /**
+             * Line Height
+             * @default 1.35
+             */
+            line_height: number;
+            /**
+             * Size Pt
+             * @default 10
+             */
+            size_pt: number;
+            /**
+             * Uppercase
+             * @default false
+             */
+            uppercase: boolean;
+            /**
+             * Weight
+             * @default 400
+             */
+            weight: number;
+        };
+        /** ThemeContent */
+        ThemeContent: {
+            /** Fonts */
+            fonts?: {
+                [key: string]: string;
+            };
+            /** Palette */
+            palette?: {
+                [key: string]: string;
+            };
+            /** Text Styles */
+            text_styles?: {
+                [key: string]: components["schemas"]["TextStyle"];
+            };
+        };
+        /** ThemeCreate */
+        ThemeCreate: {
+            /** Fonts */
+            fonts?: {
+                [key: string]: string;
+            };
+            /** Name */
+            name: string;
+            /** Palette */
+            palette?: {
+                [key: string]: string;
+            };
+            /** Text Styles */
+            text_styles?: {
+                [key: string]: components["schemas"]["TextStyle"];
+            };
+        };
+        /** ThemeDuplicate */
+        ThemeDuplicate: {
+            /** Name */
+            name?: string | null;
+        };
+        /** ThemeList */
+        ThemeList: {
+            /** Themes */
+            themes: components["schemas"]["ThemeResponse"][];
+        };
+        /** ThemeResponse */
+        ThemeResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Fonts */
+            fonts?: {
+                [key: string]: string;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Default */
+            is_default: boolean;
+            /** Name */
+            name: string;
+            /** Palette */
+            palette?: {
+                [key: string]: string;
+            };
+            /** Schema Version */
+            schema_version: number;
+            /** Text Styles */
+            text_styles?: {
+                [key: string]: components["schemas"]["TextStyle"];
+            };
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Used By */
+            used_by: string[];
+        };
+        /** ThemeUpdate */
+        ThemeUpdate: {
+            /** Fonts */
+            fonts?: {
+                [key: string]: string;
+            } | null;
+            /** Name */
+            name?: string | null;
+            /** Palette */
+            palette?: {
+                [key: string]: string;
+            } | null;
+            /** Text Styles */
+            text_styles?: {
+                [key: string]: components["schemas"]["TextStyle"];
+            } | null;
         };
         /** TokenResponse */
         TokenResponse: {
@@ -21287,6 +22185,757 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceUnitChangeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_assets_documents_assets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_asset_documents_assets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_asset_documents_assets_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_asset_documents_assets__asset_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalog_documents_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignCatalog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_layouts_documents_layouts_get: {
+        parameters: {
+            query?: {
+                include_archived?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_layout_documents_layouts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_layout_documents_layouts_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutContent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_layout_documents_layouts__layout_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_layout_documents_layouts__layout_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_layout_documents_layouts__layout_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_layout_documents_layouts__layout_id__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutDuplicate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_layout_documents_layouts__layout_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_documents_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_pdf_documents_preview_pdf_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_themes_documents_themes_get: {
+        parameters: {
+            query?: {
+                include_archived?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_theme_documents_themes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThemeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_theme_documents_themes__theme_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                theme_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_theme_documents_themes__theme_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                theme_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThemeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_theme_documents_themes__theme_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                theme_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_default_theme_documents_themes__theme_id__default_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                theme_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_theme_documents_themes__theme_id__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                theme_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThemeDuplicate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_theme_documents_themes__theme_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                theme_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeResponse"];
                 };
             };
             /** @description Validation Error */

@@ -3,7 +3,7 @@
 The one bridge between `billing/documents` (which knows the page size and the
 margins in mm) and `pdf_service` (which speaks Gotenberg's inches). It sends
 `rendered.html` exactly as it is: the preview and the PDF are the same string
-(D158), so nothing here may re-render, rewrite or "fix" it.
+(D165), so nothing here may re-render, rewrite or "fix" it.
 """
 
 from __future__ import annotations

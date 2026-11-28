@@ -87,7 +87,7 @@ zxcvbn==4.4.28
 PyYAML==6.0.3
 
 # The document engine's rich-text allow-list (billing/documents/sanitize.py,
-# D161). nh3 binds `ammonia`, a sanitiser written for exactly this: an
+# D168). nh3 binds `ammonia`, a sanitiser written for exactly this: an
 # allow-list of tags, attributes and URL schemes, parsed by a real HTML5
 # parser. Pure wheels, no runtime downloads. Free text is printed by a
 # headless Chromium on the internal network, so this is a security boundary

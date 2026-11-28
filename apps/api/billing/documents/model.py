@@ -6,7 +6,7 @@ itself rather than a parallel set of classes that would have to be kept in
 step with it. `normalise_layout` fills every default once, at the edge, so the
 validator and the renderer never have to guess what a missing key meant.
 
-**Sheet mode** (D155): a page is a stack of ROWS; a row holds BLOCKS side by
+**Sheet mode** (D162): a page is a stack of ROWS; a row holds BLOCKS side by
 side. A block's width is one of four units:
 
 * ``cols n`` — n twelfths of the space the row has for blocks (1–12);
@@ -40,7 +40,7 @@ WIDTH_UNITS = ("cols", "mm", "percent", "fill")
 GRID_COLUMNS = 12
 
 #: The deepest a block may sit: the page row is level 1, a container's
-#: content level 2, a container inside a container level 3 (D156).
+#: content level 2, a container inside a container level 3 (D163).
 MAX_DEPTH = 3
 
 #: Guards on what one layout may hold, so a preview request is bounded work.
@@ -74,7 +74,7 @@ DEFAULT_PAGE: dict[str, Any] = {
     "row_gap_mm": 4.0,
 }
 
-#: The four colours a block may override, and nothing else (D159).
+#: The four colours a block may override, and nothing else (D166).
 STYLE_COLOUR_KEYS = ("outline_color", "background", "header_background", "font_color")
 DEFAULT_BLOCK_STYLE: dict[str, Any] = {
     "outline": True,

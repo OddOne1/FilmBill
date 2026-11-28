@@ -1,4 +1,4 @@
-"""A block's title: automatic or manual, never overwritten once manual (D160).
+"""A block's title: automatic or manual, never overwritten once manual (D167).
 
 Every block has ``title = {text, source}``. With ``source = "auto"`` the
 title comes from the data the block is bound to (in D1 the sample data; from

@@ -57,6 +57,9 @@ from .company_factories import (
     make_location,
     make_location_attachment,
     make_project_location,
+    make_document_asset,
+    make_document_layout,
+    make_document_theme,
     make_item_category,
     make_number_series,
     make_party,
@@ -124,8 +127,10 @@ _SCOPED_PREFIXES = (
     "/me/schedule",
     # L1. Locations — an eighth top-level path, for the same reason.
     "/locations",
+    # D1. Document design: themes, layouts, images and the preview.
+    "/documents",
 )
-_SCOPED_EXACT = ("/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations")
+_SCOPED_EXACT = ("/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations", "/documents")
 
 
 def _is_company_scoped(path: str) -> bool:
@@ -158,6 +163,16 @@ _TINY_PNG = (
     b"\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00"
     b"\x00\x00\x00IEND\xaeB`\x82"
 )
+
+
+def _decodable_png() -> bytes:
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", (2, 2), (10, 20, 30)).save(out, format="PNG")
+    return out.getvalue()
 
 
 CASES: dict[str, object] = {
@@ -717,6 +732,37 @@ CASES: dict[str, object] = {
     "POST /locations/{location_id}/verify": {"body": {}},
     "POST /locations/{location_id}/archive": {"body": None},
     "POST /locations/{location_id}/restore": {"body": None},
+    # D1. B's theme, layout and image: a lookup by id alone would find each,
+    # and a 200 on `/default`, `/archive` or `/remove` would be A changing
+    # B's paper. The catalog, the check and the preview read no row of B's
+    # by path and still take a company context; naming B's theme or image
+    # in a preview BODY is in test_documents_api.py.
+    "GET /documents/catalog": {"body": None},
+    "GET /documents/themes": {"body": None},
+    "POST /documents/themes": {"body": {"name": "Stolen theme"}},
+    "GET /documents/themes/{theme_id}": {"body": None},
+    "PATCH /documents/themes/{theme_id}": {"body": {"name": "Stolen"}},
+    "POST /documents/themes/{theme_id}/duplicate": {"body": {}},
+    "POST /documents/themes/{theme_id}/default": {"body": None},
+    "POST /documents/themes/{theme_id}/archive": {"body": None},
+    "POST /documents/themes/{theme_id}/restore": {"body": None},
+    "GET /documents/layouts": {"body": None},
+    "POST /documents/layouts": {"body": {"name": "Stolen sheet", "rows": []}},
+    "POST /documents/layouts/check": {"body": {"rows": []}},
+    "GET /documents/layouts/{layout_id}": {"body": None},
+    "PATCH /documents/layouts/{layout_id}": {"body": {"name": "Stolen"}},
+    "POST /documents/layouts/{layout_id}/duplicate": {"body": {}},
+    "POST /documents/layouts/{layout_id}/archive": {"body": None},
+    "POST /documents/layouts/{layout_id}/restore": {"body": None},
+    "GET /documents/assets": {"body": None},
+    # Not `_TINY_PNG`: its data stream is broken (Pillow refuses to decode
+    # it), which the device case never noticed because it always expects
+    # 404. This one is a LEGITIMATE upload for the second test and must be a
+    # picture that decodes.
+    "POST /documents/assets": {"files": {"file": ("logo.png", _decodable_png(), "image/png")}},
+    "POST /documents/assets/{asset_id}/remove": {"body": None},
+    "POST /documents/preview": {"body": {"rows": []}},
+    "POST /documents/preview/pdf": {"body": {"rows": []}},
     # Pure arithmetic, no stored row — and still a company endpoint.
     "POST /calc/preview": {
         "body": {
@@ -764,6 +810,9 @@ OTHER_COMPANY_ROWS = {
     "{location_id}": "location_in_b",
     "{stay_id}": "stay_in_b",
     "{attachment_id}": "attachment_in_b",
+    "{theme_id}": "theme_in_b",
+    "{layout_id}": "layout_in_b",
+    "{asset_id}": "asset_in_b",
 }
 
 
@@ -943,7 +992,14 @@ def two_companies(pg_db):
         check_in=block_in_b.start_date, check_out=block_in_b.start_date + __import__("datetime").timedelta(days=1),
     )
     attachment_in_b = make_location_attachment(pg_db, company_b, project_in_b, location_in_b)
+    # D1: B's (non-default) theme, a layout using it, and an image nothing uses.
+    theme_in_b = make_document_theme(pg_db, company_b, name="Their style")
+    layout_in_b = make_document_layout(pg_db, company_b, name="Their sheet", theme=theme_in_b)
+    asset_in_b = make_document_asset(pg_db, company_b)
     return {
+        "theme_in_b": theme_in_b,
+        "layout_in_b": layout_in_b,
+        "asset_in_b": asset_in_b,
         "location_in_b": location_in_b,
         "stay_in_b": stay_in_b,
         "attachment_in_b": attachment_in_b,

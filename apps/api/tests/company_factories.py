@@ -1244,3 +1244,75 @@ def make_location_attachment(db, company: Company, project, location, *, title: 
     db.commit()
     db.refresh(row)
     return row
+
+
+def make_document_theme(db, company: Company, *, name: str = "House style", is_default: bool = False, **fields):
+    """D1: one theme, written directly, with the engine's defaults."""
+    from apps.api.billing.documents import default_theme
+    from apps.api.models.document_design import DocumentTheme
+
+    values = default_theme()
+    row = DocumentTheme(
+        company_id=company.id,
+        name=name,
+        name_key=" ".join(name.split()).lower(),
+        palette=fields.pop("palette", values["palette"]),
+        fonts=fields.pop("fonts", values["fonts"]),
+        text_styles=fields.pop("text_styles", values["text_styles"]),
+        is_default=is_default,
+        **fields,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def make_document_layout(db, company: Company, *, name: str = "Call sheet", rows=None, theme=None, **fields):
+    """D1: one sheet layout, written directly (a header block by default)."""
+    from apps.api.billing.documents import new_block, normalise_layout
+    from apps.api.models.document_design import DocumentLayout
+
+    if rows is None:
+        rows = [{"id": "r1", "blocks": [new_block("header", "h1")]}]
+    normal = normalise_layout({"rows": rows})
+    row = DocumentLayout(
+        company_id=company.id,
+        name=name,
+        name_key=" ".join(name.split()).lower(),
+        kind="sheet",
+        theme_id=theme.id if theme is not None else None,
+        page=normal["page"],
+        rows=normal["rows"],
+        **fields,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def make_document_asset(db, company: Company, *, s3_key: str | None = None, **fields):
+    """D1: one image row (the bytes are the test's business)."""
+    import uuid as _uuid
+
+    from apps.api.models.document_design import DocumentAsset
+
+    asset_id = fields.pop("id", None) or _uuid.uuid4()
+    row = DocumentAsset(
+        id=asset_id,
+        company_id=company.id,
+        kind="image",
+        s3_key=s3_key or f"documents/{company.id}/{asset_id}.png",
+        content_type=fields.pop("content_type", "image/png"),
+        bytes=fields.pop("bytes", 68),
+        width=fields.pop("width", 1),
+        height=fields.pop("height", 1),
+        sha256=fields.pop("sha256", "0" * 64),
+        **fields,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
