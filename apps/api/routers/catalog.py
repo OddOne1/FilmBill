@@ -75,6 +75,8 @@ from ..schemas.catalog import (
     ItemCreate,
     ItemForDevice,
     ItemOwnership,
+    ItemPeople,
+    ItemPerson,
     ItemPage,
     ItemRateResponse,
     ItemRateWrite,
@@ -92,8 +94,10 @@ from ..schemas.catalog import (
     UnitResponse,
     UnitWrite,
 )
+from ..models.crew import PartyCrewRole
 from ..models.device import Device
-from ..services import audit, catalog_service, device_service, gear_booking_service
+from ..models.party import Party
+from ..services import audit, catalog_service, crew_roles_service, device_service, gear_booking_service, party_service
 from ..services.catalog_service import (
     CATEGORY_AUDITED,
     CATEGORY_CREATED,
@@ -298,14 +302,56 @@ def _with_ownership(
     owned = _ownerships(db, membership, items)
     available = _available_today(db, membership, list(owned.values()))
     counts = device_service.counts_for(db, list(owned.values()))
+    people = _people_counts(db, membership, items)
     for item, response in zip(items, responses):
         response.ownership_visible = membership.can(OWNERSHIP_VIEW)
+        if item.id in people:
+            response.people_count = people[item.id]
         device = owned.get(item.id)
         if device is not None:
             response.owned_summary = _summary(device, available, counts)
             if detail:
                 response.ownership = _ownership(db, membership, device, available)
     return responses
+
+
+# ─── People on a crew role (CAT-1) ──────────────────────────────────────────
+#
+# A labor item is a crew role ("Producer"); the people who hold it are the
+# crew contacts with that role, active. Who may see them is who may see the
+# crew list (`parties.view`, D111); their rates are cost data
+# (`budgets.view`, D130). Without the crew permission the People tab and its
+# route answer 404, and list rows carry no count.
+
+PEOPLE_VIEW = "parties.view"
+
+
+def _holders(company_id: uuid.UUID):
+    """The active roles of active crew contacts: the one filter both the
+    count and the list use, so the two can never disagree."""
+    return (
+        PartyCrewRole.company_id == company_id,
+        PartyCrewRole.is_active.is_(True),
+        Party.company_id == company_id,
+        Party.is_crew.is_(True),
+        Party.is_active.is_(True),
+    )
+
+
+def _people_counts(db: Session, membership: Membership, items: list[Item]) -> dict[uuid.UUID, int]:
+    labor = [item.id for item in items if item.kind == "labor"]
+    if not labor or not membership.can(PEOPLE_VIEW):
+        return {}
+    counts = {item_id: 0 for item_id in labor}
+    for item_id, number in (
+        db.query(PartyCrewRole.item_id, func.count(PartyCrewRole.id))
+        .join(Party, Party.id == PartyCrewRole.party_id)
+        .filter(PartyCrewRole.item_id.in_(labor), *_holders(membership.company_id))
+        .group_by(PartyCrewRole.item_id)
+        .all()
+    ):
+        counts[item_id] = number
+    return counts
 
 
 def _ownership_editor(membership: Membership) -> None:
@@ -1048,6 +1094,11 @@ def list_items(
     ),
     category_id: Optional[uuid.UUID] = Query(default=None),
     rental_factor_group_id: Optional[uuid.UUID] = Query(default=None),
+    owned: Optional[bool] = Query(
+        default=None,
+        description="CAT-1, the Equipment tab: only items you own (true) or not (false). Needs devices.view.",
+    ),
+    sort: str = Query(default="kind", pattern="^(kind|name|category|owned)$"),
     include_inactive: bool = False,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
@@ -1079,8 +1130,30 @@ def list_items(
             )
         )
 
+    if owned is not None:
+        if not membership.can(OWNERSHIP_VIEW):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+        mine = db.query(Device.catalog_item_id).filter(
+            Device.company_id == membership.company_id, Device.is_active.is_(True)
+        )
+        query = query.filter(Item.id.in_(mine) if owned else Item.id.notin_(mine))
+
     total = query.count()
-    rows = query.order_by(Item.kind, Item.name_de).limit(limit).offset(offset).all()
+    if sort == "name":
+        order = (func.lower(Item.name_de), Item.id)
+    elif sort == "category":
+        query = query.outerjoin(ItemCategory, ItemCategory.id == Item.category_id)
+        order = (func.lower(ItemCategory.name).nulls_last(), func.lower(Item.name_de), Item.id)
+    elif sort == "owned":
+        if not membership.can(OWNERSHIP_VIEW):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+        query = query.outerjoin(
+            Device, (Device.catalog_item_id == Item.id) & Device.is_active.is_(True)
+        )
+        order = (Device.quantity_owned.desc().nulls_last(), func.lower(Item.name_de), Item.id)
+    else:
+        order = (Item.kind, Item.name_de)
+    rows = query.order_by(*order).limit(limit).offset(offset).all()
     return ItemPage(
         items=_with_ownership(
             db, membership, rows, [_plain_item_response(db, membership, row) for row in rows], detail=False
@@ -1318,6 +1391,49 @@ def retire_ownership(
     db.commit()
     db.refresh(item)
     return _item_response(db, membership, item)
+
+
+@router.get("/catalog/items/{item_id}/people", response_model=ItemPeople)
+def item_people(
+    item_id: uuid.UUID,
+    confirmed: Optional[bool] = Query(default=None, description="Only confirmed (true) or self-reported (false) roles."),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("catalog.view")),
+):
+    """Every crew contact who holds this role, by name: Team chip, confirmed
+    or self-reported, own day rate else the typical one and which applies.
+    Read-only. 404 without `parties.view` (D111) and for a non-labor item."""
+    if not membership.can(PEOPLE_VIEW):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    item = _item_or_404(db, membership, item_id)
+    if item.kind != "labor":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    query = (
+        db.query(PartyCrewRole, Party)
+        .join(Party, Party.id == PartyCrewRole.party_id)
+        .filter(PartyCrewRole.item_id == item.id, *_holders(membership.company_id))
+    )
+    if confirmed is not None:
+        query = query.filter(PartyCrewRole.confirmed.is_(confirmed))
+    rows = query.order_by(*party_service.sort_key_columns()).all()
+    typical = crew_roles_service.typical_rates(db, membership.company_id, [item.id])[item.id]
+    visible = membership.can(crew_roles_service.RATE_PERMISSION)
+    people = []
+    for role, party in rows:
+        rate = crew_roles_service.effective(role.own_day_rate, typical)
+        people.append(
+            ItemPerson(
+                party_id=party.id,
+                name=party.name,
+                is_team_member=party.user_id is not None,
+                confirmed=role.confirmed,
+                rate_source=rate.source,
+                own_day_rate=rate.own if visible else None,
+                typical_day_rate=rate.typical if visible else None,
+                effective_day_rate=rate.effective if visible else None,
+            )
+        )
+    return ItemPeople(item_id=item.id, rates_visible=visible, people=people)
 
 
 @router.get("/catalog/items/{item_id}", response_model=ItemResponse)

@@ -344,6 +344,7 @@ CASES: dict[str, object] = {
     "POST /catalog/items/{item_id}/ownership/retire": {"body": {"note": "Stolen"}},
     "GET /catalog/items/by-device/{device_id}": {"body": None},
     "GET /catalog/items/export.csv": {"body": None},
+    "GET /catalog/items/{item_id}/people": {"body": None},
     "GET /catalog/rental-factor-groups": {"body": None},
     "POST /catalog/rental-factor-groups": {"body": {"name": "Stolen"}},
     "PATCH /catalog/rental-factor-groups/{group_id}": {"body": {"name": "Stolen"}},

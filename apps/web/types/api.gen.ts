@@ -2176,6 +2176,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalog/items/{item_id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Item People
+         * @description Every crew contact who holds this role, by name: Team chip, confirmed
+         *     or self-reported, own day rate else the typical one and which applies.
+         *     Read-only. 404 without `parties.view` (D111) and for a non-labor item.
+         */
+        get: operations["item_people_catalog_items__item_id__people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalog/items/{item_id}/rates": {
         parameters: {
             query?: never;
@@ -12304,6 +12326,43 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ItemPeople */
+        ItemPeople: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** People */
+            people: components["schemas"]["ItemPerson"][];
+            /** Rates Visible */
+            rates_visible: boolean;
+        };
+        /**
+         * ItemPerson
+         * @description One crew contact who holds a role (CAT-1, the People tab).
+         */
+        ItemPerson: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Effective Day Rate */
+            effective_day_rate?: string | null;
+            /** Is Team Member */
+            is_team_member: boolean;
+            /** Name */
+            name: string;
+            /** Own Day Rate */
+            own_day_rate?: string | null;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+            /** Rate Source */
+            rate_source: string;
+            /** Typical Day Rate */
+            typical_day_rate?: string | null;
+        };
         /** ItemRateResponse */
         ItemRateResponse: {
             /**
@@ -12377,6 +12436,8 @@ export interface components {
              * @default false
              */
             ownership_visible: boolean;
+            /** People Count */
+            people_count?: number | null;
             /** Rates */
             rates?: components["schemas"]["ItemRateResponse"][];
             /**
@@ -19520,6 +19581,9 @@ export interface operations {
                 kind?: string[] | null;
                 category_id?: string | null;
                 rental_factor_group_id?: string | null;
+                /** @description CAT-1, the Equipment tab: only items you own (true) or not (false). Needs devices.view. */
+                owned?: boolean | null;
+                sort?: string;
                 include_inactive?: boolean;
                 limit?: number;
                 offset?: number;
@@ -19924,6 +19988,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_people_catalog_items__item_id__people_get: {
+        parameters: {
+            query?: {
+                /** @description Only confirmed (true) or self-reported (false) roles. */
+                confirmed?: boolean | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPeople"];
                 };
             };
             /** @description Validation Error */
@@ -21464,6 +21564,8 @@ export interface operations {
                 /** @description Only people on this project. */
                 project_id?: string | null;
                 search?: string | null;
+                /** @description CAT-1: one person (a role's People tab links here). */
+                party_id?: string | null;
                 /** @description Only people free on every day of the range. */
                 available_only?: boolean;
             };

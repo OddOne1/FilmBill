@@ -15,6 +15,11 @@ import {
   useCatalogAccess,
 } from './catalog-chrome'
 import { KIND_LABELS, NewItemPanel } from './new-item-panel'
+import { usePermissions } from '@/hooks/use-permissions'
+import { deviceCountsSentence } from '@/lib/device-counts'
+import { DeviceThumb } from './equipment/gear-chrome'
+import { GearPlanner } from './equipment/gear-planner'
+import { CrewAvailabilityView } from '../contacts/crew-availability'
 
 /**
  * One tab of the Catalog (CAT-1): the items of its kinds — Crew & labour,
@@ -58,8 +63,31 @@ const TAB_COPY: Record<CatalogTab, { empty: string; add: string }> = {
 export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   const { loaded, canEdit, refused } = useCatalogAccess()
+  const { can, active } = usePermissions()
+  const currency = active?.default_currency ?? 'EUR'
   const href = `/catalog/${tab}`
   const tabKinds = (CATALOG_TABS.find((entry) => entry.href === href)?.kinds ?? []) as ItemKind[]
+  // Rates are prices and costs: shown with `budgets.view` only, as on the
+  // gear and crew screens (staff see the items, not what they cost).
+  const canSeeRates = can('budgets.view')
+  const canSeeOwnership = can('devices.view')
+  // The crew planner shows people: the crew permission (D111). The gear
+  // planner reads bookings: projects.view, as the old Gear → Planner.
+  const canSeeCrew = can('parties.view') && can('projects.view')
+  const canPlanGear = canSeeOwnership && can('projects.view')
+  const hasPlanner = tab === 'equipment' || tab === 'crew'
+  const [view, setView] = React.useState<'list' | 'planner'>('list')
+  const [owned, setOwned] = React.useState<'' | 'true' | 'false'>('')
+  const [sort, setSort] = React.useState(tab === 'other' ? 'kind' : 'name')
+  // `?view=planner&role=…&person=…` — a role's People tab links here.
+  const [plannerRole, setPlannerRole] = React.useState('')
+  const [plannerPerson, setPlannerPerson] = React.useState('')
+  React.useEffect(() => {
+    const query = new URLSearchParams(window.location.search)
+    if (query.get('view') === 'planner') setView('planner')
+    setPlannerRole(query.get('role') ?? '')
+    setPlannerPerson(query.get('person') ?? '')
+  }, [])
 
   const [search, setSearch] = React.useState('')
   // Other items: one kind of the tab's, or all of them. `?kind=fee` opens
@@ -90,6 +118,8 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
       // The tab's kinds, or the one chosen: the server filters, never this page.
       for (const value of kind ? [kind] : tabKinds) params.append('kind', value)
       if (categoryId) params.set('category_id', categoryId)
+      if (owned) params.set('owned', owned)
+      params.set('sort', sort)
       if (includeInactive) params.set('include_inactive', 'true')
       params.set('limit', String(limit))
       params.set('offset', String(offset))
@@ -103,7 +133,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [search, kind, categoryId, includeInactive, offset, tab],
+    [search, kind, categoryId, owned, sort, includeInactive, offset, tab],
   )
 
   React.useEffect(() => {
@@ -164,6 +194,63 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
 
       <CatalogTabs current={href} />
 
+      {hasPlanner && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <div role="tablist" aria-label="View" className="inline-flex rounded-md border border-border p-0.5 text-xs">
+            {(['list', 'planner'] as const).map((key) => {
+              const blocked = key === 'planner' && !(tab === 'crew' ? canSeeCrew : canPlanGear)
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  data-testid={`catalog-view-${key}`}
+                  aria-selected={view === key}
+                  disabled={blocked}
+                  onClick={() => setView(key)}
+                  className={
+                    view === key
+                      ? 'rounded bg-bg-tertiary px-2 py-1 text-text-primary'
+                      : 'px-2 py-1 text-text-secondary disabled:opacity-50'
+                  }
+                >
+                  {key === 'list' ? 'List' : 'Planner'}
+                </button>
+              )
+            })}
+          </div>
+          {tab === 'crew' && !canSeeCrew && (
+            // 17c: the Planner is there and dead, so the screen says why.
+            <span data-testid="catalog-planner-why" className="text-xs text-text-tertiary">
+              The planner shows the crew&rsquo;s days, which your role cannot see. An owner or administrator can
+              change that under Settings → Company → Members.
+            </span>
+          )}
+          {tab === 'equipment' && !canPlanGear && (
+            <span data-testid="catalog-planner-why" className="text-xs text-text-tertiary">
+              The planner shows bookings on projects, which your role cannot see.
+            </span>
+          )}
+        </div>
+      )}
+
+      {view === 'planner' && tab === 'crew' && canSeeCrew ? (
+        <CrewAvailabilityView
+          laborItems={rows.map((item) => ({ item_id: item.id, name: item.name_de }))}
+          canSeeRates={canSeeRates}
+          currency={currency}
+          initialRole={plannerRole}
+          partyId={plannerPerson || undefined}
+          onClearPerson={() => setPlannerPerson('')}
+        />
+      ) : view === 'planner' && tab === 'equipment' && canPlanGear ? (
+        <GearPlanner
+          categories={tabCategories.map((category) => category.name)}
+          initialCategory={tabCategories.find((category) => category.id === categoryId)?.name ?? ''}
+          search={search}
+        />
+      ) : (
+      <>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <div className="relative min-w-[16rem] flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-text-tertiary" />
@@ -194,6 +281,37 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
             </option>
           ))}
         </select>
+        {tab === 'equipment' && canSeeOwnership && (
+          <select
+            aria-label="Owned or not"
+            data-testid="catalog-owned-filter"
+            value={owned}
+            onChange={(event) => {
+              setOffset(0)
+              setOwned(event.target.value as '' | 'true' | 'false')
+            }}
+            className="rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
+          >
+            <option value="">Owned and not owned</option>
+            <option value="true">Owned</option>
+            <option value="false">Not owned (renting in)</option>
+          </select>
+        )}
+        <select
+          aria-label="Sort"
+          data-testid="catalog-sort"
+          value={sort}
+          onChange={(event) => {
+            setOffset(0)
+            setSort(event.target.value)
+          }}
+          className="rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
+        >
+          {tab === 'other' && <option value="kind">By kind</option>}
+          <option value="name">By name</option>
+          <option value="category">By category</option>
+          {tab === 'equipment' && canSeeOwnership && <option value="owned">Most owned first</option>}
+        </select>
         <label className="flex items-center gap-2 whitespace-nowrap text-xs text-text-secondary">
           <input
             type="checkbox"
@@ -203,7 +321,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
               setIncludeInactive(event.target.checked)
             }}
           />
-          Show retired
+          {tab === 'equipment' ? 'Show inactive' : 'Show retired'}
         </label>
       </div>
 
@@ -268,25 +386,45 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
           <table className="mt-5 w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
-                <th className="py-2 pr-3 font-medium">SKU</th>
+                {tab === 'equipment' && <th className="w-10 py-2 pr-3 font-medium"><span className="sr-only">Picture</span></th>}
+                {tab !== 'equipment' && <th className="py-2 pr-3 font-medium">SKU</th>}
                 <th className="py-2 pr-3 font-medium">Name</th>
-                <th className="py-2 pr-3 font-medium">Kind</th>
+                {tab === 'other' && <th className="py-2 pr-3 font-medium">Kind</th>}
                 <th className="py-2 pr-3 font-medium">Category</th>
-                <th className="py-2 pr-3 font-medium">Unit</th>
-                <th className="py-2 pr-3 text-right font-medium">Rate / day</th>
-                <th className="py-2 pr-3 text-right font-medium">Cost / day</th>
+                {tab === 'equipment' && canSeeOwnership && (
+                  <>
+                    <th className="py-2 pr-3 font-medium">Owned</th>
+                    <th className="py-2 pr-3 text-right font-medium">Available today</th>
+                  </>
+                )}
+                {tab !== 'equipment' && <th className="py-2 pr-3 font-medium">Unit</th>}
+                {canSeeRates && tab !== 'crew' && <th className="py-2 pr-3 text-right font-medium">Rate / day</th>}
+                {canSeeRates && tab !== 'equipment' && <th className="py-2 pr-3 text-right font-medium">Cost / day</th>}
+                {canSeeRates && tab === 'crew' && <th className="py-2 pr-3 text-right font-medium">Rate / day</th>}
+                {tab === 'crew' && can('parties.view') && <th className="py-2 pr-3 text-right font-medium">People</th>}
+                {tab === 'equipment' && <th className="py-2 pr-3 font-medium">Status</th>}
               </tr>
             </thead>
             <tbody>
-              {rows.map((item) => (
+              {rows.map((item) => {
+                const summary = item.owned_summary ?? null
+                const ownedNow = summary?.is_active === true
+                return (
                 <tr
                   key={item.id}
                   data-testid="catalog-row"
                   className="border-b border-border/60"
                 >
-                  <td className="py-2 pr-3 font-mono text-xs text-text-secondary">
-                    {item.sku ?? '—'}
-                  </td>
+                  {tab === 'equipment' && (
+                    <td className="py-2 pr-3">
+                      <DeviceThumb url={summary?.thumbnail_url} name={item.name_de} size={28} />
+                    </td>
+                  )}
+                  {tab !== 'equipment' && (
+                    <td className="py-2 pr-3 font-mono text-xs text-text-secondary">
+                      {item.sku ?? '—'}
+                    </td>
+                  )}
                   <td className="py-2 pr-3">
                     <Link
                       href={`/catalog/${item.id}`}
@@ -304,30 +442,77 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                         retired
                       </span>
                     )}
+                    {tab === 'equipment' && ownedNow && summary && (
+                      <span data-testid="catalog-row-counts" className="block text-xs text-text-tertiary">
+                        {deviceCountsSentence(summary.counts)}
+                      </span>
+                    )}
                   </td>
-                  <td className="py-2 pr-3 text-text-secondary">
-                    {KIND_LABELS[item.kind] ?? item.kind}
-                  </td>
+                  {tab === 'other' && (
+                    <td className="py-2 pr-3 text-text-secondary">
+                      {KIND_LABELS[item.kind] ?? item.kind}
+                    </td>
+                  )}
                   <td className="py-2 pr-3 text-text-secondary">
                     {item.category_path ?? '—'}
                   </td>
-                  <td className="py-2 pr-3 text-text-secondary">
-                    {item.unit_key ?? '—'}
-                  </td>
+                  {tab === 'equipment' && canSeeOwnership && (
+                    <>
+                      <td data-testid="catalog-row-owned" className="py-2 pr-3 text-text-secondary">
+                        {ownedNow ? summary!.quantity_owned : 'renting in'}
+                      </td>
+                      <td data-testid="catalog-row-available" className="py-2 pr-3 text-right text-text-secondary">
+                        {ownedNow ? summary!.available_today : '—'}
+                      </td>
+                    </>
+                  )}
+                  {tab !== 'equipment' && (
+                    <td className="py-2 pr-3 text-text-secondary">
+                      {item.unit_key ?? '—'}
+                    </td>
+                  )}
                   {/* Rendered as the API sent them. No currency arithmetic,
                       no re-rounding, no locale reformatting that could turn
                       "1200.00" into something a reader checks against an
                       invoice and finds different. */}
-                  <td className="py-2 pr-3 text-right font-mono text-xs text-text-primary">
-                    {rateOf(item, 'bill') ?? '—'}
-                  </td>
-                  <td className="py-2 pr-3 text-right font-mono text-xs text-text-secondary">
-                    {rateOf(item, 'cost') ?? '—'}
-                  </td>
+                  {canSeeRates && tab !== 'crew' && (
+                    <td className="py-2 pr-3 text-right font-mono text-xs text-text-primary">
+                      {rateOf(item, 'bill') ?? '—'}
+                    </td>
+                  )}
+                  {canSeeRates && tab !== 'equipment' && (
+                    <td className="py-2 pr-3 text-right font-mono text-xs text-text-secondary">
+                      {rateOf(item, 'cost') ?? '—'}
+                    </td>
+                  )}
+                  {canSeeRates && tab === 'crew' && (
+                    <td className="py-2 pr-3 text-right font-mono text-xs text-text-primary">
+                      {rateOf(item, 'bill') ?? '—'}
+                    </td>
+                  )}
+                  {tab === 'crew' && can('parties.view') && (
+                    <td data-testid="catalog-row-people" className="py-2 pr-3 text-right text-text-secondary">
+                      <Link href={`/catalog/${item.id}?tab=people`} className="hover:text-accent">
+                        {item.people_count ?? 0}
+                      </Link>
+                    </td>
+                  )}
+                  {tab === 'equipment' && (
+                    <td data-testid="catalog-row-status" className="py-2 pr-3 text-xs text-text-secondary">
+                      {!item.is_active ? 'retired' : summary && !summary.is_active ? 'no longer owned' : 'active'}
+                    </td>
+                  )}
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
+          {tab === 'crew' && canEdit && (
+            <p data-testid="catalog-crew-rates-help" className="mt-3 text-xs text-text-tertiary">
+              A role&rsquo;s cost per day is the typical rate its people cost unless they have their own. Open a
+              role and change it on its Rates tab.
+            </p>
+          )}
 
           <div className="mt-4 flex items-center justify-between text-xs text-text-secondary">
             <span data-testid="catalog-total">
@@ -353,6 +538,13 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
             </div>
           </div>
         </>
+      )}
+      {tab === 'spaces' && (
+        <p data-testid="catalog-spaces-later" className="mt-6 text-sm text-text-secondary">
+          A planner for spaces comes later.
+        </p>
+      )}
+      </>
       )}
     </div>
   )

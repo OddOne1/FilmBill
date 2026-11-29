@@ -11,7 +11,7 @@ import type { DeviceAvailability, GearAvailability, GearDay } from "@/types";
 import { DeviceThumb } from "./gear-chrome";
 
 /**
- * Gear → Planner (B2c-2): devices as rows, days as columns, on B2c-1's
+ * Catalog → Equipment → Planner (B2c-2; CAT-1 moved it from Gear): devices as rows, days as columns, on B2c-1's
  * planner grid. Each cell shows booked plus scheduled against owned
  * ("2+1/3") — the API's numbers for the day, not added up here — and an
  * overbooked day is red; a click on a
@@ -41,10 +41,19 @@ const WORD: Record<string, string> = {
   free: "free",
 };
 
-export function GearPlanner({ categories }: { categories: string[] }) {
+export function GearPlanner({
+  categories,
+  initialCategory = "",
+  search = "",
+}: {
+  categories: string[];
+  /** CAT-1: the Equipment list's filters carry over into the planner. */
+  initialCategory?: string;
+  search?: string;
+}) {
   const [from, setFrom] = React.useState<IsoDate>(() => todayIso());
   const [span, setSpan] = React.useState(7);
-  const [category, setCategory] = React.useState("");
+  const [category, setCategory] = React.useState(initialCategory);
   const [data, setData] = React.useState<GearAvailability | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<{ device: DeviceAvailability; day: GearDay } | null>(null);
@@ -53,6 +62,7 @@ export function GearPlanner({ categories }: { categories: string[] }) {
   React.useEffect(() => {
     const params = new URLSearchParams({ from, to });
     if (category) params.set("category", category);
+    if (search.trim()) params.set("q", search.trim());
     const handle = setTimeout(() => {
       api
         .get<GearAvailability>(`/gear/availability?${params.toString()}`)
@@ -65,7 +75,7 @@ export function GearPlanner({ categories }: { categories: string[] }) {
         );
     }, 150);
     return () => clearTimeout(handle);
-  }, [from, to, category]);
+  }, [from, to, category, search]);
 
   return (
     <div data-testid="gear-planner" className="mt-5">

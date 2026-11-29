@@ -27,6 +27,7 @@ import {
 import { usePermissions } from '@/hooks/use-permissions'
 import { DeviceThumb } from '../equipment/gear-chrome'
 import { OwnedGear, type OwnedGearTab } from './gear/owned-gear'
+import { PeopleTab } from './people-tab'
 
 /**
  * One catalog item: what it is, and what it costs — and, for equipment, what
@@ -74,7 +75,7 @@ interface RateDraft {
   amount: string
 }
 
-type ItemTab = 'details' | 'rates' | OwnedGearTab
+type ItemTab = 'details' | 'rates' | 'people' | OwnedGearTab
 
 const GEAR_TABS: { key: OwnedGearTab; label: string }[] = [
   { key: 'ownership', label: 'Ownership' },
@@ -88,7 +89,7 @@ export default function ItemDetailPage() {
   const params = useParams<{ id: string }>()
   const itemId = params?.id
   const { loaded, canEdit, refused } = useCatalogAccess()
-  const { can } = usePermissions()
+  const { can, active } = usePermissions()
   const [tab, setTab] = React.useState<ItemTab>('details')
   React.useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('tab')
@@ -191,6 +192,11 @@ export default function ItemDetailPage() {
             (ownership !== null && (entry.key !== 'bookings' || can('projects.view'))),
         )
       : []),
+    // A crew role: who has it. Only with the crew permission (D111) — the
+    // API answers 404 without it, so the tab is not there to be dead.
+    ...(item.kind === 'labor' && can('parties.view')
+      ? [{ key: 'people' as ItemTab, label: `People${item.people_count != null ? ` (${item.people_count})` : ''}` }]
+      : []),
   ]
   const shown = tabs.some((entry) => entry.key === tab) ? tab : 'details'
 
@@ -285,7 +291,9 @@ export default function ItemDetailPage() {
         ))}
       </nav>
 
-      {shown !== 'details' && shown !== 'rates' && (
+      {shown === 'people' && <PeopleTab itemId={item.id} currency={active?.default_currency ?? 'EUR'} />}
+
+      {shown !== 'details' && shown !== 'rates' && shown !== 'people' && (
         ownership ? (
           <OwnedGear
             deviceId={ownership.device_id}

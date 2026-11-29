@@ -576,6 +576,7 @@ def availability(
     max_rate: Optional[Decimal] = Query(default=None, ge=0, description="Effective day rate at most. Needs budgets.view."),
     project_id: Optional[uuid.UUID] = Query(default=None, description="Only people on this project."),
     search: Optional[str] = Query(default=None, max_length=255),
+    party_id: Optional[uuid.UUID] = Query(default=None, description="CAT-1: one person (a role's People tab links here)."),
     available_only: bool = Query(default=False, description="Only people free on every day of the range."),
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_view),
@@ -611,6 +612,8 @@ def availability(
         query = query.filter(
             or_(Party.name.ilike(needle), Party.first_name.ilike(needle), Party.last_name.ilike(needle))
         )
+    if party_id is not None:
+        query = query.filter(Party.id == party_id)
     people = query.order_by(*party_service.sort_key_columns()).limit(500).all()
     ids = [p.id for p in people]
     cells = service.grid(db, company_id, ids, from_, to)

@@ -36,14 +36,24 @@ export function CrewAvailabilityView({
   laborItems,
   canSeeRates,
   currency,
+  initialRole = '',
+  partyId,
+  onClearPerson,
 }: {
   laborItems: { item_id: string; name: string }[]
   canSeeRates: boolean
   currency: string
+  /** CAT-1: the same grid is Catalog → Crew & labour → Planner, opened on
+   *  one role (a role's People tab), or on one person. One component, two
+   *  entrances. */
+  initialRole?: string
+  partyId?: string
+  onClearPerson?: () => void
 }) {
   const [from, setFrom] = React.useState<IsoDate>(() => todayIso())
   const [span, setSpan] = React.useState(7)
-  const [role, setRole] = React.useState('')
+  const [role, setRole] = React.useState(initialRole)
+  React.useEffect(() => setRole(initialRole), [initialRole])
   const [maxRate, setMaxRate] = React.useState('')
   const [projectId, setProjectId] = React.useState('')
   const [projects, setProjects] = React.useState<{ id: string; name: string }[]>([])
@@ -64,6 +74,7 @@ export function CrewAvailabilityView({
     if (role) params.set('role_item_id', role)
     if (canSeeRates && maxRate.trim()) params.set('max_rate', maxRate.trim().replace(',', '.'))
     if (projectId) params.set('project_id', projectId)
+    if (partyId) params.set('party_id', partyId)
     const handle = setTimeout(() => {
       api
         .get<CrewAvailability>(`/crew/availability?${params.toString()}`)
@@ -74,7 +85,7 @@ export function CrewAvailabilityView({
         .catch((err) => setError(err instanceof ApiError ? err.detail : 'The availability could not be loaded. Try again.'))
     }, 150)
     return () => clearTimeout(handle)
-  }, [from, to, role, maxRate, projectId, canSeeRates])
+  }, [from, to, role, maxRate, projectId, canSeeRates, partyId])
 
   return (
     <div data-testid="crew-availability" className="mt-4">
@@ -139,6 +150,16 @@ export function CrewAvailabilityView({
             </option>
           ))}
         </select>
+        {partyId && (
+          <button
+            type="button"
+            data-testid="crew-availability-one-person"
+            onClick={() => onClearPerson?.()}
+            className="rounded-full border border-border px-2 py-0.5 text-text-secondary hover:text-text-primary"
+          >
+            One person · show everyone
+          </button>
+        )}
         <span className="ml-auto flex gap-2 text-text-tertiary">
           {Object.entries(STATE_WORD).map(([state, word]) => (
             <span key={state} className="inline-flex items-center gap-1">

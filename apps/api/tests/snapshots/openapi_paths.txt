@@ -23,6 +23,7 @@ GET /catalog/items
 GET /catalog/items/by-device/{device_id}
 GET /catalog/items/export.csv
 GET /catalog/items/{item_id}
+GET /catalog/items/{item_id}/people
 GET /catalog/rental-factor-groups
 GET /catalog/rental-factor-groups/{group_id}/factor
 GET /catalog/units

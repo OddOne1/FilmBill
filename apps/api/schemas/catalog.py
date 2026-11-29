@@ -310,6 +310,10 @@ class ItemResponse(BaseModel):
     owned_summary: Optional[OwnedSummary] = None
     #: On `GET /catalog/items/{id}` only: the whole ownership part.
     ownership: Optional[ItemOwnership] = None
+    #: CAT-1, on a crew role (`labor`): how many crew contacts hold it
+    #: (active role, active crew). `null` without the crew permission
+    #: (`parties.view`, D111) and on every other kind.
+    people_count: Optional[int] = None
 
 
 class ItemWrite(BaseModel):
@@ -394,6 +398,29 @@ class ItemCreate(ItemWrite):
     #: one transaction. Needs `devices.edit` (else 404).
     owned: bool = False
     ownership: Optional[OwnershipWrite] = None
+
+
+class ItemPerson(BaseModel):
+    """One crew contact who holds a role (CAT-1, the People tab)."""
+
+    party_id: uuid.UUID
+    name: str
+    #: R2: linked to a login of this company — the "Team" chip.
+    is_team_member: bool
+    #: False for a role the person set for themselves that nobody confirmed.
+    confirmed: bool
+    #: `own` · `typical` · `none` — which rate applies.
+    rate_source: str
+    #: Day rates, cost; `null` without `budgets.view` (`rates_visible`).
+    own_day_rate: Optional[Money] = None
+    typical_day_rate: Optional[Money] = None
+    effective_day_rate: Optional[Money] = None
+
+
+class ItemPeople(BaseModel):
+    item_id: uuid.UUID
+    rates_visible: bool
+    people: list[ItemPerson]
 
 
 class ItemForDevice(BaseModel):

@@ -24,9 +24,11 @@ vi.mock('next/navigation', () => ({
 import { api } from '@/lib/api'
 import { CatalogItemsList } from '../items-list'
 
-/** CAT-1: the list is a tab now; these are the Equipment tab's. */
+/** CAT-1: the list is a tab now. These are the Other items tab's — the
+ *  one that kept every column of the old single list (SKU, kind, unit, both
+ *  rates); the Equipment and Crew columns are `catalog-tabs.test.tsx`'s. */
 function CatalogPage() {
-  return <CatalogItemsList tab="equipment" />
+  return <CatalogItemsList tab="other" />
 }
 import { useCompanyStore } from '@/stores/company-store'
 import type { Item, ItemPage } from '@/types'
@@ -89,7 +91,7 @@ function page(items: Item[]): ItemPage {
   return { items, total: items.length, limit: 50, offset: 0 }
 }
 
-function seedCompany(permissions = ['catalog.view', 'catalog.edit']) {
+function seedCompany(permissions = ['catalog.view', 'catalog.edit', 'budgets.view']) {
   useCompanyStore.setState({
     companies: [
       {
