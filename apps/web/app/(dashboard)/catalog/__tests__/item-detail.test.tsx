@@ -23,6 +23,11 @@ vi.mock('next/navigation', () => ({
 
 import { api, ApiError } from '@/lib/api'
 import ItemDetailPage from '../[id]/page'
+
+/** CAT-1: the rates are the item page's Rates tab. */
+async function openRates() {
+  fireEvent.click(await screen.findByTestId('item-tab-rates'))
+}
 import { useCompanyStore } from '@/stores/company-store'
 import type { Item, TaxClass } from '@/types'
 
@@ -170,6 +175,7 @@ describe('the rate table', () => {
   it('shows every rate with its period and amount, as sent', async () => {
     mockApi()
     render(<ItemDetailPage />)
+    await openRates()
 
     await waitFor(() =>
       expect(screen.getAllByTestId('rate-row')).toHaveLength(3),
@@ -183,6 +189,7 @@ describe('the rate table', () => {
     mockApi()
     vi.mocked(api.put).mockResolvedValue([] as never)
     render(<ItemDetailPage />)
+    await openRates()
     await waitFor(() =>
       expect(screen.getAllByTestId('rate-row')).toHaveLength(3),
     )
@@ -206,6 +213,7 @@ describe('the rate table', () => {
     mockApi()
     vi.mocked(api.put).mockResolvedValue([] as never)
     render(<ItemDetailPage />)
+    await openRates()
     await waitFor(() =>
       expect(screen.getAllByTestId('rate-row')).toHaveLength(3),
     )
@@ -225,6 +233,7 @@ describe('the rate table', () => {
       new ApiError(422, 'a rate cannot be negative; got -5.00'),
     )
     render(<ItemDetailPage />)
+    await openRates()
     await waitFor(() =>
       expect(screen.getAllByTestId('rate-row')).toHaveLength(3),
     )
@@ -286,8 +295,9 @@ describe('without catalog.edit', () => {
     )
     expect(screen.getByTestId('catalog-read-only')).toBeInTheDocument()
     expect(screen.queryByTestId('item-save')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('rates-save')).not.toBeInTheDocument()
     expect(screen.queryByTestId('item-toggle-active')).not.toBeInTheDocument()
+    await openRates()
+    expect(screen.queryByTestId('rates-save')).not.toBeInTheDocument()
     expect(screen.getAllByLabelText('Amount')[0]).toBeDisabled()
   })
 })

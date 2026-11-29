@@ -114,7 +114,7 @@ export function CrewRolesSection({
     <section data-testid="crew-roles" aria-label="Roles & rates" className="mt-8 border-t border-border pt-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-medium text-text-primary">Roles &amp; rates</h2>
-        <Link href="/catalog?kind=labor" data-testid="crew-roles-typical-link" className="text-xs text-accent hover:underline">
+        <Link href="/catalog/crew" data-testid="crew-roles-typical-link" className="text-xs text-accent hover:underline">
           Edit typical rates
         </Link>
       </div>

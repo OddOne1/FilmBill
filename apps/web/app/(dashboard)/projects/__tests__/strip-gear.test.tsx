@@ -21,8 +21,8 @@ import { datesBetween, monthGridFor } from '@/lib/calendar-dates'
 import { StripGear } from '../[id]/calendar/strip-gear'
 import { MonthGrid } from '../[id]/calendar/month-grid'
 import { GearTab } from '../[id]/gear-tab'
-import { GearPlanner } from '../../gear/gear-planner'
-import { BookingsTab } from '../../gear/[id]/bookings-tab'
+import { GearPlanner } from '../../catalog/equipment/gear-planner'
+import { BookingsTab } from '../../catalog/[id]/gear/bookings-tab'
 import type {
   CalendarStrip,
   DeviceAvailability,

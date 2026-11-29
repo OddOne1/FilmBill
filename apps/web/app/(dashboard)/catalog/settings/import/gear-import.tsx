@@ -5,25 +5,31 @@ import { api, ApiError } from '@/lib/api'
 import type { DeviceImportPreview, DeviceImportResult, DeviceImportRow } from '@/types'
 
 /**
- * Import the gear list from a CSV file: preview, tick, apply.
+ * Import what you own from a CSV file: preview, tick, apply (CAT-1: the
+ * gear import, under Catalog → Settings → Import / Export).
  *
- * The verdict per line is the API's. A line naming a device you already have
- * is held back; when that device is archived the line can be ticked to add a
- * new one beside it, and when it is active it cannot — the sentence says to
- * rename the line in the file. An import never changes existing gear.
+ * The verdict per line is the API's. **"name" is the equipment item's
+ * name**: a line naming an item in the catalog that you do not own yet
+ * records that you own it (its rates stay as they are); a new name creates
+ * the item and what you own of it. A line naming an item you already own is
+ * held back; when you no longer own it the line can be ticked to add a new
+ * item beside it, and otherwise it cannot — the sentence says to rename the
+ * line in the file. An import never changes what is already on file.
  */
 
 const ACTION_LABELS: Record<string, string> = {
-  create: 'New device',
+  create: 'New item, owned',
+  attach: 'In the catalog: records that you own it',
   duplicate: 'Already on file',
   error: 'Cannot be read',
   created: 'Added',
+  attached: 'Ownership recorded',
   skipped: 'Skipped',
 }
 
 function actionClass(action: string): string {
   if (action === 'error') return 'text-danger'
-  if (action === 'create' || action === 'created') return 'text-success'
+  if (action === 'create' || action === 'created' || action === 'attach' || action === 'attached') return 'text-success'
   if (action === 'duplicate') return 'text-warning'
   return 'text-text-secondary'
 }
@@ -71,7 +77,7 @@ export function GearImport({ onApplied }: { onApplied: () => void }) {
     }
   }
 
-  const toCreate = preview ? preview.created + ticked.size : 0
+  const toCreate = preview ? preview.created + (preview.attached ?? 0) + ticked.size : 0
   const rows: DeviceImportRow[] = applied?.rows ?? preview?.rows ?? []
   const showPrice = rows.some((row) => row.price != null)
 
@@ -93,10 +99,13 @@ export function GearImport({ onApplied }: { onApplied: () => void }) {
       </label>
       <p className="mt-2 text-xs text-text-tertiary">
         Columns <code>name;category;quantity;price;serials;notes</code> — only
-        the name is required, an empty quantity is 0. Several serial numbers
-        are separated by <code>|</code>. Prices with a decimal comma
-        (<code>65.000,00</code>) or a dot (<code>65000.00</code>). Existing
-        devices are never changed.
+        the name is required, an empty quantity is 0. The name is the
+        equipment item&rsquo;s: a line naming an item already in the catalog
+        records that you own it, a new name creates the item too. Several
+        serial numbers are separated by <code>|</code>. Prices with a decimal
+        comma (<code>65.000,00</code>) or a dot (<code>65000.00</code>); a
+        price like <code>1.500</code> is refused because it could mean
+        either. Nothing already on file is changed.
       </p>
 
       {busy && <p className="mt-3 text-sm text-text-secondary">Working…</p>}
@@ -110,8 +119,8 @@ export function GearImport({ onApplied }: { onApplied: () => void }) {
         <>
           <p data-testid="gear-import-counts" className="mt-4 text-sm text-text-primary">
             {applied
-              ? `${applied.created} added with ${applied.units_created} serial numbers, ${applied.skipped} skipped, ${applied.errors} could not be read.`
-              : `${preview.created} new, ${preview.duplicates} already on file, ${preview.errors} cannot be read.`}
+              ? `${applied.created} added and ${applied.attached ?? 0} recorded as owned, with ${applied.units_created} serial numbers, ${applied.skipped} skipped, ${applied.errors} could not be read.`
+              : `${preview.created} new, ${preview.attached ?? 0} already in the catalog, ${preview.duplicates} already owned, ${preview.errors} cannot be read.`}
           </p>
 
           {!applied && (
@@ -123,7 +132,7 @@ export function GearImport({ onApplied }: { onApplied: () => void }) {
                 onClick={() => void apply()}
                 className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
               >
-                Add {toCreate} {toCreate === 1 ? 'device' : 'devices'}
+                Import {toCreate} {toCreate === 1 ? 'line' : 'lines'}
               </button>
               {toCreate === 0 && (
                 <p data-testid="gear-import-why" className="mt-2 text-xs text-text-tertiary">

@@ -49,3 +49,38 @@ describe('an old /crew address', () => {
     expect(fs.existsSync(path.join(app, 'crew'))).toBe(false)
   })
 })
+
+/** CAT-1 part 2: Catalog and Gear are one. The catalog's settings screens
+ *  moved under Catalog → Settings and the gear list is the Equipment tab;
+ *  every old address still opens, on the redirect table Next.js reads. */
+describe('old catalog and gear addresses', () => {
+  const moved: [string, string][] = [
+    ['/catalog/categories', '/catalog/settings/categories'],
+    ['/catalog/units', '/catalog/settings/units'],
+    ['/catalog/rental-factors', '/catalog/settings/rental-factors'],
+    ['/catalog/import', '/catalog/settings/import'],
+    ['/catalog/calculator', '/catalog/settings/calculator'],
+    ['/gear', '/catalog/equipment'],
+  ]
+
+  it.each(moved)('%s opens %s', async (source, destination) => {
+    const redirects: { source: string; destination: string; permanent: boolean }[] =
+      await nextConfig.redirects()
+    expect(redirects.find((entry) => entry.source === source)).toEqual({ source, destination, permanent: false })
+  })
+
+  it('each new address is a real page, and no page is left at an old one', () => {
+    const app = path.join(__dirname, '..', 'app', '(dashboard)')
+    for (const [source, destination] of moved) {
+      expect(fs.existsSync(path.join(app, ...destination.split('/').filter(Boolean), 'page.tsx'))).toBe(true)
+      expect(fs.existsSync(path.join(app, ...source.split('/').filter(Boolean), 'page.tsx'))).toBe(false)
+    }
+  })
+
+  it('/gear/{device id} is not a static redirect: it needs the device\'s item (see gear-redirect.test.tsx)', async () => {
+    const redirects: { source: string }[] = await nextConfig.redirects()
+    expect(redirects.some((entry) => entry.source.startsWith('/gear/'))).toBe(false)
+    const app = path.join(__dirname, '..', 'app', '(dashboard)')
+    expect(fs.existsSync(path.join(app, 'gear', '[id]', 'page.tsx'))).toBe(true)
+  })
+})

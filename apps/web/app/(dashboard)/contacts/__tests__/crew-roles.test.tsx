@@ -115,7 +115,7 @@ describe('Roles & rates on the person page', () => {
     expect(within(row).getByTestId('crew-role-effective')).toHaveTextContent('650.00')
     expect(within(row).getByTestId('crew-role-source')).toHaveTextContent(/own, \+.*50\.00 above typical/)
     expect(within(row).getByTestId('crew-role-typical')).toHaveTextContent(/typical: .*600\.00/)
-    expect(screen.getByTestId('crew-roles-typical-link')).toHaveAttribute('href', '/catalog?kind=labor')
+    expect(screen.getByTestId('crew-roles-typical-link')).toHaveAttribute('href', '/catalog/crew')
   })
 
   it('adds a role from the labor items with an own rate, and offers a matching tag once', async () => {
@@ -242,7 +242,7 @@ describe('Contacts → Crew: role and rate', () => {
     expect(within(cell).getByTestId('crew-rate-source')).toHaveTextContent('own')
     // The catalog role and the remaining tag are both shown.
     expect(screen.getByTestId('crew-row-role')).toHaveTextContent('DoP')
-    expect(screen.getByTestId('crew-typical-rates-link')).toHaveAttribute('href', '/catalog?kind=labor')
+    expect(screen.getByTestId('crew-typical-rates-link')).toHaveAttribute('href', '/catalog/crew')
   })
 
   it('shows lowest to highest when no role is selected', async () => {

@@ -9,9 +9,8 @@ import { type CategoryNode, buildTree } from './tree'
 import {
   CatalogNoAccess,
   CatalogReadOnlyNotice,
-  CatalogTabs,
   useCatalogAccess,
-} from '../catalog-chrome'
+} from '../../catalog-chrome'
 
 /**
  * The category tree.
@@ -75,10 +74,10 @@ export default function CategoriesPage() {
   const tree = buildTree(categories)
 
   return (
-    <div className="max-w-4xl p-8">
+    <div className="max-w-4xl py-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-text-primary">Categories</h1>
+          <h2 className="text-base font-semibold text-text-primary">Categories</h2>
           <p className="mt-1 text-sm text-text-secondary">
             How the price list is grouped. A category belongs to one kind of
             item and may sit inside another.
@@ -97,7 +96,6 @@ export default function CategoriesPage() {
       </div>
 
       {loaded && !canEdit && <CatalogReadOnlyNotice />}
-      <CatalogTabs />
 
       <label className="mt-4 flex items-center gap-2 text-xs text-text-secondary">
         <input

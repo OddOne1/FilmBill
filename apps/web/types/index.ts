@@ -348,6 +348,10 @@ export type UnitStatus = DeviceUnit['status']
 // ─── Catalog (A1) ───────────────────────────────────────────────────────────
 
 export type Item = Schemas['ItemResponse']
+// CAT-1: ownership is part of the equipment item.
+export type ItemOwnership = Schemas['ItemOwnership']
+export type OwnedSummary = Schemas['OwnedSummary']
+export type ItemForDevice = Schemas['ItemForDevice']
 export type ItemPage = Schemas['ItemPage']
 export type ItemWrite = Schemas['ItemWrite']
 export type ItemRate = Schemas['ItemRateResponse']

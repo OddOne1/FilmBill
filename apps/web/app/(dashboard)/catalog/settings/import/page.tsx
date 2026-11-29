@@ -3,13 +3,15 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { api, ApiError } from '@/lib/api'
+import { saveBlob } from '@/lib/save-file'
+import { usePermissions } from '@/hooks/use-permissions'
 import type { ImportApplyResult, ImportPreview, ImportRow } from '@/types'
 import {
   CatalogNoAccess,
   CatalogReadOnlyNotice,
-  CatalogTabs,
   useCatalogAccess,
-} from '../catalog-chrome'
+} from '../../catalog-chrome'
+import { GearImport } from './gear-import'
 
 /**
  * Import a price list from a CSV file.
@@ -38,15 +40,97 @@ function actionClass(action: string): string {
   return 'text-text-secondary'
 }
 
-export default function ImportPage() {
+/**
+ * Catalog → Settings → Import / Export (CAT-1): one page, three sections —
+ * the items (the price list's CSV import, and an export in the same
+ * columns), what you own (the gear import and export), and the crew (whose
+ * import lives with the crew list in Contacts).
+ */
+export default function ImportExportPage() {
   const { loaded, canEdit, refused } = useCatalogAccess()
+  const { can } = usePermissions()
+  const [error, setError] = React.useState<string | null>(null)
+  if (refused) return <CatalogNoAccess title="Import / Export" />
+
+  const download = async (path: string, name: string) => {
+    setError(null)
+    try {
+      saveBlob(await api.download(path), name)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.detail : 'The export failed. Try again.')
+    }
+  }
+
+  return (
+    <div className="max-w-5xl py-6">
+      <h2 className="text-base font-semibold text-text-primary">Import / Export</h2>
+      {loaded && !canEdit && <CatalogReadOnlyNotice />}
+      {error && (
+        <p role="alert" data-testid="export-error" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      )}
+
+      <section data-testid="import-section-items" className="mt-6">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold text-text-primary">Items</h3>
+          <button
+            type="button"
+            data-testid="items-export"
+            onClick={() => void download('/catalog/items/export.csv', 'catalog.csv')}
+            className="rounded-md border border-border px-3 py-1.5 text-xs text-text-primary"
+          >
+            Export items (CSV)
+          </button>
+        </div>
+        <ItemsImport />
+      </section>
+
+      <section data-testid="import-section-gear" className="mt-10">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold text-text-primary">Equipment you own</h3>
+          {can('devices.view') && (
+            <button
+              type="button"
+              data-testid="gear-export"
+              onClick={() => void download('/devices/export.csv', 'gear.csv')}
+              className="rounded-md border border-border px-3 py-1.5 text-xs text-text-primary"
+            >
+              Export what you own (CSV)
+            </button>
+          )}
+        </div>
+        {can('devices.edit') ? (
+          <GearImport onApplied={() => undefined} />
+        ) : (
+          <p data-testid="gear-import-not-allowed" className="mt-2 text-xs text-text-tertiary">
+            Importing what you own needs the gear edit permission. An owner or administrator can grant it under
+            Settings → Company → Members.
+          </p>
+        )}
+      </section>
+
+      <section data-testid="import-section-crew" className="mt-10">
+        <h3 className="text-sm font-semibold text-text-primary">Crew</h3>
+        <p className="mt-1 text-sm text-text-secondary">
+          The crew list is imported and exported with the crew themselves:{' '}
+          <Link href="/contacts?tab=crew" data-testid="crew-import-link" className="text-accent hover:underline">
+            Contacts → Crew → Import CSV
+          </Link>
+          .
+        </p>
+      </section>
+    </div>
+  )
+}
+
+function ItemsImport() {
+  const { canEdit } = useCatalogAccess()
   const [file, setFile] = React.useState<File | null>(null)
   const [preview, setPreview] = React.useState<ImportPreview | null>(null)
   const [applied, setApplied] = React.useState<ImportApplyResult | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
-
-  if (refused) return <CatalogNoAccess title="Import CSV" />
 
   const result: ImportPreview | null = applied ?? preview
 
@@ -89,15 +173,13 @@ export default function ImportPage() {
   }
 
   return (
-    <div className="max-w-5xl p-8">
-      <h1 className="text-lg font-semibold text-text-primary">Import CSV</h1>
+    <div>
       <p className="mt-1 text-sm text-text-secondary">
         A price list as a CSV file. Existing SKUs are updated, new ones
-        created; nothing is ever deleted or retired by an import.
+        created; nothing is ever deleted or retired by an import. The export
+        has the same columns, so it can be edited and imported back (an item
+        without an SKU needs one first).
       </p>
-
-      {loaded && !canEdit && <CatalogReadOnlyNotice />}
-      <CatalogTabs />
 
       {canEdit ? (
         <div className="mt-5 rounded-md border border-border bg-bg-secondary p-4">

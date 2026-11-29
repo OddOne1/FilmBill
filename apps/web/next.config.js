@@ -26,6 +26,16 @@ const nextConfig = {
       // L1b: locations live in each project (its Locations tab); there is no
       // general Locations page any more.
       { source: '/locations', destination: '/projects', permanent: false },
+      // CAT-1: Catalog and Gear are one. The catalog's settings screens are
+      // under Catalog → Settings; the gear list is the Equipment tab. An
+      // old `/gear/{device id}` is NOT here: it needs the device's item,
+      // which `app/(dashboard)/gear/[id]/page.tsx` asks the API for.
+      { source: '/catalog/categories', destination: '/catalog/settings/categories', permanent: false },
+      { source: '/catalog/units', destination: '/catalog/settings/units', permanent: false },
+      { source: '/catalog/rental-factors', destination: '/catalog/settings/rental-factors', permanent: false },
+      { source: '/catalog/import', destination: '/catalog/settings/import', permanent: false },
+      { source: '/catalog/calculator', destination: '/catalog/settings/calculator', permanent: false },
+      { source: '/gear', destination: '/catalog/equipment', permanent: false },
     ]
   },
 }

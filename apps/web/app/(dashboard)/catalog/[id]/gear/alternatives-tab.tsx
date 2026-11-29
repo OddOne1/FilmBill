@@ -9,7 +9,7 @@ import type {
   DeviceAlternatives,
   DeviceDetail,
 } from "@/types";
-import { DeviceThumb } from "../gear-chrome";
+import { DeviceThumb, itemHref } from "../../equipment/gear-chrome";
 import { DevicePicker, useOtherDevices } from "./device-picker";
 
 /**
@@ -150,7 +150,7 @@ export function AlternativesTab({
                 size={24}
               />
               <Link
-                href={`/gear/${row.device.id}`}
+                href={itemHref(row.device)}
                 className="text-text-primary underline"
               >
                 {row.device.name}
@@ -216,7 +216,7 @@ function AlternativeRow({
       </span>
       <DeviceThumb url={row.alternative.thumbnail_url} name={name} size={28} />
       <Link
-        href={`/gear/${row.alternative.id}`}
+        href={itemHref(row.alternative)}
         className="font-medium text-text-primary underline"
       >
         {name}

@@ -21,7 +21,7 @@ import type {
   GearWarning,
   ProjectGearStrip,
 } from '@/types'
-import { DeviceThumb } from '../../../gear/gear-chrome'
+import { DeviceThumb } from '../../../catalog/equipment/gear-chrome'
 
 /**
  * The strip panel's Gear section (B2c-2), below Crew.
@@ -647,7 +647,7 @@ function GearPicker({
         !error && <p className="mt-2 text-text-secondary">Loading the gear…</p>
       ) : data.devices.length === 0 ? (
         <p data-testid="gear-picker-empty" className="mt-2 text-text-secondary">
-          No gear matches. Change the search or the category, or add the device on the Gear page first.
+          No gear matches. Change the search or the category, or add the item under Catalog → Equipment first.
         </p>
       ) : (
         <ul className="mt-2 max-h-64 space-y-0.5 overflow-y-auto">

@@ -10,7 +10,7 @@ import type {
   DeviceDependency,
   DeviceDetail,
 } from "@/types";
-import { DeviceThumb } from "../gear-chrome";
+import { DeviceThumb, itemHref } from "../../equipment/gear-chrome";
 import { DevicePicker, useOtherDevices } from "./device-picker";
 
 /**
@@ -171,7 +171,7 @@ export function DependenciesTab({
                 size={24}
               />
               <Link
-                href={`/gear/${link.parent.id}`}
+                href={itemHref(link.parent)}
                 className="text-text-primary underline"
               >
                 {link.parent.name}
@@ -234,7 +234,7 @@ function DependencyRow({
             size={24}
           />
           <Link
-            href={`/gear/${link.associated.id}`}
+            href={itemHref(link.associated)}
             className="text-text-primary underline"
           >
             {link.associated.name}

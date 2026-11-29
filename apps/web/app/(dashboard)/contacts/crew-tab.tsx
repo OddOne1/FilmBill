@@ -267,7 +267,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
       {canEdit && (
         <p className="mt-2 text-xs text-text-tertiary">
           Roles are the catalog&apos;s labor items, and their cost per day is the typical rate.{' '}
-          <Link href="/catalog?kind=labor" data-testid="crew-typical-rates-link" className="text-accent hover:underline">
+          <Link href="/catalog/crew" data-testid="crew-typical-rates-link" className="text-accent hover:underline">
             Edit typical rates
           </Link>
         </p>

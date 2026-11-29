@@ -8,9 +8,8 @@ import type { PeriodUnit, Unit } from '@/types'
 import {
   CatalogNoAccess,
   CatalogReadOnlyNotice,
-  CatalogTabs,
   useCatalogAccess,
-} from '../catalog-chrome'
+} from '../../catalog-chrome'
 
 /**
  * Units of measure.
@@ -60,10 +59,10 @@ export default function UnitsPage() {
   if (refused) return <CatalogNoAccess title="Units" />
 
   return (
-    <div className="max-w-4xl p-8">
+    <div className="max-w-4xl py-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-text-primary">Units</h1>
+          <h2 className="text-base font-semibold text-text-primary">Units</h2>
           <p className="mt-1 text-sm text-text-secondary">
             What a quantity is counted in. The period decides what the engine
             multiplies by.
@@ -82,7 +81,6 @@ export default function UnitsPage() {
       </div>
 
       {loaded && !canEdit && <CatalogReadOnlyNotice />}
-      <CatalogTabs />
 
       {adding && (
         <NewUnitForm

@@ -31,22 +31,34 @@ vi.mock("@/lib/api", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/gear",
-  useParams: () => ({ id: "d1" }),
-  useRouter: () => ({ push }),
+  usePathname: () => "/catalog/i1",
+  useParams: () => ({ id: "i1" }),
+  useRouter: () => ({ push, replace: push }),
 }));
 
 import { api } from "@/lib/api";
-import GearPage from "../page";
-import DevicePage from "../[id]/page";
+import { OwnedGear } from "../[id]/gear/owned-gear";
 import { useCompanyStore } from "@/stores/company-store";
 
 /**
- * The gear screens. What is under test is what they SEND — the quantity
- * question on retire and reactivate, ticked by default; a pasted list split
- * into serial numbers; a German price turned into the API's dot — and that
- * a role without `budgets.view` is shown no price and no way to edit.
+ * The gear screens — since CAT-1 the ownership part of an equipment item,
+ * the old device page's tabs moved onto the item page (`OwnedGear`). What
+ * is under test is what they SEND — the quantity question on retire and
+ * reactivate, ticked by default; a pasted list split into serial numbers; a
+ * German price turned into the API's dot — and that a role without
+ * `budgets.view` is shown no price and no way to edit.
+ *
+ * Gone with CAT-1, and why: "the gear list" (the Equipment tab replaces it,
+ * `equipment-tab.test.tsx`) and "rental prices on the device" (the rates are
+ * the item's own Rates tab; there is nothing to set up any more).
  */
+function DevicePage() {
+  return <OwnedGear deviceId="d1" itemId="i1" />;
+}
+
+function item(overrides: Record<string, unknown> = {}) {
+  return { id: "i1", name_de: "Alexa 35", kind: "equipment_rental", ...overrides };
+}
 
 const OWNER = [
   "devices.view",
@@ -135,16 +147,6 @@ function rental(overrides: Record<string, unknown> = {}) {
   };
 }
 
-const LINKED = {
-  linked: true,
-  item_id: "i1",
-  item_name: "Alexa 35",
-  item_is_active: true,
-  price_per_day: "1200.00",
-  cost_per_day: "300.00",
-  rental_factor_group_id: "g1",
-  rental_factor_group_name: "Standard",
-};
 
 function unit(overrides: Record<string, unknown> = {}) {
   return {
@@ -211,77 +213,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   seed(OWNER);
   routeGets();
-});
-
-describe("the gear list", () => {
-  it("puts the API counts into words on every row, with the price for a role that may see it", async () => {
-    render(<GearPage />);
-    const row = (await screen.findAllByTestId("gear-row"))[0];
-    expect(within(row).getByTestId("gear-counts")).toHaveTextContent(
-      "3 owned · 2 serial numbers recorded · 1 not yet recorded",
-    );
-    expect(within(row).getByRole("link", { name: "Alexa 35" })).toHaveAttribute(
-      "href",
-      "/gear/d1",
-    );
-    expect(row).toHaveTextContent("65,000.00");
-  });
-
-  it("shows staff the gear and the counts, no price column, and why there is nothing to edit", async () => {
-    seed(STAFF);
-    routeGets(device({ purchase_price: null, price_visible: false }));
-    render(<GearPage />);
-    const row = (await screen.findAllByTestId("gear-row"))[0];
-    expect(within(row).getByTestId("gear-counts")).toHaveTextContent("3 owned");
-    expect(screen.queryByText("Purchase price")).not.toBeInTheDocument();
-    expect(screen.getByTestId("gear-read-only")).toHaveTextContent(
-      "gear edit permission",
-    );
-    expect(screen.queryByTestId("gear-add-open")).not.toBeInTheDocument();
-  });
-
-  it("adding a device sends a German price as the API wants it, and refuses an ambiguous one", async () => {
-    vi.mocked(api.post).mockResolvedValue(device({ id: "new" }));
-    render(<GearPage />);
-    fireEvent.click(await screen.findByTestId("gear-add-open"));
-    expect(screen.getByTestId("gear-add-why")).toHaveTextContent("Type a name");
-    fireEvent.change(screen.getByTestId("gear-add-name"), {
-      target: { value: "Alexa 35" },
-    });
-    fireEvent.change(screen.getByTestId("gear-add-quantity"), {
-      target: { value: "3" },
-    });
-    fireEvent.change(screen.getByTestId("gear-add-price"), {
-      target: { value: "1.500" },
-    });
-    expect(screen.getByTestId("gear-add-save")).toBeDisabled();
-    expect(screen.getByTestId("gear-add-why")).toHaveTextContent(
-      "1.500 could mean either",
-    );
-
-    fireEvent.change(screen.getByTestId("gear-add-price"), {
-      target: { value: "65.000,00" },
-    });
-    fireEvent.click(screen.getByTestId("gear-add-save"));
-    await waitFor(() =>
-      expect(vi.mocked(api.post)).toHaveBeenCalledWith("/devices", {
-        name: "Alexa 35",
-        category: null,
-        quantity_owned: 3,
-        purchase_price: "65000.00",
-        purchase_date: null,
-        notes: null,
-      }),
-    );
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/gear/new"));
-  });
-
-  it("tells somebody without devices.view why the page is closed", () => {
-    seed(["parties.view"]);
-    render(<GearPage />);
-    expect(screen.getByTestId("gear-no-access")).toHaveTextContent("gear list");
-    expect(vi.mocked(api.get)).not.toHaveBeenCalled();
-  });
 });
 
 async function renderUnits() {
@@ -427,15 +358,15 @@ describe("one device", () => {
     );
   });
 
-  it("setting the quantity by hand sends only what changed", async () => {
-    vi.mocked(api.patch).mockResolvedValue(device({ quantity_owned: 5 }));
+  it("setting the quantity by hand sends only what changed, to the item's ownership", async () => {
+    vi.mocked(api.patch).mockResolvedValue(item());
     render(<DevicePage />);
     fireEvent.change(await screen.findByTestId("device-quantity"), {
       target: { value: "5" },
     });
     fireEvent.click(screen.getByTestId("device-save"));
     await waitFor(() =>
-      expect(vi.mocked(api.patch)).toHaveBeenCalledWith("/devices/d1", {
+      expect(vi.mocked(api.patch)).toHaveBeenCalledWith("/catalog/items/i1/ownership", {
         quantity_owned: 5,
       }),
     );
@@ -462,126 +393,6 @@ describe("one device", () => {
     expect(screen.queryByTestId("unit-remove")).not.toBeInTheDocument();
     expect(screen.queryByTestId("units-add-open")).not.toBeInTheDocument();
     expect(screen.getByTestId("gear-read-only")).toBeInTheDocument();
-  });
-});
-
-describe("rental prices on the device", () => {
-  it('has no "Rented out as" picker; without an item it offers Set up rental price', async () => {
-    vi.mocked(api.post).mockResolvedValue(device({ rental: rental(LINKED) }));
-    render(<DevicePage />);
-    const setup = await screen.findByTestId("rental-setup");
-    expect(setup).toHaveTextContent("Set up rental price");
-    expect(screen.queryByText(/Rented out as/)).not.toBeInTheDocument();
-    expect(screen.queryByTestId("device-catalog-item")).not.toBeInTheDocument();
-    fireEvent.click(setup);
-    await waitFor(() =>
-      expect(vi.mocked(api.post)).toHaveBeenCalledWith(
-        "/devices/d1/rental/setup",
-        {},
-      ),
-    );
-    expect(await screen.findByTestId("rental-catalog-name")).toHaveTextContent(
-      "Priced in the catalog as ‘Alexa 35’",
-    );
-    expect(screen.getByRole("link", { name: /Alexa 35/ })).toHaveAttribute(
-      "href",
-      "/catalog/i1",
-    );
-  });
-
-  it("offers the unlinked catalog item of the same name instead of a duplicate", async () => {
-    routeGets(
-      device({
-        rental: rental({ existing_item: { id: "i9", name: "Alexa 35" } }),
-      }),
-    );
-    render(<DevicePage />);
-    expect(await screen.findByTestId("rental-setup")).toHaveTextContent(
-      "Use the existing 'Alexa 35'",
-    );
-  });
-
-  it("saving sends only what changed, a German price as the API wants it", async () => {
-    routeGets(device({ rental: rental(LINKED) }));
-    vi.mocked(api.put).mockResolvedValue(
-      device({ rental: rental({ ...LINKED, price_per_day: "1450.00" }) }),
-    );
-    render(<DevicePage />);
-    const price = await screen.findByTestId("rental-price");
-    expect(price).toHaveValue("1200,00");
-    expect(screen.getByTestId("rental-cost")).toHaveValue("300,00");
-    expect(screen.getByTestId("rental-save")).toBeDisabled();
-    expect(screen.getByTestId("rental-save-why")).toHaveTextContent(
-      "Nothing changed yet.",
-    );
-    fireEvent.change(price, { target: { value: "1.450,00" } });
-    await waitFor(() =>
-      expect(
-        within(screen.getByTestId("rental-group")).getByText("Langzeit"),
-      ).toBeInTheDocument(),
-    );
-    fireEvent.change(screen.getByTestId("rental-group"), {
-      target: { value: "g2" },
-    });
-    fireEvent.click(screen.getByTestId("rental-save"));
-    await waitFor(() =>
-      expect(vi.mocked(api.put)).toHaveBeenCalledWith("/devices/d1/rental", {
-        price_per_day: "1450.00",
-        rental_factor_group_id: "g2",
-      }),
-    );
-    expect(await screen.findByTestId("device-notice")).toHaveTextContent(
-      "the catalog item has the same numbers",
-    );
-  });
-
-  it("without the catalog edit permission the prices are read-only and the page says why", async () => {
-    routeGets(
-      device({
-        rental: rental({
-          ...LINKED,
-          can_edit: false,
-          edit_blocked_reason:
-            "Your role can change gear but not the price list.",
-        }),
-      }),
-    );
-    render(<DevicePage />);
-    expect(await screen.findByTestId("rental-price-read")).toHaveTextContent(
-      "1,200.00",
-    );
-    expect(screen.queryByTestId("rental-form")).not.toBeInTheDocument();
-    expect(screen.getByTestId("rental-why")).toHaveTextContent(
-      "not the price list",
-    );
-  });
-
-  it("staff see the catalog name and no price or cost", async () => {
-    seed(STAFF);
-    routeGets(
-      device({
-        purchase_price: null,
-        price_visible: false,
-        rental: rental({
-          ...LINKED,
-          price_per_day: null,
-          cost_per_day: null,
-          rates_visible: false,
-          can_edit: false,
-          edit_blocked_reason:
-            "You can see the rental prices but not change them.",
-        }),
-      }),
-    );
-    render(<DevicePage />);
-    expect(await screen.findByTestId("rental-catalog-name")).toHaveTextContent(
-      "Alexa 35",
-    );
-    expect(screen.queryByText("Price per day (net)")).not.toBeInTheDocument();
-    expect(screen.queryByText("Cost per day (net)")).not.toBeInTheDocument();
-    expect(screen.getByTestId("rental-why")).toHaveTextContent(
-      "only shown to people who can see budgets",
-    );
   });
 });
 
@@ -1188,7 +999,7 @@ describe("size, weight and the picture", () => {
   };
 
   it("weight and size are sent in metric with a dot, only what changed", async () => {
-    vi.mocked(api.patch).mockResolvedValue(device({ weight_kg: "12.345" }));
+    vi.mocked(api.patch).mockResolvedValue(item());
     render(<DevicePage />);
     fireEvent.change(await screen.findByTestId("device-weight"), {
       target: { value: "12,345" },
@@ -1198,7 +1009,7 @@ describe("size, weight and the picture", () => {
     });
     fireEvent.click(screen.getByTestId("device-save"));
     await waitFor(() =>
-      expect(vi.mocked(api.patch)).toHaveBeenCalledWith("/devices/d1", {
+      expect(vi.mocked(api.patch)).toHaveBeenCalledWith("/catalog/items/i1/ownership", {
         weight_kg: "12.345",
         length_cm: "60.5",
       }),
@@ -1264,16 +1075,6 @@ describe("size, weight and the picture", () => {
     expect(
       await screen.findByTestId("device-picture-placeholder"),
     ).toBeInTheDocument();
-  });
-
-  it("the gear list shows the thumbnail on the row", async () => {
-    routeGets(device(pictured));
-    render(<GearPage />);
-    const row = (await screen.findAllByTestId("gear-row"))[0];
-    expect(within(row).getByTestId("device-thumb")).toHaveAttribute(
-      "src",
-      expect.stringContaining("abc-thumb.webp"),
-    );
   });
 
   it("staff see the picture, the weight and the size, and no way to change them", async () => {

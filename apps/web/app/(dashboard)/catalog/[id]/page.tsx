@@ -21,11 +21,18 @@ import {
   CatalogNoAccess,
   CatalogReadOnlyNotice,
   CatalogTabs,
+  tabForKind,
   useCatalogAccess,
 } from '../catalog-chrome'
+import { usePermissions } from '@/hooks/use-permissions'
+import { DeviceThumb } from '../equipment/gear-chrome'
+import { OwnedGear, type OwnedGearTab } from './gear/owned-gear'
 
 /**
- * One catalog item: what it is, and what it costs.
+ * One catalog item: what it is, and what it costs — and, for equipment, what
+ * the company owns of it (CAT-1). Tabs by kind: every item has Details and
+ * Rates; equipment adds Ownership, and when owned Units, Dependencies,
+ * Alternatives and Bookings — the old gear page's tabs, moved.
  *
  * The rate table is a `PUT` of the whole set, because that is what the
  * endpoint is — `PUT /catalog/items/{id}/rates` replaces the lot and writes
@@ -67,10 +74,26 @@ interface RateDraft {
   amount: string
 }
 
+type ItemTab = 'details' | 'rates' | OwnedGearTab
+
+const GEAR_TABS: { key: OwnedGearTab; label: string }[] = [
+  { key: 'ownership', label: 'Ownership' },
+  { key: 'units', label: 'Units' },
+  { key: 'dependencies', label: 'Dependencies' },
+  { key: 'alternatives', label: 'Alternatives' },
+  { key: 'bookings', label: 'Bookings' },
+]
+
 export default function ItemDetailPage() {
   const params = useParams<{ id: string }>()
   const itemId = params?.id
   const { loaded, canEdit, refused } = useCatalogAccess()
+  const { can } = usePermissions()
+  const [tab, setTab] = React.useState<ItemTab>('details')
+  React.useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('tab')
+    if (wanted) setTab(wanted as ItemTab)
+  }, [])
 
   const [item, setItem] = React.useState<Item | null>(null)
   const [categories, setCategories] = React.useState<ItemCategory[]>([])
@@ -155,26 +178,51 @@ export default function ItemDetailPage() {
     setTimeout(() => setSaved(null), 2500)
   }
 
+  const home = tabForKind(item.kind)
+  const ownership = item.ownership ?? null
+  const isEquipment = item.kind === 'equipment_rental'
+  const tabs: { key: ItemTab; label: string }[] = [
+    { key: 'details', label: 'Details' },
+    { key: 'rates', label: 'Rates' },
+    ...(isEquipment && item.ownership_visible
+      ? GEAR_TABS.filter(
+          (entry) =>
+            entry.key === 'ownership' ||
+            (ownership !== null && (entry.key !== 'bookings' || can('projects.view'))),
+        )
+      : []),
+  ]
+  const shown = tabs.some((entry) => entry.key === tab) ? tab : 'details'
+
   return (
-    <div className="max-w-4xl p-8">
+    <div className="max-w-5xl p-8">
       <Link
-        href="/catalog"
+        href={home.href}
+        data-testid="item-back"
         className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-accent"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> Catalog
+        <ArrowLeft className="h-3.5 w-3.5" /> {home.label}
       </Link>
 
       <div className="mt-3 flex items-start justify-between gap-4">
-        <div>
-          <h1 data-testid="item-name" className="text-lg font-semibold text-text-primary">
-            {item.name_de}
-          </h1>
-          <p className="mt-1 text-sm text-text-secondary">
-            {KIND_LABELS[item.kind] ?? item.kind}
-            {item.sku ? ` · ${item.sku}` : ''}
-            {item.category_path ? ` · ${item.category_path}` : ''}
-            {item.is_active ? '' : ' · retired'}
-          </p>
+        <div className="flex items-start gap-3">
+          {ownership && <DeviceThumb url={ownership.thumbnail_url} name={item.name_de} size={48} />}
+          <div>
+            <h1 data-testid="item-name" className="text-lg font-semibold text-text-primary">
+              {item.name_de}
+            </h1>
+            <p className="mt-1 text-sm text-text-secondary">
+              {KIND_LABELS[item.kind] ?? item.kind}
+              {item.sku ? ` · ${item.sku}` : ''}
+              {item.category_path ? ` · ${item.category_path}` : ''}
+              {item.is_active ? '' : ' · retired'}
+              {isEquipment && item.ownership_visible
+                ? ownership?.is_active
+                  ? ` · ${ownership.quantity_owned} owned`
+                  : ' · renting in'
+                : ''}
+            </p>
+          </div>
         </div>
         {canEdit && (
           <button
@@ -202,9 +250,9 @@ export default function ItemDetailPage() {
         )}
       </div>
 
-      {loaded && !canEdit && <CatalogReadOnlyNotice />}
+      <CatalogTabs current={home.href} />
 
-      <CatalogTabs />
+      {loaded && !canEdit && <CatalogReadOnlyNotice />}
 
       {error && (
         <p role="alert" className="mt-4 text-sm text-danger">
@@ -217,6 +265,43 @@ export default function ItemDetailPage() {
         </p>
       )}
 
+      <nav aria-label="Item" role="tablist" className="mt-5 flex flex-wrap gap-1 border-b border-border">
+        {tabs.map((entry) => (
+          <button
+            key={entry.key}
+            type="button"
+            role="tab"
+            data-testid={`item-tab-${entry.key}`}
+            aria-selected={shown === entry.key}
+            onClick={() => setTab(entry.key)}
+            className={
+              shown === entry.key
+                ? 'border-b-2 border-accent px-3 py-2 text-sm font-medium text-text-primary'
+                : 'border-b-2 border-transparent px-3 py-2 text-sm text-text-secondary hover:text-text-primary'
+            }
+          >
+            {entry.label}
+          </button>
+        ))}
+      </nav>
+
+      {shown !== 'details' && shown !== 'rates' && (
+        ownership ? (
+          <OwnedGear
+            deviceId={ownership.device_id}
+            itemId={item.id}
+            tab={shown}
+            onItem={(next) => setItem(next)}
+          />
+        ) : (
+          <NotOwned item={item} canOwn={can('devices.edit')} onOwned={(next) => {
+            setItem(next)
+            announce('You own this item now.')
+          }} onError={setError} />
+        )
+      )}
+
+      {shown === 'details' && (
       <ItemFields
         item={item}
         canEdit={canEdit}
@@ -231,6 +316,9 @@ export default function ItemDetailPage() {
         onError={setError}
       />
 
+      )}
+
+      {shown === 'rates' && (
       <RateTable
         item={item}
         canEdit={canEdit}
@@ -240,7 +328,81 @@ export default function ItemDetailPage() {
         }}
         onError={setError}
       />
+      )}
     </div>
+  )
+}
+
+/** The Ownership tab of an equipment item nobody owns: renting in. "I own
+ *  this" makes it owned (quantity 0 to start; set it on the tab after). */
+function NotOwned({
+  item,
+  canOwn,
+  onOwned,
+  onError,
+}: {
+  item: Item
+  canOwn: boolean
+  onOwned: (next: Item) => void
+  onError: (message: string) => void
+}) {
+  const [quantity, setQuantity] = React.useState('1')
+  const [busy, setBusy] = React.useState(false)
+  const valid = /^\d+$/.test(quantity.trim())
+  return (
+    <section data-testid="item-not-owned" className="mt-5 rounded-md border border-border p-4 text-sm">
+      <p className="text-text-primary">You do not own this item.</p>
+      <p className="mt-1 text-text-secondary">
+        It can still be priced and used in budgets — renting it in. When you own it, say how many: its serial
+        numbers, dependencies, alternatives and bookings then live here.
+      </p>
+      {canOwn ? (
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <label className="text-xs text-text-secondary">
+            Quantity owned
+            <Input
+              data-testid="item-own-quantity"
+              inputMode="numeric"
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+              className="mt-1 w-24"
+            />
+          </label>
+          <button
+            type="button"
+            data-testid="item-own"
+            disabled={busy || !valid}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                onOwned(
+                  await api.post<Item>(`/catalog/items/${item.id}/ownership`, {
+                    quantity_owned: Number.parseInt(quantity.trim(), 10),
+                  }),
+                )
+              } catch (err) {
+                onError(err instanceof ApiError ? err.detail : 'That did not work. Try again.')
+              } finally {
+                setBusy(false)
+              }
+            }}
+            className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+          >
+            I own this
+          </button>
+          {!valid && (
+            <span data-testid="item-own-why" className="text-xs text-text-tertiary">
+              The quantity you own is a whole number — 0 is fine.
+            </span>
+          )}
+        </div>
+      ) : (
+        <p data-testid="item-own-not-allowed" className="mt-3 text-xs text-text-tertiary">
+          Recording what you own needs the gear edit permission. An owner or administrator can grant it under
+          Settings → Company → Members.
+        </p>
+      )}
+    </section>
   )
 }
 

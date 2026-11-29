@@ -22,10 +22,10 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { api, ApiError } from '@/lib/api'
-import CategoriesPage from '../categories/page'
-import { buildTree } from '../categories/tree'
-import UnitsPage from '../units/page'
-import RentalFactorsPage from '../rental-factors/page'
+import CategoriesPage from '../settings/categories/page'
+import { buildTree } from '../settings/categories/tree'
+import UnitsPage from '../settings/units/page'
+import RentalFactorsPage from '../settings/rental-factors/page'
 import { useCompanyStore } from '@/stores/company-store'
 import type { ItemCategory, RentalFactorGroup, Unit } from '@/types'
 

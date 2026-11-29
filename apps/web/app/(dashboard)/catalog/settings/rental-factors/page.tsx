@@ -8,9 +8,8 @@ import type { FactorLookup, RentalFactorGroup } from '@/types'
 import {
   CatalogNoAccess,
   CatalogReadOnlyNotice,
-  CatalogTabs,
   useCatalogAccess,
-} from '../catalog-chrome'
+} from '../../catalog-chrome'
 
 /**
  * Rental factor tables — "3 days of camera cost 2× the day rate, not 3×".
@@ -69,17 +68,16 @@ export default function RentalFactorsPage() {
   if (refused) return <CatalogNoAccess title="Rental factors" />
 
   return (
-    <div className="max-w-4xl p-8">
-      <h1 className="text-lg font-semibold text-text-primary">
+    <div className="max-w-4xl py-6">
+      <h2 className="text-base font-semibold text-text-primary">
         Rental factors
-      </h1>
+      </h2>
       <p className="mt-1 text-sm text-text-secondary">
         A multi-day rental is not the day rate times the days. A factor table
         says what it is instead.
       </p>
 
       {loaded && !canEdit && <CatalogReadOnlyNotice />}
-      <CatalogTabs />
 
       {canEdit && (
         <form

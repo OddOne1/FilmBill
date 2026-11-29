@@ -22,8 +22,8 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { api, ApiError } from '@/lib/api'
-import CalculatorPage from '../calculator/page'
-import { documentPayload, s1Example, taxRefsOf } from '../calculator/drafts'
+import CalculatorPage from '../settings/calculator/page'
+import { documentPayload, s1Example, taxRefsOf } from '../settings/calculator/drafts'
 import { useCompanyStore } from '@/stores/company-store'
 
 /**

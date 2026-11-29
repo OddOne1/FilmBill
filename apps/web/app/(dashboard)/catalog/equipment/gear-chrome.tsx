@@ -20,7 +20,7 @@ export function useGearAccess() {
   };
 }
 
-export function GearNoAccess({ title = "Gear" }: { title?: string }) {
+export function GearNoAccess({ title = "Equipment" }: { title?: string }) {
   return (
     <div className="p-8">
       <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
@@ -41,8 +41,8 @@ export function GearReadOnlyNotice() {
       data-testid="gear-read-only"
       className="mt-4 rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary"
     >
-      You can see the gear but not change it — adding devices or serial numbers
-      needs the gear edit permission. An owner or administrator can grant it
+      You can see what you own but not change it — the quantity, serial numbers
+      and the rest of the ownership need the gear edit permission. An owner or administrator can grant it
       under Settings → Company → Members.
     </p>
   );
@@ -67,6 +67,12 @@ export function amountIsAmbiguous(text: string): boolean {
 
 export const AMBIGUOUS_AMOUNT =
   "Write the price without the dot (1500) or with a decimal comma (1.500,00) — 1.500 could mean either.";
+
+/** Where a link to a device goes (CAT-1): its equipment item's page. The
+ *  old `/gear/{id}` only when the API did not say which item (it redirects). */
+export function itemHref(ref: { id: string; catalog_item_id?: string | null }): string {
+  return ref.catalog_item_id ? `/catalog/${ref.catalog_item_id}` : `/gear/${ref.id}`;
+}
 
 /** A device's small picture, or a neutral placeholder when it has none.
  *  `url` is the API's token URL (B2b-2 part 5), already authorised. */

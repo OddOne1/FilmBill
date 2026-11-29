@@ -3,7 +3,7 @@
 import * as React from "react";
 import { api } from "@/lib/api";
 import type { DevicePage } from "@/types";
-import { DeviceThumb } from "../gear-chrome";
+import { DeviceThumb } from "../../equipment/gear-chrome";
 
 type Row = DevicePage["devices"][number];
 

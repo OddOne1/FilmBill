@@ -13,9 +13,8 @@ import type {
 import { isCalcGroupResult } from '@/types'
 import {
   CatalogNoAccess,
-  CatalogTabs,
   useCatalogAccess,
-} from '../catalog-chrome'
+} from '../../catalog-chrome'
 import {
   type AdjustmentDraft,
   type ChildDraft,
@@ -138,12 +137,12 @@ export default function CalculatorPage() {
     setDraft({ ...draft, children })
 
   return (
-    <div className="max-w-6xl p-8">
+    <div className="max-w-6xl py-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-text-primary">
+          <h2 className="text-base font-semibold text-text-primary">
             Try the engine
-          </h1>
+          </h2>
           <p className="mt-1 text-sm text-text-secondary">
             Build a document and watch the numbers. Every figure below comes
             from the API — this screen does no arithmetic of its own.
@@ -161,8 +160,6 @@ export default function CalculatorPage() {
           Load S1 example
         </button>
       </div>
-
-      <CatalogTabs />
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section>

@@ -137,7 +137,7 @@ export function GearPlanner({ categories }: { categories: string[] }) {
           rowHeader={(device) => (
             <span className="inline-flex items-center gap-1.5">
               <DeviceThumb url={device.thumbnail_url} name={device.name} size={20} />
-              <Link href={`/gear/${device.device_id}`} className="text-text-primary hover:underline">
+              <Link href={device.catalog_item_id ? `/catalog/${device.catalog_item_id}` : `/gear/${device.device_id}`} className="text-text-primary hover:underline">
                 {device.name}
               </Link>
             </span>

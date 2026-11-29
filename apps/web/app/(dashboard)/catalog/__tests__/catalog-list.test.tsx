@@ -22,7 +22,12 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { api } from '@/lib/api'
-import CatalogPage from '../page'
+import { CatalogItemsList } from '../items-list'
+
+/** CAT-1: the list is a tab now; these are the Equipment tab's. */
+function CatalogPage() {
+  return <CatalogItemsList tab="equipment" />
+}
 import { useCompanyStore } from '@/stores/company-store'
 import type { Item, ItemPage } from '@/types'
 
@@ -200,16 +205,30 @@ describe('the item list', () => {
     )
   })
 
-  it('sends the kind filter as a query parameter', async () => {
+  it('asks for the tab\'s kind only (CAT-1)', async () => {
     mockApi()
-    render(<CatalogPage />)
+    render(<CatalogItemsList tab="equipment" />)
     await waitFor(() => expect(itemPaths().length).toBeGreaterThan(0))
+    expect(itemPaths().at(-1)).toContain('kind=equipment_rental')
+    expect(itemPaths().at(-1)).not.toContain('kind=labor')
+  })
 
-    fireEvent.change(screen.getByLabelText('Filter by kind'), {
-      target: { value: 'labor' },
-    })
+  it('Other items asks for all its kinds, and a chip narrows it to one', async () => {
+    mockApi()
+    render(<CatalogItemsList tab="other" />)
+    await waitFor(() => expect(itemPaths().length).toBeGreaterThan(0))
+    const all = new URLSearchParams(itemPaths().at(-1)!.split('?')[1]).getAll('kind')
+    expect(all).toEqual(['travel', 'per_diem', 'storage', 'product', 'software_license', 'fee', 'other'])
 
-    await waitFor(() => expect(itemPaths().at(-1)).toContain('kind=labor'))
+    fireEvent.click(screen.getByTestId('catalog-kind-fee'))
+    await waitFor(() =>
+      expect(new URLSearchParams(itemPaths().at(-1)!.split('?')[1]).getAll('kind')).toEqual(['fee']),
+    )
+    expect(screen.getByTestId('catalog-kind-fee')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByTestId('catalog-kind-all'))
+    await waitFor(() =>
+      expect(new URLSearchParams(itemPaths().at(-1)!.split('?')[1]).getAll('kind')).toHaveLength(7),
+    )
   })
 
   it('asks for retired items only when the box is ticked', async () => {

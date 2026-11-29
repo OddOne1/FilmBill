@@ -20,7 +20,7 @@ import {
   AMBIGUOUS_AMOUNT,
   amountForApi,
   amountIsAmbiguous,
-} from "../gear-chrome";
+} from "../../equipment/gear-chrome";
 
 /**
  * The Units tab (B2b-2): the list of current units with their actions, the

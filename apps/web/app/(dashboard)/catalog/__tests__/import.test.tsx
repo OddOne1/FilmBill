@@ -22,7 +22,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { api, ApiError } from '@/lib/api'
-import ImportPage from '../import/page'
+import ImportPage from '../settings/import/page'
 import { useCompanyStore } from '@/stores/company-store'
 
 /**

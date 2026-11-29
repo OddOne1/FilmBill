@@ -141,19 +141,19 @@ describe('the Parties entry (P1b)', () => {
 // 'the Crew entry (B2b)' went with UI-1: crew live in Contacts → Crew and
 // there is no menu item for them. See 'no Crew entry (UI-1)' below.
 
-describe('the Gear entry (B2b)', () => {
-  it('is shown to staff, who hold devices.view', () => {
-    seed(['company.view', 'projects.view', 'devices.view'], 'staff')
+// 'the Gear entry (B2b)' went with CAT-1: gear is the Catalog's Equipment
+// tab, and there is no menu item for it. See 'no Gear entry (CAT-1)'.
+
+describe('no Gear entry (CAT-1)', () => {
+  it('staff, who hold devices.view and catalog.view, see Catalog and no Gear', () => {
+    seed(['company.view', 'projects.view', 'devices.view', 'catalog.view'], 'staff')
     render(<Sidebar collapsed={false} onToggle={() => {}} />)
 
-    expect(screen.getByText('Gear')).toBeInTheDocument()
-  })
-
-  it('is hidden from a tax advisor', () => {
-    seed(['company.view', 'archive.view'], 'tax_advisor')
-    render(<Sidebar collapsed={false} onToggle={() => {}} />)
-
+    expect(screen.getByText('Catalog')).toBeInTheDocument()
     expect(screen.queryByText('Gear')).not.toBeInTheDocument()
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
+    expect(hrefs).toContain('/catalog')
+    expect(hrefs).not.toContain('/gear')
   })
 })
 
