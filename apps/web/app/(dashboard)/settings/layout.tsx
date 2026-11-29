@@ -51,8 +51,8 @@ interface SettingsNavItem {
  * index-counted separator would leave a stray line whenever the item beside
  * it is hidden. A group renders no divider when it has no visible items.
  *
- * This order is final from day one, Design included, even though the Design
- * page is a placeholder until P4 (SCOPE §7). A navigation that reshuffles
+ * This order is final from day one, Design included (a placeholder until
+ * D1 built the sheet designer, SCOPE §7). A navigation that reshuffles
  * once the real page lands teaches people the wrong muscle memory and
  * invalidates every screenshot and instruction written before it.
  */
@@ -64,7 +64,11 @@ const settingsNavGroups: SettingsNavItem[][] = [
   ],
   [
     { href: '/settings/branding', label: 'Branding', icon: Brush, adminOnly: true },
-    { href: '/settings/design', label: 'Design', icon: LayoutTemplate, adminOnly: true },
+    // D1: the company's document designs, so a COMPANY permission —
+    // everybody but the tax advisor sees them, owners, admins and producers
+    // change them (`design.edit`, checked on the page). Branding beside it
+    // stays the installation's.
+    { href: '/settings/design', label: 'Design', icon: LayoutTemplate, permission: 'design.view' },
   ],
   // ── The active company ────────────────────────────────────────────────
   //

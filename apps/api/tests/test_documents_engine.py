@@ -314,6 +314,18 @@ def test_a_flowing_block_inside_a_free_container_is_refused():
     ]
 
 
+def test_an_untitled_free_container_is_named_plainly_in_the_sentence():
+    # Seen in the browser (D1): "cannot go inside the free container the
+    # container block" — a label of a label. An untitled frame is just "the
+    # free container".
+    frame = _free("frame", 170, 40, _at(block("contacts_table", "ct"), 0, 0, 100, 30))
+    frame["title"] = {"text": "", "source": "auto"}
+    assert problems(layout([frame])) == [
+        "“Contacts” grows with its content and cannot go inside the free container, "
+        "whose size is fixed. Put it in a row of its own instead."
+    ]
+
+
 def test_a_child_sticking_out_of_a_free_container_is_refused_not_clipped():
     frame = _free(
         "frame",

@@ -2,18 +2,47 @@
 
 import * as React from 'react'
 import { LayoutTemplate } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { usePermissions } from '@/hooks/use-permissions'
+import { designApi, errorText, type Catalog } from '@/components/design/design-api'
+import { ThemesTab } from '@/components/design/themes-tab'
+import { LayoutsTab } from '@/components/design/layouts-tab'
 
 /**
- * Placeholder for the layout designer (SCOPE §7), which ships in P4.
+ * Settings → Branding → Design (D1): the company's document themes and
+ * sheet layouts. Sheet mode only so far — call sheets (C1); quotes, invoices
+ * and letters use the same engine with letter mode, later.
  *
- * It exists now so the settings navigation is final from day one — see the
- * comment on settingsNavGroups in ../layout.tsx. The page says plainly what
- * it is rather than pretending to be a feature: a disabled control or a fake
- * canvas would be worse than an honest empty state.
+ * `design.view` (everybody but the tax advisor) shows it; `design.edit`
+ * (owner, admin, producer) changes it. Without edit everything is there to
+ * look at and the page says why nothing can be changed (rule 17c).
  */
 export default function DesignPage() {
+  const { can, loaded } = usePermissions()
+  const canView = loaded && can('design.view')
+  const canEdit = loaded && can('design.edit')
+  const [tab, setTab] = React.useState<'themes' | 'layouts'>('themes')
+  const [catalog, setCatalog] = React.useState<Catalog | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
+  const dirty = React.useRef(false)
+
+  React.useEffect(() => {
+    if (!canView) return
+    designApi
+      .catalog()
+      .then(setCatalog)
+      .catch((e) => setError(errorText(e, 'The design settings could not be loaded. Reload the page.')))
+  }, [canView])
+
+  const switchTo = (next: 'themes' | 'layouts') => {
+    if (next === tab) return
+    if (dirty.current && !window.confirm('You have unsaved changes. Leave without saving them?')) return
+    dirty.current = false
+    setTab(next)
+  }
+
   return (
-    <div className="p-6 max-w-3xl space-y-8">
+    <div className="space-y-5 p-6">
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-muted">
           <LayoutTemplate className="h-5 w-5 text-accent" />
@@ -21,27 +50,63 @@ export default function DesignPage() {
         <div className="flex-1">
           <h1 className="text-lg font-semibold text-text-primary">Design</h1>
           <p className="text-sm text-text-secondary">
-            Document layouts for quotes, invoices and letters
+            How your sheets look: themes (colours, fonts, text styles) and sheet layouts (blocks on the page).
           </p>
         </div>
       </div>
 
-      <div className="rounded-lg border border-border bg-bg-secondary p-6">
-        <h2 className="text-sm font-medium text-text-primary">
-          Document layout designer — coming in P4
-        </h2>
-        <p className="mt-2 text-sm text-text-secondary">
-          This is where you will lay out what your documents look like: the grid,
-          the address window, the items table and totals, the footer columns, and
-          a separate layout per document type and language.
+      {loaded && !canView && (
+        <p className="rounded border border-border bg-bg-secondary px-3 py-2 text-sm text-text-secondary">
+          Your role in this company does not include the document designs.
         </p>
-        <p className="mt-2 text-sm text-text-secondary">
-          Until then, documents use the built-in default layout. Colours, logo and
-          fonts already come from{' '}
-          <span className="text-text-primary font-medium">Branding</span> and will
-          carry over unchanged.
+      )}
+      {canView && !canEdit && (
+        <p className="rounded border border-border bg-bg-secondary px-3 py-2 text-sm text-text-secondary" data-testid="read-only-note">
+          You can look at the designs but not change them: changing designs needs the design editing permission, which
+          owners, admins and producers have.
         </p>
-      </div>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-status-error">
+          {error}
+        </p>
+      )}
+
+      {canView && (
+        <>
+          <div role="tablist" aria-label="Design" className="flex gap-1 border-b border-border">
+            {(
+              [
+                ['themes', 'Themes'],
+                ['layouts', 'Sheet layouts'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => switchTo(key)}
+                className={cn(
+                  '-mb-px border-b-2 px-3 py-1.5 text-sm',
+                  tab === key ? 'border-accent font-medium text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {catalog ? (
+            tab === 'themes' ? (
+              <ThemesTab catalog={catalog} canEdit={canEdit} />
+            ) : (
+              <LayoutsTab catalog={catalog} canEdit={canEdit} onDirtyChange={(d) => (dirty.current = d)} />
+            )
+          ) : (
+            !error && <p className="text-sm text-text-tertiary">Loading…</p>
+          )}
+        </>
+      )}
     </div>
   )
 }

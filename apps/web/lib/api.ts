@@ -175,15 +175,21 @@ async function uploadRequest<T>(path: string, formData: FormData): Promise<T> {
  * `undefined` for anything else, which would turn a CSV into nothing at all.
  * Same headers, same refresh-once on 401, same error shape.
  */
-async function downloadRequest(path: string): Promise<Blob> {
+async function downloadRequest(path: string, body?: unknown): Promise<Blob> {
   const buildHeaders = (token: string | null): Record<string, string> => {
     const headers: Record<string, string> = {}
     if (token) headers['Authorization'] = `Bearer ${token}`
     if (activeCompanyId) headers['X-Company-Id'] = activeCompanyId
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
     return headers
   }
+  // D1: the PDF preview is a POST (the layout on screen is the body).
   const execute = (token: string | null) =>
-    fetch(`${API_URL}${path}`, { cache: 'no-store', headers: buildHeaders(token) })
+    fetch(`${API_URL}${path}`, {
+      cache: 'no-store',
+      headers: buildHeaders(token),
+      ...(body !== undefined ? { method: 'POST', body: JSON.stringify(body) } : {}),
+    })
 
   let response = await execute(getAccessToken())
   if (response.status === 401) {
@@ -221,6 +227,9 @@ export const api = {
     uploadRequest<T>(path, formData),
 
   download: (path: string) => downloadRequest(path),
+
+  /** A file answered to a POST — the document designer's PDF preview. */
+  postForBlob: (path: string, body: unknown) => downloadRequest(path, body),
 }
 
 export type { ApiError as ApiErrorType }

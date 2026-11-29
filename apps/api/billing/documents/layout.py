@@ -86,6 +86,16 @@ def _mm(value: float) -> str:
     return text[:-2] if text.endswith(".0") else text
 
 
+def _free_name(block: dict) -> str:
+    """How a sentence names a free container: "the free container “Header
+    frame”" when it has a title, else just "the free container" (never "the
+    free container the container block")."""
+    title = (block.get("title") or {}).get("text")
+    if isinstance(title, str) and title.strip():
+        return f"the free container {block_label(block)}"
+    return "the free container"
+
+
 def _names(blocks: list[dict]) -> str:
     labels = [block_label(b) for b in blocks]
     if len(labels) <= 1:
@@ -271,8 +281,8 @@ class _Walker:
             if is_flowing(child):
                 self.problem(
                     child,
-                    f"{block_label(child)} grows with its content and cannot go inside the free container "
-                    f"{block_label(block)}, whose size is fixed. Put it in a row of its own instead.",
+                    f"{block_label(child)} grows with its content and cannot go inside {_free_name(block)}, "
+                    f"whose size is fixed. Put it in a row of its own instead.",
                 )
             frame = child.get("frame")
             if not frame:
@@ -292,7 +302,7 @@ class _Walker:
                 if over > TOLERANCE_MM:
                     self.problem(
                         child,
-                        f"{block_label(child)} sticks out of the free container {block_label(block)} by "
+                        f"{block_label(child)} sticks out of {_free_name(block)} by "
                         f"{_mm(over)} mm {side}. Move it or make it smaller.",
                     )
                     break

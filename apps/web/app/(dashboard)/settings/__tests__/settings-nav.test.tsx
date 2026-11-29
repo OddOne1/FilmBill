@@ -3,8 +3,9 @@
  *
  * The order is a P0a decision that outlives P0a (see the comment on
  * settingsNavGroups): Profile · Appearance · Notifications | Branding ·
- * Design | Admin, with Design present as a placeholder from day one so the
- * navigation never reshuffles under people once P4 fills it in.
+ * Design | Admin, with Design present from day one so the navigation never
+ * reshuffles under people. Since D1 Design is gated on the company's
+ * `design.view`, Branding and Admin on the installation role.
  *
  * The interesting rule is the divider: the admin-only groups are
  * conditionally visible, so a separator placed by index would leave a stray
@@ -78,25 +79,20 @@ function dividerCount() {
 }
 
 describe('settings nav order', () => {
-  it('puts Branding and Design between Notifications and Admin, for a superadmin', () => {
+  it('puts Branding and Design between Notifications and Admin, for a superadmin in a company', () => {
     isSuperAdmin = true
+    seedCompany(['company.view', 'design.view'])
     renderNav()
 
-    expect(order()).toEqual([
-      'Profile',
-      'Appearance',
-      'Notifications',
-      'Branding',
-      'Design',
-      'Admin',
-    ])
-    // Two dividers: before Branding, and before Admin.
-    expect(groups()).toHaveLength(3)
-    expect(dividerCount()).toBe(2)
+    expect(order().slice(0, 5)).toEqual(['Profile', 'Appearance', 'Notifications', 'Branding', 'Design'])
+    expect(order().at(-1)).toBe('Admin')
+    // Three dividers: before Branding, before the company group, before Admin.
+    expect(groups()).toHaveLength(4)
+    expect(dividerCount()).toBe(3)
   })
 
-  it('offers Design even though its page is a P4 placeholder', () => {
-    isSuperAdmin = true
+  it('links Design to the designer', () => {
+    seedCompany(['company.view', 'design.view'])
     renderNav()
 
     const design = screen.getByRole('link', { name: 'Design' })
@@ -104,8 +100,34 @@ describe('settings nav order', () => {
   })
 })
 
+describe('Design follows the company permission, Branding the installation role (D1)', () => {
+  it('shows Design to a member who may see designs, without Branding', () => {
+    // Staff hold design.view: a crew member planning a shoot may look.
+    seedCompany(['company.view', 'design.view'])
+    renderNav()
+    expect(order()).toContain('Design')
+    expect(order()).not.toContain('Branding')
+    // Design sits alone in the Branding group, which still gets its divider.
+    expect(groups()[1].textContent).toBe('Design')
+  })
+
+  it('hides Design from a member without design.view (the tax advisor)', () => {
+    seedCompany(['company.view', 'audit.view', 'archive.view'])
+    renderNav()
+    expect(order()).not.toContain('Design')
+  })
+
+  it('hides Design from a superadmin whose company role does not include it', () => {
+    isSuperAdmin = true
+    seedCompany(['company.view', 'audit.view'])
+    renderNav()
+    expect(order()).toContain('Branding')
+    expect(order()).not.toContain('Design')
+  })
+})
+
 describe('dividers follow visibility', () => {
-  it('draws no stray line where the hidden admin groups would have been', () => {
+  it('draws no stray line where the hidden groups would have been', () => {
     isSuperAdmin = false
     renderNav()
 
@@ -116,7 +138,7 @@ describe('dividers follow visibility', () => {
     expect(dividerCount()).toBe(0)
   })
 
-  it('hides Branding, Design and Admin together from a non-superadmin', () => {
+  it('hides Branding, Design and Admin together before the companies have loaded', () => {
     isSuperAdmin = false
     renderNav()
     expect(order()).not.toContain('Admin')
