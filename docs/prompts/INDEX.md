@@ -38,7 +38,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | R2 | Team members (people with a login) can also be crew | [`37-filmbill-R2-team-members-as-crew.md`](37-filmbill-R2-team-members-as-crew.md) | `a4707d1`…closing commit | done — see notes |
 | L1 | Locations, hotels and hospitals as records, used on strips, days and crew | [`38-filmbill-L1-locations-and-hotels.md`](38-filmbill-L1-locations-and-hotels.md) | `5aa1e88`…closing commit | done — see notes |
 | L1b | Locations inside the project, map links, hotel stays with confirmations, hospitals via OpenStreetMap | [`39-filmbill-L1b-project-locations-hotel-stays-hospitals.md`](39-filmbill-L1b-project-locations-hotel-stays-hospitals.md) | `19c921d`…closing commit | done — see notes |
-| D1 | The document design engine, sheet mode: theme, blocks, containers, preview, PDF | [`39-filmbill-D1-document-design-engine.md`](39-filmbill-D1-document-design-engine.md) | — | in progress |
+| D1 | The document design engine, sheet mode: theme, blocks, containers, preview, PDF | [`39-filmbill-D1-document-design-engine.md`](39-filmbill-D1-document-design-engine.md) | `beebdd6`…closing commit | done — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
@@ -1782,3 +1782,40 @@ a click (D160). Migration 0035.
   (local stand-ins only), the screens in a browser.
 - Not built (D161): geocoding, confirmation emails forwarded in, reading
   booking details, room prices, static maps for the PDF, travel times.
+
+## D1 — the document design engine, sheet mode
+
+Full report: [`docs/reports/D1-report.md`](../reports/D1-report.md).
+
+**Built** (Mathias, 2026-11-28, from five real call sheets). One design
+system for all paper: blocks on a page, a theme, one renderer, the
+company's images (D162). Sheet mode: rows on the 12-column grid, rule R1
+(fixed blocks share a row, a growing block stands alone), flow and free
+containers three levels deep, widths in columns, mm, percent or fill (D163);
+fixed blocks never split, tables repeat their header row (D164); the preview
+is the PDF's HTML in a sandboxed frame, the PDF preview the exact view
+(D165); themes with seven named text styles, blocks override four colours
+(D166); automatic and manual titles (D167); no remote URL in rendered HTML,
+an allow-list sanitiser, SVG refused, Gotenberg's Chromium restricted to the
+page and `data:` (D168); DM Sans, Lora, JetBrains Mono bundled (D169).
+Settings → Branding → Design, now on the company's `design.view`; editing
+needs `design.edit`. Migration 0036.
+
+**Parts 1–2 came from an unmerged first attempt** (`e600899`, `27f8fc1`,
+built on L1): ported here with migration 0035 → 0036 and SCOPE D155–D162 →
+D162–D169, read hunk by hunk, re-tested, and their eleven mutations re-run.
+
+**Numbers.** API 3830 passed, 31 skipped (3658 / 30); `-m realdb` 2211, none skipped (2116); web 1091 / 91 files (1051 / 87). CI floors **3549 → 3715** and **2053 → 2144**.
+
+**Flagged.**
+- **The Gotenberg container itself reaches the LAN, the API, Redis,
+  PostgreSQL and the internet** (measured). The flags stop what Chromium
+  loads (observed with a probe), not where the container connects; a network
+  of Gotenberg's own is not built (D168, D171).
+- On the server, `up -d` recreates Gotenberg (its command changed); check
+  `/health/pdf` afterwards.
+- Not checked: Gotenberg's restrictions on the server itself, image upload
+  in a browser, the staff view in a browser, a touchpad drag or Safari.
+- Not built (D171): letter mode, the call sheet's blocks and revisions (C1),
+  weather/map/safety/plugs blocks, font upload, per-block fonts, sharing
+  between companies, a table of contents.
