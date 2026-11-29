@@ -305,6 +305,7 @@ def _device_numbers(
         name=device.name,
         category=device.category,
         thumbnail_url=thumbnail_url(device),
+        catalog_item_id=device.catalog_item_id,
         owned=device.quantity_owned,
         min_available=numbers.min_available,
         worst_day=numbers.worst_day,

@@ -24,6 +24,7 @@ import uuid
 from decimal import Decimal
 from typing import Optional, Sequence
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..billing.catalog import (
@@ -433,8 +434,50 @@ def default_equipment_category(db: Session, company_id: uuid.UUID) -> Optional[I
     )
 
 
+def equipment_category(
+    db: Session, *, company_id: uuid.UUID, label: Optional[str], actor: audit.Actor
+) -> Optional[ItemCategory]:
+    """The ACTIVE equipment category called `label` (case and spacing
+    aside), top level first — or a new top-level one of that name, audited
+    as `item_category.created`. `None` for an empty label. No commit.
+
+    CAT-1: a device's free-text category became the item's category this
+    way (migration 0037 uses the same rule), and the deprecated `/devices`
+    routes and the gear CSV import still take a category as text."""
+    clean = " ".join((label or "").split())
+    if not clean:
+        return None
+    found = (
+        db.query(ItemCategory)
+        .filter(
+            ItemCategory.company_id == company_id,
+            ItemCategory.kind == "equipment_rental",
+            ItemCategory.is_active.is_(True),
+            func.lower(func.btrim(ItemCategory.name)) == clean.lower(),
+        )
+        .order_by(ItemCategory.parent_id.isnot(None), ItemCategory.position, ItemCategory.created_at, ItemCategory.id)
+        .first()
+    )
+    if found is not None:
+        return found
+    category = ItemCategory(
+        company_id=company_id, name=clean, kind="equipment_rental", parent_id=None, position=0, is_active=True
+    )
+    db.add(category)
+    db.flush()
+    audit.record(db, actor, category, CATEGORY_CREATED, after=audit.snapshot(category, CATEGORY_AUDITED))
+    return category
+
+
 def create_equipment_item(
-    db: Session, *, company_id: uuid.UUID, name: str, actor: audit.Actor, reason: Optional[str] = None
+    db: Session,
+    *,
+    company_id: uuid.UUID,
+    name: str,
+    actor: audit.Actor,
+    reason: Optional[str] = None,
+    category_id=UNCHANGED,
+    is_active: bool = True,
 ) -> Item:
     """A day-priced equipment rental item with this name, in the default
     equipment category, without rates yet. Audited as the catalog's own
@@ -448,14 +491,16 @@ def create_equipment_item(
         .filter(Unit.company_id == company_id, Unit.key == "day", Unit.is_active.is_(True))
         .first()
     )
-    category = default_equipment_category(db, company_id)
+    if category_id is UNCHANGED:
+        category = default_equipment_category(db, company_id)
+        category_id = category.id if category else None
     item = Item(
         company_id=company_id,
         name_de=" ".join(name.split()),
         kind="equipment_rental",
-        category_id=category.id if category else None,
+        category_id=category_id,
         unit_id=day.id if day else None,
-        is_active=True,
+        is_active=is_active,
     )
     db.add(item)
     db.flush()

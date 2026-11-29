@@ -337,6 +337,13 @@ CASES: dict[str, object] = {
     },
     "POST /catalog/items/{item_id}/deactivate": {"body": None},
     "POST /catalog/items/{item_id}/reactivate": {"body": None},
+    # CAT-1. Ownership is part of the equipment item; another company's
+    # item (or device, for an old /gear link) is a 404.
+    "POST /catalog/items/{item_id}/ownership": {"body": {"quantity_owned": 1}},
+    "PATCH /catalog/items/{item_id}/ownership": {"body": {"quantity_owned": 9}},
+    "POST /catalog/items/{item_id}/ownership/retire": {"body": {"note": "Stolen"}},
+    "GET /catalog/items/by-device/{device_id}": {"body": None},
+    "GET /catalog/items/export.csv": {"body": None},
     "GET /catalog/rental-factor-groups": {"body": None},
     "POST /catalog/rental-factor-groups": {"body": {"name": "Stolen"}},
     "PATCH /catalog/rental-factor-groups/{group_id}": {"body": {"name": "Stolen"}},

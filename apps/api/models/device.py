@@ -31,6 +31,14 @@ invoice number, for a repair, a return or an insurance claim.
 `serial_key`) and carry plain unique indexes, because this schema has no
 expression indexes and `alembic check` — the job that compares models with
 migrations — cannot compare one. "ab-123" and "AB-123" are one serial.
+
+**CAT-1: a device is the OWNERSHIP part of one equipment item.** Every
+device belongs to exactly one catalog item (`catalog_item_id`, NOT NULL and
+unique per company — migration 0037), and the item is the source of the
+name, the category and the rates. `Device.name` and `Device.category` are
+read from the item (hybrid properties, so a query can still filter and sort
+by them); the device's own `name`, `name_key` and `category` columns stay in
+the table, unused and no longer written, until a later migration drops them.
 """
 
 import uuid
@@ -39,6 +47,7 @@ from typing import Any, Optional
 
 from sqlalchemy import (
     Boolean,
+    select,
     CheckConstraint,
     Date,
     DateTime,
@@ -52,7 +61,8 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.ext.hybrid import hybrid_property
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 try:
     from ..database import Base
@@ -68,6 +78,11 @@ try:
     from ..core.money import AmountColumn
 except ImportError:  # pragma: no cover
     from core.money import AmountColumn
+
+try:
+    from .catalog import Item, ItemCategory
+except ImportError:  # pragma: no cover
+    from models.catalog import Item, ItemCategory
 
 
 UNIT_ACTIVE = "active"
@@ -93,22 +108,25 @@ UNIT_REMOVED = (UNIT_LOST, UNIT_RETIRED, UNIT_SOLD)
 
 
 class Device(CompanyScoped, Base):
-    """One product type the company owns, and how many of it."""
+    """The ownership part of one equipment item: how many the company owns,
+    what it paid, the serial numbers, dependencies, alternatives, bookings.
+
+    `is_active` false is "I no longer own this" (CAT-1): the item stays in
+    the catalog and can still be priced and used in budgets."""
 
     __tablename__ = "devices"
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
-    #: `lower(name)` with inner whitespace collapsed. One active device of a
-    #: name per company.
-    name_key: Mapped[str] = mapped_column(String(255), nullable=False)
-    #: Free text with suggestions ("Camera", "Light", "Sound"), not a pointer
-    #: into the catalog's categories: those label PRICE-LIST items and are
-    #: edited under the catalog permission, and a gear import must not have to
-    #: create price-list categories to file a lamp (SCOPE, B2b).
-    category: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    #: CAT-1: no longer written. The name is the item's (`Device.name`).
+    legacy_name: Mapped[Optional[str]] = mapped_column("name", String(255), nullable=True)
+    #: CAT-1: no longer written; its unique index was dropped by 0037.
+    legacy_name_key: Mapped[Optional[str]] = mapped_column("name_key", String(255), nullable=True)
+    #: CAT-1: no longer written. The free-text category of B2b; the category
+    #: is the item's now (`Device.category`), and 0037 mapped every value
+    #: onto an equipment category of the catalog.
+    legacy_category: Mapped[Optional[str]] = mapped_column("category", String(255), nullable=True)
     #: What planning will book against. Never changed by a serial number.
     quantity_owned: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default="0"
@@ -117,12 +135,12 @@ class Device(CompanyScoped, Base):
     #: `budgets.view` — a purchase price is cost information.
     purchase_price: Mapped[Optional[Any]] = mapped_column(AmountColumn(), nullable=True)
     purchase_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
-    #: The catalog's equipment item this device is rented out as, so a budget
-    #: line and a device can later be matched. Optional.
-    catalog_item_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+    #: The equipment item this is the ownership of (CAT-1): NOT NULL and
+    #: unique per company, so an item has at most one ownership record.
+    catalog_item_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("items.id", ondelete="RESTRICT"),
-        nullable=True,
+        nullable=False,
     )
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     #: Weight and size, metric, for packing (a packing total is later).
@@ -138,6 +156,10 @@ class Device(CompanyScoped, Base):
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="true"
     )
+    #: "I no longer own this" (CAT-1): when, and the note said with it.
+    #: Cleared when the company owns it again.
+    retired_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    retired_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -148,6 +170,42 @@ class Device(CompanyScoped, Base):
         nullable=False,
     )
 
+    #: Loaded with every device: the name and the category are the item's.
+    item: Mapped[Item] = relationship(Item, lazy="joined", innerjoin=True)
+
+    @hybrid_property
+    def name(self) -> str:
+        return self.item.name_de
+
+    @name.inplace.expression
+    @classmethod
+    def _name_expression(cls):
+        return select(Item.name_de).where(Item.id == cls.catalog_item_id).scalar_subquery()
+
+    @hybrid_property
+    def name_key(self) -> str:
+        return " ".join((self.item.name_de or "").split()).casefold()
+
+    @name_key.inplace.expression
+    @classmethod
+    def _name_key_expression(cls):
+        return func.lower(func.regexp_replace(func.btrim(cls.name), r"\s+", " ", "g"))
+
+    @hybrid_property
+    def category(self) -> Optional[str]:
+        row = self.item.category_row
+        return row.name if row is not None else None
+
+    @category.inplace.expression
+    @classmethod
+    def _category_expression(cls):
+        return (
+            select(ItemCategory.name)
+            .join(Item, Item.category_id == ItemCategory.id)
+            .where(Item.id == cls.catalog_item_id)
+            .scalar_subquery()
+        )
+
     __table_args__ = (
         CheckConstraint("quantity_owned >= 0", name="ck_devices_quantity_owned"),
         CheckConstraint(
@@ -155,15 +213,9 @@ class Device(CompanyScoped, Base):
             "AND (width_cm IS NULL OR width_cm >= 0) AND (height_cm IS NULL OR height_cm >= 0)",
             name="ck_devices_size_weight",
         ),
-        Index(
-            "uq_devices_company_name_active",
-            "company_id",
-            "name_key",
-            unique=True,
-            postgresql_where=text("is_active"),
-        ),
         Index("ix_devices_company_active", "company_id", "is_active"),
-        Index("ix_devices_catalog_item", "catalog_item_id"),
+        #: CAT-1: one ownership record per item.
+        Index("uq_devices_company_catalog_item", "company_id", "catalog_item_id", unique=True),
     )
 
 

@@ -350,6 +350,10 @@ class Item(CompanyScoped, Base):
         nullable=False,
     )
 
+    #: The category row, for reading its name (CAT-1: a device's category is
+    #: its item's). Read-only; `category_id` is what is written.
+    category_row = relationship("ItemCategory", viewonly=True, lazy="select")
+
     rates = relationship(
         "ItemRate",
         back_populates="item",

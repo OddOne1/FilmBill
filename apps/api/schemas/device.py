@@ -262,7 +262,9 @@ class DeviceUnitChangeResponse(BaseModel):
 
 class DeviceImportRowResponse(BaseModel):
     line_number: int
-    #: `create`, `duplicate`, `error`; after an apply also `created`, `skipped`.
+    #: `create`, `attach`, `duplicate`, `error`; after an apply also
+    #: `created`, `attached`, `skipped`. CAT-1: `attach` records ownership on
+    #: an equipment item of the same name that nobody owns yet.
     action: str
     name: Optional[str] = None
     category: Optional[str] = None
@@ -274,12 +276,15 @@ class DeviceImportRowResponse(BaseModel):
     message: Optional[str] = None
     can_include: bool = False
     duplicate_of_device_id: Optional[uuid.UUID] = None
+    attach_to_item_id: Optional[uuid.UUID] = None
     device_id: Optional[uuid.UUID] = None
 
 
 class DeviceImportPreviewResponse(BaseModel):
     rows: list[DeviceImportRowResponse]
     created: int
+    #: CAT-1: lines that record ownership on an existing equipment item.
+    attached: int = 0
     duplicates: int
     errors: int
     digest: str
@@ -290,6 +295,7 @@ class DeviceImportPreviewResponse(BaseModel):
 class DeviceImportApplyResponse(BaseModel):
     rows: list[DeviceImportRowResponse]
     created: int
+    attached: int = 0
     skipped: int
     errors: int
     units_created: int
@@ -311,6 +317,9 @@ class DeviceRef(BaseModel):
     is_active: bool
     #: The small picture (B2b-2 part 5), `null` without one.
     thumbnail_url: Optional[str] = None
+    #: CAT-1: the equipment item this is the ownership of — where a link to
+    #: the device goes (`/catalog/{item id}`).
+    catalog_item_id: Optional[uuid.UUID] = None
 
 
 class DeviceDependencyResponse(BaseModel):

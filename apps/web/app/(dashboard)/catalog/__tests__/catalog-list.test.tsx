@@ -39,6 +39,9 @@ import type { Item, ItemPage } from '@/types'
 function makeItem(overrides: Partial<Item> = {}): Item {
   return {
     id: 'i1',
+    ownership_visible: true,
+    owned_summary: null,
+    ownership: null,
     sku: 'CAM-001',
     name_de: 'Alexa 35',
     name_en: 'Alexa 35',

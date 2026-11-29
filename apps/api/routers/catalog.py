@@ -30,6 +30,7 @@ same in the CSV import — one rule, not two.
 """
 
 import uuid
+from datetime import date
 from typing import Optional
 
 from fastapi import (
@@ -72,11 +73,17 @@ from ..schemas.catalog import (
     ItemCategoryResponse,
     ItemCategoryWrite,
     ItemCreate,
+    ItemForDevice,
+    ItemOwnership,
     ItemPage,
     ItemRateResponse,
     ItemRateWrite,
     ItemResponse,
     ItemWrite,
+    OwnedSummary,
+    OwnershipRetire,
+    OwnershipUpdate,
+    OwnershipWrite,
     RentalFactorGroupResponse,
     RentalFactorGroupWrite,
     RentalFactorResponse,
@@ -85,7 +92,8 @@ from ..schemas.catalog import (
     UnitResponse,
     UnitWrite,
 )
-from ..services import audit, catalog_service
+from ..models.device import Device
+from ..services import audit, catalog_service, device_service, gear_booking_service
 from ..services.catalog_service import (
     CATEGORY_AUDITED,
     CATEGORY_CREATED,
@@ -208,7 +216,128 @@ def _category_response(
     return response
 
 
+# ─── Ownership (CAT-1) ──────────────────────────────────────────────────────
+#
+# An equipment item may have one ownership record — the B2b device row,
+# 1:1 with its item. Reading it needs `devices.view` (staff included), its
+# purchase price `budgets.view`, writing it `devices.edit`. A caller without
+# `devices.view` reads the item without the ownership and without owned
+# counts; a missing write permission answers 404 like everywhere else.
+
+OWNERSHIP_VIEW = "devices.view"
+OWNERSHIP_EDIT = "devices.edit"
+PURCHASE_PRICE_VIEW = "budgets.view"
+
+
+def _ownerships(db: Session, membership: Membership, items: list[Item]) -> dict[uuid.UUID, Device]:
+    """`item id → its ownership record` for the items given, in one query;
+    empty for a caller without `devices.view`."""
+    if not membership.can(OWNERSHIP_VIEW) or not items:
+        return {}
+    rows = (
+        scoped(db.query(Device), membership)
+        .filter(Device.catalog_item_id.in_([item.id for item in items]))
+        .all()
+    )
+    return {row.catalog_item_id: row for row in rows}
+
+
+def _available_today(db: Session, membership: Membership, devices: list[Device]) -> dict[uuid.UUID, int]:
+    active = [device for device in devices if device.is_active]
+    numbers = gear_booking_service.availability(db, membership.company_id, active, [date.today()])
+    return {device.id: numbers[device.id].min_available for device in active}
+
+
+def _summary(device: Device, available: dict, counts: dict) -> OwnedSummary:
+    from ..schemas.device import DeviceCounts
+    from .devices import thumbnail_url
+
+    return OwnedSummary(
+        device_id=device.id,
+        is_active=device.is_active,
+        quantity_owned=device.quantity_owned,
+        available_today=available.get(device.id, 0),
+        thumbnail_url=thumbnail_url(device),
+        counts=DeviceCounts(**counts[device.id].as_dict()),
+    )
+
+
+def _ownership(db: Session, membership: Membership, device: Device, available: dict) -> ItemOwnership:
+    from .devices import image_url, thumbnail_url
+
+    counts = device_service.counts_for(db, [device])[device.id]
+    visible = membership.can(PURCHASE_PRICE_VIEW)
+    return ItemOwnership(
+        device_id=device.id,
+        is_active=device.is_active,
+        quantity_owned=device.quantity_owned,
+        price_visible=visible,
+        purchase_price=device.purchase_price if visible else None,
+        purchase_date=device.purchase_date,
+        weight_kg=device.weight_kg,
+        length_cm=device.length_cm,
+        width_cm=device.width_cm,
+        height_cm=device.height_cm,
+        image_url=image_url(device.image_s3_key),
+        thumbnail_url=thumbnail_url(device),
+        notes=device.notes,
+        retired_on=device.retired_on,
+        retired_note=device.retired_note,
+        available_today=available.get(device.id, 0),
+        units_recorded=counts.recorded,
+        units_in_hand=counts.in_hand,
+        units_not_yet_recorded=counts.not_yet_recorded,
+        units_beyond_quantity=counts.beyond_quantity,
+        created_at=device.created_at,
+    )
+
+
+def _with_ownership(
+    db: Session, membership: Membership, items: list[Item], responses: list[ItemResponse], *, detail: bool
+) -> list[ItemResponse]:
+    owned = _ownerships(db, membership, items)
+    available = _available_today(db, membership, list(owned.values()))
+    counts = device_service.counts_for(db, list(owned.values()))
+    for item, response in zip(items, responses):
+        response.ownership_visible = membership.can(OWNERSHIP_VIEW)
+        device = owned.get(item.id)
+        if device is not None:
+            response.owned_summary = _summary(device, available, counts)
+            if detail:
+                response.ownership = _ownership(db, membership, device, available)
+    return responses
+
+
+def _ownership_editor(membership: Membership) -> None:
+    """Writing ownership needs `devices.edit`; missing, it is a 404."""
+    if not membership.can(OWNERSHIP_EDIT):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+
+def _writes_purchase_price(membership: Membership, fields: dict) -> None:
+    if membership.can(PURCHASE_PRICE_VIEW):
+        return
+    if fields.get("purchase_price") not in (None, ""):
+        _unprocessable(
+            "You cannot enter a purchase price: prices are only for people who "
+            "can see budgets. Leave that field empty."
+        )
+
+
+def _device_error(error: Exception):
+    if isinstance(error, device_service.DeviceConflict):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from None
+    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from None
+
+
 def _item_response(
+    db: Session, membership: Membership, item: Item
+) -> ItemResponse:
+    """One item as a detail: with its ownership when the caller may see it."""
+    return _with_ownership(db, membership, [item], [_plain_item_response(db, membership, item)], detail=True)[0]
+
+
+def _plain_item_response(
     db: Session, membership: Membership, item: Item
 ) -> ItemResponse:
     response = ItemResponse.model_validate(item)
@@ -913,7 +1042,10 @@ def _resolve_item_references(
 @router.get("/catalog/items", response_model=ItemPage)
 def list_items(
     search: Optional[str] = Query(default=None, max_length=255),
-    kind: Optional[str] = Query(default=None),
+    kind: Optional[list[str]] = Query(
+        default=None,
+        description="One kind, or several (`kind=travel&kind=fee`, the Other items tab).",
+    ),
     category_id: Optional[uuid.UUID] = Query(default=None),
     rental_factor_group_id: Optional[uuid.UUID] = Query(default=None),
     include_inactive: bool = False,
@@ -932,7 +1064,7 @@ def list_items(
     if not include_inactive:
         query = query.filter(Item.is_active.is_(True))
     if kind:
-        query = query.filter(Item.kind == kind)
+        query = query.filter(Item.kind.in_(kind))
     if category_id is not None:
         query = query.filter(Item.category_id == category_id)
     if rental_factor_group_id is not None:
@@ -950,7 +1082,9 @@ def list_items(
     total = query.count()
     rows = query.order_by(Item.kind, Item.name_de).limit(limit).offset(offset).all()
     return ItemPage(
-        items=[_item_response(db, membership, row) for row in rows],
+        items=_with_ownership(
+            db, membership, rows, [_plain_item_response(db, membership, row) for row in rows], detail=False
+        ),
         total=total,
         limit=limit,
         offset=offset,
@@ -967,6 +1101,13 @@ def create_item(
     membership: Membership = Depends(require("catalog.edit")),
 ):
     category, unit, group = _resolve_item_references(db, membership, body)
+    if body.owned:
+        _ownership_editor(membership)
+        if body.kind != "equipment_rental":
+            _unprocessable(
+                "Only equipment can be owned. Untick \"I own this\", or make this an equipment item."
+            )
+        _writes_purchase_price(membership, (body.ownership or OwnershipWrite()).model_dump())
     if body.sku:
         clash = scoped(db.query(Item), membership).filter(Item.sku == body.sku).first()
         if clash is not None:
@@ -1015,6 +1156,165 @@ def create_item(
         ITEM_CREATED,
         after=audit.snapshot(item, ITEM_AUDITED),
     )
+    if body.owned:
+        try:
+            device_service.create_ownership(
+                db, item, actor=_actor(request, membership), **(body.ownership or OwnershipWrite()).model_dump()
+            )
+        except device_service.DeviceError as error:
+            db.rollback()
+            _device_error(error)
+    db.commit()
+    db.refresh(item)
+    return _item_response(db, membership, item)
+
+
+@router.get("/catalog/items/export.csv")
+def export_items(
+    include_inactive: bool = False,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("catalog.view")),
+):
+    """The catalog as the import's own CSV (CAT-1, Catalog → Settings →
+    Import / Export): `sku;name_de;name_en;kind;category;unit;bill_rate_day;
+    cost_rate_day;tax_class;active`, `;`, UTF-8 with a BOM, amounts with a
+    decimal comma. The category is the item's own (leaf) name, the unit its
+    key — what the import matches on. An item without an SKU is exported
+    with an empty one; the import needs one to bring it back."""
+    import csv
+    import io
+
+    from fastapi.responses import Response
+
+    query = scoped(db.query(Item), membership)
+    if not include_inactive:
+        query = query.filter(Item.is_active.is_(True))
+    rows = query.order_by(Item.kind, Item.name_de, Item.id).all()
+    categories = dict(
+        scoped(db.query(ItemCategory.id, ItemCategory.name), membership).all()
+    )
+    units = dict(scoped(db.query(Unit.id, Unit.key), membership).all())
+
+    def amount(item: Item, rate_type: str) -> str:
+        value = catalog_service.rate_of(item, rate_type=rate_type, period_unit="day")
+        return format(value, "f").replace(".", ",") if value is not None else ""
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
+    writer.writerow(
+        ["sku", "name_de", "name_en", "kind", "category", "unit", "bill_rate_day", "cost_rate_day", "tax_class", "active"]
+    )
+    for item in rows:
+        writer.writerow(
+            [
+                item.sku or "",
+                item.name_de,
+                item.name_en or "",
+                item.kind,
+                categories.get(item.category_id, ""),
+                units.get(item.unit_id, ""),
+                amount(item, "bill"),
+                amount(item, "cost"),
+                item.default_tax_class or "",
+                "ja" if item.is_active else "nein",
+            ]
+        )
+    return Response(
+        content="\ufeff".encode("utf-8") + buffer.getvalue().encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="catalog.csv"'},
+    )
+
+
+@router.get("/catalog/items/by-device/{device_id}", response_model=ItemForDevice)
+def item_for_device(
+    device_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("catalog.view")),
+):
+    """The item a device is the ownership of — where an old
+    `/gear/{device id}` link goes (CAT-1). Needs `devices.view` too."""
+    if not membership.can(OWNERSHIP_VIEW):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    device = scoped(db.query(Device), membership).filter(Device.id == device_id).first()
+    if device is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
+    return ItemForDevice(item_id=device.catalog_item_id)
+
+
+@router.post(
+    "/catalog/items/{item_id}/ownership",
+    response_model=ItemResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def own_item(
+    item_id: uuid.UUID,
+    body: OwnershipWrite,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("catalog.view")),
+):
+    """"I own this": the ownership part of an equipment item, one
+    `item.ownership_created` event. A second call is refused with a
+    sentence; an item owned before and retired is owned again."""
+    _ownership_editor(membership)
+    item = _item_or_404(db, membership, item_id)
+    _writes_purchase_price(membership, body.model_dump())
+    try:
+        device_service.create_ownership(db, item, actor=_actor(request, membership), **body.model_dump())
+    except device_service.DeviceError as error:
+        db.rollback()
+        _device_error(error)
+    db.commit()
+    db.refresh(item)
+    return _item_response(db, membership, item)
+
+
+@router.patch("/catalog/items/{item_id}/ownership", response_model=ItemResponse)
+def update_ownership(
+    item_id: uuid.UUID,
+    body: OwnershipUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("catalog.view")),
+):
+    """Quantity, purchase price and date, weight, size, notes. The quantity
+    is its own event (`device.quantity_set`), as on the old gear page."""
+    _ownership_editor(membership)
+    item = _item_or_404(db, membership, item_id)
+    device = device_service.ownership_of(db, item)
+    if device is None or not device.is_active:
+        _unprocessable(f"You do not own {item.name_de}. Click I own this first.")
+    changes = body.model_dump(exclude_unset=True)
+    _writes_purchase_price(membership, changes)
+    try:
+        device_service.update_device(db, device, actor=_actor(request, membership), changes=changes)
+    except device_service.DeviceError as error:
+        db.rollback()
+        _device_error(error)
+    db.commit()
+    db.refresh(item)
+    return _item_response(db, membership, item)
+
+
+@router.post("/catalog/items/{item_id}/ownership/retire", response_model=ItemResponse)
+def retire_ownership(
+    item_id: uuid.UUID,
+    body: OwnershipRetire,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("catalog.view")),
+):
+    """"I no longer own this": the ownership goes inactive with a note; the
+    item stays and can still be priced. Refused while future scheduled or
+    booked bookings exist, listing them. There is no DELETE."""
+    _ownership_editor(membership)
+    item = _item_or_404(db, membership, item_id)
+    try:
+        device_service.retire_ownership(db, item, actor=_actor(request, membership), note=body.note)
+    except device_service.DeviceError as error:
+        db.rollback()
+        _device_error(error)
     db.commit()
     db.refresh(item)
     return _item_response(db, membership, item)
@@ -1039,6 +1339,11 @@ def update_item(
 ):
     item = _item_or_404(db, membership, item_id)
     category, unit, group = _resolve_item_references(db, membership, body)
+    if body.kind != item.kind and item.kind == "equipment_rental" and device_service.ownership_of(db, item):
+        _unprocessable(
+            f"{item.name_de} is gear you own or owned, so it stays equipment. Keep the kind "
+            f"Equipment rental, or create a separate item of the other kind."
+        )
     if body.sku:
         clash = (
             scoped(db.query(Item), membership)

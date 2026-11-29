@@ -49,6 +49,8 @@ class DeviceAvailability(BaseModel):
     name: str
     category: Optional[str] = None
     thumbnail_url: Optional[str] = None
+    #: CAT-1: the item this is the ownership of, for the link to its page.
+    catalog_item_id: Optional[uuid.UUID] = None
     owned: int
     min_available: int
     worst_day: Optional[dt.date] = None

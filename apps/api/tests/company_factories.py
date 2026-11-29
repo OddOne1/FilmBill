@@ -985,16 +985,44 @@ def make_device(
     category: Optional[str] = "Camera",
     is_active: bool = True,
 ):
-    """One device, written directly (B2b)."""
+    """One device, written directly (B2b) — since CAT-1 the ownership part
+    of its own equipment item, which carries the name and the category (an
+    active equipment category of that name, created when missing)."""
     from decimal import Decimal
 
+    from apps.api.models.catalog import Item, ItemCategory
     from apps.api.models.device import Device
 
+    category_id = None
+    if category:
+        found = (
+            db.query(ItemCategory)
+            .filter(
+                ItemCategory.company_id == company.id,
+                ItemCategory.kind == "equipment_rental",
+                ItemCategory.is_active.is_(True),
+                ItemCategory.name.ilike(category),
+            )
+            .first()
+        )
+        if found is None:
+            found = ItemCategory(company_id=company.id, name=category, kind="equipment_rental", position=0)
+            db.add(found)
+            db.flush()
+        category_id = found.id
+    item = Item(
+        company_id=company.id,
+        name_de=" ".join(name.split()),
+        kind="equipment_rental",
+        category_id=category_id,
+        is_active=is_active,
+    )
+    db.add(item)
+    db.flush()
     row = Device(
         company_id=company.id,
-        name=name,
-        name_key=" ".join(name.split()).casefold(),
-        category=category,
+        item=item,
+        catalog_item_id=item.id,
         quantity_owned=quantity_owned,
         purchase_price=Decimal(purchase_price) if purchase_price is not None else None,
         is_active=is_active,

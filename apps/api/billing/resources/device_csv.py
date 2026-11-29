@@ -17,6 +17,11 @@ on file. A line naming a device that already exists is `duplicate`:
 A second line with a name an earlier line already used is an error for the
 same reason.
 
+**CAT-1: "name" is the equipment item's name.** A line naming an active
+equipment item the company does not own yet is `attach`: the import records
+the ownership on that item. Two such items of one name make the line an
+error. Any other new name creates the item and its ownership together.
+
 **Price:** German decimal comma or English dot, and A2's refusal of the
 ambiguous dot (`1.500` is one and a half in one file and fifteen hundred in
 the other, so it is refused with a sentence rather than guessed).
@@ -39,6 +44,7 @@ except ImportError:  # pragma: no cover
     from core.rounding import DecimalParseError, quantize_amount, to_decimal  # type: ignore[no-redef]
 
 __all__ = [
+    "ACTION_ATTACH",
     "DEVICE_COLUMNS",
     "DeviceImportContext",
     "DeviceImportPlan",
@@ -85,6 +91,9 @@ MAX_SERIAL_LENGTH = 128
 MAX_QUANTITY = 100_000
 
 ACTION_CREATE = "create"
+#: CAT-1: the name is an equipment item of the catalog nobody owns yet; the
+#: line records the ownership on that item (its rates stay as they are).
+ACTION_ATTACH = "attach"
 ACTION_DUPLICATE = "duplicate"
 ACTION_ERROR = "error"
 
@@ -182,6 +191,9 @@ class DeviceRow:
     duplicate_of_device_id: Optional[str] = None
     #: False for a duplicate of an ACTIVE device: it cannot be ticked.
     can_include: bool = False
+    #: CAT-1: the equipment item nobody owns yet that this line attaches
+    #: its ownership to (`attach`).
+    attach_to_item_id: Optional[str] = None
 
     @property
     def is_error(self) -> bool:
@@ -193,6 +205,10 @@ class DeviceImportContext:
     #: `name_key → (device id, name, is_active)`. When both an active and an
     #: archived device share a key, the active one.
     devices_by_key: Mapping[str, tuple[str, str, bool]] = field(default_factory=dict)
+    #: CAT-1: `name_key → ((item id, name), …)` over the active equipment
+    #: items the company does not own yet. One → the line attaches its
+    #: ownership to it; two or more → the line is an error (which one?).
+    unowned_items_by_key: Mapping[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -204,6 +220,10 @@ class DeviceImportPlan:
     @property
     def creates(self) -> tuple[DeviceRow, ...]:
         return tuple(row for row in self.rows if row.action == ACTION_CREATE)
+
+    @property
+    def attaches(self) -> tuple[DeviceRow, ...]:
+        return tuple(row for row in self.rows if row.action == ACTION_ATTACH)
 
     @property
     def duplicates(self) -> tuple[DeviceRow, ...]:
@@ -218,7 +238,7 @@ class DeviceImportPlan:
         return tuple(
             row
             for row in self.rows
-            if row.action == ACTION_CREATE
+            if row.action in (ACTION_CREATE, ACTION_ATTACH)
             or (
                 row.action == ACTION_DUPLICATE
                 and row.can_include
@@ -234,6 +254,7 @@ class DeviceImportPlan:
                 "action": row.action,
                 "values": asdict(row.values) if row.values else None,
                 "duplicate_of": row.duplicate_of_device_id,
+                "attach_to": row.attach_to_item_id,
                 "can_include": row.can_include,
             }
             for row in self.rows
@@ -323,6 +344,39 @@ def plan_device_import(
             continue
         seen_names[key] = line
         existing = context.devices_by_key.get(key)
+        unowned = context.unowned_items_by_key.get(key, ())
+        if unowned and not (existing is not None and existing[2]):
+            if len(unowned) > 1:
+                planned.append(
+                    DeviceRow(
+                        line_number=line,
+                        action=ACTION_ERROR,
+                        name=values.name,
+                        message=(
+                            f"Your catalog has {len(unowned)} equipment items called {values.name}, "
+                            f"so this line cannot tell which one you own. Rename one of them in the "
+                            f"Catalog, then import the file again."
+                        ),
+                    )
+                )
+                continue
+            item_id, item_name = unowned[0]
+            planned.append(
+                DeviceRow(
+                    line_number=line,
+                    action=ACTION_ATTACH,
+                    name=values.name,
+                    values=values,
+                    skipped_serials=skipped,
+                    attach_to_item_id=item_id,
+                    message=(
+                        f"{item_name} is already in your catalog and not owned yet: this line "
+                        f"records that you own it, with its rates unchanged."
+                    )
+                    + note,
+                )
+            )
+            continue
         if existing is not None:
             device_id, existing_name, active = existing
             planned.append(
@@ -335,9 +389,9 @@ def plan_device_import(
                     duplicate_of_device_id=device_id,
                     can_include=not active,
                     message=(
-                        f"You already have a device called {existing_name}. An import "
-                        f"never changes it; to add this line as a separate device, "
-                        f"give it another name in the file."
+                        f"You already own {existing_name}. An import never changes "
+                        f"it; to add this line as a separate item, give it another "
+                        f"name in the file."
                         if active
                         else f"An archived device is called {existing_name}. Tick the "
                         f"line to add this one as a new device beside it."

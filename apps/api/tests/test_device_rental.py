@@ -1,5 +1,11 @@
 """A device's rental prices are its catalog item's rates (B2b-2 part 1).
 
+CAT-1: every device now IS the ownership of its own equipment item, so
+"Set up rental price" has nothing left to set up (it answers 409 with the
+sentence that says where the prices are) and the two "use the existing
+item" tests of B2b-2 went with the flow they tested. The deprecated rental
+routes still write the item's rates, and that is what is left here.
+
 Real PostgreSQL throughout. The thing this file is about is ONE SOURCE OF
 TRUTH: what the device page shows and writes is the linked equipment item's
 day rates and factor table, so every test that writes on one side reads the
@@ -82,75 +88,19 @@ def _actions(pg_db, entity_id) -> list[str]:
 # ─── Set up ─────────────────────────────────────────────────────────────────
 
 
-def test_set_up_creates_exactly_one_day_priced_equipment_item_and_links_it(pg_client, pg_db, world):
+def test_every_device_already_has_its_item_so_set_up_is_refused(pg_client, pg_db, world):
     device = make_device(pg_db, world["company"], name="Alexa 35")
     before = pg_db.query(Item).filter(Item.company_id == world["company"].id).count()
-
-    response = _setup(pg_client, world, device.id)
-    assert response.status_code == 200, response.text
-    rental = response.json()["rental"]
+    rental = pg_client.get(f"/devices/{device.id}", headers=_h(world)).json()["rental"]
     assert rental["linked"] is True and rental["item_name"] == "Alexa 35"
+    assert rental["item_id"] == str(device.catalog_item_id)
+    assert rental["existing_item"] is None
 
-    pg_db.expire_all()
-    items = pg_db.query(Item).filter(Item.company_id == world["company"].id).all()
-    assert len(items) == before + 1
-    item = pg_db.get(Item, rental["item_id"])
-    assert pg_db.get(Device, device.id).catalog_item_id == item.id
-    assert item.kind == "equipment_rental"
-    assert pg_db.get(Unit, item.unit_id).key == "day"
-    category = pg_db.get(ItemCategory, item.category_id)
-    assert (category.kind, category.parent_id) == ("equipment_rental", None)
-    assert "item.created" in _actions(pg_db, item.id)
-    linked = (
-        pg_db.query(AuditEvent)
-        .filter(AuditEvent.entity_id == device.id, AuditEvent.action == "device.catalog_linked")
-        .one()
-    )
-    assert linked.changes["item_created"] == [None, True]
-
-    # Twice is refused: the device already has its item.
     again = _setup(pg_client, world, device.id)
     assert again.status_code == 409
-    assert "already has its rental price" in again.json()["detail"]
-    pg_db.expire_all()
-    assert pg_db.query(Item).filter(Item.company_id == world["company"].id).count() == before + 1
-
-
-def test_an_unlinked_item_of_the_same_name_is_used_instead_of_a_duplicate(pg_client, pg_db, world):
-    existing = make_item(pg_db, world["company"], sku=None, name_de="alexa  35", bill_rate_day="900.00")
-    device = make_device(pg_db, world["company"], name="Alexa 35")
-    before = pg_db.query(Item).filter(Item.company_id == world["company"].id).count()
-
-    offered = pg_client.get(f"/devices/{device.id}", headers=_h(world)).json()["rental"]
-    assert offered["linked"] is False
-    assert offered["existing_item"] == {"id": str(existing.id), "name": "alexa  35"}
-
-    response = _setup(pg_client, world, device.id)
-    assert response.status_code == 200, response.text
-    rental = response.json()["rental"]
-    assert rental["item_id"] == str(existing.id)
-    assert rental["price_per_day"] == "900.00"
+    assert "already has its rental price in the catalog as Alexa 35" in again.json()["detail"]
     pg_db.expire_all()
     assert pg_db.query(Item).filter(Item.company_id == world["company"].id).count() == before
-    event = (
-        pg_db.query(AuditEvent)
-        .filter(AuditEvent.entity_id == device.id, AuditEvent.action == "device.catalog_linked")
-        .one()
-    )
-    assert event.changes["item_created"] == [None, False]
-
-
-def test_an_item_another_device_already_uses_is_not_offered(pg_client, pg_db, world):
-    item = make_item(pg_db, world["company"], sku=None, name_de="Alexa 35")
-    first = make_device(pg_db, world["company"], name="Alexa 35")
-    first.catalog_item_id = item.id
-    first.is_active = False
-    second = make_device(pg_db, world["company"], name="Alexa 35")
-    pg_db.commit()
-    rental = pg_client.get(f"/devices/{second.id}", headers=_h(world)).json()["rental"]
-    assert rental["existing_item"] is None
-    made = _setup(pg_client, world, second.id).json()["rental"]
-    assert made["item_id"] != str(item.id)
 
 
 # ─── One source of truth ────────────────────────────────────────────────────
@@ -159,7 +109,7 @@ def test_an_item_another_device_already_uses_is_not_offered(pg_client, pg_db, wo
 def test_the_page_writes_the_items_rates_and_a_new_budget_line_takes_them(pg_client, pg_db, world):
     device = make_device(pg_db, world["company"], name="Alexa 35")
     group = make_rental_factor_group(pg_db, world["company"])
-    item_id = _setup(pg_client, world, device.id).json()["rental"]["item_id"]
+    item_id = str(device.catalog_item_id)
 
     first = _put(
         pg_client,
@@ -234,7 +184,7 @@ def test_only_the_fields_sent_change_and_other_rates_survive(pg_client, pg_db, w
 
 def test_the_rate_change_is_the_catalogs_own_event_and_not_duplicated(pg_client, pg_db, world):
     device = make_device(pg_db, world["company"], name="Alexa 35")
-    item_id = _setup(pg_client, world, device.id).json()["rental"]["item_id"]
+    item_id = str(device.catalog_item_id)
     _put(pg_client, world, device.id, {"price_per_day": "800.00"})
     events = (
         pg_db.query(AuditEvent)
@@ -246,16 +196,8 @@ def test_the_rate_change_is_the_catalogs_own_event_and_not_duplicated(pg_client,
     assert "device.updated" not in _actions(pg_db, device.id)
 
 
-def test_without_a_linked_item_the_rates_cannot_be_written(pg_client, pg_db, world):
-    device = make_device(pg_db, world["company"], name="Lamp")
-    response = _put(pg_client, world, device.id, {"price_per_day": "50.00"})
-    assert response.status_code == 422
-    assert "Set up rental price" in response.json()["detail"]
-
-
 def test_a_negative_rate_and_a_retired_factor_table_are_refused(pg_client, pg_db, world):
     device = make_device(pg_db, world["company"], name="Alexa 35")
-    _setup(pg_client, world, device.id)
     negative = _put(pg_client, world, device.id, {"price_per_day": "-5.00"})
     assert negative.status_code == 422 and "cannot be negative" in negative.json()["detail"]
     retired = make_rental_factor_group(pg_db, world["company"], name="Alt", is_active=False)
@@ -273,7 +215,6 @@ def test_rates_need_catalog_edit_as_well_as_devices_edit(pg_client, pg_db, world
     on the dict `has_permission` reads, not on a copy of it.
     """
     device = make_device(pg_db, world["company"], name="Alexa 35")
-    _setup(pg_client, world, device.id)
     _put(pg_client, world, device.id, {"price_per_day": "1000.00"})
     producer = _member(pg_db, world, CompanyRole.producer, "rental-producer@example.com")
     monkeypatch.setitem(PERMISSIONS, "catalog.edit", {CompanyRole.owner, CompanyRole.admin})
@@ -292,9 +233,10 @@ def test_rates_need_catalog_edit_as_well_as_devices_edit(pg_client, pg_db, world
     assert _item_rates(pg_db, item_id) == {("bill", "day"): Decimal("1000.00")}
 
     other = make_device(pg_db, world["company"], name="Venice 2")
+    own_item = other.catalog_item_id
     assert _setup(pg_client, world, other.id, headers=headers).status_code == 404
     pg_db.expire_all()
-    assert pg_db.get(Device, other.id).catalog_item_id is None
+    assert pg_db.get(Device, other.id).catalog_item_id == own_item
 
     # The very same requests from the owner succeed: the guard is the key.
     assert _put(pg_client, world, device.id, {"price_per_day": "2.00"}).status_code == 200
@@ -303,7 +245,6 @@ def test_rates_need_catalog_edit_as_well_as_devices_edit(pg_client, pg_db, world
 @pytest.mark.parametrize("role", [CompanyRole.staff], ids=["staff"])
 def test_staff_and_roles_without_budgets_view_get_no_price_and_no_cost(pg_client, pg_db, world, role):
     device = make_device(pg_db, world["company"], name="Alexa 35")
-    _setup(pg_client, world, device.id)
     _put(pg_client, world, device.id, {"price_per_day": "1357.00", "cost_per_day": "246.00"})
     member = _member(pg_db, world, role, f"rental-{role.value}@example.com")
 
@@ -321,7 +262,6 @@ def test_staff_and_roles_without_budgets_view_get_no_price_and_no_cost(pg_client
 
 def test_the_accountant_sees_the_rates_but_cannot_change_them(pg_client, pg_db, world):
     device = make_device(pg_db, world["company"], name="Alexa 35")
-    _setup(pg_client, world, device.id)
     _put(pg_client, world, device.id, {"price_per_day": "1000.00", "cost_per_day": "250.00"})
     accountant = _member(pg_db, world, CompanyRole.accountant, "rental-accountant@example.com")
     rental = pg_client.get(f"/devices/{device.id}", headers=_h(world, accountant)).json()["rental"]
@@ -331,7 +271,6 @@ def test_the_accountant_sees_the_rates_but_cannot_change_them(pg_client, pg_db, 
 
 def test_a_cost_is_refused_from_a_role_without_budgets_view(pg_client, pg_db, world, monkeypatch):
     device = make_device(pg_db, world["company"], name="Alexa 35")
-    _setup(pg_client, world, device.id)
     producer = _member(pg_db, world, CompanyRole.producer, "rental-nobudget@example.com")
     monkeypatch.setitem(PERMISSIONS, "budgets.view", {CompanyRole.owner})
     headers = _h(world, producer)
@@ -349,16 +288,17 @@ def test_another_companys_device_and_factor_table_are_not_found(pg_client, pg_db
     other = make_company(pg_db, "Other Films GmbH", address_country="AT")
     catalog_service.seed_catalog(pg_db, company=other)
     theirs = make_device(pg_db, other, name="Alexa 35")
+    their_item = theirs.catalog_item_id
     their_group = make_rental_factor_group(pg_db, other, name="Theirs")
     pg_db.commit()
 
     assert _setup(pg_client, world, theirs.id).status_code == 404
     assert _put(pg_client, world, theirs.id, {"price_per_day": "1.00"}).status_code == 404
     pg_db.expire_all()
-    assert pg_db.get(Device, theirs.id).catalog_item_id is None
+    assert pg_db.get(Device, theirs.id).catalog_item_id == their_item
+    assert _item_rates(pg_db, their_item) == {}
 
     mine = make_device(pg_db, world["company"], name="Mine")
-    _setup(pg_client, world, mine.id)
     response = _put(pg_client, world, mine.id, {"rental_factor_group_id": str(their_group.id)})
     assert response.status_code == 404
 

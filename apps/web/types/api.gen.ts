@@ -1993,6 +1993,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalog/items/by-device/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Item For Device
+         * @description The item a device is the ownership of — where an old
+         *     `/gear/{device id}` link goes (CAT-1). Needs `devices.view` too.
+         */
+        get: operations["item_for_device_catalog_items_by_device__device_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/items/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Items
+         * @description The catalog as the import's own CSV (CAT-1, Catalog → Settings →
+         *     Import / Export): `sku;name_de;name_en;kind;category;unit;bill_rate_day;
+         *     cost_rate_day;tax_class;active`, `;`, UTF-8 with a BOM, amounts with a
+         *     decimal comma. The category is the item's own (leaf) name, the unit its
+         *     key — what the import matches on. An item without an SKU is exported
+         *     with an empty one; the import needs one to bring it back.
+         */
+        get: operations["export_items_catalog_items_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalog/items/import": {
         parameters: {
             query?: never;
@@ -2075,6 +2121,55 @@ export interface paths {
          * @description Retire an item. Never deletes — it may be on a document already.
          */
         post: operations["deactivate_item_catalog_items__item_id__deactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/items/{item_id}/ownership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Own Item
+         * @description "I own this": the ownership part of an equipment item, one
+         *     `item.ownership_created` event. A second call is refused with a
+         *     sentence; an item owned before and retired is owned again.
+         */
+        post: operations["own_item_catalog_items__item_id__ownership_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Ownership
+         * @description Quantity, purchase price and date, weight, size, notes. The quantity
+         *     is its own event (`device.quantity_set`), as on the old gear page.
+         */
+        patch: operations["update_ownership_catalog_items__item_id__ownership_patch"];
+        trace?: never;
+    };
+    "/catalog/items/{item_id}/ownership/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire Ownership
+         * @description "I no longer own this": the ownership goes inactive with a note; the
+         *     item stays and can still be priced. Refused while future scheduled or
+         *     booked bookings exist, listing them. There is no DELETE.
+         */
+        post: operations["retire_ownership_catalog_items__item_id__ownership_retire_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3088,10 +3183,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Devices */
+        /**
+         * List Devices
+         * @deprecated
+         */
         get: operations["list_devices_devices_get"];
         put?: never;
-        /** Create Device */
+        /**
+         * Create Device
+         * @deprecated
+         */
         post: operations["create_device_devices_post"];
         delete?: never;
         options?: never;
@@ -3175,6 +3276,7 @@ export interface paths {
         head?: never;
         /**
          * Update Device
+         * @deprecated
          * @description Change a device. `quantity_owned` may always be set by hand; it is
          *     recorded as its own event, `device.quantity_set`.
          */
@@ -3271,7 +3373,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Archive Device */
+        /**
+         * Archive Device
+         * @deprecated
+         */
         post: operations["archive_device_devices__device_id__archive_post"];
         delete?: never;
         options?: never;
@@ -3457,7 +3562,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reactivate Device */
+        /**
+         * Reactivate Device
+         * @deprecated
+         */
         post: operations["reactivate_device_devices__device_id__reactivate_post"];
         delete?: never;
         options?: never;
@@ -3475,6 +3583,7 @@ export interface paths {
         get?: never;
         /**
          * Update Rental
+         * @deprecated
          * @description Price per day, cost per day and rental factor table — written to the
          *     linked catalog item through the catalog service and audited by the
          *     catalog's own events. Only the fields sent change.
@@ -3498,6 +3607,7 @@ export interface paths {
         put?: never;
         /**
          * Set Up Rental
+         * @deprecated
          * @description Give the device its catalog item: the unlinked equipment item of
          *     exactly its name when there is one ("Use the existing ..."), otherwise a
          *     new one (kind equipment rental, unit day, the default equipment
@@ -10378,6 +10488,8 @@ export interface components {
         DeviceAvailability: {
             /** Booked */
             booked: number;
+            /** Catalog Item Id */
+            catalog_item_id?: string | null;
             /** Category */
             category?: string | null;
             /**
@@ -10589,6 +10701,11 @@ export interface components {
         };
         /** DeviceImportApplyResponse */
         DeviceImportApplyResponse: {
+            /**
+             * Attached
+             * @default 0
+             */
+            attached: number;
             /** Created */
             created: number;
             /** Digest */
@@ -10604,6 +10721,11 @@ export interface components {
         };
         /** DeviceImportPreviewResponse */
         DeviceImportPreviewResponse: {
+            /**
+             * Attached
+             * @default 0
+             */
+            attached: number;
             /** Created */
             created: number;
             /** Delimiter */
@@ -10626,6 +10748,8 @@ export interface components {
         DeviceImportRowResponse: {
             /** Action */
             action: string;
+            /** Attach To Item Id */
+            attach_to_item_id?: string | null;
             /**
              * Can Include
              * @default false
@@ -10672,6 +10796,8 @@ export interface components {
          * @description Another device, as a link row or a picker shows it.
          */
         DeviceRef: {
+            /** Catalog Item Id */
+            catalog_item_id?: string | null;
             /** Category */
             category?: string | null;
             /**
@@ -12078,6 +12204,12 @@ export interface components {
             name_en?: string | null;
             /** Notes */
             notes?: string | null;
+            /**
+             * Owned
+             * @default false
+             */
+            owned: boolean;
+            ownership?: components["schemas"]["OwnershipWrite"] | null;
             /** Rates */
             rates?: components["schemas"]["ItemRateWrite"][] | null;
             /**
@@ -12093,6 +12225,73 @@ export interface components {
             sku?: string | null;
             /** Unit Id */
             unit_id?: string | null;
+        };
+        /**
+         * ItemForDevice
+         * @description Where an old `/gear/{device id}` link goes now.
+         */
+        ItemForDevice: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+        };
+        /**
+         * ItemOwnership
+         * @description CAT-1: the ownership part of an equipment item — what the B2b
+         *     device record held. Only for a caller with `devices.view`; the purchase
+         *     price only with `budgets.view` (`price_visible`).
+         */
+        ItemOwnership: {
+            /** Available Today */
+            available_today: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Height Cm */
+            height_cm?: string | null;
+            /** Image Url */
+            image_url?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Length Cm */
+            length_cm?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Price Visible */
+            price_visible: boolean;
+            /** Purchase Date */
+            purchase_date?: string | null;
+            /** Purchase Price */
+            purchase_price?: string | null;
+            /** Quantity Owned */
+            quantity_owned: number;
+            /** Retired Note */
+            retired_note?: string | null;
+            /** Retired On */
+            retired_on?: string | null;
+            /** Thumbnail Url */
+            thumbnail_url?: string | null;
+            /** Units Beyond Quantity */
+            units_beyond_quantity: number;
+            /** Units In Hand */
+            units_in_hand: number;
+            /** Units Not Yet Recorded */
+            units_not_yet_recorded: number;
+            /** Units Recorded */
+            units_recorded: number;
+            /** Weight Kg */
+            weight_kg?: string | null;
+            /** Width Cm */
+            width_cm?: string | null;
         };
         /** ItemPage */
         ItemPage: {
@@ -12171,6 +12370,13 @@ export interface components {
             name_en?: string | null;
             /** Notes */
             notes?: string | null;
+            owned_summary?: components["schemas"]["OwnedSummary"] | null;
+            ownership?: components["schemas"]["ItemOwnership"] | null;
+            /**
+             * Ownership Visible
+             * @default false
+             */
+            ownership_visible: boolean;
             /** Rates */
             rates?: components["schemas"]["ItemRateResponse"][];
             /**
@@ -13264,6 +13470,84 @@ export interface components {
             latest_number?: string | null;
             /** Message */
             message: string;
+        };
+        /**
+         * OwnedSummary
+         * @description CAT-1, on a list row of an equipment item the company owns (or
+         *     owned): `null` for an item that was never owned, and for a caller
+         *     without `devices.view`.
+         */
+        OwnedSummary: {
+            /** Available Today */
+            available_today: number;
+            counts: components["schemas"]["DeviceCounts"];
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Quantity Owned */
+            quantity_owned: number;
+            /** Thumbnail Url */
+            thumbnail_url?: string | null;
+        };
+        /**
+         * OwnershipRetire
+         * @description "I no longer own this": a note on why (sold, returned, written off).
+         */
+        OwnershipRetire: {
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * OwnershipUpdate
+         * @description Only what changes. `quantity_owned` is recorded as its own event.
+         */
+        OwnershipUpdate: {
+            /** Height Cm */
+            height_cm?: string | null;
+            /** Length Cm */
+            length_cm?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Purchase Date */
+            purchase_date?: string | null;
+            /** Purchase Price */
+            purchase_price?: string | null;
+            /** Quantity Owned */
+            quantity_owned?: number | null;
+            /** Weight Kg */
+            weight_kg?: string | null;
+            /** Width Cm */
+            width_cm?: string | null;
+        };
+        /**
+         * OwnershipWrite
+         * @description "I own this" (CAT-1): how many, and what was paid. The purchase
+         *     fields need `budgets.view`, like every purchase price.
+         */
+        OwnershipWrite: {
+            /** Height Cm */
+            height_cm?: string | null;
+            /** Length Cm */
+            length_cm?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Purchase Date */
+            purchase_date?: string | null;
+            /** Purchase Price */
+            purchase_price?: string | null;
+            /**
+             * Quantity Owned
+             * @default 0
+             */
+            quantity_owned: number;
+            /** Weight Kg */
+            weight_kg?: string | null;
+            /** Width Cm */
+            width_cm?: string | null;
         };
         /** PageMargins */
         PageMargins: {
@@ -19232,7 +19516,8 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string | null;
-                kind?: string | null;
+                /** @description One kind, or several (`kind=travel&kind=fee`, the Other items tab). */
+                kind?: string[] | null;
                 category_id?: string | null;
                 rental_factor_group_id?: string | null;
                 include_inactive?: boolean;
@@ -19289,6 +19574,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_for_device_catalog_items_by_device__device_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemForDevice"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_items_catalog_items_export_csv_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -19454,6 +19805,117 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    own_item_catalog_items__item_id__ownership_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnershipWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_ownership_catalog_items__item_id__ownership_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnershipUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retire_ownership_catalog_items__item_id__ownership_retire_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnershipRetire"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

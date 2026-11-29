@@ -495,7 +495,7 @@ def plan_bookings(db: Session, *, block: ProjectBlock, wanted: list[NewBooking])
     for entry in wanted:
         if not entry.device.is_active:
             raise GearBookingError(
-                f"{entry.device.name} is archived. Reactivate it on the Gear page to book it."
+                f"You no longer own {entry.device.name}. Say you own it again on its page in the Catalog to book it."
             )
         if entry.quantity < 1:
             raise GearBookingError(f"Book at least 1 of {entry.device.name}.")
@@ -705,7 +705,7 @@ def update_booking(
     before = _snapshot(db, row, with_days=False)
     if "device_id" in changes and device is not None and device.id != row.device_id:
         if not device.is_active:
-            raise GearBookingError(f"{device.name} is archived. Reactivate it on the Gear page to book it.")
+            raise GearBookingError(f"You no longer own {device.name}. Say you own it again on its page in the Catalog to book it.")
         _check_route_free(db, row, device)
         row.device_id = device.id
     if "quantity" in changes and changes["quantity"] is not None and changes["quantity"] != row.quantity:

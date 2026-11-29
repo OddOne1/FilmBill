@@ -11,6 +11,16 @@ import preview.
 
 **No DELETE route.** Devices are archived; units are removed (retired,
 lost or sold) with a reason in words, and can come back.
+
+**CAT-1: a device is the ownership part of an equipment item.** The
+device-level routes — list, create, change, archive, reactivate and the two
+rental routes — are DEPRECATED in OpenAPI: they still answer, from the new
+model (name and category are the item's), and no new feature may use them;
+the Catalog's `/catalog/items/{id}/ownership…` routes replace them. The
+ownership record's own parts keep their device id and are not deprecated:
+its detail with the units (`GET /devices/{id}`, what the Units, Dependencies,
+Alternatives and Bookings tabs of the item page load), units, dependencies,
+alternatives, the picture, the CSV import and export.
 """
 
 import uuid
@@ -22,6 +32,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from ..billing.resources.device_csv import (
+    ACTION_ATTACH,
     ACTION_CREATE,
     ACTION_DUPLICATE,
     DeviceValues,
@@ -286,7 +297,7 @@ def _devices_query(db, membership, *, search, category, include_inactive):
 # not read as device ids.
 
 
-@router.get("/devices", response_model=DevicePage)
+@router.get("/devices", response_model=DevicePage, deprecated=True)
 def list_devices(
     search: Optional[str] = Query(default=None, max_length=255, description="Name, category or serial number."),
     category: Optional[str] = Query(default=None, max_length=255),
@@ -383,6 +394,7 @@ def _import_row(row, *, visible: bool, action: Optional[str] = None, device_id=N
         message=row.message,
         can_include=row.can_include,
         duplicate_of_device_id=row.duplicate_of_device_id,
+        attach_to_item_id=row.attach_to_item_id,
         device_id=device_id,
     )
 
@@ -402,6 +414,7 @@ async def preview_device_import(
     return DeviceImportPreviewResponse(
         rows=[_import_row(row, visible=visible) for row in plan.rows],
         created=len(plan.creates),
+        attached=len(plan.attaches),
         duplicates=len(plan.duplicates),
         errors=len(plan.errors),
         digest=plan.digest,
@@ -455,14 +468,16 @@ async def apply_device_import(
     rows = []
     for row in plan.rows:
         if row.line_number in created:
-            rows.append(_import_row(row, visible=visible, action="created", device_id=created[row.line_number].id))
-        elif row.action in (ACTION_CREATE, ACTION_DUPLICATE):
+            done = "attached" if row.action == ACTION_ATTACH else "created"
+            rows.append(_import_row(row, visible=visible, action=done, device_id=created[row.line_number].id))
+        elif row.action in (ACTION_CREATE, ACTION_ATTACH, ACTION_DUPLICATE):
             rows.append(_import_row(row, visible=visible, action="skipped"))
         else:
             rows.append(_import_row(row, visible=visible))
     return DeviceImportApplyResponse(
         rows=rows,
-        created=len(created),
+        created=sum(1 for row in rows if row.action == "created"),
+        attached=sum(1 for row in rows if row.action == "attached"),
         skipped=sum(1 for row in rows if row.action == "skipped"),
         errors=len(plan.errors),
         units_created=units,
@@ -491,7 +506,7 @@ def _writes_price(membership: Membership, fields: dict) -> None:
         )
 
 
-@router.post("/devices", response_model=DeviceDetail, status_code=status.HTTP_201_CREATED)
+@router.post("/devices", response_model=DeviceDetail, status_code=status.HTTP_201_CREATED, deprecated=True)
 def create_device(
     body: DeviceCreate,
     request: Request,
@@ -525,7 +540,7 @@ def read_device(
     return _detail(db, membership, _device_or_404(db, membership, device_id))
 
 
-@router.patch("/devices/{device_id}", response_model=DeviceDetail)
+@router.patch("/devices/{device_id}", response_model=DeviceDetail, deprecated=True)
 def update_device(
     device_id: uuid.UUID,
     body: DeviceUpdate,
@@ -551,7 +566,7 @@ def update_device(
     return _detail(db, membership, device)
 
 
-@router.post("/devices/{device_id}/archive", response_model=DeviceDetail)
+@router.post("/devices/{device_id}/archive", response_model=DeviceDetail, deprecated=True)
 def archive_device(
     device_id: uuid.UUID,
     request: Request,
@@ -565,7 +580,7 @@ def archive_device(
     return _detail(db, membership, device)
 
 
-@router.post("/devices/{device_id}/reactivate", response_model=DeviceDetail)
+@router.post("/devices/{device_id}/reactivate", response_model=DeviceDetail, deprecated=True)
 def reactivate_device(
     device_id: uuid.UUID,
     request: Request,
@@ -592,7 +607,7 @@ def _rates_editor(membership: Membership) -> None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
 
-@router.post("/devices/{device_id}/rental/setup", response_model=DeviceDetail)
+@router.post("/devices/{device_id}/rental/setup", response_model=DeviceDetail, deprecated=True)
 def set_up_rental(
     device_id: uuid.UUID,
     request: Request,
@@ -614,7 +629,7 @@ def set_up_rental(
     return _detail(db, membership, device)
 
 
-@router.put("/devices/{device_id}/rental", response_model=DeviceDetail)
+@router.put("/devices/{device_id}/rental", response_model=DeviceDetail, deprecated=True)
 def update_rental(
     device_id: uuid.UUID,
     body: DeviceRentalWrite,
@@ -882,6 +897,7 @@ def _ref(row: Device) -> DeviceRef:
         category=row.category,
         is_active=row.is_active,
         thumbnail_url=thumbnail_url(row),
+        catalog_item_id=row.catalog_item_id,
     )
 
 

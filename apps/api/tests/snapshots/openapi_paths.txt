@@ -20,6 +20,8 @@ GET /budgets/{budget_id}/ledger
 GET /budgets/{budget_id}/tracking
 GET /catalog/categories
 GET /catalog/items
+GET /catalog/items/by-device/{device_id}
+GET /catalog/items/export.csv
 GET /catalog/items/{item_id}
 GET /catalog/rental-factor-groups
 GET /catalog/rental-factor-groups/{group_id}/factor
@@ -107,6 +109,7 @@ PATCH /budgets/{budget_id}/lines/{line_id}
 PATCH /budgets/{budget_id}/sections/{section_id}
 PATCH /catalog/categories/{category_id}
 PATCH /catalog/items/{item_id}
+PATCH /catalog/items/{item_id}/ownership
 PATCH /catalog/rental-factor-groups/{group_id}
 PATCH /catalog/units/{unit_id}
 PATCH /company
@@ -196,6 +199,8 @@ POST /catalog/items
 POST /catalog/items/import
 POST /catalog/items/import/preview
 POST /catalog/items/{item_id}/deactivate
+POST /catalog/items/{item_id}/ownership
+POST /catalog/items/{item_id}/ownership/retire
 POST /catalog/items/{item_id}/reactivate
 POST /catalog/rental-factor-groups
 POST /catalog/units

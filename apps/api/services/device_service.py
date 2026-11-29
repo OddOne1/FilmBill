@@ -34,7 +34,9 @@ from ..models.device import (
     Device,
     DeviceUnit,
 )
+from ..models.gear import HOLDING_STATUSES, GearBooking, GearBookingDay
 from ..models.party import Party
+from ..models.project import Project, ProjectBlock
 from . import audit
 
 DEVICE_AUDITED = (
@@ -149,14 +151,17 @@ def counts_for(db: Session, devices: Iterable[Device]) -> dict[uuid.UUID, Counts
 
 
 def category_suggestions(db: Session, company_id: uuid.UUID) -> list[str]:
-    """Categories already on devices (most used first), then the catalog's
-    active equipment categories that are not among them."""
+    """Categories already on owned equipment (most used first), then the
+    catalog's other active equipment categories. Since CAT-1 a device's
+    category IS its item's, so both lists are catalog categories."""
     used = [
         row[0]
-        for row in db.query(Device.category, func.count())
-        .filter(Device.company_id == company_id, Device.category.isnot(None))
-        .group_by(Device.category)
-        .order_by(func.count().desc(), Device.category)
+        for row in db.query(ItemCategory.name, func.count())
+        .join(Item, Item.category_id == ItemCategory.id)
+        .join(Device, Device.catalog_item_id == Item.id)
+        .filter(Device.company_id == company_id)
+        .group_by(ItemCategory.name)
+        .order_by(func.count().desc(), ItemCategory.name)
         .all()
     ]
     keys = {value.casefold() for value in used}
@@ -171,7 +176,12 @@ def category_suggestions(db: Session, company_id: uuid.UUID) -> list[str]:
         .order_by(ItemCategory.name)
         .all()
     ]
-    return used + [name for name in catalog if name.casefold() not in keys]
+    out = used[:]
+    for name in catalog:
+        if name.casefold() not in keys:
+            keys.add(name.casefold())
+            out.append(name)
+    return out
 
 
 def check_seller(db: Session, company_id: uuid.UUID, party_id: Optional[uuid.UUID]) -> Optional[Party]:
@@ -230,6 +240,41 @@ def _refuse_negative_price(price: Optional[Decimal]) -> None:
         raise DeviceError("A purchase price cannot be negative. Enter the net amount you paid.")
 
 
+def _new_ownership(
+    db: Session,
+    *,
+    item: Item,
+    quantity_owned: int,
+    purchase_price: Optional[Decimal],
+    purchase_date: Optional[date],
+    notes: Optional[str],
+    weight_kg: Optional[Decimal] = None,
+    length_cm: Optional[Decimal] = None,
+    width_cm: Optional[Decimal] = None,
+    height_cm: Optional[Decimal] = None,
+) -> Device:
+    if quantity_owned < 0:
+        raise DeviceError("The quantity owned cannot be below 0.")
+    _refuse_negative_price(purchase_price)
+    device = Device(
+        company_id=item.company_id,
+        item=item,
+        catalog_item_id=item.id,
+        quantity_owned=quantity_owned,
+        purchase_price=purchase_price,
+        purchase_date=purchase_date,
+        weight_kg=_check_measure("weight_kg", weight_kg),
+        length_cm=_check_measure("length_cm", length_cm),
+        width_cm=_check_measure("width_cm", width_cm),
+        height_cm=_check_measure("height_cm", height_cm),
+        notes=(notes or "").strip() or None,
+        is_active=True,
+    )
+    db.add(device)
+    db.flush()
+    return device
+
+
 def create_device(
     db: Session,
     *,
@@ -247,28 +292,42 @@ def create_device(
     width_cm: Optional[Decimal] = None,
     height_cm: Optional[Decimal] = None,
 ) -> Device:
+    """A new equipment item AND its ownership, as one (CAT-1). The
+    deprecated `POST /devices` and the gear import's new lines. The item has
+    no rates; its category is `category` mapped onto the catalog's
+    equipment categories (`catalog_service.equipment_category`)."""
+    from . import catalog_service
+
     clean = " ".join(name.split())
     if not clean:
         raise DeviceError("This device has no name. Type one in, such as Alexa 35.")
     _refuse_name_in_use(db, company_id, clean)
     _refuse_negative_price(purchase_price)
-    device = Device(
+    if quantity_owned < 0:
+        raise DeviceError("The quantity owned cannot be below 0.")
+    for field, value in (("weight_kg", weight_kg), ("length_cm", length_cm), ("width_cm", width_cm), ("height_cm", height_cm)):
+        _check_measure(field, value)
+    found = catalog_service.equipment_category(db, company_id=company_id, label=category, actor=actor)
+    item = catalog_service.create_equipment_item(
+        db,
         company_id=company_id,
         name=clean,
-        name_key=name_key(clean),
-        category=(" ".join((category or "").split()) or None),
+        actor=actor,
+        reason="Created with its ownership" + (" by the gear import" if source == "devices_import" else ""),
+        category_id=found.id if found else None,
+    )
+    device = _new_ownership(
+        db,
+        item=item,
         quantity_owned=quantity_owned,
         purchase_price=purchase_price,
         purchase_date=purchase_date,
-        weight_kg=_check_measure("weight_kg", weight_kg),
-        length_cm=_check_measure("length_cm", length_cm),
-        width_cm=_check_measure("width_cm", width_cm),
-        height_cm=_check_measure("height_cm", height_cm),
-        notes=(notes or "").strip() or None,
-        is_active=True,
+        notes=notes,
+        weight_kg=weight_kg,
+        length_cm=length_cm,
+        width_cm=width_cm,
+        height_cm=height_cm,
     )
-    db.add(device)
-    db.flush()
     after = audit.snapshot(device, DEVICE_AUDITED + ("quantity_owned",))
     if source:
         after["source"] = source
@@ -284,20 +343,181 @@ def create_device(
     return device
 
 
+def ownership_of(db: Session, item: Item) -> Optional[Device]:
+    """The item's ownership record, active or retired, or None."""
+    return (
+        db.query(Device)
+        .filter(Device.company_id == item.company_id, Device.catalog_item_id == item.id)
+        .first()
+    )
+
+
+OWNERSHIP_AUDITED = (
+    "device_id",
+    "quantity_owned",
+    "purchase_price",
+    "purchase_date",
+    "is_active",
+    "retired_on",
+    "retired_note",
+)
+
+
+def _ownership_snapshot(device: Device) -> dict:
+    return {
+        "device_id": device.id,
+        "quantity_owned": device.quantity_owned,
+        "purchase_price": device.purchase_price,
+        "purchase_date": device.purchase_date,
+        "is_active": device.is_active,
+        "retired_on": device.retired_on,
+        "retired_note": device.retired_note,
+    }
+
+
+def create_ownership(
+    db: Session,
+    item: Item,
+    *,
+    actor: audit.Actor,
+    quantity_owned: int = 0,
+    purchase_price: Optional[Decimal] = None,
+    purchase_date: Optional[date] = None,
+    notes: Optional[str] = None,
+    weight_kg: Optional[Decimal] = None,
+    length_cm: Optional[Decimal] = None,
+    width_cm: Optional[Decimal] = None,
+    height_cm: Optional[Decimal] = None,
+    source: Optional[str] = None,
+) -> Device:
+    """"I own this" (CAT-1): the ownership part of an equipment item, one
+    `item.ownership_created` event on the item. An item the company owned
+    before and retired is owned again — the same record, so its serial
+    numbers, dependencies and bookings come back with it."""
+    if item.kind != EQUIPMENT_KIND:
+        raise DeviceError(
+            f"{item.name_de} is not equipment, so it cannot be owned here. "
+            "Change its kind to Equipment rental first, or add the gear as an equipment item."
+        )
+    existing = ownership_of(db, item)
+    if existing is not None and existing.is_active:
+        raise DeviceConflict(
+            f"You already own {item.name_de}. Change the quantity on its Ownership tab instead."
+        )
+    if existing is not None:
+        _refuse_negative_price(purchase_price)
+        if quantity_owned < 0:
+            raise DeviceError("The quantity owned cannot be below 0.")
+        before = _ownership_snapshot(existing)
+        existing.is_active = True
+        existing.retired_on = None
+        existing.retired_note = None
+        existing.quantity_owned = quantity_owned
+        if purchase_price is not None:
+            existing.purchase_price = purchase_price
+        if purchase_date is not None:
+            existing.purchase_date = purchase_date
+        for field, value in (("weight_kg", weight_kg), ("length_cm", length_cm), ("width_cm", width_cm), ("height_cm", height_cm)):
+            if value is not None:
+                setattr(existing, field, _check_measure(field, value))
+        if notes:
+            existing.notes = notes.strip()
+        after = _ownership_snapshot(existing)
+        after["owned_again"] = True
+        audit.record(db, actor, item, "item.ownership_created", before, after, fields=OWNERSHIP_AUDITED + ("owned_again",))
+        return existing
+    device = _new_ownership(
+        db,
+        item=item,
+        quantity_owned=quantity_owned,
+        purchase_price=purchase_price,
+        purchase_date=purchase_date,
+        notes=notes,
+        weight_kg=weight_kg,
+        length_cm=length_cm,
+        width_cm=width_cm,
+        height_cm=height_cm,
+    )
+    after = _ownership_snapshot(device)
+    if source:
+        after["source"] = source
+    audit.record(db, actor, item, "item.ownership_created", None, after, fields=OWNERSHIP_AUDITED + ("source",))
+    return device
+
+
+def future_bookings(db: Session, device: Device, today: Optional[date] = None) -> list[tuple[str, str, date]]:
+    """`(project, strip, first future day)` of every scheduled or booked
+    booking of this device that still holds it on a day from today on."""
+    today = today or date.today()
+    rows = (
+        db.query(Project.name, ProjectBlock, func.min(GearBookingDay.date))
+        .select_from(GearBooking)
+        .join(GearBookingDay, GearBookingDay.booking_id == GearBooking.id)
+        .join(Project, Project.id == GearBooking.project_id)
+        .join(ProjectBlock, ProjectBlock.id == GearBooking.block_id)
+        .filter(
+            GearBooking.company_id == device.company_id,
+            GearBooking.device_id == device.id,
+            GearBooking.status.in_(HOLDING_STATUSES),
+            GearBookingDay.is_active.is_(True),
+            ProjectBlock.is_active.is_(True),
+            GearBookingDay.date >= today,
+        )
+        .group_by(Project.name, ProjectBlock)
+        .order_by(func.min(GearBookingDay.date))
+        .all()
+    )
+    from .gear_booking_service import strip_name
+
+    return [(project, strip_name(block), first) for project, block, first in rows]
+
+
+def retire_ownership(
+    db: Session, item: Item, *, actor: audit.Actor, note: Optional[str], today: Optional[date] = None
+) -> Device:
+    """"I no longer own this" (CAT-1): the ownership goes inactive with a
+    date and a note, the item stays. Refused while a future scheduled or
+    booked booking still holds it — the sentence lists them."""
+    device = ownership_of(db, item)
+    if device is None or not device.is_active:
+        raise DeviceError(f"You do not own {item.name_de}, so there is nothing to retire.")
+    held = future_bookings(db, device, today)
+    if held:
+        listed = "; ".join(f"{project}, {strip} (from {first.isoformat()})" for project, strip, first in held)
+        raise DeviceConflict(
+            f"{item.name_de} is still booked on {len(held)} future strip{'s' if len(held) != 1 else ''}: "
+            f"{listed}. Remove it from those strips first, then say you no longer own it."
+        )
+    before = _ownership_snapshot(device)
+    device.is_active = False
+    device.retired_on = today or date.today()
+    device.retired_note = (note or "").strip() or None
+    audit.record(db, actor, item, "item.ownership_retired", before, _ownership_snapshot(device), fields=OWNERSHIP_AUDITED)
+    return device
+
+
 def update_device(db: Session, device: Device, *, actor: audit.Actor, changes: dict) -> None:
-    """Everything but the quantity; `set_quantity` records that one."""
+    """Everything but the quantity; `set_quantity` records that one. A new
+    name or category is written to the ITEM (CAT-1), which owns both."""
+    from . import catalog_service
+
     quantity = changes.pop("quantity_owned", None)
     before = audit.snapshot(device, DEVICE_AUDITED)
+    item = device.item
     if "name" in changes and changes["name"] is not None:
         clean = " ".join(changes["name"].split())
         if not clean:
             raise DeviceError("A device needs a name.")
         if device.is_active:
             _refuse_name_in_use(db, device.company_id, clean, exclude=device.id)
-        device.name = clean
-        device.name_key = name_key(clean)
+        item.name_de = clean
     if "category" in changes:
-        device.category = " ".join((changes["category"] or "").split()) or None
+        found = catalog_service.equipment_category(
+            db, company_id=device.company_id, label=changes["category"], actor=actor
+        )
+        item.category_id = found.id if found else None
+        db.flush()
+        db.expire(item, ["category_row"])
     if "purchase_price" in changes:
         _refuse_negative_price(changes["purchase_price"])
     for field in ("purchase_price", "purchase_date"):
@@ -308,6 +528,7 @@ def update_device(db: Session, device: Device, *, actor: audit.Actor, changes: d
             setattr(device, field, _check_measure(field, changes[field]))
     if "notes" in changes:
         device.notes = (changes["notes"] or "").strip() or None
+    db.flush()
     after = audit.snapshot(device, DEVICE_AUDITED)
     if audit.diff(before, after, fields=DEVICE_AUDITED):
         audit.record(db, actor, device, "device.updated", before, after, fields=DEVICE_AUDITED)
@@ -348,6 +569,8 @@ def reactivate_device(db: Session, device: Device, *, actor: audit.Actor) -> Non
         return
     _refuse_name_in_use(db, device.company_id, device.name, exclude=device.id)
     device.is_active = True
+    device.retired_on = None
+    device.retired_note = None
     audit.record(
         db, actor, device, "device.updated", {"is_active": False}, {"is_active": True}, fields=("is_active",)
     )
@@ -375,65 +598,20 @@ def linked_item(db: Session, device: Device) -> Optional[Item]:
 
 
 def existing_item_for(db: Session, device: Device) -> Optional[Item]:
-    """An active equipment item named exactly like the device (case and
-    spacing aside) that no device of this company is linked to yet."""
-    taken = db.query(Device.catalog_item_id).filter(
-        Device.company_id == device.company_id,
-        Device.catalog_item_id.isnot(None),
-        Device.id != device.id,
-    )
-    wanted = name_key(device.name)
-    candidates = (
-        db.query(Item)
-        .filter(
-            Item.company_id == device.company_id,
-            Item.kind == EQUIPMENT_KIND,
-            Item.is_active.is_(True),
-            Item.id.notin_(taken),
-        )
-        .order_by(Item.created_at, Item.id)
-        .all()
-    )
-    return next((item for item in candidates if name_key(item.name_de) == wanted), None)
+    """CAT-1: every device has its item, so there is never another one to
+    offer. Kept for the deprecated rental routes."""
+    return None
 
 
 def set_up_rental(db: Session, device: Device, *, actor: audit.Actor) -> tuple[Item, bool]:
-    """Link the device to its catalog item. `(item, created)`.
-
-    The unlinked equipment item of the same name when there is one, else a
-    new one (the catalog's `item.created`). Either way `device.catalog_linked`.
-    """
-    from . import catalog_service
-
-    if device.catalog_item_id is not None:
-        item = linked_item(db, device)
-        raise DeviceConflict(
-            f"{device.name} already has its rental price in the catalog"
-            + (f" as {item.name_de}." if item else ".")
-            + " Change the prices on this page."
-        )
-    item = existing_item_for(db, device)
-    created = item is None
-    if item is None:
-        item = catalog_service.create_equipment_item(
-            db,
-            company_id=device.company_id,
-            name=device.name,
-            actor=actor,
-            reason=f"Set up as the rental price of the device {device.name}",
-        )
-    device.catalog_item_id = item.id
-    db.flush()
-    audit.record(
-        db,
-        actor,
-        device,
-        "device.catalog_linked",
-        {"catalog_item_id": None},
-        {"catalog_item_id": item.id, "item_name": item.name_de, "item_created": created},
-        fields=("catalog_item_id", "item_name", "item_created"),
+    """CAT-1: every device already IS an item's ownership, so this is
+    always refused with the sentence that says where the prices are."""
+    item = linked_item(db, device)
+    raise DeviceConflict(
+        f"{device.name} already has its rental price in the catalog"
+        + (f" as {item.name_de}." if item else ".")
+        + " Change the prices on this page."
     )
-    return item, created
 
 
 def update_rental(
@@ -743,15 +921,35 @@ def reactivate_unit(
 
 
 def import_context(db: Session, company_id: uuid.UUID) -> DeviceImportContext:
+    """CAT-1: the import's "name" is the ITEM's name. Owned items (active
+    ownership first) as before, and the active equipment items nobody owns
+    yet, which a line of the same name attaches ownership to."""
     by_key: dict[str, tuple[str, str, bool]] = {}
-    for device_id, name, key, active in (
-        db.query(Device.id, Device.name, Device.name_key, Device.is_active)
+    for device_id, name, active in (
+        db.query(Device.id, Device.name, Device.is_active)
         .filter(Device.company_id == company_id)
         .order_by(Device.is_active.desc(), Device.created_at)
         .all()
     ):
-        by_key.setdefault(key, (str(device_id), name, bool(active)))
-    return DeviceImportContext(devices_by_key=by_key)
+        by_key.setdefault(name_key(name), (str(device_id), name, bool(active)))
+    owned = db.query(Device.catalog_item_id).filter(Device.company_id == company_id)
+    unowned: dict[str, list[tuple[str, str]]] = {}
+    for item_id, name in (
+        db.query(Item.id, Item.name_de)
+        .filter(
+            Item.company_id == company_id,
+            Item.kind == EQUIPMENT_KIND,
+            Item.is_active.is_(True),
+            Item.id.notin_(owned),
+        )
+        .order_by(Item.created_at, Item.id)
+        .all()
+    ):
+        unowned.setdefault(name_key(name), []).append((str(item_id), name))
+    return DeviceImportContext(
+        devices_by_key=by_key,
+        unowned_items_by_key={key: tuple(rows) for key, rows in unowned.items()},
+    )
 
 
 def preview_import(db: Session, company_id: uuid.UUID, payload: bytes) -> DeviceImportPlan:
@@ -777,19 +975,37 @@ def apply_import(
         )
     created: dict[int, Device] = {}
     units = 0
+    attached = 0
     for row in plan.to_create(include_lines):
         values = row.values
-        device = create_device(
-            db,
-            company_id=company_id,
-            actor=actor,
-            name=values.name,
-            category=values.category,
-            quantity_owned=values.quantity,
-            purchase_price=values.price,
-            notes=values.notes,
-            source="devices_import",
-        )
+        if row.attach_to_item_id:
+            item = (
+                db.query(Item)
+                .filter(Item.company_id == company_id, Item.id == uuid.UUID(row.attach_to_item_id))
+                .one()
+            )
+            device = create_ownership(
+                db,
+                item,
+                actor=actor,
+                quantity_owned=values.quantity,
+                purchase_price=values.price,
+                notes=values.notes,
+                source="devices_import",
+            )
+            attached += 1
+        else:
+            device = create_device(
+                db,
+                company_id=company_id,
+                actor=actor,
+                name=values.name,
+                category=values.category,
+                quantity_owned=values.quantity,
+                purchase_price=values.price,
+                notes=values.notes,
+                source="devices_import",
+            )
         made, _ = add_units(db, device, actor=actor, serial_numbers=values.serials)
         units += len(made)
         created[row.line_number] = device
@@ -801,6 +1017,7 @@ def apply_import(
         None,
         {
             "devices_created": len(created),
+            "ownership_attached": attached,
             "units_created": units,
             "duplicates_skipped": sum(
                 1 for row in plan.duplicates if row.line_number not in created

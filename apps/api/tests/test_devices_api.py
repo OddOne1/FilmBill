@@ -18,6 +18,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
 from apps.api.models.audit import AuditEvent
+from apps.api.models.catalog import Item
 from apps.api.models.company import CompanyRole
 from apps.api.models.device import Device, DeviceUnit
 from apps.api.models.site_settings import SiteSettings
@@ -501,7 +502,10 @@ def test_a_device_is_not_linked_to_a_catalog_item_by_id_any_more(pg_client, pg_d
     )
     assert changed.status_code == 422
     pg_db.expire_all()
-    assert pg_db.get(Device, device["id"]).catalog_item_id is None
+    # CAT-1: the device has its OWN item, made with it — never the one sent.
+    linked = pg_db.get(Device, device["id"]).catalog_item_id
+    assert linked is not None and linked != camera.id
+    assert pg_db.get(Item, linked).name_de == "Alexa 35"
 
 
 def test_search_category_filter_and_suggestions(pg_client, pg_db, world):

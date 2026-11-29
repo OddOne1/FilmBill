@@ -21,7 +21,7 @@ would cap it at the two periods somebody thought of first.
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Optional
 
@@ -29,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..billing.catalog import ITEM_KINDS, SYSTEM_UNIT_KEYS
 from ..core.money import Money, Quantity
+from .device import DeviceCounts
 from ..models.catalog import RATE_TYPES
 
 ItemKind = Literal[
@@ -227,6 +228,54 @@ class ItemRateResponse(BaseModel):
 # ─── Items ──────────────────────────────────────────────────────────────────
 
 
+class OwnedSummary(BaseModel):
+    """CAT-1, on a list row of an equipment item the company owns (or
+    owned): `null` for an item that was never owned, and for a caller
+    without `devices.view`."""
+
+    device_id: uuid.UUID
+    #: False after "I no longer own this".
+    is_active: bool
+    quantity_owned: int
+    #: Owned minus what scheduled and booked bookings hold today; may be
+    #: negative (overbooked). 0 for a retired ownership.
+    available_today: int
+    thumbnail_url: Optional[str] = None
+    #: The two numbers and how they relate (B2b's `DeviceCounts`), so the
+    #: list can say "3 owned · 2 serial numbers recorded · 1 not yet recorded".
+    counts: DeviceCounts
+
+
+class ItemOwnership(BaseModel):
+    """CAT-1: the ownership part of an equipment item — what the B2b
+    device record held. Only for a caller with `devices.view`; the purchase
+    price only with `budgets.view` (`price_visible`)."""
+
+    device_id: uuid.UUID
+    is_active: bool
+    quantity_owned: int
+    price_visible: bool
+    purchase_price: Optional[Money] = None
+    purchase_date: Optional[date] = None
+    weight_kg: Optional[Quantity] = None
+    length_cm: Optional[Quantity] = None
+    width_cm: Optional[Quantity] = None
+    height_cm: Optional[Quantity] = None
+    image_url: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    notes: Optional[str] = None
+    retired_on: Optional[date] = None
+    retired_note: Optional[str] = None
+    available_today: int
+    #: Serial numbers on file and how they relate to the quantity, the same
+    #: numbers the Units tab shows (`DeviceCounts`).
+    units_recorded: int
+    units_in_hand: int
+    units_not_yet_recorded: int
+    units_beyond_quantity: int
+    created_at: datetime
+
+
 class ItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -254,6 +303,13 @@ class ItemResponse(BaseModel):
     rates: list[ItemRateResponse] = Field(default_factory=list)
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
+    #: CAT-1. Whether this caller may see ownership at all (`devices.view`).
+    #: Without it `owned_summary` and `ownership` are always `null`, which
+    #: then says nothing about whether the company owns the item.
+    ownership_visible: bool = False
+    owned_summary: Optional[OwnedSummary] = None
+    #: On `GET /catalog/items/{id}` only: the whole ownership part.
+    ownership: Optional[ItemOwnership] = None
 
 
 class ItemWrite(BaseModel):
@@ -294,8 +350,56 @@ class ItemWrite(BaseModel):
         return trimmed or None
 
 
+class OwnershipWrite(BaseModel):
+    """"I own this" (CAT-1): how many, and what was paid. The purchase
+    fields need `budgets.view`, like every purchase price."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    quantity_owned: int = Field(default=0, ge=0, le=100_000)
+    purchase_price: Optional[Money] = None
+    purchase_date: Optional[date] = None
+    weight_kg: Optional[Quantity] = None
+    length_cm: Optional[Quantity] = None
+    width_cm: Optional[Quantity] = None
+    height_cm: Optional[Quantity] = None
+    notes: Optional[str] = Field(default=None, max_length=4000)
+
+
+class OwnershipUpdate(BaseModel):
+    """Only what changes. `quantity_owned` is recorded as its own event."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    quantity_owned: Optional[int] = Field(default=None, ge=0, le=100_000)
+    purchase_price: Optional[Money] = None
+    purchase_date: Optional[date] = None
+    weight_kg: Optional[Quantity] = None
+    length_cm: Optional[Quantity] = None
+    width_cm: Optional[Quantity] = None
+    height_cm: Optional[Quantity] = None
+    notes: Optional[str] = Field(default=None, max_length=4000)
+
+
+class OwnershipRetire(BaseModel):
+    """"I no longer own this": a note on why (sold, returned, written off)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    note: Optional[str] = Field(default=None, max_length=4000)
+
+
 class ItemCreate(ItemWrite):
-    pass
+    #: CAT-1, equipment only: create the item AND its ownership in one call,
+    #: one transaction. Needs `devices.edit` (else 404).
+    owned: bool = False
+    ownership: Optional[OwnershipWrite] = None
+
+
+class ItemForDevice(BaseModel):
+    """Where an old `/gear/{device id}` link goes now."""
+
+    item_id: uuid.UUID
 
 
 class ItemPage(BaseModel):
