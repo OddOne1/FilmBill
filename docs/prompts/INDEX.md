@@ -39,7 +39,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | L1 | Locations, hotels and hospitals as records, used on strips, days and crew | [`38-filmbill-L1-locations-and-hotels.md`](38-filmbill-L1-locations-and-hotels.md) | `5aa1e88`…closing commit | done — see notes |
 | L1b | Locations inside the project, map links, hotel stays with confirmations, hospitals via OpenStreetMap | [`39-filmbill-L1b-project-locations-hotel-stays-hospitals.md`](39-filmbill-L1b-project-locations-hotel-stays-hospitals.md) | `19c921d`…closing commit | done — see notes |
 | D1 | The document design engine, sheet mode: theme, blocks, containers, preview, PDF | [`39-filmbill-D1-document-design-engine.md`](39-filmbill-D1-document-design-engine.md) | `beebdd6`…closing commit | done — see notes |
-| CAT-1 | Catalog and Gear become one: one equipment item with ownership, tabs per kind, Settings, planners, People on a role | [`40-filmbill-CAT1-catalog-and-gear-become-one.md`](40-filmbill-CAT1-catalog-and-gear-become-one.md) | — | in progress |
+| CAT-1 | Catalog and Gear become one: one equipment item with ownership, tabs per kind, Settings, planners, People on a role | [`40-filmbill-CAT1-catalog-and-gear-become-one.md`](40-filmbill-CAT1-catalog-and-gear-become-one.md) | `9b46c16`…closing commit | done — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
@@ -1820,3 +1820,34 @@ D162–D169, read hunk by hunk, re-tested, and their eleven mutations re-run.
 - Not built (D171): letter mode, the call sheet's blocks and revisions (C1),
   weather/map/safety/plugs blocks, font upload, per-block fonts, sharing
   between companies, a table of contents.
+
+## CAT-1 — Catalog and Gear become one
+
+Full report: [`docs/reports/CAT1-report.md`](../reports/CAT1-report.md).
+
+**Built** (Mathias, 2026-11-28). A piece of gear is one equipment item; "I
+own this" adds the ownership part — the device row, now 1:1 with its item,
+which carries the name, category and rates (D172). Migration **0037** gave
+every device its own item (categories mapped onto the catalog's, a link to
+another company's item ignored, two devices on one item split into
+"<name> (2)"), one system audit line per company; the device's name and
+category columns stay unused for a later drop (D173). "I no longer own this"
+instead of deleting, refused while future bookings hold it (D174). Catalog
+tabs Crew & labour · Equipment · Spaces · Other items · Settings, Settings
+with a left column (D175); planners for equipment and crew, spaces later
+(D176); People on a crew role (D177); `/gear`, `/gear/{id}` and the old
+catalog URLs redirect, no Gear in the sidebar (D178). The device-level
+`/devices` routes are deprecated.
+
+**Numbers.** API 3882 passed, 31 skipped (3830 / 31); `-m realdb` 2263, none skipped (2211); web 1125 / 93 files (1091 / 91). CI floors **3715 → 3766** and **2144 → 2196**.
+
+**Flagged.**
+- The tab lists hide rates without `budgets.view`, but the item API still
+  serves them to staff (D73, D175) — open for Mathias.
+- Whether the server had two devices on one item is unknown until the SQL
+  check in the report runs.
+- Not checked: the server, a real browser.
+- Not built (D179): a spaces planner, booking items you do not own beyond
+  quantity 0, weight/size/picture for non-owned items, dropping the unused
+  device columns, merging split devices.
+
