@@ -20,6 +20,7 @@ import { BudgetsTab } from './budgets-tab'
 import { CrewTab } from './crew-tab'
 import { GearTab } from './gear-tab'
 import { LocationsTab } from './locations-tab'
+import { CallSheetsList } from '@/components/callsheet/call-sheets-list'
 import { usePermissions } from '@/hooks/use-permissions'
 
 /**
@@ -32,15 +33,25 @@ import { usePermissions } from '@/hooks/use-permissions'
  * "somebody corrected the name".
  */
 
-type Tab = 'overview' | 'days' | 'crew' | 'gear' | 'locations' | 'budgets'
+type Tab = 'overview' | 'days' | 'crew' | 'gear' | 'locations' | 'callsheets' | 'budgets'
 
-const TABS: { key: Tab; label: string; needsParties?: boolean; needsDevices?: boolean; needsLocations?: boolean }[] = [
+const TABS: {
+  key: Tab
+  label: string
+  needsParties?: boolean
+  needsDevices?: boolean
+  needsLocations?: boolean
+  needsCallSheets?: boolean
+}[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'days', label: 'Days' },
   { key: 'crew', label: 'Crew', needsParties: true },
   { key: 'gear', label: 'Gear', needsDevices: true },
   // L1b. Where the project happens, where the crew sleep, the hospitals.
   { key: 'locations', label: 'Locations', needsLocations: true },
+  // C1. A call sheet is crew information: without `callsheets.view` (staff,
+  // the accountant, the tax advisor) the tab is not drawn at all.
+  { key: 'callsheets', label: 'Call sheets', needsCallSheets: true },
   { key: 'budgets', label: 'Budgets' },
 ]
 
@@ -116,7 +127,8 @@ export default function ProjectDetailPage() {
               (entry) =>
                 (!entry.needsParties || access.canViewParties) &&
                 (!entry.needsDevices || access.canViewDevices) &&
-                (!entry.needsLocations || can('locations.view')),
+                (!entry.needsLocations || can('locations.view')) &&
+                (!entry.needsCallSheets || can('callsheets.view')),
             ).map((entry) => (
               <button
                 key={entry.key}
@@ -168,6 +180,9 @@ export default function ProjectDetailPage() {
           )}
           {tab === 'locations' && can('locations.view') && (
             <LocationsTab project={project} canEdit={access.canEdit} />
+          )}
+          {tab === 'callsheets' && can('callsheets.view') && (
+            <CallSheetsList projectId={project.id} canEdit={can('callsheets.edit')} />
           )}
           {tab === 'budgets' && <BudgetsTab project={project} />}
         </>

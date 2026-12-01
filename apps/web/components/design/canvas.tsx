@@ -37,6 +37,8 @@ interface CanvasProps {
   dragging: React.MutableRefObject<DragPayload | null>
   /** Free-container positions snap to this many mm (an editor setting, not stored). */
   snapMm: number
+  /** C1: a short word on a block ("Changed"), by block id. */
+  marks?: Record<string, string>
 }
 
 /** Inside the canvas: the props plus the pixels per mm it settled on. */
@@ -264,6 +266,11 @@ function BlockCard({
     >
       <div className="flex items-center gap-1">
         <span className="truncate font-medium text-text-primary">{label}</span>
+        {props.marks?.[block.id] && (
+          <span data-testid="block-mark" className="shrink-0 rounded bg-status-warning/15 px-1 text-[10px] font-medium text-status-warning">
+            {props.marks[block.id]}
+          </span>
+        )}
         <span className="ml-auto shrink-0 rounded bg-bg-tertiary px-1 text-[10px] text-text-tertiary">
           {flowing ? 'grows' : 'fixed'} · {free ? `${block.width.value} × ${block.settings.height_mm} mm` : widthLabel(block.width)}
         </span>

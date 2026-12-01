@@ -28,7 +28,7 @@ import {
   type Page,
   type Target,
 } from './layout-ops'
-import { PreviewPane } from './preview-pane'
+import { PreviewPane, type PreviewSource } from './preview-pane'
 import { RestoreButton, useUnsavedGuard } from './themes-tab'
 import {
   automaticTitle,
@@ -43,6 +43,34 @@ import {
   type SampleSize,
   type ThemeResponse,
 } from './design-api'
+
+/**
+ * C1: the same editor for a call sheet ("sheet mode"). The call sheet keeps
+ * its own copy of a layout, saves it through its own route, previews it with
+ * the production's REAL data, and adds the data-bound controls (overrides,
+ * hiding, the people) under the block settings. Nothing here is copied: the
+ * call sheet passes these in and the editor stays one component.
+ */
+export interface SheetMode {
+  /** Drawn instead of the layout's name and theme fields. */
+  toolbar?: React.ReactNode
+  /** Saves the layout; resolves to the saved state (a sheet's rows as a layout). */
+  save: (layout: Layout) => Promise<LayoutResponse>
+  /** The call sheet's preview routes (real data, no sample size). */
+  previewSource: PreviewSource
+  /** Changes when the data behind the page changed (an override, a strip edit). */
+  refreshToken?: string | number
+  /** Why everything is read-only, when it is (rule 17c). */
+  readOnlyReason?: string
+  /** The sheet's days, for blocks bound to a day. */
+  dayOptions?: { value: string; label: string }[]
+  /** More settings for the selected block: the data it shows and its overrides. */
+  blockExtras?: (block: Block, edit: (change: (b: Block) => void) => void, layout: Layout) => React.ReactNode
+  /** A word on a block in the canvas ("Changed"). */
+  marks?: Record<string, string>
+  /** Select this block (a warning's or a change's jump link); `n` repeats a request. */
+  selectRequest?: { id: string; n: number } | null
+}
 
 /** How long typing waits before the engine is asked about the new state. */
 const CHECK_DEBOUNCE_MS = 300
@@ -65,6 +93,7 @@ export function LayoutEditor({
   canEdit,
   onSaved,
   onDirtyChange,
+  sheet,
 }: {
   saved: LayoutResponse
   catalog: Catalog
@@ -72,6 +101,7 @@ export function LayoutEditor({
   canEdit: boolean
   onSaved: (layout: LayoutResponse) => void
   onDirtyChange?: (dirty: boolean) => void
+  sheet?: SheetMode
 }) {
   const readOnly = !canEdit || !saved.is_active
   const [layout, setLayoutState] = React.useState<Layout>(() => layoutOf(saved))
@@ -104,6 +134,10 @@ export function LayoutEditor({
   const dirty = JSON.stringify({ name, theme: themeId, ...layout }) !== savedState
   useUnsavedGuard(dirty && !readOnly)
   React.useEffect(() => onDirtyChange?.(dirty && !readOnly), [dirty, readOnly, onDirtyChange])
+  const selectRequest = sheet?.selectRequest
+  React.useEffect(() => {
+    if (selectRequest) setSelectedId(selectRequest.id)
+  }, [selectRequest])
 
   const loadAssets = React.useCallback(async () => {
     try {
@@ -212,13 +246,15 @@ export function LayoutEditor({
     setSaving(true)
     setMessage(null)
     try {
-      const result = await designApi.updateLayout(saved.id, {
-        name: name.trim(),
-        theme_id: themeId,
-        page: layout.page,
-        rows: layout.rows,
-        expected_version: saved.version,
-      })
+      const result = sheet
+        ? await sheet.save(layoutRef.current)
+        : await designApi.updateLayout(saved.id, {
+            name: name.trim(),
+            theme_id: themeId,
+            page: layout.page,
+            rows: layout.rows,
+            expected_version: saved.version,
+          })
       setMessage({ kind: 'ok', text: 'Layout saved.' })
       onSaved(result)
     } catch (e) {
@@ -275,12 +311,18 @@ export function LayoutEditor({
     <div className="space-y-3" onKeyDown={onKeyDown}>
       {readOnly && (
         <p className="rounded border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary">
-          {saved.is_active
-            ? 'You can look at this layout but not change it: changing designs needs the design editing permission (owner, admin or producer).'
-            : 'This layout is archived. Restore it to change it.'}
+          {sheet?.readOnlyReason
+            ? sheet.readOnlyReason
+            : saved.is_active
+              ? 'You can look at this layout but not change it: changing designs needs the design editing permission (owner, admin or producer).'
+              : 'This layout is archived. Restore it to change it.'}
         </p>
       )}
       <div className="flex flex-wrap items-end gap-2">
+        {sheet ? (
+          sheet.toolbar
+        ) : (
+        <>
         <Field label="Name" className="min-w-[14rem] flex-1">
           <input className={fieldClass} value={name} disabled={readOnly} onChange={(e) => setName(e.target.value)} />
         </Field>
@@ -294,6 +336,8 @@ export function LayoutEditor({
             ))}
           </select>
         </Field>
+        </>
+        )}
         {!readOnly && (
           <>
             <Button size="sm" onClick={save} disabled={saving || !dirty || !name.trim()}>
@@ -309,7 +353,7 @@ export function LayoutEditor({
           <Button size="sm" variant="secondary" onClick={() => setLibrary({ open: true })}>
             <ImageIcon className="h-3.5 w-3.5" /> Images
           </Button>
-          {canEdit && saved.is_active && (
+          {canEdit && saved.is_active && !sheet && (
             <>
               <Button size="sm" variant="secondary" onClick={() => act(() => designApi.duplicateLayout(saved.id), 'Layout duplicated.', 'The layout could not be duplicated.')}>
                 <Copy className="h-3.5 w-3.5" /> Duplicate
@@ -319,7 +363,7 @@ export function LayoutEditor({
               </Button>
             </>
           )}
-          {canEdit && !saved.is_active && <RestoreButton id={saved.id} kind="layout" onDone={() => designApi.layout(saved.id).then(onSaved)} />}
+          {canEdit && !saved.is_active && !sheet && <RestoreButton id={saved.id} kind="layout" onDone={() => designApi.layout(saved.id).then(onSaved)} />}
         </div>
       </div>
       {message && (
@@ -388,6 +432,7 @@ export function LayoutEditor({
             readOnly={readOnly}
             dragging={dragging}
             snapMm={snapMm}
+            marks={sheet?.marks}
           />
           {(check?.problems ?? []).filter((p) => !p.block_id).length > 0 && (
             <ul className="space-y-0.5 text-xs text-status-error" role="alert">
@@ -401,6 +446,7 @@ export function LayoutEditor({
         {/* ── Settings: the selected block, or the page ── */}
         <aside className="min-w-0 space-y-3" aria-label="Settings">
           {selected ? (
+            <>
             <BlockSettings
               key={selected.block.id}
               block={selected.block}
@@ -441,7 +487,10 @@ export function LayoutEditor({
                 pickImage,
                 openLibrary: () => setLibrary({ open: true }),
               }}
+              dayOptions={sheet?.dayOptions}
             />
+            {sheet?.blockExtras?.(selected.block, (change) => edit(selected.block.id, change), layout)}
+            </>
           ) : (
             <PageSettings page={page} setPage={setPage} readOnly={readOnly} snapMm={snapMm} setSnapMm={setSnapMm} blockCount={layout.rows.reduce((n, r) => n + r.blocks.reduce((m, b) => m + 1 + countInside(b), 0), 0)} />
           )}
@@ -449,7 +498,14 @@ export function LayoutEditor({
 
         {/* ── The preview ── */}
         <div className="h-[720px] lg:col-span-3 min-[1900px]:col-span-1 min-[1900px]:h-auto min-[1900px]:min-h-[640px]">
-          <PreviewPane body={previewBody} sampleSize={sampleSize} onSampleSize={setSampleSize} />
+          <PreviewPane
+            body={previewBody}
+            sampleSize={sampleSize}
+            onSampleSize={setSampleSize}
+            showSampleSize={!sheet}
+            source={sheet?.previewSource}
+            refreshToken={sheet?.refreshToken}
+          />
         </div>
       </div>
 

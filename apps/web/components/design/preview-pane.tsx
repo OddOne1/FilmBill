@@ -5,6 +5,16 @@ import { FileText, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { designApi, errorText, SAMPLE_SIZES, type PreviewBody, type SampleSize } from './design-api'
 
+/** Where the page comes from: the Design routes (sample data) by default;
+ *  a call sheet passes its own (the production's real data, C1). Either way
+ *  it is the server's HTML — the browser never draws a sheet. */
+export interface PreviewSource {
+  preview: (body: PreviewBody) => Promise<{ html: string; warnings?: string[] | null }>
+  previewPdf: (body: PreviewBody) => Promise<Blob>
+}
+
+const DESIGN_SOURCE: PreviewSource = { preview: designApi.preview, previewPdf: designApi.previewPdf }
+
 /** How long the editor waits after the last change before asking again. */
 export const PREVIEW_DEBOUNCE_MS = 400
 
@@ -31,12 +41,18 @@ export function PreviewPane({
   sampleSize,
   onSampleSize,
   showSampleSize = true,
+  source = DESIGN_SOURCE,
+  refreshToken,
 }: {
   /** What to render, without the sample size; null = nothing to show yet. */
   body: Omit<PreviewBody, 'sample_size'> | null
   sampleSize: SampleSize
   onSampleSize?: (size: SampleSize) => void
   showSampleSize?: boolean
+  source?: PreviewSource
+  /** A change of the data behind the page (an override, a strip edit): the
+   *  same layout renders again. Not sent; only asks. */
+  refreshToken?: string | number
 }) {
   const [html, setHtml] = React.useState<string | null>(null)
   const [warnings, setWarnings] = React.useState<string[]>([])
@@ -65,14 +81,14 @@ export function PreviewPane({
     () => (body ? ({ ...body, sample_size: sampleSize } as PreviewBody) : null),
     [body, sampleSize],
   )
-  const key = React.useMemo(() => (request ? JSON.stringify(request) : ''), [request])
+  const key = React.useMemo(() => (request ? JSON.stringify(request) : '') + `#${refreshToken ?? ''}`, [request, refreshToken])
 
   React.useEffect(() => {
     if (!request) return
     const mine = ++sequence.current
     const timer = window.setTimeout(() => {
       setLoading(true)
-      designApi
+      source
         .preview(request)
         .then((response) => {
           if (mine !== sequence.current) return
@@ -102,7 +118,7 @@ export function PreviewPane({
     // most browsers block.
     const target = window.open('', '_blank')
     try {
-      const blob = await designApi.previewPdf(request)
+      const blob = await source.previewPdf(request)
       const url = URL.createObjectURL(blob)
       // A blocked popup must not take the editor's own tab to the PDF —
       // that would throw away unsaved work. A link to click instead.

@@ -1,0 +1,276 @@
+/**
+ * The call sheet screens (C1 part 3), driven the way a person drives them and
+ * judged by what they SEND and which of the API's answers they draw. Every
+ * answer is the API's own (`callsheet-stub.ts`, recorded from the live routes).
+ *
+ * Readiness is gated on fetched values — the server's page in the preview
+ * frame, a person's name from the resolved data — never on static chrome
+ * (rule 17b).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useCompanyStore } from '@/stores/company-store'
+import { fixtures, makeStub, PROJECT_ID, SHEET_ID } from './callsheet-stub'
+
+const holder = vi.hoisted(() => ({ api: null as unknown as Record<string, (...args: unknown[]) => unknown>, push: vi.fn() }))
+vi.mock('@/lib/api', () => ({
+  api: new Proxy({}, { get: (_target, key: string) => (...args: unknown[]) => holder.api[key](...args) }),
+  setActiveCompanyId: vi.fn(),
+  ApiError: class ApiError extends Error {
+    status = 0
+    detail = ''
+  },
+}))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: holder.push }),
+  useParams: () => ({ id: PROJECT_ID }),
+  usePathname: () => `/projects/${PROJECT_ID}`,
+}))
+
+import { CallSheetsList } from '../call-sheets-list'
+import { CallSheetEditor } from '../call-sheet-editor'
+import { parseTsv, scheduleRowsFromTsv, timeOrNull } from '../tsv'
+
+type Stub = ReturnType<typeof makeStub>
+let stub: Stub
+const WAIT = { timeout: 4000 }
+const EDIT = ['projects.view', 'callsheets.view', 'callsheets.edit', 'design.view']
+
+function seed(permissions: string[]) {
+  useCompanyStore.setState({
+    companies: [
+      { id: 'c1', legal_name: 'YON Studio OG', trading_name: null, display_name: 'YON Studio OG', default_currency: 'EUR', role: 'producer', permissions, expires_at: null },
+    ],
+    activeCompanyId: 'c1',
+    loaded: true,
+    error: null,
+    can: (key: string) => permissions.includes(key),
+  } as never)
+}
+
+function use(options: Parameters<typeof makeStub>[0] = {}) {
+  stub = makeStub(options)
+  holder.api = stub.api as never
+}
+
+beforeEach(() => {
+  seed(EDIT)
+  use()
+  holder.push.mockReset()
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+const frame = () => screen.getByTitle('Sheet preview') as HTMLIFrameElement
+
+/** Ready: the server's page in the frame and the resolved crew on screen. */
+async function openEditor() {
+  render(<CallSheetEditor sheetId={SHEET_ID} />)
+  await waitFor(() => expect(frame().getAttribute('srcdoc')).toContain('data-marker="from-the-server"'), WAIT)
+  await waitFor(() => expect(screen.getByTestId('warnings-panel')).toBeTruthy(), WAIT)
+}
+
+function selectBlock(id: string) {
+  const card = document.querySelector(`[data-testid="canvas-block"][data-block-id="${id}"]`) as HTMLElement
+  expect(card).toBeTruthy()
+  fireEvent.click(card)
+}
+
+const lastPost = (path: string) => [...stub.calls.posts].reverse().find((p) => p.path === path)
+
+describe('the list and a new call sheet', () => {
+  it('lists the sheets with their latest release and makes a new one that opens the editor', async () => {
+    render(<CallSheetsList projectId={PROJECT_ID} canEdit />)
+    const row = await screen.findByTestId('call-sheet-row', {}, WAIT)
+    expect(within(row).getByText(fixtures.list.call_sheets[0].name)).toBeTruthy()
+    expect(row.textContent).toContain('Revision 1')
+
+    fireEvent.click(screen.getByRole('button', { name: /new call sheet/i }))
+    const make = await screen.findByRole('button', { name: 'Make the call sheet' }, WAIT)
+    await waitFor(() => expect((make as HTMLButtonElement).disabled).toBe(false), WAIT)
+    fireEvent.change(screen.getByLabelText(/^Language/), { target: { value: 'de' } })
+    fireEvent.click(make)
+    await waitFor(() => expect(holder.push).toHaveBeenCalledWith(`/projects/${PROJECT_ID}/call-sheets/${SHEET_ID}`), WAIT)
+    const shoot = fixtures.calendar.strips.find((s: any) => s.kind === 'strip')
+    expect(lastPost(`/projects/${PROJECT_ID}/call-sheets`)!.body).toEqual({
+      block_id: shoot.id,
+      days: null,
+      layout_id: null,
+      language: 'de',
+      include_scheduled: false,
+    })
+  })
+
+  it('sends only the ticked days', async () => {
+    render(<CallSheetsList projectId={PROJECT_ID} canEdit />)
+    fireEvent.click(await screen.findByRole('button', { name: /new call sheet/i }, WAIT))
+    await screen.findByRole('button', { name: 'Make the call sheet' }, WAIT)
+    fireEvent.click(screen.getByLabelText(/Only these days/))
+    const ticks = await screen.findByTestId('day-ticks', {}, WAIT)
+    const boxes = within(ticks).getAllByRole('checkbox') as HTMLInputElement[]
+    expect(boxes.length).toBeGreaterThan(1)
+    fireEvent.click(boxes[1]) // untick the second day
+    fireEvent.click(screen.getByRole('button', { name: 'Make the call sheet' }))
+    await waitFor(() => expect(lastPost(`/projects/${PROJECT_ID}/call-sheets`)).toBeTruthy(), WAIT)
+    const days = lastPost(`/projects/${PROJECT_ID}/call-sheets`)!.body.days
+    expect(days).toHaveLength(boxes.length - 1)
+  })
+
+  it('without the edit permission the button is disabled and says why', async () => {
+    render(<CallSheetsList projectId={PROJECT_ID} canEdit={false} />)
+    const button = (await screen.findByRole('button', { name: /new call sheet/i }, WAIT)) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(screen.getByText(/needs the call sheet editing permission/)).toBeTruthy()
+  })
+})
+
+describe('the editor', () => {
+  it('shows the server page with the real data, never one of its own', async () => {
+    await openEditor()
+    expect(frame().getAttribute('srcdoc')).toBe('<!doctype html><html><body><p data-marker="from-the-server">server page 1</p></body></html>')
+    // The preview request is the sheet's own route, without a sample size.
+    expect(stub.calls.previews[0]).toEqual({ page: expect.any(Object), rows: expect.any(Array) })
+    expect(screen.queryByLabelText('Sample rows')).toBeNull()
+  })
+
+  it('lists the warnings and jumps to the block a warning is about', async () => {
+    await openEditor()
+    const panel = screen.getByTestId('warnings-panel')
+    for (const warning of fixtures.resolved.warnings) expect(panel.textContent).toContain(warning.message)
+    const jumps = within(panel).getAllByRole('button', { name: 'Show the block' })
+    fireEvent.click(jumps[jumps.length - 1]) // the hospital: the emergency block
+    await waitFor(() => expect(screen.getByTestId('emergency-data')).toBeTruthy(), WAIT)
+    expect(screen.getByTestId('emergency-data').textContent).toContain('not verified')
+  })
+
+  it('types over a call time, shows it Edited, and Reset brings the system value back', async () => {
+    await openEditor()
+    selectBlock('crew-2026-07-14')
+    const call = (await screen.findByLabelText('Anna Berger call', {}, WAIT)) as HTMLInputElement
+    expect(call.value).toBe('08:00')
+    fireEvent.change(call, { target: { value: '6:45' } })
+    fireEvent.blur(call)
+    await waitFor(() => expect(lastPost(`/call-sheets/${SHEET_ID}/overrides`)).toBeTruthy(), WAIT)
+    const anna = fixtures.created && Object.keys(fixtures.sheet.overrides['crew-2026-07-14'])[0]
+    expect(lastPost(`/call-sheets/${SHEET_ID}/overrides`)!.body).toEqual({ block_id: 'crew-2026-07-14', key: anna, field: 'call', value: '06:45' })
+    await waitFor(() => expect((screen.getByLabelText('Anna Berger call') as HTMLInputElement).value).toBe('06:45'), WAIT)
+    expect(screen.getByText('Edited')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Anna Berger call' }))
+    await waitFor(() => expect(lastPost(`/call-sheets/${SHEET_ID}/overrides/reset`)).toBeTruthy(), WAIT)
+    expect(lastPost(`/call-sheets/${SHEET_ID}/overrides/reset`)!.body).toEqual({ block_id: 'crew-2026-07-14', key: anna, field: 'call' })
+    await waitFor(() => expect((screen.getByLabelText('Anna Berger call') as HTMLInputElement).value).toBe('08:00'), WAIT)
+    expect(screen.queryByText('Edited')).toBeNull()
+  })
+
+  it('TBD is a toggle on a time', async () => {
+    await openEditor()
+    selectBlock('crew-2026-07-14')
+    fireEvent.click(await screen.findByLabelText('Ben Huber call: TBD', {}, WAIT))
+    await waitFor(() => expect(lastPost(`/call-sheets/${SHEET_ID}/overrides`)).toBeTruthy(), WAIT)
+    expect(lastPost(`/call-sheets/${SHEET_ID}/overrides`)!.body).toMatchObject({ field: 'call', value: 'TBD' })
+  })
+
+  it('hiding a phone asks the server and the preview is rendered again by the server', async () => {
+    use({ previewExtra: (n) => (n === 1 ? '<p>+43 660 2222222</p>' : '') })
+    await openEditor()
+    expect(frame().getAttribute('srcdoc')).toContain('+43 660 2222222')
+    selectBlock('crew-2026-07-14')
+    fireEvent.click(await screen.findByRole('button', { name: "Hide Ben Huber's phone" }, WAIT))
+    await waitFor(() => expect(lastPost(`/call-sheets/${SHEET_ID}/hide`)).toBeTruthy(), WAIT)
+    expect(lastPost(`/call-sheets/${SHEET_ID}/hide`)!.body).toMatchObject({ block_id: 'crew-2026-07-14', what: 'phone', hidden: true })
+    await waitFor(() => expect(frame().getAttribute('srcdoc')).toContain('server page 2'), WAIT)
+    expect(frame().getAttribute('srcdoc')).not.toContain('+43 660 2222222')
+  })
+
+  it('the scheduled-people checkbox changes the sheet', async () => {
+    await openEditor()
+    fireEvent.click(screen.getByLabelText('Include scheduled (tentative)'))
+    await waitFor(() => expect(stub.calls.patches.length).toBe(1), WAIT)
+    expect(stub.calls.patches[0]).toEqual({
+      path: `/call-sheets/${SHEET_ID}`,
+      body: { include_scheduled: true, expected_version: fixtures.created.draft_version },
+    })
+  })
+
+  it('release shows what changed first, then releases', async () => {
+    use({ released: true })
+    await openEditor()
+    expect(screen.getByTestId('draft-status').textContent).toBe('Draft after revision 1')
+    expect(screen.getByTestId('changes-panel').textContent).toContain(fixtures.changes.sentences[0])
+    expect(document.querySelector('[data-testid="block-mark"]')?.textContent).toBe('Changed')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Release revision 2' }))
+    const changes = await screen.findByTestId('release-changes', {}, WAIT)
+    await waitFor(() => expect(changes.textContent).toContain('What changed since revision 1'), WAIT)
+    for (const sentence of fixtures.changes.sentences) expect(changes.textContent).toContain(sentence)
+    expect(lastPost(`/call-sheets/${SHEET_ID}/release`)).toBeUndefined()
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(/Note/), { target: { value: 'Call times moved' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Release revision 2' }))
+    await waitFor(() => expect(lastPost(`/call-sheets/${SHEET_ID}/release`)).toBeTruthy(), WAIT)
+    expect(lastPost(`/call-sheets/${SHEET_ID}/release`)!.body).toEqual({ note: 'Call times moved' })
+  })
+
+  it('shows the revisions and the events, downloads a PDF and marks it sent', async () => {
+    use({ released: true })
+    const open = vi.spyOn(window, 'open').mockReturnValue({ location: { href: '' }, close: vi.fn() } as never)
+    await openEditor()
+    const revision = within(screen.getByTestId('revisions')).getByTestId('revision')
+    expect(revision.textContent).toContain('Revision 1')
+    expect(revision.textContent).toContain('First version')
+    const events = screen.getByTestId('events').textContent
+    expect(events).toContain('Marked as sent (revision 1)')
+    expect(events).toContain('via WhatsApp to Crew group')
+    expect(events).toContain('Released (revision 1)')
+
+    fireEvent.click(within(revision).getByRole('button', { name: /Download PDF/ }))
+    await waitFor(() => expect(stub.calls.gets).toContain(`/call-sheets/${SHEET_ID}/revisions/1/pdf`), WAIT)
+    expect(open).toHaveBeenCalled()
+
+    fireEvent.click(within(revision).getByRole('button', { name: /Mark as sent/ }))
+    const dialog = await screen.findByRole('dialog', {}, WAIT)
+    fireEvent.change(within(dialog).getByLabelText('Sent via'), { target: { value: 'print' } })
+    fireEvent.change(within(dialog).getByLabelText('To'), { target: { value: 'Ben, Clara' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as sent' }))
+    await waitFor(() => expect(lastPost(`/call-sheets/${SHEET_ID}/revisions/1/mark-sent`)).toBeTruthy(), WAIT)
+    expect(lastPost(`/call-sheets/${SHEET_ID}/revisions/1/mark-sent`)!.body).toEqual({ via: 'print', recipients: 'Ben, Clara', note: null })
+  })
+
+  it('a release waits for unsaved layout changes and says why', async () => {
+    await openEditor()
+    selectBlock('notes')
+    // Any layout edit makes the editor dirty: the release button says so.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0])
+    await waitFor(() => expect(screen.getByText('Save the layout first: a release prints the saved sheet.')).toBeTruthy(), WAIT)
+    expect((screen.getByRole('button', { name: 'Release revision 1' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('is read-only without the edit permission, and says why', async () => {
+    seed(['projects.view', 'callsheets.view', 'design.view'])
+    await openEditor()
+    expect(screen.getAllByText(/needs the call sheet editing permission/).length).toBeGreaterThan(0)
+    const release = screen.getByRole('button', { name: 'Release revision 1' }) as HTMLButtonElement
+    expect(release.disabled).toBe(true)
+    selectBlock('crew-2026-07-14')
+    expect(((await screen.findByLabelText('Anna Berger call', {}, WAIT)) as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: "Hide Ben Huber's phone" }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('pasting rows from a spreadsheet', () => {
+  it('reads tab-separated lines, times and TBD', () => {
+    expect(parseTsv('a\tb\r\n\nc\t d \n')).toEqual([['a', 'b'], ['c', 'd']])
+    expect(timeOrNull('7:30')).toBe('07:30')
+    expect(timeOrNull('07.05')).toBe('07:05')
+    expect(timeOrNull('TBD')).toBeNull()
+    let n = 0
+    const rows = scheduleRowsFromTsv('08:00\tSetup\tStudio\tCamera team\nTBD\tDrone shots\tRoof\nLunch break', () => `s${++n}`)
+    expect(rows).toEqual([
+      { id: 's1', time: '08:00', activity: 'Setup', place: 'Studio', notes: 'Camera team' },
+      { id: 's2', time: null, activity: 'Drone shots', place: 'Roof', notes: '' },
+      { id: 's3', time: null, activity: 'Lunch break', place: '', notes: '' },
+    ])
+  })
+})

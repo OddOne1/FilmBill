@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ColourChoice, Field, NumberInput, fieldClass } from './fields'
 import { RichTextEditor } from './rich-text'
+import { ContainerDay, SHEET_BLOCK_TYPES, SheetBlockSettings, type DayOption } from './sheet-block-settings'
 import {
   containerMode,
   convertWidth,
@@ -85,6 +86,7 @@ export function BlockSettings({
   readOnly,
   automaticTitle,
   actions,
+  dayOptions,
 }: {
   block: Block
   location: Location
@@ -95,6 +97,8 @@ export function BlockSettings({
   readOnly: boolean
   automaticTitle: string
   actions: SettingsActions
+  /** C1: the call sheet's days, for blocks bound to a day. */
+  dayOptions?: DayOption[]
 }) {
   const info = catalog.blocks.find((b) => b.type === block.type)
   const inFree = location.rowIndex === -1
@@ -339,6 +343,10 @@ export function BlockSettings({
         </section>
       )}
       {block.type === 'contacts_table' && <ContactsSettings block={block} set={set} readOnly={readOnly} styleSelect={styleSelect} />}
+      {SHEET_BLOCK_TYPES.includes(block.type) && (
+        <SheetBlockSettings block={block} set={set} readOnly={readOnly} styleSelect={styleSelect} dayOptions={dayOptions} />
+      )}
+      {isContainer(block) && !free && <ContainerDay block={block} set={set} readOnly={readOnly} dayOptions={dayOptions} />}
       {isContainer(block) && <ContainerSettings block={block} set={set} readOnly={readOnly} actions={actions} />}
 
       {/* ── The four colours a block may change, and nothing else ── */}
