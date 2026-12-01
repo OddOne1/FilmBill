@@ -69,11 +69,16 @@ def test_importing_the_billing_package_loads_no_orm_and_no_web_framework():
         # a layout into the HTML Gotenberg prints, and the preview's promise
         # (the same string as the PDF) holds only while it reads nothing.
         "import apps.api.billing.documents as documents\n"
+        # `documents.callsheet` joined with C1: the call sheet's labels, call
+        # times, emergency numbers, standard layout and diff. Imported by name
+        # because `documents/__init__` does not import it, so the line above
+        # would not reach it.
+        "import apps.api.billing.documents.callsheet as callsheet\n"
         # Touch EVERY exported name, so this is not merely a check on what
         # the __init__ statements do: an import inside a function body is
         # reached as well. Written against `__all__` rather than a named
         # function so it keeps covering the whole surface as the package grows.
-        "for module in (tax, parties, calc, budget, planning, documents):\n"
+        "for module in (tax, parties, calc, budget, planning, documents, callsheet):\n"
         "    assert module.__all__, f'{module.__name__} exports nothing'\n"
         "    for name in module.__all__:\n"
         "        getattr(module, name)\n"
@@ -144,11 +149,12 @@ def test_the_package_has_files_to_check():
     files = _python_files()
     # billing/__init__ (1) + tax (6) + parties (6) + calc (4) +
     # catalog (4) + budget (3) = 24, + planning (2): 30 files at B2c-2,
-    # + documents (11) at D1: 43 with L1's planning files, and the floor rises with the package
+    # + documents (11) at D1: 43 with L1's planning files, + documents/callsheet
+    # (6) at C1: 49, and the floor rises with the package
     # rather than staying at the number it was written with. It was 14 when
     # the package held 14 files and had not moved while it grew to 23 —
     # which is the shape CLAUDE.md 17e is about, in miniature.
-    assert len(files) >= 43, f"only found {files} under {BILLING}"
+    assert len(files) >= 49, f"only found {files} under {BILLING}"
 
 
 def _imported_modules(path: Path) -> list[tuple[int, str]]:
@@ -221,3 +227,23 @@ def test_the_resolver_resolves_what_it_claims_to(tmp_path, source, expected):
         assert (1, expected) in _imported_modules(path)
     finally:
         path.unlink()
+
+
+def test_the_probe_really_loads_the_call_sheet_modules():
+    """C1. The probe above is only a check on `documents.callsheet` if it
+    actually imports it: a positive marker (rule 17b) — every one of its
+    five modules is in the probe interpreter's `sys.modules` afterwards.
+    Remove the callsheet line from the probe and this still passes, but the
+    probe's list of touched modules would no longer include it, so the two
+    are kept in step by the module names below, not by source text."""
+    program = (
+        "import sys\n"
+        "import apps.api.billing.documents.callsheet as callsheet\n"
+        "for name in callsheet.__all__:\n"
+        "    getattr(callsheet, name)\n"
+        "print('|'.join(sorted(n for n in sys.modules if n.startswith('apps.api.billing.documents.callsheet.'))))\n"
+    )
+    result = subprocess.run([sys.executable, "-c", program], cwd=REPO_ROOT, capture_output=True, text=True)
+    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+    loaded = {name.rsplit(".", 1)[1] for name in result.stdout.strip().split("|") if name}
+    assert loaded == {"diff", "emergency", "labels", "standard", "times"}

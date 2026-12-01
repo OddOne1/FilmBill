@@ -1,0 +1,105 @@
+{
+  "_readme": "C1 golden cases for billing/documents/callsheet. Every number is written out. Times are HH:MM or null (null prints TBD).",
+  "call_times": [
+    {
+      "name": "own call on day 1 wins over the day and the strip",
+      "assignment_day": {"call_time": "07:30", "wrap_time": null},
+      "project_day": {"call_time": "08:00", "wrap_time": "19:00"},
+      "strip": {"default_call_time": "09:00", "default_wrap_time": "18:00"},
+      "call": "07:30",
+      "wrap": "19:00"
+    },
+    {
+      "name": "no own call on day 2: the day's call",
+      "assignment_day": {"call_time": null, "wrap_time": null},
+      "project_day": {"call_time": "08:00", "wrap_time": null},
+      "strip": {"default_call_time": "09:00", "default_wrap_time": "18:00"},
+      "call": "08:00",
+      "wrap": "18:00"
+    },
+    {
+      "name": "no own call and no day call: the strip's default",
+      "assignment_day": {"call_time": null, "wrap_time": null},
+      "project_day": {"call_time": null, "wrap_time": null},
+      "strip": {"default_call_time": "09:00", "default_wrap_time": null},
+      "call": "09:00",
+      "wrap": null
+    },
+    {
+      "name": "no call anywhere: None, printed TBD",
+      "assignment_day": {"call_time": null, "wrap_time": null},
+      "project_day": {"call_time": null, "wrap_time": null},
+      "strip": {"default_call_time": null, "default_wrap_time": null},
+      "call": null,
+      "wrap": null
+    },
+    {
+      "name": "no assignment day row at all (not passed): the day's call",
+      "assignment_day": null,
+      "project_day": {"call_time": "06:15", "wrap_time": "16:45"},
+      "strip": null,
+      "call": "06:15",
+      "wrap": "16:45"
+    }
+  ],
+  "dates": [
+    {"date": "2026-07-14", "en": "Tuesday 14 July 2026", "de": "Dienstag, 14. Juli 2026", "en_short": "Tue 14 Jul", "de_short": "Di, 14. Juli"},
+    {"date": "2026-03-01", "en": "Sunday 1 March 2026", "de": "Sonntag, 1. März 2026", "en_short": "Sun 1 Mar", "de_short": "So, 1. März"},
+    {"date": "2026-12-31", "en": "Thursday 31 December 2026", "de": "Donnerstag, 31. Dezember 2026", "en_short": "Thu 31 Dec", "de_short": "Do, 31. Dez."}
+  ],
+  "times": [
+    {"time": "14:45", "printed": "14:45"},
+    {"time": "07:05", "printed": "07:05"},
+    {"time": null, "printed_en": "TBD", "printed_de": "TBD"}
+  ],
+  "emergency": [
+    {"country": "AT", "numbers": {"police": "133", "fire": "122", "ambulance": "144", "general": "112"}},
+    {"country": "DE", "numbers": {"police": "110", "fire": "112", "ambulance": "112", "general": "112"}},
+    {"country": "CH", "numbers": {"police": "117", "fire": "118", "ambulance": "144", "general": "112"}},
+    {"country": "IT", "numbers": {"police": "112", "fire": "112", "ambulance": "112", "general": "112"}},
+    {"country": "at", "numbers": {"police": "133", "fire": "122", "ambulance": "144", "general": "112"}},
+    {"country": "US", "numbers": {}},
+    {"country": "GB", "numbers": {}},
+    {"country": null, "numbers": {}}
+  ],
+  "diff": [
+    {
+      "name": "a person added and a call changed",
+      "old": {"crew": [{"key": "p-ben", "name": "Ben Huber", "position": "1st AD", "call": "08:00", "wrap": "19:00"}], "schedule": []},
+      "new": {"crew": [
+        {"key": "p-ben", "name": "Ben Huber", "position": "1st AD", "call": "07:30", "wrap": "19:00"},
+        {"key": "p-anna", "name": "Anna Berger", "position": "Producer", "call": "08:00", "wrap": "19:00"}
+      ], "schedule": []},
+      "sentences": ["Crew (Tue 14 Jul): Anna Berger added; Ben Huber's call changed 08:00 → 07:30."]
+    },
+    {
+      "name": "a person removed, a wrap set from TBD, a position changed",
+      "old": {"crew": [
+        {"key": "p-ben", "name": "Ben Huber", "position": "1st AD", "call": "08:00", "wrap": null},
+        {"key": "p-clara", "name": "Clara Wagner", "position": "Gaffer", "call": "08:00", "wrap": "19:00"}
+      ], "schedule": []},
+      "new": {"crew": [
+        {"key": "p-ben", "name": "Ben Huber", "position": "2nd AD", "call": "08:00", "wrap": "18:30"}
+      ], "schedule": []},
+      "sentences": ["Crew (Tue 14 Jul): Clara Wagner removed; Ben Huber's wrap changed TBD → 18:30; Ben Huber's position changed 1st AD → 2nd AD."]
+    },
+    {
+      "name": "schedule rows: added, removed, time changed",
+      "old": {"crew": [], "schedule": [
+        {"id": "s1", "time": "09:00", "activity": "Setup"},
+        {"id": "s2", "time": "12:30", "activity": "Lunch"}
+      ]},
+      "new": {"crew": [], "schedule": [
+        {"id": "s1", "time": "09:30", "activity": "Setup"},
+        {"id": "s3", "time": null, "activity": "Drone shots"}
+      ]},
+      "sentences": ["Schedule (Tue 14 Jul): TBD Drone shots added; 12:30 Lunch removed; “Setup” time changed 09:00 → 09:30."]
+    },
+    {
+      "name": "nothing changed",
+      "old": {"crew": [{"key": "p-ben", "name": "Ben Huber", "position": "1st AD", "call": "08:00", "wrap": "19:00"}], "schedule": [{"id": "s1", "time": "09:00", "activity": "Setup"}]},
+      "new": {"crew": [{"key": "p-ben", "name": "Ben Huber", "position": "1st AD", "call": "08:00", "wrap": "19:00"}], "schedule": [{"id": "s1", "time": "09:00", "activity": "Setup"}]},
+      "sentences": []
+    }
+  ]
+}
