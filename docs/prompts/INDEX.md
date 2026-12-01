@@ -40,6 +40,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | L1b | Locations inside the project, map links, hotel stays with confirmations, hospitals via OpenStreetMap | [`39-filmbill-L1b-project-locations-hotel-stays-hospitals.md`](39-filmbill-L1b-project-locations-hotel-stays-hospitals.md) | `19c921d`…closing commit | done — see notes |
 | D1 | The document design engine, sheet mode: theme, blocks, containers, preview, PDF | [`39-filmbill-D1-document-design-engine.md`](39-filmbill-D1-document-design-engine.md) | `beebdd6`…closing commit | done — see notes |
 | CAT-1 | Catalog and Gear become one: one equipment item with ownership, tabs per kind, Settings, planners, People on a role | [`40-filmbill-CAT1-catalog-and-gear-become-one.md`](40-filmbill-CAT1-catalog-and-gear-become-one.md) | `9b46c16`…closing commit | done — see notes |
+| C1 | The call sheet: bound blocks, an editable sheet, released revisions with a PDF | [`41-filmbill-C1-call-sheet.md`](41-filmbill-C1-call-sheet.md) | in progress | in progress — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
@@ -1851,3 +1852,7 @@ catalog URLs redirect, no Gear in the sidebar (D178). The device-level
   quantity 0, weight/size/picture for non-owned items, dropping the unused
   device columns, merging split devices.
 
+## C1 — the call sheet
+
+In progress. Two prompt files carry the number 39 (`39-filmbill-D1-…` and
+`39-filmbill-L1b-…`): a known numbering slip, left as it is.
