@@ -229,7 +229,10 @@ class _Walker:
             )
             return
         for message in kind.problems(block.get("settings") or {}, block_label(block)):
-            self.problem(block, message)
+            # A block's label starts lower case ("the crew table block") so it
+            # reads inside a sentence; a sentence that STARTS with it starts
+            # with a capital (C1 — the B1.2 message rule).
+            self.problem(block, message[:1].upper() + message[1:])
 
     def place(self, block: dict, width: float, level: int) -> None:
         self.plan.widths[block.get("id") or ""] = round(width, 3)

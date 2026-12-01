@@ -270,6 +270,15 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     "locations.edit": _PARTY_EDIT,
     "design.view": _DESIGN_VIEW,
     "design.edit": _PARTY_EDIT,
+    #: C1. Call sheets. **Both keys are owner, admin, producer.** A call
+    #: sheet is crew information — names, phone numbers, call times, where
+    #: people sleep — so it follows the crew line (D111, D134): staff do not
+    #: see it, and neither does the accountant or the tax advisor, who have
+    #: no business with who is on set when. Viewing includes downloading a
+    #: released PDF; editing includes releasing a revision and marking it
+    #: sent. A missing key answers 404, like every other.
+    "callsheets.view": _PARTY_EDIT,
+    "callsheets.edit": _PARTY_EDIT,
     "budgets.view": _PRODUCTION,
     "budgets.edit": _PARTY_EDIT,
     #: P5. The archive of finalized documents. The tax advisor's entire

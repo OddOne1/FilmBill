@@ -18,6 +18,13 @@ GET /budgets/{budget_id}/duplicates
 GET /budgets/{budget_id}/export.csv
 GET /budgets/{budget_id}/ledger
 GET /budgets/{budget_id}/tracking
+GET /call-sheets/{sheet_id}
+GET /call-sheets/{sheet_id}/changes
+GET /call-sheets/{sheet_id}/events
+GET /call-sheets/{sheet_id}/resolved
+GET /call-sheets/{sheet_id}/revisions
+GET /call-sheets/{sheet_id}/revisions/{number}
+GET /call-sheets/{sheet_id}/revisions/{number}/pdf
 GET /catalog/categories
 GET /catalog/items
 GET /catalog/items/by-device/{device_id}
@@ -83,6 +90,7 @@ GET /projects/{project_id}
 GET /projects/{project_id}/attachments/{attachment_id}/download
 GET /projects/{project_id}/budgets
 GET /projects/{project_id}/calendar
+GET /projects/{project_id}/call-sheets
 GET /projects/{project_id}/crew
 GET /projects/{project_id}/days
 GET /projects/{project_id}/gear
@@ -108,6 +116,7 @@ PATCH /budgets/{budget_id}/extras/{line_id}
 PATCH /budgets/{budget_id}/globals/{global_id}
 PATCH /budgets/{budget_id}/lines/{line_id}
 PATCH /budgets/{budget_id}/sections/{section_id}
+PATCH /call-sheets/{sheet_id}
 PATCH /catalog/categories/{category_id}
 PATCH /catalog/items/{item_id}
 PATCH /catalog/items/{item_id}/ownership
@@ -193,6 +202,16 @@ POST /budgets/{budget_id}/sections/{section_id}/reopen
 POST /budgets/{budget_id}/set-primary
 POST /budgets/{budget_id}/unlock
 POST /calc/preview
+POST /call-sheets/{sheet_id}/archive
+POST /call-sheets/{sheet_id}/duplicate
+POST /call-sheets/{sheet_id}/hide
+POST /call-sheets/{sheet_id}/overrides
+POST /call-sheets/{sheet_id}/overrides/reset
+POST /call-sheets/{sheet_id}/preview
+POST /call-sheets/{sheet_id}/preview/pdf
+POST /call-sheets/{sheet_id}/release
+POST /call-sheets/{sheet_id}/restore
+POST /call-sheets/{sheet_id}/revisions/{number}/mark-sent
 POST /catalog/categories
 POST /catalog/categories/{category_id}/deactivate
 POST /catalog/categories/{category_id}/reactivate
@@ -289,6 +308,7 @@ POST /projects/{project_id}/blocks/{block_id}/remove
 POST /projects/{project_id}/blocks/{block_id}/resize
 POST /projects/{project_id}/budgets
 POST /projects/{project_id}/budgets/example
+POST /projects/{project_id}/call-sheets
 POST /projects/{project_id}/crew/status
 POST /projects/{project_id}/crew/{assignment_id}/remove
 POST /projects/{project_id}/crew/{assignment_id}/status
@@ -317,6 +337,7 @@ POST /users/invite
 POST /users/me/avatar
 PUT /budgets/{budget_id}/lines/{line_id}/etc
 PUT /budgets/{budget_id}/production-fee
+PUT /call-sheets/{sheet_id}/rows
 PUT /catalog/items/{item_id}/rates
 PUT /catalog/rental-factor-groups/{group_id}/factors
 PUT /company/production-fee

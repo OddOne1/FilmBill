@@ -129,6 +129,8 @@ _SCOPED_PREFIXES = (
     "/locations",
     # D1. Document design: themes, layouts, images and the preview.
     "/documents",
+    # C1. Call sheets — a top-level path once more, for the same reason.
+    "/call-sheets",
 )
 _SCOPED_EXACT = ("/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations", "/documents")
 
@@ -771,6 +773,31 @@ CASES: dict[str, object] = {
     "POST /documents/assets/{asset_id}/remove": {"body": None},
     "POST /documents/preview": {"body": {"rows": []}},
     "POST /documents/preview/pdf": {"body": {"rows": []}},
+    # C1. B's call sheet and its revision 1: every route reaches the sheet by
+    # id, so a lookup without the company would find it, and a 200 on
+    # `/release` or `/mark-sent` would be A printing or logging B's paper.
+    # The create names B's strip in the BODY under B's project.
+    "GET /projects/{project_id}/call-sheets": {"body": None},
+    "POST /projects/{project_id}/call-sheets": {"body": {}, "body_rows": {"block_id": "block_in_b"}},
+    "GET /call-sheets/{sheet_id}": {"body": None},
+    "PATCH /call-sheets/{sheet_id}": {"body": {"name": "Stolen"}},
+    "PUT /call-sheets/{sheet_id}/rows": {"body": {"rows": []}},
+    "POST /call-sheets/{sheet_id}/duplicate": {"body": {}},
+    "POST /call-sheets/{sheet_id}/archive": {"body": None},
+    "POST /call-sheets/{sheet_id}/restore": {"body": None},
+    "POST /call-sheets/{sheet_id}/overrides": {"body": {"block_id": "crew", "key": "x", "field": "call", "value": "08:00"}},
+    "POST /call-sheets/{sheet_id}/overrides/reset": {"body": {"block_id": "crew", "key": "x"}},
+    "POST /call-sheets/{sheet_id}/hide": {"body": {"block_id": "crew", "key": "x", "what": "row", "hidden": True}},
+    "GET /call-sheets/{sheet_id}/resolved": {"body": None},
+    "POST /call-sheets/{sheet_id}/preview": {"body": {}},
+    "POST /call-sheets/{sheet_id}/preview/pdf": {"body": {}},
+    "GET /call-sheets/{sheet_id}/changes": {"body": None},
+    "POST /call-sheets/{sheet_id}/release": {"body": {}},
+    "GET /call-sheets/{sheet_id}/revisions": {"body": None},
+    "GET /call-sheets/{sheet_id}/revisions/{number}": {"body": None},
+    "GET /call-sheets/{sheet_id}/revisions/{number}/pdf": {"body": None},
+    "POST /call-sheets/{sheet_id}/revisions/{number}/mark-sent": {"body": {"via": "print", "recipients": "Stolen"}},
+    "GET /call-sheets/{sheet_id}/events": {"body": None},
     # Pure arithmetic, no stored row — and still a company endpoint.
     "POST /calc/preview": {
         "body": {
@@ -821,6 +848,10 @@ OTHER_COMPANY_ROWS = {
     "{theme_id}": "theme_in_b",
     "{layout_id}": "layout_in_b",
     "{asset_id}": "asset_in_b",
+    "{sheet_id}": "call_sheet_in_b",
+    # Not a row id: a revision NUMBER. B's sheet has a revision 1, so the
+    # number names a real revision — of a sheet A must not reach.
+    "{number}": "revision_number_in_b",
 }
 
 
@@ -1004,7 +1035,27 @@ def two_companies(pg_db):
     theme_in_b = make_document_theme(pg_db, company_b, name="Their style")
     layout_in_b = make_document_layout(pg_db, company_b, name="Their sheet", theme=theme_in_b)
     asset_in_b = make_document_asset(pg_db, company_b)
+    # C1: B's call sheet on B's strip, with a released revision 1.
+    from types import SimpleNamespace
+
+    from apps.api.models.call_sheet import CallSheet, CallSheetRevision
+
+    call_sheet_in_b = CallSheet(
+        company_id=company_b.id, project_id=project_in_b.id, block_id=block_in_b.id, name="Their call sheet",
+        language="en", days=[block_in_b.start_date.isoformat()], page={}, rows=[], overrides={},
+    )
+    pg_db.add(call_sheet_in_b)
+    pg_db.flush()
+    pg_db.add(
+        CallSheetRevision(
+            company_id=company_b.id, call_sheet_id=call_sheet_in_b.id, number=1, draft_version=1, snapshot={},
+            pdf_key=f"callsheets/{company_b.id}/x/r1.pdf", pdf_sha256="0" * 64, pdf_bytes=10, changes=[],
+        )
+    )
+    pg_db.commit()
     return {
+        "call_sheet_in_b": call_sheet_in_b,
+        "revision_number_in_b": SimpleNamespace(id=1),
         "theme_in_b": theme_in_b,
         "layout_in_b": layout_in_b,
         "asset_in_b": asset_in_b,

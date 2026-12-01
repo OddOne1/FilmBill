@@ -85,6 +85,10 @@ def _header_defaults() -> dict:
         "logo_height_mm": 14,
         "subtitle": {"text": "", "source": "auto"},
         "contacts": copy.deepcopy(sample.HEADER_CONTACTS),
+        # C1: main contacts picked from the strip's crew — `{party_id,
+        # hidden, hide_phone}`. Resolved by the call sheet service; a layout
+        # in the Design editor has none and prints `contacts` above.
+        "crew_contacts": [],
         "title_style": "h1",
         "subtitle_style": "p1",
         "contact_style": "p2",
@@ -120,6 +124,14 @@ def _header_check(settings: dict, label: str) -> list[str]:
                 break
             for key in ("name", "role", "phone"):
                 out += _long(contact.get(key), label, f"main contact's {key}")
+    crew = settings.get("crew_contacts")
+    if not isinstance(crew, list) or len(crew) > 8:
+        out.append(f"{label} can show up to eight main contacts from the crew. Remove some.")
+    else:
+        for pick in crew:
+            if not isinstance(pick, dict) or not UUID_TEXT.match(str(pick.get("party_id") or "")):
+                out.append(f"A main contact of {label} is not a crew member. Remove it and pick the person again.")
+                break
     subtitle = settings.get("subtitle")
     if not isinstance(subtitle, dict):
         out.append(f"The subtitle of {label} is not readable. Type it again.")
@@ -176,7 +188,10 @@ def _header_render(ctx, block: dict, data: dict, title: str) -> str:
     if subtitle:
         middle += f'<div class="hdr-subtitle ts-{s_name}">{escape(subtitle)}</div>'
     people = []
-    for contact in settings.get("contacts") or []:
+    # C1: a call sheet's resolver hands the contacts in, hidden ones already
+    # removed and hidden phones already absent; a Design layout prints its own.
+    listed = data["contacts"] if isinstance(data.get("contacts"), list) else settings.get("contacts") or []
+    for contact in listed:
         if not isinstance(contact, dict) or contact.get("hidden"):
             continue
         name = _text(contact.get("name")).strip()
@@ -201,7 +216,9 @@ def _header_render(ctx, block: dict, data: dict, title: str) -> str:
 
 
 def _free_text_defaults() -> dict:
-    return {"html": "<p>Add the day's notes here.</p>", "body_style": "p1", "title_style": "h3"}
+    # `title_key` (C1): which generated word a call sheet's resolver gives the
+    # block as its automatic title ("Notes", "General remarks"); None = Notes.
+    return {"html": "<p>Add the day's notes here.</p>", "body_style": "p1", "title_style": "h3", "title_key": None}
 
 
 def _free_text_check(settings: dict, label: str) -> list[str]:
@@ -215,6 +232,8 @@ def _free_text_check(settings: dict, label: str) -> list[str]:
         out.append(f"The text of {label} is {len(html)} characters long; the limit is {MAX_HTML}. Shorten it.")
     elif len(asset_ids_in(sanitize_rich_text(html))) > MAX_IMAGES:
         out.append(f"{label} holds more than {MAX_IMAGES} images. Remove some.")
+    if settings.get("title_key") not in (None, "block_notes", "block_remarks"):
+        out.append(f"{label} has an automatic title FilmBill does not know. Reset its title.")
     return out + _style_check(settings, ("body_style", "title_style"), label)
 
 
@@ -333,6 +352,9 @@ def _container_defaults() -> dict:
         "align_y": "top",
         "height_mm": 30.0,
         "title_style": "h3",
+        # C1: a call sheet's day section is a flow container bound to a day;
+        # its automatic title is that date in the sheet's language.
+        "day": None,
     }
 
 
@@ -344,6 +366,9 @@ def _container_check(settings: dict, label: str) -> list[str]:
         out.append(f"{label} aligns its blocks “{settings.get('align_x')}”. Choose start, centre, end or spread.")
     if settings.get("align_y") not in ALIGN_Y:
         out.append(f"{label} aligns its blocks “{settings.get('align_y')}”. Choose top, middle or bottom.")
+    day = settings.get("day")
+    if day is not None and not (isinstance(day, str) and len(day) == 10 and day[4] == "-" and day[7] == "-"):
+        out.append(f"{label} is bound to the day “{day}”, which is not a date. Choose one of the sheet's days.")
     return out + _style_check(settings, ("title_style",), label)
 
 
@@ -399,6 +424,12 @@ BLOCK_TYPES: dict[str, BlockType] = {
         default_outline=False,
     ),
 }
+
+
+# C1: the call sheet's own blocks, one registry entry each.
+from .sheet_blocks import SHEET_BLOCK_TYPES  # noqa: E402 - needs the names above
+
+BLOCK_TYPES.update(SHEET_BLOCK_TYPES)
 
 
 def assets_used(block: dict) -> list[str]:

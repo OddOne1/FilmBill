@@ -287,12 +287,51 @@ def _css(theme: ResolvedTheme, fonts: dict[str, bytes], geometry: PageGeometry, 
         + ".ct td{padding:0.8mm 1.5mm;border-bottom:0.2mm solid var(--blk-line);vertical-align:top}"
         + ".ct tr.ct-group td{padding-top:2mm;border-bottom:0.3mm solid var(--blk-line)}"
         + f".ct td.ct-hidden{{color:{p['muted']};font-style:italic}}"
+        # C1: the call sheet's blocks.
+        + ".ct td.ct-time{white-space:nowrap}"
+        + f".ct-tbd,.kt-tbd,.sc-tbd{{color:{p['muted']}}}"
+        + f".ct-via{{color:{p['muted']}}}"
+        + f".ct-tentative{{font-style:italic;color:{p['muted']}}}"
+        + ".kt,.em-numbers{width:100%;border-collapse:collapse}"
+        + ".kt td,.em-numbers td{padding:0.6mm 1mm;border-bottom:0.2mm solid var(--blk-line)}"
+        + ".kt td.kt-time,.em-numbers td.em-number{text-align:right;white-space:nowrap}"
+        + ".sc,.cu{width:100%;border-collapse:collapse;table-layout:auto}"
+        + ".sc thead,.cu thead{display:table-header-group}"
+        + ".sc tr,.cu tr{break-inside:avoid;page-break-inside:avoid}"
+        + ".sc th,.cu th{background:var(--blk-head-bg);text-align:left;padding:1mm 1.5mm}"
+        + ".sc td,.cu td{padding:0.8mm 1.5mm;border-bottom:0.2mm solid var(--blk-line);vertical-align:top}"
+        + ".sc td.sc-time{white-space:nowrap;width:14mm}"
+        + ".lc{display:flex;gap:3mm;align-items:flex-start;padding:1.5mm 0;border-bottom:0.2mm solid var(--blk-line);break-inside:avoid;page-break-inside:avoid}"
+        + ".lc:last-child{border-bottom:0}.lc-text{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}"
+        + ".lc-name{font-weight:600}"
+        + f".lc-days,.lc-link{{color:{p['muted']}}}"
+        + f".lc-link a{{color:{p['accent']}}}"
+        + ".lc-qr{flex:0 0 22mm;width:22mm;height:22mm;image-rendering:pixelated}"
+        + ".ht-guests{margin:1mm 0 0;padding-left:4mm}"
+        + ".em-hospitals{margin-top:2mm}.em-head{font-weight:600;margin-bottom:1mm}"
+        + ".em-hospital{padding:1mm 0;border-top:0.2mm solid var(--blk-line);break-inside:avoid}"
+        + f".em-unverified{{font-weight:700;color:{p['primary']};text-transform:uppercase}}"
+        + f".em-verified{{color:{p['muted']}}}"
+        + ".screen-note{display:none}"
+        + "@media screen{.screen-note{display:block;margin:0 0 3mm;padding:1mm 2mm;border:0.3mm dashed #9CA3AF;"
+        + "color:#6B7280;font:600 8pt sans-serif;letter-spacing:0.08em;text-align:center}}"
     )
 
 
-def footer_html(page: dict, theme: ResolvedTheme | None = None) -> str | None:
-    """Gotenberg's footer page: "Page x of y", self-contained like the sheet."""
-    if not page.get("page_numbers"):
+def footer_html(
+    page: dict,
+    theme: ResolvedTheme | None = None,
+    *,
+    note: str | None = None,
+    page_words: tuple[str, str] = ("Page", "of"),
+) -> str | None:
+    """Gotenberg's footer page: "Page x of y", self-contained like the sheet.
+
+    C1: `note` goes before the page numbers ("DRAFT", "Revision 2 · released
+    …") and is printed even when the layout has no page numbers; `page_words`
+    are the two words around the numbers, in the sheet's language."""
+    numbers = bool(page.get("page_numbers"))
+    if not numbers and not note:
         return None
     geometry = page_geometry(page)
     colour = (theme.palette["muted"] if theme else "#6B7280")
@@ -304,8 +343,15 @@ def footer_html(page: dict, theme: ResolvedTheme | None = None) -> str | None:
         # the page's side margins are repeated here as padding.
         f".f{{display:block;width:100%;box-sizing:border-box;padding:0 {_f(geometry.right_mm)} 0 {_f(geometry.left_mm)};"
         "text-align:right}"
-        "</style></head><body><div class=\"f\">Page <span class=\"pageNumber\"></span> of "
-        "<span class=\"totalPages\"></span></div></body></html>"
+        "</style></head><body><div class=\"f\">"
+        + (escape(note) + (" · " if numbers else "") if note else "")
+        + (
+            f"{escape(page_words[0])} <span class=\"pageNumber\"></span> {escape(page_words[1])} "
+            "<span class=\"totalPages\"></span>"
+            if numbers
+            else ""
+        )
+        + "</div></body></html>"
     )
 
 
@@ -315,8 +361,16 @@ def render_document(
     data: dict[str, dict] | None,
     assets: dict[str, Any] | None,
     fonts: dict[str, bytes] | None,
+    *,
+    footer_note: str | None = None,
+    page_words: tuple[str, str] = ("Page", "of"),
+    screen_note: str | None = None,
 ) -> Rendered:
     """The page, its footer page, its geometry and any warnings.
+
+    C1: `footer_note` and `page_words` go to the footer page (`footer_html`);
+    `screen_note` is a line at the top of the sheet that shows on screen only
+    (the editor's "DRAFT"), never in print.
 
     Raises `LayoutRefused` for a layout that breaks a rule: a refused layout
     is never printed half-right.
@@ -338,12 +392,14 @@ def render_document(
     gap = float(page.get("column_gap_mm") or 0)
     rows = "".join(_row(ctx, row, gap, css_class="row") for row in layout["rows"])
     css = _css(resolved, fonts or {}, geometry, page)
+    note = f'<div class="screen-note">{escape(screen_note)}</div>' if screen_note else ""
     html = (
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>FilmBill sheet</title>"
-        f"<style>{css}</style></head><body><div class=\"sheet\">{rows}</div></body></html>"
+        f"<style>{css}</style></head><body><div class=\"sheet\">{note}{rows}</div></body></html>"
     )
     warnings = list(dict.fromkeys(resolved.warnings))
-    return Rendered(html=html, footer_html=footer_html(page, resolved), geometry=geometry, warnings=warnings)
+    footer = footer_html(page, resolved, note=footer_note, page_words=page_words)
+    return Rendered(html=html, footer_html=footer, geometry=geometry, warnings=warnings)
 
 
 def render(layout: dict, theme: dict | None, data: dict | None, assets: dict | None, fonts: dict | None) -> str:

@@ -12,7 +12,7 @@ in; this package decides:
 * `diff` — what changed between two releases, in sentences.
 """
 
-from .diff import diff_snapshots
+from .diff import diff_blocks, diff_snapshots
 from .emergency import emergency_numbers
 from .labels import (
     LANGUAGES,
@@ -27,6 +27,7 @@ from .standard import day_section, key_time_rows, standard_layout
 from .times import day_call, day_wrap, resolve_call, resolve_wrap
 
 __all__ = [
+    "diff_blocks",
     "diff_snapshots",
     "emergency_numbers",
     "LANGUAGES",

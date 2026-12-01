@@ -121,8 +121,9 @@ def _same(a: Any, b: Any) -> bool:
     return json.dumps(a, sort_keys=True, default=str) == json.dumps(b, sort_keys=True, default=str)
 
 
-def diff_snapshots(old: Optional[dict], new: Optional[dict]) -> list[str]:
-    """Plain sentences for what changed from `old` to `new`; `[]` when
+def diff_blocks(old: Optional[dict], new: Optional[dict]) -> list[tuple[str, str]]:
+    """`(block id, sentence)` for every block that changed from `old` to
+    `new`, so the editor can mark the block the sentence is about; `[]` when
     nothing did, and `[]` when there is no `old` (the first release)."""
     if not old or not new:
         return []
@@ -131,18 +132,18 @@ def diff_snapshots(old: Optional[dict], new: Optional[dict]) -> list[str]:
     old_blocks = {b.get("id"): b for b in _blocks(old)}
     new_blocks = _blocks(new)
     language = new.get("language")
-    sentences: list[str] = []
+    sentences: list[tuple[str, str]] = []
     for block in new_blocks:
         block_id = block.get("id")
         if block.get("type") == "container":
             # A container's own data is only its title; its children speak for it.
             if block_id not in old_blocks:
-                sentences.append(f"{_label(block, new_data.get(block_id) or {}, language)} added.")
+                sentences.append((block_id, f"{_label(block, new_data.get(block_id) or {}, language)} added."))
             continue
         data = new_data.get(block_id) or {}
         label = _label(block, data, language)
         if block_id not in old_blocks:
-            sentences.append(f"{label} added.")
+            sentences.append((block_id, f"{label} added."))
             continue
         was = old_data.get(block_id) or {}
         if block.get("type") in CREW_TYPES:
@@ -153,11 +154,16 @@ def diff_snapshots(old: Optional[dict], new: Optional[dict]) -> list[str]:
             settings_same = _same((old_blocks[block_id] or {}).get("settings"), block.get("settings"))
             parts = [] if (_same(was, data) and settings_same) else ["changed"]
         if parts == ["changed"]:
-            sentences.append(f"{label} changed.")
+            sentences.append((block_id, f"{label} changed."))
         elif parts:
-            sentences.append(f"{label}: " + "; ".join(parts) + ".")
+            sentences.append((block_id, f"{label}: " + "; ".join(parts) + "."))
     new_ids = {b.get("id") for b in new_blocks}
     for block_id, block in old_blocks.items():
         if block_id not in new_ids:
-            sentences.append(f"{_label(block, old_data.get(block_id) or {}, old.get('language'))} removed.")
+            sentences.append((block_id, f"{_label(block, old_data.get(block_id) or {}, old.get('language'))} removed."))
     return sentences
+
+
+def diff_snapshots(old: Optional[dict], new: Optional[dict]) -> list[str]:
+    """Plain sentences for what changed from `old` to `new`."""
+    return [sentence for _block_id, sentence in diff_blocks(old, new)]

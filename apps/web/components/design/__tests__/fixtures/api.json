@@ -24,6 +24,7 @@
                 "role": "1st AD"
               }
             ],
+            "crew_contacts": [],
             "logo": {
               "asset_id": null,
               "source": "branding"
@@ -73,6 +74,7 @@
           "settings": {
             "body_style": "p1",
             "html": "<p>Add the day's notes here.</p>",
+            "title_key": null,
             "title_style": "h3"
           },
           "style": {
@@ -173,6 +175,7 @@
           "settings": {
             "align_x": "start",
             "align_y": "top",
+            "day": null,
             "gap_mm": 3.0,
             "height_mm": 30.0,
             "mode": "flow",
@@ -199,6 +202,357 @@
         "description": "Holds other blocks. Flow: in rows. Free: placed exactly inside a frame of fixed size.",
         "label": "Container",
         "type": "container"
+      },
+      {
+        "behaviour": "flowing",
+        "default_block": {
+          "frame": null,
+          "id": "new",
+          "items": null,
+          "rows": null,
+          "settings": {
+            "bind": "day",
+            "body_style": "p2",
+            "columns": [
+              {
+                "hide": false,
+                "key": "name",
+                "title": "",
+                "visible": true
+              },
+              {
+                "hide": false,
+                "key": "position",
+                "title": "",
+                "visible": true
+              },
+              {
+                "hide": false,
+                "key": "group",
+                "title": "",
+                "visible": false
+              },
+              {
+                "hide": false,
+                "key": "call",
+                "title": "",
+                "visible": true
+              },
+              {
+                "hide": false,
+                "key": "wrap",
+                "title": "",
+                "visible": true
+              },
+              {
+                "hide": false,
+                "key": "phone",
+                "title": "",
+                "visible": true
+              },
+              {
+                "hide": false,
+                "key": "email",
+                "title": "",
+                "visible": true
+              },
+              {
+                "hide": false,
+                "key": "hotel",
+                "title": "",
+                "visible": false
+              }
+            ],
+            "contact_picks": [],
+            "day": null,
+            "group_headings": true,
+            "head_style": "p3",
+            "hidden_text": "",
+            "manual_rows": [],
+            "title_style": "h3"
+          },
+          "style": {
+            "background": null,
+            "font_color": null,
+            "header_background": null,
+            "outline": true,
+            "outline_color": null
+          },
+          "title": {
+            "source": "auto",
+            "text": "Crew"
+          },
+          "type": "crew_table",
+          "width": {
+            "unit": "cols",
+            "value": 12.0
+          }
+        },
+        "description": "The crew of one day or of all the sheet's days, from the strip: call, wrap, contacts, in groups. Grows; its header row repeats.",
+        "label": "Crew table",
+        "type": "crew_table"
+      },
+      {
+        "behaviour": "fixed",
+        "default_block": {
+          "frame": null,
+          "id": "new",
+          "items": null,
+          "rows": null,
+          "settings": {
+            "day": null,
+            "label_style": "p2",
+            "rows": [
+              {
+                "id": "crew_call",
+                "label": "",
+                "label_key": "kt_crew_call",
+                "source": "call",
+                "time": null
+              },
+              {
+                "id": "camera_ready",
+                "label": "",
+                "label_key": "kt_camera_ready",
+                "source": null,
+                "time": null
+              },
+              {
+                "id": "lunch",
+                "label": "",
+                "label_key": "kt_lunch",
+                "source": null,
+                "time": null
+              },
+              {
+                "id": "wrap",
+                "label": "",
+                "label_key": "kt_wrap",
+                "source": "wrap",
+                "time": null
+              }
+            ],
+            "time_style": "p1",
+            "title_style": "h3"
+          },
+          "style": {
+            "background": null,
+            "font_color": null,
+            "header_background": null,
+            "outline": true,
+            "outline_color": null
+          },
+          "title": {
+            "source": "auto",
+            "text": "Key times"
+          },
+          "type": "key_times",
+          "width": {
+            "unit": "cols",
+            "value": 6.0
+          }
+        },
+        "description": "Labels and times for one day \u2014 crew call, camera ready, lunch, wrap. Never splits.",
+        "label": "Key times",
+        "type": "key_times"
+      },
+      {
+        "behaviour": "flowing",
+        "default_block": {
+          "frame": null,
+          "id": "new",
+          "items": null,
+          "rows": null,
+          "settings": {
+            "body_style": "p2",
+            "day": null,
+            "head_style": "p3",
+            "rows": [],
+            "title_style": "h3",
+            "titles": {
+              "activity": "",
+              "notes": "",
+              "place": "",
+              "time": ""
+            }
+          },
+          "style": {
+            "background": null,
+            "font_color": null,
+            "header_background": null,
+            "outline": true,
+            "outline_color": null
+          },
+          "title": {
+            "source": "auto",
+            "text": "Schedule"
+          },
+          "type": "schedule",
+          "width": {
+            "unit": "cols",
+            "value": 12.0
+          }
+        },
+        "description": "Timed rows for one day: time, activity, place, people. Grows; its header row repeats.",
+        "label": "Schedule",
+        "type": "schedule"
+      },
+      {
+        "behaviour": "flowing",
+        "default_block": {
+          "frame": null,
+          "id": "new",
+          "items": null,
+          "rows": null,
+          "settings": {
+            "body_style": "p2",
+            "name_style": "p1",
+            "show_coordinates": true,
+            "show_map_link": true,
+            "show_qr": true,
+            "title_style": "h3"
+          },
+          "style": {
+            "background": null,
+            "font_color": null,
+            "header_background": null,
+            "outline": true,
+            "outline_color": null
+          },
+          "title": {
+            "source": "auto",
+            "text": "Locations"
+          },
+          "type": "locations",
+          "width": {
+            "unit": "cols",
+            "value": 12.0
+          }
+        },
+        "description": "Every shooting location of the sheet's days, with address, map link and QR code. Grows.",
+        "label": "Locations",
+        "type": "locations"
+      },
+      {
+        "behaviour": "flowing",
+        "default_block": {
+          "frame": null,
+          "id": "new",
+          "items": null,
+          "rows": null,
+          "settings": {
+            "body_style": "p2",
+            "name_style": "p1",
+            "show_guests": true,
+            "show_route": true,
+            "title_style": "h3"
+          },
+          "style": {
+            "background": null,
+            "font_color": null,
+            "header_background": null,
+            "outline": true,
+            "outline_color": null
+          },
+          "title": {
+            "source": "auto",
+            "text": "Hotels"
+          },
+          "type": "hotels",
+          "width": {
+            "unit": "cols",
+            "value": 12.0
+          }
+        },
+        "description": "Hotels with guests on the sheet's days, their dates and a route to the set. Grows.",
+        "label": "Hotels",
+        "type": "hotels"
+      },
+      {
+        "behaviour": "fixed",
+        "default_block": {
+          "frame": null,
+          "id": "new",
+          "items": null,
+          "rows": null,
+          "settings": {
+            "body_style": "p2",
+            "name_style": "p1",
+            "show_hospitals": true,
+            "title_style": "h3"
+          },
+          "style": {
+            "background": null,
+            "font_color": null,
+            "header_background": null,
+            "outline": true,
+            "outline_color": null
+          },
+          "title": {
+            "source": "auto",
+            "text": "Emergency"
+          },
+          "type": "emergency",
+          "width": {
+            "unit": "cols",
+            "value": 12.0
+          }
+        },
+        "description": "Emergency numbers and the project's hospitals, each marked verified or not. Never splits.",
+        "label": "Emergency",
+        "type": "emergency"
+      },
+      {
+        "behaviour": "flowing",
+        "default_block": {
+          "frame": null,
+          "id": "new",
+          "items": null,
+          "rows": null,
+          "settings": {
+            "body_style": "p2",
+            "columns": [
+              {
+                "id": "c1",
+                "title": "Column 1",
+                "width": {
+                  "unit": "fill",
+                  "value": null
+                }
+              },
+              {
+                "id": "c2",
+                "title": "Column 2",
+                "width": {
+                  "unit": "fill",
+                  "value": null
+                }
+              }
+            ],
+            "head_style": "p3",
+            "rows": [],
+            "title_style": "h3"
+          },
+          "style": {
+            "background": null,
+            "font_color": null,
+            "header_background": null,
+            "outline": true,
+            "outline_color": null
+          },
+          "title": {
+            "source": "auto",
+            "text": "Table"
+          },
+          "type": "custom_table",
+          "width": {
+            "unit": "cols",
+            "value": 12.0
+          }
+        },
+        "description": "Your own columns and rows \u2014 flights, transport, anything. Paste from a spreadsheet. Grows.",
+        "label": "Table",
+        "type": "custom_table"
       }
     ],
     "default_page": {
@@ -480,6 +834,7 @@
                     "role": "1st AD"
                   }
                 ],
+                "crew_contacts": [],
                 "logo": {
                   "asset_id": null,
                   "source": "branding"
@@ -594,6 +949,7 @@
               "settings": {
                 "body_style": "p1",
                 "html": "<p>Add the day's notes here.</p>",
+                "title_key": null,
                 "title_style": "h3"
               },
               "style": {
@@ -656,6 +1012,7 @@
                     "role": "1st AD"
                   }
                 ],
+                "crew_contacts": [],
                 "logo": {
                   "asset_id": null,
                   "source": "branding"
@@ -765,6 +1122,7 @@
               "settings": {
                 "body_style": "p1",
                 "html": "<p>Add the day's notes here.</p>",
+                "title_key": null,
                 "title_style": "h3"
               },
               "style": {
@@ -827,6 +1185,7 @@
                     "role": "1st AD"
                   }
                 ],
+                "crew_contacts": [],
                 "logo": {
                   "asset_id": null,
                   "source": "branding"
@@ -883,6 +1242,7 @@
                     "role": "1st AD"
                   }
                 ],
+                "crew_contacts": [],
                 "logo": {
                   "asset_id": null,
                   "source": "branding"

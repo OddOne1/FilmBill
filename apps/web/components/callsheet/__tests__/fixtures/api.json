@@ -1,0 +1,2420 @@
+{
+ "calendar": {
+  "counts": {
+   "shoot": 3
+  },
+  "project_end": null,
+  "project_id": "00000000-0000-4000-8000-000000000001",
+  "project_start": "2026-06-01",
+  "range_end": null,
+  "range_start": null,
+  "strips": [
+   {
+    "counts": {
+     "shoot": 3
+    },
+    "days": [
+     {
+      "block_id": "00000000-0000-4000-8000-000000000002",
+      "call_time": "08:00:00",
+      "date": "2026-07-14",
+      "effective_call_time": "08:00:00",
+      "effective_location": null,
+      "effective_location_ref": {
+       "city": "Wien",
+       "embed_link": "https://www.openstreetmap.org/export/embed.html?bbox=16.3688%2C48.2032%2C16.3788%2C48.2132&layer=mapnik&marker=48.2082%2C16.3738",
+       "id": "00000000-0000-4000-8000-000000000003",
+       "is_active": true,
+       "latitude": "48.208200",
+       "longitude": "16.373800",
+       "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+       "name": "Studio Wien",
+       "uses": [
+        "shoot"
+       ]
+      },
+      "effective_location_source": "strip",
+      "effective_wrap_time": "19:00:00",
+      "has_own_data": true,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "is_override": false,
+      "location": null,
+      "location_id": null,
+      "location_ref": null,
+      "notes": null,
+      "type": "shoot",
+      "updated_at": "2026-07-01T10:00:00Z",
+      "wrap_time": "19:00:00"
+     },
+     {
+      "block_id": "00000000-0000-4000-8000-000000000002",
+      "call_time": null,
+      "date": "2026-07-15",
+      "effective_call_time": null,
+      "effective_location": null,
+      "effective_location_ref": {
+       "city": "Wien",
+       "embed_link": "https://www.openstreetmap.org/export/embed.html?bbox=16.3688%2C48.2032%2C16.3788%2C48.2132&layer=mapnik&marker=48.2082%2C16.3738",
+       "id": "00000000-0000-4000-8000-000000000003",
+       "is_active": true,
+       "latitude": "48.208200",
+       "longitude": "16.373800",
+       "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+       "name": "Studio Wien",
+       "uses": [
+        "shoot"
+       ]
+      },
+      "effective_location_source": "strip",
+      "effective_wrap_time": null,
+      "has_own_data": false,
+      "id": "00000000-0000-4000-8000-000000000005",
+      "is_override": false,
+      "location": null,
+      "location_id": null,
+      "location_ref": null,
+      "notes": null,
+      "type": "shoot",
+      "updated_at": "2026-07-01T10:00:00Z",
+      "wrap_time": null
+     },
+     {
+      "block_id": "00000000-0000-4000-8000-000000000002",
+      "call_time": "07:00:00",
+      "date": "2026-07-16",
+      "effective_call_time": "07:00:00",
+      "effective_location": null,
+      "effective_location_ref": {
+       "city": "Wien",
+       "embed_link": "https://www.openstreetmap.org/export/embed.html?bbox=16.3688%2C48.2032%2C16.3788%2C48.2132&layer=mapnik&marker=48.2082%2C16.3738",
+       "id": "00000000-0000-4000-8000-000000000003",
+       "is_active": true,
+       "latitude": "48.208200",
+       "longitude": "16.373800",
+       "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+       "name": "Studio Wien",
+       "uses": [
+        "shoot"
+       ]
+      },
+      "effective_location_source": "strip",
+      "effective_wrap_time": null,
+      "has_own_data": true,
+      "id": "00000000-0000-4000-8000-000000000006",
+      "is_override": false,
+      "location": null,
+      "location_id": null,
+      "location_ref": null,
+      "notes": null,
+      "type": "shoot",
+      "updated_at": "2026-07-01T10:00:00Z",
+      "wrap_time": null
+     }
+    ],
+    "default_call_time": null,
+    "default_wrap_time": null,
+    "end_date": "2026-07-16",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "is_active": true,
+    "kind": "strip",
+    "label": "Shoot",
+    "location": null,
+    "location_id": "00000000-0000-4000-8000-000000000003",
+    "location_ref": {
+     "city": "Wien",
+     "embed_link": "https://www.openstreetmap.org/export/embed.html?bbox=16.3688%2C48.2032%2C16.3788%2C48.2132&layer=mapnik&marker=48.2082%2C16.3738",
+     "id": "00000000-0000-4000-8000-000000000003",
+     "is_active": true,
+     "latitude": "48.208200",
+     "longitude": "16.373800",
+     "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+     "name": "Studio Wien",
+     "uses": [
+      "shoot"
+     ]
+    },
+    "notes": null,
+    "position": null,
+    "start_date": "2026-07-14",
+    "type": "shoot"
+   },
+   {
+    "counts": {
+     "shoot": 1
+    },
+    "days": [
+     {
+      "block_id": "00000000-0000-4000-8000-000000000007",
+      "call_time": null,
+      "date": "2026-07-14",
+      "effective_call_time": null,
+      "effective_location": null,
+      "effective_location_ref": null,
+      "effective_location_source": null,
+      "effective_wrap_time": null,
+      "has_own_data": false,
+      "id": "00000000-0000-4000-8000-000000000008",
+      "is_override": false,
+      "location": null,
+      "location_id": null,
+      "location_ref": null,
+      "notes": null,
+      "type": "shoot",
+      "updated_at": "2026-07-01T10:00:00Z",
+      "wrap_time": null
+     }
+    ],
+    "default_call_time": null,
+    "default_wrap_time": null,
+    "end_date": "2026-07-14",
+    "id": "00000000-0000-4000-8000-000000000007",
+    "is_active": true,
+    "kind": "strip",
+    "label": "BTS",
+    "location": null,
+    "location_id": null,
+    "location_ref": null,
+    "notes": null,
+    "position": null,
+    "start_date": "2026-07-14",
+    "type": "shoot"
+   }
+  ]
+ },
+ "changes": {
+  "base_revision": 1,
+  "changed_blocks": [
+   "crew-2026-07-14",
+   "crew-2026-07-15"
+  ],
+  "sentences": [
+   "Crew (Tue 14 Jul): Clara Wagner added; Ben Huber's call changed 07:30 → 07:00.",
+   "Crew (Wed 15 Jul): Clara Wagner added."
+  ]
+ },
+ "changes_none": {
+  "base_revision": null,
+  "changed_blocks": [],
+  "sentences": []
+ },
+ "created": {
+  "block_id": "00000000-0000-4000-8000-000000000002",
+  "created_at": "2026-07-01T10:00:00Z",
+  "days": [
+   "2026-07-14",
+   "2026-07-15"
+  ],
+  "draft_changed": false,
+  "draft_version": 1,
+  "id": "00000000-0000-4000-8000-000000000009",
+  "include_scheduled": false,
+  "is_active": true,
+  "language": "en",
+  "latest_revision": null,
+  "name": "Shoot call sheet",
+  "overrides": {},
+  "page": {
+   "column_gap_mm": 4.0,
+   "margins_mm": {
+    "bottom": 14.0,
+    "left": 12.0,
+    "right": 12.0,
+    "top": 12.0
+   },
+   "orientation": "portrait",
+   "page_numbers": true,
+   "row_gap_mm": 4.0,
+   "size": "A4"
+  },
+  "project_id": "00000000-0000-4000-8000-000000000001",
+  "rows": [
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "header",
+      "items": null,
+      "rows": null,
+      "settings": {
+       "contact_style": "p2",
+       "contacts": [],
+       "crew_contacts": [],
+       "logo": {
+        "asset_id": null,
+        "source": "branding"
+       },
+       "logo_height_mm": 14,
+       "logo_position": "left",
+       "second_logo": {
+        "asset_id": null,
+        "source": "none"
+       },
+       "second_logo_position": "right",
+       "subtitle": {
+        "source": "auto",
+        "text": ""
+       },
+       "subtitle_style": "p1",
+       "title_style": "h1"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": true,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "header",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-header"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "remarks",
+      "items": null,
+      "rows": null,
+      "settings": {
+       "body_style": "p1",
+       "html": "<p>All times are local times unless stated otherwise.</p>",
+       "title_key": "block_remarks",
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": true,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "free_text",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-remarks"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "day-2026-07-14",
+      "items": null,
+      "rows": [
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "kt-2026-07-14",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "day": "2026-07-14",
+           "label_style": "p2",
+           "rows": [
+            {
+             "id": "crew_call",
+             "label": "",
+             "label_key": "kt_crew_call",
+             "source": "call",
+             "time": null
+            },
+            {
+             "id": "camera_ready",
+             "label": "",
+             "label_key": "kt_camera_ready",
+             "source": null,
+             "time": null
+            },
+            {
+             "id": "lunch",
+             "label": "",
+             "label_key": "kt_lunch",
+             "source": null,
+             "time": null
+            },
+            {
+             "id": "wrap",
+             "label": "",
+             "label_key": "kt_wrap",
+             "source": "wrap",
+             "time": null
+            }
+           ],
+           "time_style": "p1",
+           "title_style": "h3"
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "key_times",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-kt-2026-07-14"
+       },
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "crew-2026-07-14",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "bind": "day",
+           "body_style": "p2",
+           "columns": [
+            {
+             "hide": false,
+             "key": "name",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "position",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "group",
+             "title": "",
+             "visible": false
+            },
+            {
+             "hide": false,
+             "key": "call",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "wrap",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "phone",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "email",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "hotel",
+             "title": "",
+             "visible": false
+            }
+           ],
+           "contact_picks": [],
+           "day": "2026-07-14",
+           "group_headings": true,
+           "head_style": "p3",
+           "hidden_text": "",
+           "manual_rows": [],
+           "title_style": "h3"
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "crew_table",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-crew-2026-07-14"
+       },
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "sched-2026-07-14",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "body_style": "p2",
+           "day": "2026-07-14",
+           "head_style": "p3",
+           "rows": [],
+           "title_style": "h3",
+           "titles": {
+            "activity": "",
+            "notes": "",
+            "place": "",
+            "time": ""
+           }
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "schedule",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-sched-2026-07-14"
+       }
+      ],
+      "settings": {
+       "align_x": "start",
+       "align_y": "top",
+       "day": "2026-07-14",
+       "gap_mm": 3.0,
+       "height_mm": 30.0,
+       "mode": "flow",
+       "padding_mm": 0.0,
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": false,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "container",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-day-2026-07-14"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "day-2026-07-15",
+      "items": null,
+      "rows": [
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "kt-2026-07-15",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "day": "2026-07-15",
+           "label_style": "p2",
+           "rows": [
+            {
+             "id": "crew_call",
+             "label": "",
+             "label_key": "kt_crew_call",
+             "source": "call",
+             "time": null
+            },
+            {
+             "id": "camera_ready",
+             "label": "",
+             "label_key": "kt_camera_ready",
+             "source": null,
+             "time": null
+            },
+            {
+             "id": "lunch",
+             "label": "",
+             "label_key": "kt_lunch",
+             "source": null,
+             "time": null
+            },
+            {
+             "id": "wrap",
+             "label": "",
+             "label_key": "kt_wrap",
+             "source": "wrap",
+             "time": null
+            }
+           ],
+           "time_style": "p1",
+           "title_style": "h3"
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "key_times",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-kt-2026-07-15"
+       },
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "crew-2026-07-15",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "bind": "day",
+           "body_style": "p2",
+           "columns": [
+            {
+             "hide": false,
+             "key": "name",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "position",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "group",
+             "title": "",
+             "visible": false
+            },
+            {
+             "hide": false,
+             "key": "call",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "wrap",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "phone",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "email",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "hotel",
+             "title": "",
+             "visible": false
+            }
+           ],
+           "contact_picks": [],
+           "day": "2026-07-15",
+           "group_headings": true,
+           "head_style": "p3",
+           "hidden_text": "",
+           "manual_rows": [],
+           "title_style": "h3"
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "crew_table",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-crew-2026-07-15"
+       },
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "sched-2026-07-15",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "body_style": "p2",
+           "day": "2026-07-15",
+           "head_style": "p3",
+           "rows": [],
+           "title_style": "h3",
+           "titles": {
+            "activity": "",
+            "notes": "",
+            "place": "",
+            "time": ""
+           }
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "schedule",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-sched-2026-07-15"
+       }
+      ],
+      "settings": {
+       "align_x": "start",
+       "align_y": "top",
+       "day": "2026-07-15",
+       "gap_mm": 3.0,
+       "height_mm": 30.0,
+       "mode": "flow",
+       "padding_mm": 0.0,
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": false,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "container",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-day-2026-07-15"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "locations",
+      "items": null,
+      "rows": null,
+      "settings": {
+       "body_style": "p2",
+       "name_style": "p1",
+       "show_coordinates": true,
+       "show_map_link": true,
+       "show_qr": true,
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": true,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "locations",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-locations"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "hotels",
+      "items": null,
+      "rows": null,
+      "settings": {
+       "body_style": "p2",
+       "name_style": "p1",
+       "show_guests": true,
+       "show_route": true,
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": true,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "hotels",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-hotels"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "emergency",
+      "items": null,
+      "rows": null,
+      "settings": {
+       "body_style": "p2",
+       "name_style": "p1",
+       "show_hospitals": true,
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": true,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "emergency",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-emergency"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "notes",
+      "items": null,
+      "rows": null,
+      "settings": {
+       "body_style": "p1",
+       "html": "",
+       "title_key": "block_notes",
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": true,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "free_text",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-notes"
+   }
+  ],
+  "schema_version": 1,
+  "source_layout_id": null,
+  "strip_days": [
+   {
+    "date": "2026-07-14",
+    "type": "shoot"
+   },
+   {
+    "date": "2026-07-15",
+    "type": "shoot"
+   },
+   {
+    "date": "2026-07-16",
+    "type": "shoot"
+   }
+  ],
+  "strip_name": "Shoot",
+  "theme_id": null,
+  "updated_at": "2026-07-01T10:00:00Z"
+ },
+ "events": {
+  "events": [
+   {
+    "actor_name": "Test cs-producer",
+    "at": "2026-07-01T10:00:00Z",
+    "kind": "marked_sent",
+    "payload": {
+     "note": null,
+     "number": 1,
+     "recipients": "Crew group",
+     "via": "whatsapp"
+    },
+    "revision_number": 1
+   },
+   {
+    "actor_name": "Test cs-producer",
+    "at": "2026-07-01T10:00:00Z",
+    "kind": "released",
+    "payload": {
+     "note": "First version",
+     "number": 1
+    },
+    "revision_number": 1
+   },
+   {
+    "actor_name": "Test cs-producer",
+    "at": "2026-07-01T10:00:00Z",
+    "kind": "created",
+    "payload": {
+     "from_layout": "standard"
+    },
+    "revision_number": null
+   }
+  ]
+ },
+ "list": {
+  "call_sheets": [
+   {
+    "block_id": "00000000-0000-4000-8000-000000000002",
+    "created_at": "2026-07-01T10:00:00Z",
+    "days": [
+     "2026-07-14",
+     "2026-07-15"
+    ],
+    "draft_changed": false,
+    "draft_version": 2,
+    "id": "00000000-0000-4000-8000-000000000009",
+    "include_scheduled": false,
+    "is_active": true,
+    "language": "en",
+    "latest_revision": {
+     "changes": [],
+     "note": "First version",
+     "number": 1,
+     "pdf_bytes": 1000,
+     "pdf_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "released_at": "2026-07-01T10:00:00Z",
+     "released_by_name": "Test cs-producer"
+    },
+    "name": "Shoot call sheet",
+    "project_id": "00000000-0000-4000-8000-000000000001",
+    "strip_name": "Shoot",
+    "updated_at": "2026-07-01T10:00:00Z"
+   }
+  ]
+ },
+ "released": {
+  "changes": [],
+  "note": "First version",
+  "number": 1,
+  "pdf_bytes": 1000,
+  "pdf_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "released_at": "2026-07-01T10:00:00Z",
+  "released_by_name": "Test cs-producer"
+ },
+ "resolved": {
+  "data": {
+   "crew-2026-07-14": {
+    "day": "2026-07-14",
+    "groups": [
+     {
+      "name": "Kamera",
+      "rows": [
+       {
+        "bound": {},
+        "call": "07:30",
+        "email": "ben@example.com",
+        "group": "Kamera",
+        "hotel": null,
+        "key": "00000000-0000-4000-8000-000000000010",
+        "kind": "crew",
+        "name": "Ben Huber",
+        "overridden": {},
+        "phone": "+43 660 2222222",
+        "position": "DoP",
+        "tentative": false,
+        "wrap": "19:00"
+       }
+      ]
+     },
+     {
+      "name": "Produktion",
+      "rows": [
+       {
+        "bound": {},
+        "call": "08:00",
+        "email": "anna@example.com",
+        "group": "Produktion",
+        "hotel": "Hotel Post",
+        "key": "00000000-0000-4000-8000-000000000011",
+        "kind": "crew",
+        "name": "Anna Berger",
+        "overridden": {},
+        "phone": "+43 660 1111111",
+        "position": "Producer",
+        "tentative": false,
+        "wrap": "19:00"
+       }
+      ]
+     }
+    ],
+    "language": "en",
+    "title": "Crew"
+   },
+   "crew-2026-07-15": {
+    "day": "2026-07-15",
+    "groups": [
+     {
+      "name": "Kamera",
+      "rows": [
+       {
+        "bound": {},
+        "call": null,
+        "email": "ben@example.com",
+        "group": "Kamera",
+        "hotel": null,
+        "key": "00000000-0000-4000-8000-000000000010",
+        "kind": "crew",
+        "name": "Ben Huber",
+        "overridden": {},
+        "phone": "+43 660 2222222",
+        "position": "DoP",
+        "tentative": false,
+        "wrap": null
+       }
+      ]
+     },
+     {
+      "name": "Produktion",
+      "rows": [
+       {
+        "bound": {},
+        "call": null,
+        "email": "anna@example.com",
+        "group": "Produktion",
+        "hotel": "Hotel Post",
+        "key": "00000000-0000-4000-8000-000000000011",
+        "kind": "crew",
+        "name": "Anna Berger",
+        "overridden": {},
+        "phone": "+43 660 1111111",
+        "position": "Producer",
+        "tentative": false,
+        "wrap": null
+       }
+      ]
+     }
+    ],
+    "language": "en",
+    "title": "Crew"
+   },
+   "day-2026-07-14": {
+    "day": "2026-07-14",
+    "title": "Tuesday 14 July 2026"
+   },
+   "day-2026-07-15": {
+    "day": "2026-07-15",
+    "title": "Wednesday 15 July 2026"
+   },
+   "emergency": {
+    "country": "AT",
+    "hospitals": [
+     {
+      "address": "Wien",
+      "key": "00000000-0000-4000-8000-000000000012",
+      "name": "AKH Wien",
+      "phone": "+43 1 40400",
+      "verified": false,
+      "verified_text": null
+     }
+    ],
+    "language": "en",
+    "numbers": [
+     {
+      "bound": {},
+      "key": "police",
+      "label": "Police",
+      "number": "133",
+      "overridden": {}
+     },
+     {
+      "bound": {},
+      "key": "fire",
+      "label": "Fire brigade",
+      "number": "122",
+      "overridden": {}
+     },
+     {
+      "bound": {},
+      "key": "ambulance",
+      "label": "Ambulance",
+      "number": "144",
+      "overridden": {}
+     },
+     {
+      "bound": {},
+      "key": "general",
+      "label": "Emergency (EU)",
+      "number": "112",
+      "overridden": {}
+     },
+     {
+      "bound": {},
+      "key": "on_site",
+      "label": "On-location emergency contact",
+      "number": null,
+      "overridden": {}
+     }
+    ],
+    "title": "Emergency"
+   },
+   "header": {
+    "contacts": [],
+    "language": "en",
+    "subtitle": "Tuesday 14 July 2026 – Wednesday 15 July 2026",
+    "title": "1000m · Call sheet"
+   },
+   "hotels": {
+    "entries": [
+     {
+      "address": "Wien",
+      "bound": {},
+      "guests": [
+       {
+        "check_in": "Mon 13 Jul",
+        "check_out": "Thu 16 Jul",
+        "key": "00000000-0000-4000-8000-000000000013:00000000-0000-4000-8000-000000000011",
+        "name": "Anna Berger"
+       }
+      ],
+      "key": "00000000-0000-4000-8000-000000000013",
+      "name": "Hotel Post",
+      "overridden": {},
+      "phone": "+43 316 123456",
+      "route_link": "https://www.google.com/maps/dir/?api=1&origin=Wien&destination=48.2082%2C16.3738"
+     }
+    ],
+    "language": "en",
+    "title": "Hotels"
+   },
+   "kt-2026-07-14": {
+    "day": "2026-07-14",
+    "language": "en",
+    "rows": [
+     {
+      "bound": {},
+      "id": "crew_call",
+      "label": "General crew call",
+      "overridden": {},
+      "source": "call",
+      "time": "08:00"
+     },
+     {
+      "bound": {},
+      "id": "camera_ready",
+      "label": "Camera ready",
+      "overridden": {},
+      "source": null,
+      "time": null
+     },
+     {
+      "bound": {},
+      "id": "lunch",
+      "label": "Lunch",
+      "overridden": {},
+      "source": null,
+      "time": null
+     },
+     {
+      "bound": {},
+      "id": "wrap",
+      "label": "Wrap",
+      "overridden": {},
+      "source": "wrap",
+      "time": "19:00"
+     }
+    ],
+    "title": "Key times"
+   },
+   "kt-2026-07-15": {
+    "day": "2026-07-15",
+    "language": "en",
+    "rows": [
+     {
+      "bound": {},
+      "id": "crew_call",
+      "label": "General crew call",
+      "overridden": {},
+      "source": "call",
+      "time": null
+     },
+     {
+      "bound": {},
+      "id": "camera_ready",
+      "label": "Camera ready",
+      "overridden": {},
+      "source": null,
+      "time": null
+     },
+     {
+      "bound": {},
+      "id": "lunch",
+      "label": "Lunch",
+      "overridden": {},
+      "source": null,
+      "time": null
+     },
+     {
+      "bound": {},
+      "id": "wrap",
+      "label": "Wrap",
+      "overridden": {},
+      "source": "wrap",
+      "time": null
+     }
+    ],
+    "title": "Key times"
+   },
+   "locations": {
+    "entries": [
+     {
+      "access_notes": null,
+      "address": "Spitalgasse 23, 1090 Wien, AT",
+      "bound": {},
+      "contact": null,
+      "coordinates": "48.2082, 16.3738",
+      "days": [
+       "Tue 14 Jul",
+       "Wed 15 Jul"
+      ],
+      "key": "00000000-0000-4000-8000-000000000003",
+      "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+      "name": "Studio Wien",
+      "overridden": {},
+      "phone": null,
+      "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADbUlEQVR4nO2cQY7jNhBFX4UCeikDPsAchb5BzpQjzQ2ko/QBApDLBij8LEhK8iQIMOOB7FYXFw3J8gNIuJr167toEz895j9+ngGHHHLok0LZ2rgB7fICZpfFmM0M8tAf2HD09Bw6HgqSJEE2I6Yg6X0ACCKqYDeAKElKx0/PoSdA7X8f0F8XgLFQN49bftP+9inTc+hAaPjh3qLA4rTUByIvJvK1PGd6Dh0O3UXEWAaRL2i2IINQjPE/ipEXX5NDj0B9K+ijxkEUEL9fjDitj0YB+djpOfQUaKlVBOQ3ERNA7sqSPGA3gLkXIZ9iTQ79KoR2I4GmsbTX1ivWcqQ9ePE1OfQIhJR69RkTENXjoO4WgKRSH8DoEXFyaP24pS02JJUaKj1ACs2K8Ig4O9Q/aahhUT/zNQQ0EZofEVOQJoJHxLmhNUOEKhxacliFwzR2RTHRU4xHxJkhdhliG7HehpZJpupn98TiEXFmaA2GoKYoUksTPWFIdXvYFSEvviaHHoF69ZmA+tVWomeILirrA2iywiPi1FATkFJXCnUrSACEqiPaRjF2geERcWZogFEYrAZ2Qsy3UIDFRDZEHorF9zfZ0dNz6HBo9RkKvdbQXlGsRci+9HjxNTn0CLRzsZsblaCZEmlVD6Paldcap4dWF3tfXNSNotacqavNqjc8Is4O7Vzsdpt6rVHrCujpJHVTwiPizNAA+VoVo8jXYvF7KLRmmb+rkjRGEBmYL+nQ6Tl0OPQvu7LWl1vCcD/ii0G9A2KVkluFIa0VhkfE14IWA5baaK2pvr70finAbiy2SY1PsSaHfhW663uA3jGzqz+guhWtQHVleXKo64ix+xHTuNoTm45YrSvPGqeHend+HooALL4PxRhTLS5an34e0GyhuIt9fqibTmNrsN0O8/WNYnvramq/+JocegT6sRe7jfv+iCoreuR4RJwd2s6Gj10zVANi/GgO1a3/Ib772fCTQ3fd+dq+AN26qbTvr/MeqtNDVVkahNKv3mTkq4AP0/znMmi+LQaE/r4XX5NDvw8KImrLFUHt5F/dQT7Mfz/i/NCu87Y7DgCbqNwZVu5HfAXo/mz4MhC1DO02V2dCBgHI10JM10On59BToO1s+ICm/CZmG3qnRB7QxGJm38oeOm56Dh0Kmf96oUMOOfQ/4x87OSaqsdBm0wAAAABJRU5ErkJggg==",
+      "source_link": null
+     }
+    ],
+    "language": "en",
+    "title": "Locations"
+   },
+   "notes": {
+    "title": "Notes"
+   },
+   "remarks": {
+    "title": "General remarks"
+   },
+   "sched-2026-07-14": {
+    "day": "2026-07-14",
+    "language": "en",
+    "rows": [],
+    "title": "Schedule"
+   },
+   "sched-2026-07-15": {
+    "day": "2026-07-15",
+    "language": "en",
+    "rows": [],
+    "title": "Schedule"
+   }
+  },
+  "days": [
+   "2026-07-14",
+   "2026-07-15"
+  ],
+  "language": "en",
+  "warnings": [
+   {
+    "block_id": "crew-2026-07-15",
+    "message": "Ben Huber has no call time on Wed 15 Jul; the sheet prints TBD. Set a call time on the strip, the day or the person."
+   },
+   {
+    "block_id": "crew-2026-07-15",
+    "message": "Anna Berger has no call time on Wed 15 Jul; the sheet prints TBD. Set a call time on the strip, the day or the person."
+   },
+   {
+    "block_id": "emergency",
+    "message": "The hospital “AKH Wien” is not verified; the sheet marks it “not verified”. Check it and mark it verified in the project's Locations tab."
+   },
+   {
+    "block_id": null,
+    "message": "1 person is still scheduled, not booked, on this strip (Clara Wagner), so the sheet leaves them out. Book them, or tick “Include scheduled” to print them marked tentative."
+   }
+  ]
+ },
+ "resolved_overridden": {
+  "data": {
+   "crew-2026-07-14": {
+    "day": "2026-07-14",
+    "groups": [
+     {
+      "name": "Kamera",
+      "rows": [
+       {
+        "bound": {},
+        "call": "07:30",
+        "email": "ben@example.com",
+        "group": "Kamera",
+        "hotel": null,
+        "key": "00000000-0000-4000-8000-000000000010",
+        "kind": "crew",
+        "name": "Ben Huber",
+        "overridden": {},
+        "phone": "+43 660 2222222",
+        "position": "DoP",
+        "tentative": false,
+        "wrap": "19:00"
+       }
+      ]
+     },
+     {
+      "name": "Produktion",
+      "rows": [
+       {
+        "bound": {
+         "call": "08:00"
+        },
+        "call": "06:45",
+        "email": "anna@example.com",
+        "group": "Produktion",
+        "hotel": "Hotel Post",
+        "key": "00000000-0000-4000-8000-000000000011",
+        "kind": "crew",
+        "name": "Anna Berger",
+        "overridden": {
+         "call": true
+        },
+        "phone": "+43 660 1111111",
+        "position": "Producer",
+        "tentative": false,
+        "wrap": "19:00"
+       }
+      ]
+     }
+    ],
+    "language": "en",
+    "title": "Crew"
+   },
+   "crew-2026-07-15": {
+    "day": "2026-07-15",
+    "groups": [
+     {
+      "name": "Kamera",
+      "rows": [
+       {
+        "bound": {},
+        "call": null,
+        "email": "ben@example.com",
+        "group": "Kamera",
+        "hotel": null,
+        "key": "00000000-0000-4000-8000-000000000010",
+        "kind": "crew",
+        "name": "Ben Huber",
+        "overridden": {},
+        "phone": "+43 660 2222222",
+        "position": "DoP",
+        "tentative": false,
+        "wrap": null
+       }
+      ]
+     },
+     {
+      "name": "Produktion",
+      "rows": [
+       {
+        "bound": {},
+        "call": null,
+        "email": "anna@example.com",
+        "group": "Produktion",
+        "hotel": "Hotel Post",
+        "key": "00000000-0000-4000-8000-000000000011",
+        "kind": "crew",
+        "name": "Anna Berger",
+        "overridden": {},
+        "phone": "+43 660 1111111",
+        "position": "Producer",
+        "tentative": false,
+        "wrap": null
+       }
+      ]
+     }
+    ],
+    "language": "en",
+    "title": "Crew"
+   },
+   "day-2026-07-14": {
+    "day": "2026-07-14",
+    "title": "Tuesday 14 July 2026"
+   },
+   "day-2026-07-15": {
+    "day": "2026-07-15",
+    "title": "Wednesday 15 July 2026"
+   },
+   "emergency": {
+    "country": "AT",
+    "hospitals": [
+     {
+      "address": "Wien",
+      "key": "00000000-0000-4000-8000-000000000012",
+      "name": "AKH Wien",
+      "phone": "+43 1 40400",
+      "verified": false,
+      "verified_text": null
+     }
+    ],
+    "language": "en",
+    "numbers": [
+     {
+      "bound": {},
+      "key": "police",
+      "label": "Police",
+      "number": "133",
+      "overridden": {}
+     },
+     {
+      "bound": {},
+      "key": "fire",
+      "label": "Fire brigade",
+      "number": "122",
+      "overridden": {}
+     },
+     {
+      "bound": {},
+      "key": "ambulance",
+      "label": "Ambulance",
+      "number": "144",
+      "overridden": {}
+     },
+     {
+      "bound": {},
+      "key": "general",
+      "label": "Emergency (EU)",
+      "number": "112",
+      "overridden": {}
+     },
+     {
+      "bound": {},
+      "key": "on_site",
+      "label": "On-location emergency contact",
+      "number": null,
+      "overridden": {}
+     }
+    ],
+    "title": "Emergency"
+   },
+   "header": {
+    "contacts": [],
+    "language": "en",
+    "subtitle": "Tuesday 14 July 2026 – Wednesday 15 July 2026",
+    "title": "1000m · Call sheet"
+   },
+   "hotels": {
+    "entries": [
+     {
+      "address": "Wien",
+      "bound": {},
+      "guests": [
+       {
+        "check_in": "Mon 13 Jul",
+        "check_out": "Thu 16 Jul",
+        "key": "00000000-0000-4000-8000-000000000013:00000000-0000-4000-8000-000000000011",
+        "name": "Anna Berger"
+       }
+      ],
+      "key": "00000000-0000-4000-8000-000000000013",
+      "name": "Hotel Post",
+      "overridden": {},
+      "phone": "+43 316 123456",
+      "route_link": "https://www.google.com/maps/dir/?api=1&origin=Wien&destination=48.2082%2C16.3738"
+     }
+    ],
+    "language": "en",
+    "title": "Hotels"
+   },
+   "kt-2026-07-14": {
+    "day": "2026-07-14",
+    "language": "en",
+    "rows": [
+     {
+      "bound": {},
+      "id": "crew_call",
+      "label": "General crew call",
+      "overridden": {},
+      "source": "call",
+      "time": "08:00"
+     },
+     {
+      "bound": {},
+      "id": "camera_ready",
+      "label": "Camera ready",
+      "overridden": {},
+      "source": null,
+      "time": null
+     },
+     {
+      "bound": {},
+      "id": "lunch",
+      "label": "Lunch",
+      "overridden": {},
+      "source": null,
+      "time": null
+     },
+     {
+      "bound": {},
+      "id": "wrap",
+      "label": "Wrap",
+      "overridden": {},
+      "source": "wrap",
+      "time": "19:00"
+     }
+    ],
+    "title": "Key times"
+   },
+   "kt-2026-07-15": {
+    "day": "2026-07-15",
+    "language": "en",
+    "rows": [
+     {
+      "bound": {},
+      "id": "crew_call",
+      "label": "General crew call",
+      "overridden": {},
+      "source": "call",
+      "time": null
+     },
+     {
+      "bound": {},
+      "id": "camera_ready",
+      "label": "Camera ready",
+      "overridden": {},
+      "source": null,
+      "time": null
+     },
+     {
+      "bound": {},
+      "id": "lunch",
+      "label": "Lunch",
+      "overridden": {},
+      "source": null,
+      "time": null
+     },
+     {
+      "bound": {},
+      "id": "wrap",
+      "label": "Wrap",
+      "overridden": {},
+      "source": "wrap",
+      "time": null
+     }
+    ],
+    "title": "Key times"
+   },
+   "locations": {
+    "entries": [
+     {
+      "access_notes": null,
+      "address": "Spitalgasse 23, 1090 Wien, AT",
+      "bound": {},
+      "contact": null,
+      "coordinates": "48.2082, 16.3738",
+      "days": [
+       "Tue 14 Jul",
+       "Wed 15 Jul"
+      ],
+      "key": "00000000-0000-4000-8000-000000000003",
+      "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+      "name": "Studio Wien",
+      "overridden": {},
+      "phone": null,
+      "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADbUlEQVR4nO2cQY7jNhBFX4UCeikDPsAchb5BzpQjzQ2ko/QBApDLBij8LEhK8iQIMOOB7FYXFw3J8gNIuJr167toEz895j9+ngGHHHLok0LZ2rgB7fICZpfFmM0M8tAf2HD09Bw6HgqSJEE2I6Yg6X0ACCKqYDeAKElKx0/PoSdA7X8f0F8XgLFQN49bftP+9inTc+hAaPjh3qLA4rTUByIvJvK1PGd6Dh0O3UXEWAaRL2i2IINQjPE/ipEXX5NDj0B9K+ijxkEUEL9fjDitj0YB+djpOfQUaKlVBOQ3ERNA7sqSPGA3gLkXIZ9iTQ79KoR2I4GmsbTX1ivWcqQ9ePE1OfQIhJR69RkTENXjoO4WgKRSH8DoEXFyaP24pS02JJUaKj1ACs2K8Ig4O9Q/aahhUT/zNQQ0EZofEVOQJoJHxLmhNUOEKhxacliFwzR2RTHRU4xHxJkhdhliG7HehpZJpupn98TiEXFmaA2GoKYoUksTPWFIdXvYFSEvviaHHoF69ZmA+tVWomeILirrA2iywiPi1FATkFJXCnUrSACEqiPaRjF2geERcWZogFEYrAZ2Qsy3UIDFRDZEHorF9zfZ0dNz6HBo9RkKvdbQXlGsRci+9HjxNTn0CLRzsZsblaCZEmlVD6Paldcap4dWF3tfXNSNotacqavNqjc8Is4O7Vzsdpt6rVHrCujpJHVTwiPizNAA+VoVo8jXYvF7KLRmmb+rkjRGEBmYL+nQ6Tl0OPQvu7LWl1vCcD/ii0G9A2KVkluFIa0VhkfE14IWA5baaK2pvr70finAbiy2SY1PsSaHfhW663uA3jGzqz+guhWtQHVleXKo64ix+xHTuNoTm45YrSvPGqeHend+HooALL4PxRhTLS5an34e0GyhuIt9fqibTmNrsN0O8/WNYnvramq/+JocegT6sRe7jfv+iCoreuR4RJwd2s6Gj10zVANi/GgO1a3/Ib772fCTQ3fd+dq+AN26qbTvr/MeqtNDVVkahNKv3mTkq4AP0/znMmi+LQaE/r4XX5NDvw8KImrLFUHt5F/dQT7Mfz/i/NCu87Y7DgCbqNwZVu5HfAXo/mz4MhC1DO02V2dCBgHI10JM10On59BToO1s+ICm/CZmG3qnRB7QxGJm38oeOm56Dh0Kmf96oUMOOfQ/4x87OSaqsdBm0wAAAABJRU5ErkJggg==",
+      "source_link": null
+     }
+    ],
+    "language": "en",
+    "title": "Locations"
+   },
+   "notes": {
+    "title": "Notes"
+   },
+   "remarks": {
+    "title": "General remarks"
+   },
+   "sched-2026-07-14": {
+    "day": "2026-07-14",
+    "language": "en",
+    "rows": [],
+    "title": "Schedule"
+   },
+   "sched-2026-07-15": {
+    "day": "2026-07-15",
+    "language": "en",
+    "rows": [],
+    "title": "Schedule"
+   }
+  },
+  "days": [
+   "2026-07-14",
+   "2026-07-15"
+  ],
+  "language": "en",
+  "warnings": [
+   {
+    "block_id": "crew-2026-07-15",
+    "message": "Ben Huber has no call time on Wed 15 Jul; the sheet prints TBD. Set a call time on the strip, the day or the person."
+   },
+   {
+    "block_id": "crew-2026-07-15",
+    "message": "Anna Berger has no call time on Wed 15 Jul; the sheet prints TBD. Set a call time on the strip, the day or the person."
+   },
+   {
+    "block_id": "emergency",
+    "message": "The hospital “AKH Wien” is not verified; the sheet marks it “not verified”. Check it and mark it verified in the project's Locations tab."
+   },
+   {
+    "block_id": null,
+    "message": "1 person is still scheduled, not booked, on this strip (Clara Wagner), so the sheet leaves them out. Book them, or tick “Include scheduled” to print them marked tentative."
+   }
+  ]
+ },
+ "revisions": {
+  "revisions": [
+   {
+    "changes": [],
+    "note": "First version",
+    "number": 1,
+    "pdf_bytes": 1000,
+    "pdf_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "released_at": "2026-07-01T10:00:00Z",
+    "released_by_name": "Test cs-producer"
+   }
+  ]
+ },
+ "sheet": {
+  "block_id": "00000000-0000-4000-8000-000000000002",
+  "created_at": "2026-07-01T10:00:00Z",
+  "days": [
+   "2026-07-14",
+   "2026-07-15"
+  ],
+  "draft_changed": false,
+  "draft_version": 2,
+  "id": "00000000-0000-4000-8000-000000000009",
+  "include_scheduled": false,
+  "is_active": true,
+  "language": "en",
+  "latest_revision": {
+   "changes": [],
+   "note": "First version",
+   "number": 1,
+   "pdf_bytes": 1000,
+   "pdf_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+   "released_at": "2026-07-01T10:00:00Z",
+   "released_by_name": "Test cs-producer"
+  },
+  "name": "Shoot call sheet",
+  "overrides": {
+   "crew-2026-07-14": {
+    "00000000-0000-4000-8000-000000000011": {
+     "call": "06:45"
+    }
+   }
+  },
+  "page": {
+   "column_gap_mm": 4.0,
+   "margins_mm": {
+    "bottom": 14.0,
+    "left": 12.0,
+    "right": 12.0,
+    "top": 12.0
+   },
+   "orientation": "portrait",
+   "page_numbers": true,
+   "row_gap_mm": 4.0,
+   "size": "A4"
+  },
+  "project_id": "00000000-0000-4000-8000-000000000001",
+  "rows": [
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "header",
+      "items": null,
+      "rows": null,
+      "settings": {
+       "contact_style": "p2",
+       "contacts": [],
+       "crew_contacts": [],
+       "logo": {
+        "asset_id": null,
+        "source": "branding"
+       },
+       "logo_height_mm": 14,
+       "logo_position": "left",
+       "second_logo": {
+        "asset_id": null,
+        "source": "none"
+       },
+       "second_logo_position": "right",
+       "subtitle": {
+        "source": "auto",
+        "text": ""
+       },
+       "subtitle_style": "p1",
+       "title_style": "h1"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": true,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "header",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-header"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "remarks",
+      "items": null,
+      "rows": null,
+      "settings": {
+       "body_style": "p1",
+       "html": "<p>All times are local times unless stated otherwise.</p>",
+       "title_key": "block_remarks",
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": true,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "free_text",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-remarks"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "day-2026-07-14",
+      "items": null,
+      "rows": [
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "kt-2026-07-14",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "day": "2026-07-14",
+           "label_style": "p2",
+           "rows": [
+            {
+             "id": "crew_call",
+             "label": "",
+             "label_key": "kt_crew_call",
+             "source": "call",
+             "time": null
+            },
+            {
+             "id": "camera_ready",
+             "label": "",
+             "label_key": "kt_camera_ready",
+             "source": null,
+             "time": null
+            },
+            {
+             "id": "lunch",
+             "label": "",
+             "label_key": "kt_lunch",
+             "source": null,
+             "time": null
+            },
+            {
+             "id": "wrap",
+             "label": "",
+             "label_key": "kt_wrap",
+             "source": "wrap",
+             "time": null
+            }
+           ],
+           "time_style": "p1",
+           "title_style": "h3"
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "key_times",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-kt-2026-07-14"
+       },
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "crew-2026-07-14",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "bind": "day",
+           "body_style": "p2",
+           "columns": [
+            {
+             "hide": false,
+             "key": "name",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "position",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "group",
+             "title": "",
+             "visible": false
+            },
+            {
+             "hide": false,
+             "key": "call",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "wrap",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "phone",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "email",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "hotel",
+             "title": "",
+             "visible": false
+            }
+           ],
+           "contact_picks": [],
+           "day": "2026-07-14",
+           "group_headings": true,
+           "head_style": "p3",
+           "hidden_text": "",
+           "manual_rows": [],
+           "title_style": "h3"
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "crew_table",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-crew-2026-07-14"
+       },
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "sched-2026-07-14",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "body_style": "p2",
+           "day": "2026-07-14",
+           "head_style": "p3",
+           "rows": [],
+           "title_style": "h3",
+           "titles": {
+            "activity": "",
+            "notes": "",
+            "place": "",
+            "time": ""
+           }
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "schedule",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-sched-2026-07-14"
+       }
+      ],
+      "settings": {
+       "align_x": "start",
+       "align_y": "top",
+       "day": "2026-07-14",
+       "gap_mm": 3.0,
+       "height_mm": 30.0,
+       "mode": "flow",
+       "padding_mm": 0.0,
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": false,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "container",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-day-2026-07-14"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "day-2026-07-15",
+      "items": null,
+      "rows": [
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "kt-2026-07-15",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "day": "2026-07-15",
+           "label_style": "p2",
+           "rows": [
+            {
+             "id": "crew_call",
+             "label": "",
+             "label_key": "kt_crew_call",
+             "source": "call",
+             "time": null
+            },
+            {
+             "id": "camera_ready",
+             "label": "",
+             "label_key": "kt_camera_ready",
+             "source": null,
+             "time": null
+            },
+            {
+             "id": "lunch",
+             "label": "",
+             "label_key": "kt_lunch",
+             "source": null,
+             "time": null
+            },
+            {
+             "id": "wrap",
+             "label": "",
+             "label_key": "kt_wrap",
+             "source": "wrap",
+             "time": null
+            }
+           ],
+           "time_style": "p1",
+           "title_style": "h3"
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "key_times",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-kt-2026-07-15"
+       },
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "crew-2026-07-15",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "bind": "day",
+           "body_style": "p2",
+           "columns": [
+            {
+             "hide": false,
+             "key": "name",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "position",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "group",
+             "title": "",
+             "visible": false
+            },
+            {
+             "hide": false,
+             "key": "call",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "wrap",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "phone",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "email",
+             "title": "",
+             "visible": true
+            },
+            {
+             "hide": false,
+             "key": "hotel",
+             "title": "",
+             "visible": false
+            }
+           ],
+           "contact_picks": [],
+           "day": "2026-07-15",
+           "group_headings": true,
+           "head_style": "p3",
+           "hidden_text": "",
+           "manual_rows": [],
+           "title_style": "h3"
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "crew_table",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-crew-2026-07-15"
+       },
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "sched-2026-07-15",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "body_style": "p2",
+           "day": "2026-07-15",
+           "head_style": "p3",
+           "rows": [],
+           "title_style": "h3",
+           "titles": {
+            "activity": "",
+            "notes": "",
+            "place": "",
+            "time": ""
+           }
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "schedule",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-sched-2026-07-15"
+       }
+      ],
+      "settings": {
+       "align_x": "start",
+       "align_y": "top",
+       "day": "2026-07-15",
+       "gap_mm": 3.0,
+       "height_mm": 30.0,
+       "mode": "flow",
+       "padding_mm": 0.0,
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": false,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "container",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-day-2026-07-15"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "locations",
+      "items": null,
+      "rows": null,
+      "settings": {
+       "body_style": "p2",
+       "name_style": "p1",
+       "show_coordinates": true,
+       "show_map_link": true,
+       "show_qr": true,
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": true,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "locations",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-locations"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "hotels",
+      "items": null,
+      "rows": null,
+      "settings": {
+       "body_style": "p2",
+       "name_style": "p1",
+       "show_guests": true,
+       "show_route": true,
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": true,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "hotels",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-hotels"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "emergency",
+      "items": null,
+      "rows": null,
+      "settings": {
+       "body_style": "p2",
+       "name_style": "p1",
+       "show_hospitals": true,
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": true,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "emergency",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-emergency"
+   },
+   {
+    "blocks": [
+     {
+      "frame": null,
+      "id": "notes",
+      "items": null,
+      "rows": null,
+      "settings": {
+       "body_style": "p1",
+       "html": "",
+       "title_key": "block_notes",
+       "title_style": "h3"
+      },
+      "style": {
+       "background": null,
+       "font_color": null,
+       "header_background": null,
+       "outline": true,
+       "outline_color": null
+      },
+      "title": {
+       "source": "auto",
+       "text": ""
+      },
+      "type": "free_text",
+      "width": {
+       "unit": "cols",
+       "value": 12.0
+      }
+     }
+    ],
+    "id": "r-notes"
+   }
+  ],
+  "schema_version": 1,
+  "source_layout_id": null,
+  "strip_days": [
+   {
+    "date": "2026-07-14",
+    "type": "shoot"
+   },
+   {
+    "date": "2026-07-15",
+    "type": "shoot"
+   },
+   {
+    "date": "2026-07-16",
+    "type": "shoot"
+   }
+  ],
+  "strip_name": "Shoot",
+  "theme_id": null,
+  "updated_at": "2026-07-01T10:00:00Z"
+ }
+}

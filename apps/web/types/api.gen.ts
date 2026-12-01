@@ -1883,6 +1883,350 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/call-sheets/{sheet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Call Sheet */
+        get: operations["read_call_sheet_call_sheets__sheet_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Call Sheet */
+        patch: operations["update_call_sheet_call_sheets__sheet_id__patch"];
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Call Sheet */
+        post: operations["archive_call_sheet_call_sheets__sheet_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Changes
+         * @description The live draft against the last released revision, as sentences.
+         */
+        get: operations["changes_call_sheets__sheet_id__changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate Call Sheet */
+        post: operations["duplicate_call_sheet_call_sheets__sheet_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Events */
+        get: operations["list_events_call_sheets__sheet_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide
+         * @description Hide (or show again) a person, their phone or their email. Hidden
+         *     means removed from the data: not in the HTML, the PDF or a revision.
+         */
+        post: operations["hide_call_sheets__sheet_id__hide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Override
+         * @description Type over a bound value. It wins on every resolve and is marked.
+         */
+        post: operations["set_override_call_sheets__sheet_id__overrides_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/overrides/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Override
+         * @description Reset: the bound value comes back.
+         */
+        post: operations["reset_override_call_sheets__sheet_id__overrides_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description The HTML for what is on screen, with the real data. This string IS
+         *     the preview PDF's page.
+         */
+        post: operations["preview_call_sheets__sheet_id__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/preview/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Pdf */
+        post: operations["preview_pdf_call_sheets__sheet_id__preview_pdf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release
+         * @description Revision n: the PDF is made and stored, the resolved document is
+         *     kept as it was printed, and the sheet stays editable as the next draft.
+         */
+        post: operations["release_call_sheets__sheet_id__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/resolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolved
+         * @description What every block shows, from the system, with the overrides applied
+         *     and marked, and the warnings (never refusals).
+         */
+        get: operations["resolved_call_sheets__sheet_id__resolved_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Call Sheet */
+        post: operations["restore_call_sheet_call_sheets__sheet_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Revisions */
+        get: operations["list_revisions_call_sheets__sheet_id__revisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/revisions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Revision
+         * @description Revision n as it was printed: the stored snapshot, never re-resolved.
+         */
+        get: operations["read_revision_call_sheets__sheet_id__revisions__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/revisions/{number}/mark-sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Sent
+         * @description Confirmation by hand (no e-mail is sent): who it went to, and how.
+         */
+        post: operations["mark_sent_call_sheets__sheet_id__revisions__number__mark_sent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/revisions/{number}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Revision Pdf
+         * @description A 10-minute link to the PDF stored at release. Logged as downloaded.
+         */
+        get: operations["revision_pdf_call_sheets__sheet_id__revisions__number__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Call Sheet Rows
+         * @description The sheet's own layout, checked by D1's engine (R1, widths, depth).
+         */
+        put: operations["put_call_sheet_rows_call_sheets__sheet_id__rows_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalog/categories": {
         parameters: {
             query?: never;
@@ -5498,6 +5842,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/call-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Call Sheets */
+        get: operations["list_call_sheets_projects__project_id__call_sheets_get"];
+        put?: never;
+        /**
+         * Create Call Sheet
+         * @description A new sheet for one strip and its days (all working days when none
+         *     are given), from a company sheet layout or the standard call sheet.
+         */
+        post: operations["create_call_sheet_projects__project_id__call_sheets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/crew": {
         parameters: {
             query?: never;
@@ -9079,6 +9445,210 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** CallSheetCreate */
+        CallSheetCreate: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /** Days */
+            days?: string[] | null;
+            /**
+             * Include Scheduled
+             * @default false
+             */
+            include_scheduled: boolean;
+            /**
+             * Language
+             * @default en
+             * @enum {string}
+             */
+            language: "en" | "de";
+            /** Layout Id */
+            layout_id?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** CallSheetDuplicate */
+        CallSheetDuplicate: {
+            /** Name */
+            name?: string | null;
+        };
+        /** CallSheetEventResponse */
+        CallSheetEventResponse: {
+            /** Actor Name */
+            actor_name?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "created" | "released" | "downloaded" | "marked_sent" | "reopened_draft" | "duplicated";
+            /** Payload */
+            payload: Record<string, never>;
+            /** Revision Number */
+            revision_number?: number | null;
+        };
+        /** CallSheetList */
+        CallSheetList: {
+            /** Call Sheets */
+            call_sheets: components["schemas"]["CallSheetSummary"][];
+        };
+        /**
+         * CallSheetPreviewRequest
+         * @description What the editor has on screen, unsaved; omitted = the saved sheet.
+         */
+        CallSheetPreviewRequest: {
+            page?: components["schemas"]["LayoutPage"] | null;
+            /** Rows */
+            rows?: components["schemas"]["LayoutRow-Input"][] | null;
+            /** Theme Id */
+            theme_id?: string | null;
+        };
+        /** CallSheetPreviewResponse */
+        CallSheetPreviewResponse: {
+            /** Html */
+            html: string;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** CallSheetResponse */
+        CallSheetResponse: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Days */
+            days: string[];
+            /** Draft Changed */
+            draft_changed: boolean;
+            /** Draft Version */
+            draft_version: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Include Scheduled */
+            include_scheduled: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "de";
+            latest_revision?: components["schemas"]["RevisionSummary"] | null;
+            /** Name */
+            name: string;
+            /** Overrides */
+            overrides: Record<string, never>;
+            page: components["schemas"]["LayoutPage"];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Rows */
+            rows: components["schemas"]["LayoutRow-Output"][];
+            /** Schema Version */
+            schema_version: number;
+            /** Source Layout Id */
+            source_layout_id?: string | null;
+            /** Strip Days */
+            strip_days: components["schemas"]["StripDay"][];
+            /** Strip Name */
+            strip_name: string;
+            /** Theme Id */
+            theme_id?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** CallSheetRows */
+        CallSheetRows: {
+            /** Expected Version */
+            expected_version?: number | null;
+            page?: components["schemas"]["LayoutPage"] | null;
+            /** Rows */
+            rows?: components["schemas"]["LayoutRow-Input"][];
+        };
+        /** CallSheetSummary */
+        CallSheetSummary: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Days */
+            days: string[];
+            /** Draft Changed */
+            draft_changed: boolean;
+            /** Draft Version */
+            draft_version: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Include Scheduled */
+            include_scheduled: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "de";
+            latest_revision?: components["schemas"]["RevisionSummary"] | null;
+            /** Name */
+            name: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Strip Name */
+            strip_name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** CallSheetUpdate */
+        CallSheetUpdate: {
+            /** Days */
+            days?: string[] | null;
+            /** Expected Version */
+            expected_version?: number | null;
+            /** Include Scheduled */
+            include_scheduled?: boolean | null;
+            /** Language */
+            language?: ("en" | "de") | null;
+            /** Name */
+            name?: string | null;
+            /** Theme Id */
+            theme_id?: string | null;
+        };
         /**
          * CatalogDifference
          * @description "This line's rates are no longer the price list's."
@@ -9104,6 +9674,15 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** ChangesResponse */
+        ChangesResponse: {
+            /** Base Revision */
+            base_revision?: number | null;
+            /** Changed Blocks */
+            changed_blocks: string[];
+            /** Sentences */
+            sentences: string[];
         };
         /**
          * CloseCheckEntry
@@ -11233,6 +11812,11 @@ export interface components {
             /** Etc */
             etc?: string | null;
         };
+        /** EventList */
+        EventList: {
+            /** Events */
+            events: components["schemas"]["CallSheetEventResponse"][];
+        };
         /**
          * ExtraFigures
          * @description One extra's own price, cost and margin, whatever its status.
@@ -11893,6 +12477,22 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HideRequest */
+        HideRequest: {
+            /** Block Id */
+            block_id: string;
+            /** Expected Version */
+            expected_version?: number | null;
+            /** Hidden */
+            hidden: boolean;
+            /** Key */
+            key: string;
+            /**
+             * What
+             * @enum {string}
+             */
+            what: "row" | "phone" | "email";
         };
         /**
          * HospitalAdd
@@ -13149,6 +13749,18 @@ export interface components {
             /** Refusal */
             refusal?: string | null;
         };
+        /** MarkSentRequest */
+        MarkSentRequest: {
+            /** Note */
+            note?: string | null;
+            /** Recipients */
+            recipients: string;
+            /**
+             * Via
+             * @enum {string}
+             */
+            via: "email" | "whatsapp" | "print" | "in_person" | "other";
+        };
         /** MemberCreate */
         MemberCreate: {
             /**
@@ -13531,6 +14143,30 @@ export interface components {
             latest_number?: string | null;
             /** Message */
             message: string;
+        };
+        /** OverrideReset */
+        OverrideReset: {
+            /** Block Id */
+            block_id: string;
+            /** Expected Version */
+            expected_version?: number | null;
+            /** Field */
+            field?: string | null;
+            /** Key */
+            key: string;
+        };
+        /** OverrideSet */
+        OverrideSet: {
+            /** Block Id */
+            block_id: string;
+            /** Expected Version */
+            expected_version?: number | null;
+            /** Field */
+            field: string;
+            /** Key */
+            key: string;
+            /** Value */
+            value?: unknown;
         };
         /**
          * OwnedSummary
@@ -14465,6 +15101,11 @@ export interface components {
             /** Requires Upper */
             requires_upper: boolean;
         };
+        /** PdfLink */
+        PdfLink: {
+            /** Url */
+            url: string;
+        };
         /**
          * PreviewRequest
          * @description An UNSAVED layout: the editor previews what is on screen.
@@ -14952,6 +15593,13 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** ReleaseRequest */
+        ReleaseRequest: {
+            /** Expected Version */
+            expected_version?: number | null;
+            /** Note */
+            note?: string | null;
+        };
         /** RentalFactorGroupResponse */
         RentalFactorGroupResponse: {
             /** Factors */
@@ -15064,6 +15712,76 @@ export interface components {
             tax_status_note: components["schemas"]["ResolvedFieldResponse"];
             vat_id: components["schemas"]["ResolvedFieldResponse"];
             vat_verified: components["schemas"]["ResolvedFieldResponse"];
+        };
+        /** ResolvedResponse */
+        ResolvedResponse: {
+            /** Data */
+            data: {
+                [key: string]: Record<string, never>;
+            };
+            /** Days */
+            days: string[];
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "de";
+            /** Warnings */
+            warnings: components["schemas"]["ResolvedWarning"][];
+        };
+        /** ResolvedWarning */
+        ResolvedWarning: {
+            /** Block Id */
+            block_id?: string | null;
+            /** Message */
+            message: string;
+        };
+        /** RevisionDetail */
+        RevisionDetail: {
+            /** Changes */
+            changes: string[];
+            /** Note */
+            note?: string | null;
+            /** Number */
+            number: number;
+            /** Pdf Bytes */
+            pdf_bytes: number;
+            /** Pdf Sha256 */
+            pdf_sha256: string;
+            /**
+             * Released At
+             * Format: date-time
+             */
+            released_at: string;
+            /** Released By Name */
+            released_by_name?: string | null;
+            /** Snapshot */
+            snapshot: Record<string, never>;
+        };
+        /** RevisionList */
+        RevisionList: {
+            /** Revisions */
+            revisions: components["schemas"]["RevisionSummary"][];
+        };
+        /** RevisionSummary */
+        RevisionSummary: {
+            /** Changes */
+            changes: string[];
+            /** Note */
+            note?: string | null;
+            /** Number */
+            number: number;
+            /** Pdf Bytes */
+            pdf_bytes: number;
+            /** Pdf Sha256 */
+            pdf_sha256: string;
+            /**
+             * Released At
+             * Format: date-time
+             */
+            released_at: string;
+            /** Released By Name */
+            released_by_name?: string | null;
         };
         /**
          * RollupTrackingResponse
@@ -15382,6 +16100,16 @@ export interface components {
             reason: string;
             /** Serial Number */
             serial_number: string;
+        };
+        /** StripDay */
+        StripDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Type */
+            type: string;
         };
         /**
          * TaxClassResponse
@@ -19388,6 +20116,677 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalcPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_call_sheet_call_sheets__sheet_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_call_sheet_call_sheets__sheet_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallSheetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_call_sheet_call_sheets__sheet_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changes_call_sheets__sheet_id__changes_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_call_sheet_call_sheets__sheet_id__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallSheetDuplicate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_events_call_sheets__sheet_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hide_call_sheets__sheet_id__hide_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_override_call_sheets__sheet_id__overrides_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_override_call_sheets__sheet_id__overrides_reset_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideReset"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_call_sheets__sheet_id__preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallSheetPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_pdf_call_sheets__sheet_id__preview_pdf_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallSheetPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_call_sheets__sheet_id__release_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolved_call_sheets__sheet_id__resolved_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_call_sheet_call_sheets__sheet_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_revisions_call_sheets__sheet_id__revisions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_revision_call_sheets__sheet_id__revisions__number__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_sent_call_sheets__sheet_id__revisions__number__mark_sent_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkSentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetEventResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revision_pdf_call_sheets__sheet_id__revisions__number__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PdfLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_call_sheet_rows_call_sheets__sheet_id__rows_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallSheetRows"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetResponse"];
                 };
             };
             /** @description Validation Error */
@@ -26193,6 +27592,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectCalendarResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_call_sheets_projects__project_id__call_sheets_get: {
+        parameters: {
+            query?: {
+                include_archived?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_call_sheet_projects__project_id__call_sheets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallSheetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetResponse"];
                 };
             };
             /** @description Validation Error */

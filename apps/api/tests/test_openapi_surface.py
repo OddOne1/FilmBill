@@ -93,6 +93,8 @@ EXPECTED_TAGS = {
     "locations",
     # D1: document themes, layouts, images and the preview.
     "documents",
+    # C1. Call sheets: a project's sheets, their data, preview, release.
+    "call-sheets",
     "notifications",
     #: P0b-3. Settings → Company → Number series. A tag of its own rather
     #: than `companies`, because this is one subject with four endpoints and

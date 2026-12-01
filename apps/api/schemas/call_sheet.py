@@ -1,0 +1,211 @@
+"""Call sheets (C1): the sheet, its resolved data, revisions and the log.
+
+The layout is D1's shape (`schemas/document_design`); the resolved data per
+block is an open object whose shape each block type defines
+(`billing/documents/sheet_blocks.py`), so it is typed loosely here and the
+web app reads the fields it shows.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from typing import Any, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .document_design import LayoutPage, LayoutRow
+
+Language = Literal["en", "de"]
+SentVia = Literal["email", "whatsapp", "print", "in_person", "other"]
+HideWhat = Literal["row", "phone", "email"]
+
+
+class CallSheetCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    block_id: uuid.UUID
+    #: ISO dates of the strip; omitted = every day of the strip that is not off.
+    days: Optional[list[dt.date]] = Field(default=None, max_length=120)
+    #: A company sheet layout to start from; omitted = the standard call sheet.
+    layout_id: Optional[uuid.UUID] = None
+    language: Language = "en"
+    include_scheduled: bool = False
+    name: Optional[str] = Field(default=None, max_length=120)
+
+
+class CallSheetUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = Field(default=None, max_length=120)
+    days: Optional[list[dt.date]] = Field(default=None, max_length=120)
+    language: Optional[Language] = None
+    include_scheduled: Optional[bool] = None
+    theme_id: Optional[uuid.UUID] = None
+    expected_version: Optional[int] = None
+
+
+class CallSheetRows(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    page: Optional[LayoutPage] = None
+    rows: list[LayoutRow] = Field(default_factory=list, max_length=120)
+    expected_version: Optional[int] = None
+
+
+class CallSheetDuplicate(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=120)
+
+
+class OverrideSet(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    block_id: str = Field(max_length=64)
+    #: A person's id, a row id, a location id, or `numbers` for emergency numbers.
+    key: str = Field(max_length=120)
+    field: str = Field(max_length=32)
+    #: Text, a time `HH:MM`, `TBD`, or true/false for a hide flag.
+    value: Any = None
+    expected_version: Optional[int] = None
+
+
+class OverrideReset(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    block_id: str = Field(max_length=64)
+    key: str = Field(max_length=120)
+    #: Omitted = every value typed over on that line.
+    field: Optional[str] = Field(default=None, max_length=32)
+    expected_version: Optional[int] = None
+
+
+class HideRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    block_id: str = Field(max_length=64)
+    key: str = Field(max_length=120)
+    what: HideWhat
+    hidden: bool
+    expected_version: Optional[int] = None
+
+
+class StripDay(BaseModel):
+    date: dt.date
+    type: str
+
+
+class RevisionSummary(BaseModel):
+    number: int
+    released_at: dt.datetime
+    released_by_name: Optional[str] = None
+    note: Optional[str] = None
+    changes: list[str]
+    pdf_bytes: int
+    pdf_sha256: str
+
+
+class CallSheetSummary(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    block_id: uuid.UUID
+    strip_name: str
+    name: str
+    language: Language
+    days: list[dt.date]
+    include_scheduled: bool
+    is_active: bool
+    draft_version: int
+    latest_revision: Optional[RevisionSummary] = None
+    #: The draft was edited after the latest release (data changes in the
+    #: system are not counted here; `GET …/changes` compares those too).
+    draft_changed: bool
+    created_at: dt.datetime
+    updated_at: dt.datetime
+
+
+class CallSheetList(BaseModel):
+    call_sheets: list[CallSheetSummary]
+
+
+class CallSheetResponse(CallSheetSummary):
+    page: LayoutPage
+    rows: list[LayoutRow]
+    overrides: dict[str, Any]
+    theme_id: Optional[uuid.UUID] = None
+    source_layout_id: Optional[uuid.UUID] = None
+    schema_version: int
+    strip_days: list[StripDay]
+
+
+class ResolvedWarning(BaseModel):
+    message: str
+    block_id: Optional[str] = None
+
+
+class ResolvedResponse(BaseModel):
+    language: Language
+    days: list[dt.date]
+    data: dict[str, dict[str, Any]]
+    warnings: list[ResolvedWarning]
+
+
+class CallSheetPreviewRequest(BaseModel):
+    """What the editor has on screen, unsaved; omitted = the saved sheet."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page: Optional[LayoutPage] = None
+    rows: Optional[list[LayoutRow]] = Field(default=None, max_length=120)
+    theme_id: Optional[uuid.UUID] = None
+
+
+class CallSheetPreviewResponse(BaseModel):
+    html: str
+    warnings: list[str]
+
+
+class ReleaseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    note: Optional[str] = Field(default=None, max_length=2000)
+    expected_version: Optional[int] = None
+
+
+class RevisionDetail(RevisionSummary):
+    snapshot: dict[str, Any]
+
+
+class RevisionList(BaseModel):
+    revisions: list[RevisionSummary]
+
+
+class ChangesResponse(BaseModel):
+    #: The revision the draft is compared with; null before the first release.
+    base_revision: Optional[int] = None
+    sentences: list[str]
+    #: The blocks the sentences are about, so the editor can mark them.
+    changed_blocks: list[str]
+
+
+class PdfLink(BaseModel):
+    url: str
+
+
+class MarkSentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    via: SentVia
+    recipients: str = Field(max_length=2000)
+    note: Optional[str] = Field(default=None, max_length=2000)
+
+
+class CallSheetEventResponse(BaseModel):
+    kind: Literal["created", "released", "downloaded", "marked_sent", "reopened_draft", "duplicated"]
+    at: dt.datetime
+    actor_name: Optional[str] = None
+    revision_number: Optional[int] = None
+    payload: dict[str, Any]
+
+
+class EventList(BaseModel):
+    events: list[CallSheetEventResponse]
