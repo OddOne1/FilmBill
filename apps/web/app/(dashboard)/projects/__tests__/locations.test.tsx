@@ -490,6 +490,7 @@ function assignment(overrides: Partial<CrewAssignment> = {}): CrewAssignment {
     hotel_visible: true,
     hotel_stays: [{ stay_id: 's1', hotel: ref(HOTEL), check_in: '2026-07-06', check_out: '2026-07-09', route_link: API_ROUTE_LINK }],
     created_at: '2026-11-28T10:00:00Z',
+    is_team_member: false,
     ...overrides,
   }
 }
@@ -498,8 +499,10 @@ function crewStrip(assignments: CrewAssignment[]): ProjectCrewStrip {
   return { block_id: 'b1', strip_name: 'Shoot', type: 'shoot', start_date: '2026-07-06', end_date: '2026-07-08', counts: { scheduled: 0, booked: assignments.length, declined: 0, with_clashes: 0 }, assignments }
 }
 
+/** UI-2: the hotel sits behind the person's name, with the days. */
 function renderCrew(assignments: CrewAssignment[], canEdit = true) {
   render(<StripCrew projectId="p1" strip={strip()} crew={crewStrip(assignments)} canEdit={canEdit} canSeeRates={false} currency="EUR" onChanged={vi.fn()} />)
+  fireEvent.click(screen.getByTestId('strip-crew-name'))
 }
 
 describe('crew rows: the hotel stays and the Route', () => {

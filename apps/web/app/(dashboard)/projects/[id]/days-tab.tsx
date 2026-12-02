@@ -73,7 +73,7 @@ export function DaysTab({
   const loadCrew = React.useCallback(async () => {
     if (!canSeeCrew) return
     try {
-      setCrew(await api.get<ProjectCrew>(`/projects/${project.id}/crew`))
+      setCrew(await api.get<ProjectCrew>(`/projects/${project.id}/crew?include_cancelled=true`))
     } catch {
       // The calendar works without the crew; the panel says so.
       setCrew(null)

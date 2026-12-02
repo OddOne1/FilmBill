@@ -59,6 +59,8 @@ class CrewAssignmentResponse(BaseModel):
     block_id: uuid.UUID
     party_id: uuid.UUID
     party_name: str
+    #: UI-2: linked to a login — the booking row's "Team" chip.
+    is_team_member: bool = False
     role_item_id: Optional[uuid.UUID] = None
     role_name: Optional[str] = None
     status: AssignmentStatus
@@ -222,6 +224,9 @@ class AvailabilityResponse(BaseModel):
     range_end: dt.date
     rates_visible: bool
     people: list[AvailabilityPerson] = []
+    #: UI-2: how many people matched before `limit` cut the list.
+    total: int = 0
+    days_in_range: int = 0
 
 
 class UnavailabilityResponse(BaseModel):

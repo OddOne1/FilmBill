@@ -22,7 +22,7 @@ from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import or_
+from sqlalchemy import func, or_, true
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -36,6 +36,7 @@ from ..models.crew import (
     OCCUPYING_STATUSES,
     CrewAssignment,
     CrewUnavailability,
+    PartyCrewRole,
 )
 from ..models.location import HotelStay
 from ..models.party import Party
@@ -189,7 +190,13 @@ def responses(db: Session, membership: Membership, rows: list[CrewAssignment]) -
         return []
     company_id = membership.company_id
     visible = rates_visible(membership)
-    names = dict(db.query(Party.id, Party.name).filter(Party.id.in_({r.party_id for r in rows})).all())
+    people = {
+        pid: (name, user_id is not None)
+        for pid, name, user_id in db.query(Party.id, Party.name, Party.user_id).filter(
+            Party.id.in_({r.party_id for r in rows})
+        )
+    }
+    names = {pid: entry[0] for pid, entry in people.items()}
     role_ids = {r.role_item_id for r in rows if r.role_item_id}
     role_names = dict(db.query(Item.id, item_names.display_name_sql(Item.name_en, Item.name_de)).filter(Item.id.in_(role_ids)).all()) if role_ids else {}
     users = {r.booked_by for r in rows if r.booked_by}
@@ -287,6 +294,7 @@ def responses(db: Session, membership: Membership, rows: list[CrewAssignment]) -
                 block_id=row.block_id,
                 party_id=row.party_id,
                 party_name=names.get(row.party_id, ""),
+                is_team_member=people.get(row.party_id, ("", False))[1],
                 role_item_id=row.role_item_id,
                 role_name=role_names.get(row.role_item_id) if row.role_item_id else None,
                 status=row.status,
@@ -315,7 +323,7 @@ def counts(assignments: list[CrewAssignmentResponse]) -> CrewStripCounts:
         scheduled=sum(1 for a in assignments if a.status == ASSIGNMENT_SCHEDULED),
         booked=sum(1 for a in assignments if a.status == ASSIGNMENT_BOOKED),
         declined=sum(1 for a in assignments if a.status == ASSIGNMENT_DECLINED),
-        with_clashes=sum(1 for a in assignments if a.clashes),
+        with_clashes=sum(1 for a in assignments if a.clashes and a.status != ASSIGNMENT_CANCELLED),
     )
 
 
@@ -325,11 +333,16 @@ def counts(assignments: list[CrewAssignmentResponse]) -> CrewStripCounts:
 @router.get("/projects/{project_id}/crew", response_model=ProjectCrewResponse, tags=["projects"])
 def project_crew(
     project_id: uuid.UUID,
+    include_cancelled: bool = Query(
+        default=False,
+        description="UI-2: also list cancelled entries (the strip's \"Not on this strip\" fold, with Restore).",
+    ),
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_view),
 ):
     """Per strip: who is scheduled, booked or declined, with counts and
-    clashes. Removed (`cancelled`) entries are not listed."""
+    clashes. Cancelled entries only with `include_cancelled`; they are never
+    counted."""
     project = _project(db, membership, project_id)
     blocks = (
         scoped(db.query(ProjectBlock), membership)
@@ -341,7 +354,7 @@ def project_crew(
         scoped(db.query(CrewAssignment), membership)
         .filter(
             CrewAssignment.project_id == project.id,
-            CrewAssignment.status != ASSIGNMENT_CANCELLED,
+            true() if include_cancelled else CrewAssignment.status != ASSIGNMENT_CANCELLED,
         )
         .order_by(CrewAssignment.created_at, CrewAssignment.id)
         .all()
@@ -578,12 +591,23 @@ def availability(
     search: Optional[str] = Query(default=None, max_length=255),
     party_id: Optional[uuid.UUID] = Query(default=None, description="CAT-1: one person (a role's People tab links here)."),
     available_only: bool = Query(default=False, description="Only people free on every day of the range."),
+    sort: str = Query(
+        default="name",
+        pattern="^(name|free_first|rate|booked_first)$",
+        description=(
+            "UI-2, the picker: `free_first` (most free days first), `name` (A–Z), `rate` "
+            "(lowest effective day rate first; needs budgets.view), `booked_first` (fewest "
+            "free days first). Ties by name."
+        ),
+    ),
+    limit: Optional[int] = Query(default=None, ge=1, le=500, description="UI-2: at most this many people; `total` says how many matched."),
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_view),
 ):
     """For each crew person, per day: free, scheduled, booked or unavailable,
-    with what it is. At most 92 days."""
-    if max_rate is not None and not rates_visible(membership):
+    with what it is. At most 92 days. `search` matches the name, a role and
+    a tag."""
+    if (max_rate is not None or sort == "rate") and not rates_visible(membership):
         _not_found()
     try:
         service.check_range(from_, to)
@@ -609,8 +633,25 @@ def availability(
         query = query.filter(Party.id.in_(on_project))
     if search and search.strip():
         needle = f"%{search.strip().lower()}%"
+        # UI-2: typing "gaffer" finds the gaffers — by their crew role (either
+        # of the item's names) or a free-text tag — not only by name.
+        with_role = (
+            db.query(PartyCrewRole.party_id)
+            .join(Item, Item.id == PartyCrewRole.item_id)
+            .filter(
+                PartyCrewRole.company_id == company_id,
+                PartyCrewRole.is_active.is_(True),
+                or_(func.lower(Item.name_en).like(needle), func.lower(Item.name_de).like(needle)),
+            )
+        )
         query = query.filter(
-            or_(Party.name.ilike(needle), Party.first_name.ilike(needle), Party.last_name.ilike(needle))
+            or_(
+                Party.name.ilike(needle),
+                Party.first_name.ilike(needle),
+                Party.last_name.ilike(needle),
+                func.lower(func.array_to_string(Party.tags, "|")).like(needle),
+                Party.id.in_(with_role),
+            )
         )
     if party_id is not None:
         query = query.filter(Party.id == party_id)
@@ -663,7 +704,21 @@ def availability(
                 is_team_member=person.user_id is not None,
             )
         )
-    return AvailabilityResponse(range_start=from_, range_end=to, rates_visible=visible, people=out)
+    # The names are already in the order `sort_key_columns` gives (A–Z);
+    # Python's sort is stable, so every other order keeps it as the tie-break.
+    total_days = len(dates)
+    if sort == "free_first":
+        out.sort(key=lambda p: -p.free_days)
+    elif sort == "booked_first":
+        out.sort(key=lambda p: p.free_days)
+    elif sort == "rate":
+        out.sort(key=lambda p: (p.rate is None, p.rate if p.rate is not None else 0))
+    total = len(out)
+    if limit is not None:
+        out = out[:limit]
+    return AvailabilityResponse(
+        range_start=from_, range_end=to, rates_visible=visible, people=out, total=total, days_in_range=total_days
+    )
 
 
 # ─── Unavailability ─────────────────────────────────────────────────────────

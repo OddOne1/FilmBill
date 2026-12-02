@@ -10,13 +10,14 @@ import { StripCrew } from './calendar/strip-crew'
 
 /**
  * Project → Crew (B2c-1): one card per strip, and in each the same Crew
- * section as the strip's panel on the calendar — who is on it with role,
- * status and clashes, **Add crew** with the availability picker, the days
- * checklist, Mark booked / Decline / Cancel / Remove and **Mark selected as
- * booked**. One component in both places, so the two can never offer
+ * section as the strip's panel on the calendar — the **Add person** search,
+ * one row per person with a note, a green check and a red cross, the days
+ * behind the name, and the declined and cancelled under **Not on this
+ * strip** (UI-2). One component in both places, so the two can never offer
  * different things. "Open on the calendar" still jumps to the strip.
  *
- * Counts, states and clashes are the API's (`GET /projects/{id}/crew`); the
+ * Counts, states and clashes are the API's (`GET /projects/{id}/crew`, with
+ * the cancelled rows for the fold); the
  * strips' days come from the calendar endpoint, which the checklist needs
  * for each day's type. Without `projects.edit` it is read-only and says why.
  */
@@ -36,7 +37,7 @@ export function CrewTab({
 
   const loadCrew = React.useCallback(async () => {
     try {
-      setCrew(await api.get<ProjectCrew>(`/projects/${project.id}/crew`))
+      setCrew(await api.get<ProjectCrew>(`/projects/${project.id}/crew?include_cancelled=true`))
       setError(null)
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : 'The crew could not be loaded. Try again.')

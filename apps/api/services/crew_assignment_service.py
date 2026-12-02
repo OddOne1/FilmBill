@@ -51,12 +51,16 @@ from . import audit, crew_roles_service
 from .calendar_service import say
 
 #: The status changes a person may ask for. Remove is its own action.
+#: UI-2 added **Restore**: a declined or cancelled person goes back to
+#: scheduled (the row is the same row; nothing was ever deleted).
 TRANSITIONS: frozenset[tuple[str, str]] = frozenset(
     {
         (ASSIGNMENT_SCHEDULED, ASSIGNMENT_BOOKED),
         (ASSIGNMENT_SCHEDULED, ASSIGNMENT_DECLINED),
         (ASSIGNMENT_BOOKED, ASSIGNMENT_CANCELLED),
         (ASSIGNMENT_BOOKED, ASSIGNMENT_SCHEDULED),
+        (ASSIGNMENT_DECLINED, ASSIGNMENT_SCHEDULED),
+        (ASSIGNMENT_CANCELLED, ASSIGNMENT_SCHEDULED),
     }
 )
 
@@ -613,6 +617,25 @@ def set_status(
         raise AssignmentError(
             f"Reopening {name}'s booking needs a note saying why. Add one, then reopen."
         )
+    if row.status == ASSIGNMENT_CANCELLED and wanted == ASSIGNMENT_SCHEDULED:
+        # Restore: the open-row index allows one non-cancelled row per person
+        # and strip, so a person added again since cannot come back twice.
+        again = (
+            db.query(CrewAssignment.id)
+            .filter(
+                CrewAssignment.company_id == row.company_id,
+                CrewAssignment.block_id == row.block_id,
+                CrewAssignment.party_id == row.party_id,
+                CrewAssignment.status != ASSIGNMENT_CANCELLED,
+                CrewAssignment.id != row.id,
+            )
+            .first()
+        )
+        if again is not None:
+            raise AssignmentError(
+                f"{name} is already on this strip again, added after this was cancelled. "
+                "Change that entry instead."
+            )
     before = _snapshot(db, row, with_days=False)
     _apply_status(row, wanted, note, actor.user_id)
     db.flush()

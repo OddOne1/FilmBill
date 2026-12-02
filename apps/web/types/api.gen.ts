@@ -3488,7 +3488,8 @@ export interface paths {
         /**
          * Availability
          * @description For each crew person, per day: free, scheduled, booked or unavailable,
-         *     with what it is. At most 92 days.
+         *     with what it is. At most 92 days. `search` matches the name, a role and
+         *     a tag.
          */
         get: operations["availability_crew_availability_get"];
         put?: never;
@@ -5948,7 +5949,8 @@ export interface paths {
         /**
          * Project Crew
          * @description Per strip: who is scheduled, booked or declined, with counts and
-         *     clashes. Removed (`cancelled`) entries are not listed.
+         *     clashes. Cancelled entries only with `include_cancelled`; they are never
+         *     counted.
          */
         get: operations["project_crew_projects__project_id__crew_get"];
         put?: never;
@@ -7302,6 +7304,11 @@ export interface components {
         /** AvailabilityResponse */
         AvailabilityResponse: {
             /**
+             * Days In Range
+             * @default 0
+             */
+            days_in_range: number;
+            /**
              * People
              * @default []
              */
@@ -7318,6 +7325,11 @@ export interface components {
             range_start: string;
             /** Rates Visible */
             rates_visible: boolean;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /**
          * BackupEmailRequest
@@ -10459,6 +10471,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Team Member
+             * @default false
+             */
+            is_team_member: boolean;
             /**
              * Party Id
              * Format: uuid
@@ -23150,6 +23167,10 @@ export interface operations {
                 party_id?: string | null;
                 /** @description Only people free on every day of the range. */
                 available_only?: boolean;
+                /** @description UI-2, the picker: `free_first` (most free days first), `name` (A–Z), `rate` (lowest effective day rate first; needs budgets.view), `booked_first` (fewest free days first). Ties by name. */
+                sort?: string;
+                /** @description UI-2: at most this many people; `total` says how many matched. */
+                limit?: number | null;
             };
             header?: {
                 "X-Company-Id"?: string | null;
@@ -27882,7 +27903,10 @@ export interface operations {
     };
     project_crew_projects__project_id__crew_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description UI-2: also list cancelled entries (the strip's "Not on this strip" fold, with Restore). */
+                include_cancelled?: boolean;
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };
