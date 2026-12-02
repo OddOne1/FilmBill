@@ -210,7 +210,11 @@ export default function ItemDetailPage() {
         <ArrowLeft className="h-3.5 w-3.5" /> {home.label}
       </Link>
 
-      <div className="mt-3 flex items-start justify-between gap-4">
+      {/* UI-2: the Catalog's own tabs come first, so they read as the
+          catalog's and not as this item's; then the item, then its tabs. */}
+      <CatalogTabs current={home.href} />
+
+      <div data-testid="item-header" className="mt-5 flex items-start justify-between gap-4">
         <div className="flex items-start gap-3">
           {ownership && <DeviceThumb url={ownership.thumbnail_url} name={item.name_de} size={48} />}
           <div>
@@ -255,8 +259,6 @@ export default function ItemDetailPage() {
           </button>
         )}
       </div>
-
-      <CatalogTabs current={home.href} />
 
       {loaded && !canEdit && <CatalogReadOnlyNotice />}
 

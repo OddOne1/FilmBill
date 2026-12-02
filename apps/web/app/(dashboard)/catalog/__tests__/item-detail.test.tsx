@@ -301,3 +301,35 @@ describe('without catalog.edit', () => {
     expect(screen.getAllByLabelText('Amount')[0]).toBeDisabled()
   })
 })
+
+/**
+ * UI-2: the order on every item page is back link → Catalog tabs → the
+ * item's header → the item's own tabs. Before, the header sat above the
+ * Catalog tabs and they read as if they belonged to the item.
+ */
+describe('the order of the item page', () => {
+  /** Each landmark strictly after the one before it in the document. */
+  function expectInOrder(nodes: Element[]) {
+    for (let i = 1; i < nodes.length; i += 1) {
+      const relation = nodes[i - 1].compareDocumentPosition(nodes[i])
+      expect(relation & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  }
+
+  it.each([
+    ['an equipment item', makeItem()],
+    ['a crew & labour item', makeItem({ kind: 'labor', name_de: 'Producer', name_en: 'Producer', sku: null, category_path: null })],
+  ])('puts the Catalog tabs between the back link and the header for %s', async (_label, item) => {
+    mockApi(item)
+    render(<ItemDetailPage />)
+    const header = await screen.findByTestId('item-header')
+    const back = screen.getByTestId('item-back')
+    const catalog = screen.getByRole('navigation', { name: 'Catalog' })
+    const own = screen.getByRole('tablist', { name: 'Item' })
+    expect(header).toContainElement(screen.getByTestId('item-name'))
+    expectInOrder([back, catalog, header, own])
+    // The header is not inside either row of tabs.
+    expect(catalog).not.toContainElement(header)
+    expect(own).not.toContainElement(header)
+  })
+})
