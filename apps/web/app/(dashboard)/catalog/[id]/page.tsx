@@ -29,6 +29,7 @@ import { DeviceThumb } from '../equipment/gear-chrome'
 import { OwnedGear, type OwnedGearTab } from './gear/owned-gear'
 import { PeopleTab } from './people-tab'
 import { useItemNameLanguages } from '@/hooks/use-item-name-languages'
+import { ItemPicture } from '../item-picture'
 import { ItemNameFields, nameProblem } from '../item-name-fields'
 
 /**
@@ -218,7 +219,7 @@ export default function ItemDetailPage() {
 
       <div data-testid="item-header" className="mt-5 flex items-start justify-between gap-4">
         <div className="flex items-start gap-3">
-          {ownership && <DeviceThumb url={ownership.thumbnail_url} name={item.display_name} size={48} />}
+          <DeviceThumb url={item.thumbnail_url} name={item.display_name} size={48} />
           <div>
             <h1 data-testid="item-name" className="text-lg font-semibold text-text-primary">
               {item.display_name}
@@ -314,20 +315,32 @@ export default function ItemDetailPage() {
       )}
 
       {shown === 'details' && (
-      <ItemFields
-        item={item}
-        canEdit={canEdit}
-        categories={categories}
-        units={units}
-        groups={groups}
-        taxClasses={taxClasses}
-        onSaved={(next) => {
-          setItem(next)
-          announce('Item saved.')
-        }}
-        onError={setError}
-      />
-
+      <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-start">
+        {/* UI-2: the picture is the item's, any kind, owned or not. */}
+        <ItemPicture
+          item={item}
+          canEdit={canEdit}
+          onChanged={(next, message) => {
+            setItem(next)
+            announce(message)
+          }}
+        />
+        <div className="min-w-0 flex-1">
+          <ItemFields
+            item={item}
+            canEdit={canEdit}
+            categories={categories}
+            units={units}
+            groups={groups}
+            taxClasses={taxClasses}
+            onSaved={(next) => {
+              setItem(next)
+              announce('Item saved.')
+            }}
+            onError={setError}
+          />
+        </div>
+      </div>
       )}
 
       {shown === 'rates' && (

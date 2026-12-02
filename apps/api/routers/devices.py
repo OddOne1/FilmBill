@@ -78,7 +78,7 @@ from ..schemas.device import (
     DeviceUpdate,
     SkippedSerial,
 )
-from ..services import audit, device_images, device_links, device_service, item_names
+from ..services import audit, device_links, device_service, item_images, item_names
 from .files import proxy_url_for
 from ..services.permissions import scoped
 
@@ -116,14 +116,20 @@ def _unit_or_404(db: Session, membership: Membership, device: Device, unit_id: u
 
 def image_url(key: Optional[str]) -> Optional[str]:
     """A token URL of the object proxy, scoped to the object's own folder —
-    `devices/<company>/<device>` — so it reads this device's pictures and
+    `items/<company>/<item>` (or, for a picture from before UI-2,
+    `devices/<company>/<device>`) — so it reads that one picture's folder and
     nothing else. Only ever put into a response the caller was authorised
-    for (`devices.view` in that company)."""
+    for (`catalog.view` or `devices.view` in that company)."""
     return proxy_url_for(key) if key else None
 
 
+def thumb_url(key: Optional[str]) -> Optional[str]:
+    return image_url(item_images.thumbnail_key(key)) if key else None
+
+
 def thumbnail_url(device: Device) -> Optional[str]:
-    return image_url(device_images.thumbnail_key(device.image_s3_key)) if device.image_s3_key else None
+    """The device's thumbnail is its ITEM's (UI-2)."""
+    return thumb_url(device.picture_key)
 
 
 def _responses(db: Session, membership: Membership, rows: list[Device]) -> list[DeviceResponse]:
@@ -150,7 +156,7 @@ def _responses(db: Session, membership: Membership, rows: list[Device]) -> list[
             length_cm=row.length_cm,
             width_cm=row.width_cm,
             height_cm=row.height_cm,
-            image_url=image_url(row.image_s3_key),
+            image_url=image_url(row.picture_key),
             thumbnail_url=thumbnail_url(row),
             counts=DeviceCounts(**counts[row.id].as_dict()),
             created_at=row.created_at,
@@ -677,7 +683,7 @@ def update_rental(
 # ─── The cover picture (B2b-2 part 5) ───────────────────────────────────────
 
 
-@router.post("/devices/{device_id}/image", response_model=DeviceDetail)
+@router.post("/devices/{device_id}/image", response_model=DeviceDetail, deprecated=True)
 async def upload_image(
     device_id: uuid.UUID,
     request: Request,
@@ -685,14 +691,15 @@ async def upload_image(
     db: Session = Depends(get_db),
     membership: Membership = Depends(require("devices.edit")),
 ):
-    """Upload or replace the cover picture: JPEG, PNG or WebP by CONTENT
-    (the name is not trusted), at most 5 MB, resized and given a thumbnail.
-    Stored through the API like the logo; served through the object proxy."""
+    """Deprecated (UI-2): `POST /catalog/items/{item_id}/image` — the picture
+    is the item's. Kept as a delegate: it sets the picture of this device's
+    item, with the same rules (JPEG, PNG or WebP by CONTENT, at most 5 MB,
+    resized and given a thumbnail), under `devices.edit` as before."""
     device = _device_or_404(db, membership, device_id)
-    payload = await file.read(device_images.MAX_IMAGE_BYTES + 1)
+    payload = await file.read(item_images.MAX_IMAGE_BYTES + 1)
     try:
-        key = device_images.store(membership.company_id, device.id, payload)
-    except device_images.ImageRefused as error:
+        key = item_images.store(membership.company_id, device.catalog_item_id, payload)
+    except item_images.ImageRefused as error:
         _refuse(error, status.HTTP_422_UNPROCESSABLE_ENTITY)
     device_service.set_image(db, device, actor=audit.actor_from(request, membership=membership), key=key)
     db.commit()
@@ -700,15 +707,16 @@ async def upload_image(
     return _detail(db, membership, device)
 
 
-@router.post("/devices/{device_id}/image/remove", response_model=DeviceDetail)
+@router.post("/devices/{device_id}/image/remove", response_model=DeviceDetail, deprecated=True)
 def remove_image(
     device_id: uuid.UUID,
     request: Request,
     db: Session = Depends(get_db),
     membership: Membership = Depends(require("devices.edit")),
 ):
-    """The device shows the placeholder again. The stored objects are kept
-    (the old key is in the audit event), as a replaced logo's are."""
+    """Deprecated (UI-2): `POST /catalog/items/{item_id}/image/remove`. The
+    item shows the placeholder again; the stored objects are kept (the old
+    key is in the audit event), as a replaced logo's are."""
     device = _device_or_404(db, membership, device_id)
     device_service.set_image(db, device, actor=audit.actor_from(request, membership=membership), key=None)
     db.commit()

@@ -10,7 +10,6 @@ import { UnitsTab } from "./units-tab";
 import { DependenciesTab } from "./dependencies-tab";
 import { AlternativesTab } from "./alternatives-tab";
 import { BookingsTab } from "./bookings-tab";
-import { DevicePicture } from "./device-picture";
 import {
   AMBIGUOUS_AMOUNT,
   amountForApi,
@@ -209,11 +208,13 @@ export function OwnedGear({
                 </dl>
               )}
 
-              <DevicePicture
-                device={device}
-                canEdit={canEdit}
-                onChanged={show}
-              />
+              <p
+                data-testid="ownership-picture-moved"
+                className="mt-6 text-xs text-text-tertiary"
+              >
+                The picture is on the Details tab: it belongs to the item,
+                owned or not.
+              </p>
 
               {canEdit && (
                 <RetireOwnership

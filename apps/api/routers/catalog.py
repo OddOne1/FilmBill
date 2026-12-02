@@ -97,7 +97,16 @@ from ..schemas.catalog import (
 from ..models.crew import PartyCrewRole
 from ..models.device import Device
 from ..models.party import Party
-from ..services import audit, catalog_service, crew_roles_service, device_service, gear_booking_service, item_names, party_service
+from ..services import (
+    audit,
+    catalog_service,
+    crew_roles_service,
+    device_service,
+    gear_booking_service,
+    item_images,
+    item_names,
+    party_service,
+)
 from ..services.catalog_service import (
     CATEGORY_AUDITED,
     CATEGORY_CREATED,
@@ -282,7 +291,7 @@ def _ownership(db: Session, membership: Membership, device: Device, available: d
         length_cm=device.length_cm,
         width_cm=device.width_cm,
         height_cm=device.height_cm,
-        image_url=image_url(device.image_s3_key),
+        image_url=image_url(device.picture_key),
         thumbnail_url=thumbnail_url(device),
         notes=device.notes,
         retired_on=device.retired_on,
@@ -386,7 +395,11 @@ def _item_response(
 def _plain_item_response(
     db: Session, membership: Membership, item: Item
 ) -> ItemResponse:
+    from .devices import image_url, thumb_url
+
     response = ItemResponse.model_validate(item)
+    response.image_url = image_url(item.image_key)
+    response.thumbnail_url = thumb_url(item.image_key)
     if item.category_id is not None:
         category = (
             scoped(db.query(ItemCategory), membership)
@@ -1465,6 +1478,52 @@ def item_people(
             )
         )
     return ItemPeople(item_id=item.id, rates_visible=visible, people=people)
+
+
+# ─── The picture (UI-2) ─────────────────────────────────────────────────────
+
+
+@router.post("/catalog/items/{item_id}/image", response_model=ItemResponse)
+async def upload_item_image(
+    item_id: uuid.UUID,
+    request: Request,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("catalog.edit")),
+):
+    """Upload or replace the item's picture, any kind of item, owned or not.
+
+    JPEG, PNG or WebP by CONTENT (the file name and the browser's type are
+    not trusted), at most 5 MB, resized and given a thumbnail; stored
+    through the API like the logo and served through the object proxy. The
+    old objects are kept and the old key is in the audit event.
+    """
+    item = _item_or_404(db, membership, item_id)
+    payload = await file.read(item_images.MAX_IMAGE_BYTES + 1)
+    try:
+        key = item_images.store(membership.company_id, item.id, payload)
+    except item_images.ImageRefused as error:
+        _unprocessable(str(error))
+    catalog_service.set_item_image(db, item, actor=_actor(request, membership), key=key)
+    db.commit()
+    db.refresh(item)
+    return _item_response(db, membership, item)
+
+
+@router.post("/catalog/items/{item_id}/image/remove", response_model=ItemResponse)
+def remove_item_image(
+    item_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("catalog.edit")),
+):
+    """The item shows its initials again. The stored objects are kept (the
+    old key is in the audit event), as a replaced logo's are."""
+    item = _item_or_404(db, membership, item_id)
+    catalog_service.set_item_image(db, item, actor=_actor(request, membership), key=None)
+    db.commit()
+    db.refresh(item)
+    return _item_response(db, membership, item)
 
 
 @router.get("/catalog/items/{item_id}", response_model=ItemResponse)

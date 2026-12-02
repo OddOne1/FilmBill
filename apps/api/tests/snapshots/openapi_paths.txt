@@ -70,6 +70,7 @@ GET /files/object/{path}
 GET /gear/availability
 GET /health
 GET /health/pdf
+GET /health/storage
 GET /locations
 GET /locations/{location_id}
 GET /locations/{location_id}/usage
@@ -219,6 +220,8 @@ POST /catalog/items
 POST /catalog/items/import
 POST /catalog/items/import/preview
 POST /catalog/items/{item_id}/deactivate
+POST /catalog/items/{item_id}/image
+POST /catalog/items/{item_id}/image/remove
 POST /catalog/items/{item_id}/ownership
 POST /catalog/items/{item_id}/ownership/retire
 POST /catalog/items/{item_id}/reactivate

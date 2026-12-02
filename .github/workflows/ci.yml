@@ -135,6 +135,28 @@ jobs:
           echo "::error::Gotenberg did not become healthy."
           exit 1
 
+      # UI-2: a real object store, so the picture upload and `/health/storage`
+      # are checked against MinIO itself and not only against the in-memory
+      # FakeS3 (tests/test_item_pictures.py, `real_store`). Those tests FAIL
+      # rather than skip when `CI` is set and this is missing. The image is
+      # the one docker-compose.dev.yml and docker-compose.server-test.yml
+      # pin; the credentials are the job's S3_ACCESS_KEY / S3_SECRET_KEY.
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=testkey -e MINIO_ROOT_PASSWORD=testsecret \
+            pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
+          for attempt in $(seq 1 60); do
+            if curl -sf http://localhost:9000/minio/health/live > /dev/null; then
+              echo "MinIO is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs minio
+          echo "::error::MinIO did not become healthy."
+          exit 1
+
       # `-rs` so every skip and its reason is IN THE LOG. A skip nobody can
       # see is the shape that has cost this project three green runs that had
       # not run — see the real-database guard two steps down, and

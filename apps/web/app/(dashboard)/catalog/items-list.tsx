@@ -436,7 +436,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                 >
                   {tab === 'equipment' && (
                     <td className="py-2 pr-3">
-                      <DeviceThumb url={summary?.thumbnail_url} name={item.display_name} size={28} />
+                      <DeviceThumb url={item.thumbnail_url} name={item.display_name} size={28} />
                     </td>
                   )}
                   {tab !== 'equipment' && (
@@ -445,6 +445,11 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                     </td>
                   )}
                   <td className="py-2 pr-3">
+                    {tab !== 'equipment' && item.thumbnail_url && (
+                      <span className="mr-2 inline-block align-middle">
+                        <DeviceThumb url={item.thumbnail_url} name={item.display_name} size={20} />
+                      </span>
+                    )}
                     <Link
                       href={`/catalog/${item.id}`}
                       className="font-medium text-text-primary hover:text-accent"

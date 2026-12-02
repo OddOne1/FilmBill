@@ -154,9 +154,10 @@ class Device(CompanyScoped, Base):
     length_cm: Mapped[Optional[Any]] = mapped_column(Numeric(8, 1), nullable=True)
     width_cm: Mapped[Optional[Any]] = mapped_column(Numeric(8, 1), nullable=True)
     height_cm: Mapped[Optional[Any]] = mapped_column(Numeric(8, 1), nullable=True)
-    #: The ONE cover picture (B2b-2). The resized picture is stored under this
-    #: key and its thumbnail beside it (`services/device_images.thumbnail_key`).
-    #: SCOPE §4.4.1 has several images per device later, which becomes a table.
+    #: UI-2: no longer written or read. The picture belongs to the ITEM
+    #: (`Item.image_key`, `Device.picture_key`); migration 0040 copied this
+    #: column there. Kept, like `legacy_name`, so the copy can be checked and
+    #: a downgrade has somewhere to put the item's key back.
     image_s3_key: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="true"
@@ -196,6 +197,11 @@ class Device(CompanyScoped, Base):
     @classmethod
     def _name_key_expression(cls):
         return func.lower(func.regexp_replace(func.btrim(cls.name), r"\s+", " ", "g"))
+
+    @property
+    def picture_key(self) -> Optional[str]:
+        """UI-2: the picture is the item's (`Item.image_key`)."""
+        return self.item.image_key if self.item is not None else None
 
     @hybrid_property
     def category(self) -> Optional[str]:

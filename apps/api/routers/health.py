@@ -1,13 +1,15 @@
 """Liveness and dependency smoke checks."""
 
+import time
 from datetime import datetime, timezone
 from html import escape
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 
 from ..middleware.auth import get_current_user
 from ..models.user import User, UserGlobalRole
+from ..services import s3_service
 from ..services.pdf_service import PdfRenderError, render_html_to_pdf
 
 router = APIRouter(tags=["health"])
@@ -16,6 +18,41 @@ router = APIRouter(tags=["health"])
 @router.get("/health")
 def health():
     return {"status": "ok"}
+
+
+#: How long one storage check's answer is reused. `/health/storage` needs no
+#: login (it is what you open when uploads fail), so without this anybody
+#: could make the server write to its bucket as often as they liked; with
+#: it, at most one tiny object per this many seconds, written and deleted.
+STORAGE_CHECK_SECONDS = 30.0
+_storage_cache: dict = {}
+
+
+@router.get("/health/storage")
+def health_storage():
+    """Write, read back and delete a tiny object in the configured bucket
+    (UI-2). 200 `{"status": "ok"}` or 503 with a sentence naming the step
+    that failed and what to check. `/health` itself stays a liveness probe
+    with no dependencies: the container healthcheck calls it every few
+    seconds, and a storage outage must not restart the API."""
+    now = time.monotonic()
+    if not _storage_cache or now - _storage_cache["at"] >= STORAGE_CHECK_SECONDS:
+        try:
+            s3_service.check_storage()
+            problem = None
+        except s3_service.StorageCheckFailed as error:
+            problem = str(error)
+        _storage_cache.update(
+            at=now,
+            problem=problem,
+            checked_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+        )
+    if _storage_cache["problem"]:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "failed", "detail": _storage_cache["problem"], "checked_at": _storage_cache["checked_at"]},
+        )
+    return {"status": "ok", "checked_at": _storage_cache["checked_at"]}
 
 
 def _smoke_page(now: str) -> str:

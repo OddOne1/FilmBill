@@ -1035,19 +1035,8 @@ def apply_import(
 
 
 def set_image(db: Session, device: Device, *, actor: audit.Actor, key: Optional[str]) -> None:
-    """Point the device at a newly stored picture, or at none. The old key
-    stays in the event: the objects are not deleted (as with the logo), and
-    this is where a later storage sweep finds them."""
-    before = device.image_s3_key
-    if before == key:
-        return
-    device.image_s3_key = key
-    audit.record(
-        db,
-        actor,
-        device,
-        "device.image_changed" if key else "device.image_removed",
-        {"image_s3_key": before},
-        {"image_s3_key": key},
-        fields=("image_s3_key",),
-    )
+    """Deprecated (UI-2): the picture is the ITEM's. Sets the item's picture
+    and audits it on the item, exactly as `POST /catalog/items/{id}/image`."""
+    from . import catalog_service
+
+    catalog_service.set_item_image(db, device.item, actor=actor, key=key)

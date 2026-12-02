@@ -1020,64 +1020,30 @@ describe("size, weight and the picture", () => {
     ).toBeInTheDocument();
   });
 
-  it("without a picture a neutral placeholder is shown, in the header and the Details tab", async () => {
+  it("the Ownership tab no longer holds the picture, and says where it is (UI-2)", async () => {
     render(<DevicePage />);
     expect(
-      await screen.findByTestId("device-picture-placeholder"),
-    ).toHaveTextContent("No picture yet");
+      await screen.findByTestId("ownership-picture-moved"),
+    ).toHaveTextContent("The picture is on the Details tab");
+    expect(screen.queryByTestId("item-picture-upload")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("device-picture-input")).not.toBeInTheDocument();
+    // Without a picture, the neutral placeholder in the header.
     expect(
       screen.getAllByTestId("device-thumb-placeholder").length,
     ).toBeGreaterThan(0);
     expect(screen.queryByTestId("device-thumb")).not.toBeInTheDocument();
   });
 
-  it("a picture shows in the header and the Details tab; uploading sends the file, a refusal is said", async () => {
-    const { ApiError } = await import("@/lib/api");
+  it("the thumbnail the API sends (the item's picture) shows in the ownership header", async () => {
     routeGets(device(pictured));
     render(<DevicePage />);
-    expect(await screen.findByTestId("device-picture-image")).toHaveAttribute(
-      "src",
-      expect.stringContaining("/files/object/abc.webp"),
-    );
-    expect(screen.getByTestId("device-thumb")).toHaveAttribute(
+    expect(await screen.findByTestId("device-thumb")).toHaveAttribute(
       "src",
       expect.stringContaining("abc-thumb.webp"),
     );
-
-    vi.mocked(api.upload).mockRejectedValueOnce(
-      new ApiError(
-        422,
-        "That file is not a JPEG, PNG or WebP picture. Choose a photo of the device.",
-      ),
-    );
-    const file = new File(["not a picture"], "camera.jpg", {
-      type: "image/jpeg",
-    });
-    fireEvent.change(screen.getByTestId("device-picture-input"), {
-      target: { files: [file] },
-    });
-    await waitFor(() => expect(vi.mocked(api.upload)).toHaveBeenCalledTimes(1));
-    const [path, form] = vi.mocked(api.upload).mock.calls[0];
-    expect(path).toBe("/devices/d1/image");
-    expect((form as FormData).get("file")).toBe(file);
-    expect(await screen.findByTestId("device-picture-error")).toHaveTextContent(
-      "not a JPEG, PNG or WebP picture",
-    );
-
-    vi.mocked(api.post).mockResolvedValue(device());
-    fireEvent.click(screen.getByTestId("device-picture-remove"));
-    await waitFor(() =>
-      expect(vi.mocked(api.post)).toHaveBeenCalledWith(
-        "/devices/d1/image/remove",
-        {},
-      ),
-    );
-    expect(
-      await screen.findByTestId("device-picture-placeholder"),
-    ).toBeInTheDocument();
   });
 
-  it("staff see the picture, the weight and the size, and no way to change them", async () => {
+  it("staff see the weight and the size, and no way to change them", async () => {
     seed(STAFF);
     routeGets(
       device({
@@ -1089,15 +1055,11 @@ describe("size, weight and the picture", () => {
       }),
     );
     render(<DevicePage />);
-    expect(
-      await screen.findByTestId("device-picture-image"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByTestId("device-picture-input"),
-    ).not.toBeInTheDocument();
-    expect(screen.getByTestId("device-weight-read")).toHaveTextContent("3.900");
+    expect(await screen.findByTestId("device-weight-read")).toHaveTextContent("3.900");
     expect(screen.getByTestId("device-size-read")).toHaveTextContent(
       "60.0 × ? × ?",
     );
+    expect(screen.queryByTestId("device-weight")).not.toBeInTheDocument();
   });
+
 });

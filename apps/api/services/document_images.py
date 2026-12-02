@@ -1,6 +1,6 @@
 """Images for documents: logos and pictures in free text (D1). No commit here.
 
-The device picture's pattern (`services/device_images.py`), with the rules a
+The device picture's pattern (`services/item_images.py`), with the rules a
 printed page needs:
 
 * **PNG, JPEG or WebP, decided by the content.** Pillow must decode the

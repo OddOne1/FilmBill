@@ -1,5 +1,9 @@
 """A device's weight, size and cover picture (B2b-2 part 5). Real PostgreSQL.
 
+UI-2: the picture is the ITEM's now (`items.image_key`); these tests drive
+the deprecated `/devices/{id}/image` routes, which set the picture of the
+device's item — `test_item_pictures.py` drives the item's own routes.
+
 The bucket is replaced by an in-memory one (`FakeS3`) because CI has no
 object store. It replaces the S3 CLIENT at the two places that create one
 — `services/s3_service.get_s3_client`, which `put_object` calls, and the
@@ -22,6 +26,7 @@ from PIL import Image
 
 from apps.api.models.audit import AuditEvent
 from apps.api.models.company import CompanyRole
+from apps.api.models.catalog import Item
 from apps.api.models.device import Device
 from apps.api.models.site_settings import SiteSettings
 
@@ -154,8 +159,9 @@ def test_jpeg_png_and_webp_are_accepted_resized_and_given_a_thumbnail(pg_client,
     assert body["image_url"].startswith("/files/object/") and body["thumbnail_url"].startswith("/files/object/")
 
     pg_db.expire_all()
-    key = pg_db.get(Device, device.id).image_s3_key
-    assert key.startswith(f"devices/{world['company'].id}/{device.id}/")
+    key = pg_db.get(Item, device.catalog_item_id).image_key
+    assert key.startswith(f"items/{world['company'].id}/{device.catalog_item_id}/")
+    assert pg_db.get(Device, device.id).image_s3_key is None  # no longer written
     # The positive marker: the store really holds both, re-encoded.
     thumb_key = key.replace(".webp", "-thumb.webp")
     assert set(s3.objects) == {key, thumb_key}
@@ -176,10 +182,10 @@ def test_a_text_file_renamed_jpg_is_refused(pg_client, pg_db, world, s3):
         pg_client, _h(world), device.id, b"this is a shopping list, not a photo\n", name="camera.jpg", content_type="image/jpeg"
     )
     assert response.status_code == 422
-    assert response.json()["detail"] == "That file is not a JPEG, PNG or WebP picture. Choose a photo of the device."
+    assert response.json()["detail"] == "That file is not a JPEG, PNG or WebP picture. Choose a photo."
     assert s3.objects == {}
     pg_db.expire_all()
-    assert pg_db.get(Device, device.id).image_s3_key is None
+    assert pg_db.get(Item, device.catalog_item_id).image_key is None
 
 
 def test_a_real_picture_of_another_format_is_refused(pg_client, world, s3):
@@ -202,10 +208,10 @@ def test_replace_and_remove_keep_the_objects_and_say_so_in_the_audit(pg_client, 
     first = _upload(pg_client, _h(world), device.id, picture())
     assert first.status_code == 200
     pg_db.expire_all()
-    first_key = pg_db.get(Device, device.id).image_s3_key
+    first_key = pg_db.get(Item, device.catalog_item_id).image_key
     second = _upload(pg_client, _h(world), device.id, picture("JPEG", color=(0, 0, 200)))
     pg_db.expire_all()
-    second_key = pg_db.get(Device, device.id).image_s3_key
+    second_key = pg_db.get(Item, device.catalog_item_id).image_key
     assert second_key != first_key
     assert first_key in s3.objects and second_key in s3.objects  # nothing hard-deleted
 
@@ -213,17 +219,18 @@ def test_replace_and_remove_keep_the_objects_and_say_so_in_the_audit(pg_client, 
     assert removed.status_code == 200
     assert (removed.json()["image_url"], removed.json()["thumbnail_url"]) == (None, None)
     pg_db.expire_all()
-    assert pg_db.get(Device, device.id).image_s3_key is None
+    assert pg_db.get(Item, device.catalog_item_id).image_key is None
+    # Audited on the ITEM, whose picture it is (UI-2).
     events = [
-        (e.action, e.changes["image_s3_key"])
+        (e.action, e.changes["image_key"])
         for e in pg_db.query(AuditEvent)
-        .filter(AuditEvent.entity_id == device.id, AuditEvent.action.like("device.image%"))
+        .filter(AuditEvent.entity_id == device.catalog_item_id, AuditEvent.action.like("item.image%"))
         .order_by(AuditEvent.created_at, AuditEvent.id)
     ]
     assert events == [
-        ("device.image_changed", [None, first_key]),
-        ("device.image_changed", [first_key, second_key]),
-        ("device.image_removed", [second_key, None]),
+        ("item.image_changed", [None, first_key]),
+        ("item.image_changed", [first_key, second_key]),
+        ("item.image_removed", [second_key, None]),
     ]
 
 
@@ -263,15 +270,15 @@ def test_a_thumbnail_is_served_only_to_its_own_company(pg_client, pg_db, world, 
     # A's token, aimed at B's thumbnail.
     token = parse_qs(urlparse(mine["thumbnail_url"]).query)["token"][0]
     pg_db.expire_all()
-    their_key = pg_db.get(Device, theirs.id).image_s3_key.replace(".webp", "-thumb.webp")
-    relative = their_key.split("/", 1)[1]  # "<company>/<device>/<file>"
+    their_key = pg_db.get(Item, theirs.catalog_item_id).image_key.replace(".webp", "-thumb.webp")
+    relative = their_key.split("/", 1)[1]  # "<company>/<item>/<file>"
     walked = pg_client.get(f"/files/object/{relative}", params={"token": token})
     assert walked.status_code == 404
     # The same token does read A's own thumbnail (the check above is not a
     # broken token passing for a refusal).
     own = pg_client.get(mine["thumbnail_url"])
     assert own.status_code == 200 and own.content == s3.objects[
-        pg_db.get(Device, world["device"].id).image_s3_key.replace(".webp", "-thumb.webp")
+        pg_db.get(Item, world["device"].catalog_item_id).image_key.replace(".webp", "-thumb.webp")
     ]
 
     # And uploading to B's device from A: not found, nothing stored.

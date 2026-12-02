@@ -342,6 +342,12 @@ class Item(CompanyScoped, Base):
         Boolean, nullable=False, server_default="false"
     )
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: UI-2: the item's ONE picture, whatever its kind (a camera, a studio, a
+    #: crew role's icon). The resized picture is stored under this key and its
+    #: thumbnail beside it (`services/item_images.thumbnail_key`). Weight,
+    #: size and notes stay with the ownership record (`devices`); only the
+    #: picture moved here. Migration 0040 copied each device's key.
+    image_key: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="true"
     )

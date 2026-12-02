@@ -328,6 +328,11 @@ class ItemResponse(BaseModel):
     owned_summary: Optional[OwnedSummary] = None
     #: On `GET /catalog/items/{id}` only: the whole ownership part.
     ownership: Optional[ItemOwnership] = None
+    #: UI-2: the item's picture, any kind — proxy URLs scoped to the
+    #: picture's own folder; `null` when it has none. Readable by everyone
+    #: who may read the item (`catalog.view`).
+    image_url: Optional[str] = None
+    thumbnail_url: Optional[str] = None
     #: CAT-1, on a crew role (`labor`): how many crew contacts hold it
     #: (active role, active crew). `null` without the crew permission
     #: (`parties.view`, D111) and on every other kind.

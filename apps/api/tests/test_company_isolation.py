@@ -347,6 +347,12 @@ CASES: dict[str, object] = {
     "GET /catalog/items/by-device/{device_id}": {"body": None},
     "GET /catalog/items/export.csv": {"body": None},
     "GET /catalog/items/{item_id}/people": {"body": None},
+    # UI-2. B's item's picture. A real PNG, so a refusal cannot be about the
+    # content; a 200 would mean A had just replaced B's picture.
+    "POST /catalog/items/{item_id}/image": {
+        "files": {"file": ("photo.png", _TINY_PNG, "image/png")}
+    },
+    "POST /catalog/items/{item_id}/image/remove": {"body": None},
     "GET /catalog/rental-factor-groups": {"body": None},
     "POST /catalog/rental-factor-groups": {"body": {"name": "Stolen"}},
     "PATCH /catalog/rental-factor-groups/{group_id}": {"body": {"name": "Stolen"}},

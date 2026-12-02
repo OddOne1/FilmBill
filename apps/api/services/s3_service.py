@@ -281,3 +281,52 @@ def put_object(s3_key: str, body: bytes, content_type: str | None = None, cache_
 def delete_object(s3_key: str) -> None:
     s3 = get_s3_client()
     s3.delete_object(Bucket=settings.s3_bucket, Key=s3_key)
+
+
+class StorageCheckFailed(RuntimeError):
+    """A sentence for the health check: which step failed and what to check."""
+
+
+#: Where the health check writes. Nothing else lives under this prefix.
+STORAGE_CHECK_PREFIX = "health"
+
+
+def check_storage() -> None:
+    """Write, read back and delete one tiny object (UI-2).
+
+    The upload path's own three operations against the configured bucket,
+    so a server whose storage is misconfigured is found by `/health/storage`
+    rather than by somebody trying to upload a picture. Raises
+    `StorageCheckFailed` with a sentence naming the step; the exception's
+    class name is included, its message is not (it can carry the endpoint).
+    """
+    import uuid
+
+    key = f"{STORAGE_CHECK_PREFIX}/storage-check-{uuid.uuid4().hex}.txt"
+    payload = b"filmbill storage check\n"
+    advice = (
+        "Uploads and pictures fail until it works. Check S3_ENDPOINT, S3_BUCKET, "
+        "S3_ACCESS_KEY and S3_SECRET_KEY in the server's .env, then restart the api container."
+    )
+    try:
+        s3 = get_s3_client()
+    except Exception as exc:  # noqa: BLE001 — every failure becomes the sentence
+        raise StorageCheckFailed(
+            f"This server could not connect to its file storage ({type(exc).__name__}). {advice}"
+        ) from None
+    steps = (
+        ("write", lambda: s3.put_object(Bucket=settings.s3_bucket, Key=key, Body=payload, ContentType="text/plain")),
+        ("read back", lambda: s3.get_object(Bucket=settings.s3_bucket, Key=key)["Body"].read()),
+        ("delete", lambda: s3.delete_object(Bucket=settings.s3_bucket, Key=key)),
+    )
+    for step, run in steps:
+        try:
+            result = run()
+        except Exception as exc:  # noqa: BLE001
+            raise StorageCheckFailed(
+                f"This server's file storage refused to {step} a test file ({type(exc).__name__}). {advice}"
+            ) from None
+        if step == "read back" and result != payload:
+            raise StorageCheckFailed(
+                "This server's file storage returned different bytes from the ones it was given. " + advice
+            )

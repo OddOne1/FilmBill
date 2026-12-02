@@ -79,6 +79,10 @@ ITEM_UPDATED = "item.updated"
 ITEM_DEACTIVATED = "item.deactivated"
 ITEM_REACTIVATED = "item.reactivated"
 ITEM_RATES_CHANGED = "item.rates_changed"
+#: UI-2: the item's picture, any kind. The old key is in the event, because
+#: the objects are kept (the cleanup path of a later storage sweep).
+ITEM_IMAGE_CHANGED = "item.image_changed"
+ITEM_IMAGE_REMOVED = "item.image_removed"
 CATEGORY_CREATED = "item_category.created"
 CATEGORY_UPDATED = "item_category.updated"
 CATEGORY_DEACTIVATED = "item_category.deactivated"
@@ -900,3 +904,25 @@ def _items_using_this_class(db: Session, tax_class: TaxClass) -> list[Referrer]:
         .all()
     )
     return [Referrer(kind="item", name=item_names.item_name(item)) for item in rows]
+
+
+def set_item_image(db: Session, item: Item, *, actor: audit.Actor, key: Optional[str]) -> None:
+    """Point the item at a newly stored picture, or at none (UI-2). No commit.
+
+    The old key stays in the event: the objects are not deleted (as with the
+    logo). Used by `POST /catalog/items/{id}/image` and, deprecated, by
+    `POST /devices/{id}/image`, which is the same picture.
+    """
+    before = item.image_key
+    if before == key:
+        return
+    item.image_key = key
+    audit.record(
+        db,
+        actor,
+        item,
+        ITEM_IMAGE_CHANGED if key else ITEM_IMAGE_REMOVED,
+        {"image_key": before},
+        {"image_key": key},
+        fields=("image_key",),
+    )

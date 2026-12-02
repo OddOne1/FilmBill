@@ -2471,6 +2471,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalog/items/{item_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Item Image
+         * @description Upload or replace the item's picture, any kind of item, owned or not.
+         *
+         *     JPEG, PNG or WebP by CONTENT (the file name and the browser's type are
+         *     not trusted), at most 5 MB, resized and given a thumbnail; stored
+         *     through the API like the logo and served through the object proxy. The
+         *     old objects are kept and the old key is in the audit event.
+         */
+        post: operations["upload_item_image_catalog_items__item_id__image_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/items/{item_id}/image/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Item Image
+         * @description The item shows its initials again. The stored objects are kept (the
+         *     old key is in the audit event), as a replaced logo's are.
+         */
+        post: operations["remove_item_image_catalog_items__item_id__image_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalog/items/{item_id}/ownership": {
         parameters: {
             query?: never;
@@ -3887,9 +3933,11 @@ export interface paths {
         put?: never;
         /**
          * Upload Image
-         * @description Upload or replace the cover picture: JPEG, PNG or WebP by CONTENT
-         *     (the name is not trusted), at most 5 MB, resized and given a thumbnail.
-         *     Stored through the API like the logo; served through the object proxy.
+         * @deprecated
+         * @description Deprecated (UI-2): `POST /catalog/items/{item_id}/image` — the picture
+         *     is the item's. Kept as a delegate: it sets the picture of this device's
+         *     item, with the same rules (JPEG, PNG or WebP by CONTENT, at most 5 MB,
+         *     resized and given a thumbnail), under `devices.edit` as before.
          */
         post: operations["upload_image_devices__device_id__image_post"];
         delete?: never;
@@ -3909,8 +3957,10 @@ export interface paths {
         put?: never;
         /**
          * Remove Image
-         * @description The device shows the placeholder again. The stored objects are kept
-         *     (the old key is in the audit event), as a replaced logo's are.
+         * @deprecated
+         * @description Deprecated (UI-2): `POST /catalog/items/{item_id}/image/remove`. The
+         *     item shows the placeholder again; the stored objects are kept (the old
+         *     key is in the audit event), as a replaced logo's are.
          */
         post: operations["remove_image_devices__device_id__image_remove_post"];
         delete?: never;
@@ -4548,6 +4598,30 @@ export interface paths {
          *     and goes through the same services/pdf_service.py.
          */
         get: operations["health_pdf_health_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health Storage
+         * @description Write, read back and delete a tiny object in the configured bucket
+         *     (UI-2). 200 `{"status": "ok"}` or 503 with a sentence naming the step
+         *     that failed and what to check. `/health` itself stays a liveness probe
+         *     with no dependencies: the container healthcheck calls it every few
+         *     seconds, and a storage outage must not restart the API.
+         */
+        get: operations["health_storage_health_storage_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7720,6 +7794,14 @@ export interface components {
         };
         /** Body_upload_image_devices__device_id__image_post */
         Body_upload_image_devices__device_id__image_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** Body_upload_item_image_catalog_items__item_id__image_post */
+        Body_upload_item_image_catalog_items__item_id__image_post: {
             /**
              * File
              * Format: binary
@@ -13039,6 +13121,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Image Url */
+            image_url?: string | null;
             /** Is Active */
             is_active: boolean;
             /** Kind */
@@ -13073,6 +13157,8 @@ export interface components {
             revenue_account?: string | null;
             /** Sku */
             sku?: string | null;
+            /** Thumbnail Url */
+            thumbnail_url?: string | null;
             /** Unit Id */
             unit_id?: string | null;
             /** Unit Key */
@@ -21316,6 +21402,76 @@ export interface operations {
             };
         };
     };
+    upload_item_image_catalog_items__item_id__image_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_item_image_catalog_items__item_id__image_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_item_image_catalog_items__item_id__image_remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     own_item_catalog_items__item_id__ownership_post: {
         parameters: {
             query?: never;
@@ -25149,6 +25305,26 @@ export interface operations {
         };
     };
     health_pdf_health_pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    health_storage_health_storage_get: {
         parameters: {
             query?: never;
             header?: never;

@@ -1,4 +1,5 @@
-"""A device's cover picture (B2b-2 part 5). No commit here.
+"""An item's picture (B2b-2 part 5; UI-2 moved it from the device to the item).
+No commit here.
 
 **The logo's pattern, not a second one.** Like the site logo and the avatar
 (`routers/site_settings.py`, `routers/users.py`), the bytes go through this
@@ -17,11 +18,11 @@ a camera and not from an administrator:
   side, the camera's rotation applied, metadata (GPS included) dropped; and
   a thumbnail of at most `THUMB_EDGE` pixels stored beside it.
 
-**Where it lives.** `devices/<company>/<device>/<uuid>.webp` and
-`…/<uuid>-thumb.webp`. The proxy token is scoped to the device's own folder,
-so a URL handed to one company's member reads that device's objects and
-nothing else. The URL is only handed out in responses gated by
-`devices.view` in that company.
+**Where it lives.** `items/<company>/<item>/<uuid>.webp` and
+`…/<uuid>-thumb.webp`. Pictures uploaded before UI-2 keep their
+`devices/<company>/<device>/…` keys (migration 0040 copied the key, not the
+object). The proxy token is scoped to the picture's own folder, so a URL
+handed to one company's member reads that item's objects and nothing else.
 
 **Replacing or removing keeps the old objects**, exactly as a replaced logo
 does: the column moves to the new key (or to NULL) and the old key is in
@@ -67,22 +68,22 @@ def process(payload: bytes) -> tuple[bytes, bytes]:
     if len(payload) > MAX_IMAGE_BYTES:
         raise ImageRefused(
             f"That picture is {len(payload) / (1024 * 1024):.1f} MB and the limit is "
-            f"{MAX_IMAGE_BYTES // (1024 * 1024)} MB. Choose a smaller photo of the device."
+            f"{MAX_IMAGE_BYTES // (1024 * 1024)} MB. Choose a smaller photo."
         )
     if not payload:
-        raise ImageRefused("That file is empty. Choose a photo of the device.")
+        raise ImageRefused("That file is empty. Choose a photo.")
     try:
         with Image.open(io.BytesIO(payload)) as probe:
             kind = probe.format
             width, height = probe.size
             if kind not in ALLOWED_FORMATS:
                 raise ImageRefused(
-                    "That file is not a JPEG, PNG or WebP picture. Choose a photo of the device."
+                    "That file is not a JPEG, PNG or WebP picture. Choose a photo."
                 )
             if width * height > MAX_PIXELS:
                 raise ImageRefused(
                     f"That picture is {width} × {height} pixels, too large to process. "
-                    f"Choose a smaller photo of the device."
+                    f"Choose a smaller photo."
                 )
             probe.load()
             image = ImageOps.exif_transpose(probe)
@@ -91,15 +92,15 @@ def process(payload: bytes) -> tuple[bytes, bytes]:
         raise
     except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
         raise ImageRefused(
-            "That file is not a JPEG, PNG or WebP picture. Choose a photo of the device."
+            "That file is not a JPEG, PNG or WebP picture. Choose a photo."
         ) from None
     return _encode(image, MAX_EDGE), _encode(image, THUMB_EDGE)
 
 
-def store(company_id: uuid.UUID, device_id: uuid.UUID, payload: bytes) -> str:
+def store(company_id: uuid.UUID, item_id: uuid.UUID, payload: bytes) -> str:
     """Process and upload; return the new picture's key."""
     picture, thumb = process(payload)
-    key = f"devices/{company_id}/{device_id}/{uuid.uuid4()}.webp"
+    key = f"items/{company_id}/{item_id}/{uuid.uuid4()}.webp"
     s3_service.put_object(key, picture, content_type="image/webp", cache_control="max-age=86400")
     s3_service.put_object(thumbnail_key(key), thumb, content_type="image/webp", cache_control="max-age=86400")
     return key

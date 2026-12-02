@@ -102,6 +102,8 @@ function makeItem(overrides: Partial<Item> = {}): Item {
 }
 
 const OWNED = makeItem({
+  // UI-2: the picture is the item's; lists read it from the item.
+  thumbnail_url: '/files/object/abc-thumb.webp?token=t',
   owned_summary: {
     device_id: 'd1',
     is_active: true,
