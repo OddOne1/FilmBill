@@ -40,7 +40,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | L1b | Locations inside the project, map links, hotel stays with confirmations, hospitals via OpenStreetMap | [`39-filmbill-L1b-project-locations-hotel-stays-hospitals.md`](39-filmbill-L1b-project-locations-hotel-stays-hospitals.md) | `19c921d`…closing commit | done — see notes |
 | D1 | The document design engine, sheet mode: theme, blocks, containers, preview, PDF | [`39-filmbill-D1-document-design-engine.md`](39-filmbill-D1-document-design-engine.md) | `beebdd6`…closing commit | done — see notes |
 | CAT-1 | Catalog and Gear become one: one equipment item with ownership, tabs per kind, Settings, planners, People on a role | [`40-filmbill-CAT1-catalog-and-gear-become-one.md`](40-filmbill-CAT1-catalog-and-gear-become-one.md) | `9b46c16`…closing commit | done — see notes |
-| C1 | The call sheet: bound blocks, an editable sheet, released revisions with a PDF | [`41-filmbill-C1-call-sheet.md`](41-filmbill-C1-call-sheet.md) | in progress | in progress — see notes |
+| C1 | The call sheet: bound blocks, an editable sheet, released revisions with a PDF | [`41-filmbill-C1-call-sheet.md`](41-filmbill-C1-call-sheet.md) | `4cc4cc0`…closing commit | done — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
@@ -1854,5 +1854,26 @@ catalog URLs redirect, no Gear in the sidebar (D178). The device-level
 
 ## C1 — the call sheet
 
-In progress. Two prompt files carry the number 39 (`39-filmbill-D1-…` and
-`39-filmbill-L1b-…`): a known numbering slip, left as it is.
+Full report: [`docs/reports/C1-report.md`](../reports/C1-report.md).
+
+**Built** (Mathias, 2026-11-26/28). Project → Call sheets: one sheet per
+strip and chosen days, from the standard call sheet or a company layout,
+holding its own copy of the layout; everything the system knows is resolved
+on every render (D180). Overrides marked Edited with Reset (D181), TBD for a
+missing time (D182), hidden details removed at resolve time (D183), booked
+crew only unless "include scheduled", tentative marked (D184). Release makes
+an immutable revision with the stored PDF, the resolved snapshot and change
+sentences; the log of downloads and "marked sent" by hand (D185). Unverified
+hospitals marked; emergency numbers AT/DE/CH/EU only, [Likely] (D186); en/de
+per sheet (D187); `callsheets.view/edit` = owner, admin, producer (D188).
+Migration **0038**; seven new D1 blocks; the D1 editor got a sheet mode.
+
+**Numbers.** API 4131 passed, 31 skipped (3882 / 31); `-m realdb` 2366, none skipped (2263); web 1141 / 95 files (1125 / 93). CI floors **3766 → 4008** and **2196 → 2296**.
+
+**Flagged.**
+- Two prompt files carry the number 39 (`39-filmbill-D1-…`,
+  `39-filmbill-L1b-…`): a known numbering slip, left as it is.
+- Emergency numbers were not checked against an official source [Likely].
+- Not checked: the server, a real browser, a QR scan, the PDF in a reader.
+- Not built (D189): weather and sunrise (C2), e-mail and confirmation links
+  (C3), crew viewing their own sheet, a static map image.
