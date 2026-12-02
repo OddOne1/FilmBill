@@ -25,7 +25,7 @@ from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, true
 from sqlalchemy.orm import Session
 
 from ..billing.planning import PeriodAvailability
@@ -222,7 +222,8 @@ def responses(db: Session, membership: Membership, rows: list[GearBooking]) -> l
         device = devices[row.device_id]
         project = projects[row.project_id]
         block = blocks[row.block_id]
-        over = warnings.get(row.id)
+        # A removed booking holds nothing, so it is never overbooked.
+        over = warnings.get(row.id) if row.status != GEAR_CANCELLED else None
         out.append(
             GearBookingResponse(
                 id=row.id,
@@ -400,11 +401,20 @@ def gear_availability(
     to: date = Query(),
     category: Optional[str] = Query(default=None, max_length=255),
     q: Optional[str] = Query(default=None, max_length=255),
+    sort: str = Query(
+        default="name",
+        pattern="^(name|available_first|booked_first)$",
+        description=(
+            "UI-2, the picker: `available_first` (most pieces free on the lowest day first), `name` "
+            "(A–Z), `booked_first` (most pieces booked or scheduled on the lowest day first). Ties by name."
+        ),
+    ),
+    limit: Optional[int] = Query(default=None, ge=1, le=500, description="UI-2: at most this many devices; `total` says how many matched."),
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_view),
 ):
     """Many devices at once, for the picker and the planner. Active devices
-    only, at most 500, by name."""
+    only, at most 500, by name unless `sort` says otherwise."""
     dates = _range(from_, to)
     query = scoped(db.query(Device), membership).filter(Device.is_active.is_(True))
     if category and category.strip():
@@ -425,11 +435,31 @@ def gear_availability(
     devices = query.order_by(func.lower(Device.name), Device.id).limit(500).all()
     loaded = service.load(db, membership.company_id, [d.id for d in devices], from_, to)
     numbers = service.availability(db, membership.company_id, devices, dates, loaded=loaded)
-    return GearAvailabilityResponse(
-        range_start=from_,
-        range_end=to,
-        devices=[_device_numbers(d, numbers[d.id], loaded.holders) for d in devices],
-    )
+    out = [_device_numbers(d, numbers[d.id], loaded.holders) for d in devices]
+    # Already A–Z; Python's sort is stable, so the name stays the tie-break.
+    if sort == "available_first":
+        out.sort(key=lambda d: -d.min_available)
+    elif sort == "booked_first":
+        out.sort(key=lambda d: -(d.booked + d.scheduled))
+    total = len(out)
+    if limit is not None:
+        out = out[:limit]
+    # The picker's category filter: every category of the company's active
+    # devices, whatever this search or limit left in the list.
+    categories = [
+        name
+        for (name,) in db.query(Device.category)
+        .filter(
+            Device.company_id == membership.company_id,
+            Device.is_active.is_(True),
+            Device.category.isnot(None),
+            Device.category != "",
+        )
+        .distinct()
+        .order_by(Device.category)
+        .all()
+    ]
+    return GearAvailabilityResponse(range_start=from_, range_end=to, devices=out, total=total, categories=categories)
 
 
 # ─── Reading bookings ───────────────────────────────────────────────────────
@@ -438,11 +468,16 @@ def gear_availability(
 @router.get("/projects/{project_id}/gear", response_model=ProjectGearResponse, tags=["projects"])
 def project_gear(
     project_id: uuid.UUID,
+    include_cancelled: bool = Query(
+        default=False,
+        description="UI-2: also list removed (`cancelled`) bookings, for the strip's \"Not on this strip\" fold with Restore.",
+    ),
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_view),
 ):
     """Per strip: the bookings with their warnings, counts in pieces and the
-    total weight. Removed (`cancelled`) bookings are not listed. No prices."""
+    total weight. Removed (`cancelled`) bookings only with
+    `include_cancelled`; they are never counted or weighed. No prices."""
     project = _project(db, membership, project_id)
     blocks = (
         scoped(db.query(ProjectBlock), membership)
@@ -452,7 +487,10 @@ def project_gear(
     )
     rows = (
         scoped(db.query(GearBooking), membership)
-        .filter(GearBooking.project_id == project.id, GearBooking.status != GEAR_CANCELLED)
+        .filter(
+            GearBooking.project_id == project.id,
+            true() if include_cancelled else GearBooking.status != GEAR_CANCELLED,
+        )
         .all()
     )
     names = dict(db.query(Device.id, Device.name).filter(Device.id.in_({r.device_id for r in rows})).all()) if rows else {}
@@ -464,8 +502,9 @@ def project_gear(
     shown: list[GearBookingResponse] = []
     for block in blocks:
         bookings = by_block.get(block.id, [])
-        shown.extend(bookings)
-        total, missing = _weight(bookings)
+        on_strip = [b for b in bookings if b.status != GEAR_CANCELLED]
+        shown.extend(on_strip)
+        total, missing = _weight(on_strip)
         strips.append(
             ProjectGearStrip(
                 block_id=block.id,
@@ -473,7 +512,7 @@ def project_gear(
                 type=block.type,
                 start_date=block.start_date,
                 end_date=block.end_date,
-                counts=_counts(bookings),
+                counts=_counts(on_strip),
                 total_weight_kg=total,
                 items_without_weight=missing,
                 bookings=bookings,
@@ -660,7 +699,10 @@ def set_gear_status(
     membership: Membership = Depends(can_change),
 ):
     """scheduled → booked (by hand, the note says how), or back to scheduled
-    with a note. Cancelling is Remove."""
+    with a note. Cancelling is Remove. UI-2: a removed booking is restored
+    with `scheduled` — refused when the device is on the strip again by the
+    same route, or when it came with a booking that is no longer there. The
+    answer carries the overbooking warning if the restore made one."""
     project = _project(db, membership, project_id)
     row = _booking(db, membership, project, booking_id)
     name = db.get(Device, row.device_id).name

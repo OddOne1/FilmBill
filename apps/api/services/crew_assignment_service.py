@@ -632,7 +632,7 @@ def set_status(
             .first()
         )
         if again is not None:
-            raise AssignmentError(
+            raise AlreadyOnStrip(
                 f"{name} is already on this strip again, added after this was cancelled. "
                 "Change that entry instead."
             )
@@ -669,6 +669,9 @@ def set_status_bulk(
         problem = transition_error(name, row.status, wanted)
         if problem is None and row.status == ASSIGNMENT_BOOKED and wanted == ASSIGNMENT_SCHEDULED and not note:
             problem = f"Reopening {name}'s booking needs a note saying why."
+        if problem is None and row.status == ASSIGNMENT_CANCELLED:
+            # UI-2: Restore checks that nobody took the place since; one at a time.
+            problem = f"{name} was cancelled on this strip. Restore them on their own."
         if problem:
             result.skipped.append((row, problem))
             continue

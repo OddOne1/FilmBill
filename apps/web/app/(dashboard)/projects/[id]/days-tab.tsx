@@ -88,7 +88,7 @@ export function DaysTab({
   const loadGear = React.useCallback(async () => {
     if (!canSeeGear) return
     try {
-      setGear(await api.get<ProjectGear>(`/projects/${project.id}/gear`))
+      setGear(await api.get<ProjectGear>(`/projects/${project.id}/gear?include_cancelled=true`))
     } catch {
       // The calendar works without the gear; the panel says so.
       setGear(null)

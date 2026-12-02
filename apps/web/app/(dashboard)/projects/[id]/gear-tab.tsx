@@ -9,10 +9,12 @@ import { StripGear } from './calendar/strip-gear'
 
 /**
  * Project → Gear (B2c-2): one card per strip with the same Gear section as
- * the strip's panel on the calendar — bookings with warnings, Add gear, the
- * days checklist, Mark booked, Cancel — and the strip's **total weight**
- * with "n items without weight". The weights and counts are the API's
- * (`GET /projects/{id}/gear`); nothing is added up here. No prices.
+ * the strip's panel on the calendar — the **Add gear** search, one row per
+ * booking with a note, a green check and a red cross, quantity and days
+ * behind the name, removed bookings under **Not on this strip** (UI-2) —
+ * and the strip's **total weight** with "n items without weight". The
+ * weights and counts are the API's (`GET /projects/{id}/gear`, with the
+ * removed bookings for the fold); nothing is added up here. No prices.
  */
 export function weightText(totalKg: string, missing: number): string {
   // The API's string as it is, as the device page shows a weight.
@@ -35,7 +37,7 @@ export function GearTab({
 
   const loadGear = React.useCallback(async () => {
     try {
-      setGear(await api.get<ProjectGear>(`/projects/${project.id}/gear`))
+      setGear(await api.get<ProjectGear>(`/projects/${project.id}/gear?include_cancelled=true`))
       setError(null)
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : 'The gear could not be loaded. Try again.')

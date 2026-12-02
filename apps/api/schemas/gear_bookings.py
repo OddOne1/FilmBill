@@ -66,6 +66,10 @@ class GearAvailabilityResponse(BaseModel):
     range_start: dt.date
     range_end: dt.date
     devices: list[DeviceAvailability]
+    #: UI-2: how many matched before `limit` cut the list.
+    total: int = 0
+    #: UI-2: every category of the company's active devices, for the filter.
+    categories: list[str] = []
 
 
 class GearAlternativeOffer(BaseModel):

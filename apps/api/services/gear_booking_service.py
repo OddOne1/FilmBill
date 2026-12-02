@@ -765,8 +765,10 @@ def update_booking(
 # ─── Writing: status ────────────────────────────────────────────────────────
 
 #: Remove (→ cancelled) is its own action.
+#: UI-2 added **Restore**: a cancelled booking goes back to scheduled (the
+#: same row; nothing was ever deleted).
 TRANSITIONS: frozenset[tuple[str, str]] = frozenset(
-    {(GEAR_SCHEDULED, GEAR_BOOKED), (GEAR_BOOKED, GEAR_SCHEDULED)}
+    {(GEAR_SCHEDULED, GEAR_BOOKED), (GEAR_BOOKED, GEAR_SCHEDULED), (GEAR_CANCELLED, GEAR_SCHEDULED)}
 )
 
 
@@ -793,6 +795,34 @@ def _apply_status(row: GearBooking, wanted: str, note: Optional[str], user_id) -
         row.booked_by = None
 
 
+def _check_restore(db: Session, row: GearBooking, name: str) -> None:
+    """UI-2, Restore: one open booking per strip, device and route, and a
+    dependent only while the booking it came with is still on the strip."""
+    again = db.query(GearBooking.id).filter(
+        GearBooking.company_id == row.company_id,
+        GearBooking.block_id == row.block_id,
+        GearBooking.device_id == row.device_id,
+        GearBooking.status != GEAR_CANCELLED,
+        GearBooking.id != row.id,
+    )
+    if row.added_via_booking_id is None:
+        again = again.filter(GearBooking.added_via_booking_id.is_(None))
+    else:
+        again = again.filter(GearBooking.added_via_booking_id == row.added_via_booking_id)
+    if again.first() is not None:
+        raise AlreadyOnStrip(
+            f"{name} is already on this strip again, added after this was removed. Change that booking instead."
+        )
+    if row.added_via_booking_id is not None:
+        parent = db.get(GearBooking, row.added_via_booking_id)
+        if parent is not None and parent.status == GEAR_CANCELLED:
+            parent_name = db.get(Device, parent.device_id).name
+            raise GearBookingError(
+                f"{name} was added with {parent_name}, which is no longer on this strip. "
+                f"Restore {parent_name} first, or add {name} on its own."
+            )
+
+
 def set_status(db: Session, *, row: GearBooking, name: str, wanted: str, note: Optional[str], actor: audit.Actor) -> None:
     note = (note or "").strip() or None
     problem = transition_error(name, row.status, wanted)
@@ -800,8 +830,13 @@ def set_status(db: Session, *, row: GearBooking, name: str, wanted: str, note: O
         raise GearBookingError(problem)
     if row.status == GEAR_BOOKED and wanted == GEAR_SCHEDULED and not note:
         raise GearBookingError(f"Reopening the booking of {name} needs a note saying why. Add one, then reopen.")
+    restoring = row.status == GEAR_CANCELLED
+    if restoring:
+        _check_restore(db, row, name)
     before = _snapshot(db, row, with_days=False)
     _apply_status(row, wanted, note, actor.user_id)
+    if restoring:
+        row.removal_note = None
     db.flush()
     audit.record(
         db, actor, row, "gear_booking.status_changed", before, _snapshot(db, row, with_days=False), fields=BOOKING_FIELDS
@@ -831,6 +866,8 @@ def set_status_bulk(
         problem = transition_error(name, row.status, wanted)
         if problem is None and row.status == GEAR_BOOKED and wanted == GEAR_SCHEDULED and not note:
             problem = f"Reopening the booking of {name} needs a note saying why."
+        if problem is None and row.status == GEAR_CANCELLED:
+            problem = f"{name} was removed from this strip. Restore it on its own."
         if problem:
             result.skipped.append((row, problem))
             continue

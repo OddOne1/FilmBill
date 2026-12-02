@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { AlertTriangle, Plus } from 'lucide-react'
+import { AlertTriangle, Check, ChevronDown, ChevronRight, X } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { datesBetween, dayLabel, weekdayLetter, type IsoDate } from '@/lib/calendar-dates'
@@ -14,7 +14,6 @@ import type {
   GearBookingsCreated,
   GearBookingsPreview,
   GearBookingUpdated,
-  GearBulkStatusResult,
   GearRemoveResult,
   GearStripCounts,
   GearSuggestion,
@@ -22,26 +21,31 @@ import type {
   ProjectGearStrip,
 } from '@/types'
 import { DeviceThumb } from '../../../catalog/equipment/gear-chrome'
+import { daysRangeText } from './strip-crew'
 
 /**
- * The strip panel's Gear section (B2c-2), below Crew.
+ * The strip panel's Gear section (B2c-2; UI-2 made it one row per booking),
+ * below Crew. The same component on the calendar's strip panel and on
+ * Project → Gear.
  *
- * The strip's bookings with thumbnail, device, quantity, a status chip
- * (scheduled / booked) and a marker when overbooked. **Add gear** opens a
- * picker that shows, for each device, the strip's numbers in SCOPE's words —
- * **owned · available · booked · scheduled**, the lowest day governing, the
- * day-by-day numbers on hover — all of it the API's
- * (`GET /gear/availability`); nothing is counted here.
+ * At the top an **Add gear** search field: focusing or typing opens a
+ * dropdown of devices with the strip's numbers in SCOPE's words — **owned ·
+ * available · booked · scheduled**, the lowest day governing, the days on
+ * hover — all of it the API's (`GET /gear/availability`); nothing is counted
+ * here. Choosing one asks the API what that adds (`…/gear/preview`): with
+ * `ask` dependencies the dependency popup opens first, as before; otherwise
+ * it is added as scheduled at once and the cursor goes to its note.
  *
- * Choosing a device and a quantity asks the API what that adds
- * (`…/gear/preview`): when the device has `ask` dependencies, a checkbox
- * popup lists them with their pre-calculated quantities (unticked by
- * default, editable) and the `always` ones as "added automatically". A save
- * that comes back with an overbooking opens the overbooking popup: the
- * shortage, who holds the device, the alternatives with their own
- * availability and **Swap**, **Book anyway** with a note, or **Cancel**.
+ * Then one row per booking: thumbnail, quantity × device, status, one note
+ * field, a **green check** (Mark booked) and a **red cross**. Gear has no
+ * "declined": the cross always removes (`cancelled`) — at once while
+ * scheduled, after asking once booked — and a parent with dependents still
+ * asks what happens to them. Removed bookings sit dimmed under **Not on this
+ * strip** with Restore. Quantity and days are behind the name. A save, a
+ * restore or an add that comes back short opens the overbooking popup.
  *
- * Without `projects.edit` it is read-only and says why (17c).
+ * No checkboxes and no bulk button (the API's bulk route stays). Without
+ * `projects.edit` it is read-only and says why (17c).
  */
 
 export function gearCountsText(counts: GearStripCounts | null | undefined): string {
@@ -85,31 +89,29 @@ export function StripGear({
 }: {
   projectId: string
   strip: CalendarStrip
-  /** This strip's entry of `GET /projects/{id}/gear`; null while loading. */
+  /** This strip's entry of `GET /projects/{id}/gear?include_cancelled=true`;
+   *  null while loading. */
   gear: ProjectGearStrip | null
   canEdit: boolean
   onChanged: () => Promise<void> | void
   /** Inside a card that already names the strip (Project → Gear). */
   embedded?: boolean
 }) {
-  const [picking, setPicking] = React.useState(false)
-  const [openId, setOpenId] = React.useState<string | null>(null)
-  const [selected, setSelected] = React.useState<Set<string>>(new Set())
-  const [bulkNote, setBulkNote] = React.useState('')
   const [warnings, setWarnings] = React.useState<GearWarning[]>([])
   const [notice, setNotice] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
+  const [focusId, setFocusId] = React.useState<string | null>(null)
 
   React.useEffect(() => {
-    setSelected(new Set())
-    setOpenId(null)
     setWarnings([])
     setNotice(null)
-    setPicking(false)
+    setFocusId(null)
   }, [strip.id])
 
-  const bookings = gear?.bookings ?? []
+  const all = gear?.bookings ?? []
+  const onStrip = all.filter((b) => b.status !== 'cancelled')
+  const gone = all.filter((b) => b.status === 'cancelled')
 
   const act: Act = async (call, failure) => {
     setBusy(true)
@@ -126,25 +128,13 @@ export function StripGear({
     }
   }
 
-  const bookSelected = async () => {
+  const restore = async (booking: GearBooking) => {
     const result = await act(
-      () =>
-        api.post<GearBulkStatusResult>(`/projects/${projectId}/gear/status`, {
-          booking_ids: Array.from(selected),
-          status: 'booked',
-          note: bulkNote.trim() || null,
-        }),
-      'The gear could not be marked booked. Try again.',
+      () => api.post<GearBooking>(`/projects/${projectId}/gear/${booking.id}/status`, { status: 'scheduled', note: null }),
+      'The booking could not be restored. Try again.',
     )
-    if (result) {
-      setSelected(new Set())
-      setBulkNote('')
-      setNotice(
-        result.skipped.length
-          ? `${result.changed} marked booked. ${result.skipped.map((entry) => entry.reason).join(' ')}`
-          : `${result.changed} marked booked.`,
-      )
-    }
+    // Back on the strip, it may be short now: the same popup as an add.
+    if (result?.warning) setWarnings([result.warning])
   }
 
   return (
@@ -158,17 +148,6 @@ export function StripGear({
         <span data-testid="strip-gear-counts" className="text-xs text-text-tertiary">
           {gearCountsText(gear?.counts) || (gear ? 'Nothing yet' : '')}
         </span>
-        {canEdit && (
-          <button
-            type="button"
-            data-testid="strip-gear-add"
-            onClick={() => setPicking(!picking)}
-            aria-expanded={picking}
-            className="ml-auto inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-text-primary hover:bg-bg-secondary"
-          >
-            <Plus className="h-3.5 w-3.5" /> Add gear
-          </button>
-        )}
       </div>
       {!canEdit && (
         <p data-testid="strip-gear-read-only" className="mt-1 text-xs text-text-tertiary">
@@ -176,22 +155,18 @@ export function StripGear({
         </p>
       )}
 
-      {picking && canEdit && (
+      {canEdit && (
         <GearPicker
           projectId={projectId}
           strip={strip}
+          onStrip={onStrip}
           onAdded={async (created) => {
             await onChanged()
-            setPicking(false)
             setWarnings(created.warnings)
             const [first, ...rest] = created.bookings
-            setNotice(
-              first
-                ? `${first.quantity} × ${first.device_name} added as scheduled${
-                    rest.length ? `, with ${rest.map((b) => `${b.quantity} × ${b.device_name}`).join(', ')}` : ''
-                  }.`
-                : null,
-            )
+            // Only what came WITH it is worth a line; the row itself shows the rest.
+            setNotice(first && rest.length ? `${first.device_name} came with ${rest.map((b) => `${b.quantity} × ${b.device_name}`).join(', ')}.` : null)
+            setFocusId(first?.id ?? null)
           }}
         />
       )}
@@ -207,98 +182,61 @@ export function StripGear({
         </p>
       )}
 
-      {gear && bookings.length === 0 && !picking && (
+      {gear && onStrip.length === 0 && (
         <p className="mt-2 text-xs text-text-secondary">
           {canEdit ? 'No gear on this strip yet. Add gear to plan what goes out on these days.' : 'No gear on this strip yet.'}
         </p>
       )}
 
       <ul className="mt-2 space-y-1">
-        {bookings.map((booking) => (
-          <li
+        {onStrip.map((booking) => (
+          <GearRow
             key={booking.id}
-            data-testid="strip-gear-row"
-            data-status={booking.status}
-            className={cn('rounded border border-border/60 px-2 py-1.5', booking.added_via_booking_id && 'ml-4')}
-          >
-            <div className="flex items-center gap-2">
-              {canEdit && (
-                <input
-                  type="checkbox"
-                  aria-label={`Select ${booking.device_name}`}
-                  disabled={booking.status !== 'scheduled'}
-                  title={booking.status !== 'scheduled' ? 'Only scheduled gear can be marked booked.' : undefined}
-                  checked={selected.has(booking.id)}
-                  onChange={(event) => {
-                    const next = new Set(selected)
-                    if (event.target.checked) next.add(booking.id)
-                    else next.delete(booking.id)
-                    setSelected(next)
-                  }}
-                />
-              )}
-              <DeviceThumb url={booking.thumbnail_url} name={booking.device_name} size={24} />
-              <button
-                type="button"
-                onClick={() => setOpenId(openId === booking.id ? null : booking.id)}
-                className="min-w-0 flex-1 truncate text-left text-sm text-text-primary hover:underline"
-              >
-                <span data-testid="strip-gear-quantity">{booking.quantity}</span> × {booking.device_name}
-                {booking.added_via_device_name && (
-                  <span className="text-text-tertiary"> · with {booking.added_via_device_name}</span>
-                )}
-              </button>
-              {booking.warning && (
-                <span
-                  data-testid="strip-gear-overbooked"
-                  title={booking.warning.message}
-                  className="inline-flex items-center gap-0.5 rounded bg-status-error/15 px-1 text-2xs text-status-error"
-                >
-                  <AlertTriangle className="h-3 w-3" aria-hidden="true" /> overbooked
-                </span>
-              )}
-              <span data-testid="strip-gear-status" className={cn('rounded px-1.5 py-0.5 text-2xs', STATUS_CHIP[booking.status])}>
-                {booking.status}
-              </span>
-            </div>
-            {openId === booking.id && (
-              <BookingEditor
-                projectId={projectId}
-                strip={strip}
-                booking={booking}
-                canEdit={canEdit}
-                busy={busy}
-                act={act}
-                onWarnings={setWarnings}
-                onNotice={setNotice}
-              />
-            )}
-          </li>
+            projectId={projectId}
+            strip={strip}
+            booking={booking}
+            canEdit={canEdit}
+            busy={busy}
+            act={act}
+            focusNote={focusId === booking.id}
+            onWarnings={setWarnings}
+            onNotice={setNotice}
+          />
         ))}
       </ul>
 
-      {canEdit && bookings.some((b) => b.status === 'scheduled') && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <input
-            data-testid="strip-gear-bulk-note"
-            value={bulkNote}
-            onChange={(event) => setBulkNote(event.target.value)}
-            placeholder="Confirmed how? e.g. by phone"
-            className="h-7 flex-1 rounded-md border border-border bg-bg-secondary px-2 text-xs"
-          />
-          <button
-            type="button"
-            data-testid="strip-gear-bulk-book"
-            disabled={busy || selected.size === 0}
-            onClick={() => void bookSelected()}
-            className="rounded-md bg-accent px-2 py-1 text-xs font-medium text-white disabled:opacity-50"
-          >
-            Mark selected as booked
-          </button>
-          {selected.size === 0 && (
-            <span className="w-full text-2xs text-text-tertiary">Tick the scheduled gear that is confirmed.</span>
-          )}
-        </div>
+      {gone.length > 0 && (
+        <details data-testid="strip-gear-gone" className="mt-2 text-xs">
+          <summary className="cursor-pointer text-text-secondary">Not on this strip ({gone.length})</summary>
+          <ul className="mt-1 space-y-1">
+            {gone.map((booking) => (
+              <li
+                key={booking.id}
+                data-testid="strip-gear-gone-row"
+                data-status={booking.status}
+                className="flex flex-wrap items-center gap-2 rounded border border-border/40 px-2 py-1 opacity-60"
+              >
+                <DeviceThumb url={booking.thumbnail_url} name={booking.device_name} size={20} />
+                <span className="text-text-primary">
+                  {booking.quantity} × {booking.device_name}
+                </span>
+                <span className={cn('rounded px-1.5 py-0.5 text-2xs', STATUS_CHIP.cancelled)}>cancelled</span>
+                {booking.removal_note && <span className="text-text-tertiary">{booking.removal_note}</span>}
+                {canEdit && (
+                  <button
+                    type="button"
+                    data-testid="strip-gear-restore"
+                    disabled={busy}
+                    onClick={() => void restore(booking)}
+                    className="ml-auto rounded border border-border px-2 py-0.5 text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                  >
+                    Restore
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       <OverbookingDialog
@@ -317,6 +255,194 @@ export function StripGear({
 
 // ─── One booking ────────────────────────────────────────────────────────────
 
+function GearRow({
+  projectId,
+  strip,
+  booking,
+  canEdit,
+  busy,
+  act,
+  focusNote,
+  onWarnings,
+  onNotice,
+}: {
+  projectId: string
+  strip: CalendarStrip
+  booking: GearBooking
+  canEdit: boolean
+  busy: boolean
+  act: Act
+  focusNote: boolean
+  onWarnings: (warnings: GearWarning[]) => void
+  onNotice: (message: string | null) => void
+}) {
+  const [open, setOpen] = React.useState(false)
+  const [note, setNote] = React.useState('')
+  const [confirming, setConfirming] = React.useState(false)
+  const [asking, setAsking] = React.useState<GearRemoveResult | null>(null)
+  const noteRef = React.useRef<HTMLInputElement>(null)
+  const base = `/projects/${projectId}/gear/${booking.id}`
+  const booked = booking.status === 'booked'
+  const label = `${booking.quantity} × ${booking.device_name}`
+
+  React.useEffect(() => {
+    if (focusNote) noteRef.current?.focus()
+  }, [focusNote])
+
+  const markBooked = async () => {
+    const result = await act(
+      () => api.post<GearBooking>(`${base}/status`, { status: 'booked', note: note.trim() || null }),
+      'The status could not be changed. Try again.',
+    )
+    if (result) setNote('')
+  }
+
+  /** The cross: `cancelled`, always. A parent with dependents is not
+   *  removed until the person says what happens to them. */
+  const remove = async (dependents?: 'cancel' | 'keep') => {
+    const result = await act(
+      () => api.post<GearRemoveResult>(`${base}/remove`, { note: note.trim() || null, ...(dependents ? { dependents } : {}) }),
+      'The booking could not be removed. Try again.',
+    )
+    setConfirming(false)
+    if (result && !result.removed) setAsking(result)
+    else {
+      setAsking(null)
+      if (result) setNote('')
+    }
+  }
+
+  return (
+    <li
+      data-testid="strip-gear-row"
+      data-status={booking.status}
+      className={cn('rounded border border-border/60 px-2 py-1.5', booking.added_via_booking_id && 'ml-4')}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <DeviceThumb url={booking.thumbnail_url} name={booking.device_name} size={24} />
+        <button
+          type="button"
+          data-testid="strip-gear-name"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="inline-flex min-w-0 items-center gap-1 text-left text-sm text-text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {open ? <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />}
+          <span className="truncate">
+            <span data-testid="strip-gear-quantity">{booking.quantity}</span> × {booking.device_name}
+            {booking.added_via_device_name && <span className="text-text-tertiary"> · with {booking.added_via_device_name}</span>}
+          </span>
+        </button>
+        <span data-testid="strip-gear-days-summary" className="text-xs text-text-secondary">
+          {daysRangeText(booking.dates)}
+        </span>
+        {booking.warning && (
+          <span
+            data-testid="strip-gear-overbooked"
+            title={booking.warning.message}
+            className="inline-flex items-center gap-0.5 rounded bg-status-error/15 px-1 text-2xs text-status-error"
+          >
+            <AlertTriangle className="h-3 w-3" aria-hidden="true" /> overbooked
+          </span>
+        )}
+        <span data-testid="strip-gear-status" className={cn('rounded px-1.5 py-0.5 text-2xs', STATUS_CHIP[booking.status])}>
+          {booking.status}
+        </span>
+        {canEdit && (
+          <div className="ml-auto flex items-center gap-1">
+            <input
+              ref={noteRef}
+              data-testid="strip-gear-note"
+              aria-label={`Note for ${booking.device_name}`}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder={booked ? 'Reason (optional)' : 'Confirmed how? e.g. by phone'}
+              className="h-7 w-44 rounded-md border border-border bg-bg-secondary px-2 text-xs"
+            />
+            {booked ? (
+              <span data-testid="strip-gear-booked-mark" className="inline-flex h-7 items-center px-1 text-2xs text-text-tertiary">
+                booked
+              </span>
+            ) : (
+              <button
+                type="button"
+                data-testid="strip-gear-book"
+                aria-label="Mark booked"
+                title="Mark booked"
+                disabled={busy}
+                onClick={() => void markBooked()}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-status-success/40 text-status-success hover:bg-status-success/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
+              >
+                <Check className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="strip-gear-cross"
+              aria-label="Cancel"
+              title={booked ? 'Cancel the booking' : 'Take it off the strip'}
+              disabled={busy}
+              onClick={() => (booked ? setConfirming(true) : void remove())}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-status-error/40 text-status-error hover:bg-status-error/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+      {confirming && (
+        <div role="alertdialog" aria-label={`Cancel ${label}`} data-testid="strip-gear-confirm" className="mt-2 flex flex-wrap items-center gap-2 rounded bg-status-error/10 px-2 py-1.5 text-xs">
+          <span className="text-text-primary">
+            Cancel {label} on {daysRangeText(booking.dates)}? It stays in the history.
+          </span>
+          <button
+            type="button"
+            data-testid="strip-gear-confirm-cancel"
+            disabled={busy}
+            onClick={() => void remove()}
+            className="rounded bg-status-error px-2 py-1 font-medium text-white disabled:opacity-50"
+          >
+            Cancel booking
+          </button>
+          <button type="button" data-testid="strip-gear-confirm-keep" onClick={() => setConfirming(false)} className="rounded border border-border px-2 py-1">
+            Keep
+          </button>
+        </div>
+      )}
+      {asking && (
+        <div data-testid="strip-gear-dependents-question" role="alertdialog" className="mt-2 rounded border border-status-warning/40 bg-status-warning/10 p-2 text-xs">
+          <p className="text-text-primary">{asking.question}</p>
+          <div className="mt-1.5 flex gap-2">
+            <button type="button" data-testid="strip-gear-dependents-cancel" disabled={busy} onClick={() => void remove('cancel')} className="rounded bg-accent px-2 py-1 font-medium text-white">
+              Cancel them too
+            </button>
+            <button type="button" data-testid="strip-gear-dependents-keep" disabled={busy} onClick={() => void remove('keep')} className="rounded border border-border px-2 py-1">
+              Keep them
+            </button>
+            <button type="button" onClick={() => setAsking(null)} className="ml-auto text-text-tertiary">
+              Don’t remove
+            </button>
+          </div>
+        </div>
+      )}
+      {open && (
+        <BookingEditor
+          projectId={projectId}
+          strip={strip}
+          booking={booking}
+          canEdit={canEdit}
+          busy={busy}
+          act={act}
+          onWarnings={onWarnings}
+          onNotice={onNotice}
+        />
+      )}
+    </li>
+  )
+}
+
+/** Behind the name: the warning, how it was confirmed, the quantity and the
+ *  days. */
 function BookingEditor({
   projectId,
   strip,
@@ -342,12 +468,10 @@ function BookingEditor({
   const initial = React.useMemo(() => new Set(booking.dates), [booking.dates])
   const [days, setDays] = React.useState<Set<IsoDate>>(initial)
   const [quantity, setQuantity] = React.useState(String(booking.quantity))
-  const [note, setNote] = React.useState('')
-  const [asking, setAsking] = React.useState<GearRemoveResult | null>(null)
   React.useEffect(() => setDays(initial), [initial])
   React.useEffect(() => setQuantity(String(booking.quantity)), [booking.quantity])
 
-  const editable = canEdit && booking.status !== 'cancelled'
+  const editable = canEdit
   const wholeQuantity = /^\d+$/.test(quantity.trim()) && Number(quantity) >= 1
 
   const patch = async (body: Record<string, unknown>, failure: string) => {
@@ -361,16 +485,6 @@ function BookingEditor({
             : null),
       )
     }
-  }
-  const status = (wanted: string) =>
-    act(() => api.post<GearBooking>(`${base}/status`, { status: wanted, note: note.trim() || null }), 'The status could not be changed. Try again.')
-  const remove = async (dependents?: 'cancel' | 'keep') => {
-    const result = await act(
-      () => api.post<GearRemoveResult>(`${base}/remove`, { note: note.trim() || null, ...(dependents ? { dependents } : {}) }),
-      'The booking could not be removed. Try again.',
-    )
-    if (result && !result.removed) setAsking(result)
-    else setAsking(null)
   }
 
   return (
@@ -418,6 +532,9 @@ function BookingEditor({
           </button>
         )}
         {editable && !wholeQuantity && <span className="text-2xs text-text-tertiary">Type a whole number of at least 1.</span>}
+        {editable && wholeQuantity && Number(quantity) === booking.quantity && (
+          <span className="text-2xs text-text-tertiary">Change the number to save it.</span>
+        )}
       </label>
 
       <fieldset data-testid="strip-gear-days">
@@ -467,121 +584,100 @@ function BookingEditor({
           </button>
         )}
       </fieldset>
-
-      {editable && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <input
-            data-testid="strip-gear-note"
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder={booking.status === 'booked' ? 'Why reopen or cancel?' : 'Confirmed how? e.g. by phone'}
-            className="h-7 min-w-[10rem] flex-1 rounded-md border border-border bg-bg-secondary px-2"
-          />
-          {booking.status === 'scheduled' && (
-            <button type="button" data-testid="strip-gear-book" disabled={busy} onClick={() => void status('booked')} className="rounded bg-accent px-2 py-1 font-medium text-white">
-              Mark booked
-            </button>
-          )}
-          {booking.status === 'booked' && (
-            <>
-              <button
-                type="button"
-                data-testid="strip-gear-reopen"
-                disabled={busy || !note.trim()}
-                onClick={() => void status('scheduled')}
-                className="rounded border border-border px-2 py-1 disabled:opacity-50"
-              >
-                Reopen
-              </button>
-              {!note.trim() && <span className="text-2xs text-text-tertiary">Reopening needs a note saying why.</span>}
-            </>
-          )}
-          <button
-            type="button"
-            data-testid="strip-gear-remove"
-            disabled={busy}
-            onClick={() => void remove()}
-            className="ml-auto text-text-tertiary hover:text-status-error"
-          >
-            Cancel booking
-          </button>
-        </div>
-      )}
-      {asking && (
-        <div data-testid="strip-gear-dependents-question" role="alertdialog" className="rounded border border-status-warning/40 bg-status-warning/10 p-2">
-          <p className="text-text-primary">{asking.question}</p>
-          <div className="mt-1.5 flex gap-2">
-            <button type="button" data-testid="strip-gear-dependents-cancel" disabled={busy} onClick={() => void remove('cancel')} className="rounded bg-accent px-2 py-1 font-medium text-white">
-              Cancel them too
-            </button>
-            <button type="button" data-testid="strip-gear-dependents-keep" disabled={busy} onClick={() => void remove('keep')} className="rounded border border-border px-2 py-1">
-              Keep them
-            </button>
-            <button type="button" onClick={() => setAsking(null)} className="ml-auto text-text-tertiary">
-              Don’t remove
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
 
 // ─── The picker ─────────────────────────────────────────────────────────────
 
+/** At most this many rows show at a time; an empty search shows exactly
+ *  these first ones by the chosen sort, never the whole inventory. */
+export const GEAR_PICKER_ROWS = 8
+const GEAR_SEARCH_LIMIT = 50
+
+const GEAR_SORTS = [
+  { key: 'available_first', label: 'Available first' },
+  { key: 'name', label: 'A–Z' },
+  { key: 'booked_first', label: 'Booked first' },
+]
+
 function GearPicker({
   projectId,
   strip,
+  onStrip,
   onAdded,
 }: {
   projectId: string
   strip: CalendarStrip
+  /** What is on the strip now: a device already there by its own route is
+   *  changed in its row, not added twice. */
+  onStrip: GearBooking[]
   onAdded: (created: GearBookingsCreated) => Promise<void> | void
 }) {
   const [search, setSearch] = React.useState('')
   const [category, setCategory] = React.useState('')
-  const [data, setData] = React.useState<GearAvailability | null>(null)
-  const [categories, setCategories] = React.useState<string[]>([])
-  const [picked, setPicked] = React.useState<string | null>(null)
+  const [sort, setSort] = React.useState('available_first')
   const [quantity, setQuantity] = React.useState('1')
+  const [open, setOpen] = React.useState(false)
+  const [active, setActive] = React.useState(0)
+  const [data, setData] = React.useState<GearAvailability | null>(null)
+  const [picked, setPicked] = React.useState<string | null>(null)
   const [preview, setPreview] = React.useState<GearBookingsPreview | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
+  const container = React.useRef<HTMLDivElement>(null)
+  const listId = `gear-picker-list-${strip.id}`
+  const direct = new Set(onStrip.filter((b) => !b.added_via_booking_id).map((b) => b.device_id))
 
   React.useEffect(() => {
-    const params = new URLSearchParams({ from: strip.start_date, to: strip.end_date })
+    if (!open) return
+    const params = new URLSearchParams({ from: strip.start_date, to: strip.end_date, sort })
     if (search.trim()) params.set('q', search.trim())
     if (category) params.set('category', category)
+    params.set('limit', String(search.trim() ? GEAR_SEARCH_LIMIT : GEAR_PICKER_ROWS))
     const handle = setTimeout(() => {
       api
         .get<GearAvailability>(`/gear/availability?${params.toString()}`)
         .then((loaded) => {
           setData(loaded)
           setError(null)
-          if (!category && !search.trim()) {
-            setCategories(Array.from(new Set(loaded.devices.map((d) => d.category).filter((c): c is string => !!c))).sort())
-          }
         })
         .catch((err) => setError(err instanceof ApiError ? err.detail : 'The gear could not be loaded. Try again.'))
     }, 150)
     return () => clearTimeout(handle)
-  }, [strip.start_date, strip.end_date, search, category])
+  }, [open, strip.start_date, strip.end_date, search, category, sort])
+
+  React.useEffect(() => {
+    if (!open) return
+    const away = (event: MouseEvent) => {
+      // The dependency popup is portalled outside; a click there is not "away".
+      if (preview) return
+      if (container.current && !container.current.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', away)
+    return () => document.removeEventListener('mousedown', away)
+  }, [open, preview])
+
+  const devices = data ? (search.trim() ? data.devices : data.devices.slice(0, GEAR_PICKER_ROWS)) : []
+  React.useEffect(() => setActive(0), [data])
 
   const wholeQuantity = /^\d+$/.test(quantity.trim()) && Number(quantity) >= 1
-  const entry = (chosen: { association_id: string; quantity: number | null }[] = []) => ({
-    device_id: picked,
+  const entry = (deviceId: string, chosen: { association_id: string; quantity: number | null }[] = []) => ({
+    device_id: deviceId,
     quantity: Number(quantity),
     chosen_dependencies: chosen.map((c) => (c.quantity ? c : { association_id: c.association_id })),
   })
 
-  const create = async (chosen: { association_id: string; quantity: number | null }[] = []) => {
+  const create = async (deviceId: string, chosen: { association_id: string; quantity: number | null }[] = []) => {
     setBusy(true)
     setError(null)
     try {
-      const created = await api.post<GearBookingsCreated>(`/projects/${projectId}/blocks/${strip.id}/gear`, { bookings: [entry(chosen)] })
+      const created = await api.post<GearBookingsCreated>(`/projects/${projectId}/blocks/${strip.id}/gear`, { bookings: [entry(deviceId, chosen)] })
       setPreview(null)
       setPicked(null)
       setQuantity('1')
+      setSearch('')
+      setOpen(false)
       await onAdded(created)
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : 'The gear could not be added. Try again.')
@@ -590,11 +686,15 @@ function GearPicker({
     }
   }
 
-  const add = async () => {
+  const choose = async (device: DeviceAvailability) => {
+    if (busy || direct.has(device.device_id) || !wholeQuantity) return
     setBusy(true)
     setError(null)
+    setPicked(device.device_id)
     try {
-      const planned = await api.post<GearBookingsPreview>(`/projects/${projectId}/blocks/${strip.id}/gear/preview`, { bookings: [entry()] })
+      const planned = await api.post<GearBookingsPreview>(`/projects/${projectId}/blocks/${strip.id}/gear/preview`, {
+        bookings: [entry(device.device_id)],
+      })
       if (planned.suggestions.length > 0) {
         setPreview(planned)
         setBusy(false)
@@ -606,76 +706,78 @@ function GearPicker({
       return
     }
     setBusy(false)
-    await create()
+    await create(device.device_id)
+  }
+
+  const onKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape') {
+      setOpen(false)
+      return
+    }
+    if (!open && (event.key === 'ArrowDown' || event.key === 'Enter')) {
+      setOpen(true)
+      return
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setActive((index) => Math.min(index + 1, Math.max(devices.length - 1, 0)))
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActive((index) => Math.max(index - 1, 0))
+    } else if (event.key === 'Enter' && devices[active]) {
+      event.preventDefault()
+      void choose(devices[active])
+    }
   }
 
   return (
-    <div data-testid="gear-picker" className="mt-2 rounded-md border border-border bg-bg-secondary p-2 text-xs">
-      <div className="flex flex-wrap gap-2">
-        <input
-          data-testid="gear-picker-search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search gear"
-          className="h-7 flex-1 rounded-md border border-border bg-bg-primary px-2"
-        />
+    <div ref={container} data-testid="gear-picker" className="relative mt-2 text-xs" onFocus={() => setOpen(true)}>
+      <input
+        data-testid="gear-picker-search"
+        role="combobox"
+        aria-label="Add gear"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-activedescendant={open && devices[active] ? `${listId}-${devices[active].device_id}` : undefined}
+        value={search}
+        onChange={(event) => {
+          setSearch(event.target.value)
+          setOpen(true)
+        }}
+        onKeyDown={onKey}
+        placeholder="Add gear — type a name or category"
+        className="h-8 w-full rounded-md border border-border bg-bg-primary px-2 text-sm"
+      />
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <label className="inline-flex items-center gap-1 text-text-secondary">
+          Sort
+          <select
+            data-testid="gear-picker-sort"
+            value={sort}
+            onChange={(event) => setSort(event.target.value)}
+            className="h-6 rounded-md border border-border bg-bg-primary px-1"
+          >
+            {GEAR_SORTS.map((entry) => (
+              <option key={entry.key} value={entry.key}>
+                {entry.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <select
           data-testid="gear-picker-category"
           aria-label="Category"
           value={category}
           onChange={(event) => setCategory(event.target.value)}
-          className="h-7 rounded-md border border-border bg-bg-primary px-1"
+          className="h-6 rounded-md border border-border bg-bg-primary px-1"
         >
           <option value="">Any category</option>
-          {categories.map((name) => (
+          {(data?.categories ?? []).map((name) => (
             <option key={name} value={name}>
               {name}
             </option>
           ))}
         </select>
-      </div>
-      <p className="mt-1 text-2xs text-text-tertiary">
-        For {dayLabel(strip.start_date, true)} – {dayLabel(strip.end_date, true)}; the lowest day counts. Hover a line for each day.
-      </p>
-
-      {error && (
-        <p role="alert" className="mt-2 text-status-error">
-          {error}
-        </p>
-      )}
-      {data === null ? (
-        !error && <p className="mt-2 text-text-secondary">Loading the gear…</p>
-      ) : data.devices.length === 0 ? (
-        <p data-testid="gear-picker-empty" className="mt-2 text-text-secondary">
-          No gear matches. Change the search or the category, or add the item under Catalog → Equipment first.
-        </p>
-      ) : (
-        <ul className="mt-2 max-h-64 space-y-0.5 overflow-y-auto">
-          {data.devices.map((device) => (
-            <li key={device.device_id} data-testid="gear-picker-row" className="flex items-center gap-2">
-              <input
-                type="radio"
-                name={`gear-pick-${strip.id}`}
-                aria-label={`Pick ${device.name}`}
-                checked={picked === device.device_id}
-                onChange={() => setPicked(device.device_id)}
-              />
-              <DeviceThumb url={device.thumbnail_url} name={device.name} size={24} />
-              <span className="w-28 truncate text-text-primary">{device.name}</span>
-              <span
-                data-testid="gear-picker-availability"
-                data-overbooked={device.overbooked ? 'true' : undefined}
-                title={dayBreakdown(device)}
-                className={cn('flex-1 truncate', device.min_available > 0 ? 'text-status-success' : 'text-status-error')}
-              >
-                {availabilityLine(device)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-2 flex flex-wrap items-center gap-2">
         <label className="inline-flex items-center gap-1 text-text-secondary">
           Quantity
           <input
@@ -683,27 +785,89 @@ function GearPicker({
             inputMode="numeric"
             value={quantity}
             onChange={(event) => setQuantity(event.target.value)}
-            className="h-7 w-14 rounded-md border border-border bg-bg-primary px-2"
+            className="h-6 w-12 rounded-md border border-border bg-bg-primary px-2"
           />
         </label>
-        <button
-          type="button"
-          data-testid="gear-picker-add"
-          disabled={busy || !picked || !wholeQuantity}
-          onClick={() => void add()}
-          className="rounded-md bg-accent px-2 py-1 font-medium text-white disabled:opacity-50"
-        >
-          Add to strip
-        </button>
-        {!picked && <span className="text-text-tertiary">Pick a device to add. It starts as scheduled.</span>}
-        {picked && !wholeQuantity && <span className="text-text-tertiary">Type a whole number of at least 1.</span>}
+        {!wholeQuantity && <span data-testid="gear-picker-quantity-hint" className="text-text-tertiary">Type a whole number of at least 1 before choosing.</span>}
       </div>
+
+      {open && (
+        <div data-testid="gear-picker-dropdown" className="absolute left-0 right-0 z-20 mt-1 rounded-md border border-border bg-bg-primary p-1 shadow-lg">
+          <p className="px-2 pb-1 text-2xs text-text-tertiary">
+            For {dayLabel(strip.start_date, true)} – {dayLabel(strip.end_date, true)}; the lowest day counts. Hover a line for each day.
+          </p>
+          {error && (
+            <p role="alert" className="p-2 text-status-error">
+              {error}
+            </p>
+          )}
+          {data === null ? (
+            !error && <p className="p-2 text-text-secondary">Loading the gear…</p>
+          ) : devices.length === 0 ? (
+            <p data-testid="gear-picker-empty" className="p-2 text-text-secondary">
+              No gear matches. Change the search or the category, or add the item under Catalog → Equipment first.
+            </p>
+          ) : (
+            <ul id={listId} role="listbox" aria-label="Gear" className="max-h-[22rem] overflow-y-auto">
+              {devices.map((device, index) => {
+                const here = direct.has(device.device_id)
+                return (
+                  <li
+                    key={device.device_id}
+                    id={`${listId}-${device.device_id}`}
+                    role="option"
+                    aria-selected={index === active}
+                    aria-disabled={here || !wholeQuantity}
+                    data-testid="gear-picker-row"
+                    onMouseDown={(event) => {
+                      event.preventDefault()
+                      void choose(device)
+                    }}
+                    onMouseEnter={() => setActive(index)}
+                    className={cn(
+                      'flex cursor-pointer items-center gap-2 rounded px-2 py-1.5',
+                      index === active && 'bg-bg-secondary',
+                      here && 'cursor-default opacity-60',
+                      busy && picked === device.device_id && 'opacity-60',
+                    )}
+                  >
+                    <DeviceThumb url={device.thumbnail_url} name={device.name} size={28} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm text-text-primary">{device.name}</span>
+                      <span className="flex flex-wrap gap-x-2 text-text-tertiary">
+                        {device.category && <span data-testid="gear-picker-category-name">{device.category}</span>}
+                        <span
+                          data-testid="gear-picker-availability"
+                          data-overbooked={device.overbooked ? 'true' : undefined}
+                          title={dayBreakdown(device)}
+                          className={cn(device.min_available > 0 ? 'text-status-success' : 'text-status-error')}
+                        >
+                          {availabilityLine(device)}
+                        </span>
+                        {here && <span data-testid="gear-picker-here">on this strip — change the quantity there</span>}
+                      </span>
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {data && data.total > devices.length && (
+            <p data-testid="gear-picker-more" className="px-2 pt-1 text-text-tertiary">
+              Showing {devices.length} of {data.total}. Type to narrow it down.
+            </p>
+          )}
+        </div>
+      )}
 
       <DependencyDialog
         preview={preview}
         busy={busy}
-        onCancel={() => setPreview(null)}
-        onConfirm={(chosen) => void create(chosen)}
+        onCancel={() => {
+          setPreview(null)
+          setPicked(null)
+        }}
+        onConfirm={(chosen) => picked && void create(picked, chosen)}
       />
     </div>
   )

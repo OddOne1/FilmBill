@@ -4553,7 +4553,7 @@ export interface paths {
         /**
          * Gear Availability
          * @description Many devices at once, for the picker and the planner. Active devices
-         *     only, at most 500, by name.
+         *     only, at most 500, by name unless `sort` says otherwise.
          */
         get: operations["gear_availability_gear_availability_get"];
         put?: never;
@@ -6142,7 +6142,8 @@ export interface paths {
         /**
          * Project Gear
          * @description Per strip: the bookings with their warnings, counts in pieces and the
-         *     total weight. Removed (`cancelled`) bookings are not listed. No prices.
+         *     total weight. Removed (`cancelled`) bookings only with
+         *     `include_cancelled`; they are never counted or weighed. No prices.
          */
         get: operations["project_gear_projects__project_id__gear_get"];
         put?: never;
@@ -6231,7 +6232,10 @@ export interface paths {
         /**
          * Set Gear Status
          * @description scheduled → booked (by hand, the note says how), or back to scheduled
-         *     with a note. Cancelling is Remove.
+         *     with a note. Cancelling is Remove. UI-2: a removed booking is restored
+         *     with `scheduled` — refused when the device is on the strip again by the
+         *     same route, or when it came with a booking that is no longer there. The
+         *     answer carries the overbooking warning if the restore made one.
          */
         post: operations["set_gear_status_projects__project_id__gear__booking_id__status_post"];
         delete?: never;
@@ -12116,6 +12120,11 @@ export interface components {
         };
         /** GearAvailabilityResponse */
         GearAvailabilityResponse: {
+            /**
+             * Categories
+             * @default []
+             */
+            categories: string[];
             /** Devices */
             devices: components["schemas"]["DeviceAvailability"][];
             /**
@@ -12128,6 +12137,11 @@ export interface components {
              * Format: date
              */
             range_start: string;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /** GearBookingResponse */
         GearBookingResponse: {
@@ -25276,6 +25290,10 @@ export interface operations {
                 to: string;
                 category?: string | null;
                 q?: string | null;
+                /** @description UI-2, the picker: `available_first` (most pieces free on the lowest day first), `name` (A–Z), `booked_first` (most pieces booked or scheduled on the lowest day first). Ties by name. */
+                sort?: string;
+                /** @description UI-2: at most this many devices; `total` says how many matched. */
+                limit?: number | null;
             };
             header?: {
                 "X-Company-Id"?: string | null;
@@ -28268,7 +28286,10 @@ export interface operations {
     };
     project_gear_projects__project_id__gear_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description UI-2: also list removed (`cancelled`) bookings, for the strip's "Not on this strip" fold with Restore. */
+                include_cancelled?: boolean;
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };

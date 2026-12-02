@@ -1,5 +1,7 @@
+import * as React from 'react'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('@/lib/api', () => ({
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn() },
@@ -16,9 +18,9 @@ vi.mock('@/lib/api', () => ({
 }))
 vi.mock('next/navigation', () => ({ usePathname: () => '/projects/p1', useParams: () => ({ id: 'p1' }) }))
 
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { datesBetween, monthGridFor } from '@/lib/calendar-dates'
-import { StripGear } from '../[id]/calendar/strip-gear'
+import { StripGear, GEAR_PICKER_ROWS } from '../[id]/calendar/strip-gear'
 import { MonthGrid } from '../[id]/calendar/month-grid'
 import { GearTab } from '../[id]/gear-tab'
 import { GearPlanner } from '../../catalog/equipment/gear-planner'
@@ -34,13 +36,14 @@ import type {
 } from '@/types'
 
 /**
- * Gear on the calendar (B2c-2 part 3).
+ * Gear on the calendar (B2c-2 part 3; UI-2 made it one row per booking).
  *
  * Rendered with the API's own shapes. Under test is what the screens SEND —
  * the device and quantity, the ticked `ask` dependencies with their
- * quantities, a swap, a "book anyway" note, the answer to "what about the
- * batteries?" — and which of the API's numbers they draw. Availability,
- * shortages, counts and weights are never worked out on the page.
+ * quantities, a swap, a "book anyway" note, the note with the check and the
+ * cross, the answer to "what about the batteries?", the picker's sort — and
+ * which of the API's numbers they draw. Availability, shortages, counts and
+ * weights are never worked out on the page.
  */
 
 const SHOOT: CalendarStrip = {
@@ -221,9 +224,10 @@ const LIGHT: DeviceAvailability = {
   ],
 }
 
-function routeGets(devices: DeviceAvailability[] = [CAMERA_A, LIGHT]) {
+function routeGets(devices: DeviceAvailability[] = [CAMERA_A, LIGHT], total = devices.length) {
   vi.mocked(api.get).mockImplementation(async (path: string) => {
-    if (path.startsWith('/gear/availability')) return { range_start: '2026-07-06', range_end: '2026-07-08', devices }
+    if (path.startsWith('/gear/availability'))
+      return { range_start: '2026-07-06', range_end: '2026-07-08', devices, total, categories: ['Camera', 'Light', 'Power'] }
     throw new Error(`unexpected GET ${path}`)
   })
 }
@@ -250,36 +254,235 @@ const WITH_FILTER: GearBookingsPreview = {
   ],
 }
 
-async function pickCamera(quantity = '2') {
-  fireEvent.click(screen.getByTestId('strip-gear-add'))
-  await screen.findAllByTestId('gear-picker-row')
-  fireEvent.click(screen.getByRole('radio', { name: 'Pick Camera A' }))
-  fireEvent.change(screen.getByTestId('gear-picker-quantity'), { target: { value: quantity } })
-  fireEvent.click(screen.getByTestId('gear-picker-add'))
+
+/** The strip as the API holds it: `onChanged` reloads, as the tabs do. */
+function Live({ initial, added }: { initial: GearBooking[]; added: GearBooking[] }) {
+  const [list, setList] = React.useState(initial)
+  return <StripGear projectId="p1" strip={SHOOT} gear={gearStrip(list)} canEdit onChanged={() => setList([...initial, ...added])} />
 }
 
-describe('the strip panel: Gear', () => {
+const row = (text: string) => screen.getAllByTestId('strip-gear-row').find((li) => li.textContent?.includes(text)) as HTMLElement
+
+async function openPicker() {
+  const user = userEvent.setup()
+  await user.click(screen.getByTestId('gear-picker-search'))
+  return { user, rows: await screen.findAllByTestId('gear-picker-row') }
+}
+
+async function chooseCamera(quantity = '2') {
+  fireEvent.change(screen.getByTestId('gear-picker-quantity'), { target: { value: quantity } })
+  const { rows } = await openPicker()
+  fireEvent.mouseDown(rows[0])
+}
+
+const ASKS = {
+  removed: false,
+  booking: booking({ status: 'booked' }),
+  dependents: [BATTERY],
+  dependents_choice: null,
+  question: 'Camera A was booked with 4 × Battery. Cancel them too, or keep them on the strip as bookings of their own?',
+}
+const REMOVED = { removed: true, booking: booking({ status: 'cancelled' }), dependents: [BATTERY], dependents_choice: 'cancel', question: null }
+
+describe('the strip panel: one row per booking', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    // reset, not clear: a queued one-time answer must not leak into the next test.
+    vi.resetAllMocks()
     routeGets()
   })
 
-  it('lists the bookings with quantity, status chip, the parent and an overbooked marker with the API sentence', () => {
+  it('a row shows quantity × device, the parent, days, status and the API’s overbooked sentence', () => {
     renderGear([booking({ warning: WARNING }), BATTERY])
     const rows = screen.getAllByTestId('strip-gear-row')
-    expect(rows.map((row) => row.textContent)).toEqual([
+    expect(rows.map((li) => li.textContent)).toEqual([
       expect.stringContaining('2 × Camera A'),
       expect.stringContaining('4 × Battery · with Camera A'),
     ])
+    expect(within(rows[0]).getByTestId('strip-gear-days-summary')).toHaveTextContent('6–8 Jul')
+    expect(within(rows[0]).getByTestId('strip-gear-status')).toHaveTextContent('scheduled')
     expect(within(rows[0]).getByTestId('strip-gear-overbooked')).toHaveAttribute('title', WARNING.message)
     expect(within(rows[1]).queryByTestId('strip-gear-overbooked')).toBeNull()
     expect(screen.getByTestId('strip-gear-counts')).toHaveTextContent('6 scheduled')
   })
 
-  it('the picker shows owned · available · booked · scheduled as the API counted them, with the days on hover', async () => {
+  it('no checkbox and no bulk button anywhere on a collapsed strip', () => {
+    renderGear([booking(), BATTERY, booking({ id: 'g3', device_id: 'light', device_name: 'Light', status: 'booked' })])
+    expect(screen.queryAllByRole('checkbox')).toEqual([])
+    expect(document.querySelector('input[type="checkbox"]')).toBeNull()
+    expect(screen.queryByText(/Mark selected as booked/)).toBeNull()
+  })
+
+  it('the note asks how it was confirmed while scheduled, and for a reason once booked', () => {
+    renderGear([booking(), booking({ id: 'g3', device_id: 'light', device_name: 'Light', status: 'booked' })])
+    expect(within(row('Camera A')).getByTestId('strip-gear-note')).toHaveAttribute('placeholder', 'Confirmed how? e.g. by phone')
+    expect(within(row('Light')).getByTestId('strip-gear-note')).toHaveAttribute('placeholder', 'Reason (optional)')
+  })
+
+  it('scheduled: the check marks it booked and sends the note', async () => {
+    vi.mocked(api.post).mockResolvedValue(booking({ status: 'booked' }))
+    const onChanged = renderGear([booking()])
+    fireEvent.change(screen.getByTestId('strip-gear-note'), { target: { value: 'by phone' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mark booked' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/gear/g1/status', { status: 'booked', note: 'by phone' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+  })
+
+  it('scheduled: the cross takes it off the strip at once (cancelled — gear has no declined), with the note', async () => {
+    vi.mocked(api.post).mockResolvedValue({ removed: true, booking: booking({ status: 'cancelled' }), dependents: [], dependents_choice: null, question: null })
+    renderGear([booking({ device_id: 'light', device_name: 'Light' })])
+    fireEvent.change(screen.getByTestId('strip-gear-note'), { target: { value: 'not needed' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/gear/g1/remove', { note: 'not needed' }))
+    expect(screen.queryByTestId('strip-gear-confirm')).toBeNull()
+    expect(vi.mocked(api.post).mock.calls.some(([path]) => String(path).endsWith('/status'))).toBe(false)
+  })
+
+  it('booked: the check is a muted mark, and the cross asks before cancelling', async () => {
+    vi.mocked(api.post).mockResolvedValue({ removed: true, booking: booking({ status: 'cancelled' }), dependents: [], dependents_choice: null, question: null })
+    renderGear([booking({ status: 'booked' })])
+    expect(screen.queryByRole('button', { name: 'Mark booked' })).toBeNull()
+    expect(screen.getByTestId('strip-gear-booked-mark')).toHaveTextContent('booked')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(api.post).not.toHaveBeenCalled()
+    expect(screen.getByTestId('strip-gear-confirm')).toHaveTextContent('Cancel 2 × Camera A on 6–8 Jul? It stays in the history.')
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(screen.queryByTestId('strip-gear-confirm')).toBeNull()
+    expect(api.post).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByTestId('strip-gear-note'), { target: { value: 'shoot cut' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/gear/g1/remove', { note: 'shoot cut' }))
+  })
+
+  it('a booked parent: after the confirmation it still asks what happens to its dependents, and sends the answer', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce(ASKS).mockResolvedValueOnce(REMOVED)
+    renderGear([booking({ status: 'booked' }), { ...BATTERY, status: 'booked' }])
+    fireEvent.change(within(row('Camera A')).getByTestId('strip-gear-note'), { target: { value: 'shoot cut' } })
+    fireEvent.click(within(row('Camera A')).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }))
+    const question = await screen.findByTestId('strip-gear-dependents-question')
+    expect(question).toHaveTextContent('Camera A was booked with 4 × Battery. Cancel them too, or keep them')
+    // The first request names no answer: the API, not the page, decides to ask.
+    expect(api.post).toHaveBeenNthCalledWith(1, '/projects/p1/gear/g1/remove', { note: 'shoot cut' })
+    expect(api.post).toHaveBeenCalledTimes(1)
+    fireEvent.click(within(question).getByTestId('strip-gear-dependents-cancel'))
+    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith('/projects/p1/gear/g1/remove', { note: 'shoot cut', dependents: 'cancel' }))
+    await waitFor(() => expect(screen.queryByTestId('strip-gear-dependents-question')).toBeNull())
+  })
+
+  it('a scheduled parent asks about its dependents too; Keep them sends keep, Don’t remove sends nothing', async () => {
+    vi.mocked(api.post)
+      .mockResolvedValueOnce({ ...ASKS, booking: booking() })
+      .mockResolvedValueOnce({ ...ASKS, booking: booking() })
+      .mockResolvedValueOnce({ ...REMOVED, dependents_choice: 'keep' })
+    renderGear([booking(), BATTERY])
+    fireEvent.click(within(row('Camera A')).getByRole('button', { name: 'Cancel' }))
+    const question = await screen.findByTestId('strip-gear-dependents-question')
+    fireEvent.click(within(question).getByRole('button', { name: 'Don’t remove' }))
+    expect(screen.queryByTestId('strip-gear-dependents-question')).toBeNull()
+    expect(api.post).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(within(row('Camera A')).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(await screen.findByTestId('strip-gear-dependents-question')).getByTestId('strip-gear-dependents-keep'))
+    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith('/projects/p1/gear/g1/remove', { note: null, dependents: 'keep' }))
+  })
+
+  it('removed bookings sit dimmed under “Not on this strip”, with Restore', async () => {
+    vi.mocked(api.post).mockResolvedValue(booking())
+    renderGear([booking({ id: 'g3', device_id: 'light', device_name: 'Light' }), booking({ status: 'cancelled', removal_note: 'shoot cut' })])
+    expect(screen.getAllByTestId('strip-gear-row')).toHaveLength(1)
+    const gone = screen.getByTestId('strip-gear-gone')
+    expect(within(gone).getByText('Not on this strip (1)')).toBeInTheDocument()
+    const goneRow = within(gone).getByTestId('strip-gear-gone-row')
+    expect(goneRow).toHaveTextContent('2 × Camera A')
+    expect(goneRow).toHaveTextContent('shoot cut')
+    expect(goneRow.className).toMatch(/opacity-60/)
+    fireEvent.click(within(goneRow).getByRole('button', { name: 'Restore' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/gear/g1/status', { status: 'scheduled', note: null }))
+    expect(screen.queryByTestId('gear-overbooking-dialog')).toBeNull()
+  })
+
+  it('a restore that comes back short opens the overbooking popup', async () => {
+    vi.mocked(api.post).mockResolvedValue(booking({ warning: WARNING }))
+    renderGear([booking({ status: 'cancelled' })])
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+    const dialog = await screen.findByTestId('gear-overbooking-dialog')
+    expect(within(dialog).getByTestId('gear-overbooking-shortage')).toHaveTextContent('Camera A: short by 1 (3 owned, 2 wanted)')
+  })
+
+  it('a refused restore shows the API’s sentence', async () => {
+    vi.mocked(api.post).mockRejectedValue(new ApiError(409, 'Camera A is already on this strip again, added after this was removed. Change that booking instead.'))
+    renderGear([booking({ status: 'cancelled' })])
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Camera A is already on this strip again, added after this was removed.')
+  })
+
+  it('every control works from the keyboard', async () => {
+    vi.mocked(api.post).mockResolvedValue(booking({ status: 'booked' }))
+    renderGear([booking()])
+    const user = userEvent.setup()
+    screen.getByTestId('strip-gear-note').focus()
+    await user.keyboard('by mail')
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Mark booked' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/gear/g1/status', { status: 'booked', note: 'by mail' }))
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    screen.getByTestId('strip-gear-name').focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByTestId('strip-gear-editor')).toBeInTheDocument()
+  })
+
+  it('a dependent changed by hand shows the API sentence that it no longer follows', async () => {
+    vi.mocked(api.patch).mockResolvedValue({
+      booking: { ...BATTERY, quantity: 5, follows_parent: false },
+      warnings: [],
+      recalculated: [],
+      stopped_following: true,
+      message: 'Battery no longer follows Camera A: its quantity and days stay as you set them.',
+    })
+    renderGear([booking(), BATTERY])
+    fireEvent.click(within(row('Battery')).getByTestId('strip-gear-name'))
+    expect(screen.getByText('Added with Camera A — 2 per Camera A, follows its quantity.')).toBeInTheDocument()
+    expect(screen.getByTestId('strip-gear-save-quantity')).toBeDisabled()
+    expect(screen.getByText('Change the number to save it.')).toBeInTheDocument()
+    fireEvent.change(screen.getByTestId('strip-gear-quantity-input'), { target: { value: '5' } })
+    fireEvent.click(screen.getByTestId('strip-gear-save-quantity'))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/projects/p1/gear/g2', { quantity: 5 }))
+    expect(await screen.findByTestId('strip-gear-notice')).toHaveTextContent(
+      'Battery no longer follows Camera A: its quantity and days stay as you set them.',
+    )
+  })
+
+  it('is read-only without projects.edit and says why', () => {
+    renderGear([booking(), BATTERY, booking({ id: 'g9', status: 'cancelled', device_id: 'light', device_name: 'Light' })], { canEdit: false })
+    expect(screen.getByTestId('strip-gear-read-only')).toHaveTextContent('needs the project edit permission')
+    expect(screen.queryByTestId('gear-picker-search')).toBeNull()
+    expect(screen.queryByTestId('strip-gear-note')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mark booked' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull()
+    fireEvent.click(within(row('Camera A')).getByTestId('strip-gear-name'))
+    expect(screen.queryByTestId('strip-gear-save-days')).toBeNull()
+  })
+})
+
+describe('the strip panel: the Add gear picker', () => {
+  beforeEach(() => {
+    // reset, not clear: a queued one-time answer must not leak into the next test.
+    vi.resetAllMocks()
+    routeGets()
+  })
+
+  it('opens on focus, asks for the first rows with the most available first, and draws the API’s numbers', async () => {
     renderGear([])
-    fireEvent.click(screen.getByTestId('strip-gear-add'))
-    const rows = await screen.findAllByTestId('gear-picker-row')
+    expect(screen.queryByTestId('gear-picker-dropdown')).toBeNull()
+    const { rows } = await openPicker()
+    expect(api.get).toHaveBeenCalledWith(`/gear/availability?from=2026-07-06&to=2026-07-08&sort=available_first&limit=${GEAR_PICKER_ROWS}`)
+    expect(within(rows[0]).getByText('Camera A')).toBeInTheDocument()
+    expect(within(rows[0]).getByTestId('gear-picker-category-name')).toHaveTextContent('Camera')
+    expect(within(rows[0]).getByTestId('device-thumb-placeholder')).toBeInTheDocument()
     const camera = within(rows[0]).getByTestId('gear-picker-availability')
     expect(camera).toHaveTextContent('3 owned · 1 available · 1 booked · 1 scheduled')
     expect(camera.getAttribute('title')).toBe(
@@ -292,38 +495,81 @@ describe('the strip panel: Gear', () => {
     const light = within(rows[1]).getByTestId('gear-picker-availability')
     expect(light).toHaveTextContent('2 owned · -1 available · 2 booked · 1 scheduled')
     expect(light).toHaveAttribute('data-overbooked', 'true')
-    expect(api.get).toHaveBeenCalledWith('/gear/availability?from=2026-07-06&to=2026-07-08')
-    fireEvent.change(screen.getByTestId('gear-picker-search'), { target: { value: 'cam' } })
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/gear/availability?from=2026-07-06&to=2026-07-08&q=cam'))
   })
 
-  it('the Add button is dead until a device is picked, and says so', async () => {
+  it('an empty search shows at most 8 rows, never the whole inventory', async () => {
+    const twelve = Array.from({ length: 12 }, (_, i) => ({ ...CAMERA_A, device_id: `d${i}`, name: `Device ${String(i).padStart(2, '0')}` }))
+    routeGets(twelve, 30)
     renderGear([])
-    fireEvent.click(screen.getByTestId('strip-gear-add'))
-    await screen.findAllByTestId('gear-picker-row')
-    expect(screen.getByTestId('gear-picker-add')).toBeDisabled()
-    expect(screen.getByText('Pick a device to add. It starts as scheduled.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('radio', { name: 'Pick Camera A' }))
-    fireEvent.change(screen.getByTestId('gear-picker-quantity'), { target: { value: '0' } })
-    expect(screen.getByTestId('gear-picker-add')).toBeDisabled()
-    expect(screen.getByText('Type a whole number of at least 1.')).toBeInTheDocument()
+    const { rows } = await openPicker()
+    expect(rows).toHaveLength(GEAR_PICKER_ROWS)
+    expect(GEAR_PICKER_ROWS).toBe(8)
+    expect(screen.getByTestId('gear-picker-more')).toHaveTextContent('Showing 8 of 30. Type to narrow it down.')
   })
 
-  it('without ask dependencies, a pick is added at once and the notice names what came with it', async () => {
+  it('a typed search asks for more, and a different sort is a different request', async () => {
+    renderGear([])
+    const { user } = await openPicker()
+    expect(within(screen.getByTestId('gear-picker-sort')).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Available first',
+      'A–Z',
+      'Booked first',
+    ])
+    await user.type(screen.getByTestId('gear-picker-search'), 'cam')
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/gear/availability?from=2026-07-06&to=2026-07-08&sort=available_first&q=cam&limit=50'))
+    for (const sort of ['name', 'booked_first']) {
+      fireEvent.change(screen.getByTestId('gear-picker-sort'), { target: { value: sort } })
+      await waitFor(() => expect(api.get).toHaveBeenCalledWith(`/gear/availability?from=2026-07-06&to=2026-07-08&sort=${sort}&q=cam&limit=50`))
+    }
+  })
+
+  it('the category filter lists the API’s categories and sends the one chosen', async () => {
+    renderGear([])
+    await openPicker()
+    expect(within(screen.getByTestId('gear-picker-category')).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Any category',
+      'Camera',
+      'Light',
+      'Power',
+    ])
+    fireEvent.change(screen.getByTestId('gear-picker-category'), { target: { value: 'Power' } })
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/gear/availability?from=2026-07-06&to=2026-07-08&sort=available_first&category=Power&limit=8'))
+  })
+
+  it('without ask dependencies a choice is added at once; the list closes and the cursor goes to its note', async () => {
     vi.mocked(api.post).mockImplementation(async (path: string) => {
       if (path.endsWith('/preview')) return NO_SUGGESTIONS
       return { bookings: [booking(), BATTERY], warnings: [], suggestions: [] }
     })
-    const onChanged = renderGear([])
-    await pickCamera()
+    render(<Live initial={[]} added={[booking(), BATTERY]} />)
+    await chooseCamera()
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith('/projects/p1/blocks/b1/gear', {
         bookings: [{ device_id: 'camA', quantity: 2, chosen_dependencies: [] }],
       }),
     )
-    await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    expect(screen.getByTestId('strip-gear-notice')).toHaveTextContent('2 × Camera A added as scheduled, with 4 × Battery.')
+    await waitFor(() => expect(within(row('Camera A')).getByTestId('strip-gear-note')).toHaveFocus())
+    expect(screen.queryByTestId('gear-picker-dropdown')).toBeNull()
+    expect(screen.getByTestId('strip-gear-notice')).toHaveTextContent('Camera A came with 4 × Battery.')
     expect(screen.queryByTestId('gear-dependencies-dialog')).toBeNull()
+    expect(screen.getByTestId('gear-picker-quantity')).toHaveValue('1')
+  })
+
+  it('a quantity that is not a whole number stops a choice and says why', async () => {
+    renderGear([])
+    fireEvent.change(screen.getByTestId('gear-picker-quantity'), { target: { value: '0' } })
+    expect(screen.getByTestId('gear-picker-quantity-hint')).toHaveTextContent('Type a whole number of at least 1 before choosing.')
+    const { rows } = await openPicker()
+    fireEvent.mouseDown(rows[0])
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('a device already on the strip is changed in its row, not added twice', async () => {
+    renderGear([booking()])
+    const { rows } = await openPicker()
+    expect(within(rows[0]).getByTestId('gear-picker-here')).toHaveTextContent('on this strip — change the quantity there')
+    fireEvent.mouseDown(rows[0])
+    expect(api.post).not.toHaveBeenCalled()
   })
 
   it('the dependency popup lists the ask ones unticked with their quantities and the always ones as added automatically', async () => {
@@ -332,7 +578,7 @@ describe('the strip panel: Gear', () => {
       return { bookings: [booking(), BATTERY], warnings: [], suggestions: [] }
     })
     renderGear([])
-    await pickCamera()
+    await chooseCamera()
     const dialog = await screen.findByTestId('gear-dependencies-dialog')
     expect(within(dialog).getByText('2 × Camera A: also book?')).toBeInTheDocument()
     expect(within(dialog).getByTestId('gear-dependency-always')).toHaveTextContent('Added automatically: 4 × Battery.')
@@ -356,7 +602,7 @@ describe('the strip panel: Gear', () => {
       return { bookings: [booking(), BATTERY], warnings: [], suggestions: [] }
     })
     renderGear([])
-    await pickCamera()
+    await chooseCamera()
     fireEvent.click(within(await screen.findByTestId('gear-dependencies-dialog')).getByTestId('gear-dependencies-confirm'))
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith('/projects/p1/blocks/b1/gear', {
@@ -372,7 +618,7 @@ describe('the strip panel: Gear', () => {
     })
     vi.mocked(api.patch).mockResolvedValue({ booking: booking({ device_id: 'camB', device_name: 'Camera B' }), warnings: [], recalculated: [], stopped_following: false, message: null })
     renderGear([])
-    await pickCamera()
+    await chooseCamera()
     const dialog = await screen.findByTestId('gear-overbooking-dialog')
     expect(within(dialog).getByTestId('gear-overbooking-shortage')).toHaveTextContent('Camera A: short by 1 (3 owned, 2 wanted)')
     expect(within(dialog).getByText(WARNING.message)).toBeInTheDocument()
@@ -393,7 +639,7 @@ describe('the strip panel: Gear', () => {
     })
     vi.mocked(api.patch).mockResolvedValue({ booking: booking({ warning: WARNING, overbooking_note: 'renting in' }), warnings: [WARNING], recalculated: [], stopped_following: false, message: null })
     renderGear([])
-    await pickCamera()
+    await chooseCamera()
     const dialog = await screen.findByTestId('gear-overbooking-dialog')
     fireEvent.change(within(dialog).getByTestId('gear-overbooking-note'), { target: { value: 'renting in' } })
     fireEvent.click(within(dialog).getByTestId('gear-overbooking-book-anyway'))
@@ -409,83 +655,42 @@ describe('the strip panel: Gear', () => {
       return { bookings: [booking({ warning: WARNING })], warnings: [WARNING], suggestions: [] }
     })
     renderGear([])
-    await pickCamera()
+    await chooseCamera()
     fireEvent.click(within(await screen.findByTestId('gear-overbooking-dialog')).getByTestId('gear-overbooking-cancel'))
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith('/projects/p1/gear/g1/remove', { note: 'Not booked: overbooked', dependents: 'cancel' }),
     )
   })
 
-  it('removing a parent asks what happens to its dependents, and sends the answer', async () => {
-    vi.mocked(api.post).mockResolvedValueOnce({
-      removed: false,
-      booking: booking(),
-      dependents: [BATTERY],
-      dependents_choice: null,
-      question: 'Camera A was booked with 4 × Battery. Cancel them too, or keep them on the strip as bookings of their own?',
+  it('from the keyboard: arrows move, Enter chooses, Escape closes', async () => {
+    vi.mocked(api.post).mockImplementation(async (path: string) => {
+      if (path.endsWith('/preview')) return { ...NO_SUGGESTIONS, bookings: [{ ...NO_SUGGESTIONS.bookings[0], device_id: 'light', device_name: 'Light' }] }
+      return { bookings: [booking({ device_id: 'light', device_name: 'Light' })], warnings: [], suggestions: [] }
     })
-    vi.mocked(api.post).mockResolvedValueOnce({ removed: true, booking: booking({ status: 'cancelled' }), dependents: [BATTERY], dependents_choice: 'cancel', question: null })
-    renderGear([booking(), BATTERY])
-    fireEvent.click(screen.getByRole('button', { name: /2 × Camera A/ }))
-    fireEvent.change(screen.getByTestId('strip-gear-note'), { target: { value: 'shoot cut' } })
-    fireEvent.click(screen.getByTestId('strip-gear-remove'))
-    const question = await screen.findByTestId('strip-gear-dependents-question')
-    expect(question).toHaveTextContent('Camera A was booked with 4 × Battery. Cancel them too, or keep them')
-    expect(api.post).toHaveBeenLastCalledWith('/projects/p1/gear/g1/remove', { note: 'shoot cut' })
-    fireEvent.click(within(question).getByTestId('strip-gear-dependents-cancel'))
-    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith('/projects/p1/gear/g1/remove', { note: 'shoot cut', dependents: 'cancel' }))
-    await waitFor(() => expect(screen.queryByTestId('strip-gear-dependents-question')).toBeNull())
-  })
-
-  it('Mark booked sends the note, and Mark selected as booked sends the ticked ones', async () => {
-    vi.mocked(api.post).mockResolvedValue(booking({ status: 'booked' }))
-    renderGear([booking(), BATTERY])
-    fireEvent.click(screen.getByRole('button', { name: /2 × Camera A/ }))
-    fireEvent.change(screen.getByTestId('strip-gear-note'), { target: { value: 'by phone' } })
-    fireEvent.click(screen.getByTestId('strip-gear-book'))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/gear/g1/status', { status: 'booked', note: 'by phone' }))
-
-    vi.mocked(api.post).mockResolvedValue({ changed: 2, skipped: [], bookings: [] })
-    expect(screen.getByTestId('strip-gear-bulk-book')).toBeDisabled()
-    expect(screen.getByText('Tick the scheduled gear that is confirmed.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Camera A' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Battery' }))
-    fireEvent.change(screen.getByTestId('strip-gear-bulk-note'), { target: { value: 'by mail' } })
-    fireEvent.click(screen.getByTestId('strip-gear-bulk-book'))
+    renderGear([])
+    const { user, rows } = await openPicker()
+    expect(rows[0]).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('gear-picker-dropdown')).toBeNull()
+    await user.keyboard('{ArrowDown}')
+    await screen.findAllByTestId('gear-picker-row')
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getAllByTestId('gear-picker-row')[1]).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{Enter}')
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith('/projects/p1/gear/status', { booking_ids: ['g1', 'g2'], status: 'booked', note: 'by mail' }),
+      expect(api.post).toHaveBeenCalledWith('/projects/p1/blocks/b1/gear', {
+        bookings: [{ device_id: 'light', quantity: 1, chosen_dependencies: [] }],
+      }),
     )
-    expect(await screen.findByTestId('strip-gear-notice')).toHaveTextContent('2 marked booked.')
   })
 
-  it('a dependent changed by hand shows the API sentence that it no longer follows', async () => {
-    vi.mocked(api.patch).mockResolvedValue({
-      booking: { ...BATTERY, quantity: 5, follows_parent: false },
-      warnings: [],
-      recalculated: [],
-      stopped_following: true,
-      message: 'Battery no longer follows Camera A: its quantity and days stay as you set them.',
+  it('closes when the person clicks elsewhere', async () => {
+    renderGear([])
+    await openPicker()
+    act(() => {
+      fireEvent.mouseDown(document.body)
     })
-    renderGear([booking(), BATTERY])
-    fireEvent.click(screen.getByRole('button', { name: /4 × Battery/ }))
-    expect(screen.getByText('Added with Camera A — 2 per Camera A, follows its quantity.')).toBeInTheDocument()
-    fireEvent.change(screen.getByTestId('strip-gear-quantity-input'), { target: { value: '5' } })
-    fireEvent.click(screen.getByTestId('strip-gear-save-quantity'))
-    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/projects/p1/gear/g2', { quantity: 5 }))
-    expect(await screen.findByTestId('strip-gear-notice')).toHaveTextContent(
-      'Battery no longer follows Camera A: its quantity and days stay as you set them.',
-    )
-  })
-
-  it('is read-only without projects.edit and says why', () => {
-    renderGear([booking(), BATTERY], { canEdit: false })
-    expect(screen.getByTestId('strip-gear-read-only')).toHaveTextContent('needs the project edit permission')
-    expect(screen.queryByTestId('strip-gear-add')).toBeNull()
-    expect(screen.queryByRole('checkbox')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /2 × Camera A/ }))
-    expect(screen.queryByTestId('strip-gear-book')).toBeNull()
-    expect(screen.queryByTestId('strip-gear-save-days')).toBeNull()
-    expect(screen.queryByTestId('strip-gear-remove')).toBeNull()
+    expect(screen.queryByTestId('gear-picker-dropdown')).toBeNull()
   })
 })
 
@@ -576,7 +781,8 @@ describe('Project → Gear and the device Bookings tab', () => {
 
   it('shows each strip with its total weight and the items without weight, as the API added them', async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
-      if (path === '/projects/p1/gear')
+      // The tab asks for the removed bookings too: they fill "Not on this strip".
+      if (path === '/projects/p1/gear?include_cancelled=true')
         return { project_id: 'p1', counts: { scheduled: 6, booked: 0, overbooked: 0 }, total_weight_kg: '6.600', items_without_weight: 2, strips: [gearStrip([booking(), BATTERY])] }
       if (path === '/projects/p1/calendar') return { strips: [SHOOT] }
       throw new Error(`unexpected GET ${path}`)

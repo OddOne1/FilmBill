@@ -69,7 +69,7 @@ def test_a_cancelled_person_added_again_since_is_not_restored_twice(pg_client, p
     new = _ok_add(pg_client, world, shoot, spot, _person(world["anna"]))["assignments"][0]["id"]
 
     refused = _status(pg_client, world, spot, old, "scheduled")
-    assert refused.status_code == 422
+    assert refused.status_code == 409
     assert refused.json()["detail"] == (
         "Anna Huber is already on this strip again, added after this was cancelled. Change that entry instead."
     )
@@ -217,3 +217,18 @@ def test_another_companys_roles_tags_and_rows_stay_theirs(pg_client, pg_db, worl
     assert pg_db.get(CrewAssignment, their_row.id).status == "cancelled"
     assert _crew(pg_client, world, include_cancelled="true")["assignments"] == []
     assert pg_client.get(f"/projects/{their_project.id}/crew", headers=_h(world), params={"include_cancelled": "true"}).status_code == 404
+
+
+def test_bulk_does_not_restore_a_cancelled_row_restore_is_one_at_a_time(pg_client, pg_db, world):
+    spot, shoot = world["spot"], world["shoot"]
+    old = _ok_add(pg_client, world, shoot, spot, _person(world["anna"]))["assignments"][0]["id"]
+    pg_client.post(f"/projects/{spot.id}/crew/{old}/remove", headers=_h(world))
+    _ok_add(pg_client, world, shoot, spot, _person(world["anna"]))
+    answer = pg_client.post(
+        f"/projects/{spot.id}/crew/status", headers=_h(world), json={"assignment_ids": [old], "status": "scheduled"}
+    )
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["changed"] == 0
+    assert [s["reason"] for s in answer.json()["skipped"]] == ["Anna Huber was cancelled on this strip. Restore them on their own."]
+    pg_db.expire_all()
+    assert pg_db.get(CrewAssignment, old).status == "cancelled"
