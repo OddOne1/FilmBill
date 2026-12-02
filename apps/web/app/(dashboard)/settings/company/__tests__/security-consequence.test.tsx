@@ -33,6 +33,7 @@ function makeCompany(overrides: Partial<Company> = {}): Company {
   return {
     id: 'c1',
     legal_name: 'YON Studio OG',
+    item_name_languages: 'en',
     trading_name: null,
     legal_form: null,
     register_number: null,

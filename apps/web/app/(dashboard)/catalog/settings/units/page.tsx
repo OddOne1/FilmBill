@@ -108,8 +108,8 @@ export default function UnitsPage() {
           <thead>
             <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
               <th className="py-2 pr-3 font-medium">Key</th>
-              <th className="py-2 pr-3 font-medium">German</th>
               <th className="py-2 pr-3 font-medium">English</th>
+              <th className="py-2 pr-3 font-medium">German</th>
               <th className="py-2 pr-3 font-medium">Period</th>
               <th className="py-2 pr-3 font-medium">Origin</th>
               <th />
@@ -144,8 +144,8 @@ function UnitRow({
   onError: (message: string) => void
 }) {
   const [editing, setEditing] = React.useState(false)
-  const [labelDe, setLabelDe] = React.useState(unit.label_de)
-  const [labelEn, setLabelEn] = React.useState(unit.label_en ?? '')
+  const [labelEn, setLabelEn] = React.useState(unit.label_en)
+  const [labelDe, setLabelDe] = React.useState(unit.label_de ?? '')
   const [busy, setBusy] = React.useState(false)
 
   const patch = async (body: Record<string, unknown>) => {
@@ -169,28 +169,27 @@ function UnitRow({
       <td className="py-2 pr-3">
         {editing ? (
           <Input
-            aria-label="German label"
-            value={labelDe}
-            onChange={(event) => setLabelDe(event.target.value)}
-            className="h-8 w-32"
-          />
-        ) : (
-          unit.label_de
-        )}
-      </td>
-      <td className="py-2 pr-3 text-text-secondary">
-        {editing ? (
-          <Input
             aria-label="English label"
             value={labelEn}
             onChange={(event) => setLabelEn(event.target.value)}
             className="h-8 w-32"
           />
         ) : (
-          /* An em dash, not a fallback to the German: `label_en` is
-             nullable because a company's own unit need not have one, and
-             showing "Tag" in the English column would be a lie. */
-          unit.label_en ?? '—'
+          unit.label_en
+        )}
+      </td>
+      <td className="py-2 pr-3 text-text-secondary">
+        {editing ? (
+          <Input
+            aria-label="German label"
+            value={labelDe}
+            onChange={(event) => setLabelDe(event.target.value)}
+            className="h-8 w-32"
+          />
+        ) : (
+          /* An em dash, not a fallback to the English: since UI-2 the
+             German label is the optional one. */
+          unit.label_de ?? '—'
         )}
       </td>
       <td className="py-2 pr-3 text-text-secondary">{unit.period_unit}</td>
@@ -205,11 +204,12 @@ function UnitRow({
               <>
                 <button
                   type="button"
-                  disabled={busy || !labelDe.trim()}
+                  disabled={busy || !labelEn.trim()}
+                  title={labelEn.trim() ? undefined : 'A unit needs an English label.'}
                   onClick={() =>
                     void patch({
-                      label_de: labelDe.trim(),
-                      label_en: labelEn.trim() || null,
+                      label_en: labelEn.trim(),
+                      label_de: labelDe.trim() || null,
                     })
                   }
                   className="rounded bg-accent px-2 py-1 text-xs font-medium text-white disabled:opacity-50"
@@ -223,6 +223,9 @@ function UnitRow({
                 >
                   Cancel
                 </button>
+                {!labelEn.trim() && (
+                  <span className="text-xs text-text-tertiary">A unit needs an English label.</span>
+                )}
               </>
             ) : (
               <>
@@ -274,10 +277,10 @@ function NewUnitForm({
         try {
           await api.post('/catalog/units', {
             key: key.trim(),
-            label_de: labelDe.trim(),
-            // Null, not "": a unit of the company's own needs no English
-            // label, and the column is nullable for exactly that.
-            label_en: labelEn.trim() || null,
+            label_en: labelEn.trim(),
+            // Null, not "": the German label is optional (UI-2), unless the
+            // company names items in German too — the server says so then.
+            label_de: labelDe.trim() || null,
             period_unit: periodUnit,
           })
           await onCreated()
@@ -301,20 +304,21 @@ function NewUnitForm({
           />
         </label>
         <label className="text-xs text-text-secondary">
-          German label
+          English label <span className="text-text-tertiary">(required)</span>
           <Input
-            value={labelDe}
-            onChange={(event) => setLabelDe(event.target.value)}
-            placeholder="Halbtag"
+            value={labelEn}
+            onChange={(event) => setLabelEn(event.target.value)}
+            placeholder="Half day"
             required
             className="mt-1 w-32"
           />
         </label>
         <label className="text-xs text-text-secondary">
-          English label <span className="text-text-tertiary">(optional)</span>
+          German label <span className="text-text-tertiary">(optional)</span>
           <Input
-            value={labelEn}
-            onChange={(event) => setLabelEn(event.target.value)}
+            value={labelDe}
+            onChange={(event) => setLabelDe(event.target.value)}
+            placeholder="Halbtag"
             className="mt-1 w-32"
           />
         </label>
@@ -334,7 +338,7 @@ function NewUnitForm({
         </label>
         <button
           type="submit"
-          disabled={busy || !key.trim() || !labelDe.trim()}
+          disabled={busy || !key.trim() || !labelEn.trim()}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
           Add
@@ -349,6 +353,7 @@ function NewUnitForm({
       </div>
       <p className="mt-2 text-xs text-text-tertiary">
         The key is what a CSV import matches on and cannot be changed later.
+        {(!key.trim() || !labelEn.trim()) && ' Fill in the key and the English label to add the unit.'}
       </p>
     </form>
   )

@@ -58,7 +58,7 @@ from ..models.location import USE_HOSPITAL, HotelStay, Location, ProjectLocation
 from ..models.party import Party, PartyContactPoint
 from ..models.project import Project, ProjectBlock, ProjectDay
 from ..models.user import User
-from . import audit, document_design_service as design, s3_service
+from . import audit, document_design_service as design, item_names, s3_service
 from .document_fonts import bundled_fonts
 from .document_pdf import pdf_from_rendered
 from .permissions import scoped
@@ -658,7 +658,7 @@ def _context(db: Session, sheet_row: CallSheet) -> _Context:
         item = items.get(assignment.role_item_id)
         role_name = None
         if item is not None:
-            role_name = (item.name_en or item.name_de) if language == "en" else item.name_de
+            role_name = item_names.item_name(item, language)
         category = categories.get(item.category_id) if item is not None and item.category_id else None
         person = _Person(
             party_id=party.id,

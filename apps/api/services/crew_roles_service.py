@@ -33,7 +33,7 @@ from ..core.money import quantize_amount, to_decimal
 from ..models.catalog import Item, ItemRate, RATE_COST
 from ..models.crew import ROLE_SET_BY_ADMIN, ROLE_SET_BY_SELF, PartyCrewRole
 from ..models.party import Party
-from . import audit
+from . import audit, item_names
 
 #: Who may see what a person costs. The existing key, not a new one: "may
 #: this person see what things cost us" is a decision the matrix has made.
@@ -167,7 +167,7 @@ def roles_of(
     if not ids:
         return out
     rows = (
-        db.query(PartyCrewRole, Item.name_de)
+        db.query(PartyCrewRole, item_names.display_name_sql(Item.name_en, Item.name_de))
         .join(Item, Item.id == PartyCrewRole.item_id)
         .filter(
             PartyCrewRole.company_id == company_id,
@@ -206,11 +206,15 @@ def labor_items_by_name(db: Session, company_id: uuid.UUID) -> dict[str, tuple[s
         .order_by(Item.created_at, Item.id)
         .all()
     )
-    for item_id, name_de, _ in rows:
-        out.setdefault(" ".join(name_de.split()).casefold(), (str(item_id), name_de))
+    # UI-2: by the English name first, then the German one; the name
+    # returned is the one the interface shows.
     for item_id, name_de, name_en in rows:
+        shown = item_names.display_name(name_en, name_de)
         if name_en:
-            out.setdefault(" ".join(name_en.split()).casefold(), (str(item_id), name_de))
+            out.setdefault(" ".join(name_en.split()).casefold(), (str(item_id), shown))
+    for item_id, name_de, name_en in rows:
+        if name_de:
+            out.setdefault(" ".join(name_de.split()).casefold(), (str(item_id), item_names.display_name(name_en, name_de)))
     return out
 
 
@@ -260,12 +264,12 @@ def check_labor_item(item: Optional[Item]) -> Item:
         raise LookupError("item")
     if item.kind != KIND_LABOR:
         raise CrewRoleError(
-            f"“{item.name_de}” is not a labor item in the catalog. A crew role "
+            f"“{item_names.item_name(item)}” is not a labor item in the catalog. A crew role "
             "is one of the catalog's labor items; choose one of those."
         )
     if not item.is_active:
         raise CrewRoleError(
-            f"“{item.name_de}” is retired in the catalog. Reactivate it in the "
+            f"“{item_names.item_name(item)}” is retired in the catalog. Reactivate it in the "
             "catalog, or choose another role."
         )
     return item
@@ -301,7 +305,7 @@ def add_role(
     )
     if existing is not None:
         raise RoleExists(
-            f"{party.name} already has the role “{item.name_de}”. Change its "
+            f"{party.name} already has the role “{item_names.item_name(item)}”. Change its "
             "rate in the list instead."
         )
     row = PartyCrewRole(
@@ -327,7 +331,7 @@ def add_role(
     if set_by == ROLE_SET_BY_SELF:
         extra.update(confirmed=False, set_by=ROLE_SET_BY_SELF, self_service=True)
     audit.record(
-        db, actor, row, action, None, _snapshot(row, item.name_de, **extra),
+        db, actor, row, action, None, _snapshot(row, item_names.item_name(item), **extra),
         fields=ROLE_FIELDS,
     )
     return row
@@ -427,7 +431,7 @@ def active_role(
     db: Session, company_id: uuid.UUID, party_id: uuid.UUID, role_id: uuid.UUID
 ) -> Optional[tuple[PartyCrewRole, str]]:
     found = (
-        db.query(PartyCrewRole, Item.name_de)
+        db.query(PartyCrewRole, item_names.display_name_sql(Item.name_en, Item.name_de))
         .join(Item, Item.id == PartyCrewRole.item_id)
         .filter(
             PartyCrewRole.company_id == company_id,

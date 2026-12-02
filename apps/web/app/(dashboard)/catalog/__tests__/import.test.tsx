@@ -119,6 +119,25 @@ async function choose(file = csvFile()) {
 }
 
 describe('the preview', () => {
+  it('shows the server\'s notice about an old name column (UI-2)', async () => {
+    vi.mocked(api.upload).mockResolvedValue(
+      previewResponse({
+        notices: ['The file\'s name column was read as the English name (name_en). Newer files have two columns, name_en and name_de.'],
+      }) as never,
+    )
+    render(<ImportPage />)
+    await choose()
+    expect(await screen.findByTestId('import-notice')).toHaveTextContent('read as the English name (name_en)')
+  })
+
+  it('shows no notice when the server sends none', async () => {
+    vi.mocked(api.upload).mockResolvedValue(previewResponse({ notices: [] }) as never)
+    render(<ImportPage />)
+    await choose()
+    await screen.findByText('CAM-001')
+    expect(screen.queryByTestId('import-notice')).not.toBeInTheDocument()
+  })
+
   it('previews the file as soon as it is chosen', async () => {
     vi.mocked(api.upload).mockResolvedValue(previewResponse() as never)
     render(<ImportPage />)

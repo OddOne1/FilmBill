@@ -107,11 +107,12 @@ class Unit(CompanyScoped, Base):
     )
     #: Stable, lower-case, referenced by the CSV import's `unit` column.
     key: Mapped[str] = mapped_column(String(32), nullable=False)
-    label_de: Mapped[str] = mapped_column(String(64), nullable=False)
-    #: Nullable, like `items.name_en`: a company inventing "Drehtag" need
-    #: not also think of an English word for it, and a NOT NULL here would
-    #: make them type one or be refused with nothing useful to say.
-    label_en: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    #: UI-2 (migration 0039): English required, German optional — the same
+    #: rule as an item's name (`services/item_names.py`). Before, German was
+    #: required and English optional; 0039 copied the German label into every
+    #: empty English one.
+    label_en: Mapped[str] = mapped_column(String(64), nullable=False)
+    label_de: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     #: One of `billing/calc/vocabulary.PERIOD_UNITS`. Validated in the
     #: schema and in the service, not by a database enum: the engine's list
     #: is the authority and a Postgres enum would need a migration to follow
@@ -300,8 +301,12 @@ class Item(CompanyScoped, Base):
     #: number and a NOT NULL unique would force forty empty strings to be
     #: forty different empty strings.
     sku: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    name_de: Mapped[str] = mapped_column(String(255), nullable=False)
-    name_en: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    #: UI-2 (migration 0039): English required; German optional, required
+    #: for a new item only when the company names items in German too
+    #: (`companies.item_name_languages`). Which one is SHOWN is decided in
+    #: one place, `services/item_names.display_name`.
+    name_en: Mapped[str] = mapped_column(String(255), nullable=False)
+    name_de: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     #: One of `billing/catalog/kinds.ITEM_KINDS`. Drives behaviour; not
     #: user-extensible.
     kind: Mapped[str] = mapped_column(String(24), nullable=False)

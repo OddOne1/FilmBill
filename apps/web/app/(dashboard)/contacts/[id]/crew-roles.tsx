@@ -89,7 +89,7 @@ export function CrewRolesSection({
   const held = new Set(data.roles.map((role) => role.item_id))
   const needle = search.trim().toLowerCase()
   const choices = items.filter(
-    (item) => item.is_active && !held.has(item.id) && (!needle || item.name_de.toLowerCase().includes(needle)),
+    (item) => item.is_active && !held.has(item.id) && (!needle || (item.display_name.toLowerCase().includes(needle) || (item.name_de ?? '').toLowerCase().includes(needle))),
   )
   const visible = data.rates_visible
 
@@ -213,7 +213,7 @@ export function CrewRolesSection({
               <option value="">Choose a labor item…</option>
               {choices.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name_de}
+                  {item.display_name}
                 </option>
               ))}
             </select>

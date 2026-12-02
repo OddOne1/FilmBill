@@ -99,6 +99,7 @@ def _category(pg_client, world, kind="equipment_rental"):
 
 def _create_item(pg_client, world, **body):
     body.setdefault("name_de", "Arri Alexa 35")
+    body.setdefault("name_en", body["name_de"])
     body.setdefault("kind", "equipment_rental")
     response = pg_client.post("/catalog/items", headers=_headers(world), json=body)
     assert response.status_code == 201, response.text
@@ -246,7 +247,7 @@ def test_a_seeded_units_label_can_be_changed_but_its_key_cannot(pg_client, world
     response = pg_client.patch(
         f"/catalog/units/{unit['id']}",
         headers=_headers(world),
-        json={"label_de": "Drehtag"},
+        json={"label_en": "Drehtag", "label_de": "Drehtag"},
     )
     assert response.status_code == 200, response.text
     assert response.json()["label_de"] == "Drehtag"
@@ -256,25 +257,30 @@ def test_a_seeded_units_label_can_be_changed_but_its_key_cannot(pg_client, world
     refused = pg_client.patch(
         f"/catalog/units/{unit['id']}",
         headers=_headers(world),
-        json={"label_de": "Drehtag", "key": "shootday"},
+        json={"label_en": "Drehtag", "label_de": "Drehtag", "key": "shootday"},
     )
     assert refused.status_code == 422
 
 
-def test_a_unit_of_the_companys_own_needs_no_english_label(pg_client, world):
-    """`units.label_en` is nullable, like `items.name_en`.
-
-    A company inventing "Drehtag" need not also think of an English word for
-    it. This is a test rather than a comment because the column was NOT NULL
-    first, and the only symptom was a 500 on a form that looked complete.
-    """
-    response = pg_client.post(
+def test_a_unit_of_the_companys_own_needs_an_english_label_and_no_german_one(pg_client, world):
+    """UI-2 turned this round: `units.label_en` is required, `label_de` is
+    optional while the company names things in English only — the same
+    rule as an item's names (`services/item_names.py`)."""
+    refused = pg_client.post(
         "/catalog/units",
         headers=_headers(world),
         json={"key": "drehtag", "label_de": "Drehtag", "period_unit": "day"},
     )
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "Give the unit an English name."
+    response = pg_client.post(
+        "/catalog/units",
+        headers=_headers(world),
+        json={"key": "shootday", "label_en": "Shoot day", "period_unit": "day"},
+    )
     assert response.status_code == 201, response.text
-    assert response.json()["label_en"] is None
+    assert (response.json()["label_en"], response.json()["label_de"]) == ("Shoot day", None)
+    assert response.json()["label"] == "Shoot day"
     assert response.json()["is_system"] is False
 
 
@@ -283,7 +289,7 @@ def test_two_units_cannot_share_a_key(pg_client, world):
     response = pg_client.post(
         "/catalog/units",
         headers=_headers(world),
-        json={"key": "day", "label_de": "Noch ein Tag", "period_unit": "day"},
+        json={"key": "day", "label_en": "Noch ein Tag", "label_de": "Noch ein Tag", "period_unit": "day"},
     )
     assert response.status_code == 409
     assert "day" in response.json()["detail"]
@@ -295,7 +301,7 @@ def test_a_unit_in_use_cannot_be_switched_off(pg_client, world):
     response = pg_client.patch(
         f"/catalog/units/{unit['id']}",
         headers=_headers(world),
-        json={"label_de": "Tag", "is_active": False},
+        json={"label_en": "Tag", "label_de": "Tag", "is_active": False},
     )
     assert response.status_code == 409
     assert "1 active item" in response.json()["detail"]
@@ -339,7 +345,7 @@ def test_who_may_change_the_price_list(pg_client, world, every_role, role):
     response = pg_client.post(
         "/catalog/items",
         headers=auth_headers(every_role[role], world["company"]),
-        json={"name_de": "Testposten", "kind": "fee"},
+        json={"name_en": "Testposten", "name_de": "Testposten", "kind": "fee"},
     )
     expected = 201 if role in EDIT_ROLES else 404
     assert response.status_code == expected, f"{role.value}: {response.text}"
@@ -424,7 +430,7 @@ def test_a_rate_sent_as_a_json_number_is_refused(pg_client, world):
         "/catalog/items",
         headers=_headers(world),
         json={
-            "name_de": "Float",
+            "name_en": "Float", "name_de": "Float",
             "kind": "fee",
             "rates": [{"rate_type": "bill", "period_unit": "day", "amount": 1200.5}],
         },
@@ -437,7 +443,7 @@ def test_an_sku_is_unique_within_the_company(pg_client, world):
     again = pg_client.post(
         "/catalog/items",
         headers=_headers(world),
-        json={"name_de": "Zweite Kamera", "kind": "equipment_rental", "sku": "CAM-001"},
+        json={"name_en": "Zweite Kamera", "name_de": "Zweite Kamera", "kind": "equipment_rental", "sku": "CAM-001"},
     )
     assert again.status_code == 409
     assert "CAM-001" in again.json()["detail"]
@@ -545,7 +551,7 @@ def test_an_item_cannot_point_at_a_tax_class_this_company_does_not_have(
         "/catalog/items",
         headers=_headers(world),
         json={
-            "name_de": "Posten",
+            "name_en": "Posten", "name_de": "Posten",
             "kind": "fee",
             "default_tax_class": "super_reduced",
         },
@@ -569,7 +575,7 @@ def test_an_item_cannot_point_at_a_deactivated_tax_class(pg_client, world, pg_db
     response = pg_client.post(
         "/catalog/items",
         headers=_headers(world),
-        json={"name_de": "Posten", "kind": "fee", "default_tax_class": inactive.key},
+        json={"name_en": "Posten", "name_de": "Posten", "kind": "fee", "default_tax_class": inactive.key},
     )
     assert response.status_code == 422
 
@@ -582,7 +588,7 @@ def test_an_item_cannot_be_filed_under_a_retired_category(pg_client, world):
     response = pg_client.post(
         "/catalog/items",
         headers=_headers(world),
-        json={"name_de": "Posten", "kind": "storage", "category_id": category["id"]},
+        json={"name_en": "Posten", "name_de": "Posten", "kind": "storage", "category_id": category["id"]},
     )
     assert response.status_code == 422
     assert "retired" in response.json()["detail"]
@@ -595,7 +601,7 @@ def test_rebilled_cost_only_means_something_on_a_travel_item(pg_client, world):
     refused = pg_client.post(
         "/catalog/items",
         headers=_headers(world),
-        json={"name_de": "Kamera", "kind": "equipment_rental", "rebilled_cost": True},
+        json={"name_en": "Kamera", "name_de": "Kamera", "kind": "equipment_rental", "rebilled_cost": True},
     )
     assert refused.status_code == 422
     assert "travel" in refused.json()["detail"]
@@ -611,7 +617,7 @@ def test_a_negative_rate_is_refused_and_named_as_not_a_discount(pg_client, world
         "/catalog/items",
         headers=_headers(world),
         json={
-            "name_de": "Rabattposten",
+            "name_en": "Rabattposten", "name_de": "Rabattposten",
             "kind": "fee",
             "rates": [
                 {"rate_type": "bill", "period_unit": "day", "amount": "-100.00"}
@@ -647,7 +653,7 @@ def test_one_rate_per_type_and_period(pg_client, world):
         "/catalog/items",
         headers=_headers(world),
         json={
-            "name_de": "Posten",
+            "name_en": "Posten", "name_de": "Posten",
             "kind": "fee",
             "rates": [
                 {"rate_type": "bill", "period_unit": "day", "amount": "100.00"},
@@ -942,7 +948,8 @@ def test_the_preview_reads_a_german_price_list_and_writes_nothing(pg_client, wor
     # which.
     bad = next(row for row in plan["rows"] if row["sku"] == "BAD-001")
     assert bad["action"] == "error"
-    assert bad["name_de"] == "Kamerawagen"
+    # UI-2: the row's name is the English one when the file has it.
+    assert bad["name"] == "Dolly"
     assert bad["line_number"] == 5
     assert "kamerawagen" in bad["message"]
 
@@ -1183,7 +1190,7 @@ def test_every_change_to_an_item_is_audited(pg_client, world, pg_db):
     pg_client.patch(
         f"/catalog/items/{created['id']}",
         headers=_headers(world),
-        json={"name_de": "Arri Alexa 35 Mini", "kind": "equipment_rental"},
+        json={"name_en": "Arri Alexa 35 Mini", "name_de": "Arri Alexa 35 Mini", "kind": "equipment_rental"},
     )
     pg_client.post(
         f"/catalog/items/{created['id']}/deactivate", headers=_headers(world)
@@ -1203,7 +1210,7 @@ def test_an_audit_row_says_what_changed(pg_client, world, pg_db):
     pg_client.patch(
         f"/catalog/items/{created['id']}",
         headers=_headers(world),
-        json={"name_de": "Arri Alexa 35 Mini", "kind": "equipment_rental"},
+        json={"name_en": "Arri Alexa 35 Mini", "name_de": "Arri Alexa 35 Mini", "kind": "equipment_rental"},
     )
     event = (
         pg_db.query(AuditEvent)

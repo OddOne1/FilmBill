@@ -796,7 +796,7 @@ function AddLine({
                     className="block w-full px-2 py-1 text-left text-sm hover:bg-bg-secondary"
                   >
                     <span className="font-mono text-xs text-text-tertiary">{item.sku}</span>{' '}
-                    {item.name_de}
+                    {item.display_name}
                   </button>
                 </li>
               ))}

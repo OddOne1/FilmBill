@@ -97,7 +97,7 @@ from ..schemas.catalog import (
 from ..models.crew import PartyCrewRole
 from ..models.device import Device
 from ..models.party import Party
-from ..services import audit, catalog_service, crew_roles_service, device_service, gear_booking_service, party_service
+from ..services import audit, catalog_service, crew_roles_service, device_service, gear_booking_service, item_names, party_service
 from ..services.catalog_service import (
     CATEGORY_AUDITED,
     CATEGORY_CREATED,
@@ -438,7 +438,9 @@ def _plan_rows(plan: ImportPlan) -> list[ImportRowResponse]:
                 # `values` and still has to be identifiable in the preview
                 # table. See `ImportRow.sku`.
                 sku=row.sku,
-                name_de=row.name,
+                name=row.name,
+                name_en=values.name_en if values else None,
+                name_de=values.name_de if values else None,
                 kind=values.kind if values else None,
                 category=values.category if values else None,
                 unit=values.unit if values else None,
@@ -484,14 +486,19 @@ def create_unit(
         _refuse(
             ValueError(
                 f"there is already a unit with the key {key!r} "
-                f"({clash.label_de}). Edit that one, or pick another key."
+                f"({item_names.unit_label(clash)}). Edit that one, or pick another key."
             )
         )
+    problem = item_names.check_names(
+        body.label_en, body.label_de, setting=membership.company.item_name_languages, subject="the unit"
+    )
+    if problem:
+        _unprocessable(problem)
     unit = Unit(
         company_id=membership.company_id,
         key=key,
-        label_de=body.label_de,
-        label_en=body.label_en,
+        label_en=item_names.clean(body.label_en),
+        label_de=item_names.clean(body.label_de),
         period_unit=body.period_unit,
         is_system=False,
         position=body.position if body.position is not None else 100,
@@ -526,9 +533,18 @@ def update_unit(
     says "Drehtag" rather than "Tag" may say so.
     """
     unit = _unit_or_404(db, membership, unit_id)
+    problem = item_names.check_names(
+        body.label_en,
+        body.label_de,
+        setting=membership.company.item_name_languages,
+        had_german=bool(item_names.clean(unit.label_de)),
+        subject="the unit",
+    )
+    if problem:
+        _unprocessable(problem)
     before = audit.snapshot(unit, UNIT_AUDITED)
-    unit.label_de = body.label_de
-    unit.label_en = body.label_en
+    unit.label_en = item_names.clean(body.label_en)
+    unit.label_de = item_names.clean(body.label_de)
     if body.position is not None:
         unit.position = body.position
     if body.is_active is not None:
@@ -542,7 +558,7 @@ def update_unit(
             if in_use:
                 _refuse(
                     ValueError(
-                        f"{unit.label_de} is the unit of {in_use} active "
+                        f"{item_names.unit_label(unit)} is the unit of {in_use} active "
                         f"item(s). Move them to another unit first — an item "
                         f"whose unit is switched off has no period to price."
                     )
@@ -957,6 +973,7 @@ async def preview_item_import(
         digest=plan.digest,
         delimiter=plan.delimiter,
         ignored_columns=list(plan.ignored_columns),
+        notices=list(plan.notices),
     )
 
 
@@ -1044,7 +1061,7 @@ def _resolve_item_references(
         unit = _unit_or_404(db, membership, body.unit_id)
         if not unit.is_active:
             _unprocessable(
-                f"the unit {unit.label_de!r} is switched off. An item whose "
+                f"the unit {item_names.unit_label(unit)!r} is switched off. An item whose "
                 f"unit is off has no period to be priced per."
             )
 
@@ -1100,6 +1117,10 @@ def list_items(
     ),
     sort: str = Query(default="kind", pattern="^(kind|name|category|owned)$"),
     include_inactive: bool = False,
+    german_missing: bool = Query(
+        default=False,
+        description="UI-2: only items without a German name (saved before German was switched on).",
+    ),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
@@ -1129,6 +1150,9 @@ def list_items(
                 func.lower(Item.name_en).like(needle),
             )
         )
+    if german_missing:
+        # UI-2: items saved before the company switched German on.
+        query = query.filter(or_(Item.name_de.is_(None), func.btrim(Item.name_de) == ""))
 
     if owned is not None:
         if not membership.can(OWNERSHIP_VIEW):
@@ -1139,20 +1163,22 @@ def list_items(
         query = query.filter(Item.id.in_(mine) if owned else Item.id.notin_(mine))
 
     total = query.count()
+    # Sorted by what the list SHOWS (UI-2): the interface's display name.
+    shown = func.lower(item_names.display_name_sql(Item.name_en, Item.name_de))
     if sort == "name":
-        order = (func.lower(Item.name_de), Item.id)
+        order = (shown, Item.id)
     elif sort == "category":
         query = query.outerjoin(ItemCategory, ItemCategory.id == Item.category_id)
-        order = (func.lower(ItemCategory.name).nulls_last(), func.lower(Item.name_de), Item.id)
+        order = (func.lower(ItemCategory.name).nulls_last(), shown, Item.id)
     elif sort == "owned":
         if not membership.can(OWNERSHIP_VIEW):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
         query = query.outerjoin(
             Device, (Device.catalog_item_id == Item.id) & Device.is_active.is_(True)
         )
-        order = (Device.quantity_owned.desc().nulls_last(), func.lower(Item.name_de), Item.id)
+        order = (Device.quantity_owned.desc().nulls_last(), shown, Item.id)
     else:
-        order = (Item.kind, Item.name_de)
+        order = (Item.kind, shown, Item.id)
     rows = query.order_by(*order).limit(limit).offset(offset).all()
     return ItemPage(
         items=_with_ownership(
@@ -1173,6 +1199,11 @@ def create_item(
     db: Session = Depends(get_db),
     membership: Membership = Depends(require("catalog.edit")),
 ):
+    problem = item_names.check_names(
+        body.name_en, body.name_de, setting=membership.company.item_name_languages
+    )
+    if problem:
+        _unprocessable(problem)
     category, unit, group = _resolve_item_references(db, membership, body)
     if body.owned:
         _ownership_editor(membership)
@@ -1187,15 +1218,15 @@ def create_item(
             _refuse(
                 ValueError(
                     f"the SKU {body.sku!r} already belongs to "
-                    f"{clash.name_de!r}. An SKU identifies one item."
+                    f"{item_names.item_name(clash)!r}. An SKU identifies one item."
                 )
             )
 
     item = Item(
         company_id=membership.company_id,
         sku=body.sku,
-        name_de=body.name_de.strip(),
-        name_en=(body.name_en or "").strip() or None,
+        name_en=item_names.clean(body.name_en),
+        name_de=item_names.clean(body.name_de),
         kind=body.kind,
         category_id=category.id if category else None,
         description_internal=body.description_internal,
@@ -1249,7 +1280,7 @@ def export_items(
     membership: Membership = Depends(require("catalog.view")),
 ):
     """The catalog as the import's own CSV (CAT-1, Catalog → Settings →
-    Import / Export): `sku;name_de;name_en;kind;category;unit;bill_rate_day;
+    Import / Export): `sku;name_en;name_de;kind;category;unit;bill_rate_day;
     cost_rate_day;tax_class;active`, `;`, UTF-8 with a BOM, amounts with a
     decimal comma. The category is the item's own (leaf) name, the unit its
     key — what the import matches on. An item without an SKU is exported
@@ -1262,7 +1293,7 @@ def export_items(
     query = scoped(db.query(Item), membership)
     if not include_inactive:
         query = query.filter(Item.is_active.is_(True))
-    rows = query.order_by(Item.kind, Item.name_de, Item.id).all()
+    rows = query.order_by(Item.kind, func.lower(Item.name_en), Item.id).all()
     categories = dict(
         scoped(db.query(ItemCategory.id, ItemCategory.name), membership).all()
     )
@@ -1275,14 +1306,14 @@ def export_items(
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
     writer.writerow(
-        ["sku", "name_de", "name_en", "kind", "category", "unit", "bill_rate_day", "cost_rate_day", "tax_class", "active"]
+        ["sku", "name_en", "name_de", "kind", "category", "unit", "bill_rate_day", "cost_rate_day", "tax_class", "active"]
     )
     for item in rows:
         writer.writerow(
             [
                 item.sku or "",
-                item.name_de,
-                item.name_en or "",
+                item.name_en,
+                item.name_de or "",
                 item.kind,
                 categories.get(item.category_id, ""),
                 units.get(item.unit_id, ""),
@@ -1357,7 +1388,7 @@ def update_ownership(
     item = _item_or_404(db, membership, item_id)
     device = device_service.ownership_of(db, item)
     if device is None or not device.is_active:
-        _unprocessable(f"You do not own {item.name_de}. Click I own this first.")
+        _unprocessable(f"You do not own {item_names.item_name(item)}. Click I own this first.")
     changes = body.model_dump(exclude_unset=True)
     _writes_purchase_price(membership, changes)
     try:
@@ -1454,10 +1485,21 @@ def update_item(
     membership: Membership = Depends(require("catalog.edit")),
 ):
     item = _item_or_404(db, membership, item_id)
+    problem = item_names.check_names(
+        body.name_en,
+        body.name_de,
+        setting=membership.company.item_name_languages,
+        # An item saved before German was switched on stays valid without
+        # one (it is listed under "German name missing"); once it has a
+        # German name, it cannot lose it while German is on.
+        had_german=bool(item_names.clean(item.name_de)),
+    )
+    if problem:
+        _unprocessable(problem)
     category, unit, group = _resolve_item_references(db, membership, body)
     if body.kind != item.kind and item.kind == "equipment_rental" and device_service.ownership_of(db, item):
         _unprocessable(
-            f"{item.name_de} is gear you own or owned, so it stays equipment. Keep the kind "
+            f"{item_names.item_name(item)} is gear you own or owned, so it stays equipment. Keep the kind "
             f"Equipment rental, or create a separate item of the other kind."
         )
     if body.sku:
@@ -1470,14 +1512,14 @@ def update_item(
             _refuse(
                 ValueError(
                     f"the SKU {body.sku!r} already belongs to "
-                    f"{clash.name_de!r}. An SKU identifies one item."
+                    f"{item_names.item_name(clash)!r}. An SKU identifies one item."
                 )
             )
 
     before = audit.snapshot(item, ITEM_AUDITED)
     item.sku = body.sku
-    item.name_de = body.name_de.strip()
-    item.name_en = (body.name_en or "").strip() or None
+    item.name_en = item_names.clean(body.name_en)
+    item.name_de = item_names.clean(body.name_de)
     item.kind = body.kind
     item.category_id = category.id if category else None
     item.description_internal = body.description_internal

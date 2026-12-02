@@ -122,7 +122,7 @@ def test_only_equipment_can_be_owned(pg_client, pg_db, world):
 
 def test_creating_an_equipment_item_with_i_own_this_is_one_call_and_one_transaction(pg_client, pg_db, world):
     body = {
-        "name_de": "Aputure 600d",
+        "name_en": "Aputure 600d", "name_de": "Aputure 600d",
         "kind": "equipment_rental",
         "owned": True,
         "ownership": {"quantity_owned": 4, "purchase_price": "1200.00"},
@@ -137,14 +137,14 @@ def test_creating_an_equipment_item_with_i_own_this_is_one_call_and_one_transact
 
     # Not owned: the same screen without the ownership (renting in).
     rented = pg_client.post(
-        "/catalog/items", headers=_h(world), json={"name_de": "Hired crane", "kind": "equipment_rental", "owned": False}
+        "/catalog/items", headers=_h(world), json={"name_en": "Hired crane", "name_de": "Hired crane", "kind": "equipment_rental", "owned": False}
     )
     assert rented.status_code == 201 and rented.json()["ownership"] is None
 
     # Owned but not equipment: refused, and NOTHING was written.
     count = pg_db.query(Item).filter(Item.company_id == world["company"].id).count()
     refused = pg_client.post(
-        "/catalog/items", headers=_h(world), json={"name_de": "Studio B", "kind": "space_rental", "owned": True}
+        "/catalog/items", headers=_h(world), json={"name_en": "Studio B", "name_de": "Studio B", "kind": "space_rental", "owned": True}
     )
     assert refused.status_code == 422
     pg_db.expire_all()
@@ -154,7 +154,7 @@ def test_creating_an_equipment_item_with_i_own_this_is_one_call_and_one_transact
     bad = pg_client.post(
         "/catalog/items",
         headers=_h(world),
-        json={"name_de": "Bad", "kind": "equipment_rental", "owned": True, "ownership": {"quantity_owned": 1, "weight_kg": "-1"}},
+        json={"name_en": "Bad", "name_de": "Bad", "kind": "equipment_rental", "owned": True, "ownership": {"quantity_owned": 1, "weight_kg": "-1"}},
     )
     assert bad.status_code == 422 and "cannot be negative" in bad.json()["detail"]
     pg_db.expire_all()
@@ -165,7 +165,7 @@ def test_an_owned_item_keeps_the_equipment_kind(pg_client, pg_db, world):
     device = make_device(pg_db, world["company"], name="Alexa 35")
     item = pg_db.get(Item, device.catalog_item_id)
     refused = pg_client.patch(
-        f"/catalog/items/{item.id}", headers=_h(world), json={"name_de": "Alexa 35", "kind": "labor"}
+        f"/catalog/items/{item.id}", headers=_h(world), json={"name_en": "Alexa 35", "name_de": "Alexa 35", "kind": "labor"}
     )
     assert refused.status_code == 422 and "stays equipment" in refused.json()["detail"]
 
@@ -337,7 +337,7 @@ def test_the_deprecated_device_routes_answer_from_the_item_with_the_same_numbers
     make_device_unit(pg_db, world["company"], device, serial_number="AX-1")
     make_device_unit(pg_db, world["company"], device, serial_number="AX-2")
     item = pg_db.get(Item, device.catalog_item_id)
-    item.name_de = "Alexa 35 Set"
+    item.name_en = "Alexa 35 Set"
     pg_db.commit()
 
     one = pg_client.get(f"/devices/{device.id}", headers=_h(world)).json()
@@ -355,7 +355,7 @@ def test_the_deprecated_device_routes_answer_from_the_item_with_the_same_numbers
     assert renamed.status_code == 200, renamed.text
     pg_db.expire_all()
     item = pg_db.get(Item, device.catalog_item_id)
-    assert item.name_de == "Alexa 35 Kit" and item.category_row.name == "Kamera"
+    assert item.name_en == "Alexa 35 Kit" and item.category_row.name == "Kamera"
     assert item.category_row.kind == "equipment_rental"
     assert pg_db.get(Device, device.id).legacy_name is None  # never written since CAT-1
 
@@ -369,7 +369,7 @@ def test_the_deprecated_device_routes_answer_from_the_item_with_the_same_numbers
     assert made.status_code == 201, made.text
     pg_db.expire_all()
     new_item = pg_db.get(Item, made.json()["catalog_item_id"])
-    assert (new_item.name_de, new_item.kind, new_item.category_row.name) == ("Venice 2", "equipment_rental", "Camera")
+    assert (new_item.name_en, new_item.kind, new_item.category_row.name) == ("Venice 2", "equipment_rental", "Camera")
 
 
 def test_an_old_gear_link_finds_its_item(pg_client, pg_db, world):
@@ -421,7 +421,7 @@ def test_the_items_export_is_the_imports_own_columns_and_reads_back(pg_client, p
 
     camera = pg_db.query(ItemCategory).filter(ItemCategory.company_id == world["company"].id).first()
     day = pg_db.query(Unit).filter(Unit.company_id == world["company"].id, Unit.key == "day").one()
-    make_item(pg_db, world["company"], sku="CAM-9", name_de="Alexa 35", name_en="Alexa 35", category=camera, unit=day,
+    make_item(pg_db, world["company"], sku="CAM-9", name_de="Alexa 35 Paket", name_en="Alexa 35", category=camera, unit=day,
               bill_rate_day="1234.50", cost_rate_day="300.00")
     other = make_company(pg_db, "Other Films GmbH", address_country="AT")
     make_item(pg_db, other, sku="THEIRS", name_de="Their secret lens")
@@ -431,8 +431,8 @@ def test_the_items_export_is_the_imports_own_columns_and_reads_back(pg_client, p
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/csv")
     text = response.content.decode("utf-8")
-    assert text.startswith("﻿sku;name_de;name_en;kind;category;unit;bill_rate_day;cost_rate_day;tax_class;active\r\n")
-    assert f"CAM-9;Alexa 35;Alexa 35;equipment_rental;{camera.name};day;1234,50;300,00;;ja\r\n" in text
+    assert text.startswith("﻿sku;name_en;name_de;kind;category;unit;bill_rate_day;cost_rate_day;tax_class;active\r\n")
+    assert f"CAM-9;Alexa 35;Alexa 35 Paket;equipment_rental;{camera.name};day;1234,50;300,00;;ja\r\n" in text
     assert "Their secret lens" not in text and "THEIRS" not in text
 
     # Read back by the import: the same row is an update of the same SKU.

@@ -320,19 +320,19 @@ CASES: dict[str, object] = {
     # filter FINDS those rows, and anything but a 404 confirms they exist.
     "GET /catalog/units": {"body": None},
     "POST /catalog/units": {
-        "body": {"key": "drehtag", "label_de": "Drehtag", "period_unit": "day"}
+        "body": {"key": "drehtag", "label_en": "Drehtag", "label_de": "Drehtag", "period_unit": "day"}
     },
-    "PATCH /catalog/units/{unit_id}": {"body": {"label_de": "Stolen"}},
+    "PATCH /catalog/units/{unit_id}": {"body": {"label_en": "Stolen", "label_de": "Stolen"}},
     "GET /catalog/categories": {"body": None},
     "POST /catalog/categories": {"body": {"name": "Stolen", "kind": "fee"}},
     "PATCH /catalog/categories/{category_id}": {"body": {"name": "Stolen"}},
     "POST /catalog/categories/{category_id}/deactivate": {"body": None},
     "POST /catalog/categories/{category_id}/reactivate": {"body": None},
     "GET /catalog/items": {"body": None},
-    "POST /catalog/items": {"body": {"name_de": "Stolen", "kind": "fee"}},
+    "POST /catalog/items": {"body": {"name_en": "Stolen", "name_de": "Stolen", "kind": "fee"}},
     "GET /catalog/items/{item_id}": {"body": None},
     "PATCH /catalog/items/{item_id}": {
-        "body": {"name_de": "Stolen", "kind": "fee"}
+        "body": {"name_en": "Stolen", "name_de": "Stolen", "kind": "fee"}
     },
     "PUT /catalog/items/{item_id}/rates": {
         "body": [{"rate_type": "bill", "period_unit": "day", "amount": "1.00"}]
@@ -362,10 +362,10 @@ CASES: dict[str, object] = {
     # not a 404, so the first test below would pass for entirely the wrong
     # reason while the second failed.
     "POST /catalog/items/import/preview": {
-        "files": {"file": ("items.csv", b"sku;name_de;kind\nX-1;Stolen;fee\n", "text/csv")}
+        "files": {"file": ("items.csv", b"sku;name_en;kind\nX-1;Stolen;fee\n", "text/csv")}
     },
     "POST /catalog/items/import": {
-        "files": {"file": ("items.csv", b"sku;name_de;kind\nX-1;Stolen;fee\n", "text/csv")}
+        "files": {"file": ("items.csv", b"sku;name_en;kind\nX-1;Stolen;fee\n", "text/csv")}
     },
     # A2. Projects and their production days. Every `{project_id}` and
     # `{day_id}` below is substituted with a row belonging to company B, so a

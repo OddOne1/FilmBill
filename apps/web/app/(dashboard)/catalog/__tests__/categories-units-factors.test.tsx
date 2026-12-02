@@ -212,6 +212,7 @@ const UNITS: Unit[] = [
     key: 'day',
     label_de: 'Tag',
     label_en: 'day',
+    label: 'day',
     period_unit: 'day',
     is_system: true,
     position: 10,
@@ -220,8 +221,9 @@ const UNITS: Unit[] = [
   {
     id: 'u2',
     key: 'halbtag',
-    label_de: 'Halbtag',
-    label_en: null,
+    label_de: null,
+    label_en: 'Half day',
+    label: 'Half day',
     period_unit: 'day',
     is_system: false,
     position: 50,
@@ -230,7 +232,7 @@ const UNITS: Unit[] = [
 ]
 
 describe('the units screen', () => {
-  it('shows an em dash rather than inventing an English label', async () => {
+  it('shows an em dash rather than inventing a German label', async () => {
     vi.mocked(api.get).mockResolvedValue(UNITS as never)
     render(<UnitsPage />)
 
@@ -238,9 +240,10 @@ describe('the units screen', () => {
       expect(screen.getAllByTestId('unit-row')).toHaveLength(2),
     )
     const rows = screen.getAllByTestId('unit-row')
-    expect(rows[1].textContent).toContain('Halbtag')
-    // Not "Halbtag" twice: `label_en` is null and the column says so.
+    expect(rows[1].textContent).toContain('Half day')
+    // UI-2: not "Half day" twice — `label_de` is null and the column says so.
     expect(rows[1].textContent).toContain('—')
+    expect(rows[1].textContent).not.toContain('Half dayHalf day')
   })
 
   it('marks which units came with the company', async () => {
@@ -254,7 +257,7 @@ describe('the units screen', () => {
     expect(screen.getAllByTestId('unit-row')[1].textContent).toContain('yours')
   })
 
-  it('sends a blank English label as null, not as an empty string', async () => {
+  it('sends a blank German label as null, not as an empty string', async () => {
     vi.mocked(api.get).mockResolvedValue(UNITS as never)
     vi.mocked(api.post).mockResolvedValue(UNITS[1] as never)
     render(<UnitsPage />)
@@ -264,16 +267,16 @@ describe('the units screen', () => {
     fireEvent.change(screen.getByLabelText(/^Key/), {
       target: { value: 'pauschale' },
     })
-    fireEvent.change(screen.getByLabelText(/^German label/), {
-      target: { value: 'Pauschale' },
+    fireEvent.change(screen.getByLabelText(/^English label/), {
+      target: { value: 'Flat' },
     })
     fireEvent.click(screen.getByText('Add'))
 
     await waitFor(() => expect(api.post).toHaveBeenCalled())
     expect(vi.mocked(api.post).mock.calls[0][1]).toMatchObject({
       key: 'pauschale',
-      label_de: 'Pauschale',
-      label_en: null,
+      label_en: 'Flat',
+      label_de: null,
     })
   })
 

@@ -66,7 +66,7 @@ from ..schemas.crew_assignments import (
     UnavailabilityUpdate,
 )
 from ..billing.planning import map_links
-from ..services import audit, crew_assignment_service as service, crew_roles_service, location_service, party_service
+from ..services import audit, crew_assignment_service as service, crew_roles_service, item_names, location_service, party_service
 from ..services.permissions import scoped
 from .locations import ref as location_ref
 
@@ -191,7 +191,7 @@ def responses(db: Session, membership: Membership, rows: list[CrewAssignment]) -
     visible = rates_visible(membership)
     names = dict(db.query(Party.id, Party.name).filter(Party.id.in_({r.party_id for r in rows})).all())
     role_ids = {r.role_item_id for r in rows if r.role_item_id}
-    role_names = dict(db.query(Item.id, Item.name_de).filter(Item.id.in_(role_ids)).all()) if role_ids else {}
+    role_names = dict(db.query(Item.id, item_names.display_name_sql(Item.name_en, Item.name_de)).filter(Item.id.in_(role_ids)).all()) if role_ids else {}
     users = {r.booked_by for r in rows if r.booked_by}
     user_names = {u.id: u.name for u in db.query(User).filter(User.id.in_(users)).all()} if users else {}
     days = service.active_days(db, [r.id for r in rows])

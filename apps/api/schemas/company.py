@@ -129,6 +129,9 @@ class CompanyUpdate(BaseModel):
     export_format: Optional[str] = Field(default=None, max_length=64)
     archive_date_basis: Optional[ArchiveDateBasis] = None
     month_approval_enabled: Optional[bool] = None
+    #: UI-2: `en` — items are named in English; `en+de` — a new item needs
+    #: a German name too. Changing it never rewrites a stored name.
+    item_name_languages: Optional[Literal["en", "en+de"]] = None
 
     @field_validator("default_currency")
     @classmethod
@@ -173,6 +176,7 @@ class CompanyResponse(BaseModel):
     export_format: Optional[str] = None
     archive_date_basis: ArchiveDateBasis = "invoice_date"
     month_approval_enabled: bool = False
+    item_name_languages: str = "en"
     created_at: datetime
     archived_at: Optional[datetime] = None
 

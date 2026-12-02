@@ -37,7 +37,7 @@ from ..models.device import (
 from ..models.gear import HOLDING_STATUSES, GearBooking, GearBookingDay
 from ..models.party import Party
 from ..models.project import Project, ProjectBlock
-from . import audit
+from . import audit, item_names
 
 DEVICE_AUDITED = (
     "name",
@@ -396,13 +396,13 @@ def create_ownership(
     numbers, dependencies and bookings come back with it."""
     if item.kind != EQUIPMENT_KIND:
         raise DeviceError(
-            f"{item.name_de} is not equipment, so it cannot be owned here. "
+            f"{item_names.item_name(item)} is not equipment, so it cannot be owned here. "
             "Change its kind to Equipment rental first, or add the gear as an equipment item."
         )
     existing = ownership_of(db, item)
     if existing is not None and existing.is_active:
         raise DeviceConflict(
-            f"You already own {item.name_de}. Change the quantity on its Ownership tab instead."
+            f"You already own {item_names.item_name(item)}. Change the quantity on its Ownership tab instead."
         )
     if existing is not None:
         _refuse_negative_price(purchase_price)
@@ -480,12 +480,12 @@ def retire_ownership(
     booked booking still holds it — the sentence lists them."""
     device = ownership_of(db, item)
     if device is None or not device.is_active:
-        raise DeviceError(f"You do not own {item.name_de}, so there is nothing to retire.")
+        raise DeviceError(f"You do not own {item_names.item_name(item)}, so there is nothing to retire.")
     held = future_bookings(db, device, today)
     if held:
         listed = "; ".join(f"{project}, {strip} (from {first.isoformat()})" for project, strip, first in held)
         raise DeviceConflict(
-            f"{item.name_de} is still booked on {len(held)} future strip{'s' if len(held) != 1 else ''}: "
+            f"{item_names.item_name(item)} is still booked on {len(held)} future strip{'s' if len(held) != 1 else ''}: "
             f"{listed}. Remove it from those strips first, then say you no longer own it."
         )
     before = _ownership_snapshot(device)
@@ -510,7 +510,8 @@ def update_device(db: Session, device: Device, *, actor: audit.Actor, changes: d
             raise DeviceError("A device needs a name.")
         if device.is_active:
             _refuse_name_in_use(db, device.company_id, clean, exclude=device.id)
-        item.name_de = clean
+        # Typed in the (English) interface: the English name (UI-2).
+        item.name_en = clean
     if "category" in changes:
         found = catalog_service.equipment_category(
             db, company_id=device.company_id, label=changes["category"], actor=actor
@@ -609,7 +610,7 @@ def set_up_rental(db: Session, device: Device, *, actor: audit.Actor) -> tuple[I
     item = linked_item(db, device)
     raise DeviceConflict(
         f"{device.name} already has its rental price in the catalog"
-        + (f" as {item.name_de}." if item else ".")
+        + (f" as {item_names.item_name(item)}." if item else ".")
         + " Change the prices on this page."
     )
 
@@ -935,7 +936,7 @@ def import_context(db: Session, company_id: uuid.UUID) -> DeviceImportContext:
     owned = db.query(Device.catalog_item_id).filter(Device.company_id == company_id)
     unowned: dict[str, list[tuple[str, str]]] = {}
     for item_id, name in (
-        db.query(Item.id, Item.name_de)
+        db.query(Item.id, item_names.display_name_sql(Item.name_en, Item.name_de))
         .filter(
             Item.company_id == company_id,
             Item.kind == EQUIPMENT_KIND,

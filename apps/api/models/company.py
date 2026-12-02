@@ -23,6 +23,7 @@ from typing import Any, Optional
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     DateTime,
     Enum,
     ForeignKey,
@@ -121,6 +122,12 @@ class Company(Base):
     #: ISO 639-1. What a document is written in when nothing overrides it.
     default_language: Mapped[str] = mapped_column(
         String(5), nullable=False, server_default="de"
+    )
+    #: UI-2: `en` — items are named in English (German optional);
+    #: `en+de` — a new item needs a German name too. Changing it never
+    #: rewrites a stored name.
+    item_name_languages: Mapped[str] = mapped_column(
+        String(8), nullable=False, server_default="en"
     )
     #: 1–12. Austria's is January; it is a column because the UK's is April
     #: and a hardcoded January would be wrong for a whole country.
@@ -260,6 +267,12 @@ class Company(Base):
     )
     bank_accounts: Mapped[list["CompanyBankAccount"]] = relationship(
         back_populates="company", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "item_name_languages IN ('en', 'en+de')", name="ck_companies_item_name_languages"
+        ),
     )
 
     @property

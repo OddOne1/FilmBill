@@ -32,6 +32,7 @@ from ..billing.planning import PeriodAvailability
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.device import Device
+from ..models.catalog import Item
 from ..models.gear import GEAR_BOOKED, GEAR_CANCELLED, GEAR_SCHEDULED, GearBooking
 from ..models.project import Project, ProjectBlock
 from ..models.user import User
@@ -410,7 +411,17 @@ def gear_availability(
         query = query.filter(func.lower(Device.category) == category.strip().lower())
     if q and q.strip():
         needle = f"%{q.strip().lower()}%"
-        query = query.filter(or_(func.lower(Device.name).like(needle), func.lower(Device.category).like(needle)))
+        german = db.query(Item.id).filter(
+            Item.company_id == membership.company_id, func.lower(Item.name_de).like(needle)
+        )
+        query = query.filter(
+            or_(
+                func.lower(Device.name).like(needle),
+                func.lower(Device.category).like(needle),
+                # UI-2: the German name finds it too.
+                Device.catalog_item_id.in_(german),
+            )
+        )
     devices = query.order_by(func.lower(Device.name), Device.id).limit(500).all()
     loaded = service.load(db, membership.company_id, [d.id for d in devices], from_, to)
     numbers = service.availability(db, membership.company_id, devices, dates, loaded=loaded)

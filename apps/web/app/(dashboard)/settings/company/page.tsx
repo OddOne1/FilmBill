@@ -69,6 +69,8 @@ export default function CompanyGeneralPage() {
 
   const [values, setValues] = React.useState<Record<string, string>>({})
   const [fiscalMonth, setFiscalMonth] = React.useState(1)
+  // UI-2: `en` or `en+de`. Saved with the form; never rewrites a name.
+  const [alsoGerman, setAlsoGerman] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [saved, setSaved] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -92,6 +94,7 @@ export default function CompanyGeneralPage() {
         setValues(next)
         setCountry(company.address_country ?? null)
         setFiscalMonth(company.fiscal_year_start_month)
+        setAlsoGerman(company.item_name_languages === 'en+de')
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof ApiError ? err.detail : 'Could not load the company')
@@ -122,7 +125,10 @@ export default function CompanyGeneralPage() {
       // cleared box is refused by the server rather than sent as a null the
       // database cannot store. The browser also marks `legal_name` required;
       // this is the half that holds when the browser is bypassed.
-      const body: Record<string, unknown> = { fiscal_year_start_month: fiscalMonth }
+      const body: Record<string, unknown> = {
+        fiscal_year_start_month: fiscalMonth,
+        item_name_languages: alsoGerman ? 'en+de' : 'en',
+      }
       for (const { key } of FIELDS) {
         const name = key as string
         const raw = (values[name] ?? '').trim()
@@ -206,6 +212,21 @@ export default function CompanyGeneralPage() {
                 </option>
               ))}
             </select>
+          </Field>
+
+          <Field
+            label="Item names"
+            hint="Documents in German use the German name; without one they use the English name."
+          >
+            <label className="flex items-center gap-2 text-sm text-text-primary">
+              <input
+                type="checkbox"
+                data-testid="company-also-german"
+                checked={alsoGerman}
+                onChange={(e) => setAlsoGerman(e.target.checked)}
+              />
+              Also name items in German
+            </label>
           </Field>
         </div>
 

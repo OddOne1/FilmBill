@@ -82,7 +82,7 @@ def test_a_german_price_list_is_read_as_written():
 
 def test_a_comma_separated_file_with_dot_decimals_works_too():
     text = (
-        "sku,name_de,kind,bill_rate_day\n"
+        "sku,name_en,kind,bill_rate_day\n"
         "CAM-003,Sony Venice,equipment_rental,980.00\n"
     )
     plan = _plan(text)
@@ -91,7 +91,7 @@ def test_a_comma_separated_file_with_dot_decimals_works_too():
 
 
 def test_a_tab_separated_file_works():
-    text = "sku\tname_de\tkind\tbill_rate_day\nCAM-004\tRed Komodo\tequipment_rental\t700\n"
+    text = "sku\tname_en\tkind\tbill_rate_day\nCAM-004\tRed Komodo\tequipment_rental\t700\n"
     plan = _plan(text)
     assert plan.delimiter == "\t"
     assert _by_line(plan)[2].values.bill_rate_day == Decimal("700.00")
@@ -118,12 +118,13 @@ def test_german_column_headings_are_understood():
     plan = _plan(text)
     row = _by_line(plan)[2]
     assert row.action == ACTION_CREATE
-    assert row.values.name_de == "Teradek Bolt"
+    # UI-2: a single name column is the English name, whatever its heading.
+    assert row.values.name_en == "Teradek Bolt"
     assert row.values.bill_rate_day == Decimal("90.00")
 
 
 def test_headers_are_forgiven_their_spacing_and_case():
-    text = "SKU; Name DE ;Kind;Bill-Rate-Day\nX-1;Thing;fee;10,00\n"
+    text = "SKU; Name EN ;Kind;Bill-Rate-Day\nX-1;Thing;fee;10,00\n"
     plan = _plan(text)
     assert _by_line(plan)[2].action == ACTION_CREATE
 
@@ -166,7 +167,7 @@ def test_an_empty_file_is_refused_with_a_sentence():
 
 def test_a_header_with_no_rows_under_it_is_refused():
     with pytest.raises(ImportFormatError) as caught:
-        _plan("sku;name_de;kind\n")
+        _plan("sku;name_en;kind\n")
     assert "no data rows" in str(caught.value)
 
 
@@ -180,8 +181,8 @@ def test_the_delimiter_is_detected_on_a_one_row_file():
     """`csv.Sniffer` has almost nothing to go on here, and guessing `,` for a
     semicolon file turns every row into one column — which then reports as
     ten missing columns."""
-    assert detect_delimiter("sku;name_de;kind\nA;B;fee\n") == ";"
-    assert detect_delimiter("sku,name_de,kind\nA,B,fee\n") == ","
+    assert detect_delimiter("sku;name_en;kind\nA;B;fee\n") == ";"
+    assert detect_delimiter("sku,name_en,kind\nA,B,fee\n") == ","
 
 
 # ─── Amounts and flags ──────────────────────────────────────────────────────
@@ -245,20 +246,55 @@ def test_an_unreadable_active_value_says_what_to_write():
 
 
 def test_a_row_with_no_sku_is_an_error_and_says_why_twice_running_matters():
-    plan = _plan("sku;name_de;kind\n;Etwas;fee\n")
+    plan = _plan("sku;name_en;kind\n;Etwas;fee\n")
     row = _by_line(plan)[2]
     assert row.action == ACTION_ERROR
     assert "running the file twice" in row.message
 
 
 def test_a_row_with_no_name_is_an_error():
-    plan = _plan("sku;name_de;kind\nX-9;;fee\n")
+    plan = _plan("sku;name_en;kind\nX-9;;fee\n")
     assert _by_line(plan)[2].action == ACTION_ERROR
-    assert "no name" in _by_line(plan)[2].message
+    assert "no English name" in _by_line(plan)[2].message
+
+
+def test_a_file_with_only_german_names_updates_but_cannot_create():
+    """UI-2: an older file with a `name_de` column and no `name_en` is not
+    refused as a whole — its rows for items that exist still update them.
+    A row that would CREATE an item is an error, because a new item needs
+    an English name, and it says which column to fill in."""
+    plan = _plan("sku;name_de;kind\nCAM-001;Arri Alexa 35;equipment_rental\nNEW-1;Kamerawagen;equipment_rental\n")
+    rows = _by_line(plan)
+    assert rows[2].action == ACTION_UPDATE
+    assert rows[3].action == ACTION_ERROR
+    assert "name_en" in rows[3].message
+    assert plan.notices == ()
+
+
+def test_an_old_single_name_column_is_english_and_says_so():
+    plan = _plan("sku;name;kind\nNEW-1;Camera dolly;equipment_rental\n")
+    row = _by_line(plan)[2]
+    assert row.action == ACTION_CREATE
+    assert (row.values.name_en, row.values.name_de) == ("Camera dolly", None)
+    assert len(plan.notices) == 1 and "name_en" in plan.notices[0]
+
+
+def test_under_english_and_german_a_new_row_needs_both_but_an_update_does_not():
+    from dataclasses import replace
+
+    both = replace(CONTEXT, german_required=True)
+    plan = _plan(
+        "sku;name_en;name_de;kind\nCAM-001;Alexa 35;;equipment_rental\nNEW-1;Dolly;;equipment_rental\nNEW-2;Tripod;Stativ;equipment_rental\n",
+        both,
+    )
+    rows = _by_line(plan)
+    assert rows[2].action == ACTION_UPDATE
+    assert rows[3].action == ACTION_ERROR and "name_de" in rows[3].message
+    assert rows[4].action == ACTION_CREATE
 
 
 def test_an_unknown_kind_lists_the_kinds_and_points_at_the_category_column():
-    plan = _plan("sku;name_de;kind\nX-9;Kamerawagen;kamerawagen\n")
+    plan = _plan("sku;name_en;kind\nX-9;Kamerawagen;kamerawagen\n")
     row = _by_line(plan)[2]
     assert row.action == ACTION_ERROR
     assert "equipment_rental" in row.message
@@ -268,7 +304,7 @@ def test_an_unknown_kind_lists_the_kinds_and_points_at_the_category_column():
 def test_an_unknown_category_is_an_error_and_is_not_created():
     """A category created from a typo is how a catalog grows "Kamera",
     "Kameras" and "kamera" in one afternoon."""
-    plan = _plan("sku;name_de;kind;category\nX-9;Dolly;equipment_rental;Kamras\n")
+    plan = _plan("sku;name_en;kind;category\nX-9;Dolly;equipment_rental;Kamras\n")
     row = _by_line(plan)[2]
     assert row.action == ACTION_ERROR
     assert "Kamras" in row.message
@@ -276,13 +312,13 @@ def test_an_unknown_category_is_an_error_and_is_not_created():
 
 
 def test_an_unknown_unit_is_an_error():
-    plan = _plan("sku;name_de;kind;unit\nX-9;Dolly;equipment_rental;Woche\n")
+    plan = _plan("sku;name_en;kind;unit\nX-9;Dolly;equipment_rental;Woche\n")
     assert _by_line(plan)[2].action == ACTION_ERROR
     assert "Woche" in _by_line(plan)[2].message
 
 
 def test_an_unknown_tax_class_is_an_error_naming_where_they_come_from():
-    plan = _plan("sku;name_de;kind;tax_class\nX-9;Dolly;equipment_rental;super_reduced\n")
+    plan = _plan("sku;name_en;kind;tax_class\nX-9;Dolly;equipment_rental;super_reduced\n")
     row = _by_line(plan)[2]
     assert row.action == ACTION_ERROR
     assert "super_reduced" in row.message
@@ -290,7 +326,7 @@ def test_an_unknown_tax_class_is_an_error_naming_where_they_come_from():
 
 
 def test_a_negative_rate_is_refused_and_called_what_it_is_not():
-    plan = _plan("sku;name_de;kind;bill_rate_day\nX-9;Rabatt;fee;-100,00\n")
+    plan = _plan("sku;name_en;kind;bill_rate_day\nX-9;Rabatt;fee;-100,00\n")
     row = _by_line(plan)[2]
     assert row.action == ACTION_ERROR
     assert "not a discount" in row.message
@@ -299,7 +335,7 @@ def test_a_negative_rate_is_refused_and_called_what_it_is_not():
 def test_the_same_sku_twice_in_one_file_refuses_both_rows():
     """Applying both would let the second win silently, so neither does."""
     text = (
-        "sku;name_de;kind\n"
+        "sku;name_en;kind\n"
         "X-9;Erste Fassung;fee\n"
         "X-9;Zweite Fassung;fee\n"
     )
@@ -327,7 +363,7 @@ def test_an_error_row_still_says_which_item_it_was_about():
     alone is not the handle people use; the article number is.
     """
     plan = _plan(
-        "sku;name_de;kind\nX-9;Kamerawagen;kamerawagen\n"
+        "sku;name_en;kind\nX-9;Kamerawagen;kamerawagen\n"
     )
     row = _by_line(plan)[2]
     assert row.action == ACTION_ERROR
@@ -338,7 +374,7 @@ def test_an_error_row_still_says_which_item_it_was_about():
 def test_a_row_with_no_sku_still_carries_its_name():
     """The one error row that genuinely has no SKU. The name is all there
     is, so it had better be there."""
-    row = _by_line(_plan("sku;name_de;kind\n;Namenloser Posten;fee\n"))[2]
+    row = _by_line(_plan("sku;name_en;kind\n;Namenloser Posten;fee\n"))[2]
     assert row.sku is None
     assert row.name == "Namenloser Posten"
 

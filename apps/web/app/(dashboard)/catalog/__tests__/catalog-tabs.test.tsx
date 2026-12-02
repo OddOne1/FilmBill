@@ -75,7 +75,6 @@ function makeItem(overrides: Partial<Item> = {}): Item {
     people_count: null,
     sku: null,
     name_de: 'Alexa 35',
-    name_en: null,
     kind: 'equipment_rental',
     category_id: 'cat1',
     category_path: 'Equipment › Camera',
@@ -95,6 +94,10 @@ function makeItem(overrides: Partial<Item> = {}): Item {
     created_at: '2026-11-29T00:00:00Z',
     updated_at: '2026-11-29T00:00:00Z',
     ...overrides,
+    // UI-2: a one-name fixture is named in English, and shown so — what
+    // migration 0039 did to one-name items. An explicit override wins.
+    name_en: overrides.name_en ?? overrides.name_de ?? 'Alexa 35',
+    display_name: overrides.display_name ?? overrides.name_en ?? overrides.name_de ?? 'Alexa 35',
   }
 }
 

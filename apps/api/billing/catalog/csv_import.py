@@ -55,8 +55,8 @@ from .kinds import ITEM_KINDS
 #: make the feature unusable.
 COLUMNS: tuple[str, ...] = (
     "sku",
-    "name_de",
     "name_en",
+    "name_de",
     "kind",
     "category",
     "unit",
@@ -70,9 +70,25 @@ COLUMNS: tuple[str, ...] = (
 #:
 #: `sku` is required because it is the only thing the import matches on: a
 #: row with no SKU could only ever create, never update, and two runs of the
-#: same file would then produce two items. `name_de` is required because an
-#: item with no name is a row nobody can find again.
-REQUIRED_COLUMNS: tuple[str, ...] = ("sku", "name_de", "kind")
+#: same file would then produce two items. The English name is required for
+#: a NEW item (UI-2) — see `NAME_COLUMNS`.
+REQUIRED_COLUMNS: tuple[str, ...] = ("sku", "kind")
+
+#: UI-2: the header must also have a name column — `name_en`, `name_de`, or
+#: the old single `name` column (`LEGACY_NAME`), which is read as English.
+#: A file with only `name_de` can still update existing items; a NEW item in
+#: it is a row error ("no English name"), not a refused file. Checked in
+#: `plan_from_file`, because `read_rows` is shared with the crew and gear
+#: imports and knows nothing about item names.
+NAME_COLUMNS: tuple[str, ...] = ("name_en", "name_de")
+
+#: The one-column layout of older files: `name`. Read as the English name.
+LEGACY_NAME = "name"
+
+LEGACY_NAME_NOTICE = (
+    "The file's name column was read as the English name (name_en). Newer "
+    "files have two columns, name_en and name_de."
+)
 
 #: Accepted for `active`, lower-cased and stripped. German spellings included
 #: because the file comes out of a German-language spreadsheet.
@@ -177,6 +193,8 @@ class ImportPlan:
     #: as one column because the delimiter was guessed wrong looks like a
     #: file full of errors, and this says which guess produced it.
     delimiter: str = ";"
+    #: One-line notices for the preview (UI-2: the old `name` column).
+    notices: tuple[str, ...] = ()
 
     @property
     def creates(self) -> tuple[ImportRow, ...]:
@@ -244,6 +262,9 @@ class ImportContext:
     units_by_key: Mapping[str, str] = field(default_factory=dict)
     #: The tax class keys this company has, lower-cased.
     tax_class_keys: frozenset = frozenset()
+    #: UI-2: the company names items in German too (`en+de`), so a NEW item
+    #: needs a German name. An update may leave it blank (kept as it is).
+    german_required: bool = False
 
 
 # ─── Reading the file ───────────────────────────────────────────────────────
@@ -299,10 +320,12 @@ _HEADER_ALIASES: Mapping[str, str] = {
     "artikelnummer": "sku",
     "artikel_nr": "sku",
     "nummer": "sku",
-    "name": "name_de",
-    "bezeichnung": "name_de",
+    # UI-2: a single name column is the English name (LEGACY_NAME).
+    "bezeichnung": LEGACY_NAME,
     "name_deutsch": "name_de",
+    "name_german": "name_de",
     "name_englisch": "name_en",
+    "name_english": "name_en",
     "art": "kind",
     "kategorie": "category",
     "einheit": "unit",
@@ -482,12 +505,22 @@ def parse_active(raw: str) -> Optional[bool]:
 # ─── The plan ───────────────────────────────────────────────────────────────
 
 
+def _row_name(row: Mapping[str, str]) -> Optional[str]:
+    """What to call a row in the preview: its English name, else German."""
+    for column in ("name_en", LEGACY_NAME, "name_de"):
+        value = (row.get(column) or "").strip()
+        if value:
+            return value
+    return None
+
+
 def plan_import(
     rows: Sequence[Mapping[str, str]],
     context: ImportContext,
     *,
     ignored_columns: Sequence[str] = (),
     delimiter: str = ";",
+    notices: Sequence[str] = (),
 ) -> ImportPlan:
     """Decide what each row would do. Writes nothing and needs no session.
 
@@ -513,7 +546,7 @@ def plan_import(
                 ImportRow(
                     line_number=line,
                     action=ACTION_ERROR,
-                    name=(row.get("name_de") or "").strip() or None,
+                    name=_row_name(row),
                     message=(
                         "this row has no SKU. The import matches rows to "
                         "items by SKU, so a row without one could only ever "
@@ -531,7 +564,7 @@ def plan_import(
                     line_number=line,
                     action=ACTION_ERROR,
                     sku=sku,
-                    name=(row.get("name_de") or "").strip() or None,
+                    name=_row_name(row),
                     message=(
                         f"the SKU {sku!r} is already on line "
                         f"{seen_skus[sku]} of this file. Two rows for one "
@@ -549,17 +582,24 @@ def plan_import(
         unit_id: Optional[str] = None
 
         name_de = (row.get("name_de") or "").strip()
-        name_en = (row.get("name_en") or "").strip()
+        name_en = (row.get("name_en") or "").strip() or (row.get(LEGACY_NAME) or "").strip()
+        is_new = sku not in context.items_by_sku
         kind = (row.get("kind") or "").strip().lower()
         category = (row.get("category") or "").strip()
         unit = (row.get("unit") or "").strip()
         tax_class = (row.get("tax_class") or "").strip()
 
         try:
-            if not name_de:
+            if is_new and not name_en:
                 raise ValueError(
-                    "this row has no name. An item with no name is a row "
-                    "nobody will find again; fill in name_de."
+                    "this row has no English name. A new item needs one; "
+                    "fill in name_en."
+                )
+            if is_new and context.german_required and not name_de:
+                raise ValueError(
+                    "your company names items in German too, so a new item "
+                    "needs a German name. Fill in name_de, or switch German "
+                    "off under Settings → Company."
                 )
             if kind not in ITEM_KINDS:
                 raise ValueError(
@@ -607,7 +647,7 @@ def plan_import(
 
             values = ItemValues(
                 sku=sku,
-                name_de=name_de,
+                name_de=name_de or None,
                 name_en=name_en or None,
                 kind=kind,
                 category=category or None,
@@ -626,7 +666,7 @@ def plan_import(
                     line_number=line,
                     action=ACTION_ERROR,
                     sku=sku,
-                    name=name_de or None,
+                    name=name_en or name_de or None,
                     message=problem,
                 )
             )
@@ -639,8 +679,8 @@ def plan_import(
                     line_number=line,
                     action=ACTION_CREATE,
                     sku=sku,
-                    name=name_de,
-                    message=f"a new item {name_de!r} will be created with SKU {sku}.",
+                    name=name_en,
+                    message=f"a new item {name_en!r} will be created with SKU {sku}.",
                     values=values,
                     category_id=category_id,
                     unit_id=unit_id,
@@ -652,7 +692,7 @@ def plan_import(
                     line_number=line,
                     action=ACTION_UPDATE,
                     sku=sku,
-                    name=name_de,
+                    name=name_en or name_de or None,
                     message=(
                         f"the existing item with SKU {sku} will be updated "
                         f"from this row. Blank columns are left as they are."
@@ -668,6 +708,7 @@ def plan_import(
         rows=tuple(planned),
         ignored_columns=tuple(ignored_columns),
         delimiter=delimiter,
+        notices=tuple(notices),
     )
 
 
@@ -681,7 +722,15 @@ def plan_from_file(
     what the preview showed" a sentence in a docstring rather than a
     property.
     """
-    rows, ignored, delimiter = read_rows(payload)
+    rows, ignored, delimiter = read_rows(payload, columns=COLUMNS + (LEGACY_NAME,))
+    header = set(rows[0]) if rows else set()
+    if rows and not header & {*NAME_COLUMNS, LEGACY_NAME}:
+        raise ImportFormatError(
+            "the header row has no name_en column. The columns this import "
+            f"reads are {', '.join(COLUMNS)}; an item's English name is "
+            "required, its German name (name_de) is optional."
+        )
+    notices = (LEGACY_NAME_NOTICE,) if LEGACY_NAME in header and "name_en" not in header else ()
     return plan_import(
-        rows, context, ignored_columns=ignored, delimiter=delimiter
+        rows, context, ignored_columns=ignored, delimiter=delimiter, notices=notices
     )

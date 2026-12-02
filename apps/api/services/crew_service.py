@@ -28,7 +28,7 @@ from ..billing.resources.crew_csv import (
 )
 from ..models.catalog import Item
 from ..models.party import Party, PartyContactPoint
-from . import audit, crew_roles_service, party_service
+from . import audit, crew_roles_service, item_names, party_service
 
 SOURCE_QUICK_ADD = "crew_quick_add"
 SOURCE_IMPORT = "crew_import"
@@ -112,13 +112,13 @@ def role_suggestions(db: Session, company_id: uuid.UUID) -> tuple[list[str], lis
     ]
     catalog = [
         row[0]
-        for row in db.query(Item.name_de)
+        for row in db.query(item_names.display_name_sql(Item.name_en, Item.name_de))
         .filter(
             Item.company_id == company_id,
             Item.kind == "labor",
             Item.is_active.is_(True),
         )
-        .order_by(Item.name_de)
+        .order_by(func.lower(item_names.display_name_sql(Item.name_en, Item.name_de)))
         .all()
     ]
     used_keys = {role.casefold() for role in used}

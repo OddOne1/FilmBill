@@ -25,12 +25,13 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ..billing.catalog import ITEM_KINDS, SYSTEM_UNIT_KEYS
 from ..core.money import Money, Quantity
 from .device import DeviceCounts
 from ..models.catalog import RATE_TYPES
+from ..services import item_names
 
 ItemKind = Literal[
     "labor",
@@ -72,8 +73,12 @@ class UnitResponse(BaseModel):
 
     id: uuid.UUID
     key: str
-    label_de: str
-    label_en: Optional[str] = None
+    #: UI-2: English required, German optional (`services/item_names.py`).
+    label_en: str
+    label_de: Optional[str] = None
+    #: What the screens show — `item_names.unit_label` in the interface's
+    #: language. The web never chooses between the two.
+    label: str = ""
     period_unit: str
     #: A seeded unit. Its key and `period_unit` are fixed; its labels are
     #: not — a company that says "Drehtag" rather than "Tag" may say so.
@@ -81,12 +86,19 @@ class UnitResponse(BaseModel):
     position: int
     is_active: bool
 
+    @model_validator(mode="after")
+    def _shown(self):
+        self.label = item_names.display_name(self.label_en, self.label_de)
+        return self
+
 
 class UnitWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    label_de: str = Field(min_length=1, max_length=64)
+    #: Checked in the router, with a sentence: English required; German
+    #: required for a NEW unit only when the company names items in German.
     label_en: Optional[str] = Field(default=None, max_length=64)
+    label_de: Optional[str] = Field(default=None, max_length=64)
     position: Optional[int] = None
     is_active: Optional[bool] = None
 
@@ -281,8 +293,14 @@ class ItemResponse(BaseModel):
 
     id: uuid.UUID
     sku: Optional[str] = None
-    name_de: str
-    name_en: Optional[str] = None
+    #: UI-2: English required, German optional (required for a new item
+    #: only when the company names items in German too).
+    name_en: str
+    name_de: Optional[str] = None
+    #: The name the screens show — `item_names.item_name` in the interface's
+    #: language. Lists, pickers and headers use this, never a choice of
+    #: their own.
+    display_name: str = ""
     kind: str
     category_id: Optional[uuid.UUID] = None
     category_path: Optional[str] = None
@@ -315,13 +333,20 @@ class ItemResponse(BaseModel):
     #: (`parties.view`, D111) and on every other kind.
     people_count: Optional[int] = None
 
+    @model_validator(mode="after")
+    def _shown(self):
+        self.display_name = item_names.item_name(self)
+        return self
+
 
 class ItemWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sku: Optional[str] = Field(default=None, max_length=64)
-    name_de: str = Field(min_length=1, max_length=255)
+    #: Checked in the router with a sentence ("Give the item an English
+    #: name."), not here: a pydantic `min_length` answers in its own words.
     name_en: Optional[str] = Field(default=None, max_length=255)
+    name_de: Optional[str] = Field(default=None, max_length=255)
     kind: ItemKind
     category_id: Optional[uuid.UUID] = None
     description_internal: Optional[str] = Field(default=None, max_length=4000)
@@ -452,6 +477,9 @@ class ImportRowResponse(BaseModel):
     action: str
     message: str
     sku: Optional[str] = None
+    #: UI-2: what the row is called — its English name, else its German one.
+    name: Optional[str] = None
+    name_en: Optional[str] = None
     name_de: Optional[str] = None
     kind: Optional[str] = None
     category: Optional[str] = None
@@ -481,6 +509,9 @@ class ImportPreviewResponse(BaseModel):
     #: Columns in the file that the importer does not know. Reported so
     #: somebody can see their "Notizen" column was not read.
     ignored_columns: list[str] = Field(default_factory=list)
+    #: UI-2: one-line notices, e.g. that an old `name` column was read as
+    #: the English name.
+    notices: list[str] = Field(default_factory=list)
 
 
 class ImportApplyRequest(BaseModel):

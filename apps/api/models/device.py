@@ -84,6 +84,11 @@ try:
 except ImportError:  # pragma: no cover
     from models.catalog import Item, ItemCategory
 
+try:
+    from ..services import item_names
+except ImportError:  # pragma: no cover
+    from services import item_names
+
 
 UNIT_ACTIVE = "active"
 UNIT_NEEDS_CHECK = "needs_check"
@@ -175,16 +180,17 @@ class Device(CompanyScoped, Base):
 
     @hybrid_property
     def name(self) -> str:
-        return self.item.name_de
+        # The interface's name for the item (UI-2): English.
+        return item_names.item_name(self.item)
 
     @name.inplace.expression
     @classmethod
     def _name_expression(cls):
-        return select(Item.name_de).where(Item.id == cls.catalog_item_id).scalar_subquery()
+        return select(item_names.display_name_sql(Item.name_en, Item.name_de)).where(Item.id == cls.catalog_item_id).scalar_subquery()
 
     @hybrid_property
     def name_key(self) -> str:
-        return " ".join((self.item.name_de or "").split()).casefold()
+        return " ".join((self.name or "").split()).casefold()
 
     @name_key.inplace.expression
     @classmethod

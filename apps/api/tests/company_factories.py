@@ -569,8 +569,10 @@ def make_item(
     company: Company,
     *,
     sku: Optional[str] = "CAM-001",
-    name_de: str = "Arri Alexa 35",
-    name_en: Optional[str] = "Arri Alexa 35",
+    name_de: Optional[str] = "Arri Alexa 35",
+    #: UI-2: English is required. Not given, it is the German name — the
+    #: one-name items most tests make, and what migration 0039 did to them.
+    name_en: Optional[str] = None,
     kind: str = "equipment_rental",
     category=None,
     unit=None,
@@ -590,7 +592,7 @@ def make_item(
         company_id=company.id,
         sku=sku,
         name_de=name_de,
-        name_en=name_en,
+        name_en=name_en if name_en is not None else name_de,
         kind=kind,
         category_id=category.id if category is not None else None,
         unit_id=unit.id if unit is not None else None,
@@ -1012,6 +1014,7 @@ def make_device(
         category_id = found.id
     item = Item(
         company_id=company.id,
+        name_en=" ".join(name.split()),
         name_de=" ".join(name.split()),
         kind="equipment_rental",
         category_id=category_id,

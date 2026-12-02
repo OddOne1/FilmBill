@@ -54,7 +54,7 @@ from ..models.catalog import (
 )
 from ..models.company import Company
 from ..models.tax import TaxClass
-from . import audit
+from . import audit, item_names
 from .permissions import scoped
 from .tax_references import Referrer, register_class_referrers
 
@@ -496,7 +496,8 @@ def create_equipment_item(
         category_id = category.id if category else None
     item = Item(
         company_id=company_id,
-        name_de=" ".join(name.split()),
+        # Typed in the (English) interface: the English name (UI-2).
+        name_en=" ".join(name.split()),
         kind="equipment_rental",
         category_id=category_id,
         unit_id=day.id if day else None,
@@ -681,6 +682,7 @@ def import_context(db: Session, membership) -> ImportContext:
         categories_by_name=categories,
         units_by_key=units,
         tax_class_keys=tax_classes,
+        german_required=item_names.german_required(membership.company.item_name_languages),
     )
 
 
@@ -894,7 +896,7 @@ def _items_using_this_class(db: Session, tax_class: TaxClass) -> list[Referrer]:
             Item.default_tax_class == tax_class.key,
             Item.is_active.is_(True),
         )
-        .order_by(Item.name_de)
+        .order_by(Item.name_en)
         .all()
     )
-    return [Referrer(kind="item", name=item.name_de) for item in rows]
+    return [Referrer(kind="item", name=item_names.item_name(item)) for item in rows]

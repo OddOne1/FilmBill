@@ -243,6 +243,11 @@ function ItemsImport() {
               </span>
             )}
           </div>
+          {(result.notices ?? []).map((notice) => (
+            <p key={notice} data-testid="import-notice" className="mt-2 text-xs text-text-secondary">
+              {notice}
+            </p>
+          ))}
 
           {!applied && canEdit && (
             <div className="mt-4">
@@ -310,7 +315,10 @@ function ItemsImport() {
                     {row.sku ?? '—'}
                   </td>
                   <td className="py-2 pr-3 text-text-primary">
-                    {row.name_de ?? '—'}
+                    {row.name ?? '—'}
+                    {row.name_de && row.name_de !== row.name && (
+                      <span className="ml-2 text-xs text-text-tertiary">{row.name_de}</span>
+                    )}
                   </td>
                   <td className="py-2 pr-3 text-text-secondary">
                     {row.kind ?? '—'}

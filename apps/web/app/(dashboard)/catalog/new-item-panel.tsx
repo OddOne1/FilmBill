@@ -6,6 +6,8 @@ import { Input } from '@/components/ui/input'
 import { usePermissions } from '@/hooks/use-permissions'
 import type { ItemCategory, ItemKind, Unit } from '@/types'
 import { AMBIGUOUS_AMOUNT, amountForApi, amountIsAmbiguous } from './equipment/gear-chrome'
+import { useItemNameLanguages } from '@/hooks/use-item-name-languages'
+import { ItemNameFields, nameProblem } from './item-name-fields'
 
 export const KIND_LABELS: Record<string, string> = {
   labor: 'Crew & labour',
@@ -42,7 +44,9 @@ export function NewItemPanel({
   onClose: () => void
   onCreated: () => Promise<void>
 }) {
+  const [nameEn, setNameEn] = React.useState('')
   const [nameDe, setNameDe] = React.useState('')
+  const { germanRequired } = useItemNameLanguages()
   const [sku, setSku] = React.useState('')
   const { can } = usePermissions()
   const canOwn = can('devices.edit')
@@ -60,13 +64,12 @@ export function NewItemPanel({
   const [saving, setSaving] = React.useState(false)
 
   const ownable = kind === 'equipment_rental' && canOwn
-  const why = !nameDe.trim()
-    ? 'A German name is the one field an item cannot do without — it is what the list and the picker show.'
-    : ownable && owned && !/^\d+$/.test(quantity.trim())
+  const why = nameProblem({ nameEn, nameDe, germanRequired })
+    ?? (ownable && owned && !/^\d+$/.test(quantity.trim())
       ? 'The quantity you own is a whole number — 0 is fine.'
       : ownable && owned && canSeePrice && amountIsAmbiguous(purchasePrice)
         ? AMBIGUOUS_AMOUNT
-        : null
+        : null)
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -85,7 +88,8 @@ export function NewItemPanel({
     const owning = ownable && owned
     try {
       await api.post('/catalog/items', {
-        name_de: nameDe.trim(),
+        name_en: nameEn.trim(),
+        name_de: nameDe.trim() || null,
         sku: sku.trim() || null,
         kind,
         category_id: categoryId || null,
@@ -118,15 +122,14 @@ export function NewItemPanel({
     >
       <h2 className="text-sm font-semibold text-text-primary">New item</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="text-xs text-text-secondary">
-          Name (German)
-          <Input
-            value={nameDe}
-            onChange={(event) => setNameDe(event.target.value)}
-            required
-            className="mt-1"
-          />
-        </label>
+        <ItemNameFields
+          nameEn={nameEn}
+          nameDe={nameDe}
+          onNameEn={setNameEn}
+          onNameDe={setNameDe}
+          germanRequired={germanRequired}
+          testIdPrefix="catalog-new-item-name"
+        />
         <label className="text-xs text-text-secondary">
           SKU <span className="text-text-tertiary">(optional)</span>
           <Input
@@ -174,7 +177,7 @@ export function NewItemPanel({
             <option value="">None</option>
             {units.map((unit) => (
               <option key={unit.id} value={unit.id}>
-                {unit.label_de}
+                {unit.label}
               </option>
             ))}
           </select>

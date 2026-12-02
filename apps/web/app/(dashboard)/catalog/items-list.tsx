@@ -15,6 +15,7 @@ import {
   useCatalogAccess,
 } from './catalog-chrome'
 import { KIND_LABELS, NewItemPanel } from './new-item-panel'
+import { useItemNameLanguages } from '@/hooks/use-item-name-languages'
 import { usePermissions } from '@/hooks/use-permissions'
 import { deviceCountsSentence } from '@/lib/device-counts'
 import { DeviceThumb } from './equipment/gear-chrome'
@@ -100,6 +101,9 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
   }, [])
   const [categoryId, setCategoryId] = React.useState('')
   const [includeInactive, setIncludeInactive] = React.useState(false)
+  // UI-2: items saved before the company switched German on.
+  const [germanMissing, setGermanMissing] = React.useState(false)
+  const { germanRequired } = useItemNameLanguages()
   const [offset, setOffset] = React.useState(0)
   const [page, setPage] = React.useState<ItemPage | null>(null)
   const [categories, setCategories] = React.useState<ItemCategory[]>([])
@@ -121,6 +125,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
       if (owned) params.set('owned', owned)
       params.set('sort', sort)
       if (includeInactive) params.set('include_inactive', 'true')
+      if (germanMissing) params.set('german_missing', 'true')
       params.set('limit', String(limit))
       params.set('offset', String(offset))
       try {
@@ -133,7 +138,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [search, kind, categoryId, owned, sort, includeInactive, offset, tab],
+    [search, kind, categoryId, owned, sort, includeInactive, germanMissing, offset, tab],
   )
 
   React.useEffect(() => {
@@ -236,7 +241,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
 
       {view === 'planner' && tab === 'crew' && canSeeCrew ? (
         <CrewAvailabilityView
-          laborItems={rows.map((item) => ({ item_id: item.id, name: item.name_de }))}
+          laborItems={rows.map((item) => ({ item_id: item.id, name: item.display_name }))}
           canSeeRates={canSeeRates}
           currency={currency}
           initialRole={plannerRole}
@@ -323,6 +328,20 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
           />
           {tab === 'equipment' ? 'Show inactive' : 'Show retired'}
         </label>
+        {(germanRequired || germanMissing) && (
+          <label className="flex items-center gap-2 whitespace-nowrap text-xs text-text-secondary">
+            <input
+              type="checkbox"
+              data-testid="catalog-german-missing"
+              checked={germanMissing}
+              onChange={(event) => {
+                setOffset(0)
+                setGermanMissing(event.target.checked)
+              }}
+            />
+            German name missing
+          </label>
+        )}
       </div>
 
       {tabKinds.length > 1 && (
@@ -417,7 +436,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                 >
                   {tab === 'equipment' && (
                     <td className="py-2 pr-3">
-                      <DeviceThumb url={summary?.thumbnail_url} name={item.name_de} size={28} />
+                      <DeviceThumb url={summary?.thumbnail_url} name={item.display_name} size={28} />
                     </td>
                   )}
                   {tab !== 'equipment' && (
@@ -430,11 +449,11 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                       href={`/catalog/${item.id}`}
                       className="font-medium text-text-primary hover:text-accent"
                     >
-                      {item.name_de}
+                      {item.display_name}
                     </Link>
-                    {item.name_en && item.name_en !== item.name_de && (
-                      <span className="ml-2 text-xs text-text-tertiary">
-                        {item.name_en}
+                    {item.name_de && item.name_de !== item.display_name && (
+                      <span data-testid="catalog-row-other-name" className="ml-2 text-xs text-text-tertiary">
+                        {item.name_de}
                       </span>
                     )}
                     {!item.is_active && (

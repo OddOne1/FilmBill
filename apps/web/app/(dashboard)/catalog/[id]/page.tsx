@@ -28,6 +28,8 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { DeviceThumb } from '../equipment/gear-chrome'
 import { OwnedGear, type OwnedGearTab } from './gear/owned-gear'
 import { PeopleTab } from './people-tab'
+import { useItemNameLanguages } from '@/hooks/use-item-name-languages'
+import { ItemNameFields, nameProblem } from '../item-name-fields'
 
 /**
  * One catalog item: what it is, and what it costs — and, for equipment, what
@@ -216,10 +218,10 @@ export default function ItemDetailPage() {
 
       <div data-testid="item-header" className="mt-5 flex items-start justify-between gap-4">
         <div className="flex items-start gap-3">
-          {ownership && <DeviceThumb url={ownership.thumbnail_url} name={item.name_de} size={48} />}
+          {ownership && <DeviceThumb url={ownership.thumbnail_url} name={item.display_name} size={48} />}
           <div>
             <h1 data-testid="item-name" className="text-lg font-semibold text-text-primary">
-              {item.name_de}
+              {item.display_name}
             </h1>
             <p className="mt-1 text-sm text-text-secondary">
               {KIND_LABELS[item.kind] ?? item.kind}
@@ -437,8 +439,8 @@ function ItemFields({
 }) {
   const [draft, setDraft] = React.useState({
     sku: item.sku ?? '',
-    name_de: item.name_de,
-    name_en: item.name_en ?? '',
+    name_en: item.name_en,
+    name_de: item.name_de ?? '',
     kind: item.kind as ItemKind,
     category_id: item.category_id ?? '',
     unit_id: item.unit_id ?? '',
@@ -451,6 +453,14 @@ function ItemFields({
     notes: item.notes ?? '',
   })
   const [saving, setSaving] = React.useState(false)
+  const { germanRequired } = useItemNameLanguages()
+  // The server's rule: an item saved before German was switched on stays
+  // valid without a German name; one that has a German name keeps it.
+  const why = nameProblem({
+    nameEn: draft.name_en,
+    nameDe: draft.name_de,
+    germanRequired: germanRequired && !!(item.name_de ?? '').trim(),
+  })
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -459,8 +469,8 @@ function ItemFields({
       onSaved(
         await api.patch<Item>(`/catalog/items/${item.id}`, {
           sku: draft.sku.trim() || null,
-          name_de: draft.name_de.trim(),
-          name_en: draft.name_en.trim() || null,
+          name_en: draft.name_en.trim(),
+          name_de: draft.name_de.trim() || null,
           kind: draft.kind,
           category_id: draft.category_id || null,
           unit_id: draft.unit_id || null,
@@ -489,24 +499,14 @@ function ItemFields({
     <form onSubmit={submit} data-testid="item-fields" className="mt-6">
       <h2 className="text-sm font-semibold text-text-primary">Details</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="text-xs text-text-secondary">
-          Name (German)
-          <Input
-            value={draft.name_de}
-            disabled={!canEdit}
-            onChange={(event) => set('name_de', event.target.value)}
-            className="mt-1"
-          />
-        </label>
-        <label className="text-xs text-text-secondary">
-          Name (English)
-          <Input
-            value={draft.name_en}
-            disabled={!canEdit}
-            onChange={(event) => set('name_en', event.target.value)}
-            className="mt-1"
-          />
-        </label>
+        <ItemNameFields
+          nameEn={draft.name_en}
+          nameDe={draft.name_de}
+          onNameEn={(value) => set('name_en', value)}
+          onNameDe={(value) => set('name_de', value)}
+          germanRequired={germanRequired && !!(item.name_de ?? '').trim()}
+          disabled={!canEdit}
+        />
         <label className="text-xs text-text-secondary">
           SKU
           <Input
@@ -558,7 +558,7 @@ function ItemFields({
             <option value="">None</option>
             {units.map((unit) => (
               <option key={unit.id} value={unit.id}>
-                {unit.label_de}
+                {unit.label}
               </option>
             ))}
           </select>
@@ -654,17 +654,16 @@ function ItemFields({
         <button
           type="submit"
           data-testid="item-save"
-          disabled={saving || !draft.name_de.trim()}
+          disabled={saving || why !== null}
           className="mt-4 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
           {saving ? 'Saving…' : 'Save details'}
         </button>
       )}
-      {canEdit && !draft.name_de.trim() && (
+      {canEdit && why && (
         // 17c again: never a dead button with nothing said.
-        <p className="mt-2 text-xs text-text-tertiary">
-          The German name cannot be empty — it is what the list and the
-          document line show.
+        <p data-testid="item-save-why" className="mt-2 text-xs text-text-tertiary">
+          {why}
         </p>
       )}
     </form>

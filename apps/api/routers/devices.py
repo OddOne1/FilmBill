@@ -78,7 +78,7 @@ from ..schemas.device import (
     DeviceUpdate,
     SkippedSerial,
 )
-from ..services import audit, device_images, device_links, device_service
+from ..services import audit, device_images, device_links, device_service, item_names
 from .files import proxy_url_for
 from ..services.permissions import scoped
 
@@ -131,7 +131,7 @@ def _responses(db: Session, membership: Membership, rows: list[Device]) -> list[
     visible = _can_see_price(membership)
     item_ids = {row.catalog_item_id for row in rows if row.catalog_item_id}
     items = (
-        dict(db.query(Item.id, Item.name_de).filter(Item.id.in_(item_ids)).all()) if item_ids else {}
+        dict(db.query(Item.id, item_names.display_name_sql(Item.name_en, Item.name_de)).filter(Item.id.in_(item_ids)).all()) if item_ids else {}
     )
     return [
         DeviceResponse(
@@ -224,7 +224,7 @@ def _rental(db: Session, membership: Membership, device: Device) -> DeviceRental
             rates_visible=visible,
             can_edit=can_devices and can_catalog,
             edit_blocked_reason=reason,
-            existing_item=CatalogItemRef(id=existing.id, name=existing.name_de) if existing else None,
+            existing_item=CatalogItemRef(id=existing.id, name=item_names.item_name(existing)) if existing else None,
         )
     group_name = None
     if item.rental_factor_group_id is not None:
@@ -239,7 +239,7 @@ def _rental(db: Session, membership: Membership, device: Device) -> DeviceRental
     return DeviceRentalPrices(
         linked=True,
         item_id=item.id,
-        item_name=item.name_de,
+        item_name=item_names.item_name(item),
         item_is_active=item.is_active,
         rates_visible=visible,
         price_per_day=rate_of(item, rate_type="bill", period_unit="day") if visible else None,
@@ -286,6 +286,12 @@ def _devices_query(db, membership, *, search, category, include_inactive):
                 func.lower(Device.name).like(needle),
                 func.lower(Device.category).like(needle),
                 Device.id.in_(serials),
+                # UI-2: the German name finds it too.
+                Device.catalog_item_id.in_(
+                    db.query(Item.id).filter(
+                        Item.company_id == membership.company_id, func.lower(Item.name_de).like(needle)
+                    )
+                ),
             )
         )
     return query.order_by(func.lower(Device.name), Device.id)

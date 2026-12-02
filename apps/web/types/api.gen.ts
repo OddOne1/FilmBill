@@ -2368,7 +2368,7 @@ export interface paths {
         /**
          * Export Items
          * @description The catalog as the import's own CSV (CAT-1, Catalog → Settings →
-         *     Import / Export): `sku;name_de;name_en;kind;category;unit;bill_rate_day;
+         *     Import / Export): `sku;name_en;name_de;kind;category;unit;bill_rate_day;
          *     cost_rate_day;tax_class;active`, `;`, UTF-8 with a BOM, amounts with a
          *     decimal comma. The category is the item's own (leaf) name, the unit its
          *     key — what the import matches on. An item without an SKU is exported
@@ -9978,6 +9978,11 @@ export interface components {
              */
             id: string;
             /**
+             * Item Name Languages
+             * @default en
+             */
+            item_name_languages: string;
+            /**
              * Kleinunternehmer
              * @default false
              */
@@ -10108,6 +10113,8 @@ export interface components {
             export_format?: string | null;
             /** Fiscal Year Start Month */
             fiscal_year_start_month?: number | null;
+            /** Item Name Languages */
+            item_name_languages?: ("en" | "en+de") | null;
             /** Kleinunternehmer */
             kleinunternehmer?: boolean | null;
             /** Legal Form */
@@ -12657,6 +12664,8 @@ export interface components {
             errors: number;
             /** Ignored Columns */
             ignored_columns?: string[];
+            /** Notices */
+            notices?: string[];
             /** Rows */
             rows: components["schemas"]["ImportRowResponse"][];
             /** Updated */
@@ -12681,6 +12690,8 @@ export interface components {
             errors: number;
             /** Ignored Columns */
             ignored_columns?: string[];
+            /** Notices */
+            notices?: string[];
             /** Rows */
             rows: components["schemas"]["ImportRowResponse"][];
             /** Updated */
@@ -12713,8 +12724,12 @@ export interface components {
             line_number: number;
             /** Message */
             message: string;
+            /** Name */
+            name?: string | null;
             /** Name De */
             name_de?: string | null;
+            /** Name En */
+            name_en?: string | null;
             /** Sku */
             sku?: string | null;
             /** Tax Class */
@@ -12821,7 +12836,7 @@ export interface components {
              */
             kind: "labor" | "equipment_rental" | "space_rental" | "travel" | "per_diem" | "storage" | "product" | "software_license" | "fee" | "other";
             /** Name De */
-            name_de: string;
+            name_de?: string | null;
             /** Name En */
             name_en?: string | null;
             /** Notes */
@@ -13012,6 +13027,11 @@ export interface components {
             description_customer?: string | null;
             /** Description Internal */
             description_internal?: string | null;
+            /**
+             * Display Name
+             * @default
+             */
+            display_name: string;
             /** Expense Account */
             expense_account?: string | null;
             /**
@@ -13024,9 +13044,9 @@ export interface components {
             /** Kind */
             kind: string;
             /** Name De */
-            name_de: string;
+            name_de?: string | null;
             /** Name En */
-            name_en?: string | null;
+            name_en: string;
             /** Notes */
             notes?: string | null;
             owned_summary?: components["schemas"]["OwnedSummary"] | null;
@@ -13080,7 +13100,7 @@ export interface components {
              */
             kind: "labor" | "equipment_rental" | "space_rental" | "travel" | "per_diem" | "storage" | "product" | "software_license" | "fee" | "other";
             /** Name De */
-            name_de: string;
+            name_de?: string | null;
             /** Name En */
             name_en?: string | null;
             /** Notes */
@@ -17141,7 +17161,7 @@ export interface components {
             /** Key */
             key: string;
             /** Label De */
-            label_de: string;
+            label_de?: string | null;
             /** Label En */
             label_en?: string | null;
             /**
@@ -17165,10 +17185,15 @@ export interface components {
             is_system: boolean;
             /** Key */
             key: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
             /** Label De */
-            label_de: string;
+            label_de?: string | null;
             /** Label En */
-            label_en?: string | null;
+            label_en: string;
             /** Period Unit */
             period_unit: string;
             /** Position */
@@ -17179,7 +17204,7 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
             /** Label De */
-            label_de: string;
+            label_de?: string | null;
             /** Label En */
             label_en?: string | null;
             /** Position */
@@ -20984,6 +21009,8 @@ export interface operations {
                 owned?: boolean | null;
                 sort?: string;
                 include_inactive?: boolean;
+                /** @description UI-2: only items without a German name (saved before German was switched on). */
+                german_missing?: boolean;
                 limit?: number;
                 offset?: number;
             };

@@ -46,7 +46,7 @@ def world(pg_db):
     owner = make_user(pg_db, "roles-owner@example.com")
     grant(pg_db, company, owner, CompanyRole.owner)
     pg_db.commit()
-    dop = make_item(pg_db, company, sku="L-DOP", name_de="DoP", name_en="Director of photography", kind="labor", bill_rate_day="900.00", cost_rate_day="600.00")
+    dop = make_item(pg_db, company, sku="L-DOP", name_de="Kameramann", name_en="DoP", kind="labor", bill_rate_day="900.00", cost_rate_day="600.00")
     gaffer = make_item(pg_db, company, sku="L-GAF", name_de="Gaffer", name_en=None, kind="labor", bill_rate_day="600.00", cost_rate_day="400.00")
     runner = make_item(pg_db, company, sku="L-RUN", name_de="Runner", name_en=None, kind="labor", bill_rate_day="250.00", cost_rate_day=None)
     camera = make_item(pg_db, company, sku="CAM", name_de="Alexa 35", kind="equipment_rental")
@@ -279,6 +279,19 @@ def test_quick_add_matches_roles_to_labor_items_and_keeps_the_rest_as_tags(pg_cl
     assert [(r["name"], r["own_day_rate"]) for r in member["crew_roles"]] == [("Gaffer", "420.00"), ("DoP", None)]
     pg_db.expire_all()
     assert pg_db.get(Party, member["id"]).tags == ["Drone pilot"]
+
+
+def test_a_role_typed_by_its_german_name_matches_and_is_shown_in_english(pg_client, world):
+    """UI-2: the DoP item is "DoP" in English and "Kameramann" in German.
+    Either name finds it; the role is listed by the name the interface shows."""
+    made = pg_client.post(
+        "/crew",
+        headers=_h(world),
+        json={"first_name": "Emil", "last_name": "Bild", "roles": ["kameramann"]},
+    )
+    assert made.status_code == 201, made.text
+    assert made.json()["unknown_roles"] == []
+    assert [r["name"] for r in made.json()["member"]["crew_roles"]] == ["DoP"]
 
 
 def _csv(*lines: str) -> bytes:

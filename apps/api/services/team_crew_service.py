@@ -49,7 +49,7 @@ from ..models.crew import (
 from ..models.party import Party, PartyContactPoint
 from ..models.project import Project, ProjectBlock
 from ..models.user import User, UserStatus
-from . import audit, crew_roles_service, crew_service
+from . import audit, crew_roles_service, crew_service, item_names
 from .crew_assignment_service import strip_name
 
 #: The tag a contact created from a login carries.
@@ -487,14 +487,14 @@ def set_roles(
                 source=SOURCE_TEAM,
             )
         elif set_by == ROLE_SET_BY_ADMIN:
-            crew_roles_service.confirm_role(db, row=row, name=item.name_de, actor=actor)
+            crew_roles_service.confirm_role(db, row=row, name=item_names.item_name(item), actor=actor)
     for item_id, row in held.items():
         if item_id not in wanted:
             item = crew_roles_service.labor_item(db, party.company_id, item_id)
             crew_roles_service.remove_role(
                 db,
                 row=row,
-                name=item.name_de if item else "",
+                name=item_names.item_name(item) if item else "",
                 actor=actor,
                 self_service=set_by == ROLE_SET_BY_SELF,
             )
@@ -638,7 +638,7 @@ def my_schedule(db: Session, company_id: uuid.UUID, party_id: uuid.UUID) -> list
     }
     role_ids = {row.role_item_id for row, _, _ in rows if row.role_item_id}
     role_names = (
-        dict(db.query(Item.id, Item.name_de).filter(Item.company_id == company_id, Item.id.in_(role_ids)).all())
+        dict(db.query(Item.id, item_names.display_name_sql(Item.name_en, Item.name_de)).filter(Item.company_id == company_id, Item.id.in_(role_ids)).all())
         if role_ids
         else {}
     )

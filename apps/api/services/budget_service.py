@@ -77,7 +77,7 @@ from ..models.project import (
     parse_days_source,
 )
 from ..models.tax import TaxClass, TaxCode
-from . import audit
+from . import audit, item_names
 from .calc_mapping import CalcError, calculate_document, response_from_result
 from .project_service import count_days_of_type
 
@@ -990,7 +990,9 @@ def line_defaults_from_item(
 
     return {
         "item_id": item.id,
-        "description": item.description_customer or item.name_de,
+        # The budget is a document: its language is the company's (UI-2).
+        "description": item.description_customer
+        or item_names.item_name(item, membership.company.default_language),
         "kind": item.kind or KIND_OTHER,
         "period_unit": unit_period,
         "unit_price": rate_for(db, item, rate_type=RATE_BILL, period_unit=unit_period)
@@ -1023,7 +1025,7 @@ def catalog_difference(db: Session, line: BudgetLine) -> Optional[dict]:
     return {
         "catalog_unit_price": bill,
         "catalog_unit_cost": cost,
-        "item_name": item.name_de,
+        "item_name": item_names.item_name(item),
     }
 
 

@@ -89,9 +89,9 @@ function roles(overrides: Partial<PartyCrewRoles> = {}): PartyCrewRoles {
 
 const LABOR = {
   items: [
-    { id: 'i-dop', name_de: 'DoP', kind: 'labor', is_active: true },
-    { id: 'i-gaf', name_de: 'Gaffer', kind: 'labor', is_active: true },
-    { id: 'i-snd', name_de: 'Sound', kind: 'labor', is_active: true },
+    { id: 'i-dop', name_de: 'DoP', name_en: 'DoP', display_name: 'DoP', kind: 'labor', is_active: true },
+    { id: 'i-gaf', name_de: 'Gaffer', name_en: 'Gaffer', display_name: 'Gaffer', kind: 'labor', is_active: true },
+    { id: 'i-snd', name_de: 'Sound', name_en: 'Sound', display_name: 'Sound', kind: 'labor', is_active: true },
   ],
   total: 3,
   limit: 500,

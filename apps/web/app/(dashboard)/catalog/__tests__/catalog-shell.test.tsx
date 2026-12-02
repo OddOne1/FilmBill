@@ -77,7 +77,6 @@ function makeItem(overrides: Partial<Item> = {}): Item {
     ownership: null,
     sku: null,
     name_de: 'Cooke S4 32mm',
-    name_en: null,
     kind: 'equipment_rental',
     category_id: null,
     category_path: null,
@@ -97,6 +96,10 @@ function makeItem(overrides: Partial<Item> = {}): Item {
     created_at: '2026-11-29T00:00:00Z',
     updated_at: '2026-11-29T00:00:00Z',
     ...overrides,
+    // UI-2: a one-name fixture is named in English, and shown so — what
+    // migration 0039 did to one-name items. An explicit override wins.
+    name_en: overrides.name_en ?? overrides.name_de ?? 'Cooke S4 32mm',
+    display_name: overrides.display_name ?? overrides.name_en ?? overrides.name_de ?? 'Cooke S4 32mm',
   }
 }
 
@@ -278,7 +281,9 @@ describe('Add on a tab', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalled())
     expect(lastPost()[0]).toBe('/catalog/items')
     expect(lastPost()[1]).toMatchObject({
-      name_de: 'Aputure 600d',
+      // UI-2: the first name field is the English one, and it is required.
+      name_en: 'Aputure 600d',
+      name_de: null,
       kind: 'equipment_rental',
       owned: true,
       ownership: { quantity_owned: 2, purchase_price: '1200.00', purchase_date: null },
