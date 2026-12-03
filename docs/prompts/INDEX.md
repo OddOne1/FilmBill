@@ -42,6 +42,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | CAT-1 | Catalog and Gear become one: one equipment item with ownership, tabs per kind, Settings, planners, People on a role | [`40-filmbill-CAT1-catalog-and-gear-become-one.md`](40-filmbill-CAT1-catalog-and-gear-become-one.md) | `9b46c16`…closing commit | done — see notes |
 | C1 | The call sheet: bound blocks, an editable sheet, released revisions with a PDF | [`41-filmbill-C1-call-sheet.md`](41-filmbill-C1-call-sheet.md) | `4cc4cc0`…closing commit | done — see notes |
 | UI2 | Item page layout, item names in English and German, a picture on every item, one booking row for crew and gear | [`42-filmbill-UI2-item-page-names-pictures-booking-rows.md`](42-filmbill-UI2-item-page-names-pictures-booking-rows.md) | `019d8c8`…closing commit | done — see notes |
+| UI3 | Simple cost entry on the budget, budgets archived, hover information, country dialog, the Calendar tab, calmer planners, My schedule by day type | [`43-filmbill-UI3-budget-entries-calendar-polish-planners.md`](43-filmbill-UI3-budget-entries-calendar-polish-planners.md) | — | in progress |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
