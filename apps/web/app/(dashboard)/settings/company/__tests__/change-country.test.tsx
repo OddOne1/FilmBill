@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('@/lib/api', () => ({
   api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), delete: vi.fn() },
@@ -107,11 +108,22 @@ function seedCompany(permissions = ['company.view', 'company.settings.edit']) {
 }
 
 function mockApi(plan: CountryChangePlan | null = makePlan()) {
+  // The company as the server has it: a confirmed change moves it, so the
+  // reload after the change reads the new country (UI-3: the old mock threw
+  // on the store's `/companies` and the test passed on a race).
+  let country: string | null = COMPANY.address_country
   vi.mocked(api.get).mockImplementation(async (path: string) => {
-    if (path === '/company') return COMPANY as never
+    if (path === '/company') return { ...COMPANY, address_country: country } as never
+    if (path === '/companies') return useCompanyStore.getState().companies as never
     throw new Error(`unexpected GET ${path}`)
   })
-  vi.mocked(api.post).mockImplementation(async () => plan as never)
+  vi.mocked(api.post).mockImplementation(async (path: string, body?: unknown) => {
+    if (path === '/company/tax/country-change' && plan) {
+      country = (body as { country: string }).country
+      return { ...plan, to_country: country } as never
+    }
+    return plan as never
+  })
   vi.mocked(api.patch).mockImplementation(async () => COMPANY as never)
 }
 
@@ -159,16 +171,87 @@ describe('the Country field', () => {
     expect(body).not.toHaveProperty('address_country')
   })
 
-  it('says “Set…” when there is no country yet', async () => {
-    vi.mocked(api.get).mockResolvedValue({
-      ...COMPANY,
-      address_country: null,
-    } as never)
+  it('is a dropdown field the first time, and choosing opens the dialog with that country', async () => {
+    mockApi()
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/company') return { ...COMPANY, address_country: null } as never
+      throw new Error(`unexpected GET ${path}`)
+    })
     render(<CompanyGeneralPage />)
 
-    expect(
-      await screen.findByTestId('company-change-country'),
-    ).toHaveTextContent('Set…')
+    const field = await screen.findByRole('combobox', { name: 'Country' })
+    expect(screen.queryByTestId('company-change-country')).not.toBeInTheDocument()
+    expect(screen.getByText(/has no country yet/)).toBeInTheDocument()
+
+    pickCountry(field, 'AT', 'Austria (AUT)')
+
+    const dialog = await screen.findByTestId('change-country-dialog')
+    expect(dialog).toHaveTextContent('Set the country')
+    await waitFor(() =>
+      expect(vi.mocked(api.post).mock.calls.at(-1)).toEqual([
+        '/company/tax/country-change/preview',
+        { country: 'AT', mode: 'apply_pack' },
+      ]),
+    )
+  })
+
+  it('says in its helper text why Change… is a button', async () => {
+    mockApi()
+    render(<CompanyGeneralPage />)
+    await waitFor(() =>
+      expect(screen.getByLabelText('Country')).toHaveValue('Austria (AUT)'),
+    )
+    expect(screen.getByText(/Change… is a button and not a field because it changes those rates/)).toBeInTheDocument()
+  })
+})
+
+describe('the dialog is a modal, not a panel under the form (UI-3)', () => {
+  it('opens in place, centred over the page, with nothing rendered below the form', async () => {
+    mockApi()
+    const { container } = render(<CompanyGeneralPage />)
+    const dialog = await openDialog()
+
+    // In a portal over the page, not inside the page's own markup.
+    expect(container.contains(dialog)).toBe(false)
+    expect(dialog.getAttribute('role')).toBe('dialog')
+    expect(dialog.className).toContain('fixed')
+    expect(dialog.className).toContain('top-1/2')
+    expect(container.querySelector('[data-testid="change-country-dialog"]')).toBeNull()
+  })
+
+  it('moves the focus in, and the page behind does not scroll', async () => {
+    mockApi()
+    render(<CompanyGeneralPage />)
+    const dialog = await openDialog()
+
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
+    expect(document.body.style.overflow === 'hidden' || document.body.hasAttribute('data-scroll-locked')).toBe(true)
+  })
+
+  it('Escape closes it and the focus returns to Change…', async () => {
+    const user = userEvent.setup()
+    mockApi()
+    render(<CompanyGeneralPage />)
+    await waitFor(() =>
+      expect(screen.getByLabelText('Country')).toHaveValue('Austria (AUT)'),
+    )
+    const trigger = screen.getByTestId('company-change-country')
+    await user.click(trigger)
+    const dialog = await screen.findByTestId('change-country-dialog')
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
+
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => expect(screen.queryByTestId('change-country-dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+  })
+
+  it('Cancel closes it', async () => {
+    mockApi()
+    render(<CompanyGeneralPage />)
+    const dialog = await openDialog()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
   })
 })
 

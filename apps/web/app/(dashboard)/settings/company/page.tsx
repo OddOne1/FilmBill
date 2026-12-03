@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
 import { CountrySelect } from '@/components/ui/country-select'
@@ -78,6 +79,13 @@ export default function CompanyGeneralPage() {
   const allowed = loaded && can('company.settings.edit')
   const [country, setCountry] = React.useState<string | null>(null)
   const [changingCountry, setChangingCountry] = React.useState(false)
+  // UI-3 part 4: a company with no country picks it from a dropdown; the
+  // choice opens the same dialog, with the plan, preselected.
+  const [firstChoice, setFirstChoice] = React.useState('')
+  // Only a LOADED company without a country gets the dropdown — not one
+  // still loading, which would flash the first-time field.
+  const [companyLoaded, setCompanyLoaded] = React.useState(false)
+  const changeButton = React.useRef<HTMLButtonElement>(null)
 
   React.useEffect(() => {
     if (!allowed) return
@@ -93,6 +101,7 @@ export default function CompanyGeneralPage() {
         }
         setValues(next)
         setCountry(company.address_country ?? null)
+        setCompanyLoaded(true)
         setFiscalMonth(company.fiscal_year_start_month)
         setAlsoGerman(company.item_name_languages === 'en+de')
       } catch (err) {
@@ -174,28 +183,52 @@ export default function CompanyGeneralPage() {
               nothing, so a company that corrected DE to AT kept German rates
               and every invoice carried the wrong one. It now goes through a
               dialog that shows exactly what will happen first. */}
-          <Field
-            label="Country"
-            hint="Decides which tax rates this company uses, so it is changed through a dialog that shows what will happen."
-          >
-            <div className="flex items-center gap-2">
-              <Input
+          {country || !companyLoaded ? (
+            <Field
+              label="Country"
+              hint="Decides which tax rates your company uses. Change… is a button and not a field because it changes those rates: it opens a dialog that shows exactly what will happen first."
+            >
+              <div className="flex items-center gap-2">
+                <Input
+                  aria-label="Country"
+                  value={countryLabel(country)}
+                  placeholder="Not set"
+                  readOnly
+                  disabled
+                />
+                {companyLoaded && (
+                <button
+                  ref={changeButton}
+                  type="button"
+                  data-testid="company-change-country"
+                  onClick={() => {
+                    setFirstChoice('')
+                    setChangingCountry(true)
+                  }}
+                  className="shrink-0 rounded-md border border-border px-2.5 py-1.5 text-sm text-text-primary hover:bg-bg-hover"
+                >
+                  Change…
+                </button>
+                )}
+              </div>
+            </Field>
+          ) : (
+            <Field
+              label="Country"
+              hint="Your company has no country yet. Choose it here; the next step shows which tax rates it installs before anything is saved."
+            >
+              <CountrySelect
                 aria-label="Country"
-                value={countryLabel(country)}
-                placeholder="Not set"
-                readOnly
-                disabled
+                allowEmpty
+                value={firstChoice}
+                onChange={(code) => {
+                  if (!code) return
+                  setFirstChoice(code)
+                  setChangingCountry(true)
+                }}
               />
-              <button
-                type="button"
-                data-testid="company-change-country"
-                onClick={() => setChangingCountry(true)}
-                className="shrink-0 rounded-md border border-border px-2.5 py-1.5 text-sm text-text-primary hover:bg-bg-hover"
-              >
-                {country ? 'Change…' : 'Set…'}
-              </button>
-            </div>
-          </Field>
+            </Field>
+          )}
 
           <Field
             label="Fiscal year starts"
@@ -248,7 +281,12 @@ export default function CompanyGeneralPage() {
       {changingCountry && (
         <ChangeCountryDialog
           current={country}
-          onClose={() => setChangingCountry(false)}
+          initial={firstChoice}
+          returnFocus={changeButton}
+          onClose={() => {
+            setChangingCountry(false)
+            setFirstChoice('')
+          }}
           onChanged={async (next) => {
             setCountry(next)
             setChangingCountry(false)
@@ -277,14 +315,21 @@ export default function CompanyGeneralPage() {
  */
 function ChangeCountryDialog({
   current,
+  initial = '',
+  returnFocus,
   onClose,
   onChanged,
 }: {
   current: string | null
+  /** The country chosen in the first-time dropdown, preselected. */
+  initial?: string
+  /** Where the focus goes back to on close: Change…. Radix returns it only
+   *  to a `Dialog.Trigger`, and this dialog is opened from the page. */
+  returnFocus?: React.RefObject<HTMLButtonElement>
   onClose: () => void
   onChanged: (country: string) => Promise<void>
 }) {
-  const [next, setNext] = React.useState('')
+  const [next, setNext] = React.useState(initial)
   const [mode, setMode] = React.useState<'apply_pack' | 'country_only'>(
     'apply_pack',
   )
@@ -339,17 +384,30 @@ function ChangeCountryDialog({
     }
   }
 
+  // UI-3 part 4 (D201): a real modal, centred, in a portal — not a panel
+  // drawn under the form, out of sight. Radix moves the focus in, returns it
+  // to Change… on close, closes on Escape and stops the page behind from
+  // scrolling.
   return (
-    <div
-      role="dialog"
-      aria-label="Change country"
-      data-testid="change-country-dialog"
-      className="mt-6 rounded-md border border-accent/40 bg-bg-secondary p-4"
-    >
+    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
+        <Dialog.Content
+          aria-label="Change country"
+          aria-describedby={undefined}
+          data-testid="change-country-dialog"
+          onCloseAutoFocus={(event) => {
+            if (returnFocus?.current) {
+              event.preventDefault()
+              returnFocus.current.focus()
+            }
+          }}
+          className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-full max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-bg-secondary p-5 shadow-xl"
+        >
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-text-primary">
+        <Dialog.Title className="text-sm font-semibold text-text-primary">
           {current ? `Change country from ${countryLabel(current)}` : 'Set the country'}
-        </h3>
+        </Dialog.Title>
         <button
           type="button"
           onClick={onClose}
@@ -457,7 +515,9 @@ function ChangeCountryDialog({
               : `Confirm — change to ${next.trim().toUpperCase()}`}
         </button>
       </div>
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
 
