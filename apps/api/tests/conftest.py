@@ -89,6 +89,23 @@ def reset_rate_limiter():
     _clear()
 
 
+@pytest.fixture(autouse=True)
+def no_outside_address_lookup(monkeypatch):
+    """E-fixes: a pasted map link with a position asks Nominatim for the
+    address. No test may reach the real one, so every test starts with the
+    lookup pointed at a port nothing listens on — the lookup still RUNS
+    (and fails quietly, which is its own behaviour under test). The tests of
+    the lookup itself point it at a real local server instead
+    (`test_map_link_address.py`)."""
+    from apps.api.config import settings
+    from apps.api.services import nominatim
+
+    monkeypatch.setattr(settings, "nominatim_url", "http://127.0.0.1:9/reverse")
+    nominatim.reset()
+    yield
+    nominatim.reset()
+
+
 _FAKE_HASH = "$2b$12$fakehashfortestsonlythisisnotrealatall000000000000000"
 
 

@@ -472,15 +472,21 @@ def test_the_map_view_is_the_servers(pg_client, world):
     assert _ok(pg_client, world, name="No pin")["embed_link"] is None
 
 
-def test_a_pasted_full_link_is_read_without_a_request(pg_client, world, monkeypatch):
+def test_a_pasted_full_link_is_read_without_opening_it(pg_client, world, monkeypatch):
+    """The link itself is never requested. E-fixes (D212): the one request a
+    full link may cause is the address lookup, and it carries only the
+    coordinates — recorded here off the real network transport."""
     import httpx
 
-    def no_network(*args, **kwargs):
-        raise AssertionError("a full link must not cause a request")
+    sent = []
+
+    def record(self, request):
+        sent.append(request.url)
+        raise httpx.ConnectError("not in tests", request=request)
 
     # The real network transport: the test client uses its own, so only an
     # outbound request would reach this.
-    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", no_network)
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", record)
     read = pg_client.post(
         "/locations/resolve-link",
         headers=_h(world),
@@ -490,6 +496,10 @@ def test_a_pasted_full_link_is_read_without_a_request(pg_client, world, monkeypa
         True, "AKH Wien", "48.220954", "16.347702", "Latitude 48.220954, Longitude 16.347702",
     )
     assert read["embed_link"].startswith("https://www.openstreetmap.org/export/embed.html?bbox=")
+    assert [(u.path, dict(u.params)) for u in sent] == [
+        ("/reverse", {"lat": "48.220954", "lon": "16.347702", "format": "jsonv2", "addressdetails": "1", "zoom": "18"})
+    ]
+    assert read["lookup_note"] == "Address lookup not available on this server."
     refused = pg_client.post("/locations/resolve-link", headers=_h(world), json={"url": "https://example.com/x"}).json()
     assert (refused["ok"], refused["refusal"]) == (
         False, "“example.com” is not a Google Maps or Apple Maps link. Paste a link from one of the two, or the coordinates.",

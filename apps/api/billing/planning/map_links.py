@@ -232,11 +232,99 @@ _POINT_PARAMS: tuple[str, ...] = ("q", "query", "ll", "sll", "coordinate", "cent
 _TEXT_PARAMS: tuple[str, ...] = ("q", "query", "address", "daddr", "destination")
 
 
+# ─── Splitting a place text into name and address (E-fixes) ─────────────────
+
+#: A part that is a postcode and a city: "1010 Wien", "10115 Berlin",
+#: "8001 Zürich", also written "A-1010 Wien". Four or five digits first.
+_POSTCODE_CITY = re.compile(r"^(?:(?:A|D|CH)-)?(\d{4,5})\s+(\S.*)$", re.IGNORECASE)
+#: A part that reads as a street with a house number: "Herrengasse 14",
+#: "Philharmoniker Str. 4", "Währinger Gürtel 18-20", "Hauptstraße 3/2/7".
+_STREET_NUMBER = re.compile(r"\s\d+[a-zA-Z]?(?:\s?[-/]\s?\d+[a-zA-Z]?)*$")
+
+#: Country names as Google and Apple write them in a place's address (the
+#: link's language decides which), to an ISO code. Only names listed here are
+#: read as a country; anything else makes the address unclear.
+COUNTRY_NAMES: dict[str, str] = {
+    **{n: "AT" for n in ("austria", "österreich", "osterreich", "autriche", "austria", "rakousko", "ausztria")},
+    **{n: "DE" for n in ("germany", "deutschland", "allemagne", "germania", "německo", "nemecko", "németország")},
+    **{n: "CH" for n in ("switzerland", "schweiz", "suisse", "svizzera", "švýcarsko")},
+    **{n: "LI" for n in ("liechtenstein",)},
+    **{n: "IT" for n in ("italy", "italien", "italia", "italie")},
+    **{n: "FR" for n in ("france", "frankreich", "francia")},
+    **{n: "CZ" for n in ("czechia", "czech republic", "tschechien", "česko", "cesko", "tschechische republik")},
+    **{n: "SK" for n in ("slovakia", "slowakei", "slovensko")},
+    **{n: "HU" for n in ("hungary", "ungarn", "magyarország")},
+    **{n: "SI" for n in ("slovenia", "slowenien", "slovenija")},
+    **{n: "HR" for n in ("croatia", "kroatien", "hrvatska")},
+    **{n: "NL" for n in ("netherlands", "niederlande", "nederland", "the netherlands")},
+    **{n: "BE" for n in ("belgium", "belgien", "belgique", "belgië")},
+    **{n: "LU" for n in ("luxembourg", "luxemburg")},
+    **{n: "PL" for n in ("poland", "polen", "polska")},
+    **{n: "DK" for n in ("denmark", "dänemark", "danmark")},
+}
+
+
+@dataclass(frozen=True)
+class AddressParts:
+    street: Optional[str] = None
+    zip: Optional[str] = None
+    city: Optional[str] = None
+    country: Optional[str] = None
+
+
+def _parts(text: Optional[str]) -> list[str]:
+    return [" ".join(p.split()) for p in (text or "").split(",") if p.strip()]
+
+
+def split_address(text: Optional[str]) -> AddressParts:
+    """"Herrengasse 14, 1010 Wien, Österreich" → street, postcode, city,
+    country. Only where the pattern is clear: at most one part before the
+    "postcode city" part (the street), at most one after it (a country this
+    module knows). Anything else — no postcode, two parts before it, an
+    unknown country — puts the whole text into street and leaves the rest
+    empty. A field is never guessed."""
+    parts = _parts(text)
+    if not parts:
+        return AddressParts()
+    whole = AddressParts(street=", ".join(parts))
+    found = [i for i, p in enumerate(parts) if _POSTCODE_CITY.match(p)]
+    if len(found) != 1:
+        return whole
+    at = found[0]
+    before, after = parts[:at], parts[at + 1 :]
+    if len(before) > 1 or len(after) > 1:
+        return whole
+    country = None
+    if after:
+        country = COUNTRY_NAMES.get(after[0].casefold())
+        if country is None:
+            return whole
+    match = _POSTCODE_CITY.match(parts[at])
+    return AddressParts(street=before[0] if before else None, zip=match.group(1), city=match.group(2).strip(), country=country)
+
+
+def split_place(text: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    """A Google place text, "Hotel Sacher, Philharmoniker Str. 4, 1010 Wien",
+    → (name, address text). The first part is the name, the rest the
+    address — unless the text is an address only ("Stephansplatz 3, 1010
+    Wien": a street with a number, then a postcode), which has no name."""
+    parts = _parts(text)
+    if not parts:
+        return None, None
+    if len(parts) == 1:
+        return parts[0], None
+    if _STREET_NUMBER.search(parts[0]) and _POSTCODE_CITY.match(parts[1]):
+        return None, ", ".join(parts)
+    return parts[0], ", ".join(parts[1:])
+
+
 @dataclass(frozen=True)
 class MapLinkInfo:
     """What a pasted map link says. Either a position (and perhaps a name or
     an address text), or `short = True` (it must be opened once to learn
-    more), or a `refusal` sentence."""
+    more), or a `refusal` sentence. E-fixes: the address text split into
+    street, postcode, city and country where the pattern is clear
+    (`split_address`)."""
 
     latitude: Optional[Decimal] = None
     longitude: Optional[Decimal] = None
@@ -245,6 +333,10 @@ class MapLinkInfo:
     provider: Optional[str] = None
     short: bool = False
     refusal: Optional[str] = None
+    street: Optional[str] = None
+    zip: Optional[str] = None
+    city: Optional[str] = None
+    country: Optional[str] = None
 
     @property
     def has_position(self) -> bool:
@@ -301,11 +393,12 @@ def parse_map_url(url: Optional[str]) -> MapLinkInfo:
     path = unquote(parts.path)
 
     name = None
+    place_address = None
     place = re.search(r"/place/([^/@]+)", parts.path)
     if place:
         candidate = unquote_plus(place.group(1)).strip()
         if candidate and _point(candidate) is None:
-            name = candidate
+            name, place_address = split_place(candidate)
 
     latitude = longitude = None
     pin = _PIN.search(url)
@@ -336,12 +429,12 @@ def parse_map_url(url: Optional[str]) -> MapLinkInfo:
                 return " ".join(value.split())
         return None
 
-    address = None
+    address = place_address
     if provider == "apple":
-        # Apple: `q` is the place's NAME, `address` its address.
-        name = name or _text("q")
-        address = _text("address") or _text("daddr")
-    else:
+        # Apple: `name` or `q` is the place's NAME, `address` its address.
+        name = name or _text("name") or _text("q")
+        address = address or _text("address") or _text("daddr")
+    elif address is None:
         for key in _TEXT_PARAMS:
             address = _text(key)
             if address:
@@ -352,7 +445,11 @@ def parse_map_url(url: Optional[str]) -> MapLinkInfo:
             provider=provider,
             refusal="This map link does not say where the place is. Open the place itself in the map and copy that link.",
         )
-    return MapLinkInfo(latitude=latitude, longitude=longitude, name=name, address=address, provider=provider)
+    split = split_address(address)
+    return MapLinkInfo(
+        latitude=latitude, longitude=longitude, name=name, address=address, provider=provider,
+        street=split.street, zip=split.zip, city=split.city, country=split.country,
+    )
 
 
 #: Half the width of the map view around a pin, in degrees (about 500 m).

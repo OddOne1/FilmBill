@@ -11,7 +11,10 @@ visible only to a role that can see crew today (`parties.view`, D111); a
 hotel the caller may not see is absent from every list and answers 404.
 
 **Coordinates are typed or pasted**, never looked up: both or neither, in
-range, six decimals. There is no geocoding (C2).
+range, six decimals. E-fixes (D212, superseding C2): the ADDRESS of a pasted
+map link's position may be looked up once (Nominatim `reverse`, only the
+coordinates are sent) to fill fields the link left empty; nothing is ever
+geocoded from an address.
 
 **A hospital can be marked verified** — a person checked this entry on this
 date. Any change to its address, coordinates, phone or emergency phone

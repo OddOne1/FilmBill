@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from ..billing.planning import map_links
+from ..billing.planning import distance_km, map_links
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.location import Location
@@ -46,7 +46,7 @@ from ..schemas.location import (
     LocationUse,
     LocationVerify,
 )
-from ..services import audit, location_service as service, map_link_resolver
+from ..services import audit, location_service as service, map_link_resolver, nominatim
 
 router = APIRouter(tags=["locations"])
 
@@ -204,14 +204,40 @@ def resolve_link(
 ):
     """L1b. A pasted Google or Apple Maps link: the position, a name and an
     address text where the link carries them, and the map view. A full link
-    is read without any request; a short share link is opened once
-    (`services/map_link_resolver.py`)."""
+    is read without opening it; a short share link is opened once
+    (`services/map_link_resolver.py`).
+
+    E-fixes (D212): the address is split into street, postcode, city and
+    country where its text is clear; a field still empty while a position is
+    known is asked of OpenStreetMap Nominatim once — only the two coordinates
+    are sent (`services/nominatim.py`). With `current_coordinates`, the
+    distance between the form's position and the link's."""
     try:
         info = map_link_resolver.resolve(body.url)
     except map_link_resolver.ResolveError as error:
         return MapLinkResolved(ok=False, refusal=str(error))
     if info.refusal:
         return MapLinkResolved(ok=False, provider=info.provider, refusal=info.refusal)
+    fields = {"street": info.street, "zip": info.zip, "city": info.city, "country": info.country}
+    looked_up: list[str] = []
+    note = None
+    if info.has_position and not all(fields[k] for k in ("street", "zip", "city")):
+        found = nominatim.reverse(info.latitude, info.longitude)
+        if not found.available:
+            note = nominatim.NOT_AVAILABLE
+        else:
+            for key in ("street", "zip", "city", "country"):
+                value = getattr(found, key)
+                if not fields[key] and value:
+                    fields[key] = value
+                    looked_up.append(key)
+    distance_m = distance_text = None
+    if info.has_position and body.current_coordinates:
+        current = map_links.parse_coordinates(body.current_coordinates)
+        if current.ok:
+            km = distance_km(current.latitude, current.longitude, info.latitude, info.longitude)
+            distance_m = int(round(km * 1000))
+            distance_text = f"{distance_m} m apart" if distance_m < 1000 else f"{km:.1f} km apart"
     return MapLinkResolved(
         ok=True,
         latitude=info.latitude,
@@ -221,6 +247,11 @@ def resolve_link(
         provider=info.provider,
         display=map_links.coordinates_text(info.latitude, info.longitude),
         embed_link=map_links.embed_link(info.latitude, info.longitude),
+        looked_up=looked_up,
+        lookup_note=note,
+        distance_m=distance_m,
+        distance_text=distance_text,
+        **fields,
     )
 
 

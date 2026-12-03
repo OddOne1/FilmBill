@@ -4752,8 +4752,14 @@ export interface paths {
          * Resolve Link
          * @description L1b. A pasted Google or Apple Maps link: the position, a name and an
          *     address text where the link carries them, and the map view. A full link
-         *     is read without any request; a short share link is opened once
+         *     is read without opening it; a short share link is opened once
          *     (`services/map_link_resolver.py`).
+         *
+         *     E-fixes (D212): the address is split into street, postcode, city and
+         *     country where its text is clear; a field still empty while a position is
+         *     known is asked of OpenStreetMap Nominatim once — only the two coordinates
+         *     are sent (`services/nominatim.py`). With `current_coordinates`, the
+         *     distance between the form's position and the link's.
          */
         post: operations["resolve_link_locations_resolve_link_post"];
         delete?: never;
@@ -13948,6 +13954,8 @@ export interface components {
         };
         /** MapLinkResolve */
         MapLinkResolve: {
+            /** Current Coordinates */
+            current_coordinates?: string | null;
             /** Url */
             url: string;
         };
@@ -13960,14 +13968,26 @@ export interface components {
         MapLinkResolved: {
             /** Address */
             address?: string | null;
+            /** City */
+            city?: string | null;
+            /** Country */
+            country?: string | null;
             /** Display */
             display?: string | null;
+            /** Distance M */
+            distance_m?: number | null;
+            /** Distance Text */
+            distance_text?: string | null;
             /** Embed Link */
             embed_link?: string | null;
             /** Latitude */
             latitude?: string | null;
             /** Longitude */
             longitude?: string | null;
+            /** Looked Up */
+            looked_up?: ("street" | "zip" | "city" | "country")[];
+            /** Lookup Note */
+            lookup_note?: string | null;
             /** Name */
             name?: string | null;
             /** Ok */
@@ -13976,6 +13996,10 @@ export interface components {
             provider?: string | null;
             /** Refusal */
             refusal?: string | null;
+            /** Street */
+            street?: string | null;
+            /** Zip */
+            zip?: string | null;
         };
         /** MarkSentRequest */
         MarkSentRequest: {

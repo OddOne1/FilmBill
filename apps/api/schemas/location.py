@@ -180,6 +180,9 @@ class MapLinkResolve(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     url: str = Field(max_length=2000)
+    #: E-fixes: the position the form already holds, as typed or pasted —
+    #: the answer then says how far apart the two are ("340 m apart").
+    current_coordinates: Optional[str] = Field(default=None, max_length=200)
 
 
 class MapLinkResolved(_Coordinates):
@@ -194,6 +197,22 @@ class MapLinkResolved(_Coordinates):
     display: Optional[str] = None
     embed_link: Optional[str] = None
     refusal: Optional[str] = None
+    #: E-fixes: the address split into fields — from the link where its
+    #: text is clear, else (only for fields still empty) from the
+    #: OpenStreetMap address lookup. Never guessed.
+    street: Optional[str] = None
+    zip: Optional[str] = None
+    city: Optional[str] = None
+    country: Optional[str] = None
+    #: Which fields the OpenStreetMap lookup filled (not the link).
+    looked_up: list[Literal["street", "zip", "city", "country"]] = Field(default_factory=list)
+    #: "Address lookup not available on this server." when the lookup was
+    #: needed and failed; null otherwise.
+    lookup_note: Optional[str] = None
+    #: How far the link's position is from `current_coordinates`, in metres,
+    #: and in words ("340 m apart", "2.4 km apart"). Null without both.
+    distance_m: Optional[int] = None
+    distance_text: Optional[str] = None
 
 
 class HotelStayResponse(BaseModel):

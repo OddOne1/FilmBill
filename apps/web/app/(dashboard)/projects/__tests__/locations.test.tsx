@@ -127,6 +127,31 @@ function routeGets(locations: Location[]) {
   })
 }
 
+function linkAnswer(more: Partial<MapLinkResolved> = {}): MapLinkResolved {
+  return {
+    ok: true, latitude: '48.220954', longitude: '16.347702', name: 'AKH Wien', address: 'Währinger Gürtel 18-20, 1090 Wien',
+    provider: 'google', display: 'Latitude 48.220954, Longitude 16.347702', embed_link: 'https://www.openstreetmap.org/export/embed.html?from-the-api-akh', refusal: null,
+    street: 'Währinger Gürtel 18-20', zip: '1090', city: 'Wien', country: 'AT', looked_up: [], lookup_note: null, distance_m: null, distance_text: null,
+    ...more,
+  }
+}
+
+/** An existing hospital whose fields differ from the link's. */
+const AKH_OLD = location({
+  id: 'l-akh-old', name: 'Allgemeines Krankenhaus', uses: ['hospital'], street: 'Spitalgasse 23', zip: '1090', city: 'Wien', country: 'AT',
+  latitude: '48.218000', longitude: '16.350000', embed_link: null,
+})
+
+async function pasteInto(link: string, answer: MapLinkResolved) {
+  vi.mocked(api.post).mockImplementation(async (path: string) => {
+    if (path === '/locations/resolve-link') return answer as never
+    return { location: AKH_OLD, verification_cleared: false, message: null } as never
+  })
+  const field = screen.getByLabelText('Map link')
+  fireEvent.paste(field, { clipboardData: { getData: () => link } })
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/locations/resolve-link', expect.objectContaining({ url: link })))
+}
+
 // ─── The form ───────────────────────────────────────────────────────────────
 
 describe('the location form', () => {
@@ -149,10 +174,7 @@ describe('the location form', () => {
   )
 
   it('a pasted map link: the API reads it, the form takes name, address and position, and shows the API’s map view', async () => {
-    const answer: MapLinkResolved = {
-      ok: true, latitude: '48.220954', longitude: '16.347702', name: 'AKH Wien', address: 'Währinger Gürtel 18-20, 1090 Wien',
-      provider: 'google', display: 'Latitude 48.220954, Longitude 16.347702', embed_link: 'https://www.openstreetmap.org/export/embed.html?from-the-api-akh', refusal: null,
-    }
+    const answer = linkAnswer()
     vi.mocked(api.post).mockImplementation(async (path: string) => {
       if (path === '/locations/resolve-link') return answer as never
       return { location: AKH, verification_cleared: false, message: null } as never
@@ -164,13 +186,92 @@ describe('the location form', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/locations/resolve-link', { url: link }))
     expect(await screen.findByTestId('location-link-answer')).toHaveTextContent('AKH Wien · Währinger Gürtel 18-20, 1090 Wien')
     expect(screen.getByLabelText('Location name')).toHaveValue('AKH Wien')
-    expect(screen.getByLabelText('Street')).toHaveValue('Währinger Gürtel 18-20, 1090 Wien')
+    expect(screen.getByLabelText('Street')).toHaveValue('Währinger Gürtel 18-20')
+    expect(screen.getByLabelText('Postcode')).toHaveValue('1090')
+    expect(screen.getByLabelText('City')).toHaveValue('Wien')
+    // Every field was empty: taken without asking.
+    expect(screen.queryByTestId('link-merge-dialog')).toBeNull()
     expect(screen.getByLabelText('Coordinates')).toHaveValue('48.220954, 16.347702')
     expect(screen.getByTestId('location-map-view')).toHaveAttribute('src', answer.embed_link)
     fireEvent.click(screen.getByTestId('location-save'))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/locations', expect.objectContaining({
       name: 'AKH Wien', uses: ['hospital'], source_link: link, coordinates: '48.220954, 16.347702',
     })))
+  })
+
+  it('E-fixes: a paste replaces the link that was there, it is not added to it', async () => {
+    render(<LocationForm canEdit onClose={vi.fn()} onSaved={vi.fn()} initialUses={['hospital']} />)
+    fireEvent.change(screen.getByLabelText('Map link'), { target: { value: 'https://maps.app.goo.gl/old' } })
+    const link = 'https://maps.app.goo.gl/new'
+    await pasteInto(link, linkAnswer())
+    expect(screen.getByLabelText('Map link')).toHaveValue(link)
+    expect(api.post).toHaveBeenCalledWith('/locations/resolve-link', { url: link })
+  })
+
+  it('E-fixes: a link that differs opens the dialog — nothing changes before the choice; the position shows the distance', async () => {
+    render(<LocationForm location={AKH_OLD} canEdit onClose={vi.fn()} onSaved={vi.fn()} />)
+    await pasteInto('https://maps.app.goo.gl/akh', linkAnswer({ distance_m: 340, distance_text: '340 m apart' }))
+    const dialog = await screen.findByTestId('link-merge-dialog')
+    // The form sends its own position for the distance.
+    expect(api.post).toHaveBeenCalledWith('/locations/resolve-link', { url: 'https://maps.app.goo.gl/akh', current_coordinates: '48.218000, 16.350000' })
+    expect(within(dialog).getAllByTestId('link-merge-row').map((r) => r.getAttribute('data-field'))).toEqual(['name', 'street', 'coordinates'])
+    const name = within(dialog).getAllByTestId('link-merge-row')[0]
+    expect(name).toHaveTextContent('Allgemeines Krankenhaus')
+    expect(name).toHaveTextContent('AKH Wien')
+    // Every row starts on Keep mine: none of these fields is empty.
+    expect(within(dialog).getByLabelText('Name: Keep mine')).toBeChecked()
+    expect(within(dialog).getByLabelText('Position: Keep mine')).toBeChecked()
+    expect(within(dialog).getByTestId('link-merge-distance')).toHaveTextContent('340 m apart')
+    // Postcode, city and country agree: no row for them.
+    expect(screen.getByLabelText('Location name')).toHaveValue('Allgemeines Krankenhaus')
+    expect(screen.getByLabelText('Street')).toHaveValue('Spitalgasse 23')
+  })
+
+  it('E-fixes: Apply my choices takes exactly the rows switched to the link, and keeps the rest', async () => {
+    render(<LocationForm location={AKH_OLD} canEdit onClose={vi.fn()} onSaved={vi.fn()} />)
+    await pasteInto('https://maps.app.goo.gl/akh', linkAnswer())
+    const dialog = await screen.findByTestId('link-merge-dialog')
+    fireEvent.click(within(dialog).getByLabelText('Position: Use the link’s'))
+    fireEvent.click(within(dialog).getByTestId('link-merge-apply'))
+    await waitFor(() => expect(screen.queryByTestId('link-merge-dialog')).toBeNull())
+    expect(screen.getByLabelText('Coordinates')).toHaveValue('48.220954, 16.347702')
+    // Kept: the user chose Keep mine for these.
+    expect(screen.getByLabelText('Location name')).toHaveValue('Allgemeines Krankenhaus')
+    expect(screen.getByLabelText('Street')).toHaveValue('Spitalgasse 23')
+  })
+
+  it('E-fixes: Use all from the link takes every row', async () => {
+    render(<LocationForm location={AKH_OLD} canEdit onClose={vi.fn()} onSaved={vi.fn()} />)
+    await pasteInto('https://maps.app.goo.gl/akh', linkAnswer())
+    fireEvent.click(within(await screen.findByTestId('link-merge-dialog')).getByTestId('link-merge-use-all'))
+    await waitFor(() => expect(screen.queryByTestId('link-merge-dialog')).toBeNull())
+    expect(screen.getByLabelText('Location name')).toHaveValue('AKH Wien')
+    expect(screen.getByLabelText('Street')).toHaveValue('Währinger Gürtel 18-20')
+    expect(screen.getByLabelText('Coordinates')).toHaveValue('48.220954, 16.347702')
+  })
+
+  it.each([
+    ['Keep all of mine', (dialog: HTMLElement) => fireEvent.click(within(dialog).getByTestId('link-merge-keep-all'))],
+    ['Escape', (dialog: HTMLElement) => fireEvent.keyDown(dialog, { key: 'Escape' })],
+  ])('E-fixes: %s changes nothing at all — not even the empty fields', async (_label, close) => {
+    const noCity = { ...AKH_OLD, city: null }
+    render(<LocationForm location={noCity} canEdit onClose={vi.fn()} onSaved={vi.fn()} />)
+    await pasteInto('https://maps.app.goo.gl/akh', linkAnswer())
+    const dialog = await screen.findByTestId('link-merge-dialog')
+    expect(within(dialog).getByTestId('link-merge-fills')).toHaveTextContent('City')
+    close(dialog)
+    await waitFor(() => expect(screen.queryByTestId('link-merge-dialog')).toBeNull())
+    expect(screen.getByLabelText('Location name')).toHaveValue('Allgemeines Krankenhaus')
+    expect(screen.getByLabelText('Street')).toHaveValue('Spitalgasse 23')
+    expect(screen.getByLabelText('City')).toHaveValue('')
+    expect(screen.getByLabelText('Coordinates')).toHaveValue('48.218000, 16.350000')
+  })
+
+  it('E-fixes: the address lookup and its note are said under the link', async () => {
+    render(<LocationForm canEdit onClose={vi.fn()} onSaved={vi.fn()} />)
+    await pasteInto('https://maps.app.goo.gl/x', linkAnswer({ street: null, zip: null, city: null, lookup_note: 'Address lookup not available on this server.' }))
+    expect(await screen.findByTestId('location-link-lookup-note')).toHaveTextContent('Address lookup not available on this server.')
+    expect(screen.getByLabelText('Street')).toHaveValue('')
   })
 
   it('a link the API refuses shows its sentence', async () => {

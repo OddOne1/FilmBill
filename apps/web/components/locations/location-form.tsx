@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input'
 import { CountrySelect } from '@/components/ui/country-select'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { cn } from '@/lib/utils'
+import { countryLabel } from '@/lib/countries'
+import { compareWithLink, LinkMergeDialog, type LinkComparison, type LinkValues } from './link-merge-dialog'
 import type {
   CoordinatesParsed,
   Location,
@@ -141,6 +143,8 @@ export function LocationForm({
   const [draft, setDraft] = React.useState<Draft>(() => draftFrom(location, initialName, initialUses))
   const [linkReading, setLinkReading] = React.useState<MapLinkResolved | null>(null)
   const [reading, setReading] = React.useState(false)
+  const lastRead = React.useRef('')
+  const [merging, setMerging] = React.useState<{ comparison: LinkComparison; answer: MapLinkResolved } | null>(null)
   const [parsed, setParsed] = React.useState<CoordinatesParsed | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
@@ -154,6 +158,7 @@ export function LocationForm({
     setCurrent(location)
     setDraft(draftFrom(location, initialName, initialUses))
     setLinkReading(null)
+    setMerging(null)
     setParsed(null)
     setError(null)
     setNotice(null)
@@ -183,28 +188,47 @@ export function LocationForm({
     }
   }
 
+  /** Writes the link's values into the form — only the ones given. */
+  const applyLink = (values: Partial<LinkValues>, answer: MapLinkResolved) => {
+    setDraft((d) => ({
+      ...d,
+      ...(values.name !== undefined ? { name: values.name } : {}),
+      ...(values.street !== undefined ? { street: values.street } : {}),
+      ...(values.zip !== undefined ? { zip: values.zip } : {}),
+      ...(values.city !== undefined ? { city: values.city } : {}),
+      ...(values.country !== undefined ? { country: values.country || null } : {}),
+      ...(values.coordinates !== undefined ? { coordinates: values.coordinates } : {}),
+    }))
+    if (values.coordinates !== undefined && answer.display) {
+      setParsed({ ok: true, latitude: answer.latitude, longitude: answer.longitude, display: answer.display, refusal: null })
+    }
+  }
+
   /** A pasted Google / Apple Maps link: the API reads it (opening a short
-   *  link once) and the form takes what it carries — the position always,
-   *  the name and the address only into empty fields. */
+   *  link once, looking up the address of its position where the link has
+   *  none). E-fixes: nothing is overwritten silently — an empty field is
+   *  filled, a field that differs goes to the dialog (`LinkMergeDialog`). */
   const readLink = async (url: string) => {
+    lastRead.current = url.trim()
     if (!url.trim()) {
       setLinkReading(null)
       return
     }
     setReading(true)
     try {
-      const answer = await api.post<MapLinkResolved>('/locations/resolve-link', { url })
+      const current = draft.coordinates.trim()
+      const answer = await api.post<MapLinkResolved>(
+        '/locations/resolve-link',
+        current ? { url, current_coordinates: current } : { url },
+      )
       setLinkReading(answer)
       if (answer.ok) {
-        setDraft((d) => ({
-          ...d,
-          coordinates: answer.latitude && answer.longitude ? `${answer.latitude}, ${answer.longitude}` : d.coordinates,
-          name: d.name.trim() ? d.name : answer.name ?? d.name,
-          street: d.street.trim() || d.city.trim() ? d.street : answer.address ?? d.street,
-        }))
-        if (answer.display) {
-          setParsed({ ok: true, latitude: answer.latitude, longitude: answer.longitude, display: answer.display, refusal: null })
-        }
+        const comparison = compareWithLink(
+          { name: draft.name, street: draft.street, zip: draft.zip, city: draft.city, country: draft.country ?? '', coordinates: draft.coordinates },
+          answer,
+        )
+        if (comparison.conflicts.length === 0) applyLink(comparison.fills, answer)
+        else setMerging({ comparison, answer })
       }
     } catch {
       setLinkReading(null)
@@ -330,7 +354,20 @@ export function LocationForm({
               set('source_link', e.target.value)
               setLinkReading(null)
             }}
-            onBlur={(e) => void readLink(e.target.value)}
+            onPaste={(e) => {
+              // A paste REPLACES the link: pasted into a field that already
+              // held one, the two used to run together into one long text.
+              const pasted = e.clipboardData.getData('text').trim()
+              if (!pasted) return
+              e.preventDefault()
+              set('source_link', pasted)
+              setLinkReading(null)
+              void readLink(pasted)
+            }}
+            onBlur={(e) => {
+              // Not again for the link a paste has just read.
+              if (e.target.value.trim() !== lastRead.current) void readLink(e.target.value)
+            }}
           />
           {reading && <span className="mt-0.5 block text-2xs text-text-tertiary">Reading the link…</span>}
           {linkReading && (
@@ -343,6 +380,28 @@ export function LocationForm({
                 ? [linkReading.name, linkReading.address, linkReading.display].filter(Boolean).join(' · ') || 'Read.'
                 : linkReading.refusal}
             </span>
+          )}
+          {linkReading?.ok && (linkReading.looked_up ?? []).length > 0 && (
+            <span data-testid="location-link-looked-up" className="mt-0.5 block text-2xs text-text-tertiary">
+              Address from OpenStreetMap: only the position was sent.
+            </span>
+          )}
+          {linkReading?.ok && linkReading.lookup_note && (
+            <span data-testid="location-link-lookup-note" className="mt-0.5 block text-2xs text-text-tertiary">
+              {linkReading.lookup_note}
+            </span>
+          )}
+          {merging && (
+            <LinkMergeDialog
+              comparison={merging.comparison}
+              distanceText={merging.answer.distance_text ?? null}
+              countryName={(code) => countryLabel(code)}
+              onApply={(values) => {
+                applyLink(values, merging.answer)
+                setMerging(null)
+              }}
+              onKeepAll={() => setMerging(null)}
+            />
           )}
         </label>
         <label className="col-span-2 text-xs text-text-secondary">
