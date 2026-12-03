@@ -39,7 +39,7 @@ from .project import (
 from .crew import CrewAssignment, CrewAssignmentDay, CrewUnavailability, PartyCrewRole
 from .device import Device, DeviceAlternative, DeviceAssociation, DeviceUnit
 from .gear import GearBooking, GearBookingDay
-from .location import HotelStay, Location, LocationAttachment, ProjectLocation
+from .location import HotelStay, Location, LocationAttachment, ProjectLocation, RestaurantBooking
 from .document_design import DocumentAsset, DocumentLayout, DocumentTheme
 from .call_sheet import CallSheet, CallSheetEvent, CallSheetRevision
 from .party import (
@@ -63,6 +63,7 @@ __all__ = [
     "GearBooking",
     "GearBookingDay",
     "HotelStay",
+    "RestaurantBooking",
     "Location",
     "LocationAttachment",
     "ProjectLocation",

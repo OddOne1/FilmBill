@@ -246,6 +246,45 @@ class HotelStayUpdate(BaseModel):
     notes: Optional[str] = Field(default=None, max_length=1000)
 
 
+class RestaurantBookingResponse(BaseModel):
+    """E-fixes. A table booked at a restaurant: only for a caller who may
+    see hotels (the same rule)."""
+
+    id: uuid.UUID
+    location_id: uuid.UUID
+    date: dt.date
+    time: Optional[dt.time] = None
+    booked_under: str
+    people: Optional[int] = None
+    reference: Optional[str] = None
+    note: Optional[str] = None
+
+
+class RestaurantBookingCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    date: dt.date
+    time: Optional[dt.time] = None
+    booked_under: str = Field(max_length=255)
+    people: Optional[int] = Field(default=None, ge=1, le=10000)
+    reference: Optional[str] = Field(default=None, max_length=255)
+    note: Optional[str] = Field(default=None, max_length=2000)
+
+
+class RestaurantBookingUpdate(BaseModel):
+    """Only the fields sent change; `time`, `people`, `reference` and `note`
+    sent as null clear them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    date: Optional[dt.date] = None
+    time: Optional[dt.time] = None
+    booked_under: Optional[str] = Field(default=None, max_length=255)
+    people: Optional[int] = Field(default=None, ge=1, le=10000)
+    reference: Optional[str] = Field(default=None, max_length=255)
+    note: Optional[str] = Field(default=None, max_length=2000)
+
+
 class AttachmentResponse(BaseModel):
     id: uuid.UUID
     location_id: uuid.UUID
@@ -278,8 +317,12 @@ class ProjectLocationEntry(BaseModel):
     day_dates: list[dt.date] = Field(default_factory=list)
     #: Hotel guests — only for a caller who may see hotels.
     stays: list[HotelStayResponse] = Field(default_factory=list)
-    #: Booking confirmations; a hotel's only for a caller who may see hotels.
+    #: Booking confirmations; a hotel's or a restaurant's only for a caller
+    #: who may see hotels.
     attachments: list[AttachmentResponse] = Field(default_factory=list)
+    #: E-fixes. Table bookings — a restaurant's, only for a caller who may
+    #: see hotels.
+    bookings: list[RestaurantBookingResponse] = Field(default_factory=list)
 
 
 class ProjectLocations(BaseModel):

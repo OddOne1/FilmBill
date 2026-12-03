@@ -27,6 +27,7 @@ paid as somebody else.
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
+from datetime import time as dtime
 from decimal import Decimal
 from enum import Enum
 from typing import Any, Iterable, Optional
@@ -163,7 +164,7 @@ def _jsonable(value: Any) -> Any:
         return repr(value)
     if isinstance(value, Decimal):
         return str(value)
-    if isinstance(value, (datetime, date)):
+    if isinstance(value, (datetime, date, dtime)):
         return value.isoformat()
     if isinstance(value, uuid.UUID):
         return str(value)

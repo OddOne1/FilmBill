@@ -42,6 +42,7 @@ from ..models.location import (
     LOCATION_USES,
     USE_HOSPITAL,
     USE_HOTEL,
+    USE_RESTAURANT,
     USE_SHOOT,
     Location,
 )
@@ -166,6 +167,18 @@ def visible_uses(membership, row: Location) -> list[str]:
 
 def is_hotel(row: Location) -> bool:
     return USE_HOTEL in (row.uses or [])
+
+
+def is_restaurant(row: Location) -> bool:
+    return USE_RESTAURANT in (row.uses or [])
+
+
+def is_crew_information(row: Location) -> bool:
+    """A place whose guests, table bookings and booking confirmations say
+    where and under which name the crew stays or eats: a hotel or (E-fixes)
+    a restaurant. Seen only by who may see hotels — the same rule, not a new
+    one."""
+    return is_hotel(row) or is_restaurant(row)
 
 
 def visible(db: Session, membership, location_id: uuid.UUID) -> Optional[Location]:
@@ -577,6 +590,19 @@ def hotel(db: Session, membership, location_id: uuid.UUID, *, current: Optional[
     return row
 
 
+def restaurant(db: Session, membership, location_id: uuid.UUID) -> Location:
+    """A location that may take table bookings: marked as a restaurant and
+    active. Without the hotel rule's permission: not found."""
+    if not can_see_hotels(membership):
+        raise LookupError("restaurant")
+    row = _attachable(db, membership, location_id, current=None)
+    if not is_restaurant(row):
+        raise LocationError(
+            f"“{row.name}” is not marked as a restaurant. Tick “Restaurant” on it first, or pick a restaurant."
+        )
+    return row
+
+
 def by_id(db: Session, company_id: uuid.UUID, ids) -> dict[uuid.UUID, Location]:
     ids = {i for i in ids if i is not None}
     if not ids:
@@ -779,6 +805,59 @@ def remove_stay(db: Session, stay, *, actor: audit.Actor):
     db.flush()
     audit.record(db, actor, stay, "hotel_stay.removed", {"is_active": True}, {"is_active": False})
     return stay
+
+
+# ─── Restaurant bookings (E-fixes) ──────────────────────────────────────────
+
+BOOKING_FIELDS: tuple[str, ...] = ("location_id", "date", "time", "booked_under", "people", "reference", "note", "is_active")
+
+
+def _booked_under(value: Optional[str]) -> str:
+    text = _text(value)
+    if not text:
+        raise LocationError(
+            "This booking has no name it is booked under. Enter the name the restaurant has the table under."
+        )
+    return text
+
+
+def add_booking(db: Session, project, location: Location, values: dict, *, actor: audit.Actor):
+    from ..models.location import RestaurantBooking
+
+    row = RestaurantBooking(
+        company_id=project.company_id, project_id=project.id, location_id=location.id,
+        date=values["date"], time=values.get("time"), booked_under=_booked_under(values.get("booked_under")),
+        people=values.get("people"), reference=_text(values.get("reference")), note=_text(values.get("note")),
+    )
+    db.add(row)
+    db.flush()
+    audit.record(db, actor, row, "restaurant_booking.added", None, audit.snapshot(row, BOOKING_FIELDS), fields=BOOKING_FIELDS)
+    return row
+
+
+def update_booking(db: Session, row, changes: dict, *, actor: audit.Actor):
+    before = audit.snapshot(row, BOOKING_FIELDS)
+    if changes.get("date") is not None:
+        row.date = changes["date"]
+    if "booked_under" in changes:
+        row.booked_under = _booked_under(changes["booked_under"])
+    for key in ("time", "people"):
+        if key in changes:
+            setattr(row, key, changes[key])
+    for key in ("reference", "note"):
+        if key in changes:
+            setattr(row, key, _text(changes[key]))
+    db.flush()
+    audit.record(db, actor, row, "restaurant_booking.updated", before, audit.snapshot(row, BOOKING_FIELDS), fields=BOOKING_FIELDS)
+    return row
+
+
+def remove_booking(db: Session, row, *, actor: audit.Actor):
+    if row.is_active:
+        row.is_active = False
+        db.flush()
+        audit.record(db, actor, row, "restaurant_booking.removed", {"is_active": True}, {"is_active": False})
+    return row
 
 
 # ─── Booking confirmations (L1b) ────────────────────────────────────────────

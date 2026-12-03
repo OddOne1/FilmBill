@@ -292,6 +292,7 @@ function LocationCard({
         <iframe title={`Map of ${location.name}`} data-testid="project-location-map-view" src={location.embed_link} className="mt-2 h-56 w-full rounded-md border border-border" loading="lazy" />
       )}
       {isHotelSection && hotelsVisible && <Guests entry={entry} base={base} canEdit={canEdit} crew={crew} run={run} />}
+      {section === 'restaurant' && hotelsVisible && <Bookings entry={entry} base={base} canEdit={canEdit} run={run} />}
       {showsAttachments && <Confirmations entry={entry} base={base} canEdit={canEdit} run={run} />}
     </article>
   )
@@ -381,6 +382,111 @@ function Guests({
                 ? 'Dates start as their first and last day on this project; change them after.'
                 : 'Pick a crew member to add.'}
           </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** E-fixes. Table bookings at a restaurant: date, time, booked under,
+ *  people, reference, note — one row each, edited in place (saved when a
+ *  field is left), removed with ×. Seen only by who may see hotels. */
+function Bookings({ entry, base, canEdit, run }: { entry: ProjectLocationEntry; base: string; canEdit: boolean; run: Run }) {
+  const bookings = entry.bookings ?? []
+  const [draft, setDraft] = React.useState({ date: '', time: '', booked_under: '', people: '', reference: '', note: '' })
+  const patch = (id: string, body: Record<string, unknown>) =>
+    run(() => api.patch<ProjectLocations>(`${base}/bookings/${id}`, body), 'The booking could not be saved. Try again.')
+  const missing = !draft.date ? 'Pick a date to add the booking.' : !draft.booked_under.trim() ? 'Enter the name the table is booked under.' : null
+  const cell = 'h-7 rounded border border-border bg-bg-primary px-1'
+  return (
+    <div data-testid="restaurant-bookings" className="mt-2 border-t border-border/60 pt-2 text-xs">
+      <p className="font-medium text-text-secondary">Bookings</p>
+      {bookings.length === 0 && <p className="text-2xs text-text-tertiary">No table booked yet.</p>}
+      {bookings.length > 0 && (
+        <table className="mt-1 w-full">
+          <thead>
+            <tr className="text-left text-2xs text-text-tertiary">
+              <th className="font-normal">Date</th>
+              <th className="font-normal">Time</th>
+              <th className="font-normal">Booked under</th>
+              <th className="font-normal">People</th>
+              <th className="font-normal">Reference</th>
+              <th className="font-normal">Note</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {bookings.map((b) => {
+              const label = `${b.booked_under} on ${dayLabel(b.date, false)}`
+              return (
+                <tr key={b.id} data-testid="restaurant-booking">
+                  {canEdit ? (
+                    <>
+                      <td><input type="date" aria-label={`Date of ${label}`} defaultValue={b.date} key={`d${b.date}`} className={cell}
+                        onBlur={(e) => e.target.value && e.target.value !== b.date && void patch(b.id, { date: e.target.value })} /></td>
+                      <td><input type="time" aria-label={`Time of ${label}`} defaultValue={b.time?.slice(0, 5) ?? ''} key={`t${b.time}`} className={cell}
+                        onBlur={(e) => e.target.value !== (b.time?.slice(0, 5) ?? '') && void patch(b.id, { time: e.target.value || null })} /></td>
+                      <td><input aria-label={`Booked under, ${label}`} defaultValue={b.booked_under} key={`u${b.booked_under}`} className={cell}
+                        onBlur={(e) => e.target.value.trim() !== b.booked_under && void patch(b.id, { booked_under: e.target.value })} /></td>
+                      <td><input type="number" min={1} aria-label={`People, ${label}`} defaultValue={b.people ?? ''} key={`p${b.people}`} className={`${cell} w-14`}
+                        onBlur={(e) => e.target.value !== String(b.people ?? '') && void patch(b.id, { people: e.target.value ? Number(e.target.value) : null })} /></td>
+                      <td><input aria-label={`Reference, ${label}`} defaultValue={b.reference ?? ''} key={`r${b.reference}`} className={cell}
+                        onBlur={(e) => e.target.value !== (b.reference ?? '') && void patch(b.id, { reference: e.target.value || null })} /></td>
+                      <td><input aria-label={`Note, ${label}`} defaultValue={b.note ?? ''} key={`n${b.note}`} className={cell}
+                        onBlur={(e) => e.target.value !== (b.note ?? '') && void patch(b.id, { note: e.target.value || null })} /></td>
+                      <td className="text-right">
+                        <button type="button" aria-label={`Remove the booking ${label}`}
+                          onClick={() => void run(() => api.post<ProjectLocations>(`${base}/bookings/${b.id}/remove`), 'The booking could not be removed. Try again.')}
+                          className="text-text-tertiary hover:text-status-error">
+                          <X className="h-3 w-3" />
+                        </button>
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td>{dayLabel(b.date, false)}</td>
+                      <td>{b.time?.slice(0, 5) ?? ''}</td>
+                      <td className="text-text-primary">{b.booked_under}</td>
+                      <td>{b.people ?? ''}</td>
+                      <td>{b.reference ?? ''}</td>
+                      <td>{b.note ?? ''}</td>
+                      <td />
+                    </>
+                  )}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+      {canEdit && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <input type="date" aria-label={`New booking date at ${entry.location.name}`} value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} className={cell} />
+          <input type="time" aria-label={`New booking time at ${entry.location.name}`} value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} className={cell} />
+          <input aria-label={`New booking: booked under, ${entry.location.name}`} placeholder="Booked under" value={draft.booked_under} onChange={(e) => setDraft({ ...draft, booked_under: e.target.value })} className={cell} />
+          <input type="number" min={1} aria-label={`New booking: people, ${entry.location.name}`} placeholder="People" value={draft.people} onChange={(e) => setDraft({ ...draft, people: e.target.value })} className={`${cell} w-16`} />
+          <input aria-label={`New booking: reference, ${entry.location.name}`} placeholder="Reference" value={draft.reference} onChange={(e) => setDraft({ ...draft, reference: e.target.value })} className={cell} />
+          <input aria-label={`New booking: note, ${entry.location.name}`} placeholder="Note" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} className={cell} />
+          <button type="button" data-testid="restaurant-booking-add" disabled={missing !== null}
+            onClick={async () => {
+              const ok = await run(
+                () =>
+                  api.post<ProjectLocations>(`${base}/locations/${entry.location.id}/bookings`, {
+                    date: draft.date,
+                    time: draft.time || null,
+                    booked_under: draft.booked_under.trim(),
+                    people: draft.people ? Number(draft.people) : null,
+                    reference: draft.reference.trim() || null,
+                    note: draft.note.trim() || null,
+                  }),
+                'The booking could not be added. Try again.',
+              )
+              if (ok) setDraft({ date: '', time: '', booked_under: '', people: '', reference: '', note: '' })
+            }}
+            className="rounded-md border border-border px-2 py-1 disabled:opacity-50">
+            Add booking
+          </button>
+          {missing && <span data-testid="restaurant-booking-missing" className="text-2xs text-text-tertiary">{missing}</span>}
         </div>
       )}
     </div>

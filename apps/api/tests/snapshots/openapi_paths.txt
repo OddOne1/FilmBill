@@ -145,6 +145,7 @@ PATCH /parties/{party_id}/tax-ids/{tax_id_id}
 PATCH /parties/{party_id}/unavailability/{unavailability_id}
 PATCH /projects/{project_id}
 PATCH /projects/{project_id}/blocks/{block_id}
+PATCH /projects/{project_id}/bookings/{table_booking_id}
 PATCH /projects/{project_id}/crew/{assignment_id}
 PATCH /projects/{project_id}/days/{day_id}
 PATCH /projects/{project_id}/gear/{booking_id}
@@ -312,6 +313,7 @@ POST /projects/{project_id}/blocks/{block_id}/gear/preview
 POST /projects/{project_id}/blocks/{block_id}/move
 POST /projects/{project_id}/blocks/{block_id}/remove
 POST /projects/{project_id}/blocks/{block_id}/resize
+POST /projects/{project_id}/bookings/{table_booking_id}/remove
 POST /projects/{project_id}/budgets
 POST /projects/{project_id}/budgets/example
 POST /projects/{project_id}/call-sheets
@@ -328,6 +330,7 @@ POST /projects/{project_id}/hospital-suggestions/add
 POST /projects/{project_id}/locations
 POST /projects/{project_id}/locations/{location_id}/attachments
 POST /projects/{project_id}/locations/{location_id}/attachments/text
+POST /projects/{project_id}/locations/{location_id}/bookings
 POST /projects/{project_id}/locations/{location_id}/remove
 POST /projects/{project_id}/locations/{location_id}/stays
 POST /projects/{project_id}/status

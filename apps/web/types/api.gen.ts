@@ -5926,6 +5926,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/bookings/{table_booking_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Booking */
+        patch: operations["update_booking_projects__project_id__bookings__table_booking_id__patch"];
+        trace?: never;
+    };
+    "/projects/{project_id}/bookings/{table_booking_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Booking */
+        post: operations["remove_booking_projects__project_id__bookings__table_booking_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/budgets": {
         parameters: {
             query?: never;
@@ -6421,6 +6455,27 @@ export interface paths {
          * @description A confirmation as pasted text — an email or a message.
          */
         post: operations["add_text_attachment_projects__project_id__locations__location_id__attachments_text_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/locations/{location_id}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Booking
+         * @description A table booked at this restaurant: date, time, the name it is booked
+         *     under, people, reference, note. Who may not see hotels: 404.
+         */
+        post: operations["add_booking_projects__project_id__locations__location_id__bookings_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15751,6 +15806,8 @@ export interface components {
         ProjectLocationEntry: {
             /** Attachments */
             attachments?: components["schemas"]["AttachmentResponse"][];
+            /** Bookings */
+            bookings?: components["schemas"]["RestaurantBookingResponse"][];
             /** Day Dates */
             day_dates?: string[];
             location: components["schemas"]["LocationResponse"];
@@ -16022,6 +16079,75 @@ export interface components {
             block_id?: string | null;
             /** Message */
             message: string;
+        };
+        /** RestaurantBookingCreate */
+        RestaurantBookingCreate: {
+            /** Booked Under */
+            booked_under: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Note */
+            note?: string | null;
+            /** People */
+            people?: number | null;
+            /** Reference */
+            reference?: string | null;
+            /** Time */
+            time?: string | null;
+        };
+        /**
+         * RestaurantBookingResponse
+         * @description E-fixes. A table booked at a restaurant: only for a caller who may
+         *     see hotels (the same rule).
+         */
+        RestaurantBookingResponse: {
+            /** Booked Under */
+            booked_under: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Location Id
+             * Format: uuid
+             */
+            location_id: string;
+            /** Note */
+            note?: string | null;
+            /** People */
+            people?: number | null;
+            /** Reference */
+            reference?: string | null;
+            /** Time */
+            time?: string | null;
+        };
+        /**
+         * RestaurantBookingUpdate
+         * @description Only the fields sent change; `time`, `people`, `reference` and `note`
+         *     sent as null clear them.
+         */
+        RestaurantBookingUpdate: {
+            /** Booked Under */
+            booked_under?: string | null;
+            /** Date */
+            date?: string | null;
+            /** Note */
+            note?: string | null;
+            /** People */
+            people?: number | null;
+            /** Reference */
+            reference?: string | null;
+            /** Time */
+            time?: string | null;
         };
         /** RevisionDetail */
         RevisionDetail: {
@@ -27948,6 +28074,78 @@ export interface operations {
             };
         };
     };
+    update_booking_projects__project_id__bookings__table_booking_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                table_booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestaurantBookingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectLocations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_booking_projects__project_id__bookings__table_booking_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                table_booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectLocations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_budgets_projects__project_id__budgets_get: {
         parameters: {
             query?: {
@@ -28907,6 +29105,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AttachmentText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectLocations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_booking_projects__project_id__locations__location_id__bookings_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestaurantBookingCreate"];
             };
         };
         responses: {

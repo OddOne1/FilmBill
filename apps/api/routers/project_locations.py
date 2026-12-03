@@ -6,7 +6,8 @@ included). Changing the list, guests or confirmations needs `projects.edit`
 (and `locations.view`). Hotel guests and the confirmations of a location
 used as a hotel are crew information: they need `parties.view` as well
 (`location_service.can_see_hotels`) — without it they are absent and their
-routes answer 404. Adding a suggested hospital creates a location:
+routes answer 404. E-fixes: a restaurant's table bookings and confirmations
+follow the same rule (who the production booked under is crew information). Adding a suggested hospital creates a location:
 `locations.edit` too. Every missing permission is a 404 (rule 6).
 
 **No DELETE route.** Off the list, a guest, a confirmation: `.../remove`.
@@ -21,7 +22,7 @@ from sqlalchemy.orm import Session
 from ..billing.planning import PlaceData, map_links
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
-from ..models.location import HotelStay, Location, LocationAttachment
+from ..models.location import HotelStay, Location, LocationAttachment, RestaurantBooking
 from ..models.party import Party
 from ..models.project import Project, ProjectBlock, ProjectDay
 from ..models.user import User
@@ -39,6 +40,9 @@ from ..schemas.location import (
     ProjectLocationAdd,
     ProjectLocationEntry,
     ProjectLocations,
+    RestaurantBookingCreate,
+    RestaurantBookingResponse,
+    RestaurantBookingUpdate,
 )
 from ..services import audit, location_service as service, osm_hospitals, s3_service
 from ..services.crew_assignment_service import strip_name
@@ -79,10 +83,11 @@ def _location(db: Session, membership: Membership, location_id: uuid.UUID) -> Lo
 
 
 def _crew_location(db: Session, membership: Membership, location_id: uuid.UUID) -> Location:
-    """A location whose guests or confirmations the caller may touch: any
-    visible one, but one used as a hotel only for who may see hotels."""
+    """A location whose guests, bookings or confirmations the caller may
+    touch: any visible one, but one used as a hotel or a restaurant only for
+    who may see hotels."""
     row = _location(db, membership, location_id)
-    if service.is_hotel(row) and not service.can_see_hotels(membership):
+    if service.is_crew_information(row) and not service.can_see_hotels(membership):
         _not_found()
     return row
 
@@ -108,6 +113,13 @@ def _stay(stay: HotelStay, names: dict) -> HotelStayResponse:
         check_out=stay.check_out,
         nights=(stay.check_out - stay.check_in).days,
         notes=stay.notes,
+    )
+
+
+def _booking(row: RestaurantBooking) -> RestaurantBookingResponse:
+    return RestaurantBookingResponse(
+        id=row.id, location_id=row.location_id, date=row.date, time=row.time, booked_under=row.booked_under,
+        people=row.people, reference=row.reference, note=row.note,
     )
 
 
@@ -157,6 +169,18 @@ def project_locations(db: Session, membership: Membership, project: Project) -> 
         names = dict(db.query(Party.id, Party.name).filter(Party.id.in_({s.party_id for s in found})).all()) if found else {}
         for stay in found:
             stays.setdefault(stay.location_id, []).append(stay)
+    bookings: dict = {}
+    if hotels and visible_ids:
+        for booking in (
+            db.query(RestaurantBooking)
+            .filter(
+                RestaurantBooking.project_id == project.id,
+                RestaurantBooking.is_active.is_(True),
+                RestaurantBooking.location_id.in_(visible_ids),
+            )
+            .order_by(RestaurantBooking.date, RestaurantBooking.time.nulls_first(), RestaurantBooking.id)
+        ):
+            bookings.setdefault(booking.location_id, []).append(booking)
     attachments: dict = {}
     found_attachments = (
         db.query(LocationAttachment)
@@ -174,7 +198,7 @@ def project_locations(db: Session, membership: Membership, project: Project) -> 
     users = {u.id: u.name for u in db.query(User).filter(User.id.in_(users_ids))} if users_ids else {}
     by_id = {r.id: r for r in rows}
     for row in found_attachments:
-        if service.is_hotel(by_id[row.location_id]) and not hotels:
+        if service.is_crew_information(by_id[row.location_id]) and not hotels:
             continue
         attachments.setdefault(row.location_id, []).append(row)
     built = location_responses(db, membership, rows)
@@ -188,6 +212,7 @@ def project_locations(db: Session, membership: Membership, project: Project) -> 
                 day_dates=days.get(response.id, []),
                 stays=[_stay(s, names) for s in stays.get(response.id, [])],
                 attachments=[_attachment(a, users) for a in attachments.get(response.id, [])],
+                bookings=[_booking(b) for b in bookings.get(response.id, [])],
             )
             for response in built
         ],
@@ -335,6 +360,91 @@ def remove_stay(
     project = _project(db, membership, project_id)
     stay = _stay_row(db, membership, project, stay_id)
     service.remove_stay(db, stay, actor=_actor(request, membership))
+    db.commit()
+    return project_locations(db, membership, project)
+
+
+# ─── Restaurant bookings (E-fixes) ──────────────────────────────────────────
+
+
+def _booking_row(db: Session, membership: Membership, project: Project, booking_id: uuid.UUID) -> RestaurantBooking:
+    row = (
+        scoped(db.query(RestaurantBooking), membership)
+        .filter(
+            RestaurantBooking.id == booking_id,
+            RestaurantBooking.project_id == project.id,
+            RestaurantBooking.is_active.is_(True),
+        )
+        .first()
+    )
+    if row is None:
+        _not_found()
+    return row
+
+
+@router.post("/projects/{project_id}/locations/{location_id}/bookings", response_model=ProjectLocations)
+def add_booking(
+    project_id: uuid.UUID,
+    location_id: uuid.UUID,
+    body: RestaurantBookingCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_change),
+):
+    """A table booked at this restaurant: date, time, the name it is booked
+    under, people, reference, note. Who may not see hotels: 404."""
+    _hotels_only(membership)
+    project = _project(db, membership, project_id)
+    try:
+        place = service.restaurant(db, membership, location_id)
+    except LookupError:
+        _not_found()
+    except service.LocationError as error:
+        _refuse(error)
+    actor = _actor(request, membership)
+    try:
+        service.add_to_project(db, project, place, actor=actor)
+        service.add_booking(db, project, place, body.model_dump(), actor=actor)
+    except service.LocationError as error:
+        db.rollback()
+        _refuse(error)
+    db.commit()
+    return project_locations(db, membership, project)
+
+
+@router.patch("/projects/{project_id}/bookings/{table_booking_id}", response_model=ProjectLocations)
+def update_booking(
+    project_id: uuid.UUID,
+    table_booking_id: uuid.UUID,
+    body: RestaurantBookingUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_change),
+):
+    _hotels_only(membership)
+    project = _project(db, membership, project_id)
+    row = _booking_row(db, membership, project, table_booking_id)
+    try:
+        service.update_booking(db, row, body.model_dump(exclude_unset=True), actor=_actor(request, membership))
+    except service.LocationError as error:
+        db.rollback()
+        _refuse(error)
+    db.commit()
+    return project_locations(db, membership, project)
+
+
+@router.post("/projects/{project_id}/bookings/{table_booking_id}/remove", response_model=ProjectLocations)
+def remove_booking(
+    project_id: uuid.UUID,
+    table_booking_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_change),
+):
+    _hotels_only(membership)
+    project = _project(db, membership, project_id)
+    row = _booking_row(db, membership, project, table_booking_id)
+    service.remove_booking(db, row, actor=_actor(request, membership))
     db.commit()
     return project_locations(db, membership, project)
 

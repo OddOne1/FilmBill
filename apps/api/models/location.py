@@ -28,7 +28,7 @@ archived one never blocks its own name.
 """
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any, Optional
 
 from sqlalchemy import (
@@ -43,6 +43,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    Time,
     UniqueConstraint,
     func,
     text,
@@ -226,6 +227,42 @@ class HotelStay(CompanyScoped, Base):
         Index("ix_hotel_stays_project", "project_id"),
         Index("ix_hotel_stays_location", "location_id"),
         Index("ix_hotel_stays_party", "party_id"),
+    )
+
+
+class RestaurantBooking(CompanyScoped, Base):
+    """E-fixes. A table booked at a restaurant the project uses: on which
+    date (a time if known), **under which name**, for how many, a reference
+    and a note. Many per restaurant. Removed with `is_active`. The same
+    visibility as hotel guests (`location_service.can_see_hotels`): who the
+    production is booked under is crew information."""
+
+    __tablename__ = "restaurant_bookings"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="RESTRICT"), nullable=False
+    )
+    location_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("locations.id", ondelete="RESTRICT"), nullable=False
+    )
+    date: Mapped[date] = mapped_column(Date, nullable=False)
+    time: Mapped[Optional[time]] = mapped_column(Time, nullable=True)
+    booked_under: Mapped[str] = mapped_column(String(255), nullable=False)
+    people: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    reference: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint("people IS NULL OR people > 0", name="ck_restaurant_bookings_people"),
+        CheckConstraint("length(trim(booked_under)) > 0", name="ck_restaurant_bookings_booked_under"),
+        Index("ix_restaurant_bookings_project", "project_id"),
+        Index("ix_restaurant_bookings_location", "location_id"),
     )
 
 

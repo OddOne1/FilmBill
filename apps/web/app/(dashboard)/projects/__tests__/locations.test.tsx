@@ -325,7 +325,7 @@ describe('the location form', () => {
 const PROJECT = { id: 'p1', name: '1000m' } as Project
 
 function entry(l: Location, more: Partial<ProjectLocationEntry> = {}): ProjectLocationEntry {
-  return { location: l, strip_names: [], day_dates: [], stays: [], attachments: [], ...more }
+  return { location: l, strip_names: [], day_dates: [], stays: [], attachments: [], bookings: [], ...more }
 }
 
 const SACHER_ENTRY = entry(SACHER, {
@@ -487,6 +487,46 @@ describe('Project → Locations', () => {
     render(<LocationsTab project={PROJECT} canEdit />)
     expect(await screen.findByTestId('hospital-search-error')).toHaveTextContent(busy)
     expect(screen.queryByTestId('hospital-search-offline')).toBeNull()
+  })
+
+  it('E-fixes: restaurant bookings — listed, edited in place, added, removed; Add says what is missing', async () => {
+    const KRONE = location({ id: 'l-krone', name: 'Gasthaus Krone', uses: ['restaurant'], embed_link: null })
+    const withBooking = entry(KRONE, {
+      bookings: [{ id: 'bk1', location_id: 'l-krone', date: '2026-07-08', time: '19:30:00', booked_under: 'YON Studio', people: 12, reference: 'T4', note: null }],
+    })
+    routeTab(projectLocations([withBooking]))
+    vi.mocked(api.patch).mockResolvedValue(projectLocations([withBooking]) as never)
+    vi.mocked(api.post).mockResolvedValue(projectLocations([withBooking]) as never)
+    render(<LocationsTab project={PROJECT} canEdit />)
+    const box = await screen.findByTestId('restaurant-bookings')
+    const row = within(box).getByTestId('restaurant-booking')
+    expect(within(row).getByLabelText(/^Booked under, YON Studio/)).toHaveValue('YON Studio')
+    const people = within(row).getByLabelText(/^People, YON Studio/)
+    fireEvent.change(people, { target: { value: '10' } })
+    fireEvent.blur(people)
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/projects/p1/bookings/bk1', { people: 10 }))
+    const add = within(box).getByTestId('restaurant-booking-add')
+    expect(add).toBeDisabled()
+    expect(within(box).getByTestId('restaurant-booking-missing')).toHaveTextContent('Pick a date to add the booking.')
+    fireEvent.change(within(box).getByLabelText('New booking date at Gasthaus Krone'), { target: { value: '2026-07-09' } })
+    expect(within(box).getByTestId('restaurant-booking-missing')).toHaveTextContent('Enter the name the table is booked under.')
+    fireEvent.change(within(box).getByLabelText('New booking: booked under, Gasthaus Krone'), { target: { value: 'Kern' } })
+    fireEvent.click(add)
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/projects/p1/locations/l-krone/bookings', {
+        date: '2026-07-09', time: null, booked_under: 'Kern', people: null, reference: null, note: null,
+      }),
+    )
+    fireEvent.click(within(row).getByRole('button', { name: /^Remove the booking YON Studio/ }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/bookings/bk1/remove'))
+  })
+
+  it('E-fixes: without crew access a restaurant shows no bookings', async () => {
+    seed(['projects.view', 'locations.view'])
+    routeTab(projectLocations([entry(location({ id: 'l-krone', name: 'Gasthaus Krone', uses: ['restaurant'], embed_link: null }))], false))
+    render(<LocationsTab project={PROJECT} canEdit={false} />)
+    await screen.findByTestId('project-locations-restaurant')
+    expect(screen.queryByTestId('restaurant-bookings')).toBeNull()
   })
 
   it('without crew access: no Hotels section, no guests; read-only says why', async () => {

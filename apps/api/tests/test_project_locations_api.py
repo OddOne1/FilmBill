@@ -290,9 +290,11 @@ def test_staff_see_the_places_and_no_guests_or_hotel_confirmations(pg_client, pg
     staff = _user(pg_db, world, CompanyRole.staff)
     body = _listed(pg_client, world, staff)
     # Hotel Sacher is also a set: visible as one, without its guests or its
-    # confirmation. Hotel Test is only a hotel: absent.
+    # confirmation. Hotel Test is only a hotel: absent. E-fixes: a
+    # restaurant's confirmation follows the hotel rule too (it says under
+    # which name the production booked) — the restaurant itself is visible.
     assert [(e["location"]["name"], e["location"]["uses"], e["stays"], len(e["attachments"])) for e in body["locations"]] == [
-        ("Gasthaus Krone", ["restaurant"], [], 1),
+        ("Gasthaus Krone", ["restaurant"], [], 0),
         ("Hotel Sacher", ["shoot"], [], 0),
     ]
     assert body["hotels_visible"] is False and "Anna Kern" not in json.dumps(body)

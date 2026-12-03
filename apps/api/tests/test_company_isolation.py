@@ -632,6 +632,13 @@ CASES: dict[str, object] = {
     "POST /projects/{project_id}/locations/{location_id}/attachments/text": {"body": {"text": "Stolen"}},
     "GET /projects/{project_id}/attachments/{attachment_id}/download": {"body": None},
     "POST /projects/{project_id}/attachments/{attachment_id}/remove": {"body": None},
+    # E-fixes. B's restaurant booking; the create names B's restaurant (a
+    # hospital of B's in the path — the company is refused before the use).
+    "POST /projects/{project_id}/locations/{location_id}/bookings": {
+        "body": {"date": "2026-07-06", "booked_under": "Stolen"}
+    },
+    "PATCH /projects/{project_id}/bookings/{table_booking_id}": {"body": {"note": "Stolen"}},
+    "POST /projects/{project_id}/bookings/{table_booking_id}/remove": {"body": None},
     "GET /projects/{project_id}/hospital-suggestions": {"body": None},
     "POST /projects/{project_id}/hospital-suggestions/add": {
         "body": {"osm_ref": "node/1", "name": "Stolen hospital", "latitude": "48.2", "longitude": "16.3"}
@@ -853,6 +860,7 @@ OTHER_COMPANY_ROWS = {
     "{user_id}": "user_in_b",
     "{location_id}": "location_in_b",
     "{stay_id}": "stay_in_b",
+    "{table_booking_id}": "booking_in_b",
     "{attachment_id}": "attachment_in_b",
     "{theme_id}": "theme_in_b",
     "{layout_id}": "layout_in_b",
@@ -1040,6 +1048,16 @@ def two_companies(pg_db):
         check_in=block_in_b.start_date, check_out=block_in_b.start_date + __import__("datetime").timedelta(days=1),
     )
     attachment_in_b = make_location_attachment(pg_db, company_b, project_in_b, location_in_b)
+    # E-fixes: a table booking of B's (the row is looked up by id; the
+    # restaurant use does not matter to that).
+    from apps.api.models.location import RestaurantBooking
+
+    booking_in_b = RestaurantBooking(
+        company_id=company_b.id, project_id=project_in_b.id, location_id=location_in_b.id,
+        date=block_in_b.start_date, booked_under="Their table",
+    )
+    pg_db.add(booking_in_b)
+    pg_db.flush()
     # D1: B's (non-default) theme, a layout using it, and an image nothing uses.
     theme_in_b = make_document_theme(pg_db, company_b, name="Their style")
     layout_in_b = make_document_layout(pg_db, company_b, name="Their sheet", theme=theme_in_b)
@@ -1070,6 +1088,7 @@ def two_companies(pg_db):
         "asset_in_b": asset_in_b,
         "location_in_b": location_in_b,
         "stay_in_b": stay_in_b,
+        "booking_in_b": booking_in_b,
         "attachment_in_b": attachment_in_b,
         "user_in_b": bo,
         "ada": ada,
