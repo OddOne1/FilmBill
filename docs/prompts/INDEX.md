@@ -42,7 +42,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | CAT-1 | Catalog and Gear become one: one equipment item with ownership, tabs per kind, Settings, planners, People on a role | [`40-filmbill-CAT1-catalog-and-gear-become-one.md`](40-filmbill-CAT1-catalog-and-gear-become-one.md) | `9b46c16`…closing commit | done — see notes |
 | C1 | The call sheet: bound blocks, an editable sheet, released revisions with a PDF | [`41-filmbill-C1-call-sheet.md`](41-filmbill-C1-call-sheet.md) | `4cc4cc0`…closing commit | done — see notes |
 | UI2 | Item page layout, item names in English and German, a picture on every item, one booking row for crew and gear | [`42-filmbill-UI2-item-page-names-pictures-booking-rows.md`](42-filmbill-UI2-item-page-names-pictures-booking-rows.md) | `019d8c8`…closing commit | done — see notes |
-| UI3 | Simple cost entry on the budget, budgets archived, hover information, country dialog, the Calendar tab, calmer planners, My schedule by day type | [`43-filmbill-UI3-budget-entries-calendar-polish-planners.md`](43-filmbill-UI3-budget-entries-calendar-polish-planners.md) | — | in progress |
+| UI3 | Simple cost entry on the budget, budgets archived, hover information, country dialog, the Calendar tab, calmer planners, My schedule by day type | [`43-filmbill-UI3-budget-entries-calendar-polish-planners.md`](43-filmbill-UI3-budget-entries-calendar-polish-planners.md) | `a460e58`…closing commit | done — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
@@ -1903,3 +1903,29 @@ Search-first pickers, at most 8 rows, sorts and filters (D194, D195).
 - Not built (D197): interface translation, bulk actions on screen, several
   pictures per item.
 - Not checked: the server, a real browser, 0039/0040 on the server's data.
+
+## UI3 — budget entries, calendar polish, calm planners
+
+Full report: [`docs/reports/UI3-report.md`](../reports/UI3-report.md).
+
+**Built** (Mathias, 2026-12-02). Budgets archived from the overview, four
+refusals in sentences, Restore (D198). A cost typed into a line's Ordered or
+Spent cell, "+ details", "n entries" with Void; the old dialog behind "Add
+another cost…" (D199). Hover explanations after 1 s instead of ⓘ icons, an
+info line (D200). The country change as a centred modal; Step 0: it was a
+plain panel rendered below the form (D201). Days → **Calendar**, fitting at
+1512 × 900 (Booked days ended at 1191 px, now 874 px); the address holds
+tabs, views, chips, searches, the strip and the month on every page (D202).
+One Day type dropdown + Apply (D203). Crew planner in the calendar's
+colours, no numbers, popup, windowed rows (D204). Gear traffic light, the
+overbooking popup with dividers, "Gear: n booked · m scheduled" and Book
+gear → (D205). My schedule by each day's type (D206). No migration.
+
+**Numbers.** API 4227 passed, 31 skipped (4199 / 31); `-m realdb` 2448, none skipped (2420); web 1259 / 104 files (1193 / 98). CI floors **4074 → 4101** and **2348 → 2375**.
+
+**Flagged.**
+- Recorded, not built: time-of-day bookings (D207), several types on one
+  day (D208), global search (D209), calendar sync by ICS feed — needs
+  FilmBill reachable from the internet, undecided (D210), bookings and the
+  budget (D211, D196).
+- Not checked: the server, a real browser on the server, Safari.

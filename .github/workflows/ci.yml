@@ -188,10 +188,11 @@ jobs:
           # the `-z` check below can print anything useful.
           PASSED=$(grep -oE '[0-9]+ passed' test-output.txt | grep -oE '[0-9]+' | head -1 || true)
           echo "Tests passed: ${PASSED:-0}"
-          # 4074, set at UI2's close (2026-12-03). The suite was 4199
+          # 4101, set at UI3's close (2026-12-03). The suite was 4227
           # passing on the declared local run (filmbill-api image, dev-stack
           # Postgres + Redis, a real MinIO, 31 skipped there) and CI runs
-          # about 27 more than that. 4074 is 4199 × 0.97 rounded up. (C1 set
+          # about 27 more than that. 4101 is 4227 × 0.97 rounded up. (UI2 set
+          # 4074 at 4199; C1 set
           # 4008 at 4131; CAT-1 set 3766 at 3882; D1 set 3715 at 3830; L1b set 3549 at 3658; L1 set 3458 at
           # 3564; R2 set 3325 at 3427; B2c-2 set 3270
           # at 3371; R1/B2c-1 set 3190 at 3285; B2b-2 set 3100 at 3191; P1b-4 set 3010
@@ -212,8 +213,8 @@ jobs:
           # It will NOT notice ten tests going missing; nothing this shape
           # can. It notices a collapse, which is what it is for. Per
           # CLAUDE.md, the closing commit of every phase moves it back up.
-          if [ -z "$PASSED" ] || [ "$PASSED" -lt 4074 ]; then
-            echo "::error::Expected at least 4074 passing tests, got ${PASSED:-0}."
+          if [ -z "$PASSED" ] || [ "$PASSED" -lt 4101 ]; then
+            echo "::error::Expected at least 4101 passing tests, got ${PASSED:-0}."
             exit 1
           fi
 
@@ -238,14 +239,14 @@ jobs:
           PASSED=$(grep -oE '[0-9]+ passed' realdb-output.txt | grep -oE '[0-9]+' | head -1 || true)
           SKIPPED=$(grep -oE '[0-9]+ skipped' realdb-output.txt | grep -oE '[0-9]+' | head -1 || true)
           echo "Real-database tests passed: ${PASSED:-0}, skipped: ${SKIPPED:-0}"
-          # 2348, set at UI2's close (2026-12-03) when `-m realdb` was
-          # 2420 passing — 2420 × 0.97 rounded up (C1 set 2296 at 2366; CAT-1 set 2196 at 2263; D1 set 2144 at 2211; L1b set 2053 at 2116; L1 set 1995 at 2056; R2 set 1899 at 1957; B2c-2 set 1845 at 1902; R1/B2c-1 set 1780 at 1832; B2b-2 set 1690 at 1740; P1b-4 set 1600 at 1647; B2b set 1525 at 1568; B2a set 1415 at 1455; B1.2 1345 at 1385; B1.1 1280 at 1316;
+          # 2375, set at UI3's close (2026-12-03) when `-m realdb` was
+          # 2448 passing — 2448 × 0.97 rounded up (UI2 set 2348 at 2420; C1 set 2296 at 2366; CAT-1 set 2196 at 2263; D1 set 2144 at 2211; L1b set 2053 at 2116; L1 set 1995 at 2056; R2 set 1899 at 1957; B2c-2 set 1845 at 1902; R1/B2c-1 set 1780 at 1832; B2b-2 set 1690 at 1740; P1b-4 set 1600 at 1647; B2b set 1525 at 1568; B2a set 1415 at 1455; B1.2 1345 at 1385; B1.1 1280 at 1316;
           # B1 1210 at 1244; A2 1095 at 1124), for the same reason as the
           # floor in the step above — and with the same history: this was
           # 120 while the real count was 931, so seven eighths of the
           # real-database suite could have stopped running unnoticed.
-          if [ -z "$PASSED" ] || [ "$PASSED" -lt 2348 ]; then
-            echo "::error::Expected at least 2348 passing real-database tests, got ${PASSED:-0}. A real-database check that does not RUN is not a check."
+          if [ -z "$PASSED" ] || [ "$PASSED" -lt 2375 ]; then
+            echo "::error::Expected at least 2375 passing real-database tests, got ${PASSED:-0}. A real-database check that does not RUN is not a check."
             exit 1
           fi
           if [ -n "$SKIPPED" ] && [ "$SKIPPED" -gt 0 ]; then
