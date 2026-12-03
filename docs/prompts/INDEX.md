@@ -41,7 +41,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | D1 | The document design engine, sheet mode: theme, blocks, containers, preview, PDF | [`39-filmbill-D1-document-design-engine.md`](39-filmbill-D1-document-design-engine.md) | `beebdd6`…closing commit | done — see notes |
 | CAT-1 | Catalog and Gear become one: one equipment item with ownership, tabs per kind, Settings, planners, People on a role | [`40-filmbill-CAT1-catalog-and-gear-become-one.md`](40-filmbill-CAT1-catalog-and-gear-become-one.md) | `9b46c16`…closing commit | done — see notes |
 | C1 | The call sheet: bound blocks, an editable sheet, released revisions with a PDF | [`41-filmbill-C1-call-sheet.md`](41-filmbill-C1-call-sheet.md) | `4cc4cc0`…closing commit | done — see notes |
-| UI2 | Item page layout, item names in English and German, a picture on every item, one booking row for crew and gear | [`42-filmbill-UI2-item-page-names-pictures-booking-rows.md`](42-filmbill-UI2-item-page-names-pictures-booking-rows.md) | — | in progress |
+| UI2 | Item page layout, item names in English and German, a picture on every item, one booking row for crew and gear | [`42-filmbill-UI2-item-page-names-pictures-booking-rows.md`](42-filmbill-UI2-item-page-names-pictures-booking-rows.md) | `019d8c8`…closing commit | done — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
@@ -1878,3 +1878,27 @@ Migration **0038**; seven new D1 blocks; the D1 editor got a sheet mode.
 - Not checked: the server, a real browser, a QR scan, the PDF in a reader.
 - Not built (D189): weather and sunrise (C2), e-mail and confirmation links
   (C3), crew viewing their own sheet, a static map image.
+
+## UI2 — item page, item names, pictures, booking rows
+
+Full report: [`docs/reports/UI2-report.md`](../reports/UI2-report.md).
+
+**Built** (Mathias, 2026-12-01). Catalog tabs above the item header (D190).
+English item name required, German optional unless the company setting is
+`en+de`; one display rule; units the same; CSV `name_en`/`name_de` (D191,
+migration **0039**). One picture per item of any kind on its Details tab,
+the device's copied over; `GET /health/storage` (D192, migration **0040**).
+Step 0: the upload worked — the control only lived on owned equipment's
+Ownership tab. Crew and gear on a strip are one row each with a note, a
+green check and a red cross (crew: scheduled → declined, booked → cancelled
+after asking; gear: always cancelled, dependents still asked), Restore under
+"Not on this strip", no checkboxes or bulk button on the screen (D193, D195).
+Search-first pickers, at most 8 rows, sorts and filters (D194, D195).
+
+**Numbers.** API 4199 passed, 31 skipped (4131 / 31); `-m realdb` 2420, none skipped (2366); web 1193 / 98 files (1141 / 95). CI floors **4008 → 4074** and **2296 → 2348**.
+
+**Flagged.**
+- Recorded, not built: linking bookings and the budget, B3-link (D196).
+- Not built (D197): interface translation, bulk actions on screen, several
+  pictures per item.
+- Not checked: the server, a real browser, 0039/0040 on the server's data.
