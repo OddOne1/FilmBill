@@ -43,6 +43,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | C1 | The call sheet: bound blocks, an editable sheet, released revisions with a PDF | [`41-filmbill-C1-call-sheet.md`](41-filmbill-C1-call-sheet.md) | `4cc4cc0`…closing commit | done — see notes |
 | UI2 | Item page layout, item names in English and German, a picture on every item, one booking row for crew and gear | [`42-filmbill-UI2-item-page-names-pictures-booking-rows.md`](42-filmbill-UI2-item-page-names-pictures-booking-rows.md) | `019d8c8`…closing commit | done — see notes |
 | UI3 | Simple cost entry on the budget, budgets archived, hover information, country dialog, the Calendar tab, calmer planners, My schedule by day type | [`43-filmbill-UI3-budget-entries-calendar-polish-planners.md`](43-filmbill-UI3-budget-entries-calendar-polish-planners.md) | `a460e58`…closing commit | done — see notes |
+| M1 | Mail you can see: a mail log, the settings in effect with Use server defaults, mail status, one reset answer for every address | [`55-filmbill-M1-mail-visibility.md`](55-filmbill-M1-mail-visibility.md) | `3cc3b82`…closing commit | done — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
@@ -1929,3 +1930,33 @@ gear → (D205). My schedule by each day's type (D206). No migration.
   FilmBill reachable from the internet, undecided (D210), bookings and the
   budget (D211, D196).
 - Not checked: the server, a real browser on the server, Safari.
+
+## M1 — mail you can see
+
+Full report: [`docs/reports/M1-report.md`](../reports/M1-report.md).
+
+**Built** (Mathias, 2026-12-03). The mail log (`mail_log`, migration 0041):
+one row per mail sent or not sent, written only by `record_mail` — queued by
+the dispatcher under a task id it chooses, sent/failed by the worker with the
+server's reply, retries on one row, "could not be queued" when the broker
+refuses, `not_sent` with a reason at the API's decision; no body, code, link
+or credential; 90 days (D212). Public reset answers identical; reasons only
+in the admin log; new routes 404 for non-admins (D213). Reset wording on
+Settings → Profile, the admin user note (D214). In effect right now, Use
+server defaults, the explicit test result, Mail status, Recent mail (D215).
+
+**Found and fixed.** The reset request told anyone whether an address had a
+verified backup address ("Magic code sent…" vs the neutral sentence). Every
+mail dispatch resolved to Celery's unconfigured default app in the dispatch
+thread and was rescued only by the retry branch (`celery_app.set_default()`).
+
+**Numbers.** API 4255 passed, 31 skipped (4227 / 31; 6 more need Gotenberg or MinIO, absent locally); `-m realdb` 2472 collected (2448); web 1274 / 105 files (1259 / 104). Migration 0041. CI floors **4101 → 4128** and **2375 → 2398**.
+
+**Flagged.**
+- No web status page exists; Mail status sits in Settings → Email & SMTP.
+- No public forgot-password screen exists; the sentence is on Profile.
+- "Sent" is hand-over to the mail server; delivery is Microsoft 365's
+  message trace.
+- Not checked: the server, a real browser, a real M365/SES send, a live
+  worker answering `inspect`.
+
