@@ -35,6 +35,7 @@ vi.mock('@/lib/auth', () => ({ setTokens: (...a: unknown[]) => setTokens(...a) }
 const fetchUser = vi.fn()
 const logout = vi.fn()
 let enrolled = false
+let backupState = 'verified'
 vi.mock('@/stores/auth-store', () => ({
   useAuthStore: () => ({
     user: {
@@ -44,6 +45,7 @@ vi.mock('@/stores/auth-store', () => ({
       last_name: 'User',
       two_factor_enabled: enrolled,
       two_factor_method: enrolled ? 'totp' : null,
+      backup_email_state: backupState,
     },
     fetchUser,
     logout,
@@ -85,6 +87,7 @@ const GOOD_PASSWORD = 'Tf4#qRn8!vZw'
 beforeEach(() => {
   vi.clearAllMocks()
   enrolled = false
+  backupState = 'verified'
   // GET /auth/password-policy, which PasswordField reads so the meter states
   // the instance's real numbers.
   vi.mocked(api.get).mockResolvedValue({
@@ -228,5 +231,24 @@ describe('password change with 2FA on', () => {
     expect(
       screen.queryByText(/password changed successfully/i),
     ).not.toBeInTheDocument()
+  })
+})
+
+
+describe('where the confirmation code goes (M1)', () => {
+  it('says it goes to the verified backup address', async () => {
+    render(<ProfilePage />)
+    expect(await screen.findByTestId('reset-code-destination')).toHaveTextContent(
+      'The confirmation code goes to your verified backup address. If you have not set one up yet, add it under Password Reset Address below first.',
+    )
+    expect(screen.queryByText(/no code can be sent/)).toBeNull()
+  })
+
+  it('says so plainly when this account has no verified backup address', async () => {
+    backupState = 'missing'
+    render(<ProfilePage />)
+    expect(
+      await screen.findByText('Your account has no verified backup address yet, so no code can be sent.'),
+    ).toBeInTheDocument()
   })
 })

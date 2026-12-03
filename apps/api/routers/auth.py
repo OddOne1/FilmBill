@@ -57,6 +57,14 @@ from ..tasks.email_tasks import (
     send_security_notice_email,
 )
 from ..tasks.celery_app import send_task_safe
+from ..services.mail_log import (
+    REASON_MAGIC_CODE_DISABLED,
+    REASON_NO_ACCOUNT,
+    REASON_NO_BACKUP_ADDRESS,
+    REASON_RATE_LIMITED,
+    kind_for_purpose,
+    record_mail,
+)
 from ..models.user import User, UserStatus, UserGlobalRole
 from ..middleware.auth import get_current_user, get_optional_user
 from ..middleware.rate_limit import rate_limit
@@ -206,7 +214,36 @@ def _send_backup_email_code(user: User, address: str, org_name: str) -> bool:
     return True
 
 
-@router.post("/send-magic-code", response_model=SendMagicCodeResponse, dependencies=[Depends(rate_limit("send_magic_code", 5, 600))])
+#: The one answer a password-reset request ever gets, whatever the address:
+#: unknown, without a verified backup address, or with one (M1, §4).
+NEUTRAL_RESET_MESSAGE = "If that email has an account, a code has been sent"
+
+
+def _neutral_reset_response(email: str) -> "SendMagicCodeResponse":
+    return SendMagicCodeResponse(message=NEUTRAL_RESET_MESSAGE, email=email)
+
+
+async def _note_magic_code_rate_limit(request: Request) -> None:
+    """Log a rate-limited code request as `not_sent` (M1). Admin log only."""
+    try:
+        payload = await request.json()
+    except Exception:
+        return
+    if not isinstance(payload, dict) or not isinstance(payload.get("email"), str):
+        return
+    from starlette.concurrency import run_in_threadpool
+
+    await run_in_threadpool(
+        lambda: record_mail(
+            kind=kind_for_purpose(payload.get("purpose")),
+            status="not_sent",
+            to_address=payload["email"][:320],
+            detail=REASON_RATE_LIMITED,
+        )
+    )
+
+
+@router.post("/send-magic-code", response_model=SendMagicCodeResponse, dependencies=[Depends(rate_limit("send_magic_code", 5, 600, on_refused=_note_magic_code_rate_limit))])
 def send_magic_code(body: SendMagicCodeRequest, db: Session = Depends(get_db)):
     """
     Send magic code to email.
@@ -229,6 +266,17 @@ def send_magic_code(body: SendMagicCodeRequest, db: Session = Depends(get_db)):
     so it grants nothing on its own.
     """
     if body.purpose != "password_reset" and require_2fa_enabled(db):
+        # M1: the admin's mail log learns why nothing was sent. Only there —
+        # the response below says nothing about the address. This row is
+        # the one write allowed here: it is the installation's record of a
+        # refusal, not account state, and the comment below still holds for
+        # users, codes and Redis.
+        record_mail(
+            kind=kind_for_purpose(body.purpose),
+            status="not_sent",
+            to_address=body.email,
+            detail=REASON_MAGIC_CODE_DISABLED,
+        )
         # Refused before the user lookup, before any write, and before
         # Redis: the security property is that nothing happens, and a check
         # placed after the lookup would invite a later edit to slip a write
@@ -260,10 +308,11 @@ def send_magic_code(body: SendMagicCodeRequest, db: Session = Depends(get_db)):
             # Don't reveal whether this email has an account, and don't
             # create a phantom pending user for a reset that can never
             # complete.
-            return SendMagicCodeResponse(
-                message="If that email has an account, a code has been sent",
-                email=body.email,
+            record_mail(
+                kind="reset_code", status="not_sent", to_address=body.email,
+                detail=REASON_NO_ACCOUNT,
             )
+            return _neutral_reset_response(body.email)
         # Check if this is the first user (becomes super admin)
         user_count = db.query(User).filter(User.deleted_at.is_(None)).count()
         is_first_user = user_count == 0
@@ -320,10 +369,13 @@ def send_magic_code(body: SendMagicCodeRequest, db: Session = Depends(get_db)):
     destination = body.email
     if body.purpose == "password_reset":
         if not (user.backup_email and user.backup_email_verified_at):
-            return SendMagicCodeResponse(
-                message="If that email has an account, a code has been sent",
-                email=body.email,
+            # The login address, never a backup address: this row must not
+            # say what the backup address is (M1, §5).
+            record_mail(
+                kind="reset_code", status="not_sent", to_address=body.email,
+                detail=REASON_NO_BACKUP_ADDRESS, user_id=user.id,
             )
+            return _neutral_reset_response(body.email)
         destination = user.backup_email
 
     # Queue email via Celery (async)
@@ -335,6 +387,13 @@ def send_magic_code(body: SendMagicCodeRequest, db: Session = Depends(get_db)):
         send_task_safe(send_magic_code_email, destination, code, MAGIC_CODE_EXPIRY_MINUTES, body.purpose, contact_url)
     except Exception:
         pass  # Email delivery is best-effort; code is already in Redis
+
+    if body.purpose == "password_reset":
+        # The SAME answer as for an unknown address and for an account with
+        # no backup address (M1). It used to be "Magic code sent to your
+        # email" here and the neutral sentence there — so the wording alone
+        # told anyone whether an address had a verified backup address.
+        return _neutral_reset_response(body.email)
 
     return SendMagicCodeResponse(
         message="Magic code sent to your email",

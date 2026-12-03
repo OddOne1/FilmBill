@@ -1,11 +1,15 @@
 """Liveness and dependency smoke checks."""
 
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from html import escape
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse, Response
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..schemas.email_settings import MailLogEntry, MailStatus, MailWorkerState
 
 from ..middleware.auth import get_current_user
 from ..models.user import User, UserGlobalRole
@@ -110,4 +114,87 @@ def health_pdf(current_user: User = Depends(get_current_user)):
             "Content-Disposition": 'inline; filename="filmbill-pdf-smoke.pdf"',
             "Cache-Control": "no-store",
         },
+    )
+
+
+# ─── M1: mail ───────────────────────────────────────────────────────────────
+
+#: How far back "Last failure" looks.
+MAIL_FAILURE_WINDOW_DAYS = 7
+
+#: The queue the login codes go through. A worker that consumes it is the
+#: mail worker, whatever it is called.
+MAIL_QUEUE = "email_high"
+
+
+def mail_worker_state():
+    """Ask Celery which workers are up and what they consume.
+
+    `inspect().active_queues()` rather than `ping()`: every worker answers a
+    ping, and a document worker that is up says nothing about the mail
+    worker. One second's timeout — this is a status screen, not a probe.
+    Returns `(alive, worker_names, detail)`.
+    """
+    from ..tasks.celery_app import celery_app
+
+    try:
+        replies = celery_app.control.inspect(timeout=1.0).active_queues() or {}
+    except Exception as exc:  # broker unreachable
+        return False, [], f"The queue (Redis) could not be reached: {exc}"
+    names = sorted(
+        name
+        for name, queues in replies.items()
+        if any((q or {}).get("name") == MAIL_QUEUE for q in (queues or []))
+    )
+    if not names:
+        return False, [], "No worker answered for the mail queue."
+    return True, names, None
+
+
+@router.get("/health/mail", response_model=MailStatus)
+def health_mail(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Is mail working: the worker, the last mail, the last failure (M1).
+
+    Admin only, and 404 for anyone else — like the other M1 routes.
+    """
+    if current_user.role != UserGlobalRole.superadmin:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    from ..models.email_settings import EmailSettings
+    from ..models.mail_log import MailLog
+    from ..services.email_config import resolve_mail_config
+    from ..services.mail_log import transport_label
+
+    alive, names, detail = mail_worker_state()
+    now = datetime.now(timezone.utc)
+
+    last_mail = db.query(MailLog).order_by(MailLog.created_at.desc(), MailLog.id.desc()).first()
+    last_failure = (
+        db.query(MailLog)
+        .filter(
+            MailLog.status == "failed",
+            MailLog.updated_at >= now - timedelta(days=MAIL_FAILURE_WINDOW_DAYS),
+        )
+        .order_by(MailLog.updated_at.desc(), MailLog.id.desc())
+        .first()
+    )
+    # The worker writes `sent`/`failed` on rows that carry a task id; the
+    # newest of those is the last moment it was seen doing work.
+    seen = (
+        db.query(MailLog.updated_at)
+        .filter(MailLog.task_id.isnot(None), MailLog.status.in_(("sent", "failed")))
+        .order_by(MailLog.updated_at.desc())
+        .first()
+    )
+    config = resolve_mail_config(db.query(EmailSettings).first())
+    return MailStatus(
+        worker=MailWorkerState(alive=alive, workers=names, detail=detail, checked_at=now),
+        worker_last_seen_at=seen[0] if seen else None,
+        last_mail=MailLogEntry.model_validate(last_mail) if last_mail else None,
+        last_failure=MailLogEntry.model_validate(last_failure) if last_failure else None,
+        transport=transport_label(config),
+        effective_smtp_host=config.smtp_host if config.provider == "smtp" else None,
     )

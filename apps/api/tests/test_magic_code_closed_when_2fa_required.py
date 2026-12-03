@@ -212,7 +212,11 @@ class TestPasswordResetStaysOpen:
         )
 
         assert resp.status_code == 200
-        assert resp.json()["message"] == "Magic code sent to your email"
+        # M1: the same neutral sentence as for an unknown address. This said
+        # "Magic code sent to your email" until M1, which told anyone whether
+        # an address had a verified backup address; the send below is what
+        # proves the reset still happens.
+        assert resp.json()["message"] == "If that email has an account, a code has been sent"
         store.assert_called_once()
         send.assert_called_once()
 

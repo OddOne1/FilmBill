@@ -425,6 +425,20 @@ async function handleAvatarCropped(blob: Blob) {
               refusal rather than a case this button prevents. */}
           <PasswordSubmitNote reason={passwordBlock} />
 
+          {/* M1 — where the confirmation code goes. Before this, an account
+              without a verified backup address pressed Save and waited for a
+              code that the server had decided not to send. This is the
+              person's own account, so naming its state reveals nothing. */}
+          <p className="text-xs text-text-tertiary" data-testid="reset-code-destination">
+            The confirmation code goes to your <strong>verified backup address</strong>. If you
+            have not set one up yet, add it under Password Reset Address below first.
+          </p>
+          {user && (user.backup_email_state ?? 'missing') !== 'verified' && (
+            <p className="text-xs text-status-warning">
+              Your account has no verified backup address yet, so no code can be sent.
+            </p>
+          )}
+
           <Button
             type="submit"
             variant="secondary"
