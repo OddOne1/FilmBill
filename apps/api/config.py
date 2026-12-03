@@ -61,9 +61,21 @@ class Settings(BaseSettings):
     # ── OpenStreetMap hospital search (L1b) ───────────────────────────────
     #
     # The Overpass API asked for hospitals near a project's shooting
-    # locations. No key; only a coordinate is sent. Point it at your own
-    # Overpass instance if you run one.
-    overpass_url: str = "https://overpass-api.de/api/interpreter"
+    # locations. No key; only a coordinate is sent. E-fixes: several
+    # servers, tried in order — comma-separated in `.env`
+    # (`OVERPASS_URLS=https://a/api/interpreter,https://b/api/interpreter`).
+    # The default is the FOSSGIS main instance and private.coffee (formerly
+    # kumi.systems), both listed as public, global, no key, on the Overpass
+    # wiki when checked on 2026-12-03. Point it at your own instance if you
+    # run one.
+    overpass_urls: str = "https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter"
+
+    # ── OpenStreetMap address lookup (E-fixes, D212) ───────────────────────
+    #
+    # Nominatim `reverse`: when a pasted map link gives a position but no
+    # street, postcode or city, the coordinates (and nothing else) are sent
+    # once to fill them. At most one request per second, answers kept an hour.
+    nominatim_url: str = "https://nominatim.openstreetmap.org/reverse"
     #: How far around each shooting location to look, in km.
     hospital_search_radius_km: int = 30
 

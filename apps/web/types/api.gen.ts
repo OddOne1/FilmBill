@@ -4649,6 +4649,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health Services
+         * @description E-fixes. The outside map services, from the last REAL attempt in this
+         *     API process — nothing is sent to fill this answer. `state` is
+         *     `reachable`, `not_reachable` or `not_tried`; `detail` says what the last
+         *     attempt met (busy, unreadable). No login, like `/health/storage`: it
+         *     causes no traffic and names only public hosts.
+         */
+        get: operations["health_services_health_services_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/storage": {
         parameters: {
             query?: never;
@@ -12754,6 +12778,8 @@ export interface components {
         HospitalSuggestions: {
             /** Error */
             error?: string | null;
+            /** Error Kind */
+            error_kind?: ("cannot_connect" | "busy" | "unreadable") | null;
             /** Groups */
             groups: components["schemas"]["HospitalGroupResponse"][];
             /** Missing Coordinates */
@@ -25514,6 +25540,26 @@ export interface operations {
         };
     };
     health_pdf_health_pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    health_services_health_services_get: {
         parameters: {
             query?: never;
             header?: never;

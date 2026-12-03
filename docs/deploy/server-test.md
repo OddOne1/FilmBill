@@ -490,6 +490,62 @@ cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/do
 
 ---
 
+## When the hospital search cannot reach the map service
+
+The Hospitals section of a project's Locations tab asks OpenStreetMap's
+Overpass servers for hospitals near the shooting locations, and a pasted map
+link asks Nominatim for the address. Both need **outbound HTTPS** from the
+`api` container. Since E-fixes the section says which of three things went
+wrong, and **Settings → Admin → Services** shows "Map services: hospitals
+(Overpass)" as *reachable*, *not reachable* or *not tried yet*, from the last
+real search (nothing is sent just to fill that line).
+
+**1. Can the API container reach the internet at all?** Paste back the
+output:
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/docker/cli-plugins/docker-compose -f docker-compose.server-test.yml --env-file .env.server-test -p filmbill-v2 exec api python -c "import httpx; r = httpx.get('https://overpass-api.de/api/status', timeout=15); print(r.status_code, r.text[:200])"
+```
+
+| You see | It means |
+|---|---|
+| `200 Connected as: …` and a few lines about slots | The container reaches the internet and this Overpass server answers. |
+| `429` or `504` | Reachable, but the free server is busy. The search tries the next server by itself. |
+| `httpx.ConnectError: [Errno -3] Temporary failure in name resolution` | No DNS inside the container. Check the host's DNS and Docker's `dns` setting. |
+| `httpx.ConnectError: [Errno 101] Network is unreachable` or `[Errno 111] Connection refused` | No route out, or a firewall blocks outbound HTTPS from the Docker network. |
+| `httpx.ConnectTimeout` | Packets leave but nothing comes back — usually a firewall that drops instead of refusing. |
+
+**2. The search exactly as FilmBill runs it** (every configured server, in
+order, with the retry). Paste back the output:
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/docker/cli-plugins/docker-compose -f docker-compose.server-test.yml --env-file .env.server-test -p filmbill-v2 exec api python -c "from apps.api.services import osm_hospitals as o; print(o.urls()); print(len(o.near(48.2082, 16.3738, 2000, use_cache=False)), 'hospitals found')"
+```
+
+A number of hospitals found means the search works. Otherwise each failed
+server prints one line `Overpass hospital search failed: host=… kind=…
+error=… status=… elapsed=…`, then `HospitalSearchError:` with the sentence
+the screen shows. `kind=cannot_connect` is step 1's network problem;
+`kind=busy` a busy server; `kind=unreadable` an answer that was not Overpass
+JSON (a captive portal or a proxy's error page looks like that).
+
+**Other servers.** An admin can choose the Overpass servers in
+`.env.server-test` — comma-separated, tried in order:
+
+```
+OVERPASS_URLS=https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter
+```
+
+(the default; both were listed as public, global and keyless on the Overpass
+wiki on 2026-12-03). `NOMINATIM_URL` sets the address lookup the same way.
+After changing either, run the `up -d` command from Step 8 — no rebuild is
+needed for a changed variable.
+
+When nothing can be reached, the Hospitals section keeps working: add the
+hospital by hand with **New location** and the use Hospital.
+
+---
+
 ## Things that behave differently on plain `http://`
 
 `http://192.168.1.100:3100` is not a "secure context" the way `https://` and

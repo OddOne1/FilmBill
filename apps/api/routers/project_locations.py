@@ -460,7 +460,7 @@ def hospital_suggestions(
     try:
         groups, missing = service.hospital_suggestions(db, membership, project)
     except osm_hospitals.HospitalSearchError as error:
-        return HospitalSuggestions(groups=[], error=str(error))
+        return HospitalSuggestions(groups=[], error=str(error), error_kind=error.kind)
     return HospitalSuggestions(
         groups=[
             HospitalGroupResponse(

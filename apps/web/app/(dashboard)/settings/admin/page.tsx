@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { ResetTwoFactorButton } from "@/components/settings/reset-two-factor-button";
 import { Avatar } from "@/components/shared/avatar";
 import { RequireTwoFactorSection } from "@/components/settings/require-two-factor-section";
+import { ServicesSection } from "@/components/settings/services-section";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CollapsibleSection } from "@/components/shared/collapsible-section";
 import { PlainTh, SortableTh, useSort } from "@/components/shared/sortable";
@@ -1033,6 +1034,8 @@ export default function AdminPage() {
       <RequireTwoFactorSection />
 
       <EmailSettingsSection />
+
+      <ServicesSection />
 
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">

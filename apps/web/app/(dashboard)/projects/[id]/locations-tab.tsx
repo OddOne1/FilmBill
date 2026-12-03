@@ -483,7 +483,7 @@ function HospitalFinder({ base, canAdd, hasShootWithPin, run }: { base: string; 
     try {
       setAnswer(await api.get<HospitalSuggestions>(`${base}/hospital-suggestions`))
     } catch (err) {
-      setAnswer({ groups: [], missing_coordinates: [], error: err instanceof ApiError ? err.detail : 'The hospital search did not answer. Try again.', source: 'OpenStreetMap' })
+      setAnswer({ groups: [], missing_coordinates: [], error: err instanceof ApiError ? err.detail : 'The hospital search did not answer. Try again.', error_kind: null, source: 'OpenStreetMap' })
     } finally {
       setLoading(false)
     }
@@ -519,7 +519,21 @@ function HospitalFinder({ base, canAdd, hasShootWithPin, run }: { base: string; 
           Give a shooting location coordinates or a map link; the nearest hospitals are then found by themselves.
         </p>
       )}
-      {answer?.error && <p role="alert" className="mt-1 text-status-error">{answer.error}</p>}
+      {answer?.error &&
+        (answer.error_kind === 'cannot_connect' ? (
+          // E-fixes: not only red text — the section keeps working by hand.
+          <div data-testid="hospital-search-offline" className="mt-1 rounded border border-border bg-bg-tertiary px-2 py-1.5 text-text-secondary">
+            <p className="font-medium text-text-primary">{answer.error}</p>
+            <p className="mt-0.5 text-2xs">
+              Use <span className="font-medium">New location</span> above with the use Hospital, or pick one you added before.
+              An administrator can check the server&rsquo;s internet access under Settings → Admin → Services.
+            </p>
+          </div>
+        ) : (
+          <p role="alert" data-testid="hospital-search-error" className="mt-1 text-status-error">
+            {answer.error}
+          </p>
+        ))}
       {answer && (answer.missing_coordinates ?? []).length > 0 && (
         <p className="mt-1 text-2xs text-text-tertiary">
           No position for {(answer.missing_coordinates ?? []).join(', ')}: add coordinates or a map link to search near {(answer.missing_coordinates ?? []).length === 1 ? 'it' : 'them'} too.

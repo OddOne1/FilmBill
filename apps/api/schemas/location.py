@@ -306,6 +306,9 @@ class HospitalSuggestions(BaseModel):
     missing_coordinates: list[str] = Field(default_factory=list)
     #: The sentence when OpenStreetMap did not answer.
     error: Optional[str] = None
+    #: E-fixes: why — `cannot_connect` (this server reaches no map service),
+    #: `busy`, or `unreadable`. Null when there is no error.
+    error_kind: Optional[Literal["cannot_connect", "busy", "unreadable"]] = None
     source: str = "OpenStreetMap"
 
 

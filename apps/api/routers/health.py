@@ -3,13 +3,14 @@
 import time
 from datetime import datetime, timezone
 from html import escape
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse, Response
 
 from ..middleware.auth import get_current_user
 from ..models.user import User, UserGlobalRole
-from ..services import s3_service
+from ..services import osm_hospitals, s3_service
 from ..services.pdf_service import PdfRenderError, render_html_to_pdf
 
 router = APIRouter(tags=["health"])
@@ -53,6 +54,34 @@ def health_storage():
             content={"status": "failed", "detail": _storage_cache["problem"], "checked_at": _storage_cache["checked_at"]},
         )
     return {"status": "ok", "checked_at": _storage_cache["checked_at"]}
+
+
+@router.get("/health/services")
+def health_services():
+    """E-fixes. The outside map services, from the last REAL attempt in this
+    API process — nothing is sent to fill this answer. `state` is
+    `reachable`, `not_reachable` or `not_tried`; `detail` says what the last
+    attempt met (busy, unreadable). No login, like `/health/storage`: it
+    causes no traffic and names only public hosts."""
+    last = osm_hospitals.last_attempt()
+    if last is None:
+        state, detail, at = "not_tried", None, None
+    else:
+        state = "reachable" if last["reachable"] else "not_reachable"
+        detail = osm_hospitals.SENTENCES[last["kind"]] if last["kind"] else None
+        at = last["at"]
+    return {
+        "services": [
+            {
+                "key": "hospitals",
+                "name": "Map services: hospitals (Overpass)",
+                "state": state,
+                "detail": detail,
+                "checked_at": at,
+                "hosts": [urlsplit(u).hostname for u in osm_hospitals.urls()],
+            }
+        ]
+    }
 
 
 def _smoke_page(now: str) -> str:

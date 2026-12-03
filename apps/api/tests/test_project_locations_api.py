@@ -389,7 +389,7 @@ def overpass(monkeypatch):
     server = HTTPServer(("127.0.0.1", 0), _Overpass)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    monkeypatch.setattr(settings, "overpass_url", f"http://127.0.0.1:{server.server_address[1]}/api/interpreter")
+    monkeypatch.setattr(settings, "overpass_urls", f"http://127.0.0.1:{server.server_address[1]}/api/interpreter")
     yield _Overpass
     server.shutdown()
 
@@ -434,10 +434,11 @@ def test_a_suggestion_is_added_once_and_reused(pg_client, pg_db, world, overpass
 
 
 def test_when_openstreetmap_does_not_answer_the_tab_says_so(pg_client, world, monkeypatch):
-    monkeypatch.setattr(settings, "overpass_url", "http://127.0.0.1:9/nothing-listens-here")
+    monkeypatch.setattr(settings, "overpass_urls", "http://127.0.0.1:9/nothing-listens-here")
     _add(pg_client, world, world["studio"])
     body = pg_client.get(_url(world, "/hospital-suggestions"), headers=_h(world)).json()
-    assert (body["groups"], body["error"]) == (
+    assert (body["groups"], body["error"], body["error_kind"]) == (
         [],
-        "The hospital search on OpenStreetMap did not answer just now. Try again in a minute, or add the hospital by hand.",
+        "This server cannot reach the map service. Add the hospital by hand.",
+        "cannot_connect",
     )

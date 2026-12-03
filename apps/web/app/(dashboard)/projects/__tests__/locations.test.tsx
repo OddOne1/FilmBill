@@ -250,6 +250,7 @@ const SUGGESTIONS: HospitalSuggestions = {
   source: 'OpenStreetMap',
   missing_coordinates: ['Hotel Sacher'],
   error: null,
+  error_kind: null,
   groups: [{ shooting_locations: ['Studio Wien'], offers: [
     { osm_ref: 'way/1', name: 'AKH Wien', emergency: true, distance_km: 2.4, nearest_to: 'Studio Wien', latitude: '48.220900', longitude: '16.347700',
       phone: '+43 1 40400', street: 'Währinger Gürtel 18-20', zip: '1090', city: 'Wien', country: null, website: null, map_link: 'https://maps.example/from-the-api', existing_location_id: null, in_project: false },
@@ -348,6 +349,43 @@ describe('Project → Locations', () => {
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith('/projects/p1/hospital-suggestions/add', expect.objectContaining({ osm_ref: 'way/1', name: 'AKH Wien', latitude: '48.220900' })),
     )
+  })
+
+  it('E-fixes: when the server reaches no map service, the section says so and stays usable by hand', async () => {
+    routeTab(projectLocations([entry(STUDIO)]))
+    const offline: HospitalSuggestions = {
+      source: 'OpenStreetMap', missing_coordinates: [], groups: [],
+      error: 'This server cannot reach the map service. Add the hospital by hand.', error_kind: 'cannot_connect',
+    }
+    const get = vi.mocked(api.get).getMockImplementation()!
+    vi.mocked(api.get).mockImplementation(async (path: string) =>
+      path === '/projects/p1/hospital-suggestions' ? (offline as never) : get(path),
+    )
+    render(<LocationsTab project={PROJECT} canEdit />)
+    const notice = await screen.findByTestId('hospital-search-offline')
+    expect(notice).toHaveTextContent('This server cannot reach the map service. Add the hospital by hand.')
+    expect(notice).toHaveTextContent('Use New location above with the use Hospital')
+    // Not the red alert: the section keeps working by hand.
+    expect(screen.queryByTestId('hospital-search-error')).toBeNull()
+    expect(screen.getByTestId('project-location-new')).toBeEnabled()
+    const again = screen.getByRole('button', { name: 'Search again' })
+    expect(again).toBeEnabled()
+    fireEvent.click(again)
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.filter(([p]) => p === '/projects/p1/hospital-suggestions')).toHaveLength(2))
+  })
+
+  it('a busy map service is said as an error, with the API’s sentence', async () => {
+    routeTab(projectLocations([entry(STUDIO)]))
+    const busy = 'The free map service is busy. Try again in a minute, or add the hospital by hand.'
+    const get = vi.mocked(api.get).getMockImplementation()!
+    vi.mocked(api.get).mockImplementation(async (path: string) =>
+      path === '/projects/p1/hospital-suggestions'
+        ? ({ source: 'OpenStreetMap', missing_coordinates: [], groups: [], error: busy, error_kind: 'busy' } as never)
+        : get(path),
+    )
+    render(<LocationsTab project={PROJECT} canEdit />)
+    expect(await screen.findByTestId('hospital-search-error')).toHaveTextContent(busy)
+    expect(screen.queryByTestId('hospital-search-offline')).toBeNull()
   })
 
   it('without crew access: no Hotels section, no guests; read-only says why', async () => {

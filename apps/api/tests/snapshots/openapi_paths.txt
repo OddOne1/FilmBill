@@ -70,6 +70,7 @@ GET /files/object/{path}
 GET /gear/availability
 GET /health
 GET /health/pdf
+GET /health/services
 GET /health/storage
 GET /locations
 GET /locations/{location_id}

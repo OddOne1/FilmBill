@@ -65,6 +65,10 @@ x-api-env: &api_env
   # presigned URL built from it is unreachable from the office LAN.
   S3_PUBLIC_ENDPOINT: http://${LAN_IP}:${MINIO_PORT}
   GOTENBERG_URL: http://gotenberg:3000
+  # E-fixes: the OpenStreetMap services (hospital search, address lookup).
+  # Set in .env.server-test; the defaults apply to an env file made before.
+  OVERPASS_URLS: ${OVERPASS_URLS:-https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter}
+  NOMINATIM_URL: ${NOMINATIM_URL:-https://nominatim.openstreetmap.org/reverse}
   # Mail goes to Mailpit, in this stack, and leaves the server never.
   #
   # SMTP_SECURITY is load-bearing and must stay. Mailpit's 1025 is PLAINTEXT,
