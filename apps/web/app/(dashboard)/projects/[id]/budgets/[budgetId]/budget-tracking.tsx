@@ -27,7 +27,7 @@ import {
   unsignedPercent,
   varianceWords,
 } from '@/lib/budget-glossary'
-import { FinishedMarker, InfoTip, Term } from './budget-glossary-ui'
+import { FinishedMarker, HoverInfo, Term } from './budget-glossary-ui'
 import type { GlossaryId } from '@/lib/budget-glossary'
 
 /**
@@ -87,7 +87,7 @@ export function PhaseSwitch({ phase, onChange }: { phase: Phase; onChange: (phas
   return (
     <div role="radiogroup" aria-label="Phase" className="inline-flex rounded-md border border-border p-0.5 text-xs">
       {PHASES.map((key) => (
-        <span key={key} className="inline-flex items-center pr-1">
+        <HoverInfo key={key} id={PHASE_GLOSSARY[key]} className="items-center pr-1">
           <button
             type="button"
             role="radio"
@@ -102,8 +102,7 @@ export function PhaseSwitch({ phase, onChange }: { phase: Phase; onChange: (phas
           >
             {PHASE_LABELS[key]}
           </button>
-          <InfoTip id={PHASE_GLOSSARY[key]} />
-        </span>
+        </HoverInfo>
       ))}
     </div>
   )

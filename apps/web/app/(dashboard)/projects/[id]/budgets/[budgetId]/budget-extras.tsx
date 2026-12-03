@@ -3,9 +3,8 @@
 import * as React from 'react'
 import { api, ApiError } from '@/lib/api'
 import { formatAmount, NO_VALUE } from '@/lib/money'
-import { glossary } from '@/lib/budget-glossary'
 import type { BudgetCalculated, BudgetLine, BudgetSheet, ExtraFigures } from '@/types'
-import { InfoTip } from './budget-glossary-ui'
+import { Term } from './budget-glossary-ui'
 import { toApiAmount } from './budget-tracking'
 
 /**
@@ -380,22 +379,19 @@ export function ExtrasTotals({ sheet, calc }: { sheet: BudgetSheet; calc: Budget
   return (
     <dl data-testid="extras-totals" className="mt-4 ml-auto grid max-w-sm grid-cols-[1fr_auto] gap-y-1 border-t border-border pt-2 text-sm">
       <dt className="text-text-secondary">
-        {glossary('total_quote').label}
-        <InfoTip id="total_quote" />
+        <Term id="total_quote" />
       </dt>
       <dd data-testid="total-baseline" className="text-right tabular-nums">
         {formatAmount(calc.totals.baseline.net)}
       </dd>
       <dt className="text-text-secondary">
-        {glossary('extras_accepted').label}
-        <InfoTip id="extras_accepted" />
+        <Term id="extras_accepted" />
       </dt>
       <dd data-testid="total-extras-accepted" className="text-right tabular-nums">
         {accepted ? formatAmount(accepted.price) : NO_VALUE}
       </dd>
       <dt className="font-medium text-text-primary">
-        {glossary('total_with_extras').label}
-        <InfoTip id="total_with_extras" />
+        <Term id="total_with_extras" />
       </dt>
       <dd data-testid="total-with-extras" className="text-right font-medium tabular-nums">
         {formatAmount(calc.totals.with_extras.net)}

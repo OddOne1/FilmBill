@@ -1,45 +1,105 @@
 'use client'
 
 import * as React from 'react'
-import { HelpCircle, Info } from 'lucide-react'
+import { HelpCircle } from 'lucide-react'
 import { formatAmount } from '@/lib/money'
 import { glossary, varianceWords, WORKED_EXAMPLE, type GlossaryId } from '@/lib/budget-glossary'
 
 /**
- * The info icon beside a budget term. A real button, so it is reachable with
- * Tab and opens with Enter or Space — not a hover-only tooltip, which a
- * keyboard and a touch screen never see. The explanation is the glossary's
- * one sentence, nothing composed here.
+ * UI-3 part 3 (D200): hover information instead of ⓘ icons.
+ *
+ * A budget term opens its explanation after the pointer has rested on it
+ * for `HOVER_DELAY_MS`, and **at once** when it gets keyboard focus. The
+ * tooltip closes on Escape and when the pointer leaves the term or the
+ * tooltip; it stays open while the pointer is on it (WCAG 1.4.13: hoverable,
+ * dismissible, persistent). The explanation is the glossary's one sentence,
+ * nothing composed here.
+ *
+ * Beside "How to read this", the **info line** always shows the explanation
+ * of the term the pointer or the focus is on — immediately, without the
+ * delay — so nobody has to wait to read it.
  */
-export function InfoTip({ id }: { id: GlossaryId }) {
-  const [open, setOpen] = React.useState(false)
+
+/**
+ * How long the pointer rests on a term before its explanation opens.
+ * Mathias asked for 3 seconds; 1 second was chosen (D200): three seconds
+ * reads as "nothing happens", and a long delay hides the text from the
+ * people who need it most. Keyboard focus opens it at once whatever this is.
+ * Change it here and nowhere else.
+ */
+export const HOVER_DELAY_MS = 1000
+
+/** The term the pointer or the focus is on, for the info line. */
+const ActiveTermContext = React.createContext<{
+  active: GlossaryId | null
+  setActive: (id: GlossaryId | null) => void
+}>({ active: null, setActive: () => undefined })
+
+export function GlossaryFocusProvider({ children }: { children: React.ReactNode }) {
+  const [active, setActive] = React.useState<GlossaryId | null>(null)
+  const value = React.useMemo(() => ({ active, setActive }), [active])
+  return <ActiveTermContext.Provider value={value}>{children}</ActiveTermContext.Provider>
+}
+
+/**
+ * Wraps the thing a term is printed on (a label, a phase button) with the
+ * delayed tooltip. Focus inside the wrapper opens it at once — focus is
+ * captured, so a button inside counts — and so does hovering for the delay.
+ */
+export function HoverInfo({ id, children, className }: { id: GlossaryId; children: React.ReactNode; className?: string }) {
   const entry = glossary(id)
-  const noteId = React.useId()
+  const { setActive } = React.useContext(ActiveTermContext)
+  const [open, setOpen] = React.useState(false)
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const tipId = React.useId()
+
+  const clear = () => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+  }
+  React.useEffect(() => clear, [])
+  // Dismissible without moving the pointer or the focus (WCAG 1.4.13).
+  React.useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
   return (
-    <span className="relative inline-flex align-middle">
-      <button
-        type="button"
-        data-testid={`info-${id}`}
-        aria-label={`What “${entry.label}” means`}
-        aria-expanded={open}
-        aria-controls={open ? noteId : undefined}
-        onClick={(event) => {
-          event.stopPropagation()
-          setOpen((previous) => !previous)
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') setOpen(false)
-        }}
-        onBlur={() => setOpen(false)}
-        className="ml-0.5 inline-flex rounded text-text-tertiary hover:text-text-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-      >
-        <Info className="h-3 w-3" aria-hidden="true" />
-      </button>
+    <span
+      data-glossary={id}
+      className={`relative inline-flex ${className ?? ''}`}
+      aria-describedby={open ? tipId : undefined}
+      onMouseEnter={() => {
+        setActive(id)
+        clear()
+        timer.current = setTimeout(() => setOpen(true), HOVER_DELAY_MS)
+      }}
+      onMouseLeave={() => {
+        clear()
+        setOpen(false)
+        setActive(null)
+      }}
+      onFocusCapture={() => {
+        clear()
+        setActive(id)
+        setOpen(true)
+      }}
+      onBlurCapture={() => {
+        clear()
+        setOpen(false)
+        setActive(null)
+      }}
+    >
+      {children}
       {open && (
         <span
-          id={noteId}
-          role="note"
-          data-testid={`info-${id}-text`}
+          id={tipId}
+          role="tooltip"
+          data-testid={`term-${id}-tooltip`}
           className="absolute left-0 top-full z-30 mt-1 w-64 rounded-md border border-border bg-bg-primary p-2 text-left text-xs font-normal normal-case text-text-secondary shadow-lg"
         >
           {entry.explanation}
@@ -63,14 +123,41 @@ export function FinishedMarker() {
   )
 }
 
-/** A term's label with its info icon. */
+/** A term's label. Focusable, so the keyboard reaches its explanation;
+ *  dotted underline, so the pointer knows there is one. No icon (D200). */
 export function Term({ id, suffix }: { id: GlossaryId; suffix?: string }) {
   return (
-    <span className="inline-flex items-center whitespace-nowrap">
-      {glossary(id).label}
-      {suffix ?? ''}
-      <InfoTip id={id} />
-    </span>
+    <HoverInfo id={id}>
+      <span
+        tabIndex={0}
+        data-testid={`term-${id}`}
+        className="inline-flex cursor-help items-center whitespace-nowrap underline decoration-dotted decoration-text-tertiary underline-offset-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+      >
+        {glossary(id).label}
+        {suffix ?? ''}
+      </span>
+    </HoverInfo>
+  )
+}
+
+/** The default sentence of the info line, when no term is pointed at. */
+export const INFO_LINE_DEFAULT = 'Point at a term, or move to it with Tab, to read what it means here.'
+
+/** Beside "How to read this": the explanation of the term the pointer or
+ *  the focus is on, at once. */
+export function InfoLine() {
+  const { active } = React.useContext(ActiveTermContext)
+  const entry = active ? glossary(active) : null
+  return (
+    <p data-testid="info-line" aria-live="polite" className="min-w-0 flex-1 text-xs text-text-tertiary">
+      {entry ? (
+        <>
+          <span className="font-medium text-text-secondary">{entry.label}:</span> {entry.explanation}
+        </>
+      ) : (
+        INFO_LINE_DEFAULT
+      )}
+    </p>
   )
 }
 
@@ -80,15 +167,18 @@ export function HowToRead() {
   const [open, setOpen] = React.useState(false)
   return (
     <div className="mt-3">
-      <button
-        type="button"
-        data-testid="how-to-read"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
-      >
-        <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" /> How to read this
-      </button>
+      <div className="flex items-baseline gap-3">
+        <button
+          type="button"
+          data-testid="how-to-read"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="inline-flex shrink-0 items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
+        >
+          <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" /> How to read this
+        </button>
+        <InfoLine />
+      </div>
       {open && (
         <div data-testid="how-to-read-panel" className="mt-2 max-w-xl rounded-md border border-border p-3 text-xs text-text-secondary">
           <p>{WORKED_EXAMPLE.intro} The columns then show:</p>

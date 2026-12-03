@@ -21,7 +21,7 @@ import { ProductionFeeControl } from './budget-fee'
 import { BudgetImport } from './budget-import'
 import { CostForecast, LineDrawer, PhaseSheet, PhaseSwitch, type Phase } from './budget-tracking'
 import { CostsTab } from './budget-costs'
-import { HowToRead, Term } from './budget-glossary-ui'
+import { GlossaryFocusProvider, HowToRead, Term } from './budget-glossary-ui'
 import { CloseBudgetDialog, ClosedNotice } from './budget-close'
 import { ExtrasTab, ExtrasTotals, planOnly, trackedOnly } from './budget-extras'
 
@@ -148,6 +148,7 @@ export default function BudgetPage() {
   }
 
   return (
+    <GlossaryFocusProvider>
     <div className="p-8">
       <Link
         href={`/projects/${params.id}`}
@@ -404,6 +405,7 @@ export default function BudgetPage() {
         </>
       )}
     </div>
+    </GlossaryFocusProvider>
   )
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('@/lib/api', () => ({
@@ -80,10 +80,22 @@ function expectNoAbbreviations(where: string) {
   expect(found, `“EFC”/“ETC” rendered on ${where}`).toEqual([])
 }
 
-function openAllInfoTips() {
-  for (const button of screen.queryAllByRole('button', { name: /^What “/ })) {
-    if (button.getAttribute('aria-expanded') !== 'true') fireEvent.click(button)
+/** UI-3 (D200): no icons — every term's explanation opens when the term
+ *  gets focus. Focus each one in turn and check what it says, so the
+ *  abbreviation check still reads every explanation on the screen. */
+function checkEveryTooltip(where: string) {
+  for (const holder of Array.from(document.querySelectorAll('[data-glossary]'))) {
+    const target = holder.querySelector('[tabindex="0"], button') as HTMLElement | null
+    if (!target) continue
+    act(() => target.focus())
+    expectNoAbbreviations(`${where}, ${holder.getAttribute('data-glossary')}`)
+    act(() => target.blur())
   }
+}
+
+/** The term's focusable label inside a header. */
+function termIn(container: HTMLElement): HTMLElement {
+  return container.querySelector('[data-glossary] [tabindex="0"]') as HTMLElement
 }
 
 beforeEach(() => {
@@ -101,29 +113,27 @@ describe('the phase switch', () => {
     ['variance', 'Under / over budget', '“under” means it should cost less than planned'],
   ]
 
-  it.each(expected)('the %s button reads “%s” and its info icon explains it', async (key, label, sentence) => {
+  it.each(expected)('the %s button reads “%s” and focusing it explains it at once', async (key, label, sentence) => {
     render(<BudgetPage />)
     await screen.findByTestId('budget-sheet')
-    expect(screen.getByTestId(`phase-${key}`).textContent).toBe(label)
+    const button = screen.getByTestId(`phase-${key}`)
+    expect(button.textContent).toBe(label)
+    expect(screen.queryByRole('tooltip')).toBeNull()
 
-    const info = screen.getByRole('button', { name: `What “${label}” means` })
-    expect(screen.queryByRole('note')).toBeNull()
-    fireEvent.click(info)
-    expect(info.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByRole('note').textContent).toContain(sentence)
+    act(() => button.focus())
+    expect(screen.getByRole('tooltip').textContent).toContain(sentence)
   })
 
-  it('the info icon is reachable with the keyboard and opens with Enter', async () => {
+  it('the explanation is reachable with the keyboard and Escape closes it', async () => {
     const user = userEvent.setup()
     render(<BudgetPage />)
     await screen.findByTestId('budget-sheet')
-    const info = screen.getByRole('button', { name: 'What “Forecast final cost” means' })
-    info.focus()
-    expect(document.activeElement).toBe(info)
-    await user.keyboard('{Enter}')
-    expect(screen.getByRole('note').textContent).toContain('expected to cost in the end')
+    const button = screen.getByTestId('phase-efc')
+    act(() => button.focus())
+    expect(document.activeElement).toBe(button)
+    expect(screen.getByRole('tooltip').textContent).toContain('expected to cost in the end')
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('note')).toBeNull()
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
   it('the sentence under the switch is plain words', async () => {
@@ -149,8 +159,8 @@ describe('column headers', () => {
     fireEvent.click(screen.getByTestId(`phase-${key}`))
     const head = await screen.findByTestId('phase-head-value')
     expect(head.textContent).toBe(label)
-    fireEvent.click(within(head).getByRole('button'))
-    expect(within(head).getByRole('note').textContent).toContain(sentence)
+    act(() => termIn(head).focus())
+    expect(within(head).getByRole('tooltip').textContent).toContain(sentence)
     expect(screen.getByTestId('phase-head-planned').textContent).toBe('Planned')
   })
 
@@ -169,11 +179,17 @@ describe('column headers', () => {
     for (const [key, label] of heads) {
       const head = screen.getByTestId(`forecast-head-${key}`)
       expect(head.textContent).toBe(label)
-      expect(within(head).getByRole('button', { name: `What “${label}” means` })).toBeInTheDocument()
+      act(() => termIn(head).focus())
+      expect(within(head).getByRole('tooltip').textContent).not.toBe('')
+      act(() => termIn(head).blur())
     }
     expect(screen.getByTestId('forecast-unallocated').textContent).toContain('Not on a line')
-    expect(screen.getByRole('button', { name: 'What “Forecast profit” means' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'What “Planned profit” means' })).toBeInTheDocument()
+    for (const label of ['Forecast profit', 'Planned profit']) {
+      const term = screen.getByText(label).closest('[data-glossary]') as HTMLElement
+      act(() => termIn(term.parentElement as HTMLElement).focus())
+      expect(screen.getByRole('tooltip').textContent).not.toBe('')
+      act(() => (document.activeElement as HTMLElement).blur())
+    }
   })
 })
 
@@ -215,25 +231,25 @@ describe('the abbreviations never reach the screen', () => {
     render(<BudgetPage />)
     await screen.findByTestId('budget-sheet')
     fireEvent.click(screen.getByTestId('how-to-read'))
-    openAllInfoTips()
     expectNoAbbreviations('the estimate phase')
+    checkEveryTooltip('the estimate phase')
 
     for (const key of ['committed', 'actual', 'efc', 'variance']) {
       fireEvent.click(screen.getByTestId(`phase-${key}`))
       await screen.findByTestId('phase-sheet')
-      openAllInfoTips()
       expectNoAbbreviations(`the ${key} phase`)
+      checkEveryTooltip(`the ${key} phase`)
     }
 
     fireEvent.click(screen.getAllByTestId('phase-line-row')[0].querySelector('button') as HTMLElement)
     await screen.findByTestId('line-drawer')
-    openAllInfoTips()
     expectNoAbbreviations('the line drawer')
+    checkEveryTooltip('the line drawer')
 
     for (const tab of ['Costs', 'Top sheet']) {
       fireEvent.click(screen.getByRole('tab', { name: tab }))
-      openAllInfoTips()
       expectNoAbbreviations(`the ${tab} tab`)
+      checkEveryTooltip(`the ${tab} tab`)
     }
   })
 
