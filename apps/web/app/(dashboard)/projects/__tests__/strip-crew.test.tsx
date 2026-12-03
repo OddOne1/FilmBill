@@ -653,15 +653,18 @@ describe('Contacts → Crew → Availability', () => {
     routeGets([person(), BUSY_CLEO])
   })
 
-  it('colours each cell by the API state and says what a clicked cell is', async () => {
+  it('draws each cell from the API state and a click opens what is on that day', async () => {
     render(<CrewAvailabilityView laborItems={[{ item_id: 'i-dop', name: 'DoP' }]} canSeeRates currency="EUR" />)
     const rows = await screen.findAllByTestId('crew-availability-row')
     const cells = within(rows[1]).getAllByTestId('crew-availability-cell')
     expect(cells.map((cell) => cell.getAttribute('data-state'))).toEqual(['unavailable', 'booked', 'free'])
     fireEvent.click(cells[1])
-    expect(screen.getByTestId('crew-availability-detail')).toHaveTextContent('Booked on Doku Herbst, strip “Dreh”')
+    expect(screen.getByTestId('crew-day-popup')).toHaveTextContent('Doku Herbst · Dreh')
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     fireEvent.click(cells[0])
-    expect(screen.getByTestId('crew-availability-detail')).toHaveTextContent('Not available: Vacation')
+    expect(screen.getByTestId('crew-day-popup')).toHaveTextContent('Not available: Vacation')
+    // UI-3 part 6: no detail bar under the grid any more.
+    expect(screen.queryByTestId('crew-availability-detail')).toBeNull()
   })
 
   it('sends the role, rate and project filters', async () => {

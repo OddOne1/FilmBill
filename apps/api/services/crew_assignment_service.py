@@ -32,6 +32,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Iterable, Optional
 
+from sqlalchemy import and_
 from sqlalchemy.orm import Session
 
 from ..models.catalog import Item
@@ -180,6 +181,11 @@ class Occupation:
     reason: Optional[str] = None
     start_date: Optional[date] = None
     end_date: Optional[date] = None
+    #: UI-3 part 6: the type of the strip's day on this date (a travel day
+    #: inside a shoot strip is "travel"), and the role the person is on it
+    #: as. None for unavailability.
+    day_type: Optional[str] = None
+    role_item_id: Optional[uuid.UUID] = None
 
 
 def occupations(
@@ -200,10 +206,22 @@ def occupations(
     if not ids:
         return out
     rows = (
-        db.query(CrewAssignmentDay.date, CrewAssignment, Project, ProjectBlock)
+        db.query(CrewAssignmentDay.date, CrewAssignment, Project, ProjectBlock, ProjectDay.type)
         .join(CrewAssignment, CrewAssignment.id == CrewAssignmentDay.assignment_id)
         .join(Project, Project.id == CrewAssignment.project_id)
         .join(ProjectBlock, ProjectBlock.id == CrewAssignment.block_id)
+        # The strip's own day on that date (one active row per strip and
+        # date, `uq_project_days_active`); outer, so a day the strip has
+        # lost still shows, with the strip's type.
+        .outerjoin(
+            ProjectDay,
+            and_(
+                ProjectDay.block_id == CrewAssignment.block_id,
+                ProjectDay.date == CrewAssignmentDay.date,
+                ProjectDay.company_id == company_id,
+                ProjectDay.is_active.is_(True),
+            ),
+        )
         .filter(
             CrewAssignmentDay.company_id == company_id,
             CrewAssignment.company_id == company_id,
@@ -217,7 +235,7 @@ def occupations(
         .order_by(CrewAssignmentDay.date, CrewAssignment.created_at)
         .all()
     )
-    for day, assignment, project, block in rows:
+    for day, assignment, project, block, day_type in rows:
         out[assignment.party_id].append(
             Occupation(
                 kind="assignment",
@@ -230,6 +248,8 @@ def occupations(
                 project_number=project.project_number,
                 block_id=block.id,
                 strip_name=strip_name(block),
+                day_type=day_type or block.type,
+                role_item_id=assignment.role_item_id,
             )
         )
     periods = (

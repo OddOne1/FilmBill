@@ -7297,6 +7297,8 @@ export interface components {
             assignment_id?: string | null;
             /** Block Id */
             block_id?: string | null;
+            /** Day Type */
+            day_type?: string | null;
             /**
              * Kind
              * @enum {string}
@@ -7308,6 +7310,8 @@ export interface components {
             project_name?: string | null;
             /** Reason */
             reason?: string | null;
+            /** Role Name */
+            role_name?: string | null;
             /** Status */
             status?: ("scheduled" | "booked" | "declined" | "cancelled") | null;
             /** Strip Name */

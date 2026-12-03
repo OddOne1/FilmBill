@@ -85,7 +85,6 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
   const [owned, setOwnedParam] = useUrlParam<'' | 'true' | 'false'>('owned', '', { allowed: ['', 'true', 'false'] })
   const [sort, setSortParam] = useUrlParam<string>('sort', tab === 'other' ? 'kind' : 'name')
   // `?view=planner&role=…&person=…` — a role's People tab links here.
-  const [plannerRole] = useUrlParam<string>('role', '')
   const [plannerPerson, setPlannerPerson] = useUrlParam<string>('person', '')
 
   const [search, setSearchParam] = useUrlParam<string>('q', '', { mode: 'replace' })
@@ -246,7 +245,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
           laborItems={rows.map((item) => ({ item_id: item.id, name: item.display_name }))}
           canSeeRates={canSeeRates}
           currency={currency}
-          initialRole={plannerRole}
+          roleKey="role"
           partyId={plannerPerson || undefined}
           onClearPerson={() => setPlannerPerson('')}
         />

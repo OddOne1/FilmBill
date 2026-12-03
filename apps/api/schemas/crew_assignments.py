@@ -195,6 +195,11 @@ class AvailabilityEntry(BaseModel):
     strip_name: Optional[str] = None
     unavailability_id: Optional[uuid.UUID] = None
     reason: Optional[str] = None
+    #: UI-3 part 6: that day's own type on the strip (a travel day inside a
+    #: shoot strip says "travel") — the planner colours the cell with it.
+    day_type: Optional[str] = None
+    #: The role the person is on the strip as, in the company's language.
+    role_name: Optional[str] = None
 
 
 class AvailabilityDay(BaseModel):

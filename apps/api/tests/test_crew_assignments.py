@@ -365,6 +365,24 @@ def test_the_availability_grid_for_three_people_with_role_and_rate_filters(pg_cl
     assert _availability(pg_client, world, available_only="true")["people"] == []
 
 
+def test_each_booking_says_its_own_day_type_and_role(pg_client, pg_db, world):
+    """UI-3 part 6: the planner colours a cell by the day's OWN type (6 July
+    is a travel day inside the shoot strip) and writes the role on the hover
+    line. Both come from the API; the screen works out neither."""
+    spot = world["spot"]
+    a = _ok_add(pg_client, world, world["shoot"], spot, _person(world["anna"], world["dop"]))["assignments"][0]
+    _status(pg_client, world, spot, a["id"], "booked", "phone")
+    _ok_add(pg_client, world, world["dreh"], world["doku"], _person(world["ben"], dates=[JUL(11)]))
+
+    people = {p["name"]: p for p in _availability(pg_client, world)["people"]}
+    anna = {d["date"]: d["entries"] for d in people["Anna Huber"]["days"]}
+    assert [(e["day_type"], e["role_name"], e["status"]) for e in anna["2026-07-06"]] == [("travel", "DoP", "booked")]
+    assert [(e["day_type"], e["role_name"]) for e in anna["2026-07-07"]] == [("shoot", "DoP")]
+    # No role given: the entry says so with null, not with a made-up name.
+    ben = {d["date"]: d["entries"] for d in people["Ben Ohr"]["days"]}
+    assert [(e["day_type"], e["role_name"], e["status"]) for e in ben["2026-07-11"]] == [("shoot", None, "scheduled")]
+
+
 def test_the_range_is_checked(pg_client, world):
     long = pg_client.get("/crew/availability", headers=_h(world), params={"from": "2026-01-01", "to": "2026-12-31"})
     assert long.status_code == 422 and "at most 92" in long.json()["detail"]
@@ -514,7 +532,7 @@ def test_another_companys_strip_person_and_assignment_are_not_found(pg_client, p
     assert grid["people"][0]["days"][1]["entries"] == [
         {"kind": "assignment", "status": "scheduled", "assignment_id": grid["people"][0]["days"][1]["entries"][0]["assignment_id"],
          "project_id": str(spot.id), "project_name": "Spot Sommer", "block_id": str(shoot.id), "strip_name": "Shoot",
-         "unavailability_id": None, "reason": None}
+         "unavailability_id": None, "reason": None, "day_type": "shoot", "role_name": None}
     ]
 
 

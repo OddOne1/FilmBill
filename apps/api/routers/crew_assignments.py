@@ -661,6 +661,17 @@ def availability(
     roles = crew_roles_service.roles_of(db, company_id, ids)
     visible = rates_visible(membership)
     dates = service._dates(from_, to)
+    # UI-3 part 6: the role each booking is for, named once per item.
+    role_ids = {e.role_item_id for by_day in cells.values() for entries in by_day.values() for e in entries if e.role_item_id}
+    role_names = (
+        dict(
+            db.query(Item.id, item_names.display_name_sql(Item.name_en, Item.name_de))
+            .filter(Item.company_id == company_id, Item.id.in_(role_ids))
+            .all()
+        )
+        if role_ids
+        else {}
+    )
     out = []
     for person in people:
         days = []
@@ -682,6 +693,8 @@ def availability(
                             strip_name=e.strip_name,
                             unavailability_id=e.unavailability_id,
                             reason=e.reason,
+                            day_type=e.day_type,
+                            role_name=role_names.get(e.role_item_id) if e.role_item_id else None,
                         )
                         for e in entries
                     ],

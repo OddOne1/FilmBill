@@ -2,64 +2,92 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
-import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { addDays, dayLabel, todayIso, type IsoDate } from '@/lib/calendar-dates'
+import { useUrlParam } from '@/lib/use-url-state'
 import { PlannerGrid } from '@/components/shared/planner-grid'
 import type { CrewAvailability, CrewAvailabilityDay, CrewAvailabilityPerson, ProjectPage } from '@/types'
+import { DAY_TYPES } from '../projects/projects-chrome'
+import { SCHEDULED_HATCH, typeColour, typeLabel } from '../projects/[id]/calendar/shared'
 
 /**
- * Contacts → Crew → Availability (B2c-1): people as rows, days as columns,
- * each cell the API's state — free, scheduled, booked or unavailable — and
- * a click on a cell says what it is. Filters: role, maximum rate (only with
- * `budgets.view`) and project. Nothing is worked out here: the states and
- * the clash flag come from `GET /crew/availability`.
+ * The crew planner (B2c-1; Contacts → Crew → Availability and Catalog →
+ * Crew & labour → Planner): people as rows, days as columns.
+ *
+ * UI-3 part 6 (D204): it reads like the calendar. A booked day is filled
+ * with **the colour of that day's type** (a travel day inside a shoot strip
+ * is travel-coloured), solid when booked and **hatched when scheduled**, as
+ * on the calendar; "not available" is grey with a ×; a free day is empty.
+ * Two bookings on one day split the cell into two coloured parts with a
+ * small count. **No money and no other number in the grid**: the day-rate
+ * column went (one rate per person was misleading — a person has a rate per
+ * role). The roles are a short grey text, at most two and then "+N".
+ *
+ * Hover a cell for one line per booking ("1000m · Shoot · DoP · booked");
+ * click it for every booking that day with a link to its strip. The detail
+ * bar that used to sit under the grid is gone.
+ *
+ * Filters (role, name, project) are held in the address. Nothing is worked
+ * out here: states, types and roles are the API's (`GET /crew/availability`).
  */
 
-const STATE_CELL: Record<string, string> = {
-  free: 'bg-bg-secondary',
-  scheduled: 'bg-status-warning/40',
-  booked: 'bg-status-success/50',
-  unavailable: 'bg-text-tertiary/40',
-}
-const STATE_WORD: Record<string, string> = {
-  free: 'free',
-  scheduled: 'scheduled',
-  booked: 'booked',
-  unavailable: 'not available',
-}
+const STATUS_WORD: Record<string, string> = { booked: 'booked', scheduled: 'scheduled' }
 const SPANS = [7, 14, 31]
+
+type Entry = CrewAvailabilityDay['entries'][number]
+
+/** "DoP, Gaffer +2": at most two roles, then how many more. */
+export function roleSummary(roles: string[]): string {
+  if (roles.length <= 2) return roles.join(', ')
+  return `${roles.slice(0, 2).join(', ')} +${roles.length - 2}`
+}
+
+/** One hover line per booking: "1000m · Shoot · DoP · booked". */
+export function bookingLine(entry: Entry): string {
+  if (entry.kind === 'unavailable') return `Not available${entry.reason ? ` · ${entry.reason}` : ''}`
+  return [entry.project_name, entry.day_type ? typeLabel(entry.day_type) : null, entry.role_name, STATUS_WORD[entry.status ?? ''] ?? entry.status]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function partClass(entry: Entry): string {
+  if (entry.kind === 'unavailable') return 'bg-text-tertiary/40 text-text-secondary'
+  return cn(typeColour(entry.day_type ?? 'shoot'), entry.status === 'scheduled' && SCHEDULED_HATCH)
+}
 
 export function CrewAvailabilityView({
   laborItems,
   canSeeRates,
-  currency,
-  initialRole = '',
   partyId,
   onClearPerson,
+  roleKey = 'planner_role',
 }: {
   laborItems: { item_id: string; name: string }[]
   canSeeRates: boolean
-  currency: string
+  /** Kept for the callers; the grid shows no money (UI-3 part 6). */
+  currency?: string
   /** CAT-1: the same grid is Catalog → Crew & labour → Planner, opened on
-   *  one role (a role's People tab), or on one person. One component, two
-   *  entrances. */
-  initialRole?: string
+   *  one person (a role's People tab: `?view=planner&role=…&person=…`). */
   partyId?: string
   onClearPerson?: () => void
+  /** The address key of the role filter: `role` on the Catalog page (a
+   *  role's People tab links there with it), `planner_role` on Contacts,
+   *  whose crew list has a `role` of its own. */
+  roleKey?: string
 }) {
   const [from, setFrom] = React.useState<IsoDate>(() => todayIso())
   const [span, setSpan] = React.useState(7)
-  const [role, setRole] = React.useState(initialRole)
-  React.useEffect(() => setRole(initialRole), [initialRole])
+  const [roleParam, setRoleParam] = useUrlParam<string>(roleKey, '')
+  const role = roleParam
+  const [who, setWho] = useUrlParam<string>('who', '', { mode: 'replace' })
+  const [projectId, setProjectId] = useUrlParam<string>('planner_project', '')
   const [maxRate, setMaxRate] = React.useState('')
-  const [projectId, setProjectId] = React.useState('')
   const [projects, setProjects] = React.useState<{ id: string; name: string }[]>([])
   const [data, setData] = React.useState<CrewAvailability | null>(null)
   const [error, setError] = React.useState<string | null>(null)
-  const [open, setOpen] = React.useState<{ person: CrewAvailabilityPerson; day: CrewAvailabilityDay } | null>(null)
+  const [open, setOpen] = React.useState<{ person: CrewAvailabilityPerson; day: CrewAvailabilityDay; x: number; y: number } | null>(null)
   const to = addDays(from, span - 1)
 
   React.useEffect(() => {
@@ -75,6 +103,7 @@ export function CrewAvailabilityView({
     if (canSeeRates && maxRate.trim()) params.set('max_rate', maxRate.trim().replace(',', '.'))
     if (projectId) params.set('project_id', projectId)
     if (partyId) params.set('party_id', partyId)
+    if (who.trim()) params.set('search', who.trim())
     const handle = setTimeout(() => {
       api
         .get<CrewAvailability>(`/crew/availability?${params.toString()}`)
@@ -85,7 +114,7 @@ export function CrewAvailabilityView({
         .catch((err) => setError(err instanceof ApiError ? err.detail : 'The availability could not be loaded. Try again.'))
     }, 150)
     return () => clearTimeout(handle)
-  }, [from, to, role, maxRate, projectId, canSeeRates, partyId])
+  }, [from, to, role, maxRate, projectId, canSeeRates, partyId, who])
 
   return (
     <div data-testid="crew-availability" className="mt-4">
@@ -111,11 +140,20 @@ export function CrewAvailabilityView({
             </option>
           ))}
         </select>
+        <input
+          type="search"
+          aria-label="Name"
+          data-testid="crew-availability-search"
+          value={who}
+          onChange={(event) => setWho(event.target.value)}
+          placeholder="Name or role"
+          className="h-8 w-36 rounded-md border border-border bg-bg-secondary px-2"
+        />
         <select
           aria-label="Role"
           data-testid="crew-availability-role"
           value={role}
-          onChange={(event) => setRole(event.target.value)}
+          onChange={(event) => setRoleParam(event.target.value)}
           className="h-8 rounded-md border border-border bg-bg-secondary px-1"
         >
           <option value="">All roles</option>
@@ -160,15 +198,9 @@ export function CrewAvailabilityView({
             One person · show everyone
           </button>
         )}
-        <span className="ml-auto flex gap-2 text-text-tertiary">
-          {Object.entries(STATE_WORD).map(([state, word]) => (
-            <span key={state} className="inline-flex items-center gap-1">
-              <span className={cn('h-2.5 w-3 rounded-sm', STATE_CELL[state])} />
-              {word}
-            </span>
-          ))}
-        </span>
       </div>
+
+      <Legend />
 
       {error && (
         <p role="alert" className="mt-3 text-sm text-status-error">
@@ -177,7 +209,7 @@ export function CrewAvailabilityView({
       )}
       {data && data.people.length === 0 && (
         <p data-testid="crew-availability-empty" className="mt-4 text-sm text-text-secondary">
-          Nobody in the crew list matches these filters. Clear the role, rate or project to see everyone.
+          Nobody in the crew list matches these filters. Clear the name, role, rate or project to see everyone.
         </p>
       )}
       {data && data.people.length > 0 && (
@@ -188,57 +220,192 @@ export function CrewAvailabilityView({
           rowLabel="Person"
           rowTestId="crew-availability-row"
           rowHeader={(person) => (
-            <>
+            <span title={person.roles.join(', ') || undefined}>
               <Link href={`/contacts/${person.party_id}`} className="text-text-primary hover:underline">
                 {person.name}
               </Link>
-              {person.roles.length > 0 && <span className="ml-1 text-text-tertiary">{person.roles.join(', ')}</span>}
-            </>
+              {person.roles.length > 0 && (
+                <span data-testid="crew-availability-roles" className="ml-1.5 text-[11px] text-text-tertiary">
+                  {roleSummary(person.roles)}
+                </span>
+              )}
+            </span>
           )}
-          extraColumns={
-            data.rates_visible
-              ? [
-                  {
-                    label: 'Day rate',
-                    render: (person) => (
-                      <span data-testid="crew-availability-rate">{person.rate ? formatMoney(person.rate, currency) : '—'}</span>
-                    ),
-                  },
-                ]
-              : []
-          }
-          cell={(person, index) => {
-            const day = person.days[index]
-            return (
-              <button
-                type="button"
-                data-testid="crew-availability-cell"
-                data-state={day.state}
-                data-clash={day.clash ? 'true' : undefined}
-                aria-label={`${person.name}, ${dayLabel(day.date, true)}: ${STATE_WORD[day.state]}`}
-                onClick={() => setOpen({ person, day })}
-                className={cn('block h-5 w-6 rounded-sm', STATE_CELL[day.state], day.clash && 'ring-2 ring-status-warning')}
-              />
-            )
-          }}
+          cell={(person, index) => (
+            <CrewCell
+              person={person}
+              day={person.days[index]}
+              onOpen={(x, y) => setOpen({ person, day: person.days[index], x, y })}
+            />
+          )}
         />
       )}
-      {open && (
-        <div data-testid="crew-availability-detail" role="status" className="mt-3 rounded-md border border-border bg-bg-secondary p-2 text-xs">
-          <p className="font-medium text-text-primary">
-            {open.person.name}, {dayLabel(open.day.date, true)}: {STATE_WORD[open.day.state]}
-          </p>
-          <ul className="mt-1 space-y-0.5 text-text-secondary">
-            {open.day.entries.map((entry, index) => (
-              <li key={index}>
-                {entry.kind === 'unavailable'
-                  ? `Not available${entry.reason ? `: ${entry.reason}` : ''}`
-                  : `${entry.status === 'booked' ? 'Booked' : 'Scheduled'} on ${entry.project_name}, strip “${entry.strip_name}”`}
-              </li>
-            ))}
-            {open.day.clash && <li className="text-status-warning">More than one thing on this day: check with them.</li>}
-          </ul>
-        </div>
+      {open && <DayPopup person={open.person} day={open.day} x={open.x} y={open.y} onClose={() => setOpen(null)} />}
+    </div>
+  )
+}
+
+function Legend() {
+  return (
+    <div data-testid="crew-availability-legend" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-tertiary">
+      <span className="inline-flex items-center gap-1">
+        <span className="h-2.5 w-3 rounded-sm bg-accent" /> booked
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <span className={cn('h-2.5 w-3 rounded-sm bg-accent', SCHEDULED_HATCH)} /> scheduled
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <span className="flex h-2.5 w-3 items-center justify-center rounded-sm bg-text-tertiary/40 text-[8px] leading-none">×</span> not available
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <span className="h-2.5 w-3 rounded-sm border border-border" /> free
+      </span>
+      <span className="ml-2">Colour = the day’s type:</span>
+      {DAY_TYPES.filter((type) => type !== 'off').map((type) => (
+        <span key={type} className="inline-flex items-center gap-1">
+          <span className={cn('h-2 w-2 rounded-full', typeColour(type))} />
+          {typeLabel(type)}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function CrewCell({
+  person,
+  day,
+  onOpen,
+}: {
+  person: CrewAvailabilityPerson
+  day: CrewAvailabilityDay
+  onOpen: (x: number, y: number) => void
+}) {
+  const lines = day.entries.map(bookingLine)
+  const many = day.entries.length > 1
+  return (
+    <button
+      type="button"
+      data-testid="crew-availability-cell"
+      data-state={day.state}
+      data-clash={day.clash ? 'true' : undefined}
+      title={lines.length ? lines.join('\n') : 'free'}
+      aria-label={`${person.name}, ${dayLabel(day.date, true)}: ${lines.length ? lines.join('; ') : 'free'}`}
+      onClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect()
+        onOpen(rect.left, rect.bottom)
+      }}
+      className={cn(
+        'relative flex h-5 w-6 overflow-hidden rounded-sm',
+        day.entries.length === 0 && 'border border-border/70',
+      )}
+    >
+      {day.entries.map((entry, index) => (
+        <span
+          key={index}
+          data-testid="crew-cell-part"
+          data-type={entry.kind === 'unavailable' ? 'unavailable' : entry.day_type ?? ''}
+          data-status={entry.kind === 'unavailable' ? 'unavailable' : entry.status ?? ''}
+          className={cn('flex h-full flex-1 items-center justify-center text-[9px] leading-none', partClass(entry))}
+        >
+          {entry.kind === 'unavailable' && !many ? '×' : null}
+        </span>
+      ))}
+      {many && (
+        <span
+          data-testid="crew-cell-count"
+          aria-hidden="true"
+          className="absolute right-0 top-0 rounded-bl-sm bg-black/55 px-0.5 text-[8px] leading-tight text-white"
+        >
+          {day.entries.length}
+        </span>
+      )}
+    </button>
+  )
+}
+
+/** Every booking on the day that was clicked, with the way to its strip. */
+function DayPopup({
+  person,
+  day,
+  x,
+  y,
+  onClose,
+}: {
+  person: CrewAvailabilityPerson
+  day: CrewAvailabilityDay
+  x: number
+  y: number
+  onClose: () => void
+}) {
+  const panel = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    panel.current?.focus()
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
+    const onDown = (event: MouseEvent) => {
+      if (panel.current && !panel.current.contains(event.target as Node)) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('mousedown', onDown)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('mousedown', onDown)
+    }
+  }, [onClose])
+  const left = typeof window === 'undefined' ? x : Math.min(x, window.innerWidth - 336)
+  return (
+    <div
+      ref={panel}
+      tabIndex={-1}
+      role="dialog"
+      aria-label={`${person.name}, ${dayLabel(day.date, true)}`}
+      data-testid="crew-day-popup"
+      style={{ left: Math.max(8, left), top: y + 4 }}
+      className="fixed z-50 w-80 rounded-md border border-border bg-bg-primary p-3 text-xs shadow-lg outline-none"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <p className="font-medium text-text-primary">
+          {person.name} · {dayLabel(day.date, true)}
+        </p>
+        <button type="button" aria-label="Close" onClick={onClose} className="text-text-tertiary hover:text-text-primary">
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      {day.entries.length === 0 ? (
+        <p className="mt-2 text-text-secondary">Free: nothing booked on this day.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {day.entries.map((entry, index) => (
+            <li key={index} data-testid="crew-popup-entry" className="flex items-start gap-2 py-1.5">
+              <span className={cn('mt-0.5 h-3 w-3 shrink-0 rounded-sm', partClass(entry))} />
+              {entry.kind === 'unavailable' ? (
+                <span className="text-text-secondary">Not available{entry.reason ? `: ${entry.reason}` : ''}</span>
+              ) : (
+                <span className="min-w-0 flex-1">
+                  <span className="block text-text-primary">
+                    {entry.project_name} · {entry.strip_name}
+                  </span>
+                  <span className="block text-text-secondary">
+                    {[entry.day_type ? typeLabel(entry.day_type) : null, entry.role_name ?? 'no role given', STATUS_WORD[entry.status ?? ''] ?? entry.status]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  {entry.project_id && entry.block_id && (
+                    <Link
+                      data-testid="crew-popup-strip-link"
+                      href={`/projects/${entry.project_id}?tab=calendar&strip=${entry.block_id}`}
+                      className="text-accent hover:underline"
+                    >
+                      Open the strip →
+                    </Link>
+                  )}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {day.clash && (
+        <p className="mt-2 text-status-warning">{person.name} has more than one thing on this day. Check with them which one holds.</p>
       )}
     </div>
   )

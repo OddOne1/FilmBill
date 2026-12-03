@@ -17,6 +17,11 @@ export const TYPE_TEXT: Record<string, string> = {
   off: 'text-text-secondary',
 }
 
+/** The stripes a scheduled (not yet booked) booking wears over its type's
+ *  colour, the same as an overridden day on the calendar (UI-3 part 6). */
+export const SCHEDULED_HATCH =
+  'bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.45)_0_3px,transparent_3px_7px)]'
+
 export function typeColour(type: string): string {
   return TYPE_COLOURS[type] ?? 'bg-text-tertiary'
 }
