@@ -1980,8 +1980,8 @@ Full report: [`docs/reports/E-fixes-report.md`](../reports/E-fixes-report.md).
   inherited one is no override.
 * My schedule (D221): links to the project's calendar.
 
-**Numbers.** API __API__; `-m realdb` __REALDB__; web 1285 / 105 files
-(1259 / 104). CI floors **4101 → __APIFLOOR__** and **2375 → __REALFLOOR__**.
+**Numbers.** API 4342 passed, 31 skipped (M1: 4255 / 31); `-m realdb` 2509 (2472); web 1300 / 106 files
+(M1: 1274 / 105). CI floors **4128 → 4212** and **2398 → 2434**.
 
 **Flagged.**
 - The cause on the server is not known yet. The health line and the

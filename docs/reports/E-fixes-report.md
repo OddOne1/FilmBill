@@ -20,7 +20,7 @@
 
 Commits:
 * `26d414c` part 1 · `7ce45a9` part 2 · `7eeddb1` part 3 · `84629eb` part 4 · `473e8d3` part 5;
-* closing commits: SCOPE D216–D221, this report, INDEX, trap 21, CI floors.
+* closing commits: SCOPE D216–D221, this report, INDEX, trap 21; the merge with `main` (M1); CI floors and the flaky-test fix.
 
 **Migration 0042** (`0042_restaurant_bookings`, after M1's `0041_mail_log`). It was written as 0041 and renumbered when M1 landed on `main` first with its own 0041.
 
@@ -259,20 +259,35 @@ ORDER BY (trap 20) before it could flake.
 
 ## Verification
 
-**Run and observed:**
-* **API full suite: __API__.** Baseline at UI3's close: 4227 passed, 31
-  skipped. It ran on this laptop: filmbill test image, dev-stack Postgres
-  and Redis.
-* **`-m realdb`: __REALDB__** (baseline 2448).
-* **Web: 1285 passed / 105 files** (baseline 1259 / 104). `tsc` and lint
-  are clean, apart from the `exhaustive-deps` warnings already on `main`.
-* **`pnpm ci:web`** (Linux, `node:20`, from HEAD): __CIWEB__.
-* **`alembic upgrade head && alembic check && alembic downgrade base`** on a
-  fresh database: __ALEMBIC__.
+**Run and observed** (all on the merge with `main`, which brought M1 in;
+baselines are M1's close):
+* **API full suite: 4342 passed, 31 skipped** (M1: 4255 / 31).
+  * Where: on this laptop, on a `git archive` export of HEAD, with the
+    filmbill test image and the dev-stack Postgres and Redis.
+  * Local-only errors: 2 tests need MinIO, which is not reachable here.
+    They error locally; CI starts MinIO. M1's report notes the same.
+  * The 31 skips need the docker CLI or Mailpit.
+* **`-m realdb`: 2509 passed** (M1: 2472), plus the same MinIO error.
+* **Web: 1300 passed / 106 files** (M1: 1274 / 105). `tsc` is clean, and
+  lint shows only the `exhaustive-deps` warning already on `main`.
+* **`pnpm ci:web`** (Linux, `node:20`, from HEAD): lint, typecheck, tests
+  and `next build` all green.
+* **Migrations** (`alembic upgrade head && alembic check && alembic
+  downgrade base`) on a fresh database: one head
+  (`0041_mail_log` → `0042_restaurant_bookings`), no drift, down to base.
 * The eight mutations above.
-* The call sheet's web fixtures, regenerated from the real routes (only the
-  new calendar-day fields were added). The C1 call-sheet tests pass with
+* The call sheet's web fixtures, regenerated from the real routes. Only the
+  new calendar-day fields were added, and the C1 call-sheet tests pass with
   them.
+
+**A flaky existing test, fixed.** In the first merged run,
+`test_without_budgets_view_no_assignment_response_carries_a_rate` failed.
+* **The cause.** It asserted `"650" not in` the whole response text, and a
+  random strip id that run was `65084f02-…`. That is an absence check over
+  random ids (rule 17b), so it would fail at random in CI too.
+* **The fix.** It now reads the response with ids and timestamps removed.
+  It also checks the positive control: the owner's answer does contain
+  `"650.00"`.
 
 **Statically checked only:**
 * the generated API types: regenerated from the dumped OpenAPI, and CI's
@@ -303,5 +318,7 @@ ORDER BY (trap 20) before it could flake.
 
 ## CI floors
 
-* API **4101 → __APIFLOOR__** (__APIN__ × 0.97, rounded up).
-* Real-database **2375 → __REALFLOOR__** (__REALN__ × 0.97, rounded up).
+* API **4128 → 4212** (4342 × 0.97, rounded up).
+* Real-database **2398 → 2434** (2509 × 0.97, rounded up).
+
+M1 had raised them from 4101 and 2375 while this work was open.

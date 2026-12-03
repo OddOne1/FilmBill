@@ -11,6 +11,7 @@ Every assertion reads back the database or the API's own answer, and the
 clash cases name the dates so a reader can check them by hand.
 """
 
+import re
 from datetime import date, time
 from decimal import Decimal
 
@@ -434,6 +435,18 @@ def _user(pg_db, world, role):
     return user
 
 
+_IDS_AND_STAMPS = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    r"|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?"
+)
+
+
+def _without_ids(text):
+    """A response's text without UUIDs and timestamps: what is left is what
+    a person could read a rate in."""
+    return _IDS_AND_STAMPS.sub("", text)
+
+
 def test_without_budgets_view_no_assignment_response_carries_a_rate(pg_client, pg_db, world, producer_without_cost):
     producer = _user(pg_db, world, CompanyRole.producer)
     made = _add(pg_client, world, world["shoot"], world["spot"], _person(world["anna"], world["dop"]), user=producer)
@@ -444,10 +457,14 @@ def test_without_budgets_view_no_assignment_response_carries_a_rate(pg_client, p
     assert pg_db.get(CrewAssignment, row["id"]).day_rate == Decimal("650.00")
     crew = pg_client.get(f"/projects/{world['spot'].id}/crew", headers=_h(world, producer)).json()
     assert crew["rates_visible"] is False and crew["strips"][0]["assignments"][0]["day_rate"] is None
-    assert "650" not in pg_client.get(f"/projects/{world['spot'].id}/crew", headers=_h(world, producer)).text
+    # No trace of the rate anywhere — read without the random ids and
+    # timestamps, which contain "650" by chance (a strip id "65084f02-…"
+    # failed this once). Control: the owner's answer does carry it.
+    assert "650" not in _without_ids(pg_client.get(f"/projects/{world['spot'].id}/crew", headers=_h(world, producer)).text)
+    assert '"650.00"' in pg_client.get(f"/projects/{world['spot'].id}/crew", headers=_h(world)).text
     grid = _availability(pg_client, world, user=producer)
     assert grid["rates_visible"] is False and all(p["rate"] is None for p in grid["people"])
-    assert "650" not in pg_client.get("/crew/availability", headers=_h(world, producer), params={"from": "2026-07-06", "to": "2026-07-12"}).text
+    assert "650" not in _without_ids(pg_client.get("/crew/availability", headers=_h(world, producer), params={"from": "2026-07-06", "to": "2026-07-12"}).text)
     # Writing a rate, or filtering by one: a 404.
     assert pg_client.patch(f"/projects/{world['spot'].id}/crew/{row['id']}", headers=_h(world, producer), json={"day_rate": "1.00"}).status_code == 404
     assert pg_client.get("/crew/availability", headers=_h(world, producer), params={"from": "2026-07-06", "to": "2026-07-12", "max_rate": "700"}).status_code == 404
