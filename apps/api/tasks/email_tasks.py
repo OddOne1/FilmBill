@@ -37,8 +37,14 @@ def render_template(template_name: str, **context) -> str:
     return template.render(**context)
 
 
-def _send_email(to_email: str, subject: str, html_body: str, text_body: Optional[str] = None) -> bool:
+def _send_email(to_email: str, subject: str, html_body: str, text_body: Optional[str] = None):
     """Send email using the email service.
+
+    Returns a `Delivery` (services/email_service.py): truthy when the server
+    accepted the message, and carrying the transport, the server's reply line
+    or its error for the mail log (M1). Tests that replace this function
+    with one returning a plain bool still work — `_send_logged` reads the
+    extra fields with getattr.
 
     Constructs a fresh EmailService per send rather than using the module
     singleton: mail settings are now admin-editable at runtime, and a
@@ -49,7 +55,93 @@ def _send_email(to_email: str, subject: str, html_body: str, text_body: Optional
     """
     # Import here to avoid circular imports
     from ..services.email_service import EmailService
-    return EmailService().send_email(to_email, subject, html_body, text_body)
+    return EmailService().deliver(to_email, subject, html_body, text_body)
+
+
+# ============================================================================
+# THE MAIL LOG (M1)
+# ============================================================================
+
+
+class MailSendFailed(Exception):
+    """The server did not accept the message; carries what it said."""
+
+    def __init__(self, error: str, delivery=None):
+        super().__init__(error)
+        self.delivery = delivery
+
+
+def _attempt(task) -> int:
+    return int(getattr(task.request, "retries", 0) or 0) + 1
+
+
+def _is_final_attempt(task) -> bool:
+    """True when this failure will not be retried.
+
+    Called directly (a test, or `.run()`), Celery's retry() re-raises at
+    once, so that failure is final too.
+    """
+    request = task.request
+    if getattr(request, "called_directly", True):
+        return True
+    max_retries = task.max_retries
+    return max_retries is not None and int(request.retries or 0) >= max_retries
+
+
+def _send_logged(task, kind, to_email, subject, html_body, text_body, code=None):
+    """Send one mail and log `sent`; raise MailSendFailed when it was not.
+
+    The failure is logged by `_log_failure` in the task's own except block,
+    so an error raised BEFORE the send (a template that does not render) is
+    logged by the same code as a refusal from the server.
+    """
+    delivery = _send_email(to_email, subject, html_body, text_body)
+    if not delivery:
+        raise MailSendFailed(
+            getattr(delivery, "error", None) or "The mail server did not accept the message.",
+            delivery,
+        )
+    from ..services.mail_log import record_mail
+
+    record_mail(
+        kind=kind,
+        status="sent",
+        to_address=to_email,
+        from_address=getattr(delivery, "from_address", None),
+        subject=subject,
+        code=code,
+        transport=getattr(delivery, "transport", None),
+        detail=getattr(delivery, "reply", None) or "accepted by the mail server",
+        task_id=getattr(task.request, "id", None),
+        attempts=_attempt(task),
+    )
+    return delivery
+
+
+def _log_failure(task, kind, to_email, exc, subject=None, code=None):
+    """`failed` on the last attempt, otherwise still `queued` with the error.
+
+    One row per task either way: the row is found by the task id, which a
+    Celery retry keeps.
+    """
+    from ..services.mail_log import record_mail
+
+    delivery = getattr(exc, "delivery", None)
+    attempts = _attempt(task)
+    error = str(exc) or type(exc).__name__
+    final = _is_final_attempt(task)
+    record_mail(
+        kind=kind,
+        status="failed" if final else "queued",
+        to_address=to_email,
+        from_address=getattr(delivery, "from_address", None),
+        subject=subject,
+        code=code,
+        transport=getattr(delivery, "transport", None),
+        detail=error if final else f"attempt {attempts} failed, trying again: {error}",
+        task_id=getattr(task.request, "id", None),
+        attempts=attempts,
+    )
 
 
 # ============================================================================
@@ -200,6 +292,10 @@ def _code_text_body(copy: dict, code: str, expiry_minutes: int) -> str:
 @shared_task(bind=True, queue="email_high", max_retries=3, default_retry_delay=30)
 def send_magic_code_email(self, to_email: str, code: str, expiry_minutes: int = 10, purpose: str = "login", contact_url: Optional[str] = None):
     """Send magic code email - high priority, immediate delivery."""
+    from ..services.mail_log import kind_for_purpose
+
+    kind = kind_for_purpose(purpose)
+    subject = None
     try:
         if purpose == "password_reset":
             subject = f"Password reset code: {code}"
@@ -240,11 +336,10 @@ def send_magic_code_email(self, to_email: str, code: str, expiry_minutes: int = 
                 warning=copy["warning"],
             )
             text_body = _code_text_body(copy, code, expiry_minutes)
-        success = _send_email(to_email, subject, html_body, text_body)
-        if not success:
-            raise Exception("Email sending failed")
+        _send_logged(self, kind, to_email, subject, html_body, text_body, code=code)
         return {"status": "sent", "to": to_email}
     except Exception as exc:
+        _log_failure(self, kind, to_email, exc, subject=subject, code=code)
         self.retry(exc=exc)
 
 
@@ -302,6 +397,7 @@ def send_backup_email_code_email(
     address that may have no other relationship to FilmBill, and a bare
     "here is your code" would be indistinguishable from phishing.
     """
+    subject = None
     try:
         subject = f"Confirm this address for {org_name} password resets: {code}"
         html_body = render_template(
@@ -318,11 +414,10 @@ def send_backup_email_code_email(
             f"It expires in {expiry_minutes} minutes. Nothing has changed yet — "
             f"if you were not expecting this, ignore this email."
         )
-        success = _send_email(to_email, subject, html_body, text_body)
-        if not success:
-            raise Exception("Email sending failed")
+        _send_logged(self, "backup_code", to_email, subject, html_body, text_body, code=code)
         return {"status": "sent", "to": to_email}
     except Exception as exc:
+        _log_failure(self, "backup_code", to_email, exc, subject=subject, code=code)
         self.retry(exc=exc)
 
 
@@ -362,11 +457,10 @@ def send_security_notice_email(
             )
             + " If this was not you, contact your administrator right away."
         )
-        success = _send_email(to_email, subject, html_body, text_body)
-        if not success:
-            raise Exception("Email sending failed")
+        _send_logged(self, "security_notice", to_email, subject, html_body, text_body)
         return {"status": "sent", "to": to_email, "action": action}
     except Exception as exc:
+        _log_failure(self, "security_notice", to_email, exc, subject=subject)
         self.retry(exc=exc)
 
 
@@ -380,6 +474,7 @@ def send_invite_email(
     expiry_days: int = 7,
 ):
     """Send an invite email - high priority."""
+    subject = None
     try:
         # "…join Acme on FilmBill", but just "…join FilmBill" when the
         # instance has not been renamed. Otherwise a default install mails
@@ -396,10 +491,28 @@ def send_invite_email(
             expiry_days=expiry_days,
         )
         text_body = f"{inviter_name} has invited you to join {where}. Accept here: {invite_link}"
-        
-        success = _send_email(to_email, subject, html_body, text_body)
-        if not success:
-            raise Exception("Email sending failed")
+
+        # The link is never logged: only the subject, which carries none.
+        _send_logged(self, "invite", to_email, subject, html_body, text_body)
         return {"status": "sent", "to": to_email}
     except Exception as exc:
+        _log_failure(self, "invite", to_email, exc, subject=subject)
         self.retry(exc=exc)
+
+
+# ============================================================================
+# HOUSEKEEPING
+# ============================================================================
+
+
+@shared_task(name="mail_log.prune")
+def prune_mail_log():
+    """Delete mail-log rows older than 90 days (M1). Daily, on `maintenance`."""
+    from ..database import SessionLocal
+    from ..services.mail_log import prune_mail_log as _prune
+
+    db = SessionLocal()
+    try:
+        return {"deleted": _prune(db)}
+    finally:
+        db.close()

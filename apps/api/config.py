@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     # run one.
     overpass_urls: str = "https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter"
 
-    # ── OpenStreetMap address lookup (E-fixes, D212) ───────────────────────
+    # ── OpenStreetMap address lookup (E-fixes, D216) ───────────────────────
     #
     # Nominatim `reverse`: when a pasted map link gives a position but no
     # street, postcode or city, the coordinates (and nothing else) are sent

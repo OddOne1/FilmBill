@@ -473,7 +473,7 @@ def test_the_map_view_is_the_servers(pg_client, world):
 
 
 def test_a_pasted_full_link_is_read_without_opening_it(pg_client, world, monkeypatch):
-    """The link itself is never requested. E-fixes (D212): the one request a
+    """The link itself is never requested. E-fixes (D216): the one request a
     full link may cause is the address lookup, and it carries only the
     coordinates — recorded here off the real network transport."""
     import httpx

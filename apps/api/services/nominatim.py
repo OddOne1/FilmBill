@@ -1,4 +1,4 @@
-"""The address of a position, from OpenStreetMap Nominatim (E-fixes, D212).
+"""The address of a position, from OpenStreetMap Nominatim (E-fixes, D216).
 
 When a pasted map link gives a position but no street, postcode or city,
 `reverse` asks Nominatim's `reverse` endpoint once (`settings.nominatim_url`).

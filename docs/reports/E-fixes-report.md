@@ -20,9 +20,9 @@
 
 Commits:
 * `26d414c` part 1 · `7ce45a9` part 2 · `7eeddb1` part 3 · `84629eb` part 4 · `473e8d3` part 5;
-* closing commit: SCOPE D212–D217, this report, INDEX, trap 21, CI floors.
+* closing commits: SCOPE D216–D221, this report, INDEX, trap 21, CI floors.
 
-**Migration 0041** (`0041_restaurant_bookings`, after `0040_item_pictures`).
+**Migration 0042** (`0042_restaurant_bookings`, after M1's `0041_mail_log`). It was written as 0041 and renumbered when M1 landed on `main` first with its own 0041.
 
 ## Status per part
 
@@ -30,7 +30,7 @@ Commits:
 |---|---|---|
 | 1 Hospital search | shipped with caveats | His server was not reachable from here. The cause on it is not known yet: the health line and the runbook command will tell (below). |
 | 2 Map links | shipped with caveats | Google/Apple links tested from a table of realistic URLs, not live; Nominatim tested against a local stand-in server. |
-| 3 Restaurant bookings | shipped | Restaurant **confirmation files** now follow the hotel rule too, so staff no longer see them (D214). |
+| 3 Restaurant bookings | shipped | Restaurant **confirmation files** now follow the hotel rule too, so staff no longer see them (D218). |
 | 4 Hotel stays | shipped | Dates only, no check-in/out times, as the prompt says. |
 | 5a Call and wrap | shipped | — |
 | 5b My schedule links | shipped with caveats | Every role that can open My schedule may open projects today, so everyone gets links. The "plain text" path is proven by narrowing the permission in a test. |
@@ -110,7 +110,7 @@ in `.env.server-test` to use other servers.
 
 ## What was built
 
-**Part 1 (D213)**
+**Part 1 (D217)**
 * **Servers.** `OVERPASS_URLS`: comma-separated, tried in order. The
   default is overpass-api.de, then overpass.private.coffee; the public
   instances were taken from the Overpass wiki on 2026-12-03.
@@ -133,7 +133,7 @@ in `.env.server-test` to use other servers.
   `x-api-env`, `.env.server-test.example` and
   `scripts/gen-server-test-env.sh`.
 
-**Part 2 (D212, supersedes C2's "no geocoding" in part)**
+**Part 2 (D216, supersedes C2's "no geocoding" in part)**
 * **Reading the link, with no network.** The place text is split into
   name, street, postcode, city and country. This happens only where the
   pattern is clear:
@@ -160,8 +160,8 @@ in `.env.server-test` to use other servers.
 * The test suite never reaches the outside: an autouse fixture points
   `nominatim_url` at a closed local port.
 
-**Part 3 (D214)**
-* **The table:** `restaurant_bookings` (migration 0041), with these fields:
+**Part 3 (D218)**
+* **The table:** `restaurant_bookings` (migration 0042), with these fields:
   * date and optional time;
   * **booked under**;
   * optional people, reference and note.
@@ -179,7 +179,7 @@ in `.env.server-test` to use other servers.
 * **Isolation:** the routes are in the company-isolation registry, with a
   booking in company B.
 
-**Part 4 (D215)**
+**Part 4 (D219)**
 * **The crew row:**
   * check-in/out date fields: the same `PATCH /projects/{id}/stays/{id}`
     and the same audit as the Locations tab;
@@ -197,7 +197,7 @@ in `.env.server-test` to use other servers.
   the person's first strip day inside the stay).
 * **Dates only**: no check-in or check-out times, as the prompt says.
 
-**Part 5a (D216)**
+**Part 5a (D220)**
 * **The field.** One shared component,
   `components/shared/inherited-time.tsx`, in the calendar's day panel and
   the crew rows (the Crew tab uses the same rows). It shows:
@@ -211,7 +211,7 @@ in `.env.server-test` to use other servers.
 * **A time saved equal to the inherited one is stored as no override.**
   This holds on the person and on the day.
 
-**Part 5b (D217)**
+**Part 5b (D221)**
 * `MyScheduleEntry` gains `block_id` and `can_open_project`.
   `project_service.OPEN_PERMISSION` is now both what `GET /projects/{id}`
   requires and what decides the link.
@@ -286,11 +286,11 @@ ORDER BY (trap 20) before it could flake.
   links (only local stand-ins);
 * a real browser: all screens were rendered in jsdom;
 * Safari;
-* migration 0041 on the server's data.
+* migration 0042 on the server's data.
 
 ## On the server (beyond `git pull`, `build --no-cache`, `up -d`)
 
-* **Migration 0041** runs on start, as usual.
+* **Migration 0042** runs on start, as usual.
 * **Rebuild every buildable service together** (`api worker email_worker
   beat web`), per rule 14.
 * **New optional variables** in `.env.server-test`; the defaults work

@@ -207,7 +207,7 @@ def resolve_link(
     is read without opening it; a short share link is opened once
     (`services/map_link_resolver.py`).
 
-    E-fixes (D212): the address is split into street, postcode, city and
+    E-fixes (D216): the address is split into street, postcode, city and
     country where its text is clear; a field still empty while a position is
     known is asked of OpenStreetMap Nominatim once — only the two coordinates
     are sent (`services/nominatim.py`). With `current_coordinates`, the

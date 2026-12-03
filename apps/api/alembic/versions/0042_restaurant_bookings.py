@@ -14,8 +14,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0041_restaurant_bookings"
-down_revision: Union[str, Sequence[str], None] = "0040_item_pictures"
+revision: str = "0042_restaurant_bookings"
+down_revision: Union[str, Sequence[str], None] = "0041_mail_log"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -100,6 +100,11 @@ export type SiteSettingsResponse = Schemas['SiteSettingsResponse']
 export type EmailSettingsResponse = Schemas['EmailSettingsResponse']
 export type EmailSettingsUpdate = Schemas['EmailSettingsUpdate']
 export type TestEmailResponse = Schemas['TestEmailResponse']
+export type MailConfigInEffect = Schemas['MailConfigInEffect']
+export type MailFieldInEffect = Schemas['MailFieldInEffect']
+export type MailLogEntry = Schemas['MailLogEntry']
+export type MailLogPage = Schemas['MailLogPage']
+export type MailStatus = Schemas['MailStatus']
 
 // ─── Notifications ──────────────────────────────────────────────────────────
 

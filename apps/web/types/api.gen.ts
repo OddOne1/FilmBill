@@ -4510,6 +4510,26 @@ export interface paths {
         patch: operations["update_email_settings_email_settings_patch"];
         trace?: never;
     };
+    "/email-settings/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Mail Config In Effect
+         * @description The box "In effect right now" on Settings → Email & SMTP.
+         */
+        get: operations["get_mail_config_in_effect_email_settings_effective_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/email-settings/test": {
         parameters: {
             query?: never;
@@ -4528,6 +4548,31 @@ export interface paths {
          *     fire-and-forget task would swallow exactly the message they need.
          */
         post: operations["send_test_email_email_settings_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email-settings/use-server-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Server Defaults
+         * @description Clear every saved mail setting so the server's environment applies.
+         *
+         *     Clears exactly the mail columns of the one `email_settings` row and
+         *     nothing else — site settings, branding and the rest are other tables.
+         *     Audited, in this transaction. The row itself stays: a later save fills
+         *     it again.
+         */
+        post: operations["use_server_defaults_email_settings_use_server_defaults_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4615,6 +4660,28 @@ export interface paths {
         };
         /** Health */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health Mail
+         * @description Is mail working: the worker, the last mail, the last failure (M1).
+         *
+         *     Admin only, and 404 for anyone else — like the other M1 routes.
+         */
+        get: operations["health_mail_health_mail_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4755,7 +4822,7 @@ export interface paths {
          *     is read without opening it; a short share link is opened once
          *     (`services/map_link_resolver.py`).
          *
-         *     E-fixes (D212): the address is split into street, postcode, city and
+         *     E-fixes (D216): the address is split into street, postcode, city and
          *     country where its text is clear; a field still empty while a position is
          *     known is asked of OpenStreetMap Nominatim once — only the two coordinates
          *     are sent (`services/nominatim.py`). With `current_coordinates`, the
@@ -4859,6 +4926,28 @@ export interface paths {
          * @description Hospitals only: the caller, today, and an optional note.
          */
         post: operations["verify_location_locations__location_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Mail Log
+         * @description Recent mail, newest first. Admin only; there are no write routes.
+         *
+         *     The only place that says why a mail was not sent (`not_sent` rows).
+         */
+        get: operations["list_mail_log_mail_log_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14038,6 +14127,119 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MailConfigInEffect */
+        MailConfigInEffect: {
+            /** Fields */
+            fields: components["schemas"]["MailFieldInEffect"][];
+            /** Override Note */
+            override_note?: string | null;
+            /** Overrides Server Default */
+            overrides_server_default: boolean;
+            /** Provider */
+            provider: string;
+            /** Server Default */
+            server_default: string;
+            /** Transport */
+            transport?: string | null;
+        };
+        /**
+         * MailFieldInEffect
+         * @description One field of the configuration actually used, and where it came from.
+         *
+         *     `value` is never a secret: for the SMTP password and the SES secret key
+         *     it is "set" or "not set".
+         */
+        MailFieldInEffect: {
+            /** Field */
+            field: string;
+            /** Label */
+            label: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "saved" | "server_default";
+            /** Value */
+            value?: string | null;
+        };
+        /** MailLogEntry */
+        MailLogEntry: {
+            /** Attempts */
+            attempts: number;
+            /** Company Id */
+            company_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Detail */
+            detail?: string | null;
+            /** From Address */
+            from_address?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Subject */
+            subject?: string | null;
+            /** To Address */
+            to_address?: string | null;
+            /** Transport */
+            transport?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** User Id */
+            user_id?: string | null;
+        };
+        /** MailLogPage */
+        MailLogPage: {
+            /** Items */
+            items: components["schemas"]["MailLogEntry"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** MailStatus */
+        MailStatus: {
+            /** Effective Smtp Host */
+            effective_smtp_host?: string | null;
+            last_failure?: components["schemas"]["MailLogEntry"] | null;
+            last_mail?: components["schemas"]["MailLogEntry"] | null;
+            /** Transport */
+            transport?: string | null;
+            worker: components["schemas"]["MailWorkerState"];
+            /** Worker Last Seen At */
+            worker_last_seen_at?: string | null;
+        };
+        /** MailWorkerState */
+        MailWorkerState: {
+            /** Alive */
+            alive: boolean;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Workers
+             * @default []
+             */
+            workers: string[];
+        };
         /**
          * ManualConfirmationRequest
          * @description Recording that a human confirmed an identifier.
@@ -17182,8 +17384,14 @@ export interface components {
         TestEmailResponse: {
             /** Detail */
             detail: string;
+            /** From Address */
+            from_address?: string | null;
+            /** Reply */
+            reply?: string | null;
             /** Success */
             success: boolean;
+            /** Transport */
+            transport?: string | null;
         };
         /** TextStyle */
         TextStyle: {
@@ -25593,6 +25801,26 @@ export interface operations {
             };
         };
     };
+    get_mail_config_in_effect_email_settings_effective_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailConfigInEffect"];
+                };
+            };
+        };
+    };
     send_test_email_email_settings_test_post: {
         parameters: {
             query?: never;
@@ -25622,6 +25850,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_server_defaults_email_settings_use_server_defaults_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailConfigInEffect"];
                 };
             };
         };
@@ -25749,6 +25997,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    health_mail_health_mail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailStatus"];
                 };
             };
         };
@@ -26146,6 +26414,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocationChange"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_mail_log_mail_log_get: {
+        parameters: {
+            query?: {
+                kind?: string | null;
+                status?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailLogPage"];
                 };
             };
             /** @description Validation Error */

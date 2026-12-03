@@ -1,5 +1,6 @@
 import logging
 import smtplib
+from dataclasses import dataclass
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from typing import Optional
@@ -69,6 +70,33 @@ def _logo_img_tag() -> str:
     )
 
 
+@dataclass
+class Delivery:
+    """What happened to one send, for the mail log (M1).
+
+    Truthy when the server accepted the message, so every caller that
+    checks `if not sent:` keeps working. `reply` is the server's own reply
+    line ("250 2.0.0 OK …" or the SES message id); `error` the provider's
+    error text. **Accepted is not delivered**: the server took the message,
+    which says nothing about whether it reached the inbox.
+    """
+
+    ok: bool
+    transport: Optional[str] = None
+    from_address: Optional[str] = None
+    reply: Optional[str] = None
+    error: Optional[str] = None
+
+    def __bool__(self) -> bool:
+        return bool(self.ok)
+
+
+def _reply_text(code, resp) -> str:
+    if isinstance(resp, (bytes, bytearray)):
+        resp = resp.decode("utf-8", errors="replace")
+    return f"{code} {resp}".strip()
+
+
 class EmailService:
     """
     Email service that supports both AWS SES and standard SMTP.
@@ -86,6 +114,41 @@ class EmailService:
         self.provider = self.config.provider
         self.from_address = self.config.from_address
         self.from_name = self.config.from_name
+        #: Set by the last send: the server's reply line, or its error.
+        self.last_reply: Optional[str] = None
+        self.last_error: Optional[str] = None
+
+    def transport_label(self) -> Optional[str]:
+        """`smtp host:port security` or `ses region` — never a credential."""
+        from .mail_log import transport_label
+
+        return transport_label(self.config)
+
+    def deliver(
+        self,
+        to_email: str,
+        subject: str,
+        html_body: str,
+        text_body: Optional[str] = None,
+    ) -> Delivery:
+        """`send_email`, reporting what the server said. Never raises."""
+        self.last_reply = None
+        self.last_error = None
+        base = dict(
+            transport=self.transport_label(),
+            from_address=self.from_address,
+        )
+        try:
+            ok = self.send_email(to_email, subject, html_body, text_body)
+        except Exception as exc:
+            return Delivery(ok=False, error=str(exc) or type(exc).__name__, **base)
+        if ok:
+            return Delivery(ok=True, reply=self.last_reply or "accepted (the server sent no reply text)", **base)
+        return Delivery(
+            ok=False,
+            error=self.last_error or "The mail server did not accept the message.",
+            **base,
+        )
 
     def refresh(self) -> None:
         """Re-read configuration. Called after an admin saves new settings
@@ -120,7 +183,7 @@ class EmailService:
             body["Text"] = {"Charset": "UTF-8", "Data": text_body}
         
         try:
-            ses.send_email(
+            response = ses.send_email(
                 Source=f"{self.from_name} <{self.from_address}>",
                 Destination={"ToAddresses": [to_email]},
                 Message={
@@ -128,9 +191,12 @@ class EmailService:
                     "Body": body,
                 },
             )
+            message_id = (response or {}).get("MessageId") if isinstance(response, dict) else None
+            self.last_reply = f"SES accepted the message (MessageId {message_id})" if message_id else None
             return True
         except ClientError as e:
-            logger.warning("SES error sending to %s: %s", to_email, e.response["Error"]["Message"])
+            self.last_error = e.response["Error"]["Message"]
+            logger.warning("SES error sending to %s: %s", to_email, self.last_error)
             return False
     
     def _send_via_smtp(
@@ -182,10 +248,27 @@ class EmailService:
             if self.config.smtp_user and self.config.smtp_password:
                 server.login(self.config.smtp_user, self.config.smtp_password)
 
+            # The server's reply to the message itself ("250 2.0.0 OK queued
+            # as …") is what the mail log and the test result show. smtplib's
+            # sendmail() reads it inside data() and throws it away, so data()
+            # is wrapped on this one connection to keep it — sendmail itself,
+            # with its ESMTP options and refusal handling, is left as it is.
+            replies = []
+            real_data = server.data
+
+            def _data(message):
+                code, resp = real_data(message)
+                replies.append(_reply_text(code, resp))
+                return code, resp
+
+            server.data = _data
             server.sendmail(self.from_address, [to_email], msg.as_string())
+            if replies:
+                self.last_reply = replies[-1]
             server.quit()
             return True
         except Exception as e:
+            self.last_error = str(e) or type(e).__name__
             logger.warning("SMTP error sending to %s: %s", to_email, e)
             return False
     

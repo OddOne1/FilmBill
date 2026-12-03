@@ -167,7 +167,14 @@ def test_the_schedule_is_exactly_what_is_meant_to_be_scheduled(celery_app):
     So the pin stays a pin, now naming what is scheduled. A new entry has to
     be added here, in the same diff as the worker that consumes it.
     """
-    assert set(celery_app.conf.beat_schedule) == {"tax-id-checks-run-due"}
+    assert set(celery_app.conf.beat_schedule) == {"tax-id-checks-run-due", "mail-log-prune"}
+
+    # M1: the mail log's 90-day retention, daily, on the maintenance worker
+    # (the checks below prove that queue is consumed).
+    prune = celery_app.conf.beat_schedule["mail-log-prune"]
+    assert prune["task"] == "mail_log.prune"
+    assert prune["schedule"] == 86400.0
+    assert _queue_for(celery_app, "mail_log.prune") == "maintenance"
 
     entry = celery_app.conf.beat_schedule["tax-id-checks-run-due"]
     assert entry["task"] == "tax_id_checks.run_due"

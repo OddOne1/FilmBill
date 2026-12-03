@@ -43,6 +43,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | C1 | The call sheet: bound blocks, an editable sheet, released revisions with a PDF | [`41-filmbill-C1-call-sheet.md`](41-filmbill-C1-call-sheet.md) | `4cc4cc0`…closing commit | done — see notes |
 | UI2 | Item page layout, item names in English and German, a picture on every item, one booking row for crew and gear | [`42-filmbill-UI2-item-page-names-pictures-booking-rows.md`](42-filmbill-UI2-item-page-names-pictures-booking-rows.md) | `019d8c8`…closing commit | done — see notes |
 | UI3 | Simple cost entry on the budget, budgets archived, hover information, country dialog, the Calendar tab, calmer planners, My schedule by day type | [`43-filmbill-UI3-budget-entries-calendar-polish-planners.md`](43-filmbill-UI3-budget-entries-calendar-polish-planners.md) | `a460e58`…closing commit | done — see notes |
+| M1 | Mail you can see: a mail log, the settings in effect with Use server defaults, mail status, one reset answer for every address | [`55-filmbill-M1-mail-visibility.md`](55-filmbill-M1-mail-visibility.md) | `3cc3b82`…closing commit | done — see notes |
 | 44 / E-fixes | Hospital search causes and servers, map-link address and merge dialog, restaurant bookings, hotel stays on the crew row, call/wrap sources, My schedule links | [`44-filmbill-E-fixes-hospitals-map-import-hotel-stays-times.md`](44-filmbill-E-fixes-hospitals-map-import-hotel-stays-times.md) | `26d414c`…closing commit | done — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
@@ -1931,24 +1932,53 @@ gear → (D205). My schedule by each day's type (D206). No migration.
   budget (D211, D196).
 - Not checked: the server, a real browser on the server, Safari.
 
+## M1 — mail you can see
+
+Full report: [`docs/reports/M1-report.md`](../reports/M1-report.md).
+
+**Built** (Mathias, 2026-12-03). The mail log (`mail_log`, migration 0041):
+one row per mail sent or not sent, written only by `record_mail` — queued by
+the dispatcher under a task id it chooses, sent/failed by the worker with the
+server's reply, retries on one row, "could not be queued" when the broker
+refuses, `not_sent` with a reason at the API's decision; no body, code, link
+or credential; 90 days (D212). Public reset answers identical; reasons only
+in the admin log; new routes 404 for non-admins (D213). Reset wording on
+Settings → Profile, the admin user note (D214). In effect right now, Use
+server defaults, the explicit test result, Mail status, Recent mail (D215).
+
+**Found and fixed.** The reset request told anyone whether an address had a
+verified backup address ("Magic code sent…" vs the neutral sentence). Every
+mail dispatch resolved to Celery's unconfigured default app in the dispatch
+thread and was rescued only by the retry branch (`celery_app.set_default()`).
+
+**Numbers.** API 4255 passed, 31 skipped (4227 / 31; 6 more need Gotenberg or MinIO, absent locally); `-m realdb` 2472 collected (2448); web 1274 / 105 files (1259 / 104). Migration 0041. CI floors **4101 → 4128** and **2375 → 2398**.
+
+**Flagged.**
+- No web status page exists; Mail status sits in Settings → Email & SMTP.
+- No public forgot-password screen exists; the sentence is on Profile.
+- "Sent" is hand-over to the mail server; delivery is Microsoft 365's
+  message trace.
+- Not checked: the server, a real browser, a real M365/SES send, a live
+  worker answering `inspect`.
+
 ## E-fixes — hospitals, map import, restaurant bookings, hotel stays, times
 
 Full report: [`docs/reports/E-fixes-report.md`](../reports/E-fixes-report.md).
 
 **Built** (Mathias, 2026-12-03).
-* Hospital search (D213): one sentence per cause (cannot connect / busy /
+* Hospital search (D217): one sentence per cause (cannot connect / busy /
   unreadable), `OVERPASS_URLS` tried in order with one retry, a WARNING log
   line without coordinates, and "Map services" on Settings → Admin.
-* Map links (D212, supersedes C2's no-geocoding in part): street,
+* Map links (D216, supersedes C2's no-geocoding in part): street,
   postcode, city and country read from the link, and a Nominatim reverse
   lookup for what is missing (only the coordinates leave the server). A
   dialog that never overwrites silently; the distance between positions.
-* Restaurant bookings (D214), migration 0041.
-* Hotel stays (D215): edited on the crew row, suggested dates, Route both
+* Restaurant bookings (D218), migration 0042.
+* Hotel stays (D219): edited on the crew row, suggested dates, Route both
   ways or a reason.
-* Call and wrap (D216): shown with their source; a time equal to the
+* Call and wrap (D220): shown with their source; a time equal to the
   inherited one is no override.
-* My schedule (D217): links to the project's calendar.
+* My schedule (D221): links to the project's calendar.
 
 **Numbers.** API __API__; `-m realdb` __REALDB__; web 1285 / 105 files
 (1259 / 104). CI floors **4101 → __APIFLOOR__** and **2375 → __REALFLOOR__**.
@@ -1958,4 +1988,4 @@ Full report: [`docs/reports/E-fixes-report.md`](../reports/E-fixes-report.md).
   runbook command name it.
 - Restaurant confirmations are now hidden from staff (the hotel rule).
 - Not checked: the server, the real Overpass/Nominatim/Google/Apple
-  services, a real browser, Safari, 0041 on the server's data.
+  services, a real browser, Safari, 0042 on the server's data.

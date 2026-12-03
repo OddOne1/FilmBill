@@ -2,6 +2,7 @@ from .user import User
 from .activity import ActivityLog, Notification, NotificationType
 from .site_settings import SiteSettings
 from .email_settings import EmailSettings
+from .mail_log import MailLog
 # Imported here and not only where they are used: alembic/env.py does
 # `import models` and reads `Base.metadata`, so a model that is not re-exported
 # from this file is invisible to `alembic check` — which is the job that would
@@ -73,6 +74,7 @@ __all__ = [
     "NotificationType",
     "SiteSettings",
     "EmailSettings",
+    "MailLog",
     "Company",
     "CompanyBankAccount",
     "CompanyMembership",

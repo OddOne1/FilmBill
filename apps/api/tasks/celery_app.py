@@ -17,6 +17,20 @@ celery_app = Celery(
     ],
 )
 
+# THIS app, in every thread — not only the one that imported this module.
+#
+# `shared_task` resolves a task through Celery's *current* app, which is
+# thread-local; a thread that never set one gets Celery's global *default*
+# app, and that one is created on demand with no configuration at all. Every
+# mail is dispatched from a background thread (`send_task_safe` below), so
+# every `.delay()` there went to an unconfigured app whose broker is AMQP on
+# localhost. It still worked in production only because that failure fell
+# into the retry branch of `_dispatch_task`, which borrows THIS app's
+# producer — a failed connection attempt in front of every login code.
+# Found by M1's tests, whose eager setting on this app did not apply to the
+# request thread. `test_mail_log.py` pins it.
+celery_app.set_default()
+
 celery_app.conf.update(
     task_serializer="json",
     result_serializer="json",
@@ -90,6 +104,10 @@ celery_app.conf.update(
         # the exact bug `tests/test_celery_wiring.py` exists for.
         "tax_id_checks.run_due": {"queue": "maintenance"},
         "tax_id_checks.check_one": {"queue": "maintenance"},
+        # Named for the same reason as the two above: the email_tasks glob
+        # would otherwise never see it — and it must not sit on email_low
+        # in front of a login code anyway.
+        "mail_log.prune": {"queue": "maintenance"},
     },
     # Rate limiting for email queues (SES limits)
     task_annotations={
@@ -115,11 +133,19 @@ celery_app.conf.beat_schedule = {
         # just fight over the same locks.
         "options": {"expires": 3000},
     },
+    # The mail log keeps 90 days (M1). Daily; a missed run is simply done
+    # by the next one.
+    "mail-log-prune": {
+        "task": "mail_log.prune",
+        "schedule": 86400.0,
+        "options": {"expires": 82800},
+    },
 }
 
 
 import threading
 import logging
+import uuid
 
 _task_logger = logging.getLogger("celery.dispatch")
 
@@ -138,19 +164,66 @@ def _task_label(task):
     return getattr(task, "name", None) or getattr(task, "__name__", None) or repr(task)
 
 
+def _mail_log_queued(task, args, kwargs):
+    """For a mail task: write its `queued` row and return the task id to use.
+
+    The id is chosen HERE, before the broker sees the task, so the worker's
+    `sent`/`failed` and this dispatcher's `failed` all land on the same row
+    (M1). None for anything that is not a mail task — those keep `.delay()`.
+    Never raises: `record_mail` does not, and the rest cannot.
+    """
+    try:
+        from ..services.mail_log import kind_for_task, record_mail
+    except ImportError:  # pragma: no cover - top-level import style
+        from services.mail_log import kind_for_task, record_mail
+
+    kind = kind_for_task(getattr(task, "name", None), args, kwargs)
+    if kind is None:
+        return None, None
+    task_id = str(uuid.uuid4())
+    to_address = args[0] if args else kwargs.get("to_email")
+    record_mail(kind=kind, status="queued", to_address=to_address, task_id=task_id, attempts=0)
+    return task_id, kind
+
+
+def _mail_log_not_queued(task_id, kind, args, kwargs, cause):
+    if task_id is None:
+        return
+    try:
+        from ..services.mail_log import record_mail
+    except ImportError:  # pragma: no cover
+        from services.mail_log import record_mail
+    to_address = args[0] if args else kwargs.get("to_email")
+    record_mail(
+        kind=kind,
+        status="failed",
+        to_address=to_address,
+        task_id=task_id,
+        detail=f"could not be queued: {cause}",
+    )
+
+
 def _dispatch_task(task, args, kwargs):
     """Actually send the task to Celery broker (runs in background thread)."""
+    task_id, kind = _mail_log_queued(task, args, kwargs)
     try:
-        task.delay(*args, **kwargs)
+        if task_id is None:
+            task.delay(*args, **kwargs)
+        else:
+            task.apply_async(args=args, kwargs=kwargs, task_id=task_id)
     except (OperationalError, ConnectionError, OSError):
         try:
             with celery_app.producer_or_acquire() as producer:
-                task.apply_async(args=args, kwargs=kwargs, producer=producer)
-        except Exception:
+                if task_id is None:
+                    task.apply_async(args=args, kwargs=kwargs, producer=producer)
+                else:
+                    task.apply_async(args=args, kwargs=kwargs, producer=producer, task_id=task_id)
+        except Exception as exc:
             _task_logger.warning(
                 "Failed to dispatch task %s after retry", _task_label(task), exc_info=True
             )
-    except Exception:
+            _mail_log_not_queued(task_id, kind, args, kwargs, str(exc) or type(exc).__name__)
+    except Exception as exc:
         # exc_info because the label alone does not say WHY. "Failed to
         # dispatch task process_asset" with no traceback is what turned a
         # one-line bug into a production outage nobody could see the cause
@@ -158,6 +231,7 @@ def _dispatch_task(task, args, kwargs):
         _task_logger.warning(
             "Failed to dispatch task %s", _task_label(task), exc_info=True
         )
+        _mail_log_not_queued(task_id, kind, args, kwargs, str(exc) or type(exc).__name__)
 
 
 def send_task_safe(task, *args, **kwargs):

@@ -65,16 +65,19 @@ GET /documents/layouts/{layout_id}
 GET /documents/themes
 GET /documents/themes/{theme_id}
 GET /email-settings
+GET /email-settings/effective
 GET /events/me
 GET /files/object/{path}
 GET /gear/availability
 GET /health
+GET /health/mail
 GET /health/pdf
 GET /health/services
 GET /health/storage
 GET /locations
 GET /locations/{location_id}
 GET /locations/{location_id}/usage
+GET /mail-log
 GET /me/crew
 GET /me/notifications
 GET /me/schedule
@@ -275,6 +278,7 @@ POST /documents/themes/{theme_id}/default
 POST /documents/themes/{theme_id}/duplicate
 POST /documents/themes/{theme_id}/restore
 POST /email-settings/test
+POST /email-settings/use-server-defaults
 POST /locations
 POST /locations/coordinates
 POST /locations/resolve-link

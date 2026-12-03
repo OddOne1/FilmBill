@@ -1,4 +1,6 @@
-from typing import Optional
+from datetime import datetime
+from typing import List, Literal, Optional
+from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -81,4 +83,86 @@ class TestEmailRequest(BaseModel):
 
 class TestEmailResponse(BaseModel):
     success: bool
+    #: The sentence the screen shows: on success it names the server, the
+    #: sender, the recipient and the server's reply, and says that accepted
+    #: is not delivered; on failure it carries the provider's error.
     detail: str
+    transport: Optional[str] = None
+    from_address: Optional[str] = None
+    reply: Optional[str] = None
+
+
+# ─── M1: what is in effect, and what was sent ───────────────────────────────
+
+
+class MailFieldInEffect(BaseModel):
+    """One field of the configuration actually used, and where it came from.
+
+    `value` is never a secret: for the SMTP password and the SES secret key
+    it is "set" or "not set".
+    """
+
+    field: str
+    label: str
+    value: Optional[str] = None
+    origin: Literal["saved", "server_default"]
+
+
+class MailConfigInEffect(BaseModel):
+    provider: str
+    #: `smtp host:port security` / `ses region`.
+    transport: Optional[str] = None
+    fields: List[MailFieldInEffect]
+    #: The server environment's own transport, for "overrides the server's
+    #: default (mailpit:1025)".
+    server_default: str
+    overrides_server_default: bool
+    #: The sentence the screen shows when the saved settings send mail
+    #: somewhere other than the server's default; null when they do not.
+    override_note: Optional[str] = None
+
+
+class MailLogEntry(BaseModel):
+    id: UUID
+    created_at: datetime
+    updated_at: datetime
+    kind: str
+    to_address: Optional[str] = None
+    from_address: Optional[str] = None
+    subject: Optional[str] = None
+    status: str
+    transport: Optional[str] = None
+    detail: Optional[str] = None
+    attempts: int
+    user_id: Optional[UUID] = None
+    company_id: Optional[UUID] = None
+
+    model_config = {"from_attributes": True}
+
+
+class MailLogPage(BaseModel):
+    items: List[MailLogEntry]
+    total: int
+    limit: int
+    offset: int
+
+
+class MailWorkerState(BaseModel):
+    #: True: a worker answered and consumes the login-code queue. False: none
+    #: does, or the queue could not be reached. Never "unknown" dressed up as
+    #: alive.
+    alive: bool
+    workers: List[str] = []
+    detail: Optional[str] = None
+    checked_at: datetime
+
+
+class MailStatus(BaseModel):
+    worker: MailWorkerState
+    #: When the worker last finished a mail (sent or failed), from the log.
+    worker_last_seen_at: Optional[datetime] = None
+    last_mail: Optional[MailLogEntry] = None
+    #: The newest failure of the last 7 days, if any.
+    last_failure: Optional[MailLogEntry] = None
+    transport: Optional[str] = None
+    effective_smtp_host: Optional[str] = None
