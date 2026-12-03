@@ -313,6 +313,7 @@ export type MyCrewProfile = Schemas['MyCrewResponse']
 export type MyCrewSwitchResult = Schemas['MyCrewSwitchResponse']
 export type MySchedule = Schemas['MyScheduleResponse']
 export type MyScheduleEntry = Schemas['MyScheduleEntry']
+export type MyScheduleGroup = Schemas['MyScheduleGroup']
 export type LaborItemChoice = Schemas['LaborItemChoice']
 
 // ─── Gear (B2b) ─────────────────────────────────────────────────────────────

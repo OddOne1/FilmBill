@@ -5,12 +5,20 @@ import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { usePermissions } from '@/hooks/use-permissions'
-import type { MySchedule, MyScheduleEntry } from '@/types'
+import { addDays, toUtc } from '@/lib/calendar-dates'
+import { DAY_TYPE_LABELS } from '../../projects/projects-chrome'
+import type { MySchedule, MyScheduleEntry, MyScheduleGroup } from '@/types'
 
 /**
  * R2. My schedule, from the user menu: my OWN booked and scheduled days,
  * upcoming first, grouped by project and strip. Read only. Nothing about
  * other crew, rates, budgets or gear — the API serves none of it.
+ *
+ * UI-3 part 8 (D206): inside a strip, the days come in the API's groups —
+ * consecutive days of one type ("Shoot · Thu 3 – Fri 4 Dec", then "Travel ·
+ * Sat 5 Dec"), each day with its call and wrap. A strip of shoot days with
+ * a travel day used to read as all shoot. An off day is a gap between two
+ * groups, never a group.
  */
 
 function day(value: string) {
@@ -19,6 +27,25 @@ function day(value: string) {
 
 function hhmm(value?: string | null) {
   return value ? value.slice(0, 5) : null
+}
+
+/** "Thu 3" — the weekday and the day of the month. */
+function weekdayDay(value: string) {
+  return toUtc(value).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
+}
+
+function monthOf(value: string) {
+  return toUtc(value).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })
+}
+
+/** "Shoot · Thu 3 – Fri 4 Dec", "Travel · Sat 5 Dec", "Prep · Mon 30 Nov – Tue 1 Dec". */
+function groupTitle(group: Pick<MyScheduleGroup, 'day_type' | 'first_date' | 'last_date'>) {
+  const type = DAY_TYPE_LABELS[group.day_type] ?? group.day_type
+  const last = `${weekdayDay(group.last_date)} ${monthOf(group.last_date)}`
+  if (group.first_date === group.last_date) return `${type} · ${last}`
+  const first =
+    monthOf(group.first_date) === monthOf(group.last_date) ? weekdayDay(group.first_date) : `${weekdayDay(group.first_date)} ${monthOf(group.first_date)}`
+  return `${type} · ${first} – ${last}`
 }
 
 function groupByProject(entries: MyScheduleEntry[]) {
@@ -51,20 +78,35 @@ function Entry({ entry }: { entry: MyScheduleEntry }) {
           {entry.status === 'booked' ? 'Booked' : 'Scheduled'}
         </span>
       </div>
-      <ul className="mt-1 space-y-0.5 text-xs text-text-secondary">
-        {(entry.days ?? []).map((d) => {
-          const call = hhmm(d.call_time)
-          const wrap = hhmm(d.wrap_time)
+      <ol className="mt-1 text-xs text-text-secondary">
+        {(entry.groups ?? []).map((group, index, groups) => {
+          // Not the day after the last group's end: a day in between is off
+          // or not mine — a gap, shown as space, never as a group.
+          const gap = index > 0 && addDays(groups[index - 1].last_date, 1) !== group.first_date
           return (
-            <li key={d.date} data-testid="schedule-day">
-              {day(d.date)}
-              {call && ` · call ${call}`}
-              {wrap && ` · wrap ${wrap}`}
-              {d.location && ` · ${d.location}`}
+            <li key={group.first_date} data-testid="schedule-group" data-type={group.day_type} className={gap ? 'mt-3' : 'mt-1'}>
+              {gap && <span data-testid="schedule-gap" aria-hidden="true" className="-mt-2 mb-1 block border-t border-dashed border-border" />}
+              <span data-testid="schedule-group-title" className="font-medium text-text-primary">
+                {groupTitle(group)}
+              </span>
+              <ul className="mt-0.5 space-y-0.5 pl-3">
+                {group.days.map((d) => {
+                  const call = hhmm(d.call_time)
+                  const wrap = hhmm(d.wrap_time)
+                  return (
+                    <li key={d.date} data-testid="schedule-day">
+                      {day(d.date)}
+                      {call && ` · call ${call}`}
+                      {wrap && ` · wrap ${wrap}`}
+                      {d.location && ` · ${d.location}`}
+                    </li>
+                  )
+                })}
+              </ul>
             </li>
           )
         })}
-      </ul>
+      </ol>
       {entry.note && <p className="mt-1 text-xs text-text-tertiary">Note: {entry.note}</p>}
     </li>
   )

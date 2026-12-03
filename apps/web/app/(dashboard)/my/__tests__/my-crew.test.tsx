@@ -147,12 +147,28 @@ function entry(overrides: Partial<MyScheduleEntry> = {}): MyScheduleEntry {
     location: 'Studio Wien',
     first_date: '2026-12-07',
     last_date: '2026-12-08',
-    days: [
-      { date: '2026-12-07', call_time: '08:00:00', wrap_time: '19:00:00', location: 'Studio Wien' },
-      { date: '2026-12-08', call_time: '07:30:00', wrap_time: null, location: 'Studio Wien' },
-    ],
+    days: TWO_SHOOT_DAYS,
+    groups: [{ day_type: 'shoot', first_date: '2026-12-07', last_date: '2026-12-08', days: TWO_SHOOT_DAYS }],
     ...overrides,
   }
+}
+
+type Day = MySchedule['upcoming'][number]['days'][number]
+
+const TWO_SHOOT_DAYS: Day[] = [
+  { date: '2026-12-07', call_time: '08:00:00', wrap_time: '19:00:00', location: 'Studio Wien', day_type: 'shoot' },
+  { date: '2026-12-08', call_time: '07:30:00', wrap_time: null, location: 'Studio Wien', day_type: 'shoot' },
+]
+
+/** One day, as the API sends it. */
+function oneDay(date: string, day_type: Day['day_type'], location: string | null = null): Day {
+  return { date, call_time: null, wrap_time: null, location, day_type }
+}
+
+/** A one-day entry whose single group is that day. */
+function single(date: string, location: string | null = null) {
+  const d = oneDay(date, 'shoot', location)
+  return { first_date: date, last_date: date, days: [d], groups: [{ day_type: 'shoot' as const, first_date: date, last_date: date, days: [d] }] }
 }
 
 describe('My schedule', () => {
@@ -166,8 +182,8 @@ describe('My schedule', () => {
       available: true,
       upcoming: [
         entry(),
-        entry({ assignment_id: 'a2', strip_name: 'Reshoot', status: 'scheduled', note: null, first_date: '2026-12-15', last_date: '2026-12-15', days: [{ date: '2026-12-15', call_time: null, wrap_time: null, location: null }] }),
-        entry({ assignment_id: 'a3', project_name: 'Doku', strip_name: 'Dreh', first_date: '2027-01-10', last_date: '2027-01-10', days: [{ date: '2027-01-10', call_time: null, wrap_time: null, location: 'Linz' }] }),
+        entry({ assignment_id: 'a2', strip_name: 'Reshoot', status: 'scheduled', note: null, ...single('2026-12-15') }),
+        entry({ assignment_id: 'a3', project_name: 'Doku', strip_name: 'Dreh', ...single('2027-01-10', 'Linz') }),
       ],
       past: [],
     }
@@ -185,6 +201,65 @@ describe('My schedule', () => {
     expect(days[1]).toContain('call 07:30 · Studio Wien')
     expect(within(entries[0]).getByText('Note: Confirmed by phone')).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith('/me/schedule')
+  })
+
+  it('a strip of shoot, shoot, travel reads as two groups, each day with its call and wrap', async () => {
+    const shoot = [
+      { ...oneDay('2026-12-03', 'shoot'), call_time: '07:00:00', wrap_time: '19:00:00' },
+      { ...oneDay('2026-12-04', 'shoot'), call_time: '07:00:00', wrap_time: '18:00:00' },
+    ]
+    const travel = [{ ...oneDay('2026-12-05', 'travel'), call_time: '10:00:00', wrap_time: null }]
+    vi.mocked(api.get).mockResolvedValue({
+      available: true,
+      upcoming: [
+        entry({ first_date: '2026-12-03', last_date: '2026-12-05', days: [...shoot, ...travel], groups: [
+          { day_type: 'shoot', first_date: '2026-12-03', last_date: '2026-12-04', days: shoot },
+          { day_type: 'travel', first_date: '2026-12-05', last_date: '2026-12-05', days: travel },
+        ] }),
+      ],
+      past: [],
+    } as never)
+    render(<MySchedulePage />)
+    const groups = await screen.findAllByTestId('schedule-group')
+    expect(groups.map((g) => within(g).getByTestId('schedule-group-title').textContent)).toEqual(['Shoot · Thu 3 – Fri 4 Dec', 'Travel · Sat 5 Dec'])
+    expect(within(groups[0]).getAllByTestId('schedule-day').map((d) => d.textContent)).toEqual([
+      expect.stringContaining('call 07:00 · wrap 19:00'),
+      expect.stringContaining('call 07:00 · wrap 18:00'),
+    ])
+    expect(within(groups[1]).getByTestId('schedule-day')).toHaveTextContent('call 10:00')
+    expect(screen.queryByTestId('schedule-gap')).toBeNull()
+  })
+
+  it('an off day between two shoot days is a gap, not a group', async () => {
+    const before = [oneDay('2026-12-03', 'shoot')]
+    const after = [oneDay('2026-12-05', 'shoot')]
+    vi.mocked(api.get).mockResolvedValue({
+      available: true,
+      upcoming: [
+        entry({ first_date: '2026-12-03', last_date: '2026-12-05', days: [before[0], oneDay('2026-12-04', 'off'), after[0]], groups: [
+          { day_type: 'shoot', first_date: '2026-12-03', last_date: '2026-12-03', days: before },
+          { day_type: 'shoot', first_date: '2026-12-05', last_date: '2026-12-05', days: after },
+        ] }),
+      ],
+      past: [],
+    } as never)
+    render(<MySchedulePage />)
+    const groups = await screen.findAllByTestId('schedule-group')
+    expect(groups.map((g) => g.dataset.type)).toEqual(['shoot', 'shoot'])
+    expect(within(groups[1]).getByTestId('schedule-gap')).toBeInTheDocument()
+    expect(screen.getByTestId('schedule-entry')).not.toHaveTextContent('Off')
+    expect(screen.getAllByTestId('schedule-day')).toHaveLength(2)
+  })
+
+  it('a group across a month end names both months', async () => {
+    const days = [oneDay('2026-11-30', 'prep'), oneDay('2026-12-01', 'prep')]
+    vi.mocked(api.get).mockResolvedValue({
+      available: true,
+      upcoming: [entry({ first_date: '2026-11-30', last_date: '2026-12-01', days, groups: [{ day_type: 'prep', first_date: '2026-11-30', last_date: '2026-12-01', days }] })],
+      past: [],
+    } as never)
+    render(<MySchedulePage />)
+    expect(await screen.findByTestId('schedule-group-title')).toHaveTextContent('Prep · Mon 30 Nov – Tue 1 Dec')
   })
 
   it('says “No bookings yet.” when there are none', async () => {

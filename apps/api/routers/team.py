@@ -38,6 +38,7 @@ from ..schemas.team import (
     MyCrewSwitchResponse,
     MyScheduleDay,
     MyScheduleEntry,
+    MyScheduleGroup,
     MyScheduleResponse,
     TeamContact,
     TeamCrewRequest,
@@ -397,6 +398,12 @@ def set_my_roles(
     return _my_profile(db, membership)
 
 
+def _schedule_day(day: service.ScheduleDay) -> MyScheduleDay:
+    return MyScheduleDay(
+        date=day.date, call_time=day.call_time, wrap_time=day.wrap_time, location=day.location, day_type=day.day_type
+    )
+
+
 @router.get("/me/schedule", response_model=MyScheduleResponse)
 def read_my_schedule(
     db: Session = Depends(get_db),
@@ -423,9 +430,15 @@ def read_my_schedule(
                 location=entry.block.location,
                 first_date=entry.days[0].date,
                 last_date=entry.days[-1].date,
-                days=[
-                    MyScheduleDay(date=d.date, call_time=d.call_time, wrap_time=d.wrap_time, location=d.location)
-                    for d in entry.days
+                days=[_schedule_day(d) for d in entry.days],
+                groups=[
+                    MyScheduleGroup(
+                        day_type=group.day_type,
+                        first_date=group.days[0].date,
+                        last_date=group.days[-1].date,
+                        days=[_schedule_day(d) for d in group.days],
+                    )
+                    for group in service.group_days(entry.days)
                 ],
             )
         )

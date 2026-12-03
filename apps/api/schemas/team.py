@@ -14,6 +14,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict
 
 from ..models.company import CompanyRole
+from .project import ProjectDayType
 
 CrewState = Literal["not_crew", "crew", "needs_link"]
 RoleSetBy = Literal["admin", "self"]
@@ -134,6 +135,18 @@ class MyScheduleDay(BaseModel):
     call_time: Optional[time] = None
     wrap_time: Optional[time] = None
     location: Optional[str] = None
+    #: This day's own type on the calendar, not the strip's (UI-3 part 8).
+    day_type: ProjectDayType = "shoot"
+
+
+class MyScheduleGroup(BaseModel):
+    """Consecutive days of one type ("Shoot · Thu 3 – Fri 4"), each day with
+    its call and wrap. An off day is a gap between groups, never a group."""
+
+    day_type: ProjectDayType
+    first_date: date
+    last_date: date
+    days: list[MyScheduleDay]
 
 
 class MyScheduleEntry(BaseModel):
@@ -150,6 +163,7 @@ class MyScheduleEntry(BaseModel):
     first_date: date
     last_date: date
     days: list[MyScheduleDay] = []
+    groups: list[MyScheduleGroup] = []
 
 
 class MyScheduleResponse(BaseModel):

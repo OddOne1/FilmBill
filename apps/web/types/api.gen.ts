@@ -14079,6 +14079,12 @@ export interface components {
              * Format: date
              */
             date: string;
+            /**
+             * Day Type
+             * @default shoot
+             * @enum {string}
+             */
+            day_type: "prep" | "shoot" | "travel" | "wrap" | "post" | "office" | "off";
             /** Location */
             location?: string | null;
             /** Wrap Time */
@@ -14105,6 +14111,11 @@ export interface components {
              */
             first_date: string;
             /**
+             * Groups
+             * @default []
+             */
+            groups: components["schemas"]["MyScheduleGroup"][];
+            /**
              * Last Date
              * Format: date
              */
@@ -14129,6 +14140,30 @@ export interface components {
             status: "scheduled" | "booked";
             /** Strip Name */
             strip_name: string;
+        };
+        /**
+         * MyScheduleGroup
+         * @description Consecutive days of one type ("Shoot · Thu 3 – Fri 4"), each day with
+         *     its call and wrap. An off day is a gap between groups, never a group.
+         */
+        MyScheduleGroup: {
+            /**
+             * Day Type
+             * @enum {string}
+             */
+            day_type: "prep" | "shoot" | "travel" | "wrap" | "post" | "office" | "off";
+            /** Days */
+            days: components["schemas"]["MyScheduleDay"][];
+            /**
+             * First Date
+             * Format: date
+             */
+            first_date: string;
+            /**
+             * Last Date
+             * Format: date
+             */
+            last_date: string;
         };
         /** MyScheduleResponse */
         MyScheduleResponse: {

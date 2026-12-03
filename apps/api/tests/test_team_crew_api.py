@@ -620,12 +620,84 @@ def test_my_schedule_is_my_own_bookings_only(pg_client, pg_db, world):
     assert {key for _, key in [(p, p.rsplit(".", 1)[-1]) for p, _ in _walk(body)]} <= {
         "available", "upcoming", "past", "assignment_id", "project_id", "project_name", "strip_name",
         "role_name", "status", "note", "location", "first_date", "last_date", "days", "date",
-        "call_time", "wrap_time",
+        "call_time", "wrap_time", "day_type", "groups",
     }
     # The positive half: Max's own schedule does show his booking.
     max_body = pg_client.get("/me/schedule", headers=_h(w, "max")).json()
     assert [e["assignment_id"] for e in max_body["upcoming"]] == [str(theirs.id)]
     assert str(cancelled.id) not in {e["assignment_id"] for e in max_body["past"]}
+
+
+def _strip_day(db, block, when):
+    from apps.api.models.project import ProjectDay
+
+    return db.query(ProjectDay).filter(ProjectDay.block_id == block.id, ProjectDay.date == when, ProjectDay.is_active.is_(True)).one()
+
+
+def _groups(entry):
+    return [(g["day_type"], g["first_date"], g["last_date"], [d["call_time"] for d in g["days"]]) for g in entry["groups"]]
+
+
+def test_my_schedule_says_each_days_own_type_and_groups_consecutive_days(pg_client, pg_db, world):
+    """UI-3 part 8. Mathias's bug: a strip of shoot, shoot, travel showed
+    only "Shoot". The travel day is its own group, with its call and wrap."""
+    w = world
+    pg_client.put("/me/crew", headers=_h(w, "nora"), json={"is_crew": True})
+    pg_db.expire_all()
+    nora = pg_db.query(Party).filter(Party.user_id == w["nora"].id).one()
+    _strip_day(pg_db, w["shoot"], FUTURE + timedelta(days=2)).type = "travel"
+    booking = make_crew_assignment(pg_db, w["company"], w["spot"], w["shoot"], nora, status="booked", dates=[FUTURE + timedelta(days=n) for n in range(3)])
+    pg_db.commit()
+
+    entry = pg_client.get("/me/schedule", headers=_h(w, "nora")).json()["upcoming"][0]
+    assert entry["assignment_id"] == str(booking.id)
+    assert [d["day_type"] for d in entry["days"]] == ["shoot", "shoot", "travel"]
+    assert _groups(entry) == [
+        ("shoot", FUTURE.isoformat(), (FUTURE + timedelta(days=1)).isoformat(), ["08:00:00", "08:00:00"]),
+        ("travel", (FUTURE + timedelta(days=2)).isoformat(), (FUTURE + timedelta(days=2)).isoformat(), ["08:00:00"]),
+    ]
+
+
+def test_my_schedule_prints_an_off_day_as_a_gap_not_a_group(pg_client, pg_db, world):
+    """Shoot, off, shoot — even when the person is booked on the off day
+    too: two shoot groups with nothing between, never an "Off" group and
+    never one shoot group across the off day."""
+    w = world
+    pg_client.put("/me/crew", headers=_h(w, "nora"), json={"is_crew": True})
+    pg_db.expire_all()
+    nora = pg_db.query(Party).filter(Party.user_id == w["nora"].id).one()
+    _strip_day(pg_db, w["shoot"], FUTURE + timedelta(days=1)).type = "off"
+    make_crew_assignment(pg_db, w["company"], w["spot"], w["shoot"], nora, dates=[FUTURE + timedelta(days=n) for n in range(3)])
+    pg_db.commit()
+
+    entry = pg_client.get("/me/schedule", headers=_h(w, "nora")).json()["upcoming"][0]
+    assert [d["day_type"] for d in entry["days"]] == ["shoot", "off", "shoot"]
+    assert [(g["day_type"], g["first_date"], g["last_date"]) for g in entry["groups"]] == [
+        ("shoot", FUTURE.isoformat(), FUTURE.isoformat()),
+        ("shoot", (FUTURE + timedelta(days=2)).isoformat(), (FUTURE + timedelta(days=2)).isoformat()),
+    ]
+
+
+def test_my_schedule_day_types_come_from_my_company_only(pg_client, pg_db, world):
+    """Isolation: a day row of ANOTHER company that names my strip and date
+    (a travel day) is the victim; only the company filter on the day lookup
+    keeps it out. The positive half: my own day row's type does count."""
+    from apps.api.models.project import ProjectDay
+
+    w = world
+    pg_client.put("/me/crew", headers=_h(w, "nora"), json={"is_crew": True})
+    pg_db.expire_all()
+    nora = pg_db.query(Party).filter(Party.user_id == w["nora"].id).one()
+    theirs = make_project(pg_db, w["other"], name="Their spot", project_number="PRJ-X", start_date=PAST)
+    _strip_day(pg_db, w["shoot"], FUTURE).is_active = False
+    pg_db.add(ProjectDay(company_id=w["other"].id, project_id=theirs.id, block_id=w["shoot"].id, date=FUTURE, type="travel", is_active=True))
+    _strip_day(pg_db, w["shoot"], FUTURE + timedelta(days=1)).type = "prep"
+    make_crew_assignment(pg_db, w["company"], w["spot"], w["shoot"], nora, dates=[FUTURE, FUTURE + timedelta(days=1)])
+    pg_db.commit()
+
+    entry = pg_client.get("/me/schedule", headers=_h(w, "nora")).json()["upcoming"][0]
+    # The 1st: no day row of mine → the strip's own type, not their travel.
+    assert [d["day_type"] for d in entry["days"]] == ["shoot", "prep"]
 
 
 def test_my_schedule_is_empty_and_closed_when_not_crew(pg_client, pg_db, world):

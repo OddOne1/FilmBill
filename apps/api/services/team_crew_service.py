@@ -582,6 +582,43 @@ class ScheduleDay:
     call_time: Optional[object]
     wrap_time: Optional[object]
     location: Optional[str]
+    #: The type of THIS day on the calendar (UI-3 part 8, D206) — a strip
+    #: of shoot days can hold a travel day, and My schedule must say so.
+    day_type: str = "shoot"
+
+
+@dataclass
+class ScheduleGroup:
+    """Consecutive days of one type: "Shoot · Thu 3 – Fri 4"."""
+
+    day_type: str
+    days: list[ScheduleDay]
+
+
+#: A day of this type is no working day: it is a gap between groups, never
+#: a group of its own.
+OFF_DAY = "off"
+
+
+def group_days(days: list[ScheduleDay]) -> list[ScheduleGroup]:
+    """Runs of consecutive dates with the same day type, in date order. An
+    off day — or a date the person is not booked on — ends the run and is
+    no group itself."""
+    groups: list[ScheduleGroup] = []
+    previous: Optional[ScheduleDay] = None
+    for day in sorted(days, key=lambda d: d.date):
+        if day.day_type != OFF_DAY:
+            continues = (
+                previous is not None
+                and previous.day_type == day.day_type
+                and (day.date - previous.date).days == 1
+            )
+            if continues:
+                groups[-1].days.append(day)
+            else:
+                groups.append(ScheduleGroup(day_type=day.day_type, days=[day]))
+        previous = day
+    return groups
 
 
 @dataclass
@@ -655,6 +692,7 @@ def my_schedule(db: Session, company_id: uuid.UUID, party_id: uuid.UUID) -> list
                     call_time=day.call_time or (pday.call_time if pday else None) or block.default_call_time,
                     wrap_time=day.wrap_time or (pday.wrap_time if pday else None) or block.default_wrap_time,
                     location=(pday.location if pday else None) or block.location,
+                    day_type=pday.type if pday else block.type,
                 )
             )
         out.append(
