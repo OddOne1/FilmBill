@@ -17,6 +17,7 @@ import type {
   RollupTracking,
 } from '@/types'
 import { EntryForm, type EntryKind } from './budget-costs'
+import { entriesByLine, QuickCostCell } from './budget-quick-cost'
 import {
   glossary,
   PHASE_CLICK_HINT,
@@ -143,6 +144,8 @@ export function PhaseSheet({
   phase,
   onOpenLine,
   canEdit = false,
+  closed = false,
+  canPickParty = false,
   onChange,
 }: {
   sheet: BudgetSheet
@@ -150,9 +153,36 @@ export function PhaseSheet({
   phase: Exclude<Phase, 'estimate'>
   onOpenLine: (line: BudgetLine) => void
   canEdit?: boolean
+  /** UI-3: a closed budget says "reopen first" where the cells would be. */
+  closed?: boolean
+  canPickParty?: boolean
   onChange?: () => Promise<void> | void
 }) {
   const [collapsed, setCollapsed] = React.useState<Set<string>>(new Set())
+  // UI-3 part 2: Ordered and Spent are typed into the line's own cell.
+  const quickKind: EntryKind | null = phase === 'committed' ? 'commitment' : phase === 'actual' ? 'actual' : null
+  const [ledger, setLedger] = React.useState<BudgetLedger | null>(null)
+  const [adding, setAdding] = React.useState<EntryKind | null>(null)
+  const loadLedger = React.useCallback(async () => {
+    try {
+      const answer = await api.get<BudgetLedger>(`/budgets/${sheet.budget.id}/ledger`)
+      setLedger(answer && Array.isArray(answer.commitments) ? answer : { commitments: [], actuals: [] })
+    } catch {
+      // The cells still take amounts; only the "n entries" links are missing.
+      setLedger(null)
+    }
+  }, [sheet.budget.id])
+  React.useEffect(() => {
+    if (quickKind || adding) void loadLedger()
+  }, [quickKind, adding, loadLedger])
+  const quickEntries = React.useMemo(
+    () => (quickKind && ledger ? entriesByLine(ledger.commitments ?? [], ledger.actuals ?? [], quickKind) : new Map()),
+    [quickKind, ledger],
+  )
+  const afterQuickSave = async () => {
+    await onChange?.()
+    await loadLedger()
+  }
   const [bulk, setBulk] = React.useState<{ sectionId: string; answer: BulkFinish } | null>(null)
   const [bulkError, setBulkError] = React.useState<string | null>(null)
   const linesById = React.useMemo(() => new Map(sheet.lines.map((line) => [line.id, line])), [sheet.lines])
@@ -279,7 +309,19 @@ export function PhaseSheet({
                 </td>
                 <td className="py-1 pr-2 text-right tabular-nums text-text-secondary">{formatAmount(row?.estimate_cost)}</td>
                 <td data-testid="phase-line-value" className="py-1 pr-2 text-right tabular-nums">
-                  {phaseText(row, phase)}
+                  {quickKind ? (
+                    <QuickCostCell
+                      budgetId={sheet.budget.id}
+                      line={line}
+                      kind={quickKind}
+                      value={phaseText(row, phase)}
+                      entries={quickEntries.get(line.id) ?? []}
+                      canEdit={canEdit}
+                      onSaved={afterQuickSave}
+                    />
+                  ) : (
+                    phaseText(row, phase)
+                  )}
                 </td>
                 <td />
               </tr>
@@ -295,6 +337,57 @@ export function PhaseSheet({
       <p data-testid="phase-explained" className="mb-2 text-xs text-text-secondary">
         {PHASE_SENTENCE[phase]} {PHASE_CLICK_HINT}
       </p>
+      {quickKind && canEdit && (
+        <p data-testid="quick-cost-hint" className="mb-2 text-xs text-text-secondary">
+          Click an amount in the {quickKind === 'commitment' ? 'Ordered' : 'Spent'} column to add one for that line.
+        </p>
+      )}
+      {!canEdit && (
+        <p data-testid="quick-cost-read-only" className="mb-2 text-xs text-text-tertiary">
+          {closed
+            ? 'This budget is closed: costs, still to spend and finishing lines are refused. Reopen it first.'
+            : 'The amounts are read-only here: adding or voiding costs needs the budget edit permission.'}
+        </p>
+      )}
+      {canEdit &&
+        (adding ? (
+          <div className="mb-3 max-w-2xl">
+            <div className="mb-1 flex gap-2 text-xs">
+              {(['commitment', 'actual'] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-pressed={adding === kind}
+                  onClick={() => setAdding(kind)}
+                  className={adding === kind ? 'font-medium text-text-primary underline' : 'text-text-secondary'}
+                >
+                  {kind === 'commitment' ? 'An order' : 'A spent amount'}
+                </button>
+              ))}
+            </div>
+            <EntryForm
+              key={adding}
+              kind={adding}
+              sheet={sheet}
+              canPickParty={canPickParty}
+              openCommitments={(ledger?.commitments ?? []).filter((row) => row.status === 'open' && !row.is_voided)}
+              onSaved={async () => {
+                setAdding(null)
+                await afterQuickSave()
+              }}
+              onCancel={() => setAdding(null)}
+            />
+          </div>
+        ) : (
+          <button
+            type="button"
+            data-testid="add-another-cost"
+            onClick={() => setAdding(quickKind ?? 'commitment')}
+            className="mb-2 text-xs text-accent hover:underline"
+          >
+            Add another cost…
+          </button>
+        ))}
       {bulkError && (
         <p role="alert" className="mb-2 text-sm text-danger">
           {bulkError}

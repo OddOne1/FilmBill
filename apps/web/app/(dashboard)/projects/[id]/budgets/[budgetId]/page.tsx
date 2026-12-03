@@ -363,6 +363,8 @@ export default function BudgetPage() {
                   phase={phase}
                   onOpenLine={setDrawerLine}
                   canEdit={costsEditable}
+                  closed={closed}
+                  canPickParty={access.canViewParties}
                   onChange={reload}
                 />
               )}

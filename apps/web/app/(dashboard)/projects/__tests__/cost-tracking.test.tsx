@@ -107,8 +107,9 @@ describe('the phase switch', () => {
     const table = await screen.findByTestId('phase-sheet')
     expect(table.getAttribute('data-phase')).toBe('actual')
     expect(screen.queryByTestId('budget-sheet')).toBeNull()
-    expect(within(phaseLine('l-gaffer')).getByTestId('phase-line-value').textContent).toBe(formatAmount('1500.00'))
-    expect(within(phaseLine('l-dop')).getByTestId('phase-line-value').textContent).toBe(formatAmount('0.00'))
+    // UI-3: the amount is the cell's button; the "1 entry" link sits under it.
+    expect(within(phaseLine('l-gaffer')).getByTestId('quick-cost-cell').textContent).toBe(formatAmount('1500.00'))
+    expect(within(phaseLine('l-dop')).getByTestId('quick-cost-cell').textContent).toBe(formatAmount('0.00'))
     // 1 500.00 on the Gaffer line plus 150.00 booked on the section alone.
     // The API says 1 650.00; a sheet that summed its rows would say 1 500.00.
     expect(within(phaseSection('s-crew')).getByTestId('phase-section-value').textContent).toBe(formatAmount('1650.00'))
