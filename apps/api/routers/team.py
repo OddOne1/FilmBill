@@ -47,7 +47,7 @@ from ..schemas.team import (
     TeamRole,
     TeamStopResponse,
 )
-from ..services import audit, crew_roles_service, crew_service
+from ..services import audit, crew_roles_service, crew_service, project_service
 from ..services import team_crew_service as service
 
 router = APIRouter(tags=["team"])
@@ -415,6 +415,7 @@ def read_my_schedule(
     if party is None or not party.is_crew:
         return MyScheduleResponse(available=False)
     today = date.today()
+    can_open = project_service.may_open(membership)
     entries = []
     for entry in service.my_schedule(db, membership.company_id, party.id):
         row = entry.assignment
@@ -423,6 +424,8 @@ def read_my_schedule(
                 assignment_id=row.id,
                 project_id=row.project_id,
                 project_name=entry.project_name,
+                block_id=entry.block.id,
+                can_open_project=can_open,
                 strip_name=service.strip_name(entry.block),
                 role_name=entry.role_name,
                 status=row.status,

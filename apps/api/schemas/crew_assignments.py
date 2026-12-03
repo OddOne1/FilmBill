@@ -48,6 +48,13 @@ class CrewAssignmentDayResponse(BaseModel):
     #: Own, else the day's, else the strip's default.
     effective_call_time: Optional[dt.time] = None
     effective_wrap_time: Optional[dt.time] = None
+    #: E-fixes. What an empty own field shows, greyed: the day's time, else
+    #: the strip's default, with `"day"` / `"strip"` saying which; both null
+    #: when nothing is set anywhere ("not set").
+    inherited_call_time: Optional[dt.time] = None
+    inherited_call_source: Optional[Literal["day", "strip"]] = None
+    inherited_wrap_time: Optional[dt.time] = None
+    inherited_wrap_source: Optional[Literal["day", "strip"]] = None
     #: The project day's type on that date (`shoot`, `travel` …), null for a
     #: date in the strip's range with no day row.
     day_type: Optional[str] = None

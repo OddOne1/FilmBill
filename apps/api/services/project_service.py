@@ -48,6 +48,16 @@ class ProjectError(ValueError):
 # Named fields rather than the whole row, for `audit.snapshot`'s reason:
 # adding a column must not silently start logging it.
 
+#: E-fixes. The one rule that opens a project (`GET /projects/{id}` and
+#: its tabs): the routes require it, and My schedule asks it to decide
+#: whether a project name is a link — so a link never leads to a 404.
+OPEN_PERMISSION = "projects.view"
+
+
+def may_open(membership) -> bool:
+    return membership.can(OPEN_PERMISSION)
+
+
 PROJECT_AUDITED: tuple[str, ...] = (
     "project_number",
     "name",

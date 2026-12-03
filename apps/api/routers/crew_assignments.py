@@ -25,6 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, or_, true
 from sqlalchemy.orm import Session
 
+from ..billing.documents.callsheet import times
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.catalog import Item
@@ -276,17 +277,19 @@ def responses(db: Session, membership: Membership, rows: list[CrewAssignment]) -
         day_rows = []
         for day in days[row.id]:
             pday = project_days.get((row.block_id, day.date))
+            call, call_from = times.inherited_call(pday, block)
+            wrap, wrap_from = times.inherited_wrap(pday, block)
             day_rows.append(
                 CrewAssignmentDayResponse(
                     date=day.date,
                     call_time=day.call_time,
                     wrap_time=day.wrap_time,
-                    effective_call_time=day.call_time
-                    or (pday.call_time if pday else None)
-                    or (block.default_call_time if block else None),
-                    effective_wrap_time=day.wrap_time
-                    or (pday.wrap_time if pday else None)
-                    or (block.default_wrap_time if block else None),
+                    effective_call_time=times.resolve_call(day, pday, block),
+                    effective_wrap_time=times.resolve_wrap(day, pday, block),
+                    inherited_call_time=call,
+                    inherited_call_source=call_from,
+                    inherited_wrap_time=wrap,
+                    inherited_wrap_source=wrap_from,
                     day_type=pday.type if pday else None,
                 )
             )

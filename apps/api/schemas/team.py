@@ -155,6 +155,11 @@ class MyScheduleEntry(BaseModel):
     assignment_id: uuid.UUID
     project_id: uuid.UUID
     project_name: str
+    #: E-fixes. The strip, so the page can open the project's calendar with
+    #: it; and whether the caller may open the project at all — decided on
+    #: the server by the rule that opens it. False: plain text, no link.
+    block_id: uuid.UUID
+    can_open_project: bool = False
     strip_name: str
     role_name: Optional[str] = None
     status: Literal["scheduled", "booked"]

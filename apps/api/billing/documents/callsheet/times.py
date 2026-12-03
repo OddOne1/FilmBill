@@ -13,7 +13,7 @@ dict, a plain object), so a test needs no database.
 from __future__ import annotations
 
 from datetime import time
-from typing import Any, Optional
+from typing import Any, Optional, Tuple
 
 
 def _get(source: Any, name: str) -> Optional[time]:
@@ -57,3 +57,33 @@ def day_call(project_day: Any, strip: Any) -> Optional[time]:
 
 def day_wrap(project_day: Any, strip: Any) -> Optional[time]:
     return resolve_wrap(None, project_day, strip)
+
+
+# ─── E-fixes: what an empty field inherits, and from where ──────────────────
+
+#: "day" or "strip"; None when nothing is set anywhere.
+Inherited = Tuple[Optional[time], Optional[str]]
+
+
+def _first(*pairs: Tuple[Optional[time], str]) -> Inherited:
+    for value, source in pairs:
+        if value is not None:
+            return value, source
+    return None, None
+
+
+def inherited_call(project_day: Any, strip: Any) -> Inherited:
+    """What a person's call is when they have none of their own: the day's,
+    else the strip's default — and which of the two it is."""
+    return _first((_get(project_day, "call_time"), "day"), (_get(strip, "default_call_time"), "strip"))
+
+
+def inherited_wrap(project_day: Any, strip: Any) -> Inherited:
+    return _first((_get(project_day, "wrap_time"), "day"), (_get(strip, "default_wrap_time"), "strip"))
+
+
+def own_or_none(value: Optional[time], inherited: Optional[time]) -> Optional[time]:
+    """A saved time that equals what the field inherits is not an override:
+    stored as one, a later change to the day or strip would silently stop
+    reaching it. So it is stored as nothing."""
+    return None if value is not None and value == inherited else value

@@ -49,20 +49,35 @@ function groupTitle(group: Pick<MyScheduleGroup, 'day_type' | 'first_date' | 'la
 }
 
 function groupByProject(entries: MyScheduleEntry[]) {
-  const groups: { project: string; entries: MyScheduleEntry[] }[] = []
+  const groups: { project: string; projectId: string; canOpen: boolean; entries: MyScheduleEntry[] }[] = []
   for (const entry of entries) {
     const last = groups[groups.length - 1]
-    if (last && last.project === entry.project_name) last.entries.push(entry)
-    else groups.push({ project: entry.project_name, entries: [entry] })
+    if (last && last.projectId === entry.project_id) last.entries.push(entry)
+    else groups.push({ project: entry.project_name, projectId: entry.project_id, canOpen: entry.can_open_project ?? false, entries: [entry] })
   }
   return groups
+}
+
+/** E-fixes: the project's calendar with this strip open. Only when the API
+ *  says the caller may open the project — otherwise the name is plain text,
+ *  never a link that answers 404. */
+function stripHref(entry: MyScheduleEntry) {
+  return `/projects/${entry.project_id}?tab=calendar&strip=${entry.block_id}`
 }
 
 function Entry({ entry }: { entry: MyScheduleEntry }) {
   return (
     <li data-testid="schedule-entry" className="rounded-md border border-border px-3 py-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium text-text-primary">{entry.strip_name}</span>
+        {entry.can_open_project ? (
+          <Link data-testid="schedule-strip-link" href={stripHref(entry)} className="font-medium text-text-primary hover:underline">
+            {entry.strip_name}
+          </Link>
+        ) : (
+          <span data-testid="schedule-strip" className="font-medium text-text-primary">
+            {entry.strip_name}
+          </span>
+        )}
         <span className="text-text-secondary">
           {entry.first_date === entry.last_date ? day(entry.first_date) : `${day(entry.first_date)} – ${day(entry.last_date)}`}
         </span>
@@ -117,9 +132,15 @@ function Section({ title, entries }: { title: string; entries: MyScheduleEntry[]
     <section className="mt-6">
       <h2 className="text-sm font-medium text-text-primary">{title}</h2>
       {groupByProject(entries).map((group, index) => (
-        <div key={`${group.project}-${index}`} className="mt-3">
+        <div key={`${group.projectId}-${index}`} className="mt-3">
           <h3 data-testid="schedule-project" className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
-            {group.project}
+            {group.canOpen ? (
+              <Link data-testid="schedule-project-link" href={stripHref(group.entries[0])} className="hover:underline">
+                {group.project}
+              </Link>
+            ) : (
+              group.project
+            )}
           </h3>
           <ul className="mt-1 space-y-2">
             {group.entries.map((entry) => (

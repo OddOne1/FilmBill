@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from ..billing.planning import effective_location
+from ..billing.documents.callsheet import times
 from ..database import get_db
 from ..middleware.company import Membership, require
 from ..models.location import Location
@@ -147,8 +148,12 @@ def _day(day: ProjectDay, block: Optional[ProjectBlock], book: Optional[Book] = 
         location_ref=book.ref(own),
         effective_location_ref=book.ref(effective.location),
         effective_location_source=effective.source,
-        effective_call_time=day.call_time or (block.default_call_time if block else None),
-        effective_wrap_time=day.wrap_time or (block.default_wrap_time if block else None),
+        effective_call_time=times.day_call(day, block),
+        effective_wrap_time=times.day_wrap(day, block),
+        effective_call_source=times.inherited_call(day, block)[1],
+        effective_wrap_source=times.inherited_wrap(day, block)[1],
+        inherited_call_time=block.default_call_time if block else None,
+        inherited_wrap_time=block.default_wrap_time if block else None,
         is_override=block is not None and day.type != block.type,
         has_own_data=calendar_service.has_own_data(day),
         updated_at=day.updated_at,

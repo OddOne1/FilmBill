@@ -27,10 +27,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from ..billing.documents.callsheet import times
 from ..database import get_db
 from ..middleware.company import Membership, require
 from ..models.party import Party
-from ..models.project import Budget, Project, ProjectDay
+from ..models.project import Budget, Project, ProjectBlock, ProjectDay
 from ..schemas.project import (
     ProjectCreate,
     ProjectDayList,
@@ -291,7 +292,7 @@ def create_project(
 def read_project(
     project_id: uuid.UUID,
     db: Session = Depends(get_db),
-    membership: Membership = Depends(require("projects.view")),
+    membership: Membership = Depends(require(project_service.OPEN_PERMISSION)),
 ):
     return _one(db, _project_or_404(db, membership, project_id))
 
@@ -599,6 +600,15 @@ def update_day(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Location not found") from None
         except location_service.LocationError as error:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from None
+
+    if row.block_id is not None:
+        # E-fixes: the strip's default time saved on the day is not the day's
+        # own — stored, a later change to the strip would stop reaching it.
+        block = db.get(ProjectBlock, row.block_id)
+        if "call_time" in changes:
+            changes["call_time"] = times.own_or_none(changes["call_time"], block.default_call_time if block else None)
+        if "wrap_time" in changes:
+            changes["wrap_time"] = times.own_or_none(changes["wrap_time"], block.default_wrap_time if block else None)
 
     before = audit.snapshot(row, project_service.PROJECT_DAY_AUDITED)
     for field_name, value in changes.items():

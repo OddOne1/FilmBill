@@ -5,6 +5,7 @@ import { fillFrom } from '@/lib/date-fields'
 import { ChevronDown, ChevronRight, Copy, Plane, Trash2, X } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
+import { InheritedTime } from '@/components/shared/inherited-time'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { cn } from '@/lib/utils'
 import { datesBetween, dayLabel, weekdayLetter, type IsoDate } from '@/lib/calendar-dates'
@@ -528,9 +529,9 @@ function ActionButton({
   )
 }
 
-/** One day's own location, call, wrap and notes. Empty fields show the
- *  strip's default as a placeholder — what the day shows until it has its
- *  own. */
+/** One day's own location, call, wrap and notes. An empty call or wrap
+ *  shows the strip's default, greyed and marked "from the strip" (E-fixes
+ *  5a) — what the day has until it has its own. */
 function DayDetails({
   projectId,
   day,
@@ -601,23 +602,25 @@ function DayDetails({
             <DayLocation projectId={projectId} day={day} canEdit={canEdit} actions={actions} />
           </Field>
           <Field label="Start time">
-            <TextInput
+            <InheritedTime
               label={`Start time ${day.date}`}
-              type="time"
-              value={day.call_time?.slice(0, 5) ?? ''}
-              placeholder={strip.default_call_time?.slice(0, 5)}
+              testId="day-call"
+              own={day.call_time}
+              inherited={day.inherited_call_time ?? strip.default_call_time}
+              source="strip"
               canEdit={canEdit}
-              onSave={(value) => save({ call_time: value || null })}
+              onChange={(value) => save({ call_time: value })}
             />
           </Field>
           <Field label="End time">
-            <TextInput
+            <InheritedTime
               label={`End time ${day.date}`}
-              type="time"
-              value={day.wrap_time?.slice(0, 5) ?? ''}
-              placeholder={strip.default_wrap_time?.slice(0, 5)}
+              testId="day-wrap"
+              own={day.wrap_time}
+              inherited={day.inherited_wrap_time ?? strip.default_wrap_time}
+              source="strip"
               canEdit={canEdit}
-              onSave={(value) => save({ wrap_time: value || null })}
+              onChange={(value) => save({ wrap_time: value })}
             />
           </Field>
           <Field label="Notes" className="col-span-2">
@@ -628,9 +631,6 @@ function DayDetails({
               onSave={(value) => save({ notes: value || null })}
             />
           </Field>
-          {!day.call_time && day.effective_call_time ? (
-            <p className="col-span-2 text-[11px] text-text-tertiary">Empty fields show the strip&rsquo;s default.</p>
-          ) : null}
         </div>
       )}
     </div>

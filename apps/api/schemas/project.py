@@ -243,6 +243,13 @@ class CalendarDayResponse(BaseModel):
     effective_location_source: Optional[Literal["day", "strip"]] = None
     effective_call_time: Optional[dt.time] = None
     effective_wrap_time: Optional[dt.time] = None
+    #: E-fixes. Whose the effective time is — the day's own or the strip's
+    #: default — which is what a crew member on this day inherits.
+    effective_call_source: Optional[Literal["day", "strip"]] = None
+    effective_wrap_source: Optional[Literal["day", "strip"]] = None
+    #: What the day's own empty field shows, greyed: the strip's default.
+    inherited_call_time: Optional[dt.time] = None
+    inherited_wrap_time: Optional[dt.time] = None
     is_override: bool = False
     #: Notes, a location or a time of its own — what a resize asks about
     #: before it takes the day out.

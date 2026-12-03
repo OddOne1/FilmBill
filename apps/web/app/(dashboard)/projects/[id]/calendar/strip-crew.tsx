@@ -1,6 +1,7 @@
 'use client'
 
 import { TeamChip } from '@/components/shared/team-chip'
+import { InheritedTime } from '@/components/shared/inherited-time'
 import * as React from 'react'
 import Link from 'next/link'
 import { AlertTriangle, Check, ChevronDown, ChevronRight, UserPlus, X } from 'lucide-react'
@@ -565,6 +566,22 @@ function AssignmentEditor({
   const base = `/projects/${projectId}/crew/${assignment.id}`
   const dates = datesBetween(strip.start_date, strip.end_date)
   const stripDays = new Map(strip.days.map((day) => [day.date, day]))
+  const ownDays = new Map(assignment.days.map((day) => [day.date, day]))
+  /** What an empty field shows: the API's inherited time for a day the
+   *  person has; for a day just ticked, the day's effective time (which is
+   *  what they will inherit), with its source. */
+  const inheritedOf = (date: IsoDate, key: 'call' | 'wrap') => {
+    const mine = ownDays.get(date)
+    if (mine) {
+      return key === 'call'
+        ? { time: mine.inherited_call_time, source: mine.inherited_call_source }
+        : { time: mine.inherited_wrap_time, source: mine.inherited_wrap_source }
+    }
+    const day = stripDays.get(date)
+    return key === 'call'
+      ? { time: day?.effective_call_time, source: day?.effective_call_source }
+      : { time: day?.effective_wrap_time, source: day?.effective_wrap_source }
+  }
   const initial = React.useMemo(
     () => new Map(assignment.days.map((day) => [day.date, { call: day.call_time?.slice(0, 5) ?? '', wrap: day.wrap_time?.slice(0, 5) ?? '' }])),
     [assignment.days],
@@ -658,24 +675,22 @@ function AssignmentEditor({
                   {weekdayLetter(date)} {dayLabel(date)}
                 </span>
                 <span className="w-12 text-text-tertiary">{day ? day.type : 'no day'}</span>
-                {on && editable && (
-                  <>
-                    <input
-                      type="time"
-                      aria-label={`Call on ${dayLabel(date, true)}`}
-                      value={days.get(date)?.call ?? ''}
-                      onChange={(event) => setTime(date, 'call', event.target.value)}
-                      className="h-6 w-20 rounded border border-border bg-bg-secondary px-1"
-                    />
-                    <input
-                      type="time"
-                      aria-label={`Wrap on ${dayLabel(date, true)}`}
-                      value={days.get(date)?.wrap ?? ''}
-                      onChange={(event) => setTime(date, 'wrap', event.target.value)}
-                      className="h-6 w-20 rounded border border-border bg-bg-secondary px-1"
-                    />
-                  </>
-                )}
+                {on &&
+                  (['call', 'wrap'] as const).map((key) => {
+                    const from = inheritedOf(date, key)
+                    return (
+                      <InheritedTime
+                        key={key}
+                        label={`${key === 'call' ? 'Call' : 'Wrap'} on ${dayLabel(date, true)}`}
+                        testId={`strip-crew-${key}`}
+                        own={days.get(date)?.[key] || null}
+                        inherited={from.time}
+                        source={from.source}
+                        canEdit={editable}
+                        onChange={(value) => setTime(date, key, value ?? '')}
+                      />
+                    )
+                  })}
               </li>
             )
           })}

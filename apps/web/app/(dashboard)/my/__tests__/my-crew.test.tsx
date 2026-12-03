@@ -140,6 +140,8 @@ function entry(overrides: Partial<MyScheduleEntry> = {}): MyScheduleEntry {
     assignment_id: 'a1',
     project_id: 'p1',
     project_name: 'Spot',
+    block_id: 'b1',
+    can_open_project: true,
     strip_name: 'Shoot',
     role_name: 'DoP',
     status: 'booked',
@@ -177,13 +179,34 @@ describe('My schedule', () => {
     seed()
   })
 
+  it('E-fixes: the project and strip names open the project’s calendar with that strip, as the API allows', async () => {
+    const schedule: MySchedule = {
+      available: true,
+      upcoming: [
+        entry({ project_id: 'p-from-api', block_id: 'b-from-api' }),
+        entry({ assignment_id: 'a3', project_id: 'p-closed', block_id: 'b-closed', project_name: 'Doku', strip_name: 'Dreh', can_open_project: false, ...single('2027-01-10') }),
+      ],
+      past: [],
+    }
+    vi.mocked(api.get).mockResolvedValue(schedule as never)
+    render(<MySchedulePage />)
+    const [open, closed] = await screen.findAllByTestId('schedule-entry')
+    expect(within(open).getByTestId('schedule-strip-link')).toHaveAttribute('href', '/projects/p-from-api?tab=calendar&strip=b-from-api')
+    expect(screen.getAllByTestId('schedule-project-link').map((a) => a.getAttribute('href'))).toEqual(['/projects/p-from-api?tab=calendar&strip=b-from-api'])
+    // May not open it: plain text, and no link anywhere points at it.
+    expect(within(closed).queryByTestId('schedule-strip-link')).toBeNull()
+    expect(within(closed).getByTestId('schedule-strip')).toHaveTextContent('Dreh')
+    expect(screen.getAllByTestId('schedule-project')[1]).toHaveTextContent('Doku')
+    expect(Array.from(document.querySelectorAll('a')).some((a) => a.getAttribute('href')?.includes('p-closed'))).toBe(false)
+  })
+
   it('lists my bookings grouped by project and strip, with role, status, call, wrap, location and the note', async () => {
     const schedule: MySchedule = {
       available: true,
       upcoming: [
         entry(),
         entry({ assignment_id: 'a2', strip_name: 'Reshoot', status: 'scheduled', note: null, ...single('2026-12-15') }),
-        entry({ assignment_id: 'a3', project_name: 'Doku', strip_name: 'Dreh', ...single('2027-01-10', 'Linz') }),
+        entry({ assignment_id: 'a3', project_id: 'p2', block_id: 'b9', project_name: 'Doku', strip_name: 'Dreh', ...single('2027-01-10', 'Linz') }),
       ],
       past: [],
     }

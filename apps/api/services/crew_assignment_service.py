@@ -48,6 +48,7 @@ from ..models.crew import (
 )
 from ..models.party import Party
 from ..models.project import Project, ProjectBlock, ProjectDay
+from ..billing.documents.callsheet import times
 from . import audit, crew_roles_service
 from .calendar_service import say
 
@@ -435,7 +436,19 @@ def _write_days(db: Session, row: CrewAssignment, wishes: list[DayWish]) -> None
     by_date: dict[date, CrewAssignmentDay] = {}
     for day in existing:
         by_date.setdefault(day.date, day)
-    wanted = {wish.date: wish for wish in wishes}
+    # E-fixes: a time equal to what the day (else the strip) gives is not an
+    # override — stored as one, a later change to the day would stop
+    # reaching this person.
+    block = db.get(ProjectBlock, row.block_id)
+    pdays = {d.date: d for d in strip_dates(db, block)} if block else {}
+    wanted = {
+        wish.date: DayWish(
+            date=wish.date,
+            call_time=times.own_or_none(wish.call_time, times.inherited_call(pdays.get(wish.date), block)[0]),
+            wrap_time=times.own_or_none(wish.wrap_time, times.inherited_wrap(pdays.get(wish.date), block)[0]),
+        )
+        for wish in wishes
+    }
     for day in existing:
         if day.is_active and day.date not in wanted:
             day.is_active = False

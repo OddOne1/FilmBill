@@ -355,13 +355,50 @@ describe('the strip panel: one row per person', () => {
     expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, false, true])
     fireEvent.click(boxes[2]) // untick 8 July
     fireEvent.click(boxes[1]) // tick 7 July, the off day
-    fireEvent.change(screen.getByLabelText('Call on 6 July 2026'), { target: { value: '06:30' } })
+    const call = screen.getByLabelText('Call on 6 July 2026')
+    fireEvent.change(call, { target: { value: '06:30' } })
+    fireEvent.blur(call) // a click on Save leaves the field first
     fireEvent.click(screen.getByTestId('strip-crew-save-days'))
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith('/projects/p1/crew/a1', {
         days: [
           { date: '2026-07-06', call_time: '06:30', wrap_time: null },
           { date: '2026-07-07', call_time: null, wrap_time: null },
+        ],
+      }),
+    )
+  })
+
+  it('E-fixes: each time says where it comes from — the day, the strip, own (with Reset) or not set', async () => {
+    vi.mocked(api.patch).mockResolvedValue(assignment())
+    renderCrew([
+      assignment({
+        days: [
+          { date: '2026-07-06', call_time: null, wrap_time: null, effective_call_time: '18:00:00', effective_wrap_time: '23:00:00', day_type: 'shoot',
+            inherited_call_time: '18:00:00', inherited_call_source: 'day', inherited_wrap_time: '23:00:00', inherited_wrap_source: 'day' },
+          { date: '2026-07-08', call_time: '06:00:00', wrap_time: null, effective_call_time: '06:00:00', effective_wrap_time: null, day_type: 'shoot',
+            inherited_call_time: '08:00:00', inherited_call_source: 'strip', inherited_wrap_time: null, inherited_wrap_source: null },
+        ],
+      }),
+    ])
+    fireEvent.click(screen.getByTestId('strip-crew-name'))
+    // Mathias's case: set on the day, the person's field is not empty.
+    expect(screen.getByLabelText('Call on 6 July 2026')).toHaveValue('18:00')
+    expect(screen.getByLabelText('Wrap on 6 July 2026')).toHaveValue('23:00')
+    const calls = screen.getAllByTestId('strip-crew-call-source').map((s) => s.textContent)
+    const wraps = screen.getAllByTestId('strip-crew-wrap-source').map((s) => s.textContent)
+    expect(calls).toEqual(['from the day', 'own'])
+    expect(wraps).toEqual(['from the day', 'not set'])
+    // Reset the own call on 8 July: back to the strip's, sent as no time.
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Call on 8 July 2026' }))
+    expect(screen.getByLabelText('Call on 8 July 2026')).toHaveValue('08:00')
+    expect(screen.getAllByTestId('strip-crew-call-source').map((s) => s.textContent)).toEqual(['from the day', 'from the strip'])
+    fireEvent.click(screen.getByTestId('strip-crew-save-days'))
+    await waitFor(() =>
+      expect(api.patch).toHaveBeenCalledWith('/projects/p1/crew/a1', {
+        days: [
+          { date: '2026-07-06', call_time: null, wrap_time: null },
+          { date: '2026-07-08', call_time: null, wrap_time: null },
         ],
       }),
     )

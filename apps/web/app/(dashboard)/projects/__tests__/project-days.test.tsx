@@ -584,6 +584,25 @@ describe('editing one day', () => {
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/projects/p1/days/b-main-2026-03-02', { wrap_time: '21:00' }))
   })
 
+  it('E-fixes: an empty time shows the strip’s, “from the strip”; an own one is “own” and Reset removes it', async () => {
+    vi.mocked(api.patch).mockResolvedValue({} as never)
+    const timed = strip('b-main', '2026-03-02', '2026-03-05', { label: 'Main shoot', default_call_time: '07:00:00', counts: { shoot: 4 } })
+    timed.days[1] = { ...timed.days[1], call_time: '06:00:00', effective_call_time: '06:00:00' }
+    current = calendar([timed])
+    await openDays()
+    fireEvent.click(stripDay('b-main', '2026-03-02'))
+    let details = await screen.findByTestId('day-details')
+    expect(within(details).getByLabelText('Start time 2026-03-02')).toHaveValue('07:00')
+    expect(within(details).getByTestId('day-call-source')).toHaveTextContent('from the strip')
+    expect(within(details).getByTestId('day-wrap-source')).toHaveTextContent('not set')
+    fireEvent.click(stripDay('b-main', '2026-03-03'))
+    details = await screen.findByTestId('day-details')
+    expect(within(details).getByLabelText('Start time 2026-03-03')).toHaveValue('06:00')
+    expect(within(details).getByTestId('day-call-source')).toHaveTextContent('own')
+    fireEvent.click(within(details).getByTestId('day-call-reset'))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/projects/p1/days/b-main-2026-03-03', { call_time: null }))
+  })
+
   it('saves a time without the field being left (Tab stays inside a time field in Chrome)', async () => {
     vi.mocked(api.patch).mockResolvedValue({} as never)
     await openDays()

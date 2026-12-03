@@ -9589,6 +9589,8 @@ export interface components {
              * Format: date
              */
             date: string;
+            /** Effective Call Source */
+            effective_call_source?: ("day" | "strip") | null;
             /** Effective Call Time */
             effective_call_time?: string | null;
             /** Effective Location */
@@ -9596,6 +9598,8 @@ export interface components {
             effective_location_ref?: components["schemas"]["LocationRef"] | null;
             /** Effective Location Source */
             effective_location_source?: ("day" | "strip") | null;
+            /** Effective Wrap Source */
+            effective_wrap_source?: ("day" | "strip") | null;
             /** Effective Wrap Time */
             effective_wrap_time?: string | null;
             /**
@@ -9608,6 +9612,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Inherited Call Time */
+            inherited_call_time?: string | null;
+            /** Inherited Wrap Time */
+            inherited_wrap_time?: string | null;
             /**
              * Is Override
              * @default false
@@ -10574,6 +10582,14 @@ export interface components {
             effective_call_time?: string | null;
             /** Effective Wrap Time */
             effective_wrap_time?: string | null;
+            /** Inherited Call Source */
+            inherited_call_source?: ("day" | "strip") | null;
+            /** Inherited Call Time */
+            inherited_call_time?: string | null;
+            /** Inherited Wrap Source */
+            inherited_wrap_source?: ("day" | "strip") | null;
+            /** Inherited Wrap Time */
+            inherited_wrap_time?: string | null;
             /** Wrap Time */
             wrap_time?: string | null;
         };
@@ -14241,6 +14257,16 @@ export interface components {
              * Format: uuid
              */
             assignment_id: string;
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /**
+             * Can Open Project
+             * @default false
+             */
+            can_open_project: boolean;
             /**
              * Days
              * @default []

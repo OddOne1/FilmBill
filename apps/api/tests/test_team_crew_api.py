@@ -12,6 +12,7 @@ Gaffer. A project "Spot" with a future strip "Shoot" and a past strip
 Every assertion reads the database or the API's own answer.
 """
 
+import json
 import os
 from datetime import date, datetime, time, timedelta, timezone
 
@@ -25,6 +26,7 @@ from apps.api.models.company import CompanyRole
 from apps.api.models.crew import CrewAssignment, PartyCrewRole
 from apps.api.models.party import Party, PartyContactPoint
 from apps.api.models.site_settings import SiteSettings
+from apps.api.services import permissions
 
 from .company_factories import (
     auth_headers,
@@ -620,12 +622,69 @@ def test_my_schedule_is_my_own_bookings_only(pg_client, pg_db, world):
     assert {key for _, key in [(p, p.rsplit(".", 1)[-1]) for p, _ in _walk(body)]} <= {
         "available", "upcoming", "past", "assignment_id", "project_id", "project_name", "strip_name",
         "role_name", "status", "note", "location", "first_date", "last_date", "days", "date",
-        "call_time", "wrap_time", "day_type", "groups",
+        "call_time", "wrap_time", "day_type", "groups", "block_id", "can_open_project",
     }
     # The positive half: Max's own schedule does show his booking.
     max_body = pg_client.get("/me/schedule", headers=_h(w, "max")).json()
     assert [e["assignment_id"] for e in max_body["upcoming"]] == [str(theirs.id)]
     assert str(cancelled.id) not in {e["assignment_id"] for e in max_body["past"]}
+
+
+def _nora_on_shoot(pg_client, pg_db, w):
+    assert pg_client.put("/me/crew", headers=_h(w, "nora"), json={"is_crew": True}).status_code == 200
+    pg_db.expire_all()
+    nora_contact = pg_db.query(Party).filter(Party.user_id == w["nora"].id, Party.company_id == w["company"].id).one()
+    make_crew_assignment(pg_db, w["company"], w["spot"], w["shoot"], nora_contact, status="booked", dates=[FUTURE])
+    pg_db.commit()
+    return nora_contact
+
+
+def test_my_schedule_links_the_project_and_strip_when_i_may_open_the_project(pg_client, pg_db, world):
+    w = world
+    _nora_on_shoot(pg_client, pg_db, w)
+    entry = pg_client.get("/me/schedule", headers=_h(w, "nora")).json()["upcoming"][0]
+    assert (entry["project_id"], entry["block_id"], entry["can_open_project"]) == (str(w["spot"].id), str(w["shoot"].id), True)
+    # The link's target opens for her: the project and its calendar with that strip.
+    assert pg_client.get(f"/projects/{entry['project_id']}", headers=_h(w, "nora")).status_code == 200
+    calendar = pg_client.get(f"/projects/{entry['project_id']}/calendar", headers=_h(w, "nora"))
+    assert calendar.status_code == 200
+    assert entry["block_id"] in {s["id"] for s in calendar.json()["strips"]}
+
+
+def test_my_schedule_is_plain_text_when_i_may_not_open_the_project(pg_client, pg_db, world, monkeypatch):
+    """Every role but the tax advisor may open projects today; narrowing the
+    rule shows the answer follows it — the same rule that 404s the project."""
+    w = world
+    _nora_on_shoot(pg_client, pg_db, w)
+    monkeypatch.setitem(
+        permissions.PERMISSIONS, "projects.view", permissions.PERMISSIONS["projects.view"] - {CompanyRole.staff}
+    )
+    entry = pg_client.get("/me/schedule", headers=_h(w, "nora")).json()["upcoming"][0]
+    assert entry["can_open_project"] is False
+    assert pg_client.get(f"/projects/{entry['project_id']}", headers=_h(w, "nora")).status_code == 404
+
+
+def test_my_schedule_links_never_carry_another_companys_ids(pg_client, pg_db, world):
+    """Nora works for both companies. Each company's schedule names only its
+    own project and strip; the other's ids appear nowhere in the answer."""
+    w = world
+    _nora_on_shoot(pg_client, pg_db, w)
+    grant(pg_db, w["other"], w["nora"], CompanyRole.staff)
+    pg_db.commit()
+    their_film = make_project(pg_db, w["other"], name="Fremd", project_number="PRJ-9", start_date=PAST)
+    their_strip = make_project_block(pg_db, w["other"], their_film, start_date=FUTURE, end_date=FUTURE, label="Their shoot")
+    their_nora = make_party(pg_db, w["other"], type="person", name="Nora Tester", is_crew=True)
+    their_nora.user_id = w["nora"].id
+    pg_db.commit()
+    make_crew_assignment(pg_db, w["other"], their_film, their_strip, their_nora, status="booked", dates=[FUTURE])
+    pg_db.commit()
+
+    ours = pg_client.get("/me/schedule", headers=_h(w, "nora")).text
+    theirs = pg_client.get("/me/schedule", headers=auth_headers(w["nora"], w["other"])).json()
+    assert str(their_film.id) not in ours and str(their_strip.id) not in ours and str(w["other"].id) not in ours
+    assert str(w["spot"].id) in ours and str(w["shoot"].id) in ours
+    assert [(e["project_id"], e["block_id"]) for e in theirs["upcoming"]] == [(str(their_film.id), str(their_strip.id))]
+    assert str(w["spot"].id) not in json.dumps(theirs)
 
 
 def _strip_day(db, block, when):
