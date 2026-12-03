@@ -412,3 +412,32 @@ timestamps.
 The general form: **"last" is a property of an ORDER BY, not of a list.**
 Any `[0]` or `[-1]` on a query result asserts an order; if the query does not
 state one, the assertion is about the storage engine's mood.
+
+## 21. A route that raised made the test wait forever, not fail
+
+**E-fixes, 2026-12-03.** A new restaurant-booking route used a constant its
+module had not imported. The route raised `NameError`, and the test did not
+fail: it sat there for about six hours. Postgres showed the test's connection
+"idle in transaction". Nothing printed.
+
+What happened [Likely — the stack and `pg_stat_activity` fit it, the lock was not traced]: Starlette's `TestClient` runs the app in a portal thread. An
+exception the app does not handle should come back up as the request's
+error. Here it came back up while the request's database session was still
+open inside a transaction, and the test's own session was waiting on a lock
+that the dead request held. Neither side could move. A real server would
+have answered 500 and rolled back. The harness instead turned a crash into a
+hang, and a hang looks like slowness, not like a failure.
+
+**What found it:** pytest's own `faulthandler_timeout`. With
+`-o faulthandler_timeout=120 -o faulthandler_exit_on_timeout=true`, a hung
+test dumps every thread's stack and exits after two minutes. The stack named
+the route and the line.
+
+**Use them on every local run of the API suite.** A test that does not
+finish is a failure; it should look like one within minutes, not six hours.
+CI's job timeout is the outer limit, but it says only "cancelled", not which
+test or which line.
+
+The general form: **a harness that turns a crash into a wait hides the
+crash.** When a test runs much longer than it should, assume an exception
+and get the stack. Do not wait for it to finish.

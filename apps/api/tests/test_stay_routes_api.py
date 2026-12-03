@@ -81,7 +81,8 @@ def test_dates_edited_from_the_crew_row_change_the_same_stay_with_one_audit_entr
     assert (row["stay_id"], row["check_in"], row["check_out"], row["nights"]) == (stay_id, ISO(6), ISO(10), 4)
     pg_db.expire_all()
     assert pg_db.query(HotelStay).count() == 1
-    events = pg_db.query(AuditEvent).filter(AuditEvent.action == "hotel_stay.updated").all()
+    # Ordered: "last" is a property of an ORDER BY (trap 20).
+    events = pg_db.query(AuditEvent).filter(AuditEvent.action == "hotel_stay.updated").order_by(AuditEvent.created_at).all()
     assert len(events) - before == 1
     assert events[-1].changes["check_in"] == [ISO(7), ISO(6)]
 

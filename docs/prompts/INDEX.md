@@ -43,6 +43,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | C1 | The call sheet: bound blocks, an editable sheet, released revisions with a PDF | [`41-filmbill-C1-call-sheet.md`](41-filmbill-C1-call-sheet.md) | `4cc4cc0`…closing commit | done — see notes |
 | UI2 | Item page layout, item names in English and German, a picture on every item, one booking row for crew and gear | [`42-filmbill-UI2-item-page-names-pictures-booking-rows.md`](42-filmbill-UI2-item-page-names-pictures-booking-rows.md) | `019d8c8`…closing commit | done — see notes |
 | UI3 | Simple cost entry on the budget, budgets archived, hover information, country dialog, the Calendar tab, calmer planners, My schedule by day type | [`43-filmbill-UI3-budget-entries-calendar-polish-planners.md`](43-filmbill-UI3-budget-entries-calendar-polish-planners.md) | `a460e58`…closing commit | done — see notes |
+| 44 / E-fixes | Hospital search causes and servers, map-link address and merge dialog, restaurant bookings, hotel stays on the crew row, call/wrap sources, My schedule links | [`44-filmbill-E-fixes-hospitals-map-import-hotel-stays-times.md`](44-filmbill-E-fixes-hospitals-map-import-hotel-stays-times.md) | `26d414c`…closing commit | done — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
@@ -1929,3 +1930,32 @@ gear → (D205). My schedule by each day's type (D206). No migration.
   FilmBill reachable from the internet, undecided (D210), bookings and the
   budget (D211, D196).
 - Not checked: the server, a real browser on the server, Safari.
+
+## E-fixes — hospitals, map import, restaurant bookings, hotel stays, times
+
+Full report: [`docs/reports/E-fixes-report.md`](../reports/E-fixes-report.md).
+
+**Built** (Mathias, 2026-12-03).
+* Hospital search (D213): one sentence per cause (cannot connect / busy /
+  unreadable), `OVERPASS_URLS` tried in order with one retry, a WARNING log
+  line without coordinates, and "Map services" on Settings → Admin.
+* Map links (D212, supersedes C2's no-geocoding in part): street,
+  postcode, city and country read from the link, and a Nominatim reverse
+  lookup for what is missing (only the coordinates leave the server). A
+  dialog that never overwrites silently; the distance between positions.
+* Restaurant bookings (D214), migration 0041.
+* Hotel stays (D215): edited on the crew row, suggested dates, Route both
+  ways or a reason.
+* Call and wrap (D216): shown with their source; a time equal to the
+  inherited one is no override.
+* My schedule (D217): links to the project's calendar.
+
+**Numbers.** API __API__; `-m realdb` __REALDB__; web 1285 / 105 files
+(1259 / 104). CI floors **4101 → __APIFLOOR__** and **2375 → __REALFLOOR__**.
+
+**Flagged.**
+- The cause on the server is not known yet. The health line and the
+  runbook command name it.
+- Restaurant confirmations are now hidden from staff (the hotel rule).
+- Not checked: the server, the real Overpass/Nominatim/Google/Apple
+  services, a real browser, Safari, 0041 on the server's data.
