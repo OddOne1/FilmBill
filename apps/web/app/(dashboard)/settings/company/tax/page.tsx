@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useUrlParam } from '@/lib/use-url-state'
 import { AlertTriangle, Check, Loader2, Plus, ShieldQuestion } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
@@ -70,7 +71,8 @@ const OVERRIDE_CHOICES: {
 ]
 
 export default function TaxPage() {
-  const [tab, setTab] = React.useState<Tab>('codes')
+  // UI-3 part 5: the tab is held in the address.
+  const [tab, setTab] = useUrlParam<Tab>('tab', 'codes', { allowed: ['codes', 'test', 'id-checks'] })
 
   return (
     <CompanySection

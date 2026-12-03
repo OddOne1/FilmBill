@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useUrlParam } from '@/lib/use-url-state'
 import { LayoutTemplate } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePermissions } from '@/hooks/use-permissions'
@@ -21,7 +22,8 @@ export default function DesignPage() {
   const { can, loaded } = usePermissions()
   const canView = loaded && can('design.view')
   const canEdit = loaded && can('design.edit')
-  const [tab, setTab] = React.useState<'themes' | 'layouts'>('themes')
+  // UI-3 part 5: the tab is held in the address.
+  const [tab, setTab] = useUrlParam<'themes' | 'layouts'>('tab', 'themes', { allowed: ['themes', 'layouts'] })
   const [catalog, setCatalog] = React.useState<Catalog | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const dirty = React.useRef(false)

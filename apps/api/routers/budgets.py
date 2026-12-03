@@ -1666,7 +1666,7 @@ def update_global(
             budget_service.BudgetError(
                 f"{row.key} is counted from the project's "
                 f"{day_type_of_source(row.source)} days and cannot be typed "
-                f"over. Add or remove a day in the Days tab and this follows."
+                f"over. Add or remove a day on the project's Calendar tab and this follows."
             )
         )
 

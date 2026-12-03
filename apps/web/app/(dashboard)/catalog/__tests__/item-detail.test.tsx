@@ -336,3 +336,20 @@ describe('the order of the item page', () => {
     expect(own).not.toContainElement(header)
   })
 })
+
+describe('the address holds the tab (UI-3 part 5)', () => {
+  it('?tab=rates reopens the Rates tab after a reload', async () => {
+    mockApi()
+    window.history.replaceState(null, '', '/catalog/i1?tab=rates')
+    render(<ItemDetailPage />)
+    await waitFor(() => expect(screen.getByTestId('item-tab-rates')).toHaveAttribute('aria-selected', 'true'))
+    expect(screen.getByTestId('item-tab-details')).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('a tab this item does not have falls back to Details', async () => {
+    mockApi()
+    window.history.replaceState(null, '', '/catalog/i1?tab=people')
+    render(<ItemDetailPage />)
+    await waitFor(() => expect(screen.getByTestId('item-tab-details')).toHaveAttribute('aria-selected', 'true'))
+  })
+})

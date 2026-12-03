@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useUrlParam } from '@/lib/use-url-state'
 import { Loader2, Plus, Search } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
@@ -57,23 +58,19 @@ const TABS: {
 ]
 
 /** The tab named by `?tab=` (an old `/crew` bookmark lands on `crew`). */
-function tabFromLocation(): string | null {
-  try {
-    const wanted = new URLSearchParams(window.location.search).get('tab')
-    return TABS.some((entry) => entry.key === wanted) ? wanted : null
-  } catch {
-    return null
-  }
-}
-
 export default function ContactsPage() {
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   const { can, loaded } = usePermissions()
   const canEdit = can('parties.edit')
 
-  const [tab, setTab] = React.useState('all')
-  const [search, setSearch] = React.useState('')
-  const [includeInactive, setIncludeInactive] = React.useState(false)
+  // UI-3 part 5 (D202): the tab, the search and "show inactive" are held
+  // in the address; typing in the search replaces the entry, not pushes.
+  const [tab, setTab] = useUrlParam<string>('tab', 'all', { allowed: TABS.map((entry) => entry.key) })
+  const [search, setSearchParam] = useUrlParam<string>('q', '', { mode: 'replace' })
+  const setSearch = (next: string) => setSearchParam(next)
+  const [inactiveParam, setInactiveParam] = useUrlParam<string>('inactive', '')
+  const includeInactive = inactiveParam === 'true'
+  const setIncludeInactive = (next: boolean) => setInactiveParam(next ? 'true' : '')
   const [page, setPage] = React.useState<PartyPage | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState(true)
@@ -81,12 +78,6 @@ export default function ContactsPage() {
   // Read after mount: `localStorage` does not exist during the server render.
   const [hidden, setHidden] = React.useState<ColumnKey[]>([])
   React.useEffect(() => setHidden(loadHiddenColumns()), [])
-  // Also after mount, for the same reason. Read once: after this the tab is
-  // the page's own state.
-  React.useEffect(() => {
-    const wanted = tabFromLocation()
-    if (wanted) setTab(wanted)
-  }, [])
   const crewTab = tab === 'crew'
   const allowed = availableColumns(canEdit)
   const columns = allowed.filter((column) => column.fixed || !hidden.includes(column.key))

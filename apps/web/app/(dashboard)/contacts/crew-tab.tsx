@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useUrlParam } from '@/lib/use-url-state'
 import Link from 'next/link'
 import { Download, Plus, Upload } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
@@ -57,14 +58,18 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
   const currency = active?.default_currency ?? 'EUR'
   // B2c-1: the list, or the availability grid (needs projects.view too).
   const canSeeAvailability = can('projects.view')
-  const [view, setView] = React.useState<'people' | 'availability'>('people')
+  // UI-3 part 5: the view and the filters are held in the address.
+  const [view, setView] = useUrlParam<'people' | 'availability'>('view', 'people', { allowed: ['people', 'availability'] })
   const [minRate, setMinRate] = React.useState('')
   const [maxRate, setMaxRate] = React.useState('')
 
-  const [role, setRole] = React.useState('')
+  const [role, setRoleParam] = useUrlParam<string>('role', '')
+  const setRole = (next: string) => setRoleParam(next)
   // R2. Team members (linked to a login) or freelancers; '' is everybody.
-  const [kind, setKind] = React.useState<'' | 'team' | 'freelance'>('')
-  const [sort, setSort] = React.useState('name')
+  const [kind, setKindParam] = useUrlParam<'' | 'team' | 'freelance'>('kind', '', { allowed: ['', 'team', 'freelance'] })
+  const setKind = (next: '' | 'team' | 'freelance') => setKindParam(next)
+  const [sort, setSortParam] = useUrlParam<string>('sort', 'name')
+  const setSort = (next: string) => setSortParam(next)
   const [page, setPage] = React.useState<CrewPage | null>(null)
   const [roles, setRoles] = React.useState<CrewRoleSuggestions>({ used: [], catalog: [], labor_items: [] })
   const [error, setError] = React.useState<string | null>(null)

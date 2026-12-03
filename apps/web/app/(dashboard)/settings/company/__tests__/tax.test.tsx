@@ -1306,3 +1306,13 @@ describe('the ID checks policy', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('the address holds the tab (UI-3 part 5)', () => {
+  it('?tab=test reopens Test a case after a reload', async () => {
+    mockApi()
+    window.history.replaceState(null, '', '/settings/company/tax?tab=test')
+    render(<TaxPage />)
+    expect(await screen.findByTestId('tax-proposal')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Test a case' })).toHaveAttribute('aria-selected', 'true')
+  })
+})

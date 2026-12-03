@@ -656,7 +656,7 @@ def test_a_computed_global_cannot_be_typed_over(pg_client, world, project):
     )
 
     assert response.status_code == 409, response.text
-    assert "Days tab" in response.json()["detail"]
+    assert "Calendar tab" in response.json()["detail"]
 
 
 def test_a_source_that_is_not_in_the_vocabulary_is_refused(

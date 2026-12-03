@@ -729,3 +729,17 @@ describe('the word on the screen is Contacts (P1b-4 part 4)', () => {
     }
   })
 })
+
+describe('the address holds the tab (UI-3 part 5)', () => {
+  it('?tab=tax reopens the Tax tab after a reload, and a click writes the tab', async () => {
+    mockApi()
+    window.history.replaceState(null, '', '/contacts/p-person?tab=tax')
+    render(<PartyDetailPage />)
+    await ready()
+    expect(screen.getByRole('tab', { name: 'Tax' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Basics' })).toHaveAttribute('aria-selected', 'false')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Addresses' }))
+    expect(new URLSearchParams(window.location.search).get('tab')).toBe('addresses')
+  })
+})

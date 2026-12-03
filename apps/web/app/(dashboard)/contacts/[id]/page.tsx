@@ -3,6 +3,7 @@
 import { TeamLoginLine } from './team-login'
 import { TeamChip } from '@/components/shared/team-chip'
 import * as React from 'react'
+import { useUrlParam } from '@/lib/use-url-state'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { AlertTriangle, Loader2, ShieldQuestion } from 'lucide-react'
@@ -90,7 +91,8 @@ export default function PartyDetailPage() {
   const { can, loaded } = usePermissions()
   const canEdit = can('parties.edit')
 
-  const [tab, setTab] = React.useState<Tab>('basics')
+  // UI-3 part 5: the tab is held in the address (`?tab=tax`).
+  const [tab, setTab] = useUrlParam<Tab>('tab', 'basics', { allowed: TABS.map(([key]) => key) })
   const [party, setParty] = React.useState<Party | null>(null)
   const [resolved, setResolved] = React.useState<ResolvedRecipient | null>(null)
   const [error, setError] = React.useState<string | null>(null)

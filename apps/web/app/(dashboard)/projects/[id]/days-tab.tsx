@@ -16,6 +16,7 @@ import {
 } from '@/lib/calendar-dates'
 import type { BlockChange, BlockCreate, CalendarStrip, CrewStripCounts, GearStripCounts, Project, ProjectCalendar, ProjectCrew, ProjectGear } from '@/types'
 import { usePermissions } from '@/hooks/use-permissions'
+import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
 import { DAY_TYPES } from '../projects-chrome'
 import { BookedDays, CreateStripForm, DayStripsList } from './calendar/calendar-parts'
 import { MonthGrid } from './calendar/month-grid'
@@ -25,7 +26,15 @@ import { StripGear } from './calendar/strip-gear'
 import { countsSentence, typeColour, typeLabel } from './calendar/shared'
 
 /**
- * The Days tab: the project calendar (B2a).
+ * The Calendar tab (called Days until UI-3): the project calendar (B2a).
+ *
+ * UI-3 part 5 (D202): the open strip and the month are held in the address
+ * (`?tab=calendar&strip=<id>&month=2026-12`), so a reload lands on the same
+ * place. Opening a strip pushes a history entry (Back closes it again);
+ * stepping through months replaces it (Back does not walk every month).
+ * Calendar and Booked days fit together at 1512 × 900: the month toolbar,
+ * the counts and the legend share one row, and the six weeks are a little
+ * shorter than before — still six, always (UI-1).
  *
  * A month grid with the project's strips drawn across their days — always
  * six weeks (`monthGrid`, UI-1), so it never changes height — the booked
@@ -53,17 +62,23 @@ export function DaysTab({
   project,
   canEdit,
   onChanged,
-  openStripId = null,
 }: {
   project: Project
   canEdit: boolean
   onChanged: () => void
-  /** Open this strip's panel (the Crew tab's "Open on the calendar"). */
-  openStripId?: string | null
 }) {
   const [calendar, setCalendar] = React.useState<ProjectCalendar | null>(null)
-  const [month, setMonth] = React.useState<string | null>(null)
-  const [selectedId, setSelectedId] = React.useState<string | null>(openStripId)
+  // The month in the address wins; without one, the month the calendar
+  // opens on by itself (the open strip's, today's, or the first planned).
+  const [monthParam, setMonthParam] = useUrlParam<string>('month', '', { mode: 'replace' })
+  const [defaultMonth, setDefaultMonth] = React.useState<string | null>(null)
+  const month = /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : defaultMonth
+  const setMonth = (next: string) => setMonthParam(next)
+  const [stripParam] = useUrlParam<string>('strip', '')
+  const selectedId = stripParam || null
+  const setSelectedId = React.useCallback((id: string | null) => writeUrlParams({ strip: id }), [])
+  const stripAtLoad = React.useRef(selectedId)
+  stripAtLoad.current = selectedId
   // B2c-1: crew on the strips. Needs parties.view as well (D111: staff see
   // the calendar, not who is on it).
   const { can, active } = usePermissions()
@@ -124,15 +139,15 @@ export function DaysTab({
       const fetched = await api.get<ProjectCalendar>(`/projects/${project.id}/calendar`)
       setCalendar(fetched)
       setError(null)
-      setMonth((current) => {
+      setDefaultMonth((current) => {
         if (current) return current
-        const opened = openStripId ? fetched.strips.find((strip) => strip.id === openStripId) : null
+        const wanted = stripAtLoad.current
+        const opened = wanted ? fetched.strips.find((strip) => strip.id === wanted) : null
         return opened ? opened.start_date.slice(0, 7) : initialMonth(fetched, today)
       })
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : 'Could not load the calendar')
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id, today])
 
   React.useEffect(() => {
@@ -238,21 +253,7 @@ export function DaysTab({
   }, [strips])
 
   return (
-    <div className="mt-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <p data-testid="day-counts" className="text-sm font-medium text-text-primary">
-          {calendar === null ? '' : countsSentence(calendar.counts, DAY_TYPES) || 'No days planned yet.'}
-        </p>
-        <p className="flex flex-wrap gap-3 text-[11px] text-text-tertiary">
-          {DAY_TYPES.map((type) => (
-            <span key={type} className="inline-flex items-center gap-1">
-              <span className={cn('h-2 w-3 rounded-sm', typeColour(type))} />
-              {typeLabel(type)}
-            </span>
-          ))}
-        </p>
-      </div>
-
+    <div className="mt-3">
       {calendar === null ? (
         <div className="mt-6 flex items-center gap-2 text-sm text-text-secondary">
           {error ? null : (
@@ -263,20 +264,31 @@ export function DaysTab({
         </div>
       ) : (
         <>
-          <div ref={gridTop} className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" aria-label="Previous month" onClick={() => setMonth(shiftMonth(shownMonth, -1))} className="rounded-md border border-border p-1.5 hover:bg-bg-secondary">
+          <div ref={gridTop} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <button type="button" aria-label="Previous month" onClick={() => setMonth(shiftMonth(shownMonth, -1))} className="rounded-md border border-border p-1 hover:bg-bg-secondary">
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <button type="button" onClick={() => setMonth(today.slice(0, 7))} className="rounded-md border border-border px-2.5 py-1 text-sm hover:bg-bg-secondary">
+            <button type="button" onClick={() => setMonth(today.slice(0, 7))} className="rounded-md border border-border px-2.5 py-0.5 text-sm hover:bg-bg-secondary">
               Today
             </button>
-            <button type="button" aria-label="Next month" onClick={() => setMonth(shiftMonth(shownMonth, 1))} className="rounded-md border border-border p-1.5 hover:bg-bg-secondary">
+            <button type="button" aria-label="Next month" onClick={() => setMonth(shiftMonth(shownMonth, 1))} className="rounded-md border border-border p-1 hover:bg-bg-secondary">
               <ChevronRight className="h-4 w-4" />
             </button>
             <h2 data-testid="calendar-month" className="ml-1 text-base font-semibold text-text-primary">
               {monthLabel(shownMonth)}
             </h2>
-            <div className="ml-auto flex items-center gap-2">
+            <p data-testid="day-counts" className="ml-3 text-sm font-medium text-text-primary">
+              {countsSentence(calendar.counts, DAY_TYPES) || 'No days planned yet.'}
+            </p>
+            <div className="ml-auto flex items-center gap-3">
+              <p className="flex flex-wrap gap-3 text-[11px] text-text-tertiary">
+                {DAY_TYPES.map((type) => (
+                  <span key={type} className="inline-flex items-center gap-1">
+                    <span className={cn('h-2 w-3 rounded-sm', typeColour(type))} />
+                    {typeLabel(type)}
+                  </span>
+                ))}
+              </p>
               {canEdit ? (
                 <button
                   type="button"
@@ -284,7 +296,7 @@ export function DaysTab({
                     setCreating(true)
                     setPick(null)
                   }}
-                  className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
+                  className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1 text-sm font-medium text-white"
                 >
                   <Plus className="h-4 w-4" /> Add strip
                 </button>
@@ -309,12 +321,6 @@ export function DaysTab({
               />
             </div>
           )}
-          {canEdit && !creating && !pick && (
-            <p className="mt-2 text-[11px] text-text-tertiary">
-              Drag across days to add a strip, or click a day and shift-click another. Click a day in a strip to edit it. Drag a strip to move it, its edges to change its dates.
-            </p>
-          )}
-
           {message && (
             <p data-testid="calendar-message" className="mt-2 text-sm text-text-secondary">
               {message}
@@ -326,7 +332,7 @@ export function DaysTab({
             </p>
           )}
 
-          <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-start">
+          <div className="mt-2 flex flex-col gap-4 lg:flex-row lg:items-start">
             {/* The calendar's column: the grid, and the Booked days strip
                 under it at the grid's own width (UI-1) — not under the side
                 panel as well. */}
@@ -364,7 +370,7 @@ export function DaysTab({
                 crewCounts={crewCounts}
                 gearCounts={gearCounts}
               />
-              <div className="mt-3 min-w-0">
+              <div className="mt-2 min-w-0">
                 <BookedDays
                   typesByDate={typesByDate}
                   currentMonth={shownMonth}
@@ -374,6 +380,13 @@ export function DaysTab({
                   }}
                 />
               </div>
+              {/* Under the fold on purpose: the calendar and the Booked
+                  days strip come first (UI-3 part 5). */}
+              {canEdit && !creating && !pick && (
+                <p data-testid="calendar-hint" className="mt-2 text-[11px] text-text-tertiary">
+                  Drag across days to add a strip, or click a day and shift-click another. Click a day in a strip to edit it. Drag a strip to move it, its edges to change its dates.
+                </p>
+              )}
               {dayOpen && (
                 <div className="absolute left-1/2 top-12 z-20 w-72 -translate-x-1/2">
                   <DayStripsList

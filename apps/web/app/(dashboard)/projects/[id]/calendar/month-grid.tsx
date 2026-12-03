@@ -171,7 +171,9 @@ export function MonthGrid(props: MonthGridProps) {
             role="row"
             data-testid="calendar-week"
             className="grid grid-cols-[2.75rem_repeat(7,minmax(0,1fr))] border-b border-border last:border-b-0"
-            style={{ gridTemplateRows: `1.625rem repeat(${MAX_LANES}, 1.5rem) 1.375rem` }}
+            // UI-3 part 5: a little shorter per week (7.5rem → 6.25rem) so the
+            // six weeks and the Booked days strip fit at 1512 × 900.
+            style={{ gridTemplateRows: `1.375rem repeat(${MAX_LANES}, 1.25rem) 1.125rem` }}
           >
             <div
               className="flex items-start justify-center border-r border-border pt-1.5 text-[11px] tabular-nums text-text-tertiary"
@@ -210,7 +212,7 @@ export function MonthGrid(props: MonthGridProps) {
                   )}
                   style={{ gridColumn: col + 2, gridRow: '1 / -1' }}
                 >
-                  <div className="flex items-center gap-1 px-1.5 pt-1 text-xs">
+                  <div className="flex items-center gap-1 px-1.5 pt-0.5 text-xs">
                     <span
                       data-testid={date === props.today ? 'calendar-today' : undefined}
                       className={cn(

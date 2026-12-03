@@ -1,7 +1,7 @@
 import type { CalendarDay, CalendarStrip } from '@/types'
 import { DAY_TYPE_LABELS } from '../../projects-chrome'
 
-/** One colour per day type, the same family the Days tab has always used. */
+/** One colour per day type, the same family the Calendar tab has always used. */
 export const TYPE_COLOURS: Record<string, string> = {
   prep: 'bg-sky-500/80',
   shoot: 'bg-accent',

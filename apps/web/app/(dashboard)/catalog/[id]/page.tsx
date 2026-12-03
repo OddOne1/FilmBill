@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useUrlParam } from '@/lib/use-url-state'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { ArrowLeft, Loader2 } from 'lucide-react'
@@ -93,11 +94,9 @@ export default function ItemDetailPage() {
   const itemId = params?.id
   const { loaded, canEdit, refused } = useCatalogAccess()
   const { can, active } = usePermissions()
-  const [tab, setTab] = React.useState<ItemTab>('details')
-  React.useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get('tab')
-    if (wanted) setTab(wanted as ItemTab)
-  }, [])
+  // UI-3 part 5: the tab is held in the address (`?tab=bookings`); a tab
+  // this item does not have falls back to Details where it is drawn.
+  const [tab, setTab] = useUrlParam<ItemTab>('tab', 'details')
 
   const [item, setItem] = React.useState<Item | null>(null)
   const [categories, setCategories] = React.useState<ItemCategory[]>([])

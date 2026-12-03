@@ -21,6 +21,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { api } from '@/lib/api'
+import { DAY_TYPES } from '../projects-chrome'
 import ProjectDetailPage from '../[id]/page'
 import type { BlockChange, CalendarDay, CalendarStrip, ProjectCalendar } from '@/types'
 import { datesBetween } from '@/lib/calendar-dates'
@@ -115,7 +116,7 @@ function mockApi() {
 
 async function openDays() {
   render(<ProjectDetailPage />)
-  fireEvent.click(await screen.findByRole('tab', { name: 'Days' }))
+  fireEvent.click(await screen.findByRole('tab', { name: 'Calendar' }))
   await screen.findAllByTestId('calendar-strip')
 }
 
@@ -358,26 +359,36 @@ describe('the strip panel', () => {
     expect(await screen.findByTestId('strip-panel')).toBeInTheDocument()
   })
 
-  it('marks a middle day as travel and shows the counts the API sends back', async () => {
+  it('one Day type dropdown: sets exactly the selected day, and the counts follow the API', async () => {
     const after = strip('b-main', '2026-03-02', '2026-03-05', { label: 'Main shoot', counts: { travel: 2, shoot: 2 } }, { '2026-03-02': 'travel', '2026-03-04': 'travel' })
     vi.mocked(api.put).mockResolvedValue(change({ strip: after, counts: { shoot: 6, travel: 2, prep: 1 } }) as never)
     await openDays()
     fireEvent.click(bar('b-main'))
     const panel = await screen.findByTestId('strip-panel')
 
-    expect(within(panel).getByText('Mark as travel')).toBeDisabled()
-    expect(within(panel).getByTestId('selection-hint')).toBeInTheDocument()
+    // Nothing selected: the control is off and says why (rule 17c).
+    expect(within(panel).getByRole('button', { name: 'Apply' })).toBeDisabled()
+    expect(within(panel).getByTestId('selection-hint')).toHaveTextContent('Select one or more days above to change their type.')
+
     fireEvent.click(within(panel).getByLabelText('4 March 2026, Shoot'))
-    fireEvent.click(within(panel).getByText('Mark as travel'))
+    const dayType = within(panel).getByLabelText('Day type') as HTMLSelectElement
+    expect(dayType.value).toBe('shoot')
+    const options = Array.from(dayType.options).filter((option) => option.value).map((option) => option.value)
+    // The options are the existing day types, nothing else.
+    expect(options).toEqual(DAY_TYPES)
+    fireEvent.change(dayType, { target: { value: 'travel' } })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }))
 
     await waitFor(() => expect(api.put).toHaveBeenCalled())
+    // Exactly the one selected day: the 2nd, 3rd and 5th are not sent.
     expect(vi.mocked(api.put).mock.calls[0]).toEqual(['/projects/p1/blocks/b-main/days', { days: [{ date: '2026-03-04', type: 'travel' }] }])
     await waitFor(() => expect(screen.getByTestId('day-counts').textContent).toBe('1 prep · 6 shoot · 2 travel'))
     expect(within(panel).getByTestId('strip-counts').textContent).toBe('2 shoot · 2 travel')
     expect(stripDay('b-main', '2026-03-04').getAttribute('data-type')).toBe('travel')
+    expect(stripDay('b-main', '2026-03-03').getAttribute('data-type')).toBe('shoot')
   })
 
-  it('selects a range with shift-click and adds one with ctrl-click', async () => {
+  it('a mixed selection asks for a type; the strip’s own type takes the days back to it', async () => {
     vi.mocked(api.put).mockResolvedValue(change() as never)
     await openDays()
     fireEvent.click(bar('b-main'))
@@ -385,21 +396,30 @@ describe('the strip panel', () => {
     fireEvent.click(within(panel).getByLabelText('3 March 2026, Shoot'))
     fireEvent.click(within(panel).getByLabelText('5 March 2026, Shoot'), { shiftKey: true })
     fireEvent.click(within(panel).getByLabelText('2 March 2026, Travel'), { ctrlKey: true })
-    fireEvent.click(within(panel).getByText('Back to shoot'))
+
+    const dayType = within(panel).getByLabelText('Day type') as HTMLSelectElement
+    expect(dayType.value).toBe('')
+    expect(within(panel).getByRole('button', { name: 'Apply' })).toBeDisabled()
+    expect(within(panel).getByTestId('day-type-hint')).toHaveTextContent('The selected days have different types.')
+
+    fireEvent.change(dayType, { target: { value: 'shoot' } })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }))
     await waitFor(() => expect(api.put).toHaveBeenCalled())
     expect(vi.mocked(api.put).mock.calls[0][1]).toEqual({
       days: ['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05'].map((date) => ({ date, type: null })),
     })
   })
 
-  it('first day and last day = travel are one click each', async () => {
-    vi.mocked(api.put).mockResolvedValue(change() as never)
+  it('no other day-type buttons are left: no Mark as, no Back to, no Set selected, no first/last day = travel', async () => {
     await openDays()
     fireEvent.click(bar('b-main'))
     const panel = await screen.findByTestId('strip-panel')
-    fireEvent.click(within(panel).getByText('Last day = travel'))
-    await waitFor(() => expect(api.put).toHaveBeenCalled())
-    expect(vi.mocked(api.put).mock.calls[0][1]).toEqual({ days: [{ date: '2026-03-05', type: 'travel' }] })
+    fireEvent.click(within(panel).getByLabelText('3 March 2026, Shoot'))
+    for (const gone of ['Mark as travel', 'Mark as off', 'Back to shoot', 'Set selected', 'First day = travel', 'Last day = travel']) {
+      expect(within(panel).queryByRole('button', { name: gone }), gone).toBeNull()
+    }
+    expect(within(panel).queryByLabelText('Override type')).toBeNull()
+    expect(within(within(panel).getByTestId('day-type-control')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Apply'])
   })
 
   it('moves and resizes through its fields', async () => {
@@ -598,5 +618,67 @@ describe('editing one day', () => {
     await openDays()
     expect(screen.queryByText('List')).toBeNull()
     expect(screen.queryByTestId('day-list')).toBeNull()
+  })
+})
+
+/**
+ * UI-3 part 5 (D202): a reload, or a pasted link, lands on the same place.
+ * Each test renders the page with the query string a reload would carry
+ * and asserts what is on screen — not what the hook returned.
+ */
+describe('the address holds the place', () => {
+  const tabSelected = (name: string) => screen.getByRole('tab', { name }).getAttribute('aria-selected')
+
+  it('the tab is called Calendar, and an old ?tab=days link still opens it', async () => {
+    window.history.replaceState(null, '', '/projects/p1?tab=days')
+    render(<ProjectDetailPage />)
+    await screen.findAllByTestId('calendar-strip')
+    expect(tabSelected('Calendar')).toBe('true')
+    expect(screen.queryByRole('tab', { name: 'Days' })).toBeNull()
+  })
+
+  it('?tab=calendar&strip=… reopens the strip panel, on the strip’s month', async () => {
+    window.history.replaceState(null, '', '/projects/p1?tab=calendar&strip=b-main')
+    render(<ProjectDetailPage />)
+    const panel = await screen.findByTestId('strip-panel')
+    expect(within(panel).getByText('Main shoot')).toBeInTheDocument()
+    expect(screen.getByTestId('calendar-month').textContent).toBe('March 2026')
+  })
+
+  it('?month=… reopens that month', async () => {
+    window.history.replaceState(null, '', '/projects/p1?tab=calendar&month=2026-04')
+    render(<ProjectDetailPage />)
+    await waitFor(() => expect(screen.getByTestId('calendar-month').textContent).toBe('April 2026'))
+  })
+
+  it('a tab click and opening a strip push a history entry; stepping months replaces it', async () => {
+    render(<ProjectDetailPage />)
+    const start = window.history.length
+    fireEvent.click(await screen.findByRole('tab', { name: 'Calendar' }))
+    await screen.findAllByTestId('calendar-strip')
+    expect(window.location.search).toBe('?tab=calendar')
+    expect(window.history.length).toBe(start + 1)
+
+    fireEvent.click(bar('b-main'))
+    await screen.findByTestId('strip-panel')
+    expect(new URLSearchParams(window.location.search).get('strip')).toBe('b-main')
+    expect(window.history.length).toBe(start + 2)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(screen.getByTestId('calendar-month').textContent).toBe('April 2026')
+    expect(new URLSearchParams(window.location.search).get('month')).toBe('2026-04')
+    expect(window.history.length).toBe(start + 2)
+  })
+
+  it('Back closes the strip again (the browser’s popstate is followed)', async () => {
+    render(<ProjectDetailPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Calendar' }))
+    await screen.findAllByTestId('calendar-strip')
+    fireEvent.click(bar('b-main'))
+    await screen.findByTestId('strip-panel')
+
+    window.history.back()
+    await waitFor(() => expect(screen.queryByTestId('strip-panel')).toBeNull())
+    expect(tabSelected('Calendar')).toBe('true')
   })
 })

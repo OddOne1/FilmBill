@@ -169,7 +169,7 @@ export function NewCallSheetDialog({
 
   const why = !strip
     ? strips && strips.length === 0
-      ? 'This project has no strips yet. Add one in the Days tab first.'
+      ? 'This project has no strips yet. Add one on the Calendar tab first.'
       : 'Choose a strip.'
     : !allDays && ticked.length === 0
       ? 'Tick at least one day.'

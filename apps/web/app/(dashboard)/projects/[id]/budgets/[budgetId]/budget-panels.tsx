@@ -94,7 +94,7 @@ export function GlobalsPanel({ sheet, editable, onChange, onError }: PanelProps)
             {row.is_computed || !editable ? (
               <span
                 className="w-16 text-right tabular-nums"
-                title={row.is_computed ? `Counted from the project's ${row.source.split(':')[1]} days — change them on the Days tab.` : undefined}
+                title={row.is_computed ? `Counted from the project's ${row.source.split(':')[1]} days — change them on the Calendar tab.` : undefined}
               >
                 {trimZeros(row.value)}
               </span>

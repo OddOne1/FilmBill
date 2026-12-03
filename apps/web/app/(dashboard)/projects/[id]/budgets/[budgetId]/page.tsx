@@ -19,7 +19,8 @@ import { BudgetSheetEditor } from './budget-sheet'
 import { AdjustmentsPanel, GlobalsPanel } from './budget-panels'
 import { ProductionFeeControl } from './budget-fee'
 import { BudgetImport } from './budget-import'
-import { CostForecast, LineDrawer, PhaseSheet, PhaseSwitch, type Phase } from './budget-tracking'
+import { CostForecast, LineDrawer, PHASES, PhaseSheet, PhaseSwitch, type Phase } from './budget-tracking'
+import { useUrlParam } from '@/lib/use-url-state'
 import { CostsTab } from './budget-costs'
 import { GlossaryFocusProvider, HowToRead, Term } from './budget-glossary-ui'
 import { CloseBudgetDialog, ClosedNotice } from './budget-close'
@@ -38,6 +39,7 @@ import { ExtrasTab, ExtrasTotals, planOnly, trackedOnly } from './budget-extras'
  */
 
 type Tab = 'sheet' | 'costs' | 'extras' | 'top'
+const TAB_KEYS: readonly Tab[] = ['sheet', 'costs', 'extras', 'top']
 
 export default function BudgetPage() {
   const params = useParams<{ id: string; budgetId: string }>()
@@ -48,10 +50,11 @@ export default function BudgetPage() {
   const [calc, setCalc] = React.useState<BudgetCalculated | null>(null)
   const [calcError, setCalcError] = React.useState<string | null>(null)
   const [tracking, setTracking] = React.useState<BudgetTracking | null>(null)
-  const [phase, setPhase] = React.useState<Phase>('estimate')
+  // UI-3 part 5: the tab and the phase are held in the address.
+  const [phase, setPhase] = useUrlParam<Phase>('phase', 'estimate', { allowed: PHASES })
   const [drawerLine, setDrawerLine] = React.useState<BudgetLine | null>(null)
   const [error, setError] = React.useState<string | null>(null)
-  const [tab, setTab] = React.useState<Tab>('sheet')
+  const [tab, setTab] = useUrlParam<Tab>('tab', 'sheet', { allowed: TAB_KEYS })
   const [importing, setImporting] = React.useState(false)
   const [closing, setClosing] = React.useState(false)
   const [busy, setBusy] = React.useState(false)

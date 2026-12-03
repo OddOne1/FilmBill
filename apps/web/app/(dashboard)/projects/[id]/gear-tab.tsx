@@ -69,7 +69,7 @@ export function GearTab({
   if (gear.strips.length === 0) {
     return (
       <p data-testid="project-gear-empty" className="mt-6 text-sm text-text-secondary">
-        This project has no strips yet. Add a strip on the Days tab, then add gear to it here.
+        This project has no strips yet. Add a strip on the Calendar tab, then add gear to it here.
       </p>
     )
   }

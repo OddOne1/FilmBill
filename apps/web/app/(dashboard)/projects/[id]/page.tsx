@@ -22,9 +22,15 @@ import { GearTab } from './gear-tab'
 import { LocationsTab } from './locations-tab'
 import { CallSheetsList } from '@/components/callsheet/call-sheets-list'
 import { usePermissions } from '@/hooks/use-permissions'
+import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
 
 /**
- * One project: Overview · Days · Crew · Gear · Budgets. The Crew tab is there
+ * One project: Overview · Calendar · Crew · Gear · Budgets.
+ *
+ * UI-3 part 5 (D202): the tab is held in the address (`?tab=calendar`), as
+ * is the open strip (`&strip=<id>`), so a reload or a pasted link lands on
+ * the same place. The Calendar tab was called Days: `?tab=days` still opens
+ * it. The Crew tab is there
  * for a role that may see contacts (D111: staff see the calendar, not the
  * crew); the Gear tab for a role that may see the gear list (staff do).
  *
@@ -33,7 +39,7 @@ import { usePermissions } from '@/hooks/use-permissions'
  * "somebody corrected the name".
  */
 
-type Tab = 'overview' | 'days' | 'crew' | 'gear' | 'locations' | 'callsheets' | 'budgets'
+type Tab = 'overview' | 'calendar' | 'crew' | 'gear' | 'locations' | 'callsheets' | 'budgets'
 
 const TABS: {
   key: Tab
@@ -44,7 +50,7 @@ const TABS: {
   needsCallSheets?: boolean
 }[] = [
   { key: 'overview', label: 'Overview' },
-  { key: 'days', label: 'Days' },
+  { key: 'calendar', label: 'Calendar' },
   { key: 'crew', label: 'Crew', needsParties: true },
   { key: 'gear', label: 'Gear', needsDevices: true },
   // L1b. Where the project happens, where the crew sleep, the hospitals.
@@ -63,8 +69,13 @@ export default function ProjectDetailPage() {
   const { can } = usePermissions()
   const [project, setProject] = React.useState<Project | null>(null)
   const [error, setError] = React.useState<string | null>(null)
-  const [tab, setTab] = React.useState<Tab>('overview')
-  const [openStripId, setOpenStripId] = React.useState<string | null>(null)
+  const [tab] = useUrlParam<Tab>('tab', 'overview', {
+    allowed: TABS.map((entry) => entry.key),
+    aliases: { days: 'calendar' },
+  })
+  // The Crew and Gear tabs' "Open on the calendar": one history entry, so
+  // Back returns to the tab the person came from.
+  const openOnCalendar = (stripId: string) => writeUrlParams({ tab: 'calendar', strip: stripId })
 
   const load = React.useCallback(async () => {
     try {
@@ -85,13 +96,17 @@ export default function ProjectDetailPage() {
   return (
     // The calendar takes the full width (B2a): a month of strips in a narrow
     // centred column is the screen Mathias could not work with.
-    <div className={tab === 'days' ? 'p-8' : 'max-w-6xl p-8'}>
-      <Link
-        href="/projects"
-        className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
-      >
-        <ArrowLeft className="h-3 w-3" /> Projects
-      </Link>
+    <div className={tab === 'calendar' ? 'px-8 pb-6 pt-3' : 'max-w-6xl p-8'}>
+      {/* UI-3 part 5: the way back and the project's name share one row, so
+          the calendar starts higher on the screen. */}
+      {(error || !project) && (
+        <Link
+          href="/projects"
+          className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
+        >
+          <ArrowLeft className="h-3 w-3" /> Projects
+        </Link>
+      )}
 
       {error && (
         <p role="alert" className="mt-4 text-sm text-danger">
@@ -107,7 +122,13 @@ export default function ProjectDetailPage() {
         )
       ) : (
         <>
-          <div className="mt-3 flex flex-wrap items-baseline gap-3">
+          <div className="flex flex-wrap items-baseline gap-3">
+            <Link
+              href="/projects"
+              className="inline-flex items-center gap-1 self-center text-xs text-text-secondary hover:text-text-primary"
+            >
+              <ArrowLeft className="h-3 w-3" /> Projects
+            </Link>
             <h1 className="text-lg font-semibold text-text-primary">{project.name}</h1>
             <span className="font-mono text-xs text-text-tertiary">
               {project.project_number}
@@ -122,7 +143,7 @@ export default function ProjectDetailPage() {
 
           {access.loaded && !access.canEdit && <ProjectsReadOnlyNotice />}
 
-          <nav aria-label="Project" className="mt-5 flex gap-1 border-b border-border">
+          <nav aria-label="Project" className="mt-3 flex gap-1 border-b border-border">
             {TABS.filter(
               (entry) =>
                 (!entry.needsParties || access.canViewParties) &&
@@ -135,11 +156,12 @@ export default function ProjectDetailPage() {
                 type="button"
                 role="tab"
                 aria-selected={tab === entry.key}
-                onClick={() => setTab(entry.key)}
+                // A tab change drops the strip: it belongs to the tab it was opened on.
+                onClick={() => writeUrlParams({ tab: entry.key === 'overview' ? null : entry.key, strip: null })}
                 className={
                   tab === entry.key
-                    ? 'border-b-2 border-accent px-3 py-2 text-sm font-medium text-text-primary'
-                    : 'border-b-2 border-transparent px-3 py-2 text-sm text-text-secondary hover:text-text-primary'
+                    ? 'border-b-2 border-accent px-3 py-1.5 text-sm font-medium text-text-primary'
+                    : 'border-b-2 border-transparent px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary'
                 }
               >
                 {entry.label}
@@ -155,27 +177,19 @@ export default function ProjectDetailPage() {
               onSaved={setProject}
             />
           )}
-          {tab === 'days' && (
-            <DaysTab project={project} canEdit={access.canEdit} onChanged={load} openStripId={openStripId} />
-          )}
+          {tab === 'calendar' && <DaysTab project={project} canEdit={access.canEdit} onChanged={load} />}
           {tab === 'crew' && access.canViewParties && (
             <CrewTab
               project={project}
               canEdit={access.canEdit}
-              onOpenStrip={(stripId) => {
-                setOpenStripId(stripId)
-                setTab('days')
-              }}
+              onOpenStrip={openOnCalendar}
             />
           )}
           {tab === 'gear' && access.canViewDevices && (
             <GearTab
               project={project}
               canEdit={access.canEdit}
-              onOpenStrip={(stripId) => {
-                setOpenStripId(stripId)
-                setTab('days')
-              }}
+              onOpenStrip={openOnCalendar}
             />
           )}
           {tab === 'locations' && can('locations.view') && (

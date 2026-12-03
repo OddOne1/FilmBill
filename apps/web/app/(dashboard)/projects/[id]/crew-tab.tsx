@@ -69,7 +69,7 @@ export function CrewTab({
   if (crew.strips.length === 0) {
     return (
       <p data-testid="project-crew-empty" className="mt-6 text-sm text-text-secondary">
-        This project has no strips yet. Add a strip on the Days tab, then add crew to it here.
+        This project has no strips yet. Add a strip on the Calendar tab, then add crew to it here.
       </p>
     )
   }

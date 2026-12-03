@@ -56,7 +56,7 @@ export function StripPanel({
   const base = `/projects/${projectId}/blocks/${strip.id}`
   const [selected, setSelected] = React.useState<Set<IsoDate>>(new Set())
   const [anchor, setAnchor] = React.useState<IsoDate | null>(null)
-  const [overrideType, setOverrideType] = React.useState('wrap')
+  const [dayType, setDayType] = React.useState('')
   const [moveTo, setMoveTo] = React.useState('')
   const [duplicateTo, setDuplicateTo] = React.useState('')
   const [confirmRemove, setConfirmRemove] = React.useState(false)
@@ -110,6 +110,16 @@ export function StripPanel({
 
   const single = selected.size === 1 ? days.get(Array.from(selected)[0]) ?? null : null
   const noSelection = selected.size === 0
+
+  // The dropdown starts on the type the selected days share (a gap counts
+  // as the strip's type), or on nothing when they differ.
+  const selectionKey = Array.from(selected).sort().join(',')
+  const typesKey = `${strip.type}|${strip.days.map((day) => `${day.date}:${day.type}`).join(',')}`
+  React.useEffect(() => {
+    const types = new Set(Array.from(selected).map((date) => days.get(date)?.type ?? strip.type))
+    setDayType(types.size === 1 ? Array.from(types)[0] : '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectionKey, typesKey])
 
   return (
     <aside
@@ -277,48 +287,49 @@ export function StripPanel({
         </div>
 
         {canEdit && isStrip && (
-          <div className="mt-3 space-y-2">
-            <div className="flex flex-wrap gap-1.5">
-              <ActionButton disabled={noSelection} onClick={() => void markSelected('travel')}>
-                Mark as travel
-              </ActionButton>
-              <ActionButton disabled={noSelection} onClick={() => void markSelected('off')}>
-                Mark as off
-              </ActionButton>
-              <ActionButton disabled={noSelection} onClick={() => void markSelected(null)}>
-                Back to {typeLabel(strip.type).toLowerCase()}
-              </ActionButton>
-            </div>
+          // UI-3 part 5 (D203): one control for the type of the selected
+          // days. A day has exactly one type; choosing the strip's own type
+          // takes the day back to it (no override left behind).
+          <div data-testid="day-type-control" className="mt-3 space-y-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
+              <label className="text-xs text-text-secondary" htmlFor={`day-type-${strip.id}`}>
+                Day type
+              </label>
               <select
-                aria-label="Override type"
-                value={overrideType}
-                onChange={(event) => setOverrideType(event.target.value)}
-                className="h-8 rounded-md border border-border bg-bg-primary px-2 text-xs text-text-primary"
+                id={`day-type-${strip.id}`}
+                aria-label="Day type"
+                data-testid="day-type-select"
+                value={dayType}
+                disabled={noSelection}
+                onChange={(event) => setDayType(event.target.value)}
+                className="h-8 rounded-md border border-border bg-bg-primary px-2 text-xs text-text-primary disabled:opacity-60"
               >
+                <option value="" disabled>
+                  {noSelection ? 'Select days first' : 'Choose…'}
+                </option>
                 {DAY_TYPES.map((type) => (
                   <option key={type} value={type}>
                     {typeLabel(type)}
+                    {type === strip.type ? ' (the strip’s type)' : ''}
                   </option>
                 ))}
               </select>
-              <ActionButton disabled={noSelection} onClick={() => void markSelected(overrideType)}>
-                Set selected
+              <ActionButton
+                disabled={noSelection || !dayType}
+                onClick={() => void markSelected(dayType === strip.type ? null : dayType)}
+              >
+                Apply
               </ActionButton>
             </div>
-            {noSelection && (
+            {noSelection ? (
               <p data-testid="selection-hint" className="text-[11px] text-text-tertiary">
                 Select one or more days above to change their type.
               </p>
-            )}
-            <div className="flex flex-wrap gap-1.5">
-              <ActionButton onClick={() => void setTypes([{ date: strip.start_date, type: 'travel' }])}>
-                First day = travel
-              </ActionButton>
-              <ActionButton onClick={() => void setTypes([{ date: strip.end_date, type: 'travel' }])}>
-                Last day = travel
-              </ActionButton>
-            </div>
+            ) : !dayType ? (
+              <p data-testid="day-type-hint" className="text-[11px] text-text-tertiary">
+                The selected days have different types. Choose the one they should all have, then Apply.
+              </p>
+            ) : null}
           </div>
         )}
 

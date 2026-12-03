@@ -333,3 +333,43 @@ describe('Contacts → Crew', () => {
     expect(vi.mocked(api.get)).not.toHaveBeenCalled()
   })
 })
+
+describe('the address holds the place (UI-3 part 5)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    seed(['parties.view', 'parties.edit', 'projects.view'])
+    routeGets()
+  })
+
+  it('a reload of ?tab=customers&q=Licht&inactive=true asks for exactly that and shows it', async () => {
+    window.history.replaceState(null, '', '/contacts?tab=customers&q=Licht&inactive=true')
+    render(<ContactsPage />)
+    await waitFor(() =>
+      expect(vi.mocked(api.get)).toHaveBeenCalledWith('/parties?search=Licht&role=customer&include_inactive=true'),
+    )
+    expect(screen.getByRole('tab', { name: 'Customers' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByDisplayValue('Licht')).toBeInTheDocument()
+  })
+
+  it('typing in the search replaces the history entry; a tab click pushes one', async () => {
+    window.history.replaceState(null, '', '/contacts')
+    render(<ContactsPage />)
+    await waitFor(() => expect(vi.mocked(api.get)).toHaveBeenCalledWith('/parties?'))
+    const start = window.history.length
+    const search = screen.getByPlaceholderText('Name, number, VAT ID or email')
+    fireEvent.change(search, { target: { value: 'L' } })
+    fireEvent.change(search, { target: { value: 'Li' } })
+    expect(new URLSearchParams(window.location.search).get('q')).toBe('Li')
+    expect(window.history.length).toBe(start)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Suppliers' }))
+    expect(new URLSearchParams(window.location.search).get('tab')).toBe('suppliers')
+    expect(window.history.length).toBe(start + 1)
+  })
+
+  it('?tab=crew&view=availability&role=… reopens the Availability view', async () => {
+    window.history.replaceState(null, '', '/contacts?tab=crew&view=availability')
+    render(<ContactsPage />)
+    expect(await screen.findByTestId('crew-availability')).toBeInTheDocument()
+  })
+})

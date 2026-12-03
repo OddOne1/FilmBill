@@ -338,3 +338,44 @@ describe('links to gear', () => {
     expect(itemHref({ id: 'd1', catalog_item_id: null })).toBe('/gear/d1')
   })
 })
+
+describe('the address holds the place (UI-3 part 5)', () => {
+  it('a reload of the Other items list with ?kind=…&q=…&inactive=true asks for exactly that', async () => {
+    window.history.replaceState(null, '', '/catalog/other?kind=fee&q=Kaffee&inactive=true')
+    serve([])
+    render(<CatalogItemsList tab="other" />)
+    await waitFor(() => expect(paths('/catalog/items').length).toBeGreaterThan(0))
+    const query = new URLSearchParams(paths('/catalog/items').at(-1)!.split('?')[1])
+    expect(query.get('search')).toBe('Kaffee')
+    expect(query.getAll('kind')).toEqual(['fee'])
+    expect(query.get('include_inactive')).toBe('true')
+    expect(screen.getByPlaceholderText('SKU, German or English name')).toHaveValue('Kaffee')
+  })
+
+  it('List → Planner is a history entry, and a reload of ?view=planner opens the planner', async () => {
+    window.history.replaceState(null, '', '/catalog/crew')
+    serve([PRODUCER])
+    const { unmount } = render(<CatalogItemsList tab="crew" />)
+    await screen.findAllByTestId('catalog-row')
+    const start = window.history.length
+    fireEvent.click(screen.getByTestId('catalog-view-planner'))
+    expect(window.location.search).toBe('?view=planner')
+    expect(window.history.length).toBe(start + 1)
+    unmount()
+
+    render(<CatalogItemsList tab="crew" />)
+    expect(await screen.findByTestId('crew-availability')).toBeInTheDocument()
+  })
+
+  it('typing in the search replaces the entry instead of pushing one per letter', async () => {
+    window.history.replaceState(null, '', '/catalog/crew')
+    serve([PRODUCER])
+    render(<CatalogItemsList tab="crew" />)
+    await screen.findAllByTestId('catalog-row')
+    const start = window.history.length
+    const search = screen.getByPlaceholderText('SKU, German or English name')
+    for (const value of ['P', 'Pr', 'Pro']) fireEvent.change(search, { target: { value } })
+    expect(new URLSearchParams(window.location.search).get('q')).toBe('Pro')
+    expect(window.history.length).toBe(start)
+  })
+})

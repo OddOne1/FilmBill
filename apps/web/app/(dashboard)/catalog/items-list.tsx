@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useUrlParam } from '@/lib/use-url-state'
 import Link from 'next/link'
 import { Loader2, Plus, Search } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
@@ -77,32 +78,33 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
   const canSeeCrew = can('parties.view') && can('projects.view')
   const canPlanGear = canSeeOwnership && can('projects.view')
   const hasPlanner = tab === 'equipment' || tab === 'crew'
-  const [view, setView] = React.useState<'list' | 'planner'>('list')
-  const [owned, setOwned] = React.useState<'' | 'true' | 'false'>('')
-  const [sort, setSort] = React.useState(tab === 'other' ? 'kind' : 'name')
+  // UI-3 part 5 (D202): the view, the filter chips and the search are held
+  // in the address, so a reload or a pasted link opens the same list.
+  // Choosing pushes a history entry; typing in the search replaces it.
+  const [view, setView] = useUrlParam<'list' | 'planner'>('view', 'list', { allowed: ['list', 'planner'] })
+  const [owned, setOwnedParam] = useUrlParam<'' | 'true' | 'false'>('owned', '', { allowed: ['', 'true', 'false'] })
+  const [sort, setSortParam] = useUrlParam<string>('sort', tab === 'other' ? 'kind' : 'name')
   // `?view=planner&role=…&person=…` — a role's People tab links here.
-  const [plannerRole, setPlannerRole] = React.useState('')
-  const [plannerPerson, setPlannerPerson] = React.useState('')
-  React.useEffect(() => {
-    const query = new URLSearchParams(window.location.search)
-    if (query.get('view') === 'planner') setView('planner')
-    setPlannerRole(query.get('role') ?? '')
-    setPlannerPerson(query.get('person') ?? '')
-  }, [])
+  const [plannerRole] = useUrlParam<string>('role', '')
+  const [plannerPerson, setPlannerPerson] = useUrlParam<string>('person', '')
 
-  const [search, setSearch] = React.useState('')
+  const [search, setSearchParam] = useUrlParam<string>('q', '', { mode: 'replace' })
   // Other items: one kind of the tab's, or all of them. `?kind=fee` opens
   // the tab filtered (an old `/catalog?kind=…` link lands here).
-  const [kind, setKind] = React.useState('')
-  React.useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get('kind')
-    if (wanted && tabKinds.includes(wanted as ItemKind)) setKind(wanted)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  const [categoryId, setCategoryId] = React.useState('')
-  const [includeInactive, setIncludeInactive] = React.useState(false)
+  const [kind, setKindParam] = useUrlParam<string>('kind', '', { allowed: ['', ...tabKinds] })
+  const [categoryId, setCategoryParam] = useUrlParam<string>('category', '')
+  const [inactiveParam, setInactiveParam] = useUrlParam<string>('inactive', '')
+  const includeInactive = inactiveParam === 'true'
   // UI-2: items saved before the company switched German on.
-  const [germanMissing, setGermanMissing] = React.useState(false)
+  const [germanParam, setGermanParam] = useUrlParam<string>('german_missing', '')
+  const germanMissing = germanParam === 'true'
+  const setOwned = (next: '' | 'true' | 'false') => setOwnedParam(next)
+  const setSort = (next: string) => setSortParam(next)
+  const setSearch = (next: string) => setSearchParam(next)
+  const setKind = (next: string) => setKindParam(next)
+  const setCategoryId = (next: string) => setCategoryParam(next)
+  const setIncludeInactive = (next: boolean) => setInactiveParam(next ? 'true' : '')
+  const setGermanMissing = (next: boolean) => setGermanParam(next ? 'true' : '')
   const { germanRequired } = useItemNameLanguages()
   const [offset, setOffset] = React.useState(0)
   const [page, setPage] = React.useState<ItemPage | null>(null)

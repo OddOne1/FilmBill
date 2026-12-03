@@ -39,7 +39,7 @@ describe('the Call sheets tab', () => {
     seedCompany(['projects.view', 'locations.view'])
     render(<ProjectDetailPage />)
     await screen.findByText('Fetched project 1000m')
-    expect(screen.getByRole('tab', { name: 'Days' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Calendar' })).toBeTruthy()
     expect(screen.queryByRole('tab', { name: 'Call sheets' })).toBeNull()
   })
 

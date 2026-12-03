@@ -170,12 +170,14 @@ export function BookedDays({
     // At most as wide as the calendar it sits under (UI-1): the months wrap
     // onto further lines, and so do a month's days when there are many; the
     // horizontal scroll is only a guard for a single very narrow column.
-    <nav data-testid="booked-days" aria-label="Booked days" className="w-full max-w-full overflow-x-auto rounded-md border border-border p-3">
-      <p className="mb-2 text-xs font-medium text-text-secondary">Booked days</p>
-      <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+    // UI-3 part 5: the heading sits on the strip's first line, not above it.
+    <nav data-testid="booked-days" aria-label="Booked days" className="flex w-full max-w-full items-end gap-x-5 overflow-x-auto rounded-md border border-border px-3 py-2">
+      <p className="shrink-0 pb-0.5 text-xs font-medium text-text-secondary">Booked days</p>
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
         {months.map(({ month, dates: inMonth }) => (
-          <div key={month} data-testid="booked-month" data-month={month}>
-            <p className={cn('mb-1 text-[11px]', month === currentMonth ? 'font-semibold text-text-primary' : 'text-text-tertiary')}>
+          // The month's name on its days' line, not above them (UI-3 part 5).
+          <div key={month} data-testid="booked-month" data-month={month} className="flex items-end gap-1.5">
+            <p className={cn('shrink-0 pb-1 text-[11px]', month === currentMonth ? 'font-semibold text-text-primary' : 'text-text-tertiary')}>
               {monthLabel(month, 'short')}
             </p>
             <div data-testid="booked-month-days" className="flex flex-wrap gap-0.5">
