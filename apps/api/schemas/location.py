@@ -224,6 +224,22 @@ class HotelStayResponse(BaseModel):
     check_out: dt.date
     nights: int
     notes: Optional[str] = None
+    #: E-fixes: directions hotel → where the guest works on their first day
+    #: inside the stay, and back; or `route_missing`, the sentence why not.
+    route_link: Optional[str] = None
+    route_back_link: Optional[str] = None
+    route_missing: Optional[str] = None
+
+
+class GuestSuggestion(BaseModel):
+    """E-fixes. A crew member who may become a hotel guest, with the dates a
+    new stay starts with (first day on the project, the morning after the
+    last). Null dates: no day yet — the form asks for them."""
+
+    party_id: uuid.UUID
+    party_name: str
+    check_in: Optional[dt.date] = None
+    check_out: Optional[dt.date] = None
 
 
 class HotelStayCreate(BaseModel):
@@ -329,6 +345,9 @@ class ProjectLocations(BaseModel):
     project_id: uuid.UUID
     hotels_visible: bool
     locations: list[ProjectLocationEntry]
+    #: E-fixes. The crew who may be added as hotel guests, with suggested
+    #: dates — only for a caller who may see hotels.
+    guest_suggestions: list[GuestSuggestion] = Field(default_factory=list)
 
 
 class ProjectLocationAdd(BaseModel):

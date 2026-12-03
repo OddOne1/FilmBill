@@ -12,12 +12,13 @@ import type {
   Location,
   PlaceUse,
   Project,
-  ProjectCrew,
+  GuestSuggestion,
   ProjectLocationEntry,
   ProjectLocations,
 } from '@/types'
 import { ALL_USES, LocationForm, USE_LABEL, usesText } from '@/components/locations/location-form'
 import { LocationPicker } from '@/components/locations/location-picker'
+import { StayRoutes } from './calendar/strip-crew'
 
 /**
  * Project → Locations (L1b): every place this production uses, by use —
@@ -48,7 +49,6 @@ export function LocationsTab({ project, canEdit }: { project: Project; canEdit: 
   const [error, setError] = React.useState<string | null>(null)
   const [creating, setCreating] = React.useState(false)
   const [editing, setEditing] = React.useState<Location | null>(null)
-  const [crew, setCrew] = React.useState<{ party_id: string; party_name: string }[]>([])
 
   const load = React.useCallback(async () => {
     try {
@@ -63,19 +63,15 @@ export function LocationsTab({ project, canEdit }: { project: Project; canEdit: 
     void load()
   }, [load])
 
+  // E-fixes: who may become a guest, with the dates the API suggests.
+  const crew = data?.guest_suggestions ?? []
+
+  // A link to one place (`#location-<id>-<use>`, from a crew row): scroll
+  // to it once the list is there.
   React.useEffect(() => {
-    if (!data?.hotels_visible) return
-    api
-      .get<ProjectCrew>(`${base}/crew`)
-      .then((answer) => {
-        const people = new Map<string, string>()
-        for (const strip of answer.strips)
-          for (const a of strip.assignments)
-            if (a.status === 'scheduled' || a.status === 'booked') people.set(a.party_id, a.party_name)
-        setCrew(Array.from(people, ([party_id, party_name]) => ({ party_id, party_name })).sort((a, b) => a.party_name.localeCompare(b.party_name)))
-      })
-      .catch(() => setCrew([]))
-  }, [base, data?.hotels_visible])
+    if (!data || typeof window === 'undefined' || !window.location.hash) return
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'center' })
+  }, [data])
 
   /** Every write answers with the whole list; a refusal is shown as said. */
   const run = async (call: () => Promise<ProjectLocations>, failure: string) => {
@@ -228,7 +224,7 @@ function LocationCard({
   section: PlaceUse
   base: string
   canEdit: boolean
-  crew: { party_id: string; party_name: string }[]
+  crew: GuestSuggestion[]
   hotelsVisible: boolean
   run: Run
   onEdit: () => void
@@ -247,7 +243,7 @@ function LocationCard({
     dayDates.length ? `${dayDates.length === 1 ? 'Day' : 'Days'} ${dayDates.map((d) => dayLabel(d, false)).join(', ')}` : null,
   ].filter(Boolean)
   return (
-    <article data-testid="project-location" data-name={location.name} className="rounded-md border border-border p-3 text-sm">
+    <article id={`location-${location.id}-${section}`} data-testid="project-location" data-name={location.name} className="scroll-mt-24 rounded-md border border-border p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="font-medium text-text-primary">{location.name}</h4>
         {!location.is_active && <span className="rounded bg-bg-tertiary px-1 text-2xs text-text-tertiary">archived</span>}
@@ -308,13 +304,28 @@ function Guests({
   entry: ProjectLocationEntry
   base: string
   canEdit: boolean
-  crew: { party_id: string; party_name: string }[]
+  crew: GuestSuggestion[]
   run: Run
 }) {
   const [person, setPerson] = React.useState('')
+  const [dates, setDates] = React.useState({ check_in: '', check_out: '' })
   const stays = entry.stays ?? []
   const patch = (stayId: string, body: Record<string, string>) =>
     run(() => api.patch<ProjectLocations>(`${base}/stays/${stayId}`, body), 'The stay could not be saved. Try again.')
+  /** Picking a person fills in the dates the API suggests, so a new guest
+   *  never starts with empty dates; they can be changed before adding. */
+  const pick = (partyId: string) => {
+    setPerson(partyId)
+    const found = crew.find((c) => c.party_id === partyId)
+    setDates({ check_in: found?.check_in ?? '', check_out: found?.check_out ?? '' })
+  }
+  const missing = !person
+    ? crew.length === 0
+      ? 'Nobody is on this project’s crew yet. Add crew to a strip first.'
+      : 'Pick a crew member to add.'
+    : !dates.check_in || !dates.check_out
+      ? 'This person has no days on the project yet. Enter the check-in and check-out.'
+      : null
   return (
     <div data-testid="hotel-guests" className="mt-2 border-t border-border/60 pt-2">
       <p className="text-xs font-medium text-text-secondary">Guests</p>
@@ -345,6 +356,9 @@ function Guests({
               <td className="py-0.5 text-text-tertiary" data-testid="hotel-guest-nights">
                 {stay.nights} {stay.nights === 1 ? 'night' : 'nights'}
               </td>
+              <td className="py-0.5" data-testid="hotel-guest-routes">
+                <StayRoutes routeTo={stay.route_link} routeBack={stay.route_back_link} missing={stay.route_missing} testId="hotel-guest" />
+              </td>
               <td className="py-0.5 text-right">
                 {canEdit && (
                   <button type="button" aria-label={`Remove ${stay.party_name} from ${entry.location.name}`}
@@ -360,27 +374,37 @@ function Guests({
       </table>
       {canEdit && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-          <select aria-label={`Add a guest to ${entry.location.name}`} value={person} onChange={(e) => setPerson(e.target.value)}
+          <select aria-label={`Add a guest to ${entry.location.name}`} value={person} onChange={(e) => pick(e.target.value)}
             className="h-7 rounded-md border border-border bg-bg-primary px-1.5">
             <option value="">Add a crew member…</option>
             {crew.map((c) => (
               <option key={c.party_id} value={c.party_id}>{c.party_name}</option>
             ))}
           </select>
-          <button type="button" data-testid="hotel-guest-add" disabled={!person}
+          {person && (
+            <>
+              <input type="date" aria-label={`New guest check-in at ${entry.location.name}`} value={dates.check_in}
+                onChange={(e) => setDates({ ...dates, check_in: e.target.value })} className="h-7 rounded border border-border bg-bg-primary px-1" />
+              <input type="date" aria-label={`New guest check-out at ${entry.location.name}`} value={dates.check_out}
+                onChange={(e) => setDates({ ...dates, check_out: e.target.value })} className="h-7 rounded border border-border bg-bg-primary px-1" />
+            </>
+          )}
+          <button type="button" data-testid="hotel-guest-add" disabled={missing !== null}
             onClick={async () => {
-              const ok = await run(() => api.post<ProjectLocations>(`${base}/locations/${entry.location.id}/stays`, { party_id: person }), 'The guest could not be added. Try again.')
-              if (ok) setPerson('')
+              const ok = await run(
+                () => api.post<ProjectLocations>(`${base}/locations/${entry.location.id}/stays`, { party_id: person, ...dates }),
+                'The guest could not be added. Try again.',
+              )
+              if (ok) {
+                setPerson('')
+                setDates({ check_in: '', check_out: '' })
+              }
             }}
             className="rounded-md border border-border px-2 py-1 disabled:opacity-50">
             Add guest
           </button>
-          <span className="text-2xs text-text-tertiary">
-            {crew.length === 0
-              ? 'Nobody is on this project’s crew yet. Add crew to a strip first.'
-              : person
-                ? 'Dates start as their first and last day on this project; change them after.'
-                : 'Pick a crew member to add.'}
+          <span data-testid="hotel-guest-hint" className="text-2xs text-text-tertiary">
+            {missing ?? 'Dates start as their first day on this project and the morning after their last.'}
           </span>
         </div>
       )}

@@ -10848,6 +10848,8 @@ export interface components {
          * @description L1b. A stay as a crew row shows it. `route_link`: directions from the
          *     hotel to the effective location of the person's first day on this strip
          *     inside the stay — a link built by the server; nothing is fetched.
+         *     E-fixes: `route_back_link` the other way, and `route_missing` the
+         *     sentence why there is no route (never silent).
          */
         CrewHotelStay: {
             /**
@@ -10861,8 +10863,17 @@ export interface components {
              */
             check_out: string;
             hotel: components["schemas"]["LocationRef"];
+            /**
+             * Nights
+             * @default 0
+             */
+            nights: number;
+            /** Route Back Link */
+            route_back_link?: string | null;
             /** Route Link */
             route_link?: string | null;
+            /** Route Missing */
+            route_missing?: string | null;
             /**
              * Stay Id
              * Format: uuid
@@ -12743,6 +12754,25 @@ export interface components {
              */
             worst_day: string;
         };
+        /**
+         * GuestSuggestion
+         * @description E-fixes. A crew member who may become a hotel guest, with the dates a
+         *     new stay starts with (first day on the project, the morning after the
+         *     last). Null dates: no day yet — the form asks for them.
+         */
+        GuestSuggestion: {
+            /** Check In */
+            check_in?: string | null;
+            /** Check Out */
+            check_out?: string | null;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+            /** Party Name */
+            party_name: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -12902,6 +12932,12 @@ export interface components {
             party_id: string;
             /** Party Name */
             party_name: string;
+            /** Route Back Link */
+            route_back_link?: string | null;
+            /** Route Link */
+            route_link?: string | null;
+            /** Route Missing */
+            route_missing?: string | null;
         };
         /** HotelStayUpdate */
         HotelStayUpdate: {
@@ -15818,6 +15854,8 @@ export interface components {
         };
         /** ProjectLocations */
         ProjectLocations: {
+            /** Guest Suggestions */
+            guest_suggestions?: components["schemas"]["GuestSuggestion"][];
             /** Hotels Visible */
             hotels_visible: boolean;
             /** Locations */

@@ -82,13 +82,18 @@ class CrewAssignmentResponse(BaseModel):
 class CrewHotelStay(BaseModel):
     """L1b. A stay as a crew row shows it. `route_link`: directions from the
     hotel to the effective location of the person's first day on this strip
-    inside the stay — a link built by the server; nothing is fetched."""
+    inside the stay — a link built by the server; nothing is fetched.
+    E-fixes: `route_back_link` the other way, and `route_missing` the
+    sentence why there is no route (never silent)."""
 
     stay_id: uuid.UUID
     hotel: LocationRef
     check_in: dt.date
     check_out: dt.date
+    nights: int = 0
     route_link: Optional[str] = None
+    route_back_link: Optional[str] = None
+    route_missing: Optional[str] = None
 
 
 CrewAssignmentResponse.model_rebuild()

@@ -402,44 +402,124 @@ function CrewRow({
   )
 }
 
-/** L1b. Where this person sleeps during this strip — their hotel stays from
- *  the project's Locations tab, read-only here — each with the API's Route
- *  link, rendered as it came. */
-function CrewHotels({ assignment }: { assignment: CrewAssignment }) {
+/** L1b. Where this person sleeps during this strip — their hotel stays.
+ *  E-fixes: edited where the person is — check-in and check-out are date
+ *  fields here (the same stay and save as the Locations tab), the hotel's
+ *  name opens it on the Locations tab, and the Route goes both ways, or the
+ *  API's sentence says why there is none. Dates only: no check-in times. */
+function CrewHotels({
+  projectId,
+  assignment,
+  canEdit,
+  busy,
+  act,
+}: {
+  projectId: string
+  assignment: CrewAssignment
+  canEdit: boolean
+  busy: boolean
+  act: <T>(call: () => Promise<T>, failure: string) => Promise<T | null>
+}) {
   const stays = assignment.hotel_stays ?? []
+  const save = (stayId: string, body: Record<string, string>) =>
+    act(() => api.patch(`/projects/${projectId}/stays/${stayId}`, body), 'The stay could not be saved. Try again.')
   return (
-    <div data-testid="strip-crew-hotel" className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-text-secondary">
+    <div data-testid="strip-crew-hotel" className="space-y-1 text-xs text-text-secondary">
       <span>Hotel</span>
       {stays.length === 0 && (
-        <span data-testid="strip-crew-hotel-none" className="text-text-tertiary">
+        <span data-testid="strip-crew-hotel-none" className="ml-2 text-text-tertiary">
           None yet — add guests to a hotel on the project&rsquo;s Locations tab.
         </span>
       )}
       {stays.map((stay) => (
-        <span key={stay.stay_id} data-testid="strip-crew-stay" className="inline-flex items-center gap-1.5">
-          <span className="text-text-primary">{stay.hotel.name}</span>
+        <div key={stay.stay_id} data-testid="strip-crew-stay" className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <Link
+            data-testid="strip-crew-hotel-link"
+            href={`/projects/${projectId}?tab=locations#location-${stay.hotel.id}-hotel`}
+            className="text-text-primary hover:underline"
+          >
+            {stay.hotel.name}
+          </Link>
           {!stay.hotel.is_active && (
             <span data-testid="strip-crew-hotel-archived" className="rounded bg-bg-tertiary px-1 text-2xs text-text-tertiary">
               archived
             </span>
           )}
-          <span className="text-text-tertiary">
-            {dayLabel(stay.check_in, false)} – {dayLabel(stay.check_out, false)}
-          </span>
-          {stay.route_link && (
-            <a
-              data-testid="strip-crew-route"
-              href={stay.route_link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-accent hover:underline"
-            >
-              Route
-            </a>
+          {canEdit ? (
+            <>
+              <label className="inline-flex items-center gap-1">
+                in
+                <input
+                  type="date"
+                  aria-label={`Check-in at ${stay.hotel.name}`}
+                  defaultValue={stay.check_in}
+                  key={`in-${stay.check_in}`}
+                  disabled={busy}
+                  onBlur={(e) => e.target.value && e.target.value !== stay.check_in && void save(stay.stay_id, { check_in: e.target.value })}
+                  className="h-6 rounded border border-border bg-bg-secondary px-1"
+                />
+              </label>
+              <label className="inline-flex items-center gap-1">
+                out
+                <input
+                  type="date"
+                  aria-label={`Check-out at ${stay.hotel.name}`}
+                  defaultValue={stay.check_out}
+                  key={`out-${stay.check_out}`}
+                  disabled={busy}
+                  onBlur={(e) => e.target.value && e.target.value !== stay.check_out && void save(stay.stay_id, { check_out: e.target.value })}
+                  className="h-6 rounded border border-border bg-bg-secondary px-1"
+                />
+              </label>
+            </>
+          ) : (
+            <span className="text-text-tertiary">
+              {dayLabel(stay.check_in, false)} – {dayLabel(stay.check_out, false)}
+            </span>
           )}
-        </span>
+          <span className="text-text-tertiary">
+            {stay.nights} {stay.nights === 1 ? 'night' : 'nights'}
+          </span>
+          <StayRoutes routeTo={stay.route_link} routeBack={stay.route_back_link} missing={stay.route_missing} testId="strip-crew" />
+        </div>
       ))}
     </div>
+  )
+}
+
+/** Hotel → location and Location → hotel, as the API built them; else its
+ *  sentence why not (rule 17c: never silent). */
+export function StayRoutes({
+  routeTo,
+  routeBack,
+  missing,
+  testId,
+}: {
+  routeTo?: string | null
+  routeBack?: string | null
+  missing?: string | null
+  testId: string
+}) {
+  if (!routeTo && !routeBack) {
+    return missing ? (
+      <span data-testid={`${testId}-route-missing`} className="text-2xs text-text-tertiary">
+        {missing}
+      </span>
+    ) : null
+  }
+  return (
+    <span className="inline-flex gap-2">
+      {routeTo && (
+        <a data-testid={`${testId}-route`} href={routeTo} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+          Hotel → location
+        </a>
+      )}
+      {routeBack && (
+        <a data-testid={`${testId}-route-back`} href={routeBack} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+          Location → hotel
+        </a>
+      )}
+    </span>
   )
 }
 
@@ -613,7 +693,7 @@ function AssignmentEditor({
         )}
       </fieldset>
 
-      {assignment.hotel_visible && <CrewHotels assignment={assignment} />}
+      {assignment.hotel_visible && <CrewHotels projectId={projectId} assignment={assignment} canEdit={editable} busy={busy} act={act} />}
     </div>
   )
 }

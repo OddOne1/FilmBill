@@ -30,6 +30,7 @@ from ..schemas.location import (
     AttachmentDownload,
     AttachmentResponse,
     AttachmentText,
+    GuestSuggestion,
     HospitalAdd,
     HospitalGroupResponse,
     HospitalOfferResponse,
@@ -103,8 +104,12 @@ def _actor(request: Request, membership: Membership) -> audit.Actor:
 # ─── Building the answer ────────────────────────────────────────────────────
 
 
-def _stay(stay: HotelStay, names: dict) -> HotelStayResponse:
+def _stay(stay: HotelStay, names: dict, routes: Optional[dict] = None) -> HotelStayResponse:
+    route = (routes or {}).get(stay.id) or service.StayRoute()
     return HotelStayResponse(
+        route_link=route.to_location,
+        route_back_link=route.to_hotel,
+        route_missing=route.missing,
         id=stay.id,
         location_id=stay.location_id,
         party_id=stay.party_id,
@@ -169,6 +174,9 @@ def project_locations(db: Session, membership: Membership, project: Project) -> 
         names = dict(db.query(Party.id, Party.name).filter(Party.id.in_({s.party_id for s in found})).all()) if found else {}
         for stay in found:
             stays.setdefault(stay.location_id, []).append(stay)
+        routes = service.stay_routes(db, project.company_id, project.id, found, names)
+    else:
+        routes = {}
     bookings: dict = {}
     if hotels and visible_ids:
         for booking in (
@@ -210,12 +218,18 @@ def project_locations(db: Session, membership: Membership, project: Project) -> 
                 location=response,
                 strip_names=strips.get(response.id, []),
                 day_dates=days.get(response.id, []),
-                stays=[_stay(s, names) for s in stays.get(response.id, [])],
+                stays=[_stay(s, names, routes) for s in stays.get(response.id, [])],
                 attachments=[_attachment(a, users) for a in attachments.get(response.id, [])],
                 bookings=[_booking(b) for b in bookings.get(response.id, [])],
             )
             for response in built
         ],
+        guest_suggestions=[
+            GuestSuggestion(party_id=pid, party_name=name, check_in=check_in, check_out=check_out)
+            for pid, name, check_in, check_out in service.guest_suggestions(db, project.company_id, project.id)
+        ]
+        if hotels
+        else [],
     )
 
 

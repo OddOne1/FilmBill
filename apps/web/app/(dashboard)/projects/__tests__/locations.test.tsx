@@ -36,7 +36,6 @@ import type {
   LocationUsage,
   MapLinkResolved,
   Project,
-  ProjectCrew,
   ProjectCrewStrip,
   ProjectLocationEntry,
   ProjectLocations,
@@ -54,6 +53,7 @@ import type {
 const API_MAP_LINK = 'https://www.google.com/maps/search/?api=1&query=from-the-api-studio'
 const API_EMBED = 'https://www.openstreetmap.org/export/embed.html?from-the-api-studio'
 const API_ROUTE_LINK = 'https://www.google.com/maps/dir/?api=1&origin=from-the-api&destination=studio'
+const API_ROUTE_BACK = 'https://www.google.com/maps/dir/?api=1&origin=studio&destination=from-the-api'
 
 function seed(permissions: string[]) {
   useCompanyStore.setState({
@@ -329,22 +329,24 @@ function entry(l: Location, more: Partial<ProjectLocationEntry> = {}): ProjectLo
 }
 
 const SACHER_ENTRY = entry(SACHER, {
-  stays: [{ id: 's1', location_id: SACHER.id, party_id: 'anna', party_name: 'Anna Kern', check_in: '2026-07-07', check_out: '2026-07-10', nights: 3, notes: null }],
+  stays: [{ id: 's1', location_id: SACHER.id, party_id: 'anna', party_name: 'Anna Kern', check_in: '2026-07-07', check_out: '2026-07-10', nights: 3, notes: null,
+    route_link: 'https://maps.example/hotel-to-set-from-the-api', route_back_link: 'https://maps.example/set-to-hotel-from-the-api', route_missing: null }],
   attachments: [
     { id: 'att-pdf', location_id: SACHER.id, kind: 'file', title: 'Booking.com 4711', file_name: 'booking.pdf', content_type: 'application/pdf', size_bytes: 100, body_text: null, created_by_name: 'Mathias S', created_at: '2026-11-28T10:00:00Z' },
     { id: 'att-text', location_id: SACHER.id, kind: 'text', title: 'SMS', file_name: null, content_type: null, size_bytes: null, body_text: 'Zimmer 12 bestätigt', created_by_name: null, created_at: '2026-11-28T10:00:00Z' },
   ],
 })
 
-function projectLocations(locations: ProjectLocationEntry[], hotelsVisible = true): ProjectLocations {
-  return { project_id: 'p1', hotels_visible: hotelsVisible, locations }
-}
+/** E-fixes: who may become a guest comes with the project's answer, with
+ *  the dates the API suggests (first day, the morning after the last). */
+const GUESTS = [
+  { party_id: 'anna', party_name: 'Anna Kern', check_in: '2026-07-06', check_out: '2026-07-11' },
+  { party_id: 'ben', party_name: 'Ben Ohr', check_in: '2026-07-08', check_out: '2026-07-10' },
+  { party_id: 'cleo', party_name: 'Cleo Rath', check_in: null, check_out: null },
+]
 
-const CREW: ProjectCrew = {
-  project_id: 'p1',
-  rates_visible: false,
-  strips: [{ block_id: 'b1', strip_name: 'Shoot', type: 'shoot', start_date: '2026-07-06', end_date: '2026-07-10', counts: { scheduled: 0, booked: 2, declined: 0, with_clashes: 0 },
-    assignments: [{ party_id: 'anna', party_name: 'Anna Kern', status: 'booked' }, { party_id: 'ben', party_name: 'Ben Ohr', status: 'scheduled' }] as never }],
+function projectLocations(locations: ProjectLocationEntry[], hotelsVisible = true): ProjectLocations {
+  return { project_id: 'p1', hotels_visible: hotelsVisible, locations, guest_suggestions: hotelsVisible ? GUESTS : [] }
 }
 
 const SUGGESTIONS: HospitalSuggestions = {
@@ -361,7 +363,6 @@ const SUGGESTIONS: HospitalSuggestions = {
 function routeTab(data: ProjectLocations) {
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path === '/projects/p1/locations') return data as never
-    if (path === '/projects/p1/crew') return CREW as never
     if (path === '/projects/p1/hospital-suggestions') return SUGGESTIONS as never
     if (path.startsWith('/projects/p1/attachments/')) return { url: 'https://s3.example/presigned-from-the-api' } as never
     if (path.startsWith('/locations')) return { locations: [], hotels_visible: true } as never
@@ -403,10 +404,48 @@ describe('Project → Locations', () => {
     fireEvent.blur(checkIn)
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/projects/p1/stays/s1', { check_in: '2026-07-06' }))
     const pick = within(guests).getByLabelText('Add a guest to Hotel Sacher') as HTMLSelectElement
-    await waitFor(() => expect(Array.from(pick.options).map((o) => o.textContent)).toEqual(['Add a crew member…', 'Anna Kern', 'Ben Ohr']))
+    expect(Array.from(pick.options).map((o) => o.textContent)).toEqual(['Add a crew member…', 'Anna Kern', 'Ben Ohr', 'Cleo Rath'])
+    expect(api.get).not.toHaveBeenCalledWith('/projects/p1/crew')
     fireEvent.change(pick, { target: { value: 'ben' } })
+    // The suggested dates are shown filled in, and sent as shown.
+    expect(within(guests).getByLabelText('New guest check-in at Hotel Sacher')).toHaveValue('2026-07-08')
+    expect(within(guests).getByLabelText('New guest check-out at Hotel Sacher')).toHaveValue('2026-07-10')
+    fireEvent.change(within(guests).getByLabelText('New guest check-out at Hotel Sacher'), { target: { value: '2026-07-12' } })
     fireEvent.click(within(guests).getByTestId('hotel-guest-add'))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/locations/l-sacher/stays', { party_id: 'ben' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/locations/l-sacher/stays', { party_id: 'ben', check_in: '2026-07-08', check_out: '2026-07-12' }))
+  })
+
+  it('E-fixes: a guest with no days yet gets empty dates, and Add guest says why it waits', async () => {
+    routeTab(projectLocations([SACHER_ENTRY]))
+    render(<LocationsTab project={PROJECT} canEdit />)
+    const guests = await screen.findByTestId('hotel-guests')
+    expect(within(guests).getByTestId('hotel-guest-add')).toBeDisabled()
+    expect(within(guests).getByTestId('hotel-guest-hint')).toHaveTextContent('Pick a crew member to add.')
+    fireEvent.change(within(guests).getByLabelText('Add a guest to Hotel Sacher'), { target: { value: 'cleo' } })
+    expect(within(guests).getByTestId('hotel-guest-hint')).toHaveTextContent('This person has no days on the project yet. Enter the check-in and check-out.')
+    fireEvent.change(within(guests).getByLabelText('New guest check-in at Hotel Sacher'), { target: { value: '2026-07-06' } })
+    fireEvent.change(within(guests).getByLabelText('New guest check-out at Hotel Sacher'), { target: { value: '2026-07-07' } })
+    expect(within(guests).getByTestId('hotel-guest-add')).toBeEnabled()
+  })
+
+  it('E-fixes: the guest row has both Route links, or the API’s sentence why not', async () => {
+    const noRoute = { ...SACHER_ENTRY.stays![0], id: 's2', party_name: 'Ben Ohr', route_link: null, route_back_link: null,
+      route_missing: 'No route: the strip has no location with a position. Set it under Locations.' }
+    routeTab(projectLocations([{ ...SACHER_ENTRY, stays: [SACHER_ENTRY.stays![0], noRoute] }]))
+    render(<LocationsTab project={PROJECT} canEdit />)
+    const [anna, ben] = within(await screen.findByTestId('hotel-guests')).getAllByTestId('hotel-guest')
+    expect(within(anna).getByTestId('hotel-guest-route')).toHaveAttribute('href', 'https://maps.example/hotel-to-set-from-the-api')
+    expect(within(anna).getByTestId('hotel-guest-route')).toHaveTextContent('Hotel → location')
+    expect(within(anna).getByTestId('hotel-guest-route-back')).toHaveAttribute('href', 'https://maps.example/set-to-hotel-from-the-api')
+    expect(within(ben).queryByTestId('hotel-guest-route')).toBeNull()
+    expect(within(ben).getByTestId('hotel-guest-route-missing')).toHaveTextContent('No route: the strip has no location with a position. Set it under Locations.')
+  })
+
+  it('E-fixes: each place card carries the anchor a crew row links to', async () => {
+    routeTab(projectLocations([SACHER_ENTRY]))
+    const { container } = render(<LocationsTab project={PROJECT} canEdit />)
+    await screen.findByTestId('hotel-guests')
+    expect(container.querySelector('#location-l-sacher-hotel')).toHaveAttribute('data-name', 'Hotel Sacher')
   })
 
   it('booking confirmations: a file is uploaded, a text is saved, a file opens through the API’s link', async () => {
@@ -667,7 +706,7 @@ function assignment(overrides: Partial<CrewAssignment> = {}): CrewAssignment {
     days: datesBetween('2026-07-06', '2026-07-08').map((date) => ({ date, call_time: null, wrap_time: null, effective_call_time: null, effective_wrap_time: null, day_type: 'shoot' })),
     clashes: [],
     hotel_visible: true,
-    hotel_stays: [{ stay_id: 's1', hotel: ref(HOTEL), check_in: '2026-07-06', check_out: '2026-07-09', route_link: API_ROUTE_LINK }],
+    hotel_stays: [{ stay_id: 's1', hotel: ref(HOTEL), check_in: '2026-07-06', check_out: '2026-07-09', nights: 3, route_link: API_ROUTE_LINK, route_back_link: API_ROUTE_BACK, route_missing: null }],
     created_at: '2026-11-28T10:00:00Z',
     is_team_member: false,
     ...overrides,
@@ -690,12 +729,35 @@ describe('crew rows: the hotel stays and the Route', () => {
     routeGets([])
   })
 
-  it('shows the stay read-only with the API’s Route link', () => {
-    renderCrew([assignment()])
+  it('shows the stay with both of the API’s Route links and a link to the hotel on the Locations tab', () => {
+    renderCrew([assignment()], false)
     const stay = screen.getByTestId('strip-crew-stay')
-    expect(stay).toHaveTextContent('Hotel Test')
+    expect(within(stay).getByTestId('strip-crew-hotel-link')).toHaveAttribute('href', '/projects/p1?tab=locations#location-l-hotel-hotel')
     expect(within(stay).getByTestId('strip-crew-route')).toHaveAttribute('href', API_ROUTE_LINK)
-    expect(screen.queryByRole('combobox', { name: /Hotel of/ })).toBeNull()
+    expect(within(stay).getByTestId('strip-crew-route')).toHaveTextContent('Hotel → location')
+    expect(within(stay).getByTestId('strip-crew-route-back')).toHaveAttribute('href', API_ROUTE_BACK)
+    expect(stay).toHaveTextContent('3 nights')
+    expect(screen.queryByLabelText('Check-in at Hotel Test')).toBeNull()
+  })
+
+  it('E-fixes: no route says why, in the API’s words', () => {
+    const missing = 'No route: the hotel has no position. Set it under Locations.'
+    renderCrew([assignment({ hotel_stays: [{ stay_id: 's1', hotel: ref(HOTEL), check_in: '2026-07-06', check_out: '2026-07-09', nights: 3, route_link: null, route_back_link: null, route_missing: missing }] })])
+    expect(screen.queryByTestId('strip-crew-route')).toBeNull()
+    expect(screen.getByTestId('strip-crew-route-missing')).toHaveTextContent(missing)
+  })
+
+  it('E-fixes: check-in and check-out are edited on the crew row — the same stay PATCH as the Locations tab', async () => {
+    vi.mocked(api.patch).mockResolvedValue({} as never)
+    renderCrew([assignment()])
+    const checkOut = screen.getByLabelText('Check-out at Hotel Test')
+    expect(checkOut).toHaveValue('2026-07-09')
+    fireEvent.change(checkOut, { target: { value: '2026-07-10' } })
+    fireEvent.blur(checkOut)
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/projects/p1/stays/s1', { check_out: '2026-07-10' }))
+    // Leaving a field unchanged saves nothing.
+    fireEvent.blur(screen.getByLabelText('Check-in at Hotel Test'))
+    expect(api.patch).toHaveBeenCalledTimes(1)
   })
 
   it('no stay yet says where to add one', () => {
@@ -710,7 +772,7 @@ describe('crew rows: the hotel stays and the Route', () => {
   })
 
   it('an archived hotel stays on the row, marked archived', () => {
-    renderCrew([assignment({ hotel_stays: [{ stay_id: 's1', hotel: { ...ref(HOTEL), is_active: false }, check_in: '2026-07-06', check_out: '2026-07-09', route_link: null }] })], false)
+    renderCrew([assignment({ hotel_stays: [{ stay_id: 's1', hotel: { ...ref(HOTEL), is_active: false }, check_in: '2026-07-06', check_out: '2026-07-09', nights: 3, route_link: null, route_back_link: null, route_missing: null }] })], false)
     expect(screen.getByTestId('strip-crew-hotel-archived')).toHaveTextContent('archived')
   })
 })

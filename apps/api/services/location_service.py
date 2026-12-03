@@ -746,6 +746,123 @@ def _is_crew_of(db: Session, project_id: uuid.UUID, party_id: uuid.UUID) -> bool
     )
 
 
+#: E-fixes: a stay without a Route says why, and where to fix it (rule 17c).
+ROUTE_NO_DAY = "No route: {name} has no day on this project inside the stay."
+ROUTE_NO_LOCATION = "No route: the strip has no location with a position. Set it under Locations."
+ROUTE_NO_HOTEL_POSITION = "No route: the hotel has no position. Set it under Locations."
+
+
+@dataclass
+class StayRoute:
+    """Directions both ways between a hotel and where the person works on
+    their first day inside the stay — or the one sentence why there are
+    none. Links are built here; nothing is fetched."""
+
+    to_location: Optional[str] = None
+    to_hotel: Optional[str] = None
+    missing: Optional[str] = None
+
+
+def stay_route(hotel: Optional[Location], target: Optional[Location], *, has_day: bool, person: str) -> StayRoute:
+    if not has_day:
+        return StayRoute(missing=ROUTE_NO_DAY.format(name=person))
+    # `map_link` is None exactly when a place has neither a position nor an
+    # address to point a map at.
+    if target is None or map_links.map_link(target) is None:
+        return StayRoute(missing=ROUTE_NO_LOCATION)
+    if hotel is None or map_links.map_link(hotel) is None:
+        return StayRoute(missing=ROUTE_NO_HOTEL_POSITION)
+    return StayRoute(to_location=map_links.directions_link(hotel, target), to_hotel=map_links.directions_link(target, hotel))
+
+
+def stay_routes(db: Session, company_id: uuid.UUID, project_id: uuid.UUID, stays: list, names: dict) -> dict:
+    """`{stay_id: StayRoute}` for the Locations tab's guest rows: the place
+    of the person's first working day (any strip of the project) inside the
+    stay — the day's own location, else the strip's. Four queries."""
+    from ..models.crew import OCCUPYING_STATUSES, CrewAssignment, CrewAssignmentDay
+    from ..models.project import ProjectBlock, ProjectDay
+
+    if not stays:
+        return {}
+    days = (
+        db.query(CrewAssignment.party_id, CrewAssignmentDay.date, CrewAssignment.block_id)
+        .join(CrewAssignment, CrewAssignment.id == CrewAssignmentDay.assignment_id)
+        .filter(
+            CrewAssignment.company_id == company_id,
+            CrewAssignment.project_id == project_id,
+            CrewAssignment.party_id.in_({s.party_id for s in stays}),
+            CrewAssignment.status.in_(OCCUPYING_STATUSES),
+            CrewAssignmentDay.is_active.is_(True),
+        )
+        .order_by(CrewAssignmentDay.date, CrewAssignment.block_id)
+        .all()
+    )
+    blocks = {b.id: b for b in db.query(ProjectBlock).filter(ProjectBlock.id.in_({d[2] for d in days}))} if days else {}
+    pdays = {
+        (d.block_id, d.date): d
+        for d in db.query(ProjectDay).filter(
+            ProjectDay.company_id == company_id, ProjectDay.project_id == project_id, ProjectDay.is_active.is_(True)
+        )
+    }
+    out = {}
+    first: dict = {}
+    for stay in stays:
+        mine = [d for d in days if d[0] == stay.party_id and stay.check_in <= d[1] < stay.check_out]
+        if mine:
+            _, when, block_id = mine[0]
+            pday = pdays.get((block_id, when))
+            block = blocks.get(block_id)
+            first[stay.id] = (pday.location_id if pday and pday.location_id else None) or (block.location_id if block else None)
+    places = by_id(db, company_id, set(first.values()) | {s.location_id for s in stays})
+    for stay in stays:
+        out[stay.id] = stay_route(
+            places.get(stay.location_id), places.get(first.get(stay.id)), has_day=stay.id in first,
+            person=names.get(stay.party_id, "This person"),
+        )
+    return out
+
+
+def guest_suggestions(db: Session, company_id: uuid.UUID, project_id: uuid.UUID) -> list[tuple]:
+    """Who may be added as a hotel guest — the project's crew — each with
+    the dates a new stay starts with: their first day on the project, and
+    the morning after their last. `(party_id, name, check_in, check_out)`,
+    by name; dates None for somebody with no day yet."""
+    from datetime import timedelta
+
+    from ..models.crew import OCCUPYING_STATUSES, CrewAssignment, CrewAssignmentDay
+
+    people = dict(
+        db.query(Party.id, Party.name)
+        .join(CrewAssignment, CrewAssignment.party_id == Party.id)
+        .filter(
+            CrewAssignment.company_id == company_id,
+            CrewAssignment.project_id == project_id,
+            CrewAssignment.status.in_(OCCUPYING_STATUSES),
+        )
+        .all()
+    )
+    spans: dict = {}
+    for party_id, when in (
+        db.query(CrewAssignment.party_id, CrewAssignmentDay.date)
+        .join(CrewAssignment, CrewAssignment.id == CrewAssignmentDay.assignment_id)
+        .filter(
+            CrewAssignment.company_id == company_id,
+            CrewAssignment.project_id == project_id,
+            CrewAssignment.status.in_(OCCUPYING_STATUSES),
+            CrewAssignmentDay.is_active.is_(True),
+        )
+    ):
+        low, high = spans.get(party_id, (when, when))
+        spans[party_id] = (min(low, when), max(high, when))
+    return sorted(
+        (
+            (pid, name, spans[pid][0] if pid in spans else None, spans[pid][1] + timedelta(days=1) if pid in spans else None)
+            for pid, name in people.items()
+        ),
+        key=lambda row: (row[1].casefold(), str(row[0])),
+    )
+
+
 def _check_dates(check_in: date, check_out: date) -> None:
     if check_in >= check_out:
         raise LocationError(

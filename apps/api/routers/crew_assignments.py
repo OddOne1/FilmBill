@@ -66,7 +66,6 @@ from ..schemas.crew_assignments import (
     UnavailabilityResponse,
     UnavailabilityUpdate,
 )
-from ..billing.planning import map_links
 from ..services import audit, crew_assignment_service as service, crew_roles_service, item_names, location_service, party_service
 from ..services.permissions import scoped
 from .locations import ref as location_ref
@@ -247,13 +246,17 @@ def responses(db: Session, membership: Membership, rows: list[CrewAssignment]) -
                 continue
             target = places.get(place_of(r, inside[0])) if inside else None
             hotel = places.get(stay.location_id)
+            route = location_service.stay_route(hotel, target, has_day=bool(inside), person=names.get(r.party_id, "This person"))
             out.append(
                 CrewHotelStay(
                     stay_id=stay.id,
                     hotel=location_ref(hotel),
                     check_in=stay.check_in,
                     check_out=stay.check_out,
-                    route_link=map_links.directions_link(hotel, target) if target is not None else None,
+                    nights=(stay.check_out - stay.check_in).days,
+                    route_link=route.to_location,
+                    route_back_link=route.to_hotel,
+                    route_missing=route.missing,
                 )
             )
         return out
