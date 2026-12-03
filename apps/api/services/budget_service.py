@@ -179,6 +179,9 @@ BUDGET_LOCKED = "budget.locked"
 BUDGET_UNLOCKED = "budget.unlocked"
 BUDGET_SET_PRIMARY = "budget.set_primary"
 BUDGET_IMPORT_APPLIED = "budget.import_applied"
+#: UI-3: "delete" on the budget list means archive (D198). Never a DELETE.
+BUDGET_ARCHIVED = "budget.archived"
+BUDGET_RESTORED = "budget.restored"
 SECTION_CREATED = "budget_section.created"
 SECTION_UPDATED = "budget_section.updated"
 SECTION_REMOVED = "budget_section.removed"
@@ -1667,3 +1670,122 @@ def set_primary(db: Session, membership, budget: Budget) -> None:
     ).update({"is_primary": False}, synchronize_session="fetch")
     budget.is_primary = True
     db.flush()
+
+
+# ─── Archiving (UI-3, D198) ─────────────────────────────────────────────────
+
+
+class BudgetArchiveRefused(BudgetError):
+    """The state refuses the archive; the sentence says what to do instead."""
+
+
+class BudgetArchiveNeedsChoice(BudgetError):
+    """The request left out something only the person can decide (which
+    budget becomes primary, or that a lock is meant to be ignored). A 422:
+    the fix is in the request, not in the budget."""
+
+
+def live_cost_entry_count(db: Session, budget: Budget) -> int:
+    """Commitments and actuals on the budget that are not voided."""
+    from ..models.project import BudgetActual, BudgetCommitment
+
+    total = 0
+    for model in (BudgetCommitment, BudgetActual):
+        total += int(
+            db.query(func.count(model.id))
+            .filter(
+                model.company_id == budget.company_id,
+                model.budget_id == budget.id,
+                model.voided_at.is_(None),
+            )
+            .scalar()
+            or 0
+        )
+    return total
+
+
+def other_active_budgets(db: Session, budget: Budget) -> list[Budget]:
+    return (
+        db.query(Budget)
+        .filter(
+            Budget.company_id == budget.company_id,
+            Budget.project_id == budget.project_id,
+            Budget.id != budget.id,
+            Budget.is_active.is_(True),
+        )
+        .order_by(Budget.created_at, Budget.id)
+        .all()
+    )
+
+
+def archive(
+    db: Session,
+    membership,
+    budget: Budget,
+    *,
+    new_primary_id: Optional[uuid.UUID],
+    confirm_locked: bool,
+) -> Optional[Budget]:
+    """Take a budget off the list and out of the project's totals (D198).
+
+    Four rules, each refused in a sentence that says what to do instead:
+
+    1. a **closed** budget stays — it is the record of what was spent;
+    2. a budget with **cost entries that are not voided** stays — the ledger
+       would point at a budget nobody can see;
+    3. a **locked** budget goes only when the request says it knows
+       (`confirm_locked`), because a lock means somebody approved it;
+    4. the **primary** budget goes only when another budget takes over in
+       the same request; when there is no other, it stays.
+
+    Returns the budget that became primary, if one did. Flushes; the caller
+    audits and commits.
+    """
+    if not budget.is_active:
+        raise BudgetArchiveRefused(f"The budget “{budget.name}” is archived already.")
+    if budget.closed_at is not None:
+        raise BudgetArchiveRefused(
+            f"The budget “{budget.name}” is closed, so it cannot be archived. "
+            "A closed budget is the record of what the production cost: reopen it first, or keep the budget."
+        )
+    live = live_cost_entry_count(db, budget)
+    if live:
+        raise BudgetArchiveRefused(
+            f"The budget “{budget.name}” has {live} cost "
+            f"{'entry' if live == 1 else 'entries'} that {'is' if live == 1 else 'are'} not voided. "
+            "Void or move its cost entries first, or keep the budget."
+        )
+    if budget.locked_at is not None and not confirm_locked:
+        raise BudgetArchiveNeedsChoice(
+            f"The budget “{budget.name}” is locked. Confirm that you want to archive a locked budget."
+        )
+    promoted: Optional[Budget] = None
+    if budget.is_primary:
+        others = other_active_budgets(db, budget)
+        if not others:
+            raise BudgetArchiveRefused(
+                f"The budget “{budget.name}” is this project's only budget, so the project would have none. "
+                "Create another budget first, or keep this one."
+            )
+        promoted = next((row for row in others if row.id == new_primary_id), None)
+        if promoted is None:
+            raise BudgetArchiveNeedsChoice(
+                f"The budget “{budget.name}” is the project's primary budget. "
+                "Choose which of the project's other budgets becomes primary."
+            )
+        set_primary(db, membership, promoted)
+    budget.is_active = False
+    budget.is_primary = False
+    db.flush()
+    return promoted
+
+
+def restore(db: Session, membership, budget: Budget) -> None:
+    """Back on the list. It becomes primary only when the project has no
+    active budget left to be primary."""
+    if budget.is_active:
+        raise BudgetArchiveRefused(f"The budget “{budget.name}” is not archived.")
+    budget.is_active = True
+    db.flush()
+    if not other_active_budgets(db, budget):
+        set_primary(db, membership, budget)

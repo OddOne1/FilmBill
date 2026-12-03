@@ -987,6 +987,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/budgets/{budget_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Budget
+         * @description UI-3 (D198): "delete" on the budget list. Never a DELETE: the budget
+         *     leaves the list and the project's totals, stays readable by id, and
+         *     comes back with Restore. The four refusals are `budget_service.archive`'s.
+         */
+        post: operations["archive_budget_budgets__budget_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/budgets/{budget_id}/calculated": {
         parameters: {
             query?: never;
@@ -1685,6 +1707,26 @@ export interface paths {
          * @description Clear the closed state. The reason is required and audited.
          */
         post: operations["reopen_budget_budgets__budget_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budgets/{budget_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Budget
+         * @description Back on the list and in the project's totals (D198).
+         */
+        post: operations["restore_budget_budgets__budget_id__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8072,6 +8114,20 @@ export interface components {
             type?: ("discount" | "surcharge") | null;
             /** Value */
             value?: string | null;
+        };
+        /**
+         * BudgetArchiveRequest
+         * @description UI-3 (D198). `new_primary_budget_id` is needed only when the primary
+         *     budget is archived; `confirm_locked` only when the budget is locked.
+         */
+        BudgetArchiveRequest: {
+            /**
+             * Confirm Locked
+             * @default false
+             */
+            confirm_locked: boolean;
+            /** New Primary Budget Id */
+            new_primary_budget_id?: string | null;
         };
         /**
          * BudgetCalculatedResponse
@@ -18735,6 +18791,43 @@ export interface operations {
             };
         };
     };
+    archive_budget_budgets__budget_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                budget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetArchiveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     calculated_budgets__budget_id__calculated_get: {
         parameters: {
             query?: never;
@@ -19935,6 +20028,39 @@ export interface operations {
                 "application/json": components["schemas"]["BudgetReopenRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_budget_budgets__budget_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                budget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -27710,7 +27836,10 @@ export interface operations {
     };
     list_budgets_projects__project_id__budgets_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description UI-3: the archived budgets too, after the active ones (Show archived). */
+                include_archived?: boolean;
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };

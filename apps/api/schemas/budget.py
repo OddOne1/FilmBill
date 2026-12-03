@@ -224,6 +224,14 @@ class BudgetResponse(BaseModel):
     updated_at: datetime
 
 
+class BudgetArchiveRequest(BaseModel):
+    """UI-3 (D198). `new_primary_budget_id` is needed only when the primary
+    budget is archived; `confirm_locked` only when the budget is locked."""
+
+    new_primary_budget_id: Optional[uuid.UUID] = None
+    confirm_locked: bool = False
+
+
 class BudgetSheetResponse(BaseModel):
     """The whole editable sheet in one request.
 

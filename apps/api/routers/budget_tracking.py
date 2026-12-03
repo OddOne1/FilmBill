@@ -92,16 +92,25 @@ router = APIRouter(tags=["budgets"])
 
 
 def _budget_or_404(
-    db: Session, membership: Membership, budget_id: uuid.UUID
+    db: Session, membership: Membership, budget_id: uuid.UUID, *, read: bool = False
 ) -> Budget:
+    """The budget, in the caller's company. UI-3 (D198): an ARCHIVED budget
+    stays readable by id (`read=True`, the GET handlers) and refuses every
+    write with a sentence — a 409, because the budget exists and the fix is
+    to restore it."""
     row = (
         scoped(db.query(Budget), membership)
-        .filter(Budget.id == budget_id, Budget.is_active.is_(True))
+        .filter(Budget.id == budget_id)
         .first()
     )
     if row is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Budget not found"
+        )
+    if not row.is_active and not read:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"The budget \u201c{row.name}\u201d is archived. Restore it first under Show archived on the project's Budgets tab.",
         )
     return row
 
@@ -360,7 +369,7 @@ def list_commitments(
     db: Session = Depends(get_db),
     membership: Membership = Depends(require("budgets.view")),
 ):
-    budget = _budget_or_404(db, membership, budget_id)
+    budget = _budget_or_404(db, membership, budget_id, read=True)
     query = scoped(db.query(BudgetCommitment), membership).filter(
         BudgetCommitment.budget_id == budget.id
     )
@@ -569,7 +578,7 @@ def list_actuals(
     db: Session = Depends(get_db),
     membership: Membership = Depends(require("budgets.view")),
 ):
-    budget = _budget_or_404(db, membership, budget_id)
+    budget = _budget_or_404(db, membership, budget_id, read=True)
     query = scoped(db.query(BudgetActual), membership).filter(
         BudgetActual.budget_id == budget.id
     )
@@ -722,7 +731,7 @@ def check_duplicates(
     after cannot disagree — and it still never blocks: the dialog offers
     "save anyway".
     """
-    budget = _budget_or_404(db, membership, budget_id)
+    budget = _budget_or_404(db, membership, budget_id, read=True)
     try:
         tracking_service.party_in_company(db, budget, party_id)
     except budget_service.BudgetError as error:
@@ -762,7 +771,7 @@ def read_ledger(
     the two have different dates and a merged list would have to invent a
     third column to sort on.
     """
-    budget = _budget_or_404(db, membership, budget_id)
+    budget = _budget_or_404(db, membership, budget_id, read=True)
     names = _Names(db, budget)
 
     commitments = tracking_service.filtered(
@@ -1003,8 +1012,9 @@ def read_tracking(
     call, through `budget_service.calc_result` — so the two views cannot
     disagree by a cent.
     """
-    budget = _budget_or_404(db, membership, budget_id)
-    budget_service.sync_computed_globals(db, budget)
+    budget = _budget_or_404(db, membership, budget_id, read=True)
+    if budget.is_active:
+        budget_service.sync_computed_globals(db, budget)
     db.commit()
     try:
         result = tracking_service.tracking(db, budget)
@@ -1038,7 +1048,7 @@ def export_actuals_csv(
     reason: Excel on a German-language Windows opens that correctly by
     double-clicking.
     """
-    budget = _budget_or_404(db, membership, budget_id)
+    budget = _budget_or_404(db, membership, budget_id, read=True)
     payload = tracking_service.export_file(db, budget)
     name = f"actuals-{budget.name}".replace(" ", "-").replace("/", "-")
     return Response(

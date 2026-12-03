@@ -105,7 +105,9 @@ export default function BudgetPage() {
       .filter((row) => row.finished)
       .map((row) => row.id),
   )
-  const editable = access.canEditBudgets && !!budget && !budget.is_locked
+  // UI-3 (D198): an archived budget is readable by id and refuses writes.
+  const archived = !!budget && budget.is_active === false
+  const editable = access.canEditBudgets && !!budget && !budget.is_locked && !archived
   // Costs, still to spend and finishing lines: open on a locked budget
   // (D85), closed on a closed one (B1.1) — the API refuses them too.
   const closed = !!budget?.is_closed
@@ -114,7 +116,7 @@ export default function BudgetPage() {
   // Only read inside the branch that has a sheet (below).
   const planSheet = sheet ? planOnly(sheet) : (sheet as unknown as BudgetSheet)
   const trackedSheet = sheet ? trackedOnly(sheet) : (sheet as unknown as BudgetSheet)
-  const costsEditable = access.canEditBudgets && !closed
+  const costsEditable = access.canEditBudgets && !closed && !archived
   const currency = budget?.currency ?? ''
 
   const act = async (call: () => Promise<unknown>, failure: string) => {
@@ -260,6 +262,11 @@ export default function BudgetPage() {
           </div>
 
           {access.loaded && !access.canEditBudgets && <BudgetsReadOnlyNotice />}
+          {archived && (
+            <p data-testid="budget-archived-notice" className="mt-3 rounded-md border border-border px-3 py-2 text-sm text-text-secondary">
+              This budget is archived: it is not in the project&rsquo;s totals and cannot be changed. Restore it under Show archived on the project&rsquo;s Budgets tab.
+            </p>
+          )}
           {closed ? (
             <ClosedNotice budget={budget} canEdit={access.canEditBudgets} onReopened={reload} />
           ) : (

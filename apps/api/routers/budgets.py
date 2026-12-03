@@ -63,6 +63,7 @@ from ..schemas.budget import (
     BudgetAdjustmentCreate,
     BudgetAdjustmentResponse,
     BudgetAdjustmentUpdate,
+    BudgetArchiveRequest,
     BudgetCalculatedResponse,
     BudgetCloseRequest,
     BudgetCreate,
@@ -121,16 +122,25 @@ def _project_or_404(
 
 
 def _budget_or_404(
-    db: Session, membership: Membership, budget_id: uuid.UUID
+    db: Session, membership: Membership, budget_id: uuid.UUID, *, read: bool = False
 ) -> Budget:
+    """The budget, in the caller's company. UI-3 (D198): an ARCHIVED budget
+    stays readable by id (`read=True`, the GET handlers) and refuses every
+    write with a sentence — a 409, because the budget exists and the fix is
+    to restore it."""
     row = (
         scoped(db.query(Budget), membership)
-        .filter(Budget.id == budget_id, Budget.is_active.is_(True))
+        .filter(Budget.id == budget_id)
         .first()
     )
     if row is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Budget not found"
+        )
+    if not row.is_active and not read:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"The budget \u201c{row.name}\u201d is archived. Restore it first under Show archived on the project's Budgets tab.",
         )
     return row
 
@@ -393,17 +403,21 @@ def _sheet(db: Session, budget: Budget, company) -> BudgetSheetResponse:
 )
 def list_budgets(
     project_id: uuid.UUID,
+    include_archived: bool = Query(
+        False,
+        description="UI-3: the archived budgets too, after the active ones (Show archived).",
+    ),
     db: Session = Depends(get_db),
     membership: Membership = Depends(require("budgets.view")),
 ):
     """Several per project is normal — "with the crane", "without"."""
     project = _project_or_404(db, membership, project_id)
-    rows = (
-        scoped(db.query(Budget), membership)
-        .filter(Budget.project_id == project.id, Budget.is_active.is_(True))
-        .order_by(Budget.is_primary.desc(), Budget.created_at)
-        .all()
-    )
+    query = scoped(db.query(Budget), membership).filter(Budget.project_id == project.id)
+    if not include_archived:
+        query = query.filter(Budget.is_active.is_(True))
+    rows = query.order_by(
+        Budget.is_active.desc(), Budget.is_primary.desc(), Budget.created_at, Budget.id
+    ).all()
     return [_budget_response(db, row) for row in rows]
 
 
@@ -516,8 +530,9 @@ def read_budget(
     totals are what an edit invalidates, and a single response would make
     "which of these did my edit change" unanswerable.
     """
-    budget = _budget_or_404(db, membership, budget_id)
-    budget_service.sync_computed_globals(db, budget)
+    budget = _budget_or_404(db, membership, budget_id, read=True)
+    if budget.is_active:
+        budget_service.sync_computed_globals(db, budget)
     db.commit()
     return _sheet(db, budget, membership.company)
 
@@ -564,8 +579,9 @@ def calculated(
     (D70): a dangling one is a 422 naming the key rather than a line priced
     at one day.
     """
-    budget = _budget_or_404(db, membership, budget_id)
-    budget_service.sync_computed_globals(db, budget)
+    budget = _budget_or_404(db, membership, budget_id, read=True)
+    if budget.is_active:
+        budget_service.sync_computed_globals(db, budget)
     db.commit()
     try:
         answer = budget_service.calculated(db, budget)
@@ -779,8 +795,9 @@ def close_check(
     (`clean`, `within_estimate`, `over_estimate`) and the digest the close
     needs back. Every amount is the forecast's own.
     """
-    budget = _budget_or_404(db, membership, budget_id)
-    budget_service.sync_computed_globals(db, budget)
+    budget = _budget_or_404(db, membership, budget_id, read=True)
+    if budget.is_active:
+        budget_service.sync_computed_globals(db, budget)
     db.commit()
     try:
         return CloseCheckResponse(**budget_close_service.close_check(db, budget))
@@ -858,6 +875,91 @@ def set_primary(
         _actor(request, membership),
         budget,
         budget_service.BUDGET_SET_PRIMARY,
+        before,
+        audit.snapshot(budget, budget_service.BUDGET_AUDITED),
+        fields=budget_service.BUDGET_AUDITED,
+    )
+    db.commit()
+    db.refresh(budget)
+    return _budget_response(db, budget)
+
+
+@router.post("/budgets/{budget_id}/archive", response_model=BudgetResponse)
+def archive_budget(
+    budget_id: uuid.UUID,
+    body: BudgetArchiveRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("budgets.edit")),
+):
+    """UI-3 (D198): "delete" on the budget list. Never a DELETE: the budget
+    leaves the list and the project's totals, stays readable by id, and
+    comes back with Restore. The four refusals are `budget_service.archive`'s.
+    """
+    budget = _budget_or_404(db, membership, budget_id, read=True)
+    before = audit.snapshot(budget, budget_service.BUDGET_AUDITED)
+    try:
+        promoted = budget_service.archive(
+            db,
+            membership,
+            budget,
+            new_primary_id=body.new_primary_budget_id,
+            confirm_locked=body.confirm_locked,
+        )
+    except budget_service.BudgetArchiveNeedsChoice as error:
+        _refuse(error, status.HTTP_422_UNPROCESSABLE_ENTITY)
+    except budget_service.BudgetError as error:
+        _refuse(error)
+    actor = _actor(request, membership)
+    audit.record(
+        db,
+        actor,
+        budget,
+        budget_service.BUDGET_ARCHIVED,
+        before,
+        audit.snapshot(budget, budget_service.BUDGET_AUDITED),
+        reason=(
+            f"\u201c{promoted.name}\u201d ({promoted.id}) became the primary budget."
+            if promoted is not None
+            else None
+        ),
+        fields=budget_service.BUDGET_AUDITED,
+    )
+    if promoted is not None:
+        # The other half of the hand-over, audited as itself.
+        audit.record(
+            db,
+            actor,
+            promoted,
+            budget_service.BUDGET_SET_PRIMARY,
+            {"is_primary": False},
+            {"is_primary": True},
+            fields=("is_primary",),
+        )
+    db.commit()
+    db.refresh(budget)
+    return _budget_response(db, budget)
+
+
+@router.post("/budgets/{budget_id}/restore", response_model=BudgetResponse)
+def restore_budget(
+    budget_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("budgets.edit")),
+):
+    """Back on the list and in the project's totals (D198)."""
+    budget = _budget_or_404(db, membership, budget_id, read=True)
+    before = audit.snapshot(budget, budget_service.BUDGET_AUDITED)
+    try:
+        budget_service.restore(db, membership, budget)
+    except budget_service.BudgetError as error:
+        _refuse(error)
+    audit.record(
+        db,
+        _actor(request, membership),
+        budget,
+        budget_service.BUDGET_RESTORED,
         before,
         audit.snapshot(budget, budget_service.BUDGET_AUDITED),
         fields=budget_service.BUDGET_AUDITED,
@@ -1879,8 +1981,9 @@ def export_budget_csv(
     double-clicking, and a comma-separated UTF-8 file without a BOM arrives
     as one column of mojibake.
     """
-    budget = _budget_or_404(db, membership, budget_id)
-    budget_service.sync_computed_globals(db, budget)
+    budget = _budget_or_404(db, membership, budget_id, read=True)
+    if budget.is_active:
+        budget_service.sync_computed_globals(db, budget)
     db.commit()
     try:
         payload = budget_service.export_file(db, budget)

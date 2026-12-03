@@ -1470,6 +1470,9 @@ def _every_budget_request(project_id, budget_id, section_id, line_id, global_id,
         ("post", f"/budgets/{budget_id}/lock", {}),
         ("post", f"/budgets/{budget_id}/unlock", {}),
         ("post", f"/budgets/{budget_id}/set-primary", None),
+        # UI-3 (D198).
+        ("post", f"/budgets/{budget_id}/archive", {}),
+        ("post", f"/budgets/{budget_id}/restore", None),
         ("post", f"/budgets/{budget_id}/duplicate", {}),
         ("post", f"/budgets/{budget_id}/sections", {"name": "Crew"}),
         ("patch", f"/budgets/{budget_id}/sections/{section_id}", {"name": "X"}),
@@ -1617,7 +1620,7 @@ def test_a_staff_user_gets_no_cost_and_no_margin_from_any_budget_endpoint(
         global_id,
         adjustment_id,
     )
-    assert len(requests) == 56, "a budget endpoint is missing from this walk"
+    assert len(requests) == 58, "a budget endpoint is missing from this walk"
 
     csv_file = "section_code;description\r\n1100;X\r\n".encode("utf-8")
     for method, url, body in requests:
@@ -1650,7 +1653,8 @@ def test_the_budget_endpoint_count_in_the_staff_walk_is_the_real_one(client):
     reopen, for a line and for a section; **47 → 50** with the close check,
     close and reopen of a budget; **50 → 54** with extras (propose, edit,
     accept, decline); **54 → 56 at B1.2** with the production fee (set,
-    reset to preset). The number is raised by hand every time, which is the point — a
+    reset to preset); **56 → 58 at UI-3** with archive and restore. The
+    number is raised by hand every time, which is the point — a
     count that moved on its own would notice nothing."""
     from fastapi.openapi.utils import get_openapi
 
@@ -1664,7 +1668,7 @@ def test_the_budget_endpoint_count_in_the_staff_walk_is_the_real_one(client):
         if path.startswith("/budgets") or path.endswith("/budgets")
         or "/budgets/" in path
     ]
-    assert len(operations) == 56, sorted(operations)
+    assert len(operations) == 58, sorted(operations)
 
 
 def test_a_budget_of_another_company_is_a_404(pg_client, pg_db, world, project):

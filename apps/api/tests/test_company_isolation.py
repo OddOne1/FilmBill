@@ -442,6 +442,9 @@ CASES: dict[str, object] = {
     "POST /budgets/{budget_id}/extras/{line_id}/accept": {"body": {}},
     "POST /budgets/{budget_id}/extras/{line_id}/decline": {"body": {"note": "Stolen"}},
     "POST /budgets/{budget_id}/set-primary": {"body": None},
+    # UI-3 (D198): archive and restore — B's budget named while scoped to A.
+    "POST /budgets/{budget_id}/archive": {"body": {}},
+    "POST /budgets/{budget_id}/restore": {"body": None},
     "POST /budgets/{budget_id}/duplicate": {"body": {}},
     "POST /budgets/{budget_id}/sections": {"body": {"name": "Stolen"}},
     "PATCH /budgets/{budget_id}/sections/{section_id}": {
