@@ -6,6 +6,8 @@ import { api, ApiError } from '@/lib/api'
 import { dayLabel } from '@/lib/calendar-dates'
 import type { Project, ProjectCalendar, ProjectGear } from '@/types'
 import { StripGear } from './calendar/strip-gear'
+import { useUrlParam } from '@/lib/use-url-state'
+import { cn } from '@/lib/utils'
 
 /**
  * Project → Gear (B2c-2): one card per strip with the same Gear section as
@@ -34,6 +36,10 @@ export function GearTab({
   const [gear, setGear] = React.useState<ProjectGear | null>(null)
   const [calendar, setCalendar] = React.useState<ProjectCalendar | null>(null)
   const [error, setError] = React.useState<string | null>(null)
+  // UI-3 part 7: `?tab=gear&strip=<id>` (the strip panel's Book gear →)
+  // selects that strip's card: outlined, scrolled to, its search focused.
+  const [selectedStrip] = useUrlParam<string>('strip', '')
+  const selectedCard = React.useRef<HTMLElement>(null)
 
   const loadGear = React.useCallback(async () => {
     try {
@@ -51,6 +57,11 @@ export function GearTab({
       .then(setCalendar)
       .catch((err) => setError(err instanceof ApiError ? err.detail : 'The strips could not be loaded. Try again.'))
   }, [project.id, loadGear])
+
+  const ready = Boolean(gear && calendar)
+  React.useEffect(() => {
+    if (ready) selectedCard.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+  }, [ready, selectedStrip])
 
   if (error) {
     return (
@@ -82,7 +93,13 @@ export function GearTab({
       {gear.strips.map((entry) => {
         const strip = calendar.strips.find((candidate) => candidate.kind === 'strip' && candidate.id === entry.block_id)
         return (
-          <section key={entry.block_id} data-testid="project-gear-strip" className="rounded-md border border-border p-3">
+          <section
+            key={entry.block_id}
+            ref={entry.block_id === selectedStrip ? selectedCard : undefined}
+            data-testid="project-gear-strip"
+            data-selected={entry.block_id === selectedStrip ? 'true' : undefined}
+            className={cn('scroll-mt-4 rounded-md border p-3', entry.block_id === selectedStrip ? 'border-accent ring-1 ring-accent' : 'border-border')}
+          >
             <div className="flex flex-wrap items-baseline gap-2">
               <h3 className="text-sm font-medium text-text-primary">{entry.strip_name}</h3>
               <span className="text-xs text-text-secondary">
@@ -101,7 +118,15 @@ export function GearTab({
               </button>
             </div>
             {strip ? (
-              <StripGear embedded projectId={project.id} strip={strip} gear={entry} canEdit={canEdit} onChanged={loadGear} />
+              <StripGear
+                embedded
+                projectId={project.id}
+                strip={strip}
+                gear={entry}
+                canEdit={canEdit}
+                onChanged={loadGear}
+                focusPicker={entry.block_id === selectedStrip}
+              />
             ) : (
               <p className="mt-2 text-xs text-text-secondary">This strip could not be loaded. Reload the page.</p>
             )}

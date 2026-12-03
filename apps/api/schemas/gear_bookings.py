@@ -99,6 +99,9 @@ class GearWarning(BaseModel):
     #: How many are wanted here.
     quantity: int
     shortage: int
+    #: UI-3 part 7: how many are needed on the worst day, this booking
+    #: included (owned + shortage), for the popup's one plain sentence.
+    needed: int = 0
     worst_day: dt.date
     #: The days on which fewer are free than wanted here.
     dates: list[dt.date]

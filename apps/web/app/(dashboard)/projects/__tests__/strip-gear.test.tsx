@@ -20,7 +20,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/projects/p1', useParams
 
 import { api, ApiError } from '@/lib/api'
 import { datesBetween, monthGridFor } from '@/lib/calendar-dates'
-import { StripGear, GEAR_PICKER_ROWS } from '../[id]/calendar/strip-gear'
+import { StripGear, StripGearSummary, GEAR_PICKER_ROWS } from '../[id]/calendar/strip-gear'
 import { MonthGrid } from '../[id]/calendar/month-grid'
 import { GearTab } from '../[id]/gear-tab'
 import { GearPlanner } from '../../catalog/equipment/gear-planner'
@@ -98,6 +98,7 @@ const WARNING: GearWarning = {
   owned: 3,
   quantity: 2,
   shortage: 1,
+  needed: 4,
   worst_day: '2026-07-07',
   dates: ['2026-07-07', '2026-07-08'],
   message:
@@ -407,7 +408,7 @@ describe('the strip panel: one row per booking', () => {
     renderGear([booking({ status: 'cancelled' })])
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     const dialog = await screen.findByTestId('gear-overbooking-dialog')
-    expect(within(dialog).getByTestId('gear-overbooking-shortage')).toHaveTextContent('Camera A: short by 1 (3 owned, 2 wanted)')
+    expect(within(dialog).getByTestId('gear-overbooking-shortage')).toHaveTextContent('You own 3 Camera A. 4 are needed on these days.')
   })
 
   it('a refused restore shows the API’s sentence', async () => {
@@ -620,8 +621,19 @@ describe('the strip panel: the Add gear picker', () => {
     renderGear([])
     await chooseCamera()
     const dialog = await screen.findByTestId('gear-overbooking-dialog')
-    expect(within(dialog).getByTestId('gear-overbooking-shortage')).toHaveTextContent('Camera A: short by 1 (3 owned, 2 wanted)')
-    expect(within(dialog).getByText(WARNING.message)).toBeInTheDocument()
+    // UI-3 part 7: one plain sentence, the API's numbers (owned, needed).
+    expect(within(dialog).getByTestId('gear-overbooking-shortage')).toHaveTextContent(/^You own 3 Camera A\. 4 are needed on these days\.$/)
+    // Four parts, a dividing line between each, in this order.
+    const section = within(dialog).getByTestId('gear-overbooking')
+    expect(section.className).toContain('divide-y')
+    expect(within(section).getAllByTestId('gear-overbooking-part').map((part) => part.dataset.part)).toEqual([
+      'shortage',
+      'held-by',
+      'alternatives',
+      'actions',
+    ])
+    // The alternative is a row with the same traffic light: 1 free, 2 wanted → amber.
+    expect(within(dialog).getByTestId('gear-overbooking-alternative')).toHaveAttribute('data-light', 'amber')
     expect(within(dialog).getByTestId('gear-overbooking-held-by')).toHaveTextContent('Doku · strip “Dreh” · 7 Jul, 8 Jul · booked 2')
     const alternative = within(dialog).getByTestId('gear-overbooking-alternative')
     expect(within(alternative).getByTestId('gear-overbooking-alternative-availability')).toHaveTextContent('1 owned · 1 available on these days')
@@ -752,19 +764,49 @@ describe('Gear → Planner', () => {
     routeGets()
   })
 
-  it('colours each cell from the API day, overbooked in red, and a click lists who holds it', async () => {
+  it('a traffic light per cell and no number in it: red overbooked, amber all in use, green still free', async () => {
+    render(<GearPlanner categories={['Camera', 'Light']} />)
+    const rows = await screen.findAllByTestId('gear-planner-row')
+    const light = within(rows[1]).getAllByTestId('gear-planner-cell')
+    // Light: 6 July overbooked (−1), 7 July 0 available, 8 July 1 available.
+    expect(light.map((cell) => cell.dataset.light)).toEqual(['red', 'amber', 'green'])
+    expect(light[0].className).toContain('bg-status-error')
+    expect(light[1].className).toContain('bg-status-warning')
+    expect(light[2].className).toContain('bg-status-success')
+    // Camera A always has some free: green all week.
+    expect(within(rows[0]).getAllByTestId('gear-planner-cell').map((cell) => cell.dataset.light)).toEqual(['green', 'green', 'green'])
+    for (const cell of screen.getAllByTestId('gear-planner-cell')) expect(cell.textContent).toBe('')
+    expect(screen.getByTestId('gear-light-legend')).toHaveTextContent('still available')
+    expect(screen.getByTestId('gear-light-legend')).toHaveTextContent('everything owned is in use')
+    expect(screen.getByTestId('gear-light-legend')).toHaveTextContent('overbooked')
+  })
+
+  it('a scheduled-only day that takes everything is amber, like a booked one', async () => {
+    const held: DeviceAvailability = {
+      ...CAMERA_A,
+      days: [day('2026-07-06', { scheduled: 3, booked: 0, available: 0 }), day('2026-07-07', {}), day('2026-07-08', {})],
+    }
+    routeGets([held])
+    render(<GearPlanner categories={['Camera']} />)
+    const [row] = await screen.findAllByTestId('gear-planner-row')
+    expect(within(row).getAllByTestId('gear-planner-cell')[0].dataset.light).toBe('amber')
+  })
+
+  it('hover says it in a sentence; a click opens that day’s bookings with a link to the strip', async () => {
     render(<GearPlanner categories={['Camera', 'Light']} />)
     const rows = await screen.findAllByTestId('gear-planner-row')
     const camera = within(rows[0]).getAllByTestId('gear-planner-cell')
-    expect(camera.map((cell) => cell.getAttribute('data-state'))).toEqual(['free', 'used', 'used'])
-    expect(camera.map((cell) => cell.textContent)).toEqual(['0/3', '1+1/3', '1/3'])
+    expect(camera[1]).toHaveAttribute('title', 'Camera A · 7 Jul: you own 3, 1 booked, 1 scheduled, 1 available')
     const light = within(rows[1]).getAllByTestId('gear-planner-cell')
-    expect(light.map((cell) => cell.getAttribute('data-state'))).toEqual(['overbooked', 'full', 'used'])
-    expect(light[0].className).toContain('bg-status-error')
+    expect(light[0]).toHaveAttribute('title', 'Light · 6 Jul: you own 2, 2 booked, 1 scheduled, short by 1')
+
     fireEvent.click(light[0])
-    const detail = screen.getByTestId('gear-planner-detail')
-    expect(detail).toHaveTextContent('2 booked, 1 scheduled, -1 available of 2 — short by 1')
-    expect(detail).toHaveTextContent('Doku · strip “Dreh” · booked 2')
+    const popup = screen.getByTestId('gear-day-popup')
+    const [entry] = within(popup).getAllByTestId('gear-popup-entry')
+    expect(entry).toHaveTextContent('Doku · Dreh')
+    expect(entry).toHaveTextContent('2 × · booked')
+    expect(within(entry).getByTestId('gear-popup-strip-link')).toHaveAttribute('href', '/projects/p2?tab=calendar&strip=b2')
+    expect(screen.queryByTestId('gear-planner-detail')).toBeNull()
   })
 
   it('sends the category', async () => {
@@ -810,5 +852,81 @@ describe('Project → Gear and the device Bookings tab', () => {
     expect(rows[0]).toHaveTextContent('6 Jul – 8 July 2026 (3 days)')
     expect(within(rows[1]).getByTestId('device-booking-status')).toHaveTextContent('booked')
     expect(api.get).toHaveBeenCalledWith('/devices/camA/bookings')
+  })
+})
+
+
+/** UI-3 part 7 (D205): the strip panel summarises; booking is on Project → Gear. */
+describe('the strip panel’s Gear summary and Book gear →', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('reads the API’s counts, and Book gear → opens Project → Gear with this strip', () => {
+    render(<StripGearSummary projectId="p1" strip={SHOOT} gear={{ ...gearStrip([booking()]), counts: { booked: 6, scheduled: 2, overbooked: 0 } }} />)
+    const summary = screen.getByTestId('strip-gear-summary')
+    expect(within(summary).getByRole('heading')).toHaveTextContent('Gear:')
+    expect(within(summary).getByTestId('strip-gear-counts')).toHaveTextContent(/^6 booked · 2 scheduled$/)
+    expect(screen.queryByTestId('strip-gear-overbooked-dot')).toBeNull()
+    // No editor on the calendar any more: no picker, no booking rows.
+    expect(screen.queryByTestId('gear-picker-search')).toBeNull()
+    expect(screen.queryByTestId('strip-gear-row')).toBeNull()
+
+    const link = screen.getByRole('link', { name: 'Book gear →' })
+    expect(link).toHaveAttribute('href', '/projects/p1?tab=gear&strip=b1')
+    window.history.replaceState(null, '', '/projects/p1?tab=calendar&strip=b1')
+    fireEvent.click(link)
+    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({ tab: 'gear', strip: 'b1' })
+  })
+
+  it('a red dot when anything on the strip is overbooked', () => {
+    render(<StripGearSummary projectId="p1" strip={SHOOT} gear={{ ...gearStrip([booking()]), counts: { booked: 1, scheduled: 0, overbooked: 1 } }} />)
+    expect(screen.getByTestId('strip-gear-overbooked-dot')).toHaveAccessibleName('Something on this strip is overbooked')
+  })
+
+  it('Project → Gear with ?strip= selects that strip: outlined, and its Add gear search ready to type', async () => {
+    const PREP = { ...SHOOT, id: 'b0', label: 'Prep' }
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/projects/p1/gear?include_cancelled=true')
+        return {
+          project_id: 'p1',
+          counts: { scheduled: 1, booked: 0, overbooked: 0 },
+          total_weight_kg: '0.000',
+          items_without_weight: 0,
+          strips: [{ ...gearStrip([]), block_id: 'b0', strip_name: 'Prep' }, gearStrip([booking()])],
+        }
+      if (path === '/projects/p1/calendar') return { strips: [PREP, SHOOT] }
+      if (path.startsWith('/gear/availability')) return { range_start: '2026-07-06', range_end: '2026-07-08', devices: [], total: 0, categories: [] }
+      throw new Error(`unexpected GET ${path}`)
+    })
+    window.history.replaceState(null, '', '/projects/p1?tab=gear&strip=b1')
+    render(<GearTab project={{ id: 'p1' } as never} canEdit onOpenStrip={() => {}} />)
+    const cards = await screen.findAllByTestId('project-gear-strip')
+    expect(cards.map((card) => card.dataset.selected ?? null)).toEqual([null, 'true'])
+    expect(document.activeElement).toBe(within(cards[1]).getByTestId('gear-picker-search'))
+  })
+
+  it('alternatives carry the traffic light: green enough, amber not enough, red overbooked itself', async () => {
+    const alt = WARNING.alternatives[0]
+    const warning: GearWarning = {
+      ...WARNING,
+      alternatives: [
+        { ...alt, alternative_id: 'a-green', device_id: 'g', name: 'Green cam', min_available: 2, enough: true },
+        { ...alt, alternative_id: 'a-amber', device_id: 'a', name: 'Amber cam', min_available: 1, enough: false },
+        { ...alt, alternative_id: 'a-red', device_id: 'r', name: 'Red cam', min_available: -1, enough: false },
+      ],
+    }
+    vi.mocked(api.post).mockResolvedValue(booking({ warning }))
+    renderGear([booking({ status: 'cancelled' })])
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+    const dialog = await screen.findByTestId('gear-overbooking-dialog')
+    const named = (row: HTMLElement) => ['Green', 'Amber', 'Red'].find((name) => row.textContent?.includes(`${name} cam`))
+    expect(within(dialog).getAllByTestId('gear-overbooking-alternative').map((row) => [named(row), row.dataset.light])).toEqual([
+      ['Green', 'green'],
+      ['Amber', 'amber'],
+      ['Red', 'red'],
+    ])
+    // The actions are unchanged.
+    for (const action of ['gear-overbooking-swap', 'gear-overbooking-book-anyway', 'gear-overbooking-cancel']) {
+      expect(within(dialog).getAllByTestId(action).length).toBeGreaterThan(0)
+    }
   })
 })

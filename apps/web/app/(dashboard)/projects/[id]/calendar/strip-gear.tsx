@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { AlertTriangle, Check, ChevronDown, ChevronRight, X } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
+import { writeUrlParams } from '@/lib/use-url-state'
 import { cn } from '@/lib/utils'
 import { datesBetween, dayLabel, weekdayLetter, type IsoDate } from '@/lib/calendar-dates'
 import type {
@@ -21,6 +22,7 @@ import type {
   ProjectGearStrip,
 } from '@/types'
 import { DeviceThumb } from '../../../catalog/equipment/gear-chrome'
+import { LIGHT_CLASS, LIGHT_WORD, type GearLight } from '../../../catalog/equipment/gear-planner'
 import { daysRangeText } from './strip-crew'
 
 /**
@@ -71,6 +73,15 @@ export function dayBreakdown(device: DeviceAvailability): string {
     .join('\n')
 }
 
+/** An alternative's traffic light over the booking's days, from the API's
+ *  numbers: red when it is overbooked itself, amber when it cannot cover
+ *  this booking, green when it can. */
+export function alternativeLight(alt: { min_available: number; enough: boolean }): GearLight {
+  if (alt.min_available < 0) return 'red'
+  if (!alt.enough) return 'amber'
+  return 'green'
+}
+
 const STATUS_CHIP: Record<string, string> = {
   scheduled: 'bg-status-warning/15 text-status-warning',
   booked: 'bg-status-success/15 text-status-success',
@@ -86,6 +97,7 @@ export function StripGear({
   canEdit,
   onChanged,
   embedded = false,
+  focusPicker = false,
 }: {
   projectId: string
   strip: CalendarStrip
@@ -96,6 +108,9 @@ export function StripGear({
   onChanged: () => Promise<void> | void
   /** Inside a card that already names the strip (Project → Gear). */
   embedded?: boolean
+  /** UI-3 part 7: arrived here from the strip's Book gear →: the search is
+   *  ready to type into. */
+  focusPicker?: boolean
 }) {
   const [warnings, setWarnings] = React.useState<GearWarning[]>([])
   const [notice, setNotice] = React.useState<string | null>(null)
@@ -159,6 +174,7 @@ export function StripGear({
         <GearPicker
           projectId={projectId}
           strip={strip}
+          autoFocus={focusPicker}
           onStrip={onStrip}
           onAdded={async (created) => {
             await onChanged()
@@ -249,6 +265,59 @@ export function StripGear({
           if (message) setNotice(message)
         }}
       />
+    </section>
+  )
+}
+
+// ─── The strip panel's summary ──────────────────────────────────────────────
+
+/**
+ * UI-3 part 7 (D205): on the calendar's strip panel the Gear section is a
+ * summary and a link, not the whole editor: "Gear: 6 booked · 2 scheduled",
+ * a red dot when anything on the strip is overbooked, and **Book gear →**,
+ * which opens Project → Gear with this strip selected (`?tab=gear&strip=…`),
+ * where the booking rows and the picker are. The counts are the API's.
+ */
+export function StripGearSummary({
+  projectId,
+  strip,
+  gear,
+}: {
+  projectId: string
+  strip: CalendarStrip
+  gear: ProjectGearStrip | null
+}) {
+  const counts = gearCountsText(gear?.counts)
+  const overbooked = (gear?.counts?.overbooked ?? 0) > 0
+  const href = `/projects/${projectId}?tab=gear&strip=${strip.id}`
+  return (
+    <section data-testid="strip-gear-summary" aria-label="Gear" className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+      <h3 className="text-sm font-medium text-text-primary">Gear:</h3>
+      <span data-testid="strip-gear-counts" className="text-xs text-text-secondary">
+        {counts || (gear ? 'nothing yet' : '')}
+      </span>
+      {overbooked && (
+        <span
+          data-testid="strip-gear-overbooked-dot"
+          title="Something on this strip is overbooked"
+          aria-label="Something on this strip is overbooked"
+          className={cn('h-2.5 w-2.5 rounded-full', LIGHT_CLASS.red)}
+        />
+      )}
+      <a
+        data-testid="strip-gear-book"
+        href={href}
+        onClick={(event) => {
+          // A real link (it opens in a new tab too); in this tab it moves the
+          // project page to Gear without a reload.
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+          event.preventDefault()
+          writeUrlParams({ tab: 'gear', strip: strip.id })
+        }}
+        className="ml-auto text-xs font-medium text-accent hover:underline"
+      >
+        Book gear →
+      </a>
     </section>
   )
 }
@@ -606,6 +675,7 @@ function GearPicker({
   strip,
   onStrip,
   onAdded,
+  autoFocus = false,
 }: {
   projectId: string
   strip: CalendarStrip
@@ -613,6 +683,7 @@ function GearPicker({
    *  changed in its row, not added twice. */
   onStrip: GearBooking[]
   onAdded: (created: GearBookingsCreated) => Promise<void> | void
+  autoFocus?: boolean
 }) {
   const [search, setSearch] = React.useState('')
   const [category, setCategory] = React.useState('')
@@ -734,6 +805,7 @@ function GearPicker({
     <div ref={container} data-testid="gear-picker" className="relative mt-2 text-xs" onFocus={() => setOpen(true)}>
       <input
         data-testid="gear-picker-search"
+        autoFocus={autoFocus}
         role="combobox"
         aria-label="Add gear"
         aria-expanded={open}
@@ -1033,7 +1105,7 @@ export function OverbookingDialog({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
         <Dialog.Content
           data-testid="gear-overbooking-dialog"
-          className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-full max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-bg-secondary p-5 text-xs shadow-xl"
+          className="fixed left-1/2 top-1/2 z-50 max-h-[88vh] w-full max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-bg-secondary p-6 text-xs shadow-xl"
         >
           <Dialog.Title className="text-sm font-semibold text-text-primary">Not enough free</Dialog.Title>
           <Dialog.Description className="mt-1 text-text-tertiary">
@@ -1042,62 +1114,82 @@ export function OverbookingDialog({
           {warnings
             .filter((warning) => !handled.has(warning.booking_id))
             .map((warning) => (
-              <section key={warning.booking_id} data-testid="gear-overbooking" className="mt-4 border-t border-border pt-3">
-                <p data-testid="gear-overbooking-shortage" className="font-medium text-status-error">
-                  {warning.device_name}: short by {warning.shortage} ({warning.owned} owned, {warning.quantity} wanted)
-                </p>
-                <p className="mt-1 text-text-secondary">{warning.message}</p>
+              // UI-3 part 7: four parts with a line between each — the
+              // shortage, who holds it, the alternatives, the actions.
+              <section key={warning.booking_id} data-testid="gear-overbooking" className="mt-5 divide-y divide-border border-t border-border">
+                <div data-testid="gear-overbooking-part" data-part="shortage" className="py-4">
+                  <p data-testid="gear-overbooking-shortage" className="text-sm font-medium text-status-error">
+                    You own {warning.owned} {warning.device_name}. {warning.needed} are needed on these days.
+                  </p>
+                  <p className="mt-1 text-text-secondary">
+                    Short by {warning.shortage} on {warning.dates.map((d) => dayLabel(d)).join(', ')}.
+                  </p>
+                </div>
                 {warning.held_by.length > 0 && (
-                  <ul data-testid="gear-overbooking-held-by" className="mt-2 space-y-0.5 text-text-secondary">
-                    {warning.held_by.map((holder) => (
-                      <li key={holder.booking_id}>
-                        {holder.project_name} · strip “{holder.strip_name}” · {holder.dates.map((d) => dayLabel(d)).join(', ')} · {holder.status} {holder.quantity}
-                      </li>
-                    ))}
-                  </ul>
+                  <div data-testid="gear-overbooking-part" data-part="held-by" className="py-4">
+                    <p className="font-medium text-text-secondary">Who has it on those days</p>
+                    <ul data-testid="gear-overbooking-held-by" className="mt-2 space-y-1 text-text-secondary">
+                      {warning.held_by.map((holder) => (
+                        <li key={holder.booking_id}>
+                          {holder.project_name} · strip “{holder.strip_name}” · {holder.dates.map((d) => dayLabel(d)).join(', ')} · {holder.status} {holder.quantity}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
-                {warning.alternatives.length > 0 ? (
-                  <ul className="mt-3 space-y-1">
-                    {warning.alternatives.map((alt) => (
-                      <li key={alt.alternative_id} data-testid="gear-overbooking-alternative" className="flex items-center gap-2">
-                        <DeviceThumb url={alt.thumbnail_url} name={alt.name} size={24} />
-                        <span className="min-w-0 flex-1">
-                          <span className="text-text-primary">{alt.name}</span>
-                          <span data-testid="gear-overbooking-alternative-availability" className={cn('ml-1', alt.enough ? 'text-status-success' : 'text-status-warning')}>
-                            {alt.owned} owned · {alt.min_available} available on these days
-                          </span>
-                          {(alt.note || alt.price_hint) && (
-                            <span className="block text-text-tertiary">{[alt.note, alt.price_hint].filter(Boolean).join(' · ')}</span>
-                          )}
-                        </span>
-                        <button
-                          type="button"
-                          data-testid="gear-overbooking-swap"
-                          onClick={() => void swap(warning, alt.device_id, alt.name)}
-                          className="rounded border border-border px-2 py-1"
-                        >
-                          Swap
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-2 text-text-tertiary">{warning.device_name} has no alternatives set up. Add them on its Alternatives tab.</p>
-                )}
-                <div className="mt-3 flex flex-wrap items-center gap-2">
+                <div data-testid="gear-overbooking-part" data-part="alternatives" className="py-4">
+                  <p className="font-medium text-text-secondary">Alternatives on these days</p>
+                  {warning.alternatives.length > 0 ? (
+                    <ul className="mt-2 divide-y divide-border/60">
+                      {warning.alternatives.map((alt) => {
+                        const light = alternativeLight(alt)
+                        return (
+                          <li key={alt.alternative_id} data-testid="gear-overbooking-alternative" data-light={light} className="flex items-center gap-3 py-2">
+                            <span
+                              data-testid="gear-overbooking-alternative-light"
+                              title={LIGHT_WORD[light]}
+                              className={cn('h-2.5 w-2.5 shrink-0 rounded-full', LIGHT_CLASS[light])}
+                            />
+                            <DeviceThumb url={alt.thumbnail_url} name={alt.name} size={24} />
+                            <span className="min-w-0 flex-1">
+                              <span className="text-text-primary">{alt.name}</span>
+                              <span data-testid="gear-overbooking-alternative-availability" className="ml-1 text-text-secondary">
+                                {alt.owned} owned · {alt.min_available} available on these days
+                              </span>
+                              {(alt.note || alt.price_hint) && (
+                                <span className="block text-text-tertiary">{[alt.note, alt.price_hint].filter(Boolean).join(' · ')}</span>
+                              )}
+                            </span>
+                            <button
+                              type="button"
+                              data-testid="gear-overbooking-swap"
+                              onClick={() => void swap(warning, alt.device_id, alt.name)}
+                              className="rounded border border-border px-2 py-1"
+                            >
+                              Swap
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-text-tertiary">{warning.device_name} has no alternatives set up. Add them on its Alternatives tab.</p>
+                  )}
+                </div>
+                <div data-testid="gear-overbooking-part" data-part="actions" className="flex flex-wrap items-center gap-2 pt-4">
                   <input
                     aria-label={`Why book ${warning.device_name} anyway`}
                     data-testid="gear-overbooking-note"
                     value={notes[warning.booking_id] ?? ''}
                     onChange={(event) => setNotes({ ...notes, [warning.booking_id]: event.target.value })}
                     placeholder="Why? e.g. renting in (optional)"
-                    className="h-7 flex-1 rounded-md border border-border bg-bg-primary px-2"
+                    className="h-8 flex-1 rounded-md border border-border bg-bg-primary px-2"
                   />
                   <button
                     type="button"
                     data-testid="gear-overbooking-book-anyway"
                     onClick={() => void bookAnyway(warning)}
-                    className="rounded bg-accent px-2 py-1 font-medium text-white"
+                    className="rounded bg-accent px-2.5 py-1.5 font-medium text-white"
                   >
                     Book anyway
                   </button>
@@ -1105,7 +1197,7 @@ export function OverbookingDialog({
                     type="button"
                     data-testid="gear-overbooking-cancel"
                     onClick={() => void cancel(warning)}
-                    className="rounded border border-border px-2 py-1"
+                    className="rounded border border-border px-2.5 py-1.5"
                   >
                     Cancel booking
                   </button>

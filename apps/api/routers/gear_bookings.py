@@ -171,6 +171,7 @@ def _warning(over: service.Overbooking) -> GearWarning:
         owned=over.device.quantity_owned,
         quantity=over.booking.quantity,
         shortage=over.shortage,
+        needed=over.needed,
         worst_day=over.worst_day,
         dates=over.short_dates,
         message=over.message,

@@ -305,6 +305,8 @@ def test_overbooking_warns_names_who_holds_it_offers_the_alternatives_and_saves(
     camera = _by_device(body)["Camera A"]
     warning = camera["warning"]
     assert (warning["owned"], warning["quantity"], warning["shortage"], warning["worst_day"]) == (3, 2, 1, ISO(9))
+    # UI-3 part 7: Doku's 2 plus these 2 on the 9th: 4 needed of 3 owned.
+    assert warning["needed"] == 4
     assert warning["dates"] == [ISO(9), ISO(10)]
     assert [(h["project_name"], h["strip_name"], h["status"], h["quantity"], h["dates"]) for h in warning["held_by"]] == [
         ("Doku", "Dreh", "booked", 2, [ISO(9), ISO(10)])

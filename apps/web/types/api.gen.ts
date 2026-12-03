@@ -12641,6 +12641,11 @@ export interface components {
             kind: "overbooked";
             /** Message */
             message: string;
+            /**
+             * Needed
+             * @default 0
+             */
+            needed: number;
             /** Owned */
             owned: number;
             /** Quantity */

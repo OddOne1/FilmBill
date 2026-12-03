@@ -22,7 +22,7 @@ import { BookedDays, CreateStripForm, DayStripsList } from './calendar/calendar-
 import { MonthGrid } from './calendar/month-grid'
 import { StripPanel, type StripActions } from './calendar/strip-panel'
 import { StripCrew } from './calendar/strip-crew'
-import { StripGear } from './calendar/strip-gear'
+import { StripGearSummary } from './calendar/strip-gear'
 import { countsSentence, typeColour, typeLabel } from './calendar/shared'
 
 /**
@@ -423,12 +423,12 @@ export function DaysTab({
                   />
                 )}
                 {canSeeGear && selected.kind === 'strip' && (
-                  <StripGear
+                  // UI-3 part 7: a summary and Book gear →; the gear is
+                  // booked on Project → Gear, with this strip selected.
+                  <StripGearSummary
                     projectId={project.id}
                     strip={selected}
                     gear={gear?.strips.find((entry) => entry.block_id === selected.id) ?? null}
-                    canEdit={canEdit}
-                    onChanged={loadGear}
                   />
                 )}
               </StripPanel>

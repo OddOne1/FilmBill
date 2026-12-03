@@ -232,6 +232,13 @@ class Overbooking:
     alternatives: list[AlternativeView]
 
     @property
+    def needed(self) -> int:
+        """UI-3 part 7: how many are needed on the worst day, this booking
+        included, for the popup's sentence (You own 3 Camera A. 4 are
+        needed on these days.)"""
+        return self.device.quantity_owned + self.shortage
+
+    @property
     def message(self) -> str:
         """B1.2: names the device, says what is wrong and what to do."""
         others = ", ".join(
