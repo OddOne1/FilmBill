@@ -1,0 +1,825 @@
+"""Quotes (Q1): made from a budget, edited as a draft, numbered at finalize.
+
+**Permissions.** `quotes.view` (owner, admin, accountant, producer — the
+people who see a budget's prices) reads quotes, their preview, the draft PDF,
+the stored PDF and the history. `quotes.edit` (owner, admin, producer)
+creates and changes drafts, marks sent, accepts, declines, withdraws and
+makes new versions; finalizing also needs `documents.finalize`. A missing
+permission is a 404 (rule 6), and so is a quote, project, budget, contact,
+line, group or adjustment of another company.
+
+**No DELETE route.** A draft line is removed softly and audited; a quote is
+withdrawn with a reason; a finalized version is never changed — its PDF route
+serves the bytes stored at finalize, checked against their SHA-256.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
+from ..models.document import Document, DocumentText
+from ..models.project import Budget, Project
+from ..schemas.quote import (
+    AdjustmentIn,
+    AdjustmentOut,
+    BudgetOption,
+    Confirm,
+    DecisionRequest,
+    DecisionResponse,
+    DispatchOut,
+    DocumentTextIn,
+    DocumentTextList,
+    DocumentTextOut,
+    DocumentTextPreview,
+    DocumentTextPreviewIn,
+    FinalizeCheck,
+    FinalizeRequest,
+    GroupOut,
+    GroupUpdate,
+    LineCreate,
+    LineOut,
+    LineUpdate,
+    NoteRequest,
+    PreviewResponse,
+    QuoteCreate,
+    QuoteDetail,
+    QuoteList,
+    QuoteOptions,
+    QuoteSummary,
+    QuoteUpdate,
+    ReasonRequest,
+    RecipientOut,
+    RefreshCheck,
+    TaxCodeOption,
+    VersionOut,
+)
+from ..services import audit, quote_service as service
+from ..services.document_pdf import pdf_from_rendered
+from ..services.pdf_service import PdfRenderError
+
+router = APIRouter(tags=["quotes"])
+
+can_view = require("quotes.view")
+can_edit = require("quotes.edit")
+
+PDF_FAILED = (
+    "The PDF could not be made because the PDF service did not answer. "
+    "Try again in a minute; if it keeps failing, tell your administrator."
+)
+PDF_CHANGED = (
+    "The stored PDF of this quote no longer matches the file made at finalize. "
+    "Do not send it; tell your administrator."
+)
+TEXT_TYPES = ("quote",)
+TEXT_KINDS = ("intro", "closing")
+
+
+def _not_found():
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+
+
+def _run(db: Session, call):
+    """Run a write; map the service's refusals; commit only on success.
+
+    A failure anywhere — a refusal, the PDF service, the store — rolls the
+    whole transaction back, so a number taken at finalize is given back."""
+    try:
+        result = call()
+    except service.QuoteConflict as error:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from None
+    except service.QuoteError as error:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from None
+    except PdfRenderError:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=PDF_FAILED) from None
+    except service.StoredPdfMismatch:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=PDF_CHANGED) from None
+    except LookupError:
+        db.rollback()
+        _not_found()
+    db.commit()
+    return result
+
+
+def _read(call):
+    """A read that may still be refused (a draft that cannot be priced)."""
+    try:
+        return call()
+    except service.QuoteConflict as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from None
+    except service.QuoteError as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from None
+    except LookupError:
+        _not_found()
+
+
+def _actor(request: Request, membership: Membership) -> audit.Actor:
+    return audit.actor_from(request, membership=membership)
+
+
+def _quote(db: Session, membership: Membership, quote_id: uuid.UUID) -> Document:
+    row = service.quote(db, membership, quote_id)
+    if row is None:
+        _not_found()
+    return row
+
+
+# ─── Response shapes ────────────────────────────────────────────────────────
+
+
+def _summaries(db: Session, rows: list[Document]) -> list[QuoteSummary]:
+    project_ids = {r.project_id for r in rows}
+    budget_ids = {r.source_budget_id for r in rows if r.source_budget_id}
+    projects = {p.id: p.name for p in db.query(Project).filter(Project.id.in_(project_ids))} if project_ids else {}
+    budgets = {b.id: b.name for b in db.query(Budget).filter(Budget.id.in_(budget_ids))} if budget_ids else {}
+    out = []
+    for row in rows:
+        totals = row.totals or {}
+        out.append(
+            QuoteSummary(
+                id=row.id,
+                chain_id=row.chain_id,
+                number=row.number,
+                version=row.version,
+                status=row.status,
+                display_status=service.display_status(row),
+                withdrawn=row.withdrawn_at is not None,
+                customer_name=(row.recipient or {}).get("name"),
+                project_id=row.project_id,
+                project_name=projects.get(row.project_id),
+                budget_id=row.source_budget_id,
+                budget_name=budgets.get(row.source_budget_id),
+                net=totals.get("net"),
+                gross=totals.get("gross"),
+                currency=row.currency,
+                document_date=row.document_date,
+                valid_until=row.valid_until,
+                created_at=row.created_at,
+            )
+        )
+    return out
+
+
+def _warnings(db: Session, membership: Membership, doc: Document, computed: Optional[service.Computed]) -> list[str]:
+    """The tax engine's own warnings (an unverified VAT ID of a business
+    abroad, a missing country), expiry, and the engine's calc warnings."""
+    out = [text for _, text in service.tax_warnings(db, membership.company, doc)]
+    if service.display_status(doc) == "expired":
+        out.append("This quote's validity has passed. Accepting it is still possible; a new version sets a new date.")
+    if computed is not None:
+        out.extend(computed.warnings)
+    return list(dict.fromkeys(out))
+
+
+def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
+    db.refresh(doc)
+    summary = _summaries(db, [doc])[0]
+    t = service.tree(db, doc)
+    tables = service.tax_tables(db, doc.company_id)
+    problems: list[str] = []
+    computed = None
+    try:
+        computed = service.compute(db, doc, t=t, tables=tables)
+        problems = list(computed.problems)
+    except service.QuoteError as error:
+        problems = [str(error)]
+    lines_numbers = computed.line_numbers if computed else {}
+    group_numbers = computed.group_numbers if computed else {}
+    totals = doc.totals if doc.status != "draft" else (computed.totals if computed else None)
+    if doc.status == "draft" and totals is not None:
+        totals = dict(totals)
+    chain = service.chain(db, doc)
+    stored = service.versions(db, [d.id for d in chain])
+    names = service.user_names(
+        db, [d.finalized_by for d in chain] + [e.user_id for e in service.dispatches(db, [d.id for d in chain])]
+    )
+    source = db.get(Budget, doc.source_budget_id) if doc.source_budget_id else None
+    if summary.net is None and totals:
+        summary.net = totals.get("net")
+        summary.gross = totals.get("gross")
+    return QuoteDetail(
+        **summary.model_dump(),
+        language=doc.language,
+        view_mode=doc.view_mode,
+        party_id=doc.party_id,
+        recipient=RecipientOut(
+            **{k: (doc.recipient or {}).get(k) for k in ("name", "vat_id", "business_status", "tax_country")},
+            lines=(doc.recipient or {}).get("lines") or [],
+            vat_verified=bool((doc.recipient or {}).get("vat_verified")),
+        ),
+        title=doc.title,
+        service_period_start=doc.service_period_start,
+        service_period_end=doc.service_period_end,
+        payment_terms=doc.payment_terms,
+        intro_text=doc.intro_text,
+        closing_text=doc.closing_text,
+        reference=doc.reference,
+        contact_user_id=doc.contact_user_id,
+        contact_text=doc.contact_text,
+        contact_name=service.contact_name(db, doc),
+        tax_override_code=doc.tax_override_code,
+        tax_override_reason=doc.tax_override_reason,
+        withdrawn_reason=doc.withdrawn_reason,
+        decided_on=doc.decided_on,
+        decision_note=doc.decision_note,
+        finalized_at=doc.finalized_at,
+        groups=[
+            GroupOut(
+                id=g.id,
+                parent_id=g.parent_id,
+                position=g.position,
+                title=g.title,
+                description=g.description,
+                subtotal=(group_numbers.get(str(g.id)) or {}).get("subtotal") or "0.00",
+                uniform_period=bool((group_numbers.get(str(g.id)) or {}).get("uniform_period")),
+            )
+            for g in t.groups
+        ],
+        lines=[
+            LineOut(
+                id=line.id,
+                group_id=line.group_id,
+                position=line.position,
+                name=line.name,
+                description=line.description,
+                serial_text=line.serial_text,
+                kind=line.kind,
+                quantity=line.quantity,
+                period_value=line.period_value,
+                period_unit=line.period_unit,
+                factor=line.factor,
+                unit_price=line.unit_price,
+                discount_mode=line.discount_mode,
+                discount_value=line.discount_value,
+                net=(lines_numbers.get(str(line.id)) or {}).get("net") or "0.00",
+                tax_code=service.effective_code(doc, line),
+                tax_rate=(
+                    format(tables.rate(service.effective_code(doc, line)), "f")
+                    if tables.rate(service.effective_code(doc, line)) is not None
+                    else None
+                ),
+                tax_proposed_code=line.tax_proposed_code,
+                tax_proposed_rule=line.tax_proposed_rule,
+                tax_override_code=line.tax_override_code,
+                tax_override_reason=line.tax_override_reason,
+                from_budget=line.source_line_id is not None,
+            )
+            for line in t.lines
+        ],
+        adjustments=[
+            AdjustmentOut(
+                id=a.id,
+                group_id=a.group_id,
+                position=a.position,
+                label=a.label,
+                type=a.type,
+                mode=a.mode,
+                value=a.value,
+                base=a.base,
+                kinds=list(a.kinds or []),
+            )
+            for a in t.adjustments
+        ],
+        totals=totals,
+        problems=problems if doc.status == "draft" else [],
+        warnings=_warnings(db, membership, doc, computed) if doc.status == "draft" else [],
+        tax_codes=[
+            TaxCodeOption(code=c.code, name=c.name, rate=format(c.rate, "f"), category=c.category)
+            for c in sorted(tables.codes.values(), key=lambda c: c.code)
+            if c.is_active
+        ],
+        versions=[
+            VersionOut(
+                id=d.id,
+                version=d.version,
+                status=d.status,
+                display_status=service.display_status(d),
+                number=d.number,
+                finalized_at=d.finalized_at,
+                finalized_by_name=names.get(d.finalized_by),
+                pdf_sha256=stored[d.id].pdf_sha256 if d.id in stored else None,
+                pdf_bytes=stored[d.id].pdf_bytes if d.id in stored else None,
+            )
+            for d in chain
+            if d.is_active
+        ],
+        dispatches=[
+            DispatchOut(
+                method=e.method, version=e.version, at=e.at, user_name=names.get(e.user_id), note=e.note,
+                pdf_sha256=e.pdf_sha256,
+            )
+            for e in service.dispatches(db, [d.id for d in chain])
+        ],
+        budget_locked=(source.locked_at is not None) if source is not None else None,
+    )
+
+
+# ─── Lists and options ──────────────────────────────────────────────────────
+
+
+@router.get("/quotes", response_model=QuoteList)
+def list_quotes(
+    q: Optional[str] = Query(default=None, max_length=200),
+    status_filter: Optional[str] = Query(default=None, alias="status", max_length=32),
+    project_id: Optional[uuid.UUID] = None,
+    budget_id: Optional[uuid.UUID] = None,
+    all_versions: bool = False,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_view),
+):
+    rows = service.search(
+        db, membership, q=q, status=status_filter, project_id=project_id, budget_id=budget_id,
+        latest_only=not all_versions,
+    )
+    return QuoteList(quotes=_summaries(db, rows))
+
+
+@router.get("/projects/{project_id}/quote-options", response_model=QuoteOptions)
+def quote_options(
+    project_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """What the Create quote dialog offers: the budgets a quote may be made
+    from (the primary one and any locked one), and the defaults."""
+    project_row = service.project(db, membership, project_id)
+    if project_row is None:
+        _not_found()
+    budgets = (
+        db.query(Budget)
+        .filter(Budget.company_id == membership.company_id, Budget.project_id == project_row.id)
+        .order_by(Budget.is_primary.desc(), Budget.created_at)
+        .all()
+    )
+    default_party = None
+    language = None
+    if project_row.client_party_id:
+        party_row = service.party(db, membership, project_row.client_party_id)
+        if party_row is not None and party_row.is_active and party_row.is_customer:
+            default_party = party_row.id
+            recipient = service.resolve_recipient(db, membership.company, party_row)
+            language = service._language(None, recipient, membership.company)
+    if language is None:
+        language = service._language(None, {}, membership.company)
+    return QuoteOptions(
+        budgets=[
+            BudgetOption(
+                id=b.id,
+                name=b.name,
+                is_primary=bool(b.is_primary),
+                locked=b.locked_at is not None,
+                extras_count=service.extras_count(db, b),
+                net=format(service.budget_quote_net(db, b), "f"),
+                currency=b.currency,
+            )
+            for b in budgets
+            if service.offerable(b)
+        ],
+        default_party_id=default_party,
+        default_language=language,
+    )
+
+
+# ─── Create and edit ────────────────────────────────────────────────────────
+
+
+@router.post("/quotes", response_model=QuoteDetail, status_code=status.HTTP_201_CREATED)
+def create_quote(
+    body: QuoteCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    budget_row = service.budget(db, membership, body.budget_id)
+    party_row = service.party(db, membership, body.party_id)
+    if budget_row is None or party_row is None:
+        _not_found()
+    doc = _run(
+        db,
+        lambda: service.create(
+            db, membership, budget_row=budget_row, party_row=party_row, language=body.language,
+            view_mode=body.view_mode, actor=_actor(request, membership),
+        ),
+    )
+    return _detail(db, membership, doc)
+
+
+@router.get("/quotes/{quote_id}", response_model=QuoteDetail)
+def get_quote(quote_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    return _detail(db, membership, _quote(db, membership, quote_id))
+
+
+@router.patch("/quotes/{quote_id}", response_model=QuoteDetail)
+def update_quote(
+    quote_id: uuid.UUID,
+    body: QuoteUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    _run(db, lambda: service.update_header(db, membership, doc, body.model_dump(exclude_unset=True), actor=_actor(request, membership)))
+    return _detail(db, membership, doc)
+
+
+@router.post("/quotes/{quote_id}/lines", response_model=QuoteDetail, status_code=status.HTTP_201_CREATED)
+def add_line(
+    quote_id: uuid.UUID,
+    body: LineCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    _run(db, lambda: service.add_line(db, membership, doc, body.model_dump(exclude_unset=True), actor=_actor(request, membership)))
+    return _detail(db, membership, doc)
+
+
+@router.patch("/quotes/{quote_id}/lines/{line_id}", response_model=QuoteDetail)
+def update_line(
+    quote_id: uuid.UUID,
+    line_id: uuid.UUID,
+    body: LineUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    _run(
+        db,
+        lambda: service.update_line(
+            db, membership, doc, service.line_of(db, doc, line_id), body.model_dump(exclude_unset=True),
+            actor=_actor(request, membership),
+        ),
+    )
+    return _detail(db, membership, doc)
+
+
+@router.post("/quotes/{quote_id}/lines/{line_id}/remove", response_model=QuoteDetail)
+def remove_line(
+    quote_id: uuid.UUID,
+    line_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    _run(db, lambda: service.remove_line(db, doc, service.line_of(db, doc, line_id), actor=_actor(request, membership)))
+    return _detail(db, membership, doc)
+
+
+@router.patch("/quotes/{quote_id}/groups/{group_id}", response_model=QuoteDetail)
+def update_group(
+    quote_id: uuid.UUID,
+    group_id: uuid.UUID,
+    body: GroupUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    _run(db, lambda: service.update_group(db, doc, group_id, body.model_dump(exclude_unset=True), actor=_actor(request, membership)))
+    return _detail(db, membership, doc)
+
+
+@router.post("/quotes/{quote_id}/adjustments", response_model=QuoteDetail, status_code=status.HTTP_201_CREATED)
+def add_adjustment(
+    quote_id: uuid.UUID,
+    body: AdjustmentIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    _run(db, lambda: service.add_adjustment(db, doc, body.model_dump(exclude_unset=True), actor=_actor(request, membership)))
+    return _detail(db, membership, doc)
+
+
+@router.patch("/quotes/{quote_id}/adjustments/{adjustment_id}", response_model=QuoteDetail)
+def update_adjustment(
+    quote_id: uuid.UUID,
+    adjustment_id: uuid.UUID,
+    body: AdjustmentIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    _run(
+        db,
+        lambda: service.update_adjustment(
+            db, doc, service.adjustment_of(db, doc, adjustment_id), body.model_dump(exclude_unset=True),
+            actor=_actor(request, membership),
+        ),
+    )
+    return _detail(db, membership, doc)
+
+
+@router.post("/quotes/{quote_id}/adjustments/{adjustment_id}/remove", response_model=QuoteDetail)
+def remove_adjustment(
+    quote_id: uuid.UUID,
+    adjustment_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    _run(
+        db,
+        lambda: service.remove_adjustment(db, doc, service.adjustment_of(db, doc, adjustment_id), actor=_actor(request, membership)),
+    )
+    return _detail(db, membership, doc)
+
+
+@router.get("/quotes/{quote_id}/refresh-check", response_model=RefreshCheck)
+def refresh_check(quote_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    doc = _quote(db, membership, quote_id)
+    return RefreshCheck(**_read(lambda: service.refresh_check(db, membership, doc)))
+
+
+@router.post("/quotes/{quote_id}/refresh", response_model=QuoteDetail)
+def refresh_from_budget(
+    quote_id: uuid.UUID,
+    body: Confirm,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    if not body.confirm:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Refreshing replaces every line with the budget's. Confirm to go ahead.",
+        )
+    _run(db, lambda: service.refresh_from_budget(db, membership, doc, actor=_actor(request, membership)))
+    return _detail(db, membership, doc)
+
+
+# ─── Preview and PDFs ───────────────────────────────────────────────────────
+
+
+@router.get("/quotes/{quote_id}/preview", response_model=PreviewResponse)
+def preview(quote_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    """The HTML the PDF is made from. A draft is rendered now, with its
+    watermark; a finalized version is rendered from its stored snapshot —
+    its download is still the stored file, never this."""
+    doc = _quote(db, membership, quote_id)
+    if doc.status == "draft":
+        rendered, computed = _read(lambda: service.render_draft(db, doc))
+        return PreviewResponse(html=rendered.html, warnings=list(rendered.warnings) + computed.problems)
+    version = _read(lambda: service.stored_version(db, doc))
+    rendered = service.render_data(db, doc.company_id, version.snapshot)
+    return PreviewResponse(html=rendered.html, warnings=list(rendered.warnings))
+
+
+def _pdf_response(pdf: bytes, filename: str) -> Response:
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"', "Cache-Control": "no-store"},
+    )
+
+
+@router.get("/quotes/{quote_id}/draft.pdf", responses={200: {"content": {"application/pdf": {}}}})
+def draft_pdf(quote_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    """The draft as a PDF: watermarked, no number, no dispatch entry."""
+    doc = _quote(db, membership, quote_id)
+    if doc.status != "draft":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This quote is finalized. Download its stored PDF instead.",
+        )
+    rendered, _ = _read(lambda: service.render_draft(db, doc))
+    try:
+        pdf = pdf_from_rendered(rendered)
+    except PdfRenderError:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=PDF_FAILED) from None
+    return _pdf_response(pdf, "quote-draft.pdf")
+
+
+@router.get("/quotes/{quote_id}/finalize-check", response_model=FinalizeCheck)
+def finalize_check(
+    quote_id: uuid.UUID,
+    document_date: Optional[date] = None,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    return FinalizeCheck(**_read(lambda: service.finalize_check(db, membership, doc, document_date)))
+
+
+@router.post("/quotes/{quote_id}/finalize", response_model=QuoteDetail)
+def finalize(
+    quote_id: uuid.UUID,
+    body: FinalizeRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    if not membership.can("documents.finalize"):
+        _not_found()
+    doc = _quote(db, membership, quote_id)
+    done = _run(
+        db,
+        lambda: service.finalize(
+            db, membership, doc, document_date=body.document_date, valid_until=body.valid_until,
+            confirm_out_of_order=body.confirm_out_of_order, actor=_actor(request, membership),
+        ),
+    )
+    return _detail(db, membership, done)
+
+
+@router.get("/quotes/{quote_id}/pdf", responses={200: {"content": {"application/pdf": {}}}})
+def stored_pdf(
+    quote_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_view),
+):
+    """The PDF stored at finalize, byte for byte. Each download is logged."""
+    doc = _quote(db, membership, quote_id)
+    body, version = _run(db, lambda: service.stored_pdf(db, doc, actor=_actor(request, membership)))
+    suffix = f"-v{version.version}" if version.version > 1 else ""
+    return _pdf_response(body, f"{version.number}{suffix}.pdf")
+
+
+# ─── After sending ──────────────────────────────────────────────────────────
+
+
+@router.post("/quotes/{quote_id}/mark-sent", response_model=QuoteDetail)
+def mark_sent(
+    quote_id: uuid.UUID,
+    body: NoteRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    _run(db, lambda: service.mark_sent(db, doc, body.note, actor=_actor(request, membership)))
+    return _detail(db, membership, doc)
+
+
+def _decide(db, membership, request, quote_id, body: DecisionRequest, accepted: bool) -> DecisionResponse:
+    doc = _quote(db, membership, quote_id)
+    outcome = _run(
+        db,
+        lambda: service.decide(
+            db, membership, doc, accepted=accepted, decided_on=body.decided_on, note=body.note,
+            lock_budget=body.lock_budget, actor=_actor(request, membership),
+        ),
+    )
+    return DecisionResponse(quote=_detail(db, membership, doc), **outcome)
+
+
+@router.post("/quotes/{quote_id}/accept", response_model=DecisionResponse)
+def accept(
+    quote_id: uuid.UUID,
+    body: DecisionRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    return _decide(db, membership, request, quote_id, body, True)
+
+
+@router.post("/quotes/{quote_id}/decline", response_model=DecisionResponse)
+def decline(
+    quote_id: uuid.UUID,
+    body: DecisionRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    if body.lock_budget:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="A declined quote does not lock its budget. Leave Lock budget off.",
+        )
+    return _decide(db, membership, request, quote_id, body, False)
+
+
+@router.post("/quotes/{quote_id}/withdraw", response_model=QuoteDetail)
+def withdraw(
+    quote_id: uuid.UUID,
+    body: ReasonRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    _run(db, lambda: service.withdraw(db, doc, body.reason, actor=_actor(request, membership)))
+    return _detail(db, membership, doc)
+
+
+@router.post("/quotes/{quote_id}/new-version", response_model=QuoteDetail, status_code=status.HTTP_201_CREATED)
+def new_version(
+    quote_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    copy = _run(db, lambda: service.new_version(db, membership, doc, actor=_actor(request, membership)))
+    return _detail(db, membership, copy)
+
+
+# ─── The company's intro and closing texts ──────────────────────────────────
+
+
+def _text_row(db: Session, membership: Membership, document_type: str, language: str, kind: str) -> Optional[DocumentText]:
+    return (
+        db.query(DocumentText)
+        .filter(
+            DocumentText.company_id == membership.company_id,
+            DocumentText.document_type == document_type,
+            DocumentText.language == language,
+            DocumentText.kind == kind,
+        )
+        .first()
+    )
+
+
+def _check_text_key(document_type: str, language: str, kind: str) -> None:
+    if document_type not in TEXT_TYPES or language not in ("de", "en") or kind not in TEXT_KINDS:
+        _not_found()
+
+
+@router.get("/company/document-texts", response_model=DocumentTextList)
+def document_texts(db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    texts = []
+    for document_type in TEXT_TYPES:
+        for language in ("de", "en"):
+            for kind in TEXT_KINDS:
+                row = _text_row(db, membership, document_type, language, kind)
+                texts.append(
+                    DocumentTextOut(
+                        document_type=document_type, language=language, kind=kind,
+                        body=row.body if row is not None else service.DEFAULT_TEXTS[(language, kind)],
+                        is_default=row is None,
+                    )
+                )
+    return DocumentTextList(texts=texts, variables=list(service.TEXT_VARIABLES))
+
+
+@router.put("/company/document-texts/{document_type}/{language}/{kind}", response_model=DocumentTextOut)
+def set_document_text(
+    document_type: str,
+    language: str,
+    kind: str,
+    body: DocumentTextIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """Set a template. An empty body goes back to the built-in text. Only new
+    drafts use it; a quote already made keeps the text it was given."""
+    _check_text_key(document_type, language, kind)
+    row = _text_row(db, membership, document_type, language, kind)
+    text = body.body.strip()
+    before = {"body": row.body} if row is not None else None
+    row_id = row.id if row is not None else None
+    if not text:
+        if row is not None:
+            db.delete(row)
+    elif row is None:
+        row = DocumentText(
+            company_id=membership.company_id, document_type=document_type, language=language, kind=kind, body=text,
+        )
+        db.add(row)
+    else:
+        row.body = text
+    db.flush()
+    audit.record(
+        db, _actor(request, membership), None, "document_text.updated", before, {"body": text or None},
+        entity_type="document_texts", entity_id=row.id if row is not None else row_id,
+        company_id=membership.company_id,
+    )
+    db.commit()
+    return DocumentTextOut(
+        document_type=document_type, language=language, kind=kind,
+        body=text or service.DEFAULT_TEXTS[(language, kind)], is_default=not text,
+    )
+
+
+@router.post("/company/document-texts/preview", response_model=DocumentTextPreview)
+def preview_document_text(body: DocumentTextPreviewIn, membership: Membership = Depends(can_edit)):
+    """The template filled with sample values, as the settings screen shows it."""
+    sample = {
+        "customer_name": "Muster GmbH" if body.language == "de" else "Example Ltd",
+        "project_name": "Sommerkampagne" if body.language == "de" else "Summer campaign",
+        "valid_until": service.quote_labels.fmt_date(date.today(), body.language),
+        "contact_name": " ".join(p for p in (membership.user.first_name, membership.user.last_name) if p)
+        or membership.user.email,
+    }
+    return DocumentTextPreview(text=service.fill_text(body.body, sample))

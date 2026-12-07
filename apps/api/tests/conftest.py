@@ -355,7 +355,10 @@ def auth_headers(client, mock_db, test_user):
 #: that knew about only the first failed with "current transaction is
 #: aborted" — which reads as a database problem rather than as a missing
 #: name. Adding an append-only table means adding it here.
-_APPEND_ONLY_TABLES = ("audit_events", "party_vat_checks", "call_sheet_revisions", "call_sheet_events")
+_APPEND_ONLY_TABLES = (
+    "audit_events", "party_vat_checks", "call_sheet_revisions", "call_sheet_events",
+    "document_versions", "document_dispatches",
+)
 
 #: The scratch database's name. Distinct from anything a person would run a
 #: dev stack on, and dropped at both ends of the session so a crashed run

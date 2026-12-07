@@ -25,6 +25,8 @@ import { CostsTab } from './budget-costs'
 import { GlossaryFocusProvider, HowToRead, Term } from './budget-glossary-ui'
 import { CloseBudgetDialog, ClosedNotice } from './budget-close'
 import { ExtrasTab, ExtrasTotals, planOnly, trackedOnly } from './budget-extras'
+import { BudgetQuotesLine, CreateQuoteButton } from '@/components/quotes/quotes-list'
+import { usePermissions } from '@/hooks/use-permissions'
 
 /**
  * One budget: the Sheet, its Costs, and the Top sheet.
@@ -58,6 +60,10 @@ export default function BudgetPage() {
   const [importing, setImporting] = React.useState(false)
   const [closing, setClosing] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
+  // Q1: quotes for the people who see budget prices; made by those who edit.
+  const { can } = usePermissions()
+  const canQuote = can('quotes.view')
+  const canEditQuotes = can('quotes.edit')
 
   const budgetId = params.budgetId
 
@@ -256,6 +262,20 @@ export default function BudgetPage() {
                 )}
               </div>
             )}
+            {canQuote && (
+              <CreateQuoteButton
+                projectId={params.id}
+                budgetId={budget.id}
+                canEdit={canEditQuotes}
+                disabledReason={
+                  archived
+                    ? 'This budget is archived. Restore it to quote from it.'
+                    : !budget.is_primary && !budget.is_locked
+                      ? 'A quote is made from the primary budget or a locked one. Make this budget primary or lock it first.'
+                      : null
+                }
+              />
+            )}
             <button
               type="button"
               onClick={() => void exportCsv()}
@@ -265,6 +285,7 @@ export default function BudgetPage() {
             </button>
           </div>
 
+          {canQuote && <BudgetQuotesLine budgetId={budget.id} />}
           {access.loaded && !access.canEditBudgets && <BudgetsReadOnlyNotice />}
           {archived && (
             <p data-testid="budget-archived-notice" className="mt-3 rounded-md border border-border px-3 py-2 text-sm text-text-secondary">

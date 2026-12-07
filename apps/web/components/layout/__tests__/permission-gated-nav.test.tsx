@@ -217,3 +217,23 @@ describe('Archive hidden until P5 (UI-1)', () => {
     expect(screen.queryByText('Archive')).toBeNull()
   })
 })
+
+describe('Documents → Quotes (Q1)', () => {
+  it('is shown, under Documents, to an accountant, who sees budget prices', () => {
+    seed(['company.view', 'projects.view', 'budgets.view', 'quotes.view'], 'accountant')
+    render(<Sidebar collapsed={false} onToggle={() => {}} />)
+    const link = screen.getByText('Quotes').closest('a')
+    expect(link).toHaveAttribute('href', '/quotes')
+    expect(screen.getByText('Documents')).toBeInTheDocument()
+  })
+
+  it('is absent for staff, with no Documents heading left behind', () => {
+    // Staff hold projects.view (still drawn) — so the absence below is the
+    // gate, not an empty sidebar.
+    seed(['company.view', 'projects.view', 'catalog.view'], 'staff')
+    render(<Sidebar collapsed={false} onToggle={() => {}} />)
+    expect(screen.getByText('Projects')).toBeInTheDocument()
+    expect(screen.queryByText('Quotes')).not.toBeInTheDocument()
+    expect(screen.queryByText('Documents')).not.toBeInTheDocument()
+  })
+})

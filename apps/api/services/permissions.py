@@ -281,6 +281,15 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     "callsheets.edit": _PARTY_EDIT,
     "budgets.view": _PRODUCTION,
     "budgets.edit": _PARTY_EDIT,
+    #: Q1. Quotes: the same people who see a budget's prices see its quotes
+    #: (owner, admin, accountant, producer); the same people who edit a
+    #: budget write and finalize them (owner, admin, producer). The
+    #: accountant reads and downloads but does not write: a quote is a
+    #: commercial offer, not bookkeeping — the line `budgets.edit` draws.
+    #: Finalizing also needs `documents.finalize`. Staff and the tax advisor
+    #: hold neither: every quote route is a 404 to them.
+    "quotes.view": _PRODUCTION,
+    "quotes.edit": _PARTY_EDIT,
     #: P5. The archive of finalized documents. The tax advisor's entire
     #: reason for existing in this system.
     "archive.view": _BOOKS | {CompanyRole.tax_advisor},

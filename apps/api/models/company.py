@@ -156,6 +156,15 @@ class Company(Base):
         JSONB, nullable=False, server_default="[]"
     )
 
+    # ── Documents (Q1) ───────────────────────────────────────────────
+    #: How many days a new quote is valid for (its `valid_until` default).
+    quote_valid_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="30"
+    )
+    #: The managing directors / partners as printed in the document footer
+    #: ("Geschäftsführung"). Free text; empty leaves the line out.
+    managing_directors: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+
     # ── Security policy, per company ─────────────────────────────────
     #: Company roles whose holders must have two-factor authentication, as a
     #: list of `CompanyRole` values.

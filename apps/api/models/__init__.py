@@ -43,6 +43,15 @@ from .gear import GearBooking, GearBookingDay
 from .location import HotelStay, Location, LocationAttachment, ProjectLocation, RestaurantBooking
 from .document_design import DocumentAsset, DocumentLayout, DocumentTheme
 from .call_sheet import CallSheet, CallSheetEvent, CallSheetRevision
+from .document import (
+    Document,
+    DocumentAdjustment,
+    DocumentDispatch,
+    DocumentGroup,
+    DocumentLine,
+    DocumentText,
+    DocumentVersion,
+)
 from .party import (
     Party,
     PartyAddress,
@@ -113,5 +122,12 @@ __all__ = [
     "DocumentAsset",
     "CallSheet",
     "CallSheetRevision",
+    "Document",
+    "DocumentAdjustment",
+    "DocumentDispatch",
+    "DocumentGroup",
+    "DocumentLine",
+    "DocumentText",
+    "DocumentVersion",
     "CallSheetEvent",
 ]

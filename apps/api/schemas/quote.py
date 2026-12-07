@@ -1,0 +1,372 @@
+"""Quotes on the wire (Q1). Money and quantities are strings (rule 1)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from typing import Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from ..core.money import Quantity
+
+Language = Literal["de", "en"]
+ViewMode = Literal["lines", "groups"]
+PeriodUnit = Literal["day", "flat", "half_day", "hour", "km", "month", "night", "piece", "week"]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class QuoteCreate(_Strict):
+    budget_id: uuid.UUID
+    party_id: uuid.UUID
+    language: Optional[Language] = None
+    view_mode: Optional[ViewMode] = None
+
+
+class QuoteUpdate(_Strict):
+    party_id: Optional[uuid.UUID] = None
+    language: Optional[Language] = None
+    view_mode: Optional[ViewMode] = None
+    valid_until: Optional[date] = None
+    service_period_start: Optional[date] = None
+    service_period_end: Optional[date] = None
+    title: Optional[str] = None
+    payment_terms: Optional[str] = None
+    intro_text: Optional[str] = None
+    closing_text: Optional[str] = None
+    reference: Optional[str] = None
+    contact_user_id: Optional[uuid.UUID] = None
+    contact_text: Optional[str] = None
+    tax_override_code: Optional[str] = None
+    tax_override_reason: Optional[str] = None
+
+
+class DiscountIn(_Strict):
+    mode: Literal["percent", "amount"]
+    value: Quantity
+
+
+class LineCreate(_Strict):
+    group_id: Optional[uuid.UUID] = None
+    name: Optional[str] = Field(default=None, max_length=500)
+    description: Optional[str] = None
+    serial_text: Optional[str] = None
+    kind: Optional[str] = None
+    quantity: Optional[Quantity] = None
+    period_value: Optional[Quantity] = None
+    period_unit: Optional[PeriodUnit] = None
+    factor: Optional[Quantity] = None
+    unit_price: Optional[Quantity] = None
+    discount_mode: Optional[Literal["percent", "amount"]] = None
+    discount_value: Optional[Quantity] = None
+    tax_class: Optional[str] = None
+
+
+class LineUpdate(_Strict):
+    group_id: Optional[uuid.UUID] = None
+    position: Optional[int] = None
+    name: Optional[str] = Field(default=None, max_length=500)
+    description: Optional[str] = None
+    serial_text: Optional[str] = None
+    quantity: Optional[Quantity] = None
+    period_value: Optional[Quantity] = None
+    period_unit: Optional[PeriodUnit] = None
+    factor: Optional[Quantity] = None
+    unit_price: Optional[Quantity] = None
+    discount_mode: Optional[Literal["percent", "amount"]] = None
+    discount_value: Optional[Quantity] = None
+    tax_override_code: Optional[str] = None
+    tax_override_reason: Optional[str] = None
+
+
+class GroupUpdate(_Strict):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    position: Optional[int] = None
+
+
+class AdjustmentIn(_Strict):
+    label: Optional[str] = None
+    type: Optional[Literal["discount", "surcharge"]] = None
+    mode: Optional[Literal["percent", "amount"]] = None
+    value: Optional[Quantity] = None
+    base: Optional[Literal["subtotal", "subtotal_incl_previous", "kinds"]] = None
+    kinds: Optional[list[str]] = None
+    group_id: Optional[uuid.UUID] = None
+
+
+class Confirm(_Strict):
+    confirm: bool = False
+
+
+class FinalizeRequest(_Strict):
+    document_date: Optional[date] = None
+    valid_until: Optional[date] = None
+    confirm_out_of_order: bool = False
+
+
+class NoteRequest(_Strict):
+    note: Optional[str] = None
+
+
+class DecisionRequest(_Strict):
+    decided_on: Optional[date] = None
+    note: Optional[str] = None
+    lock_budget: bool = False
+
+
+class ReasonRequest(_Strict):
+    reason: Optional[str] = None
+
+
+# ─── Responses ──────────────────────────────────────────────────────────────
+
+
+class VatRow(BaseModel):
+    code: str
+    rate: Optional[str] = None
+    net: str
+    vat: Optional[str] = None
+    gross: Optional[str] = None
+
+
+class AdjustmentAmount(BaseModel):
+    label: str
+    amount: str
+
+
+class Totals(BaseModel):
+    sum_positions: str
+    adjustments: list[AdjustmentAmount] = []
+    net: str
+    vat: list[VatRow] = []
+    vat_total: Optional[str] = None
+    gross: Optional[str] = None
+
+
+class QuoteSummary(BaseModel):
+    id: uuid.UUID
+    chain_id: uuid.UUID
+    number: Optional[str] = None
+    version: int
+    status: str
+    display_status: str
+    withdrawn: bool
+    customer_name: Optional[str] = None
+    project_id: uuid.UUID
+    project_name: Optional[str] = None
+    budget_id: Optional[uuid.UUID] = None
+    budget_name: Optional[str] = None
+    net: Optional[str] = None
+    gross: Optional[str] = None
+    currency: str
+    document_date: Optional[date] = None
+    valid_until: Optional[date] = None
+    created_at: datetime
+
+
+class QuoteList(BaseModel):
+    quotes: list[QuoteSummary]
+
+
+class LineOut(BaseModel):
+    id: uuid.UUID
+    group_id: Optional[uuid.UUID] = None
+    position: int
+    name: str
+    description: Optional[str] = None
+    serial_text: Optional[str] = None
+    kind: str
+    quantity: Quantity
+    period_value: Quantity
+    period_unit: str
+    factor: Quantity
+    unit_price: Quantity
+    discount_mode: Optional[str] = None
+    discount_value: Optional[Quantity] = None
+    net: str
+    tax_code: Optional[str] = None
+    tax_rate: Optional[str] = None
+    tax_proposed_code: Optional[str] = None
+    tax_proposed_rule: Optional[str] = None
+    tax_override_code: Optional[str] = None
+    tax_override_reason: Optional[str] = None
+    from_budget: bool
+
+
+class GroupOut(BaseModel):
+    id: uuid.UUID
+    parent_id: Optional[uuid.UUID] = None
+    position: int
+    title: str
+    description: Optional[str] = None
+    subtotal: str
+    uniform_period: bool
+
+
+class AdjustmentOut(BaseModel):
+    id: uuid.UUID
+    group_id: Optional[uuid.UUID] = None
+    position: int
+    label: str
+    type: str
+    mode: str
+    value: Quantity
+    base: str
+    kinds: list[str] = []
+
+
+class RecipientOut(BaseModel):
+    name: Optional[str] = None
+    lines: list[str] = []
+    vat_id: Optional[str] = None
+    vat_verified: bool = False
+    business_status: Optional[str] = None
+    tax_country: Optional[str] = None
+
+
+class VersionOut(BaseModel):
+    id: uuid.UUID
+    version: int
+    status: str
+    display_status: str
+    number: Optional[str] = None
+    finalized_at: Optional[datetime] = None
+    finalized_by_name: Optional[str] = None
+    pdf_sha256: Optional[str] = None
+    pdf_bytes: Optional[int] = None
+
+
+class DispatchOut(BaseModel):
+    method: str
+    version: int
+    at: datetime
+    user_name: Optional[str] = None
+    note: Optional[str] = None
+    pdf_sha256: Optional[str] = None
+
+
+class TaxCodeOption(BaseModel):
+    code: str
+    name: str
+    rate: str
+    category: str
+
+
+class QuoteDetail(QuoteSummary):
+    language: str
+    view_mode: str
+    party_id: uuid.UUID
+    recipient: RecipientOut
+    title: Optional[str] = None
+    service_period_start: Optional[date] = None
+    service_period_end: Optional[date] = None
+    payment_terms: Optional[str] = None
+    intro_text: Optional[str] = None
+    closing_text: Optional[str] = None
+    reference: Optional[str] = None
+    contact_user_id: Optional[uuid.UUID] = None
+    contact_text: Optional[str] = None
+    contact_name: Optional[str] = None
+    tax_override_code: Optional[str] = None
+    tax_override_reason: Optional[str] = None
+    withdrawn_reason: Optional[str] = None
+    decided_on: Optional[date] = None
+    decision_note: Optional[str] = None
+    finalized_at: Optional[datetime] = None
+    groups: list[GroupOut]
+    lines: list[LineOut]
+    adjustments: list[AdjustmentOut]
+    totals: Optional[Totals] = None
+    problems: list[str]
+    warnings: list[str]
+    tax_codes: list[TaxCodeOption]
+    versions: list[VersionOut]
+    dispatches: list[DispatchOut]
+    budget_locked: Optional[bool] = None
+
+
+class PreviewResponse(BaseModel):
+    html: str
+    warnings: list[str]
+
+
+class FinalizeCheckItem(BaseModel):
+    code: str
+    message: str
+    blocking: bool
+
+
+class OutOfOrder(BaseModel):
+    message: str
+    latest_number: Optional[str] = None
+    latest_date: Optional[str] = None
+
+
+class FinalizeCheck(BaseModel):
+    number: Optional[str] = None
+    document_date: date
+    valid_until: Optional[date] = None
+    out_of_order: Optional[OutOfOrder] = None
+    checks: list[FinalizeCheckItem]
+    totals: Optional[Totals] = None
+
+
+class RefreshCheck(BaseModel):
+    budget_name: str
+    budget_net: str
+    added_lines: list[str]
+    removed_lines: list[str]
+    tax_overrides: list[str]
+    edits: int
+
+
+class DecisionResponse(BaseModel):
+    quote: QuoteDetail
+    expired_when_accepted: bool
+    locked_budget: Optional[str] = None
+
+
+class BudgetOption(BaseModel):
+    id: uuid.UUID
+    name: str
+    is_primary: bool
+    locked: bool
+    extras_count: int
+    net: str
+    currency: str
+
+
+class QuoteOptions(BaseModel):
+    budgets: list[BudgetOption]
+    default_party_id: Optional[uuid.UUID] = None
+    default_language: Language
+
+
+class DocumentTextOut(BaseModel):
+    document_type: str
+    language: Language
+    kind: Literal["intro", "closing"]
+    body: str
+    is_default: bool
+
+
+class DocumentTextList(BaseModel):
+    texts: list[DocumentTextOut]
+    variables: list[str]
+
+
+class DocumentTextIn(_Strict):
+    body: str = Field(max_length=5000)
+
+
+class DocumentTextPreviewIn(_Strict):
+    body: str = Field(max_length=5000)
+    language: Language
+
+
+class DocumentTextPreview(BaseModel):
+    text: str

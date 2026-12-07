@@ -1,0 +1,358 @@
+"""Documents: quotes now, invoices next (Q1, SCOPE §5).
+
+One `documents` table for every type (§5.1), with its lines, groups and
+adjustments, and two append-only tables beside it. Company-scoped, none ever
+deleted (migration 0043):
+
+* `documents` — the header. `type` is a closed list with only `quote`
+  enabled. Each **version** of a quote is its own row: v1, v2 … share
+  `chain_id` (the first version's id) and, once numbered, the same `number`.
+  `number` is NULL until finalize (rule 5). `recipient` is the resolved
+  snapshot of the customer as it was printed — copied from the party on
+  every draft change and frozen at finalize. `totals` holds the engine's
+  numbers stored at finalize; a draft's are recomputed by the engine on every
+  read. `status` is stored (`draft | finalized | sent | accepted |
+  declined`); **expired** (past `valid_until`) and **superseded** (a later
+  version is finalized) are derived and shown, never stored transitions.
+  Withdrawing is a flag with a reason, not a state.
+* `document_groups` / `document_lines` / `document_adjustments` — SCOPE
+  §5.3/§5.4, **price side only**: there is no cost column anywhere in these
+  tables, so a cost cannot reach a quote by any path.
+* `document_versions` — for each finalized version: the stored PDF (key,
+  sha256, size) and the full resolved snapshot. Append-only by trigger.
+* `document_dispatches` — the internal output log (`downloaded`,
+  `marked_sent`; `emailed` reserved for prompt 54). Append-only by trigger,
+  never printed on the PDF.
+* `document_texts` — the company's intro and closing text templates per
+  document type × language. A missing row means the built-in default.
+"""
+
+import uuid
+from datetime import date, datetime
+from typing import Any, Optional
+
+from sqlalchemy import (
+    DDL,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    event,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+try:
+    from ..database import Base
+    from ..core.money import QtyColumn
+except ImportError:  # pragma: no cover - direct-import path for alembic
+    from database import Base
+    from core.money import QtyColumn
+
+try:
+    from .company import CompanyScoped
+except ImportError:  # pragma: no cover
+    from models.company import CompanyScoped
+
+
+DOCUMENT_TYPES: tuple[str, ...] = ("quote",)
+DOCUMENT_STATUSES: tuple[str, ...] = ("draft", "finalized", "sent", "accepted", "declined")
+DOCUMENT_LANGUAGES: tuple[str, ...] = ("de", "en")
+VIEW_MODES: tuple[str, ...] = ("lines", "groups")
+DISPATCH_METHODS: tuple[str, ...] = ("downloaded", "marked_sent", "emailed")
+TEXT_KINDS: tuple[str, ...] = ("intro", "closing")
+
+
+def _in(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN ({', '.join(repr(v) for v in values)})"
+
+
+class Document(CompanyScoped, Base):
+    __tablename__ = "documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    type: Mapped[str] = mapped_column(String(24), nullable=False)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="RESTRICT"), nullable=False
+    )
+    source_budget_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("budgets.id", ondelete="RESTRICT"), nullable=True
+    )
+    #: The first version's id; every later version points at it.
+    chain_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+    number: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    series_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("number_series.id", ondelete="RESTRICT"), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="draft")
+    language: Mapped[str] = mapped_column(String(2), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    party_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("parties.id", ondelete="RESTRICT"), nullable=False
+    )
+    #: The resolved customer as printed: name, address, VAT ID, business
+    #: status, tax treatment. Refreshed on draft changes, frozen at finalize.
+    recipient: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    document_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    valid_until: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    service_period_start: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    service_period_end: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    title: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    payment_terms: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    intro_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    closing_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    reference: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    contact_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    #: The contact printed on the document, as typed (wins over the user's name).
+    contact_text: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    view_mode: Mapped[str] = mapped_column(String(8), nullable=False, server_default="lines")
+    #: A per-document tax override: every line takes this code (§6.3).
+    tax_override_code: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    tax_override_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: The budget's quote total (net) when the lines were copied, for the
+    #: finalize warning "the budget changed since the quote was created".
+    budget_net_at_copy: Mapped[Optional[Any]] = mapped_column(QtyColumn(), nullable=True)
+    #: The engine's numbers, stored at finalize. NULL on a draft.
+    totals: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    finalized_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    finalized_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    decided_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    decision_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    withdrawn_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    withdrawn_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: Set on a version when a LATER version of the same chain is finalized.
+    superseded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint(_in("type", DOCUMENT_TYPES), name="ck_documents_type"),
+        CheckConstraint(_in("status", DOCUMENT_STATUSES), name="ck_documents_status"),
+        CheckConstraint(_in("language", DOCUMENT_LANGUAGES), name="ck_documents_language"),
+        CheckConstraint(_in("view_mode", VIEW_MODES), name="ck_documents_view_mode"),
+        CheckConstraint("version >= 1", name="ck_documents_version"),
+        CheckConstraint("status = 'draft' OR number IS NOT NULL", name="ck_documents_numbered"),
+        UniqueConstraint("chain_id", "version", name="uq_documents_chain_version"),
+        Index("ix_documents_company_type_status", "company_id", "type", "status"),
+        Index("ix_documents_project", "project_id"),
+        Index("ix_documents_number", "company_id", "number"),
+        Index("ix_documents_budget", "source_budget_id"),
+    )
+
+
+class DocumentGroup(CompanyScoped, Base):
+    __tablename__ = "document_groups"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="RESTRICT"), nullable=False
+    )
+    parent_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("document_groups.id", ondelete="RESTRICT"), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(255), nullable=False, server_default="")
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    source_section_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+
+    __table_args__ = (Index("ix_document_groups_document", "document_id"),)
+
+
+class DocumentLine(CompanyScoped, Base):
+    """A priced row. Price side only: there is no cost column, by design."""
+
+    __tablename__ = "document_lines"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="RESTRICT"), nullable=False
+    )
+    group_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("document_groups.id", ondelete="RESTRICT"), nullable=True
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    item_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("items.id", ondelete="SET NULL"), nullable=True
+    )
+    source_line_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True)
+    #: Snapshot of the item's name and description at copy time; editable.
+    name: Mapped[str] = mapped_column(String(500), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    serial_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False, server_default="other")
+    quantity: Mapped[Any] = mapped_column(QtyColumn(), nullable=False)
+    period_value: Mapped[Any] = mapped_column(QtyColumn(), nullable=False)
+    period_unit: Mapped[str] = mapped_column(String(16), nullable=False, server_default="day")
+    factor: Mapped[Any] = mapped_column(QtyColumn(), nullable=False)
+    unit_price: Mapped[Any] = mapped_column(QtyColumn(), nullable=False)
+    discount_mode: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    discount_value: Mapped[Optional[Any]] = mapped_column(QtyColumn(), nullable=True)
+    #: The item's tax class, which the tax engine reads (`standard` …).
+    tax_class: Mapped[str] = mapped_column(String(64), nullable=False, server_default="standard")
+    #: What the tax engine proposed, and by which rule.
+    tax_proposed_code: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    tax_proposed_rule: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    #: A person's override for this line, with its mandatory reason.
+    tax_override_code: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    tax_override_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+
+    __table_args__ = (
+        CheckConstraint("discount_mode IS NULL OR discount_mode IN ('percent', 'amount')", name="ck_document_lines_discount_mode"),
+        Index("ix_document_lines_document", "document_id"),
+    )
+
+
+class DocumentAdjustment(CompanyScoped, Base):
+    __tablename__ = "document_adjustments"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="RESTRICT"), nullable=False
+    )
+    group_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("document_groups.id", ondelete="RESTRICT"), nullable=True
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    label: Mapped[str] = mapped_column(String(255), nullable=False)
+    type: Mapped[str] = mapped_column(String(16), nullable=False)
+    mode: Mapped[str] = mapped_column(String(16), nullable=False)
+    value: Mapped[Any] = mapped_column(QtyColumn(), nullable=False)
+    base: Mapped[str] = mapped_column(String(32), nullable=False, server_default="subtotal")
+    kinds: Mapped[Optional[list]] = mapped_column(JSONB, nullable=True)
+    role: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+
+    __table_args__ = (Index("ix_document_adjustments_document", "document_id"),)
+
+
+class DocumentVersion(CompanyScoped, Base):
+    """A finalized version: the stored PDF and the snapshot. Append-only."""
+
+    __tablename__ = "document_versions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="RESTRICT"), nullable=False
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    number: Mapped[str] = mapped_column(String(64), nullable=False)
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    pdf_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    pdf_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    pdf_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    __table_args__ = (
+        UniqueConstraint("document_id", name="uq_document_versions_document"),
+        Index("ix_document_versions_number", "company_id", "number"),
+    )
+
+
+class DocumentDispatch(CompanyScoped, Base):
+    """The internal output log. Append-only; never printed."""
+
+    __tablename__ = "document_dispatches"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="RESTRICT"), nullable=False
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    method: Mapped[str] = mapped_column(String(16), nullable=False)
+    pdf_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint(_in("method", DISPATCH_METHODS), name="ck_document_dispatches_method"),
+        Index("ix_document_dispatches_document", "document_id", "at"),
+    )
+
+
+class DocumentText(CompanyScoped, Base):
+    """A company's intro or closing text per document type × language."""
+
+    __tablename__ = "document_texts"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    document_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    language: Mapped[str] = mapped_column(String(2), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint("company_id", "document_type", "language", "kind", name="uq_document_texts_key"),
+        CheckConstraint(_in("language", DOCUMENT_LANGUAGES), name="ck_document_texts_language"),
+        CheckConstraint(_in("kind", TEXT_KINDS), name="ck_document_texts_kind"),
+    )
+
+
+#: Append-only, like `call_sheet_revisions`. **No percent sign** in these
+#: strings: SQLAlchemy's `DDL` formats them.
+APPEND_ONLY_FUNCTION = """
+CREATE OR REPLACE FUNCTION document_history_append_only() RETURNS trigger AS $$
+BEGIN
+    RAISE EXCEPTION USING
+        MESSAGE = TG_TABLE_NAME || ' is append-only; '
+                  || TG_OP || ' is not permitted on it',
+        ERRCODE = 'restrict_violation';
+END;
+$$ LANGUAGE plpgsql;
+"""
+
+
+def _triggers(table: str) -> str:
+    return f"""
+CREATE TRIGGER {table}_no_update_delete
+    BEFORE UPDATE OR DELETE ON {table}
+    FOR EACH ROW EXECUTE FUNCTION document_history_append_only();
+
+CREATE TRIGGER {table}_no_truncate
+    BEFORE TRUNCATE ON {table}
+    FOR EACH STATEMENT EXECUTE FUNCTION document_history_append_only();
+"""
+
+
+APPEND_ONLY_TABLES = ("document_versions", "document_dispatches")
+
+event.listen(
+    DocumentVersion.__table__,
+    "after_create",
+    DDL(APPEND_ONLY_FUNCTION + _triggers("document_versions")).execute_if(dialect="postgresql"),
+)
+event.listen(
+    DocumentDispatch.__table__,
+    "after_create",
+    DDL(APPEND_ONLY_FUNCTION + _triggers("document_dispatches")).execute_if(dialect="postgresql"),
+)

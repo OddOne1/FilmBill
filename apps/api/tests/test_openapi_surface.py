@@ -95,6 +95,9 @@ EXPECTED_TAGS = {
     "documents",
     # C1. Call sheets: a project's sheets, their data, preview, release.
     "call-sheets",
+    # Q1: quotes made from a budget, numbered at finalize, and the company's
+    # intro and closing texts for them (/company/document-texts).
+    "quotes",
     "notifications",
     #: P0b-3. Settings → Company → Number series. A tag of its own rather
     #: than `companies`, because this is one subject with four endpoints and

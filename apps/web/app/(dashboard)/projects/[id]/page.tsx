@@ -21,6 +21,7 @@ import { CrewTab } from './crew-tab'
 import { GearTab } from './gear-tab'
 import { LocationsTab } from './locations-tab'
 import { CallSheetsList } from '@/components/callsheet/call-sheets-list'
+import { CreateQuoteButton, QuotesTable } from '@/components/quotes/quotes-list'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
 
@@ -39,7 +40,7 @@ import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
  * "somebody corrected the name".
  */
 
-type Tab = 'overview' | 'calendar' | 'crew' | 'gear' | 'locations' | 'callsheets' | 'budgets'
+type Tab = 'overview' | 'calendar' | 'crew' | 'gear' | 'locations' | 'callsheets' | 'budgets' | 'quotes'
 
 const TABS: {
   key: Tab
@@ -48,6 +49,7 @@ const TABS: {
   needsDevices?: boolean
   needsLocations?: boolean
   needsCallSheets?: boolean
+  needsQuotes?: boolean
 }[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'calendar', label: 'Calendar' },
@@ -59,6 +61,8 @@ const TABS: {
   // the accountant, the tax advisor) the tab is not drawn at all.
   { key: 'callsheets', label: 'Call sheets', needsCallSheets: true },
   { key: 'budgets', label: 'Budgets' },
+  // Q1. The project's quotes; for the people who see budget prices.
+  { key: 'quotes', label: 'Quotes', needsQuotes: true },
 ]
 
 export default function ProjectDetailPage() {
@@ -149,7 +153,8 @@ export default function ProjectDetailPage() {
                 (!entry.needsParties || access.canViewParties) &&
                 (!entry.needsDevices || access.canViewDevices) &&
                 (!entry.needsLocations || can('locations.view')) &&
-                (!entry.needsCallSheets || can('callsheets.view')),
+                (!entry.needsCallSheets || can('callsheets.view')) &&
+                (!entry.needsQuotes || can('quotes.view')),
             ).map((entry) => (
               <button
                 key={entry.key}
@@ -199,6 +204,7 @@ export default function ProjectDetailPage() {
             <CallSheetsList projectId={project.id} canEdit={can('callsheets.edit')} />
           )}
           {tab === 'budgets' && <BudgetsTab project={project} />}
+          {tab === 'quotes' && can('quotes.view') && <ProjectQuotes projectId={project.id} canEdit={can('quotes.edit')} />}
         </>
       )}
     </div>
@@ -393,5 +399,25 @@ function OverviewTab({
         )}
       </div>
     </div>
+  )
+}
+
+
+/** Project → Quotes (Q1): this project's quotes and Create quote. */
+function ProjectQuotes({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+  return (
+    <section className="mt-5 space-y-3" aria-label="Quotes">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-sm font-semibold text-text-primary">Quotes</h2>
+        <span className="ml-auto">
+          <CreateQuoteButton projectId={projectId} canEdit={canEdit} />
+        </span>
+      </div>
+      <QuotesTable
+        projectId={projectId}
+        showProject={false}
+        emptyText="No quotes for this project yet. Choose Create quote to make one from the primary or a locked budget."
+      />
+    </section>
   )
 }

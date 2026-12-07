@@ -81,6 +81,8 @@ router = APIRouter(tags=["companies"])
 #: not, because nothing edits them through this router.
 COMPANY_AUDITED = (
     "legal_name",
+    "managing_directors",
+    "quote_valid_days",
     "trading_name",
     "legal_form",
     "register_number",
@@ -296,6 +298,8 @@ def update_active_company(
             role.value if isinstance(role, CompanyRole) else str(role)
             for role in changes["require_2fa_roles"]
         ]
+    if changes.get("quote_valid_days", 0) is None:
+        changes.pop("quote_valid_days")  # NOT NULL: "not sent" and null are the same here
     for field, value in changes.items():
         setattr(membership.company, field, value)
 

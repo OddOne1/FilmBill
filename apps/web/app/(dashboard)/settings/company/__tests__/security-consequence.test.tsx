@@ -38,6 +38,8 @@ function makeCompany(overrides: Partial<Company> = {}): Company {
     legal_form: null,
     register_number: null,
     register_court: null,
+    managing_directors: null,
+    quote_valid_days: 30,
     vat_id: null,
     tax_number: null,
     address_street: null,

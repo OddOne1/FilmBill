@@ -24,6 +24,8 @@ and you are not in it", which is a fact about a business relationship that
 neither party published.
 """
 
+import uuid
+
 import pytest
 from fastapi.openapi.utils import get_openapi
 
@@ -131,8 +133,15 @@ _SCOPED_PREFIXES = (
     "/documents",
     # C1. Call sheets — a top-level path once more, for the same reason.
     "/call-sheets",
+    # Q1. Quotes — and once more: until this line, every `/quotes` route
+    # was invisible here, and only the four quote routes under `/company`
+    # and `/projects` tripped the guard below.
+    "/quotes",
 )
-_SCOPED_EXACT = ("/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations", "/documents")
+_SCOPED_EXACT = (
+    "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
+    "/documents", "/quotes",
+)
 
 
 def _is_company_scoped(path: str) -> bool:
@@ -814,6 +823,37 @@ CASES: dict[str, object] = {
     "GET /call-sheets/{sheet_id}/revisions/{number}/pdf": {"body": None},
     "POST /call-sheets/{sheet_id}/revisions/{number}/mark-sent": {"body": {"via": "print", "recipients": "Stolen"}},
     "GET /call-sheets/{sheet_id}/events": {"body": None},
+    # Q1: quotes. `POST /quotes` names B's budget and customer in the BODY:
+    # A must not quote B's budget, so it is a "must 404" case although its
+    # path has no placeholder (`_targets_another_companys_row`).
+    "GET /quotes": {"body": None},
+    "POST /quotes": {"body": {}, "body_rows": {"budget_id": "budget_in_b", "party_id": "party_in_b"}},
+    "GET /projects/{project_id}/quote-options": {"body": None},
+    "GET /quotes/{quote_id}": {"body": None},
+    "PATCH /quotes/{quote_id}": {"body": {"title": "Stolen"}},
+    "POST /quotes/{quote_id}/lines": {"body": {"name": "Stolen", "unit_price": "1"}},
+    "PATCH /quotes/{quote_id}/lines/{line_id}": {"body": {"name": "Stolen"}},
+    "POST /quotes/{quote_id}/lines/{line_id}/remove": {"body": {}},
+    "PATCH /quotes/{quote_id}/groups/{group_id}": {"body": {"title": "Stolen"}},
+    "POST /quotes/{quote_id}/adjustments": {"body": {"label": "Stolen", "type": "discount", "mode": "percent", "value": "5"}},
+    "PATCH /quotes/{quote_id}/adjustments/{adjustment_id}": {"body": {"label": "Stolen"}},
+    "POST /quotes/{quote_id}/adjustments/{adjustment_id}/remove": {"body": {}},
+    "GET /quotes/{quote_id}/refresh-check": {"body": None},
+    "POST /quotes/{quote_id}/refresh": {"body": {"confirm": True}},
+    "GET /quotes/{quote_id}/preview": {"body": None},
+    "GET /quotes/{quote_id}/draft.pdf": {"body": None},
+    "GET /quotes/{quote_id}/finalize-check": {"body": None},
+    "POST /quotes/{quote_id}/finalize": {"body": {}},
+    "GET /quotes/{quote_id}/pdf": {"body": None},
+    "POST /quotes/{quote_id}/mark-sent": {"body": {"note": "Stolen"}},
+    "POST /quotes/{quote_id}/accept": {"body": {}},
+    "POST /quotes/{quote_id}/decline": {"body": {}},
+    "POST /quotes/{quote_id}/withdraw": {"body": {"reason": "Stolen"}},
+    "POST /quotes/{quote_id}/new-version": {"body": {}},
+    # Company-level texts: no row id, the header is the whole boundary.
+    "GET /company/document-texts": {"body": None},
+    "PUT /company/document-texts/{document_type}/{language}/{kind}": {"body": {"body": "Stolen"}},
+    "POST /company/document-texts/preview": {"body": {"language": "de", "body": "Hallo {customer_name}"}},
     # Pure arithmetic, no stored row — and still a company endpoint.
     "POST /calc/preview": {
         "body": {
@@ -866,6 +906,7 @@ OTHER_COMPANY_ROWS = {
     "{layout_id}": "layout_in_b",
     "{asset_id}": "asset_in_b",
     "{sheet_id}": "call_sheet_in_b",
+    "{quote_id}": "quote_in_b",
     # Not a row id: a revision NUMBER. B's sheet has a revision 1, so the
     # number names a real revision — of a sheet A must not reach.
     "{number}": "revision_number_in_b",
@@ -1079,8 +1120,17 @@ def two_companies(pg_db):
             pdf_key=f"callsheets/{company_b.id}/x/r1.pdf", pdf_sha256="0" * 64, pdf_bytes=10, changes=[],
         )
     )
+    # Q1: B's draft quote on B's project, for B's customer.
+    from apps.api.models.document import Document
+
+    quote_in_b = Document(
+        company_id=company_b.id, type="quote", project_id=project_in_b.id, chain_id=uuid.uuid4(),
+        language="de", currency="EUR", party_id=party_in_b.id, recipient={}, title="Their quote",
+    )
+    pg_db.add(quote_in_b)
     pg_db.commit()
     return {
+        "quote_in_b": quote_in_b,
         "call_sheet_in_b": call_sheet_in_b,
         "revision_number_in_b": SimpleNamespace(id=1),
         "theme_in_b": theme_in_b,
@@ -1130,10 +1180,22 @@ def two_companies(pg_db):
     }
 
 
+#: Path parameters that are words, not rows: the same in every company, so
+#: they name nothing of B's, and a request carrying only these is a
+#: legitimate one that must succeed in the caller's own company.
+LITERAL_PATH_VALUES = {
+    "{document_type}": "quote",
+    "{language}": "de",
+    "{kind}": "intro",
+}
+
+
 def _send(client, operation: str, headers: dict, case: dict, world: dict):
     method, path = operation.split(" ", 1)
     for placeholder, key in OTHER_COMPANY_ROWS.items():
         path = path.replace(placeholder, str(world[key].id))
+    for placeholder, value in LITERAL_PATH_VALUES.items():
+        path = path.replace(placeholder, value)
     if "files" in case:
         # A multipart endpoint. Sending `json=` to one gets a 422 for the
         # wrong reason — see the CSV import cases above.
@@ -1167,7 +1229,12 @@ def _send(client, operation: str, headers: dict, case: dict, world: dict):
 
 
 def _targets_another_companys_row(operation: str) -> bool:
-    return any(placeholder in operation for placeholder in OTHER_COMPANY_ROWS)
+    """B's row in the path — or, for a top-level create, in the body or query
+    (Q1's `POST /quotes` names B's budget; nothing in its path does)."""
+    if any(placeholder in operation for placeholder in OTHER_COMPANY_ROWS):
+        return True
+    case = CASES.get(operation)
+    return isinstance(case, dict) and bool(case.get("body_rows") or case.get("query_rows"))
 
 
 def test_every_placeholder_has_a_row_in_the_other_company(client):
@@ -1186,7 +1253,7 @@ def test_every_placeholder_has_a_row_in_the_other_company(client):
         for operation in CASES
         for match in re.findall(r"\{[a-z_]+\}", operation)
     }
-    missing = sorted(placeholders - set(OTHER_COMPANY_ROWS))
+    missing = sorted(placeholders - set(OTHER_COMPANY_ROWS) - set(LITERAL_PATH_VALUES))
     assert not missing, (
         f"path parameters with no row in the other company: {missing}. Add one "
         f"to OTHER_COMPANY_ROWS and to the two_companies fixture, or the case "

@@ -2958,6 +2958,64 @@ export interface paths {
         patch: operations["update_bank_account_company_bank_accounts__bank_account_id__patch"];
         trace?: never;
     };
+    "/company/document-texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Document Texts */
+        get: operations["document_texts_company_document_texts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/company/document-texts/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Document Text
+         * @description The template filled with sample values, as the settings screen shows it.
+         */
+        post: operations["preview_document_text_company_document_texts_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/company/document-texts/{document_type}/{language}/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Document Text
+         * @description Set a template. An empty body goes back to the built-in text. Only new
+         *     drafts use it; a quote already made keeps the text it was given.
+         */
+        put: operations["set_document_text_company_document_texts__document_type___language___kind__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/company/members": {
         parameters: {
             query?: never;
@@ -6613,6 +6671,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/quote-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quote Options
+         * @description What the Create quote dialog offers: the budgets a quote may be made
+         *     from (the primary one and any locked one), and the defaults.
+         */
+        get: operations["quote_options_projects__project_id__quote_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/status": {
         parameters: {
             query?: never;
@@ -6665,6 +6744,376 @@ export interface paths {
         put?: never;
         /** Remove Stay */
         post: operations["remove_stay_projects__project_id__stays__stay_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Quotes */
+        get: operations["list_quotes_quotes_get"];
+        put?: never;
+        /** Create Quote */
+        post: operations["create_quote_quotes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Quote */
+        get: operations["get_quote_quotes__quote_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Quote */
+        patch: operations["update_quote_quotes__quote_id__patch"];
+        trace?: never;
+    };
+    "/quotes/{quote_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept */
+        post: operations["accept_quotes__quote_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Adjustment */
+        post: operations["add_adjustment_quotes__quote_id__adjustments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/adjustments/{adjustment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Adjustment */
+        patch: operations["update_adjustment_quotes__quote_id__adjustments__adjustment_id__patch"];
+        trace?: never;
+    };
+    "/quotes/{quote_id}/adjustments/{adjustment_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Adjustment */
+        post: operations["remove_adjustment_quotes__quote_id__adjustments__adjustment_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline */
+        post: operations["decline_quotes__quote_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/draft.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Draft Pdf
+         * @description The draft as a PDF: watermarked, no number, no dispatch entry.
+         */
+        get: operations["draft_pdf_quotes__quote_id__draft_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finalize */
+        post: operations["finalize_quotes__quote_id__finalize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/finalize-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Finalize Check */
+        get: operations["finalize_check_quotes__quote_id__finalize_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Group */
+        patch: operations["update_group_quotes__quote_id__groups__group_id__patch"];
+        trace?: never;
+    };
+    "/quotes/{quote_id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Line */
+        post: operations["add_line_quotes__quote_id__lines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/lines/{line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Line */
+        patch: operations["update_line_quotes__quote_id__lines__line_id__patch"];
+        trace?: never;
+    };
+    "/quotes/{quote_id}/lines/{line_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Line */
+        post: operations["remove_line_quotes__quote_id__lines__line_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/mark-sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Sent */
+        post: operations["mark_sent_quotes__quote_id__mark_sent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/new-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** New Version */
+        post: operations["new_version_quotes__quote_id__new_version_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stored Pdf
+         * @description The PDF stored at finalize, byte for byte. Each download is logged.
+         */
+        get: operations["stored_pdf_quotes__quote_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview
+         * @description The HTML the PDF is made from. A draft is rendered now, with its
+         *     watermark; a finalized version is rendered from its stored snapshot —
+         *     its download is still the stored file, never this.
+         */
+        get: operations["preview_quotes__quote_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh From Budget */
+        post: operations["refresh_from_budget_quotes__quote_id__refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/refresh-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Refresh Check */
+        get: operations["refresh_check_quotes__quote_id__refresh_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw */
+        post: operations["withdraw_quotes__quote_id__withdraw_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7179,6 +7628,62 @@ export interface components {
             message: string;
             /** Section Code */
             section_code: string;
+        };
+        /** AdjustmentAmount */
+        AdjustmentAmount: {
+            /** Amount */
+            amount: string;
+            /** Label */
+            label: string;
+        };
+        /** AdjustmentIn */
+        AdjustmentIn: {
+            /** Base */
+            base?: ("subtotal" | "subtotal_incl_previous" | "kinds") | null;
+            /** Group Id */
+            group_id?: string | null;
+            /** Kinds */
+            kinds?: string[] | null;
+            /** Label */
+            label?: string | null;
+            /** Mode */
+            mode?: ("percent" | "amount") | null;
+            /** Type */
+            type?: ("discount" | "surcharge") | null;
+            /** Value */
+            value?: string | null;
+        };
+        /** AdjustmentOut */
+        AdjustmentOut: {
+            /** Base */
+            base: string;
+            /** Group Id */
+            group_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kinds
+             * @default []
+             */
+            kinds: string[];
+            /** Label */
+            label: string;
+            /** Mode */
+            mode: string;
+            /** Position */
+            position: number;
+            /** Type */
+            type: string;
+            /**
+             * Value
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @default 1
+             * @example 1.5000
+             */
+            value: string;
         };
         /**
          * AdminUserResponse
@@ -8989,6 +9494,26 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** BudgetOption */
+        BudgetOption: {
+            /** Currency */
+            currency: string;
+            /** Extras Count */
+            extras_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Primary */
+            is_primary: boolean;
+            /** Locked */
+            locked: boolean;
+            /** Name */
+            name: string;
+            /** Net */
+            net: string;
+        };
         /**
          * BudgetReopenRequest
          * @description Reopening a closed budget always says why.
@@ -10333,6 +10858,8 @@ export interface components {
             legal_name: string;
             /** Logo S3 Key */
             logo_s3_key?: string | null;
+            /** Managing Directors */
+            managing_directors?: string | null;
             /**
              * Month Approval Enabled
              * @default false
@@ -10340,6 +10867,11 @@ export interface components {
             month_approval_enabled: boolean;
             /** Phone */
             phone?: string | null;
+            /**
+             * Quote Valid Days
+             * @default 30
+             */
+            quote_valid_days: number;
             /** Register Court */
             register_court?: string | null;
             /** Register Number */
@@ -10461,10 +10993,14 @@ export interface components {
             legal_form?: string | null;
             /** Legal Name */
             legal_name?: string | null;
+            /** Managing Directors */
+            managing_directors?: string | null;
             /** Month Approval Enabled */
             month_approval_enabled?: boolean | null;
             /** Phone */
             phone?: string | null;
+            /** Quote Valid Days */
+            quote_valid_days?: number | null;
             /** Register Court */
             register_court?: string | null;
             /** Register Number */
@@ -10485,6 +11021,14 @@ export interface components {
             vat_timing?: ("soll" | "ist") | null;
             /** Website */
             website?: string | null;
+        };
+        /** Confirm */
+        Confirm: {
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
         };
         /** CoordinatesParse */
         CoordinatesParse: {
@@ -11308,6 +11852,26 @@ export interface components {
             /** Tag */
             tag: string;
         };
+        /** DecisionRequest */
+        DecisionRequest: {
+            /** Decided On */
+            decided_on?: string | null;
+            /**
+             * Lock Budget
+             * @default false
+             */
+            lock_budget: boolean;
+            /** Note */
+            note?: string | null;
+        };
+        /** DecisionResponse */
+        DecisionResponse: {
+            /** Expired When Accepted */
+            expired_when_accepted: boolean;
+            /** Locked Budget */
+            locked_budget?: string | null;
+            quote: components["schemas"]["QuoteDetail"];
+        };
         /** DependencyCreate */
         DependencyCreate: {
             /**
@@ -12055,6 +12619,70 @@ export interface components {
             /** Width Cm */
             width_cm?: string | null;
         };
+        /** DispatchOut */
+        DispatchOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Method */
+            method: string;
+            /** Note */
+            note?: string | null;
+            /** Pdf Sha256 */
+            pdf_sha256?: string | null;
+            /** User Name */
+            user_name?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** DocumentTextIn */
+        DocumentTextIn: {
+            /** Body */
+            body: string;
+        };
+        /** DocumentTextList */
+        DocumentTextList: {
+            /** Texts */
+            texts: components["schemas"]["DocumentTextOut"][];
+            /** Variables */
+            variables: string[];
+        };
+        /** DocumentTextOut */
+        DocumentTextOut: {
+            /** Body */
+            body: string;
+            /** Document Type */
+            document_type: string;
+            /** Is Default */
+            is_default: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "intro" | "closing";
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "de" | "en";
+        };
+        /** DocumentTextPreview */
+        DocumentTextPreview: {
+            /** Text */
+            text: string;
+        };
+        /** DocumentTextPreviewIn */
+        DocumentTextPreviewIn: {
+            /** Body */
+            body: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "de" | "en";
+        };
         /**
          * DuplicateWarning
          * @description "This might be one you already have." Never blocking.
@@ -12292,6 +12920,43 @@ export interface components {
             matched_days?: number | null;
             /** Rule */
             rule: string;
+        };
+        /** FinalizeCheck */
+        FinalizeCheck: {
+            /** Checks */
+            checks: components["schemas"]["FinalizeCheckItem"][];
+            /**
+             * Document Date
+             * Format: date
+             */
+            document_date: string;
+            /** Number */
+            number?: string | null;
+            out_of_order?: components["schemas"]["OutOfOrder"] | null;
+            totals?: components["schemas"]["Totals"] | null;
+            /** Valid Until */
+            valid_until?: string | null;
+        };
+        /** FinalizeCheckItem */
+        FinalizeCheckItem: {
+            /** Blocking */
+            blocking: boolean;
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** FinalizeRequest */
+        FinalizeRequest: {
+            /**
+             * Confirm Out Of Order
+             * @default false
+             */
+            confirm_out_of_order: boolean;
+            /** Document Date */
+            document_date?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
         };
         /**
          * FinishRequest
@@ -12858,6 +13523,35 @@ export interface components {
              * Format: date
              */
             worst_day: string;
+        };
+        /** GroupOut */
+        GroupOut: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Position */
+            position: number;
+            /** Subtotal */
+            subtotal: string;
+            /** Title */
+            title: string;
+            /** Uniform Period */
+            uniform_period: boolean;
+        };
+        /** GroupUpdate */
+        GroupUpdate: {
+            /** Description */
+            description?: string | null;
+            /** Position */
+            position?: number | null;
+            /** Title */
+            title?: string | null;
         };
         /**
          * GuestSuggestion
@@ -13768,6 +14462,105 @@ export interface components {
             /** Theme Id */
             theme_id?: string | null;
         };
+        /** LineCreate */
+        LineCreate: {
+            /** Description */
+            description?: string | null;
+            /** Discount Mode */
+            discount_mode?: ("percent" | "amount") | null;
+            /** Discount Value */
+            discount_value?: string | null;
+            /** Factor */
+            factor?: string | null;
+            /** Group Id */
+            group_id?: string | null;
+            /** Kind */
+            kind?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Period Unit */
+            period_unit?: ("day" | "flat" | "half_day" | "hour" | "km" | "month" | "night" | "piece" | "week") | null;
+            /** Period Value */
+            period_value?: string | null;
+            /** Quantity */
+            quantity?: string | null;
+            /** Serial Text */
+            serial_text?: string | null;
+            /** Tax Class */
+            tax_class?: string | null;
+            /** Unit Price */
+            unit_price?: string | null;
+        };
+        /** LineOut */
+        LineOut: {
+            /** Description */
+            description?: string | null;
+            /** Discount Mode */
+            discount_mode?: string | null;
+            /** Discount Value */
+            discount_value?: string | null;
+            /**
+             * Factor
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @default 1
+             * @example 1.5000
+             */
+            factor: string;
+            /** From Budget */
+            from_budget: boolean;
+            /** Group Id */
+            group_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Net */
+            net: string;
+            /** Period Unit */
+            period_unit: string;
+            /**
+             * Period Value
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @default 1
+             * @example 1.5000
+             */
+            period_value: string;
+            /** Position */
+            position: number;
+            /**
+             * Quantity
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @default 1
+             * @example 1.5000
+             */
+            quantity: string;
+            /** Serial Text */
+            serial_text?: string | null;
+            /** Tax Code */
+            tax_code?: string | null;
+            /** Tax Override Code */
+            tax_override_code?: string | null;
+            /** Tax Override Reason */
+            tax_override_reason?: string | null;
+            /** Tax Proposed Code */
+            tax_proposed_code?: string | null;
+            /** Tax Proposed Rule */
+            tax_proposed_rule?: string | null;
+            /** Tax Rate */
+            tax_rate?: string | null;
+            /**
+             * Unit Price
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @default 1
+             * @example 1.5000
+             */
+            unit_price: string;
+        };
         /**
          * LineTrackingResponse
          * @description One line's cost picture. Every number the API's, none the browser's.
@@ -13850,6 +14643,37 @@ export interface components {
             variance: string;
             /** Variance Percent */
             variance_percent?: string | null;
+        };
+        /** LineUpdate */
+        LineUpdate: {
+            /** Description */
+            description?: string | null;
+            /** Discount Mode */
+            discount_mode?: ("percent" | "amount") | null;
+            /** Discount Value */
+            discount_value?: string | null;
+            /** Factor */
+            factor?: string | null;
+            /** Group Id */
+            group_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Period Unit */
+            period_unit?: ("day" | "flat" | "half_day" | "hour" | "km" | "month" | "night" | "piece" | "week") | null;
+            /** Period Value */
+            period_value?: string | null;
+            /** Position */
+            position?: number | null;
+            /** Quantity */
+            quantity?: string | null;
+            /** Serial Text */
+            serial_text?: string | null;
+            /** Tax Override Code */
+            tax_override_code?: string | null;
+            /** Tax Override Reason */
+            tax_override_reason?: string | null;
+            /** Unit Price */
+            unit_price?: string | null;
         };
         /**
          * LocationChange
@@ -14568,6 +15392,11 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** NoteRequest */
+        NoteRequest: {
+            /** Note */
+            note?: string | null;
+        };
         /** NotificationResponse */
         NotificationResponse: {
             /** Body */
@@ -14745,6 +15574,15 @@ export interface components {
             code: string;
             /** Latest Document Date */
             latest_document_date?: string | null;
+            /** Latest Number */
+            latest_number?: string | null;
+            /** Message */
+            message: string;
+        };
+        /** OutOfOrder */
+        OutOfOrder: {
+            /** Latest Date */
+            latest_date?: string | null;
             /** Latest Number */
             latest_number?: string | null;
             /** Message */
@@ -16186,6 +17024,277 @@ export interface components {
             /** Start Date */
             start_date?: string | null;
         };
+        /** QuoteCreate */
+        QuoteCreate: {
+            /**
+             * Budget Id
+             * Format: uuid
+             */
+            budget_id: string;
+            /** Language */
+            language?: ("de" | "en") | null;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+            /** View Mode */
+            view_mode?: ("lines" | "groups") | null;
+        };
+        /** QuoteDetail */
+        QuoteDetail: {
+            /** Adjustments */
+            adjustments: components["schemas"]["AdjustmentOut"][];
+            /** Budget Id */
+            budget_id?: string | null;
+            /** Budget Locked */
+            budget_locked?: boolean | null;
+            /** Budget Name */
+            budget_name?: string | null;
+            /**
+             * Chain Id
+             * Format: uuid
+             */
+            chain_id: string;
+            /** Closing Text */
+            closing_text?: string | null;
+            /** Contact Name */
+            contact_name?: string | null;
+            /** Contact Text */
+            contact_text?: string | null;
+            /** Contact User Id */
+            contact_user_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Customer Name */
+            customer_name?: string | null;
+            /** Decided On */
+            decided_on?: string | null;
+            /** Decision Note */
+            decision_note?: string | null;
+            /** Dispatches */
+            dispatches: components["schemas"]["DispatchOut"][];
+            /** Display Status */
+            display_status: string;
+            /** Document Date */
+            document_date?: string | null;
+            /** Finalized At */
+            finalized_at?: string | null;
+            /** Gross */
+            gross?: string | null;
+            /** Groups */
+            groups: components["schemas"]["GroupOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Intro Text */
+            intro_text?: string | null;
+            /** Language */
+            language: string;
+            /** Lines */
+            lines: components["schemas"]["LineOut"][];
+            /** Net */
+            net?: string | null;
+            /** Number */
+            number?: string | null;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+            /** Payment Terms */
+            payment_terms?: string | null;
+            /** Problems */
+            problems: string[];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name?: string | null;
+            recipient: components["schemas"]["RecipientOut"];
+            /** Reference */
+            reference?: string | null;
+            /** Service Period End */
+            service_period_end?: string | null;
+            /** Service Period Start */
+            service_period_start?: string | null;
+            /** Status */
+            status: string;
+            /** Tax Codes */
+            tax_codes: components["schemas"]["TaxCodeOption"][];
+            /** Tax Override Code */
+            tax_override_code?: string | null;
+            /** Tax Override Reason */
+            tax_override_reason?: string | null;
+            /** Title */
+            title?: string | null;
+            totals?: components["schemas"]["Totals"] | null;
+            /** Valid Until */
+            valid_until?: string | null;
+            /** Version */
+            version: number;
+            /** Versions */
+            versions: components["schemas"]["VersionOut"][];
+            /** View Mode */
+            view_mode: string;
+            /** Warnings */
+            warnings: string[];
+            /** Withdrawn */
+            withdrawn: boolean;
+            /** Withdrawn Reason */
+            withdrawn_reason?: string | null;
+        };
+        /** QuoteList */
+        QuoteList: {
+            /** Quotes */
+            quotes: components["schemas"]["QuoteSummary"][];
+        };
+        /** QuoteOptions */
+        QuoteOptions: {
+            /** Budgets */
+            budgets: components["schemas"]["BudgetOption"][];
+            /**
+             * Default Language
+             * @enum {string}
+             */
+            default_language: "de" | "en";
+            /** Default Party Id */
+            default_party_id?: string | null;
+        };
+        /** QuoteSummary */
+        QuoteSummary: {
+            /** Budget Id */
+            budget_id?: string | null;
+            /** Budget Name */
+            budget_name?: string | null;
+            /**
+             * Chain Id
+             * Format: uuid
+             */
+            chain_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Customer Name */
+            customer_name?: string | null;
+            /** Display Status */
+            display_status: string;
+            /** Document Date */
+            document_date?: string | null;
+            /** Gross */
+            gross?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Net */
+            net?: string | null;
+            /** Number */
+            number?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name?: string | null;
+            /** Status */
+            status: string;
+            /** Valid Until */
+            valid_until?: string | null;
+            /** Version */
+            version: number;
+            /** Withdrawn */
+            withdrawn: boolean;
+        };
+        /** QuoteUpdate */
+        QuoteUpdate: {
+            /** Closing Text */
+            closing_text?: string | null;
+            /** Contact Text */
+            contact_text?: string | null;
+            /** Contact User Id */
+            contact_user_id?: string | null;
+            /** Intro Text */
+            intro_text?: string | null;
+            /** Language */
+            language?: ("de" | "en") | null;
+            /** Party Id */
+            party_id?: string | null;
+            /** Payment Terms */
+            payment_terms?: string | null;
+            /** Reference */
+            reference?: string | null;
+            /** Service Period End */
+            service_period_end?: string | null;
+            /** Service Period Start */
+            service_period_start?: string | null;
+            /** Tax Override Code */
+            tax_override_code?: string | null;
+            /** Tax Override Reason */
+            tax_override_reason?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
+            /** View Mode */
+            view_mode?: ("lines" | "groups") | null;
+        };
+        /** ReasonRequest */
+        ReasonRequest: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /** RecipientOut */
+        RecipientOut: {
+            /** Business Status */
+            business_status?: string | null;
+            /**
+             * Lines
+             * @default []
+             */
+            lines: string[];
+            /** Name */
+            name?: string | null;
+            /** Tax Country */
+            tax_country?: string | null;
+            /** Vat Id */
+            vat_id?: string | null;
+            /**
+             * Vat Verified
+             * @default false
+             */
+            vat_verified: boolean;
+        };
+        /** RefreshCheck */
+        RefreshCheck: {
+            /** Added Lines */
+            added_lines: string[];
+            /** Budget Name */
+            budget_name: string;
+            /** Budget Net */
+            budget_net: string;
+            /** Edits */
+            edits: number;
+            /** Removed Lines */
+            removed_lines: string[];
+            /** Tax Overrides */
+            tax_overrides: string[];
+        };
         /** RefreshRequest */
         RefreshRequest: {
             /** Refresh Token */
@@ -16860,6 +17969,17 @@ export interface components {
             is_active?: boolean | null;
             /** Label */
             label?: string | null;
+        };
+        /** TaxCodeOption */
+        TaxCodeOption: {
+            /** Category */
+            category: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Rate */
+            rate: string;
         };
         /** TaxCodeResponse */
         TaxCodeResponse: {
@@ -17587,6 +18707,27 @@ export interface components {
             /** Share Of Subtotal */
             share_of_subtotal?: string | null;
         };
+        /** Totals */
+        Totals: {
+            /**
+             * Adjustments
+             * @default []
+             */
+            adjustments: components["schemas"]["AdjustmentAmount"][];
+            /** Gross */
+            gross?: string | null;
+            /** Net */
+            net: string;
+            /** Sum Positions */
+            sum_positions: string;
+            /**
+             * Vat
+             * @default []
+             */
+            vat: components["schemas"]["VatRow"][];
+            /** Vat Total */
+            vat_total?: string | null;
+        };
         /**
          * TwoFactorBackupCodesResponse
          * @description A fresh set, shown once.
@@ -17973,6 +19114,19 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VatRow */
+        VatRow: {
+            /** Code */
+            code: string;
+            /** Gross */
+            gross?: string | null;
+            /** Net */
+            net: string;
+            /** Rate */
+            rate?: string | null;
+            /** Vat */
+            vat?: string | null;
+        };
         /** VerifyMagicCodeRequest */
         VerifyMagicCodeRequest: {
             /** Code */
@@ -17987,6 +19141,30 @@ export interface components {
              * @default login
              */
             purpose: string;
+        };
+        /** VersionOut */
+        VersionOut: {
+            /** Display Status */
+            display_status: string;
+            /** Finalized At */
+            finalized_at?: string | null;
+            /** Finalized By Name */
+            finalized_by_name?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number?: string | null;
+            /** Pdf Bytes */
+            pdf_bytes?: number | null;
+            /** Pdf Sha256 */
+            pdf_sha256?: string | null;
+            /** Status */
+            status: string;
+            /** Version */
+            version: number;
         };
         /**
          * VoidRequest
@@ -22901,6 +24079,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankAccountResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    document_texts_company_document_texts_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTextList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_document_text_company_document_texts_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTextPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTextPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_document_text_company_document_texts__document_type___language___kind__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                document_type: string;
+                language: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTextOut"];
                 };
             };
             /** @description Validation Error */
@@ -29605,6 +30888,39 @@ export interface operations {
             };
         };
     };
+    quote_options_projects__project_id__quote_options_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteOptions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     change_status_projects__project_id__status_post: {
         parameters: {
             query?: never;
@@ -29701,6 +31017,828 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectLocations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_quotes_quotes_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                status?: string | null;
+                project_id?: string | null;
+                budget_id?: string | null;
+                all_versions?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_quote_quotes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quote_quotes__quote_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_quote_quotes__quote_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_quotes__quote_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_adjustment_quotes__quote_id__adjustments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_adjustment_quotes__quote_id__adjustments__adjustment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+                adjustment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_adjustment_quotes__quote_id__adjustments__adjustment_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+                adjustment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_quotes__quote_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_pdf_quotes__quote_id__draft_pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finalize_quotes__quote_id__finalize_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finalize_check_quotes__quote_id__finalize_check_get: {
+        parameters: {
+            query?: {
+                document_date?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalizeCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_group_quotes__quote_id__groups__group_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_line_quotes__quote_id__lines_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_line_quotes__quote_id__lines__line_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_line_quotes__quote_id__lines__line_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_sent_quotes__quote_id__mark_sent_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_version_quotes__quote_id__new_version_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stored_pdf_quotes__quote_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_quotes__quote_id__preview_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_from_budget_quotes__quote_id__refresh_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_check_quotes__quote_id__refresh_check_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_quotes__quote_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
                 };
             };
             /** @description Validation Error */

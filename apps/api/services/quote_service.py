@@ -1,0 +1,1738 @@
+"""Quotes (Q1): made from a budget, edited as a draft, numbered at finalize.
+
+Everything that decides something about a quote is here; the router does
+lookups, permissions, response shapes and the commit.
+
+Five things worth reading before changing this file.
+
+**1. The budget is copied, then the quote is on its own.** `create` reads
+the budget through `budget_service.engine_input(scope=baseline)` — the very
+input the budget's own "as quoted" total is priced from, with every global
+and catalog factor already resolved to a number — and writes lines, groups
+and adjustments from it. Extras are not in that scope and are not copied
+(D-row: extras are invoiced as changes later). Nothing of the cost side is
+copied: `document_lines` has no cost column, so there is nowhere to put one.
+
+**2. One engine.** Every number on a quote — line nets, group sums,
+adjustments, net per tax category, VAT and gross — comes from `billing/calc`
+(`calculate` + `apply_vat`), here, on every read of a draft and once at
+finalize. The web app renders strings it is sent (CLAUDE.md rule 2).
+
+**3. Tax is proposed per line by the tax engine** from the company, the
+customer as resolved and the line's tax class (§6.3). A person may override
+a line or the whole document; an override needs a reason and is audited, and
+the "would have applied" proposal stays on the line for the yellow warning.
+
+**4. Finalize is one transaction**: the number is taken from the quote
+series under its row lock, the PDF is rendered with it and stored, the
+snapshot is written, and only then is anything committed. A failure anywhere
+rolls the number back with everything else (rule 5).
+
+**5. A finalized quote is never re-rendered.** Its download is the stored
+PDF, checked against the stored SHA-256 on every read.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import uuid
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Any, Iterable, Optional
+
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
+from ..billing import documents as design_engine
+from ..billing.calc.vocabulary import WARN_COLLAPSED_PRICE_NOT_EXACT, WARN_MIXED_DAYS_IN_GROUP
+from ..billing.calc import (
+    CalcError,
+    Group,
+    apply_vat,
+    calculate,
+    display_row_for_group,
+    document_from_data,
+)
+from ..billing.catalog.kinds import KIND_PRODUCT
+from ..billing.documents.quote import QuoteAssets, render_quote
+from ..billing.documents.quote import labels as quote_labels
+from ..billing.parties.resolver import recipient_buyer_type, tax_inputs
+from ..billing.tax import Override
+from ..core.countries import countries
+from ..core.rounding import quantize_qty
+from ..models.audit import AuditEvent
+from ..models.company import Company, CompanyBankAccount
+from ..models.document import (
+    DOCUMENT_LANGUAGES,
+    VIEW_MODES,
+    Document,
+    DocumentAdjustment,
+    DocumentDispatch,
+    DocumentGroup,
+    DocumentLine,
+    DocumentText,
+    DocumentVersion,
+)
+from ..models.number_series import NumberSeries
+from ..models.party import Party
+from ..models.project import Budget, BudgetLine, BudgetSection, Project
+from ..models.tax import TaxClass, TaxCode
+from ..models.user import User
+from . import audit, budget_service, document_design_service as design, party_service, s3_service
+from . import number_series as numbering
+from .document_fonts import bundled_fonts
+from .document_pdf import pdf_from_rendered
+from .permissions import scoped
+
+QUOTE = "quote"
+ZERO = Decimal("0")
+ONE = Decimal("1")
+POSITION_STEP = 10
+MAX_TEXT = 5000
+MAX_REASON = 2000
+
+HEADER_AUDITED = (
+    "party_id", "language", "view_mode", "valid_until", "service_period_start", "service_period_end",
+    "title", "payment_terms", "intro_text", "closing_text", "reference", "contact_user_id", "contact_text",
+    "tax_override_code", "tax_override_reason",
+)
+LINE_FIELDS = (
+    "name", "description", "serial_text", "quantity", "period_value", "period_unit", "factor", "unit_price",
+    "discount_mode", "discount_value", "tax_override_code", "tax_override_reason", "group_id", "position",
+)
+ADJUSTMENT_FIELDS = ("label", "type", "mode", "value", "base", "kinds", "group_id", "position")
+
+
+class QuoteError(ValueError):
+    """A refusal a person can act on. The router answers 422."""
+
+
+class QuoteConflict(QuoteError):
+    """The quote's state forbids this (finalized, withdrawn …). A 409."""
+
+
+class QuoteNotFound(LookupError):
+    """Something named in the request is not this company's. A 404."""
+
+
+# ─── Reading ────────────────────────────────────────────────────────────────
+
+
+def quotes(db: Session, membership):
+    return scoped(db.query(Document), membership).filter(Document.type == QUOTE, Document.is_active.is_(True))
+
+
+def quote(db: Session, membership, quote_id: uuid.UUID) -> Optional[Document]:
+    return quotes(db, membership).filter(Document.id == quote_id).first()
+
+
+def project(db: Session, membership, project_id) -> Optional[Project]:
+    return scoped(db.query(Project), membership).filter(Project.id == project_id).first()
+
+
+def budget(db: Session, membership, budget_id) -> Optional[Budget]:
+    return scoped(db.query(Budget), membership).filter(Budget.id == budget_id).first()
+
+
+def party(db: Session, membership, party_id) -> Optional[Party]:
+    return scoped(db.query(Party), membership).filter(Party.id == party_id).first()
+
+
+def chain(db: Session, doc: Document) -> list[Document]:
+    return (
+        db.query(Document)
+        .filter(Document.company_id == doc.company_id, Document.chain_id == doc.chain_id)
+        .order_by(Document.version)
+        .all()
+    )
+
+
+def display_status(doc: Document, today: Optional[date] = None) -> str:
+    """What a list shows: the stored status, or the two derived ones.
+
+    `superseded` (a later version of this quote is finalized) and `expired`
+    (past `valid_until` while still open) are shown, never stored (D-row)."""
+    if doc.superseded_at is not None:
+        return "superseded"
+    today = today or date.today()
+    if doc.status in ("finalized", "sent") and doc.valid_until is not None and doc.valid_until < today:
+        return "expired"
+    return doc.status
+
+
+def editable(doc: Document) -> None:
+    if doc.status != "draft":
+        raise QuoteConflict(
+            f"This quote is {doc.status} and cannot be changed. Make a new version to change it."
+        )
+    if doc.withdrawn_at is not None:
+        raise QuoteConflict("This quote was withdrawn and cannot be changed.")
+
+
+def user_names(db: Session, ids: Iterable[Optional[uuid.UUID]]) -> dict[uuid.UUID, str]:
+    wanted = {i for i in ids if i}
+    if not wanted:
+        return {}
+    return {
+        user.id: " ".join(p for p in (user.first_name, user.last_name) if p) or user.email
+        for user in db.query(User).filter(User.id.in_(wanted))
+    }
+
+
+# ─── Budgets a quote can be made from ───────────────────────────────────────
+
+
+def offerable(row: Budget) -> bool:
+    """The primary budget or any locked one, never an archived one."""
+    return bool(row.is_active) and (bool(row.is_primary) or row.locked_at is not None)
+
+
+def extras_count(db: Session, row: Budget) -> int:
+    """Extras on the budget (proposed or accepted) — never on the quote."""
+    return sum(1 for line in budget_service.extra_lines(db, row) if line.extra_status in ("proposed", "accepted"))
+
+
+def budget_quote_net(db: Session, row: Budget) -> Decimal:
+    """The budget's quote total: the engine's net of its baseline."""
+    result, _ = budget_service.calc_result(db, row, scope=budget_service.SCOPE_BASELINE)
+    return result.net
+
+
+# ─── The customer ───────────────────────────────────────────────────────────
+
+
+_COUNTRY_NAMES = {c.get("alpha2"): c.get("name") for c in countries() if isinstance(c, dict)}
+
+
+def _country_name(code: Optional[str]) -> Optional[str]:
+    if not code:
+        return None
+    return (_COUNTRY_NAMES.get(code) or code).upper()
+
+
+def resolve_recipient(db: Session, company: Company, party_row: Party) -> dict:
+    """The customer as a document prints them, and what tax depends on.
+
+    A plain dict, because it is what a finalized quote stores (rule 4)."""
+    resolved = party_service.resolve(db, party_row)
+    inputs = tax_inputs(resolved)
+    buyer_type, reason = recipient_buyer_type(resolved)
+    name = resolved.invoice_name.value or party_row.name
+    lines: list[str] = [name]
+    if resolved.owner_name.value:
+        lines.append(str(resolved.owner_name.value))
+    contact = resolved.contact_name.value
+    if contact and contact != name and resolved.own_level == "person":
+        lines.append(str(contact))
+    address = resolved.billing_address.value
+    country = None
+    if address is not None:
+        for part in (address.street, address.street2):
+            if part:
+                lines.append(part)
+        city = " ".join(p for p in (address.zip, address.city) if p)
+        if city:
+            lines.append(city)
+        country = address.country
+        if country and country != company.address_country:
+            lines.append(_country_name(country))
+    return {
+        "name": name,
+        "lines": [line for line in lines if line],
+        "has_address": address is not None and not address.is_empty(),
+        "country": country,
+        "vat_id": resolved.vat_id.value or None,
+        "vat_verified": bool(resolved.vat_verified.value),
+        "business_status": buyer_type,
+        "business_reason": reason,
+        "tax_country": inputs["buyer_country"],
+        "tax_override": inputs["party_override"],
+        "language": resolved.language.value,
+        "customer_no": party_row.party_number,
+        "po_reference": resolved.po_reference.value,
+        "payment_terms_days": resolved.payment_terms_days.value,
+        "payment_terms_text": resolved.payment_terms_text.value,
+        "tax_id_evidence": inputs["tax_id_evidence"],
+    }
+
+
+# ─── Tax ────────────────────────────────────────────────────────────────────
+
+
+@dataclass
+class TaxTables:
+    codes: dict[str, TaxCode]
+    class_by_code: dict[str, str]
+
+    def rate(self, code: Optional[str]) -> Optional[Decimal]:
+        row = self.codes.get(code or "")
+        return row.rate if row is not None else None
+
+
+def tax_tables(db: Session, company_id) -> TaxTables:
+    codes = {row.code: row for row in db.query(TaxCode).filter(TaxCode.company_id == company_id)}
+    by_id = {row.id: row.code for row in codes.values()}
+    class_by_code = {
+        by_id[row.code_id]: row.key
+        for row in db.query(TaxClass).filter(TaxClass.company_id == company_id)
+        if row.code_id in by_id
+    }
+    return TaxTables(codes=codes, class_by_code=class_by_code)
+
+
+def supply_kind(kind: str) -> str:
+    """Goods for a product sold, services for everything else (D-row)."""
+    return "goods" if kind == KIND_PRODUCT else "services"
+
+
+def _override(raw) -> Optional[Override]:
+    if not raw:
+        return None
+    return Override(kind=raw.get("kind", ""), code=raw.get("code"))
+
+
+def _proposals(db: Session, company: Company, recipient: dict, language: str, lines: Iterable[DocumentLine]):
+    """The tax engine's proposal for each line, and its warnings as
+    `(code, sentence)` pairs, deduplicated. Writes nothing."""
+    from . import tax_service
+
+    recipient = recipient or {}
+    warnings: list[tuple[str, str]] = []
+    cache: dict[tuple, Any] = {}
+    out: list[tuple[DocumentLine, Any]] = []
+    for line in lines:
+        key = (line.tax_class or "standard", supply_kind(line.kind))
+        if key not in cache:
+            cache[key] = tax_service.propose(
+                db,
+                company=company,
+                buyer_country=recipient.get("tax_country"),
+                buyer_type=recipient.get("business_status") or "business",
+                buyer_vat_verified=bool(recipient.get("vat_verified")),
+                supply_kind=key[1],
+                item_class=key[0],
+                party_override=_override(recipient.get("tax_override")),
+                lang=language,
+            )
+        proposal = cache[key]
+        out.append((line, proposal))
+        for warning in proposal.warnings:
+            if warning.code != "legal_note_not_reviewed" and (warning.code, warning.text) not in warnings:
+                warnings.append((warning.code, warning.text))
+    return out, warnings
+
+
+def propose_lines(db: Session, company: Company, doc: Document, lines: Iterable[DocumentLine]) -> list[str]:
+    """Ask the tax engine for each line's code; store it with its rule.
+
+    Returns the engine's warnings as sentences: an unverified VAT ID is a
+    warning on the quote, never a block (D49) — and only where the engine
+    says it matters (a business abroad), never for a domestic customer."""
+    proposals, warnings = _proposals(db, company, doc.recipient, doc.language, lines)
+    for line, proposal in proposals:
+        line.tax_proposed_code = None if proposal.blocking else proposal.code
+        line.tax_proposed_rule = proposal.applied_rule
+    db.flush()
+    return [text for _, text in warnings]
+
+
+def tax_warnings(db: Session, company: Company, doc: Document) -> list[tuple[str, str]]:
+    """The tax engine's warnings for this quote as it stands, read-only."""
+    return _proposals(db, company, doc.recipient, doc.language, active_lines(db, doc))[1]
+
+
+def effective_code(doc: Document, line: DocumentLine) -> Optional[str]:
+    return line.tax_override_code or doc.tax_override_code or line.tax_proposed_code
+
+
+# ─── The tree, and the engine ───────────────────────────────────────────────
+
+
+def active_groups(db: Session, doc: Document) -> list[DocumentGroup]:
+    return (
+        db.query(DocumentGroup)
+        .filter(DocumentGroup.document_id == doc.id, DocumentGroup.is_active.is_(True))
+        .order_by(DocumentGroup.position, DocumentGroup.id)
+        .all()
+    )
+
+
+def active_lines(db: Session, doc: Document) -> list[DocumentLine]:
+    return (
+        db.query(DocumentLine)
+        .filter(DocumentLine.document_id == doc.id, DocumentLine.is_active.is_(True))
+        .order_by(DocumentLine.position, DocumentLine.id)
+        .all()
+    )
+
+
+def active_adjustments(db: Session, doc: Document) -> list[DocumentAdjustment]:
+    return (
+        db.query(DocumentAdjustment)
+        .filter(DocumentAdjustment.document_id == doc.id, DocumentAdjustment.is_active.is_(True))
+        .order_by(DocumentAdjustment.position, DocumentAdjustment.id)
+        .all()
+    )
+
+
+@dataclass
+class Tree:
+    groups: list[DocumentGroup]
+    lines: list[DocumentLine]
+    adjustments: list[DocumentAdjustment]
+    lines_by_group: dict[Optional[uuid.UUID], list[DocumentLine]] = field(default_factory=dict)
+    groups_by_parent: dict[Optional[uuid.UUID], list[DocumentGroup]] = field(default_factory=dict)
+    adjustments_by_group: dict[Optional[uuid.UUID], list[DocumentAdjustment]] = field(default_factory=dict)
+
+
+def tree(db: Session, doc: Document) -> Tree:
+    t = Tree(groups=active_groups(db, doc), lines=active_lines(db, doc), adjustments=active_adjustments(db, doc))
+    live = {g.id for g in t.groups}
+    for g in t.groups:
+        t.groups_by_parent.setdefault(g.parent_id if g.parent_id in live else None, []).append(g)
+    for line in t.lines:
+        t.lines_by_group.setdefault(line.group_id if line.group_id in live else None, []).append(line)
+    for a in t.adjustments:
+        t.adjustments_by_group.setdefault(a.group_id if a.group_id in live else None, []).append(a)
+    return t
+
+
+def _adjustment_payload(row: DocumentAdjustment) -> dict:
+    payload: dict[str, Any] = {"label": row.label, "type": row.type, "mode": row.mode, "value": row.value, "base": row.base}
+    if row.base == "kinds":
+        payload["kinds"] = list(row.kinds or [])
+    if row.role:
+        payload["role"] = row.role
+    return payload
+
+
+def engine_data(doc: Document, t: Tree) -> dict:
+    """The engine's input shape. The tax ref of a line is its effective code."""
+
+    def line_payload(line: DocumentLine) -> dict:
+        payload: dict[str, Any] = {
+            "type": "line",
+            "id": str(line.id),
+            "label": line.name,
+            "quantity": line.quantity,
+            "period_value": line.period_value,
+            "period_unit": line.period_unit,
+            "factor": line.factor,
+            "unit_price": line.unit_price,
+            "tax_ref": effective_code(doc, line) or "",
+            "kind": line.kind or "",
+        }
+        if line.discount_mode:
+            payload["discount"] = {"mode": line.discount_mode, "value": line.discount_value or ZERO}
+        return payload
+
+    def group_payload(group: DocumentGroup) -> dict:
+        children = [line_payload(line) for line in t.lines_by_group.get(group.id, [])]
+        children += [group_payload(child) for child in t.groups_by_parent.get(group.id, [])]
+        return {
+            "type": "group",
+            "id": str(group.id),
+            "title": group.title,
+            "description": group.description or "",
+            "children": children,
+            "adjustments": [_adjustment_payload(a) for a in t.adjustments_by_group.get(group.id, [])],
+        }
+
+    children = [line_payload(line) for line in t.lines_by_group.get(None, [])]
+    children += [group_payload(g) for g in t.groups_by_parent.get(None, [])]
+    return {
+        "id": str(doc.id),
+        "title": doc.title or "",
+        "children": children,
+        "adjustments": [_adjustment_payload(a) for a in t.adjustments_by_group.get(None, [])],
+    }
+
+
+@dataclass
+class Computed:
+    """Everything the screen and the PDF need, from one engine run."""
+
+    result: Any
+    vat: Any
+    rows: list[dict]
+    totals: Optional[dict]
+    problems: list[str]
+    warnings: list[str]
+    line_numbers: dict[str, dict]
+    group_numbers: dict[str, dict]
+
+
+_DISPLAY_ONLY_WARNINGS = frozenset({WARN_MIXED_DAYS_IN_GROUP, WARN_COLLAPSED_PRICE_NOT_EXACT})
+
+
+def _s(value: Optional[Decimal]) -> Optional[str]:
+    return None if value is None else format(value, "f")
+
+
+def compute(db: Session, doc: Document, *, t: Optional[Tree] = None, tables: Optional[TaxTables] = None) -> Computed:
+    """Price the quote. The engine does the arithmetic; this labels it.
+
+    `problems` block finalize (a line without a tax code, an inactive code,
+    an adjustment with nothing to apply to); `warnings` do not."""
+    t = t or tree(db, doc)
+    tables = tables or tax_tables(db, doc.company_id)
+    data = engine_data(doc, t)
+    problems: list[str] = []
+    warnings: list[str] = []
+    try:
+        parsed = document_from_data(data)
+        result = calculate(parsed)
+    except CalcError as error:
+        raise QuoteError(str(error)) from None
+
+    for line in t.lines:
+        code = effective_code(doc, line)
+        if not code:
+            problems.append(f"The line “{line.name}” has no tax code. Choose one on the line.")
+        elif code not in tables.codes:
+            problems.append(f"The line “{line.name}” uses the tax code {code}, which your company does not have. Choose another.")
+        elif not tables.codes[code].is_active:
+            problems.append(f"The line “{line.name}” uses the tax code {code}, which is switched off. Choose another, or switch it on in Settings → Tax.")
+    for warning in result.warnings:
+        # How a group row shows its days is a question only the groups view
+        # asks; `_print_rows` adds those warnings, per group, when it does.
+        if getattr(warning, "code", None) in _DISPLAY_ONLY_WARNINGS:
+            continue
+        warnings.append(warning.message)
+
+    vat = None
+    totals = None
+    rates = {code: row.rate for code, row in tables.codes.items()}
+    if not problems:
+        try:
+            vat = apply_vat(result, rates)
+        except CalcError as error:
+            problems.append(f"The VAT cannot be computed yet: {error}")
+    sum_positions = result.subtotal
+    totals = {
+        "sum_positions": _s(sum_positions),
+        "adjustments": [{"label": a.label, "amount": _s(a.amount)} for a in result.adjustments],
+        "net": _s(result.net),
+        "net_by_tax_ref": {k: _s(v) for k, v in result.net_by_tax_ref.items()},
+        "vat": (
+            [
+                {"code": row.tax_ref, "rate": _s(row.rate), "net": _s(row.net), "vat": _s(row.vat), "gross": _s(row.gross)}
+                for row in vat.by_tax_ref
+            ]
+            if vat is not None
+            else []
+        ),
+        "vat_total": _s(vat.vat) if vat is not None else None,
+        "gross": _s(vat.gross) if vat is not None else None,
+    }
+
+    line_numbers: dict[str, dict] = {}
+    for line_id, lr in result.lines.items():
+        line_numbers[line_id] = {"net": _s(lr.net), "gross_before_discount": _s(lr.gross), "discount_amount": _s(lr.discount_amount)}
+    group_numbers: dict[str, dict] = {}
+
+    def walk_groups(children):
+        for child in children:
+            if getattr(child, "type", "") == "group":
+                group_numbers[child.id] = {
+                    "subtotal_before_adjustments": _s(child.subtotal_before_adjustments),
+                    "subtotal": _s(child.subtotal),
+                    "uniform_period": child.uniform_period,
+                    "adjustments": [{"label": a.label, "amount": _s(a.amount)} for a in child.adjustments],
+                }
+                walk_groups(child.children)
+
+    walk_groups(result.children)
+    rows = _print_rows(doc, t, result, parsed, tables, warnings)
+    return Computed(
+        result=result, vat=vat, rows=rows, totals=totals, problems=problems, warnings=list(dict.fromkeys(warnings)),
+        line_numbers=line_numbers, group_numbers=group_numbers,
+    )
+
+
+def _print_rows(doc: Document, t: Tree, result, parsed, tables: TaxTables, warnings: list[str]) -> list[dict]:
+    """The items table as the PDF prints it, from the engine's numbers."""
+    group_results: dict[str, Any] = {}
+    parsed_groups: dict[str, Group] = {}
+
+    def index(children, parsed_children):
+        for child, node in zip(children, parsed_children):
+            if getattr(child, "type", "") == "group":
+                group_results[child.id] = child
+                parsed_groups[child.id] = node
+                index(child.children, node.children)
+
+    index(result.children, parsed.children)
+    rows: list[dict] = []
+
+    def line_row(line: DocumentLine, depth: int) -> dict:
+        code = effective_code(doc, line)
+        discount = None
+        if line.discount_mode and line.discount_value:
+            discount = {"mode": line.discount_mode, "value": _s(line.discount_value)}
+        return {
+            "type": "line",
+            "depth": depth,
+            "name": line.name,
+            "description": line.description or "",
+            "serial": line.serial_text or "",
+            "quantity": _s(line.quantity),
+            "period_value": None if line.period_unit in ("flat", "piece") else _s(line.period_value),
+            "period_unit": line.period_unit,
+            "factor": _s(line.factor),
+            "unit_price": _s(line.unit_price),
+            "discount": discount,
+            "vat_rate": _s(tables.rate(code)),
+            "sum": result.lines[str(line.id)].net and _s(result.lines[str(line.id)].net) or "0.00",
+        }
+
+    def group_rows(group: DocumentGroup, depth: int) -> None:
+        gr = group_results[str(group.id)]
+        rows.append({"type": "group", "depth": depth, "title": group.title, "description": group.description or "", "sum": _s(gr.subtotal)})
+        for line in t.lines_by_group.get(group.id, []):
+            rows.append(line_row(line, depth + 1))
+        for child in t.groups_by_parent.get(group.id, []):
+            group_rows(child, depth + 1)
+        for adjustment in gr.adjustments:
+            rows.append({"type": "adjustment", "depth": depth + 1, "label": adjustment.label, "amount": _s(adjustment.amount)})
+
+    def collapsed(group: DocumentGroup) -> None:
+        gr = group_results[str(group.id)]
+        display = display_row_for_group(parsed_groups[str(group.id)], gr)
+        codes = set()
+
+        def collect(g: DocumentGroup):
+            for line in t.lines_by_group.get(g.id, []):
+                codes.add(effective_code(doc, line))
+            for child in t.groups_by_parent.get(g.id, []):
+                collect(child)
+
+        collect(group)
+        rate = tables.rate(next(iter(codes))) if len(codes) == 1 else None
+        for warning in display.warnings:
+            warnings.append(f"{group.title}: {warning.message}")
+        rows.append(
+            {
+                "type": "group_row",
+                "depth": 0,
+                "title": group.title,
+                "description": group.description or "",
+                "quantity": _s(display.quantity),
+                "period_value": _s(display.period_value) if display.period_value is not None else None,
+                "period_unit": display.period_unit or "day",
+                "price": _s(display.price_per_period),
+                "vat_rate": _s(rate),
+                "sum": _s(display.total),
+            }
+        )
+
+    for line in t.lines_by_group.get(None, []):
+        rows.append(line_row(line, 0))
+    for group in t.groups_by_parent.get(None, []):
+        if doc.view_mode == "groups":
+            collapsed(group)
+        else:
+            group_rows(group, 0)
+    return rows
+
+
+# ─── Texts ──────────────────────────────────────────────────────────────────
+
+#: The built-in intro and closing texts. [Guessing] — written by Claude for
+#: Q1, to be read by Mathias (SCOPE D-row). A company's own text in
+#: `document_texts` replaces them.
+DEFAULT_TEXTS: dict[tuple[str, str], str] = {
+    ("de", "intro"): (
+        "Sehr geehrte Damen und Herren,\n\n"
+        "vielen Dank für Ihre Anfrage zum Projekt {project_name}. "
+        "Gerne unterbreiten wir Ihnen folgendes Angebot:"
+    ),
+    ("de", "closing"): (
+        "Wir freuen uns auf die Zusammenarbeit. Für Rückfragen stehen wir Ihnen gerne zur Verfügung.\n\n"
+        "Mit freundlichen Grüßen\n{contact_name}"
+    ),
+    ("en", "intro"): (
+        "Dear Sir or Madam,\n\n"
+        "Thank you for your enquiry about {project_name}. "
+        "We are pleased to offer the following:"
+    ),
+    ("en", "closing"): (
+        "We look forward to working with you. If you have any questions, please get in touch.\n\n"
+        "Kind regards\n{contact_name}"
+    ),
+}
+TEXT_VARIABLES = ("customer_name", "project_name", "valid_until", "contact_name")
+
+
+def text_template(db: Session, company_id, language: str, kind: str, document_type: str = QUOTE) -> str:
+    row = (
+        db.query(DocumentText)
+        .filter(
+            DocumentText.company_id == company_id,
+            DocumentText.document_type == document_type,
+            DocumentText.language == language,
+            DocumentText.kind == kind,
+        )
+        .first()
+    )
+    return row.body if row is not None else DEFAULT_TEXTS[(language, kind)]
+
+
+def fill_text(template: str, values: dict[str, str]) -> str:
+    """Replace the four known variables; any other brace is printed as typed."""
+    out = template
+    for key in TEXT_VARIABLES:
+        out = out.replace("{" + key + "}", values.get(key) or "")
+    return out
+
+
+def text_values(db: Session, doc: Document, project_row: Optional[Project] = None) -> dict[str, str]:
+    project_row = project_row or db.get(Project, doc.project_id)
+    return {
+        "customer_name": (doc.recipient or {}).get("name") or "",
+        "project_name": project_row.name if project_row is not None else "",
+        "valid_until": quote_labels.fmt_date(doc.valid_until, doc.language),
+        "contact_name": contact_name(db, doc) or "",
+    }
+
+
+def contact_name(db: Session, doc: Document) -> Optional[str]:
+    if doc.contact_text:
+        return doc.contact_text
+    if doc.contact_user_id:
+        return user_names(db, [doc.contact_user_id]).get(doc.contact_user_id)
+    return None
+
+
+def _payment_terms(recipient: dict, language: str) -> Optional[str]:
+    if recipient.get("payment_terms_text"):
+        return recipient["payment_terms_text"]
+    days = recipient.get("payment_terms_days")
+    if days:
+        if language == "de":
+            return f"Zahlbar innerhalb von {days} Tagen ab Rechnungsdatum ohne Abzug."
+        return f"Payable within {days} days of the invoice date without deduction."
+    return None
+
+
+# ─── Create ─────────────────────────────────────────────────────────────────
+
+
+def _language(value: Optional[str], recipient: dict, company: Company) -> str:
+    if value in DOCUMENT_LANGUAGES:
+        return value
+    if value:
+        raise QuoteError("Choose German or English as the quote's language.")
+    party_language = (recipient.get("language") or "")[:2]
+    if party_language in DOCUMENT_LANGUAGES:
+        return party_language
+    company_language = (company.default_language or "")[:2]
+    return company_language if company_language in DOCUMENT_LANGUAGES else "de"
+
+
+def _check_customer(party_row: Optional[Party]) -> Party:
+    if party_row is None:
+        raise QuoteNotFound("party")
+    if not party_row.is_active:
+        raise QuoteError(f"{party_row.name} is archived. Restore the contact or choose another customer.")
+    if not party_row.is_customer:
+        raise QuoteError(f"{party_row.name} is not a customer. Mark the contact as a customer, or choose another.")
+    return party_row
+
+
+def copy_from_budget(db: Session, doc: Document, budget_row: Budget) -> None:
+    """Lines, groups and adjustments from the budget's baseline input.
+
+    Price side only. `unit_cost` is in the engine input and deliberately
+    not read here."""
+    data, _ = budget_service.engine_input(db, budget_row, scope=budget_service.SCOPE_BASELINE)
+    section_ids = [s.id for s in db.query(BudgetSection).filter(BudgetSection.budget_id == budget_row.id)]
+    line_rows = (
+        {str(row.id): row for row in db.query(BudgetLine).filter(BudgetLine.section_id.in_(section_ids))}
+        if section_ids
+        else {}
+    )
+    tables = tax_tables(db, doc.company_id)
+
+    def add_adjustments(items: list, group_id):
+        for position, adjustment in enumerate(items):
+            db.add(
+                DocumentAdjustment(
+                    company_id=doc.company_id, document_id=doc.id, group_id=group_id,
+                    position=(position + 1) * POSITION_STEP, label=adjustment["label"], type=adjustment["type"],
+                    mode=adjustment["mode"], value=adjustment["value"], base=adjustment.get("base") or "subtotal",
+                    kinds=list(adjustment.get("kinds") or []) or None, role=adjustment.get("role"),
+                )
+            )
+
+    def add_line(payload: dict, group_id, position: int):
+        source = line_rows.get(payload["id"])
+        discount = payload.get("discount") or {}
+        tax_ref = payload.get("tax_ref") or ""
+        db.add(
+            DocumentLine(
+                company_id=doc.company_id, document_id=doc.id, group_id=group_id, position=position,
+                item_id=source.item_id if source is not None else None,
+                source_line_id=uuid.UUID(payload["id"]),
+                name=payload.get("label") or "",
+                description=None,
+                kind=payload.get("kind") or "other",
+                quantity=quantize_qty(Decimal(payload["quantity"])),
+                period_value=quantize_qty(Decimal(payload["period_value"])),
+                period_unit=payload.get("period_unit") or "day",
+                factor=quantize_qty(Decimal(payload["factor"])),
+                unit_price=quantize_qty(Decimal(payload["unit_price"])),
+                discount_mode=discount.get("mode"),
+                discount_value=discount.get("value"),
+                tax_class=tables.class_by_code.get(tax_ref, "standard"),
+            )
+        )
+
+    def add_group(payload: dict, parent_id, position: int):
+        group = DocumentGroup(
+            company_id=doc.company_id, document_id=doc.id, parent_id=parent_id, title=payload.get("title") or "",
+            description=payload.get("description") or None, position=position,
+            source_section_id=uuid.UUID(payload["id"]),
+        )
+        db.add(group)
+        db.flush()
+        walk(payload.get("children") or [], group.id)
+        add_adjustments(payload.get("adjustments") or [], group.id)
+
+    def walk(children: list, parent_id):
+        for index, child in enumerate(children):
+            position = (index + 1) * POSITION_STEP
+            if child.get("type") == "group":
+                add_group(child, parent_id, position)
+            else:
+                add_line(child, parent_id, position)
+
+    walk(data.get("children") or [], None)
+    add_adjustments(data.get("adjustments") or [], None)
+    db.flush()
+
+
+def create(
+    db: Session,
+    membership,
+    *,
+    budget_row: Budget,
+    party_row: Party,
+    language: Optional[str],
+    view_mode: Optional[str],
+    actor: audit.Actor,
+) -> Document:
+    if not offerable(budget_row):
+        raise QuoteError(
+            f"{budget_row.name} is a draft that is not the primary budget. Make it primary or lock it, "
+            "then create the quote."
+            if budget_row.is_active
+            else f"{budget_row.name} is archived. Restore it first."
+        )
+    _check_customer(party_row)
+    if view_mode is not None and view_mode not in VIEW_MODES:
+        raise QuoteError("Choose Lines or Groups only as the view.")
+    company = membership.company
+    project_row = db.get(Project, budget_row.project_id)
+    recipient = resolve_recipient(db, company, party_row)
+    lang = _language(language, recipient, company)
+    new_id = uuid.uuid4()
+    doc = Document(
+        id=new_id,
+        company_id=company.id,
+        type=QUOTE,
+        project_id=budget_row.project_id,
+        source_budget_id=budget_row.id,
+        chain_id=new_id,
+        version=1,
+        status="draft",
+        language=lang,
+        currency=budget_row.currency,
+        party_id=party_row.id,
+        recipient=recipient,
+        valid_until=date.today() + timedelta(days=int(company.quote_valid_days or 30)),
+        title=project_row.name if project_row is not None else None,
+        reference=recipient.get("po_reference"),
+        contact_user_id=actor.user_id,
+        view_mode=view_mode or "lines",
+        payment_terms=_payment_terms(recipient, lang),
+        budget_net_at_copy=budget_quote_net(db, budget_row),
+        created_by=actor.user_id,
+    )
+    db.add(doc)
+    db.flush()
+    copy_from_budget(db, doc, budget_row)
+    _fill_texts(db, doc, project_row)
+    propose_lines(db, company, doc, active_lines(db, doc))
+    audit.record(
+        db, actor, doc, "quote.created", None,
+        {"budget": budget_row.name, "customer": recipient["name"], "language": lang},
+    )
+    return doc
+
+
+def _fill_texts(db: Session, doc: Document, project_row: Optional[Project] = None) -> None:
+    values = text_values(db, doc, project_row)
+    doc.intro_text = fill_text(text_template(db, doc.company_id, doc.language, "intro"), values)
+    doc.closing_text = fill_text(text_template(db, doc.company_id, doc.language, "closing"), values)
+
+
+# ─── Edit (draft only) ──────────────────────────────────────────────────────
+
+
+def _clean(value: Optional[str], *, what: str, limit: int = MAX_TEXT) -> Optional[str]:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if len(text) > limit:
+        raise QuoteError(f"The {what} is {len(text)} characters long; the limit is {limit}. Shorten it.")
+    return text or None
+
+
+def _check_code(db: Session, company_id, code: Optional[str]) -> Optional[str]:
+    if not code:
+        return None
+    row = db.query(TaxCode).filter(TaxCode.company_id == company_id, TaxCode.code == code).first()
+    if row is None:
+        raise QuoteError(f"Your company has no tax code {code}. Choose one from the list.")
+    if not row.is_active:
+        raise QuoteError(f"The tax code {code} is switched off. Switch it on in Settings → Tax, or choose another.")
+    return code
+
+
+def update_header(db: Session, membership, doc: Document, changes: dict, *, actor: audit.Actor) -> Document:
+    editable(doc)
+    before = audit.snapshot(doc, HEADER_AUDITED)
+    company = membership.company
+    texts_were_default = False
+    if "language" in changes and changes["language"] != doc.language:
+        if changes["language"] not in DOCUMENT_LANGUAGES:
+            raise QuoteError("Choose German or English as the quote's language.")
+        values = text_values(db, doc)
+        texts_were_default = (
+            (doc.intro_text or "") == fill_text(text_template(db, doc.company_id, doc.language, "intro"), values)
+            and (doc.closing_text or "") == fill_text(text_template(db, doc.company_id, doc.language, "closing"), values)
+        )
+        doc.language = changes["language"]
+    if "party_id" in changes and changes["party_id"] != doc.party_id:
+        row = _check_customer(party(db, membership, changes["party_id"]))
+        doc.party_id = row.id
+        doc.recipient = resolve_recipient(db, company, row)
+    if "view_mode" in changes:
+        if changes["view_mode"] not in VIEW_MODES:
+            raise QuoteError("Choose Lines or Groups only as the view.")
+        doc.view_mode = changes["view_mode"]
+    for name in ("valid_until", "service_period_start", "service_period_end"):
+        if name in changes:
+            setattr(doc, name, changes[name])
+    if doc.service_period_start and doc.service_period_end and doc.service_period_end < doc.service_period_start:
+        raise QuoteError("The service period ends before it starts. Correct the dates.")
+    for name, what, limit in (
+        ("title", "subject", 255), ("payment_terms", "payment terms", MAX_TEXT), ("intro_text", "intro text", MAX_TEXT),
+        ("closing_text", "closing text", MAX_TEXT), ("reference", "reference", 255), ("contact_text", "contact", 255),
+    ):
+        if name in changes:
+            setattr(doc, name, _clean(changes[name], what=what, limit=limit))
+    if "contact_user_id" in changes:
+        wanted = changes["contact_user_id"]
+        if wanted is not None:
+            from ..models.company import CompanyMembership
+
+            member = (
+                db.query(CompanyMembership)
+                .filter(CompanyMembership.company_id == doc.company_id, CompanyMembership.user_id == wanted)
+                .first()
+            )
+            if member is None:
+                raise QuoteNotFound("user")
+        doc.contact_user_id = wanted
+    if "tax_override_code" in changes:
+        code = _check_code(db, doc.company_id, changes["tax_override_code"])
+        reason = _clean(changes.get("tax_override_reason"), what="reason", limit=MAX_REASON)
+        if code and not reason:
+            raise QuoteError("Say why the whole quote uses a different tax code. The reason is kept in the audit log.")
+        doc.tax_override_code = code
+        doc.tax_override_reason = reason if code else None
+    if texts_were_default:
+        _fill_texts(db, doc)
+    propose_lines(db, company, doc, active_lines(db, doc))
+    after = audit.snapshot(doc, HEADER_AUDITED)
+    action = "quote.tax_override" if before.get("tax_override_code") != after.get("tax_override_code") else "quote.updated"
+    audit.record(db, actor, doc, action, before, after, reason=doc.tax_override_reason if action == "quote.tax_override" else None, fields=HEADER_AUDITED)
+    db.flush()
+    return doc
+
+
+def _group_of(db: Session, doc: Document, group_id) -> Optional[DocumentGroup]:
+    if group_id is None:
+        return None
+    row = (
+        db.query(DocumentGroup)
+        .filter(DocumentGroup.id == group_id, DocumentGroup.document_id == doc.id, DocumentGroup.is_active.is_(True))
+        .first()
+    )
+    if row is None:
+        raise QuoteNotFound("group")
+    return row
+
+
+def line_of(db: Session, doc: Document, line_id) -> DocumentLine:
+    row = (
+        db.query(DocumentLine)
+        .filter(DocumentLine.id == line_id, DocumentLine.document_id == doc.id, DocumentLine.is_active.is_(True))
+        .first()
+    )
+    if row is None:
+        raise QuoteNotFound("line")
+    return row
+
+
+def adjustment_of(db: Session, doc: Document, adjustment_id) -> DocumentAdjustment:
+    row = (
+        db.query(DocumentAdjustment)
+        .filter(
+            DocumentAdjustment.id == adjustment_id,
+            DocumentAdjustment.document_id == doc.id,
+            DocumentAdjustment.is_active.is_(True),
+        )
+        .first()
+    )
+    if row is None:
+        raise QuoteNotFound("adjustment")
+    return row
+
+
+def _next_position(rows: Iterable) -> int:
+    return max((r.position for r in rows), default=0) + POSITION_STEP
+
+
+def _apply_line(db: Session, doc: Document, line: DocumentLine, changes: dict) -> None:
+    if "name" in changes:
+        name = _clean(changes["name"], what="name", limit=500)
+        if not name:
+            raise QuoteError("This line needs a name. Type what the customer is charged for.")
+        line.name = name
+    for name, what in (("description", "description"), ("serial_text", "serial text")):
+        if name in changes:
+            setattr(line, name, _clean(changes[name], what=what))
+    for name in ("quantity", "period_value", "factor", "unit_price"):
+        if name in changes and changes[name] is not None:
+            setattr(line, name, quantize_qty(Decimal(changes[name])))
+    if "period_unit" in changes and changes["period_unit"]:
+        line.period_unit = changes["period_unit"]
+    if "discount_mode" in changes or "discount_value" in changes:
+        mode = changes.get("discount_mode", line.discount_mode)
+        value = changes.get("discount_value", line.discount_value)
+        if mode and value is not None and Decimal(value) != 0:
+            line.discount_mode, line.discount_value = mode, quantize_qty(Decimal(value))
+        else:
+            line.discount_mode, line.discount_value = None, None
+    if "group_id" in changes:
+        group = _group_of(db, doc, changes["group_id"])
+        line.group_id = group.id if group is not None else None
+    if "position" in changes and changes["position"] is not None:
+        line.position = int(changes["position"])
+    if "tax_override_code" in changes:
+        code = _check_code(db, doc.company_id, changes["tax_override_code"])
+        reason = _clean(changes.get("tax_override_reason"), what="reason", limit=MAX_REASON)
+        if code and code != line.tax_proposed_code and not reason:
+            raise QuoteError(
+                f"Say why “{line.name}” uses {code} instead of {line.tax_proposed_code or 'the proposed code'}. "
+                "The reason is kept in the audit log."
+            )
+        line.tax_override_code = code if code != line.tax_proposed_code or reason else None
+        line.tax_override_reason = reason if line.tax_override_code else None
+
+
+def _check_priced(db: Session, doc: Document) -> None:
+    """Run the engine once so a bad edit is refused with its sentence."""
+    compute(db, doc)
+
+
+def add_line(db: Session, membership, doc: Document, body: dict, *, actor: audit.Actor) -> DocumentLine:
+    editable(doc)
+    group = _group_of(db, doc, body.get("group_id"))
+    siblings = [l for l in active_lines(db, doc) if l.group_id == (group.id if group else None)]
+    line = DocumentLine(
+        company_id=doc.company_id, document_id=doc.id, group_id=group.id if group else None,
+        position=_next_position(siblings), name="", kind=body.get("kind") or "other",
+        quantity=ONE, period_value=ONE, period_unit=body.get("period_unit") or "day", factor=ONE, unit_price=ZERO,
+        tax_class=body.get("tax_class") or "standard",
+    )
+    db.add(line)
+    _apply_line(db, doc, line, {k: v for k, v in body.items() if k in LINE_FIELDS} | {"name": body.get("name")})
+    db.flush()
+    propose_lines(db, membership.company, doc, [line])
+    _check_priced(db, doc)
+    audit.record(db, actor, line, "quote.line_added", None, audit.snapshot(line, LINE_FIELDS), fields=LINE_FIELDS, company_id=doc.company_id)
+    return line
+
+
+def update_line(db: Session, membership, doc: Document, line: DocumentLine, changes: dict, *, actor: audit.Actor) -> DocumentLine:
+    editable(doc)
+    before = audit.snapshot(line, LINE_FIELDS)
+    _apply_line(db, doc, line, changes)
+    db.flush()
+    _check_priced(db, doc)
+    after = audit.snapshot(line, LINE_FIELDS)
+    action = "quote.tax_override" if before.get("tax_override_code") != after.get("tax_override_code") else "quote.line_updated"
+    audit.record(db, actor, line, action, before, after, reason=line.tax_override_reason if action == "quote.tax_override" else None, fields=LINE_FIELDS)
+    return line
+
+
+def remove_line(db: Session, doc: Document, line: DocumentLine, *, actor: audit.Actor) -> None:
+    editable(doc)
+    line.is_active = False
+    db.flush()
+    audit.record(db, actor, line, "quote.line_removed", {"name": line.name}, None)
+
+
+def update_group(db: Session, doc: Document, group_id, changes: dict, *, actor: audit.Actor) -> DocumentGroup:
+    editable(doc)
+    group = _group_of(db, doc, group_id)
+    before = {"title": group.title, "description": group.description, "position": group.position}
+    if "title" in changes:
+        group.title = _clean(changes["title"], what="group title", limit=255) or ""
+    if "description" in changes:
+        group.description = _clean(changes["description"], what="group description")
+    if "position" in changes and changes["position"] is not None:
+        group.position = int(changes["position"])
+    db.flush()
+    audit.record(db, actor, group, "quote.group_updated", before, {"title": group.title, "description": group.description, "position": group.position})
+    return group
+
+
+def _apply_adjustment(db: Session, doc: Document, row: DocumentAdjustment, body: dict) -> None:
+    if "label" in body:
+        label = _clean(body["label"], what="label", limit=255)
+        if not label:
+            raise QuoteError("This discount or surcharge needs a label the customer can read.")
+        row.label = label
+    for name in ("type", "mode", "base"):
+        if name in body and body[name]:
+            setattr(row, name, body[name])
+    if "value" in body and body["value"] is not None:
+        row.value = quantize_qty(Decimal(body["value"]))
+    if "kinds" in body:
+        row.kinds = list(body["kinds"] or []) or None
+    if "group_id" in body:
+        group = _group_of(db, doc, body["group_id"])
+        row.group_id = group.id if group else None
+
+
+def add_adjustment(db: Session, doc: Document, body: dict, *, actor: audit.Actor) -> DocumentAdjustment:
+    editable(doc)
+    row = DocumentAdjustment(
+        company_id=doc.company_id, document_id=doc.id, label="", type="discount", mode="percent", value=ZERO,
+        base="subtotal", position=_next_position(active_adjustments(db, doc)),
+    )
+    db.add(row)
+    _apply_adjustment(db, doc, row, body | {"label": body.get("label")})
+    db.flush()
+    _check_priced(db, doc)
+    audit.record(db, actor, row, "quote.adjustment_added", None, audit.snapshot(row, ADJUSTMENT_FIELDS), fields=ADJUSTMENT_FIELDS)
+    return row
+
+
+def update_adjustment(db: Session, doc: Document, row: DocumentAdjustment, body: dict, *, actor: audit.Actor) -> DocumentAdjustment:
+    editable(doc)
+    before = audit.snapshot(row, ADJUSTMENT_FIELDS)
+    _apply_adjustment(db, doc, row, body)
+    db.flush()
+    _check_priced(db, doc)
+    audit.record(db, actor, row, "quote.adjustment_updated", before, audit.snapshot(row, ADJUSTMENT_FIELDS), fields=ADJUSTMENT_FIELDS)
+    return row
+
+
+def remove_adjustment(db: Session, doc: Document, row: DocumentAdjustment, *, actor: audit.Actor) -> None:
+    editable(doc)
+    row.is_active = False
+    db.flush()
+    audit.record(db, actor, row, "quote.adjustment_removed", {"label": row.label}, None)
+
+
+# ─── Refresh from the budget ────────────────────────────────────────────────
+
+
+def refresh_check(db: Session, membership, doc: Document) -> dict:
+    """What a refresh would throw away: the edits made since the copy."""
+    editable(doc)
+    source = budget(db, membership, doc.source_budget_id) if doc.source_budget_id else None
+    if source is None:
+        raise QuoteError("This quote was not made from a budget, so there is nothing to refresh from.")
+    lines = db.query(DocumentLine).filter(DocumentLine.document_id == doc.id).all()
+    added = [l.name for l in lines if l.is_active and l.source_line_id is None]
+    removed = [l.name for l in lines if not l.is_active and l.source_line_id is not None]
+    overridden = [l.name for l in lines if l.is_active and l.tax_override_code]
+    edited = (
+        db.query(AuditEvent)
+        .filter(
+            AuditEvent.company_id == doc.company_id,
+            AuditEvent.action.in_(("quote.line_updated", "quote.group_updated", "quote.adjustment_updated", "quote.adjustment_added", "quote.adjustment_removed")),
+            AuditEvent.entity_id.in_([l.id for l in lines] + [g.id for g in db.query(DocumentGroup).filter(DocumentGroup.document_id == doc.id)] + [a.id for a in db.query(DocumentAdjustment).filter(DocumentAdjustment.document_id == doc.id)]),
+        )
+        .count()
+    )
+    return {
+        "budget_name": source.name,
+        "budget_net": format(budget_quote_net(db, source), "f"),
+        "added_lines": added,
+        "removed_lines": removed,
+        "tax_overrides": overridden,
+        "edits": edited,
+    }
+
+
+def refresh_from_budget(db: Session, membership, doc: Document, *, actor: audit.Actor) -> Document:
+    check = refresh_check(db, membership, doc)
+    source = budget(db, membership, doc.source_budget_id)
+    for model in (DocumentLine, DocumentAdjustment, DocumentGroup):
+        db.query(model).filter(model.document_id == doc.id, model.is_active.is_(True)).update(
+            {model.is_active: False}, synchronize_session=False
+        )
+    db.flush()
+    copy_from_budget(db, doc, source)
+    doc.budget_net_at_copy = budget_quote_net(db, source)
+    propose_lines(db, membership.company, doc, active_lines(db, doc))
+    audit.record(db, actor, doc, "quote.refreshed_from_budget", None, {"budget": source.name, "lost": check})
+    return doc
+
+
+# ─── Snapshot and rendering ─────────────────────────────────────────────────
+
+
+def company_block(db: Session, company: Company) -> dict:
+    bank = (
+        db.query(CompanyBankAccount)
+        .filter(CompanyBankAccount.company_id == company.id)
+        .order_by(CompanyBankAccount.is_default.desc(), CompanyBankAccount.created_at)
+        .first()
+    )
+    return {
+        "name": company.legal_name,
+        "legal_form": company.legal_form,
+        "street": company.address_street,
+        "zip": company.address_zip,
+        "city": company.address_city,
+        "country": company.address_country,
+        "email": company.email,
+        "phone": company.phone,
+        "website": company.website,
+        "vat_id": company.vat_id,
+        "tax_number": company.tax_number,
+        "register_number": company.register_number,
+        "register_court": company.register_court,
+        "managing_directors": company.managing_directors,
+        "bank": (
+            {"bank_name": bank.bank_name, "iban": bank.iban, "bic": bank.bic} if bank is not None else None
+        ),
+    }
+
+
+#: Company fields the footer and letterhead print, and the sentence naming each.
+FOOTER_FIELDS = (
+    ("street", "address"), ("city", "city"), ("vat_id", "VAT ID"), ("register_number", "company register number"),
+    ("register_court", "register court"), ("managing_directors", "managing directors"), ("bank", "bank account"),
+)
+
+
+def missing_company_fields(block: dict) -> list[str]:
+    return [label for key, label in FOOTER_FIELDS if not block.get(key)]
+
+
+def legal_notes(tables: TaxTables, totals: dict, language: str) -> list[str]:
+    notes = []
+    for row in totals.get("vat") or []:
+        code = tables.codes.get(row["code"])
+        if code is None:
+            continue
+        note = (code.legal_notes or {}).get(language)
+        if note and code.category != "S" and note not in notes:
+            notes.append(note)
+    return notes
+
+
+def print_data(
+    db: Session,
+    doc: Document,
+    *,
+    draft: bool,
+    number: Optional[str] = None,
+    document_date: Optional[date] = None,
+    computed: Optional[Computed] = None,
+) -> dict:
+    """Everything the PDF prints, as plain data. Stored as the snapshot at
+    finalize. Price side only: no cost, no margin, by construction."""
+    company = db.get(Company, doc.company_id)
+    project_row = db.get(Project, doc.project_id)
+    tables = tax_tables(db, doc.company_id)
+    computed = computed or compute(db, doc, tables=tables)
+    recipient = doc.recipient or {}
+    return {
+        "schema": 1,
+        "type": QUOTE,
+        "language": doc.language,
+        "currency": doc.currency,
+        "draft": draft,
+        "number": None if draft else (number or doc.number),
+        "version": doc.version,
+        "title": doc.title or (project_row.name if project_row else ""),
+        "document_date": (document_date or doc.document_date or date.today()).isoformat(),
+        "valid_until": doc.valid_until.isoformat() if doc.valid_until else None,
+        "service_period": (
+            [doc.service_period_start.isoformat(), (doc.service_period_end or doc.service_period_start).isoformat()]
+            if doc.service_period_start
+            else None
+        ),
+        "customer_no": recipient.get("customer_no"),
+        "project": project_row.name if project_row else None,
+        "reference": doc.reference,
+        "contact": contact_name(db, doc),
+        "recipient": {
+            "name": recipient.get("name"),
+            "lines": recipient.get("lines") or [],
+            "vat_id": recipient.get("vat_id"),
+            "vat_verified": bool(recipient.get("vat_verified")),
+            "business_status": recipient.get("business_status"),
+            "tax_country": recipient.get("tax_country"),
+        },
+        "company": company_block(db, company),
+        "intro_text": doc.intro_text,
+        "closing_text": doc.closing_text,
+        "payment_terms": doc.payment_terms,
+        "view_mode": doc.view_mode,
+        "rows": computed.rows,
+        "totals": {k: v for k, v in (computed.totals or {}).items() if k != "net_by_tax_ref"},
+        "legal_notes": legal_notes(tables, computed.totals or {}, doc.language),
+        "tax": {
+            "override_code": doc.tax_override_code,
+            "override_reason": doc.tax_override_reason,
+        },
+    }
+
+
+def _theme(db: Session, company_id) -> dict:
+    return design.theme_content(design.default_theme_row(db, company_id))
+
+
+def _assets(db: Session, company_id) -> QuoteAssets:
+    logo = design._branding_logo(db, company_id)
+    return QuoteAssets(logo_data_uri=logo.data_uri if logo is not None else None)
+
+
+def render_data(db: Session, company_id, data: dict) -> design_engine.Rendered:
+    return render_quote(data, _theme(db, company_id), bundled_fonts(), _assets(db, company_id))
+
+
+def render_draft(db: Session, doc: Document) -> tuple[design_engine.Rendered, Computed]:
+    computed = compute(db, doc)
+    data = print_data(db, doc, draft=True, computed=computed)
+    return render_data(db, doc.company_id, data), computed
+
+
+# ─── Finalize ───────────────────────────────────────────────────────────────
+
+
+def _lock(db: Session, doc: Document) -> Document:
+    """The row, locked until commit and read again after the wait.
+
+    The request already loaded this row; without `populate_existing` the
+    session hands back that copy, and a second click that waited on the lock
+    would still see the old state and crash on a unique constraint instead
+    of being told what happened."""
+    return (
+        db.query(Document)
+        .filter(Document.id == doc.id, Document.company_id == doc.company_id)
+        .with_for_update()
+        .populate_existing()
+        .one()
+    )
+
+
+@dataclass
+class Check:
+    code: str
+    message: str
+    blocking: bool = False
+
+
+def finalize_check(db: Session, membership, doc: Document, document_date: Optional[date]) -> dict:
+    """The finalize dialog's contents: the number it would get, and the
+    checklist. Reads; takes no number."""
+    editable(doc)
+    company = membership.company
+    when = document_date or numbering.document_date_in_company_timezone(company)
+    checks: list[Check] = []
+    computed = compute(db, doc)
+    for problem in computed.problems:
+        checks.append(Check("tax_problem", problem, blocking=True))
+    if not active_lines(db, doc):
+        checks.append(Check("no_lines", "This quote has no lines. Add at least one.", blocking=True))
+
+    number = doc.number
+    out_of_order = None
+    if doc.number is None:
+        series = numbering.active_series(db, company_id=company.id, document_type=QUOTE)
+        if series is None:
+            checks.append(Check("no_series", "Your company has no active number series for quotes. Add one in Settings → Company → Number series.", blocking=True))
+        else:
+            plan = numbering.plan_number(db, series, when)
+            number = plan.number
+            for warning in plan.warnings:
+                if warning.code == numbering.OUT_OF_ORDER:
+                    out_of_order = {
+                        "message": warning.message,
+                        "latest_number": warning.latest_number,
+                        "latest_date": warning.latest_document_date.isoformat() if warning.latest_document_date else None,
+                    }
+
+    # Refresh the customer: the snapshot the quote will carry is today's.
+    party_row = db.get(Party, doc.party_id)
+    recipient = resolve_recipient(db, company, party_row) if party_row else (doc.recipient or {})
+    if not recipient.get("has_address"):
+        checks.append(Check("customer_address_missing", "The customer has no billing address. Add one on the customer, or the quote goes out without it."))
+    # Asked of the tax engine with the customer as of now: it warns about an
+    # unverified VAT ID only where one would change the tax (D49).
+    for code, text in _proposals(db, company, recipient, doc.language, active_lines(db, doc))[1]:
+        checks.append(Check("vat_id_not_verified" if code == "buyer_vat_id_not_verified" else f"tax_{code}", text))
+    missing = missing_company_fields(company_block(db, company))
+    if missing:
+        checks.append(Check("company_footer_incomplete", f"Your company's details are missing: {', '.join(missing)}. Add them in Settings → Company; the quote prints without them."))
+    lines = active_lines(db, doc)
+    overrides = [l.name for l in lines if l.tax_override_code]
+    if doc.tax_override_code or overrides:
+        names = ", ".join(overrides) if overrides else "every line"
+        checks.append(Check("tax_overrides", f"This quote uses a tax code other than the proposed one on: {names}."))
+    if doc.source_budget_id:
+        source = db.get(Budget, doc.source_budget_id)
+        if source is not None and doc.budget_net_at_copy is not None:
+            now = budget_quote_net(db, source)
+            if now != doc.budget_net_at_copy:
+                quote_net = Decimal(computed.totals["net"])
+                checks.append(
+                    Check(
+                        "budget_changed",
+                        f"The budget changed since the quote was made. The budget total is now "
+                        f"{quote_labels.fmt_money(now, doc.currency, 'en')}, the quote "
+                        f"{quote_labels.fmt_money(quote_net, doc.currency, 'en')}.",
+                    )
+                )
+    for warning in computed.warnings:
+        checks.append(Check("calc_warning", warning))
+    return {
+        "number": number,
+        "document_date": when.isoformat(),
+        "valid_until": doc.valid_until.isoformat() if doc.valid_until else None,
+        "out_of_order": out_of_order,
+        "checks": [{"code": c.code, "message": c.message, "blocking": c.blocking} for c in checks],
+        "totals": computed.totals,
+    }
+
+
+def finalize(
+    db: Session,
+    membership,
+    doc: Document,
+    *,
+    document_date: Optional[date],
+    valid_until: Optional[date],
+    confirm_out_of_order: bool,
+    actor: audit.Actor,
+) -> Document:
+    """Number, render, store, snapshot — one transaction, no commit here."""
+    locked = _lock(db, doc)
+    editable(locked)
+    company = membership.company
+    when = document_date or numbering.document_date_in_company_timezone(company)
+    if valid_until is not None:
+        locked.valid_until = valid_until
+    if locked.valid_until is not None and locked.valid_until < when:
+        raise QuoteError("The quote would be valid until a date before its own date. Choose a later valid-until date.")
+    check = finalize_check(db, membership, locked, when)
+    blocking = [c["message"] for c in check["checks"] if c["blocking"]]
+    if blocking:
+        raise QuoteError(" ".join(blocking))
+    if check["out_of_order"] and not confirm_out_of_order:
+        raise QuoteConflict(
+            check["out_of_order"]["message"]
+            + " Confirm that this quote is meant to be dated earlier, then finalize again."
+        )
+
+    # The customer as of now, frozen with the quote.
+    party_row = db.get(Party, locked.party_id)
+    if party_row is not None:
+        locked.recipient = resolve_recipient(db, company, party_row)
+        propose_lines(db, company, locked, active_lines(db, locked))
+
+    if locked.number is None:
+        plan = numbering.allocate_number(
+            db, company_id=company.id, document_type=QUOTE, document_date=when,
+            entity_type="documents", entity_id=locked.id, actor=actor,
+        )
+        series = numbering.active_series(db, company_id=company.id, document_type=QUOTE)
+        locked.number = plan.number
+        locked.series_id = series.id if series is not None else None
+        if check["out_of_order"]:
+            audit.record(
+                db, actor, locked, "quote.backdated_confirmed", None,
+                {"document_date": when, "number": plan.number, "latest_number": check["out_of_order"]["latest_number"]},
+                reason=check["out_of_order"]["message"],
+            )
+    locked.document_date = when
+    computed = compute(db, locked)
+    data = print_data(db, locked, draft=False, number=locked.number, document_date=when, computed=computed)
+    rendered = render_data(db, locked.company_id, data)
+    pdf = pdf_from_rendered(rendered)
+    digest = hashlib.sha256(pdf).hexdigest()
+    key = f"documents/{locked.company_id}/quotes/{locked.chain_id}/v{locked.version}-{digest[:16]}.pdf"
+    s3_service.put_object(key, pdf, content_type="application/pdf")
+    db.add(
+        DocumentVersion(
+            company_id=locked.company_id, document_id=locked.id, version=locked.version, number=locked.number,
+            snapshot=data, pdf_key=key, pdf_sha256=digest, pdf_bytes=len(pdf), created_by=actor.user_id,
+        )
+    )
+    locked.totals = computed.totals
+    locked.status = "finalized"
+    locked.finalized_at = datetime.now(timezone.utc)
+    locked.finalized_by = actor.user_id
+    for earlier in chain(db, locked):
+        if earlier.version < locked.version and earlier.superseded_at is None:
+            earlier.superseded_at = locked.finalized_at
+    db.flush()
+    audit.record(
+        db, actor, locked, "quote.finalized", {"status": "draft"},
+        {"status": "finalized", "number": locked.number, "version": locked.version, "sha256": digest, "net": computed.totals["net"], "gross": computed.totals["gross"]},
+    )
+    return locked
+
+
+# ─── Outputs and decisions ──────────────────────────────────────────────────
+
+
+def stored_version(db: Session, doc: Document) -> DocumentVersion:
+    row = db.query(DocumentVersion).filter(DocumentVersion.document_id == doc.id).first()
+    if row is None:
+        raise QuoteConflict("This quote is a draft and has no stored PDF yet. Download the draft PDF, or finalize it.")
+    return row
+
+
+class StoredPdfMismatch(RuntimeError):
+    """The stored bytes no longer match the hash written at finalize."""
+
+
+def stored_pdf(db: Session, doc: Document, *, actor: audit.Actor) -> tuple[bytes, DocumentVersion]:
+    """The PDF stored at finalize — never a new render — and a dispatch row."""
+    version = stored_version(db, doc)
+    body = s3_service.get_s3_client().get_object(Bucket=s3_service.settings.s3_bucket, Key=version.pdf_key)["Body"].read()
+    if hashlib.sha256(body).hexdigest() != version.pdf_sha256:
+        raise StoredPdfMismatch(version.pdf_key)
+    db.add(
+        DocumentDispatch(
+            company_id=doc.company_id, document_id=doc.id, version=doc.version, method="downloaded",
+            pdf_sha256=version.pdf_sha256, user_id=actor.user_id,
+        )
+    )
+    db.flush()
+    return body, version
+
+
+def _open(doc: Document, what: str) -> None:
+    if doc.status == "draft":
+        raise QuoteConflict(f"This quote is a draft. Finalize it before it can be {what}.")
+    if doc.withdrawn_at is not None:
+        raise QuoteConflict("This quote was withdrawn.")
+    if doc.superseded_at is not None:
+        raise QuoteConflict(f"A later version of this quote exists. Open version {doc.version + 1} or later.")
+
+
+def mark_sent(db: Session, doc: Document, note: Optional[str], *, actor: audit.Actor) -> DocumentDispatch:
+    _open(doc, "marked as sent")
+    version = stored_version(db, doc)
+    note = _clean(note, what="note", limit=MAX_REASON)
+    entry = DocumentDispatch(
+        company_id=doc.company_id, document_id=doc.id, version=doc.version, method="marked_sent",
+        pdf_sha256=version.pdf_sha256, note=note, user_id=actor.user_id,
+    )
+    db.add(entry)
+    before = doc.status
+    if doc.status == "finalized":
+        doc.status = "sent"
+    doc.sent_at = doc.sent_at or datetime.now(timezone.utc)
+    db.flush()
+    audit.record(db, actor, doc, "quote.marked_sent", {"status": before}, {"status": doc.status}, reason=note)
+    return entry
+
+
+def decide(
+    db: Session,
+    membership,
+    doc: Document,
+    *,
+    accepted: bool,
+    decided_on: Optional[date],
+    note: Optional[str],
+    lock_budget: bool,
+    actor: audit.Actor,
+) -> dict:
+    """Mark accepted or declined. Accepting may lock the budget (offered,
+    never forced) under the budget's own rules and audit."""
+    _open(doc, "accepted or declined")
+    if doc.status in ("accepted", "declined"):
+        raise QuoteConflict(f"This quote is already marked {doc.status}.")
+    before = doc.status
+    expired = display_status(doc) == "expired"
+    doc.status = "accepted" if accepted else "declined"
+    doc.decided_on = decided_on or date.today()
+    doc.decision_note = _clean(note, what="note", limit=MAX_REASON)
+    db.flush()
+    audit.record(
+        db, actor, doc, "quote.accepted" if accepted else "quote.declined",
+        {"status": before}, {"status": doc.status, "decided_on": doc.decided_on, "expired": expired}, reason=doc.decision_note,
+    )
+    locked_budget = None
+    if accepted and lock_budget and doc.source_budget_id:
+        if not membership.can("budgets.edit"):
+            raise QuoteNotFound("budget")
+        row = budget(db, membership, doc.source_budget_id)
+        if row is None:
+            raise QuoteNotFound("budget")
+        if row.locked_at is None:
+            snapshot_before = audit.snapshot(row, budget_service.BUDGET_AUDITED)
+            budget_service.lock(db, row)
+            audit.record(
+                db, actor, row, budget_service.BUDGET_LOCKED, snapshot_before,
+                audit.snapshot(row, budget_service.BUDGET_AUDITED),
+                reason=f"Quote {doc.number} accepted", fields=budget_service.BUDGET_AUDITED,
+            )
+        locked_budget = row.name
+    return {"expired_when_accepted": expired and accepted, "locked_budget": locked_budget}
+
+
+def withdraw(db: Session, doc: Document, reason: Optional[str], *, actor: audit.Actor) -> Document:
+    """A sent quote is withdrawn, not deleted: a flag with a reason."""
+    if doc.withdrawn_at is not None:
+        raise QuoteConflict("This quote was already withdrawn.")
+    reason = _clean(reason, what="reason", limit=MAX_REASON)
+    if not reason:
+        raise QuoteError("Say why the quote is withdrawn. The reason is kept in the audit log.")
+    doc.withdrawn_at = datetime.now(timezone.utc)
+    doc.withdrawn_reason = reason
+    db.flush()
+    audit.record(db, actor, doc, "quote.withdrawn", None, {"status": doc.status}, reason=reason)
+    return doc
+
+
+def new_version(db: Session, membership, doc: Document, *, actor: audit.Actor) -> Document:
+    """v n+1: a draft copy of a finalized version, same number."""
+    doc = _lock(db, doc)
+    if doc.status == "draft":
+        raise QuoteConflict("This version is still a draft. Change it directly; a new version is made from a finalized quote.")
+    versions = chain(db, doc)
+    if any(v.status == "draft" and v.is_active for v in versions):
+        raise QuoteConflict("A draft of the next version already exists. Open it instead.")
+    if doc.withdrawn_at is not None:
+        raise QuoteConflict("This quote was withdrawn. Make a new quote instead.")
+    latest = max(v.version for v in versions)
+    copy = Document(
+        company_id=doc.company_id, type=doc.type, project_id=doc.project_id, source_budget_id=doc.source_budget_id,
+        chain_id=doc.chain_id, version=latest + 1, number=doc.number, series_id=doc.series_id, status="draft",
+        language=doc.language, currency=doc.currency, party_id=doc.party_id, recipient=dict(doc.recipient or {}),
+        valid_until=date.today() + timedelta(days=int(membership.company.quote_valid_days or 30)),
+        service_period_start=doc.service_period_start, service_period_end=doc.service_period_end, title=doc.title,
+        payment_terms=doc.payment_terms, intro_text=doc.intro_text, closing_text=doc.closing_text,
+        reference=doc.reference, contact_user_id=doc.contact_user_id, contact_text=doc.contact_text,
+        view_mode=doc.view_mode, tax_override_code=doc.tax_override_code, tax_override_reason=doc.tax_override_reason,
+        budget_net_at_copy=doc.budget_net_at_copy, created_by=actor.user_id,
+    )
+    db.add(copy)
+    db.flush()
+    t = tree(db, doc)
+    group_map: dict[uuid.UUID, uuid.UUID] = {}
+    for group in sorted(t.groups, key=lambda g: (g.parent_id is not None, g.position)):
+        new = DocumentGroup(
+            company_id=doc.company_id, document_id=copy.id, parent_id=group_map.get(group.parent_id),
+            title=group.title, description=group.description, position=group.position, source_section_id=group.source_section_id,
+        )
+        db.add(new)
+        db.flush()
+        group_map[group.id] = new.id
+    for line in t.lines:
+        db.add(
+            DocumentLine(
+                company_id=doc.company_id, document_id=copy.id, group_id=group_map.get(line.group_id), position=line.position,
+                item_id=line.item_id, source_line_id=line.source_line_id, name=line.name, description=line.description,
+                serial_text=line.serial_text, kind=line.kind, quantity=line.quantity, period_value=line.period_value,
+                period_unit=line.period_unit, factor=line.factor, unit_price=line.unit_price, discount_mode=line.discount_mode,
+                discount_value=line.discount_value, tax_class=line.tax_class, tax_proposed_code=line.tax_proposed_code,
+                tax_proposed_rule=line.tax_proposed_rule, tax_override_code=line.tax_override_code,
+                tax_override_reason=line.tax_override_reason,
+            )
+        )
+    for row in t.adjustments:
+        db.add(
+            DocumentAdjustment(
+                company_id=doc.company_id, document_id=copy.id, group_id=group_map.get(row.group_id), position=row.position,
+                label=row.label, type=row.type, mode=row.mode, value=row.value, base=row.base, kinds=row.kinds, role=row.role,
+            )
+        )
+    db.flush()
+    audit.record(db, actor, copy, "quote.new_version", None, {"number": copy.number, "version": copy.version, "from_version": doc.version})
+    return copy
+
+
+# ─── Lists ──────────────────────────────────────────────────────────────────
+
+
+def search(
+    db: Session,
+    membership,
+    *,
+    q: Optional[str] = None,
+    status: Optional[str] = None,
+    project_id=None,
+    budget_id=None,
+    latest_only: bool = True,
+) -> list[Document]:
+    query = quotes(db, membership)
+    if project_id is not None:
+        query = query.filter(Document.project_id == project_id)
+    if budget_id is not None:
+        query = query.filter(Document.source_budget_id == budget_id)
+    if q:
+        like = f"%{q.strip()}%"
+        query = query.join(Project, Project.id == Document.project_id).filter(
+            or_(Document.number.ilike(like), Document.title.ilike(like), Project.name.ilike(like), Document.recipient["name"].astext.ilike(like))
+        )
+    rows = query.order_by(Document.created_at.desc(), Document.version.desc()).all()
+    if latest_only:
+        latest: dict[uuid.UUID, Document] = {}
+        for row in rows:
+            if row.chain_id not in latest or row.version > latest[row.chain_id].version:
+                latest[row.chain_id] = row
+        rows = [r for r in rows if latest[r.chain_id] is r]
+    if status:
+        rows = [r for r in rows if display_status(r) == status or (status == "withdrawn" and r.withdrawn_at is not None)]
+    return rows
+
+
+def dispatches(db: Session, doc_ids: list[uuid.UUID]) -> list[DocumentDispatch]:
+    if not doc_ids:
+        return []
+    return (
+        db.query(DocumentDispatch)
+        .filter(DocumentDispatch.document_id.in_(doc_ids))
+        .order_by(DocumentDispatch.at, DocumentDispatch.id)
+        .all()
+    )
+
+
+def versions(db: Session, doc_ids: list[uuid.UUID]) -> dict[uuid.UUID, DocumentVersion]:
+    if not doc_ids:
+        return {}
+    return {row.document_id: row for row in db.query(DocumentVersion).filter(DocumentVersion.document_id.in_(doc_ids))}
+
+
+def series_of(db: Session, company_id) -> Optional[NumberSeries]:
+    return numbering.active_series(db, company_id=company_id, document_type=QUOTE)

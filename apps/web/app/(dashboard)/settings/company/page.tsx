@@ -36,6 +36,7 @@ const FIELDS: { key: keyof CompanyUpdate; label: string; hint?: string }[] = [
   { key: 'legal_form', label: 'Legal form', hint: 'OG, GmbH, e.U. …' },
   { key: 'register_number', label: 'Register number', hint: 'Firmenbuchnummer, e.g. FN 123456a.' },
   { key: 'register_court', label: 'Register court', hint: 'e.g. Handelsgericht Wien.' },
+  { key: 'managing_directors', label: 'Managing directors', hint: 'Printed in the footer of quotes and invoices, e.g. Anna Berger, Ben Huber.' },
   { key: 'vat_id', label: 'VAT ID', hint: 'UID-Nummer, e.g. ATU12345678.' },
   { key: 'tax_number', label: 'Tax number', hint: 'Steuernummer.' },
   { key: 'address_street', label: 'Street' },
@@ -70,6 +71,8 @@ export default function CompanyGeneralPage() {
 
   const [values, setValues] = React.useState<Record<string, string>>({})
   const [fiscalMonth, setFiscalMonth] = React.useState(1)
+  // Q1: how long a new quote is valid, in days.
+  const [quoteDays, setQuoteDays] = React.useState('30')
   // UI-2: `en` or `en+de`. Saved with the form; never rewrites a name.
   const [alsoGerman, setAlsoGerman] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
@@ -103,6 +106,7 @@ export default function CompanyGeneralPage() {
         setCountry(company.address_country ?? null)
         setCompanyLoaded(true)
         setFiscalMonth(company.fiscal_year_start_month)
+        setQuoteDays(String(company.quote_valid_days ?? 30))
         setAlsoGerman(company.item_name_languages === 'en+de')
       } catch (err) {
         if (!cancelled) {
@@ -138,6 +142,7 @@ export default function CompanyGeneralPage() {
         fiscal_year_start_month: fiscalMonth,
         item_name_languages: alsoGerman ? 'en+de' : 'en',
       }
+      if (/^\d+$/.test(quoteDays.trim())) body.quote_valid_days = Number(quoteDays.trim())
       for (const { key } of FIELDS) {
         const name = key as string
         const raw = (values[name] ?? '').trim()
@@ -245,6 +250,22 @@ export default function CompanyGeneralPage() {
                 </option>
               ))}
             </select>
+          </Field>
+
+          <Field
+            label="Quotes are valid for"
+            hint="Days from today, for a new quote. Each quote's own date can be changed on it."
+          >
+            <div className="flex items-center gap-2">
+              <Input
+                aria-label="Quotes are valid for"
+                inputMode="numeric"
+                value={quoteDays}
+                onChange={(e) => setQuoteDays(e.target.value)}
+                className="w-24"
+              />
+              <span className="text-sm text-text-secondary">days</span>
+            </div>
           </Field>
 
           <Field

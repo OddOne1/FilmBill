@@ -10,25 +10,26 @@ from .routers import (
     budget_tracking,
     budgets,
     calc,
+    call_sheets,
     catalog,
     companies,
     crew,
     crew_assignments,
     devices,
+    documents,
     email_settings,
     events,
     files,
     gear_bookings,
-    locations,
-    project_locations,
-    documents,
-    call_sheets,
     health,
+    locations,
     notifications,
     number_series,
     parties,
     project_calendar,
+    project_locations,
     projects,
+    quotes,
     setup,
     site_settings,
     tax,
@@ -114,6 +115,7 @@ app.include_router(projects.router)
 app.include_router(project_calendar.router)
 app.include_router(budgets.router)
 app.include_router(budget_tracking.router)
+app.include_router(quotes.router)
 app.include_router(catalog.router)
 app.include_router(calc.router)
 app.include_router(tax.router)

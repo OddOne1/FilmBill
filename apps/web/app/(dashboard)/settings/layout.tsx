@@ -4,20 +4,21 @@ import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  User,
   Bell,
-  Shield,
-  Palette,
   Brush,
-  LayoutTemplate,
-  Users,
   Building2,
-  Landmark,
   Calculator,
+  FileText,
   Hash,
+  Landmark,
+  LayoutTemplate,
+  Palette,
   Percent,
   ScrollText,
+  Shield,
   ShieldCheck,
+  User,
+  Users,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
@@ -109,6 +110,14 @@ const settingsNavGroups: SettingsNavItem[][] = [
       // number series is a structural act — rule 5's gap-free promise is what
       // is at stake — and the endpoints enforce the narrower key.
       permission: 'number_series.manage',
+    },
+    {
+      href: '/settings/company/document-texts',
+      label: 'Document texts',
+      icon: FileText,
+      // Q1: the intro and closing text of a new quote. `quotes.edit`, the
+      // key its endpoints enforce.
+      permission: 'quotes.edit',
     },
     {
       href: '/settings/company/tax',

@@ -7,6 +7,7 @@ import {
   Archive,
   ChevronsLeft,
   Clapperboard,
+  FileText,
   LayoutDashboard,
   Tags,
   Users,
@@ -33,6 +34,9 @@ interface NavItem {
   permission?: string
   /** A switch an entry is drawn behind, read on every render. */
   shown?: () => boolean
+  /** A heading drawn above the entry when the sidebar is open (Q1:
+   *  Documents). Drawn only when the entry itself is. */
+  section?: string
 }
 
 // Parties, Catalog, Projects and Documents land with the phases that build
@@ -59,6 +63,10 @@ const navItems: NavItem[] = [
   // includes staff — a crew member may see which days are shoot days — but
   // the budgets inside are closed to them (`budgets.view`, D77).
   { href: '/projects', label: 'Projects', icon: Clapperboard, permission: 'projects.view' },
+  // Q1. Documents → Quotes. `quotes.view` is the budget-price set (owner,
+  // admin, accountant, producer): staff and the tax advisor see no entry,
+  // and every quote route answers them 404.
+  { href: '/quotes', label: 'Quotes', icon: FileText, permission: 'quotes.view', section: 'Documents' },
   // No Gear entry (CAT-1): gear is the Catalog's Equipment tab, one item
   // with what you own of it on top. `/gear` redirects there (next.config.js).
   // No Locations entry (L1b): locations belong to a project and live in its
@@ -159,8 +167,13 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
             item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
           const Icon = item.icon
           return (
+            <React.Fragment key={item.href}>
+            {item.section && !collapsed && (
+              <div className="px-2.5 pb-0.5 pt-3 text-[10px] font-semibold uppercase tracking-wide text-nav-text/40">
+                {item.section}
+              </div>
+            )}
             <Link
-              key={item.href}
               href={item.href}
               className={cn(
                 'group relative flex items-center rounded-md transition-colors duration-100',
@@ -178,6 +191,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                 </span>
               )}
             </Link>
+            </React.Fragment>
           )
         })}
 
