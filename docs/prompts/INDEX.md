@@ -45,6 +45,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | UI3 | Simple cost entry on the budget, budgets archived, hover information, country dialog, the Calendar tab, calmer planners, My schedule by day type | [`43-filmbill-UI3-budget-entries-calendar-polish-planners.md`](43-filmbill-UI3-budget-entries-calendar-polish-planners.md) | `a460e58`…closing commit | done — see notes |
 | M1 | Mail you can see: a mail log, the settings in effect with Use server defaults, mail status, one reset answer for every address | [`55-filmbill-M1-mail-visibility.md`](55-filmbill-M1-mail-visibility.md) | `3cc3b82`…closing commit | done — see notes |
 | 44 / E-fixes | Hospital search causes and servers, map-link address and merge dialog, restaurant bookings, hotel stays on the crew row, call/wrap sources, My schedule links | [`44-filmbill-E-fixes-hospitals-map-import-hotel-stays-times.md`](44-filmbill-E-fixes-hospitals-map-import-hotel-stays-times.md) | `26d414c`…closing commit | done — see notes |
+| Q1 | The quote from a budget: draft editing, gap-free numbering at finalize, a stored DE/EN PDF in the envelope window, accept/decline/withdraw, versions with the same number | [`53-filmbill-Q1-quote-from-budget.md`](53-filmbill-Q1-quote-from-budget.md) | `955cf1e`…closing commit | done — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
@@ -1989,3 +1990,35 @@ Full report: [`docs/reports/E-fixes-report.md`](../reports/E-fixes-report.md).
 - Restaurant confirmations are now hidden from staff (the hotel rule).
 - Not checked: the server, the real Overpass/Nominatim/Google/Apple
   services, a real browser, Safari, 0042 on the server's data.
+
+## Q1 — the quote from a budget
+
+Full report: [`docs/reports/Q1-report.md`](../reports/Q1-report.md).
+
+**Built** (Mathias, 2026-12-02; built 2026-12-04 to 2026-12-07).
+* Documents (D222): one generic `documents` table with groups, lines (no
+  cost column), adjustments, append-only versions and dispatches;
+  migration 0043. Versions share the number.
+* Create from the primary or a locked budget (D223): the price side is
+  copied and extras are not. Refresh from budget needs a confirmation.
+  View modes Lines / Groups only (D224).
+* Tax per line from the tax engine; an override needs a reason (D225).
+* Finalize (D226): checklist, gap-free number, stored PDF; Q8 confirmed
+  and audited. Download is the stored file. Email waits for prompt 54.
+* Accept offers the budget lock (D227); decline; withdraw is a flag.
+* Permissions (D228); the PDF layout with DIN 5008 Form B [Likely] and
+  two new company fields (D229); document texts [Guessing] (D230).
+* Web: Documents → Quotes, the project Quotes tab, Create quote on the
+  budget sheet, the quote page, Settings → Document texts.
+
+**Found and fixed.** A second Finalize or New version click on the same
+quote crashed on a unique constraint: the lock was taken, but the session
+returned its stale copy of the row. The row is now read again under the
+lock.
+
+**Numbers.** API 4490 passed, 31 skipped (E-fixes: 4342 / 31; 2 more need MinIO, which answers 403 locally); `-m realdb` 2640 (2509); web 1317 / 108 files (1300 / 106). Migration 0043. CI floors **4212 → 4356** and **2434 → 2561**.
+
+**Flagged.**
+- Form B positions need a real print; the default texts need Mathias.
+- Not checked: the server, a real browser, Safari, 0043 on the server's
+  data.
