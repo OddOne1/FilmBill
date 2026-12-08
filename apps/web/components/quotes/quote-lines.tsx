@@ -410,7 +410,7 @@ function RowControls({
         title={why ?? 'Move to another group'}
         disabled={off || places.length === 0}
         value=""
-        className={cn(fieldClass, 'h-7 w-[6.5rem] px-1 text-xs')}
+        className={cn(fieldClass, 'h-7 w-[5.5rem] px-1 text-xs')}
         onChange={(e) => {
           if (e.target.value === '') return
           onMoveTo(e.target.value === 'top' ? null : e.target.value)
@@ -510,7 +510,7 @@ function LineRow({
         <div className="ql-head">
           {handle}
           <div className="ql-name" style={{ paddingLeft: `${depth}rem` }}>
-            {editable ? <BlurInput label={`Name of ${line.name}`} value={line.name} onSave={(name) => onUpdate({ name })} /> : <span className="break-words">{line.name}</span>}
+            {editable ? <BlurInput label={`Name of ${line.name}`} value={line.name} wrap onSave={(name) => onUpdate({ name })} /> : <span className="break-words">{line.name}</span>}
             {line.description && <div className="break-words text-xs text-text-tertiary">{line.description}</div>}
             {!line.from_budget && <div className="text-[11px] text-text-tertiary">Added on the quote</div>}
           </div>

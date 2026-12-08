@@ -452,6 +452,22 @@ describe('Part 6: narrow screens', () => {
     expect(hints[0].textContent).toContain('No lines yet')
   })
 
+  it('a long line name wraps instead of being cut off, and Enter saves it', async () => {
+    const quote = crewAndCamera()
+    await screenWith(quote)
+    const name = screen.getByRole('textbox', { name: 'Name of DoP' }) as HTMLTextAreaElement
+    expect(name.tagName).toBe('TEXTAREA')
+    vi.mocked(api.patch).mockResolvedValue(quote as never)
+    name.focus()
+    fireEvent.change(name, { target: { value: 'Director of photography, second unit' } })
+    // Enter leaves the field, which saves; no new line is typed.
+    expect(fireEvent.keyDown(name, { key: 'Enter' })).toBe(false)
+    expect(document.activeElement).not.toBe(name)
+    await waitFor(() =>
+      expect(vi.mocked(api.patch).mock.calls).toEqual([['/quotes/q1/lines/l1', { name: 'Director of photography, second unit' }]]),
+    )
+  })
+
   it('every figure of a line carries its own label for the two-row layout', async () => {
     await screenWith(crewAndCamera())
     const row = screen.getAllByTestId('quote-line')[0]

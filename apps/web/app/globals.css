@@ -306,10 +306,12 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 /*
- * Q2 Part 6: a quote line. From 900 px of editor width it is one row of
+ * Q2 Part 6: a quote line. From 1140 px of editor width it is one row of
  * columns under a header row; below that it is two rows — name and
  * description first, the figures underneath with a label each — so no value
- * is cut to "Ale" or "AT-".
+ * is cut to "Ale" or "AT-". The prompt said "about 900 px"; rendered, the
+ * one-row columns plus the move controls need 1118 px, and at 1000 px the
+ * row ran off the side with the name cut short. So two rows go on longer.
  */
 .quote-lines-host {
   container: quotelines / inline-size;
@@ -357,13 +359,13 @@ input[type='date']::-webkit-date-and-time-value {
   display: none;
 }
 
-@container quotelines (min-width: 900px) {
+@container quotelines (min-width: 1140px) {
   .ql-line,
   .ql-header {
     display: grid;
-    grid-template-columns: 1.5rem minmax(10rem, 1fr) 4.5rem 4.5rem 4.5rem 6.5rem 6.5rem 4.5rem 9rem 7rem auto;
+    grid-template-columns: 1.25rem minmax(11rem, 1fr) 4rem 4rem 4rem 5.5rem 6rem 4rem 8.5rem 7.5rem auto;
     grid-template-areas: 'handle name amount days factor unit price discount vat sum actions';
-    column-gap: 0.5rem;
+    column-gap: 0.375rem;
     align-items: start;
   }
   .ql-head,

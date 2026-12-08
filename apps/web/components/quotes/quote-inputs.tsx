@@ -22,6 +22,9 @@ export function trimZeros(value: string | null | undefined): string {
 /**
  * A text box that saves on blur when its value changed. Multi-line boxes grow
  * with their text (Q2 Part 7): no inner scrolling, no cut-off last line.
+ * `wrap` is a one-line value that wraps instead of being cut off (a line's
+ * name in a narrow column): it grows with its text, and Enter saves rather
+ * than starting a new line.
  */
 export function BlurInput({
   value,
@@ -33,6 +36,7 @@ export function BlurInput({
   multiline = false,
   inputMode,
   title,
+  wrap = false,
 }: {
   value: string
   onSave: (next: string) => void
@@ -43,6 +47,7 @@ export function BlurInput({
   multiline?: boolean
   inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode']
   title?: string
+  wrap?: boolean
 }) {
   const props = {
     'aria-label': label,
@@ -52,6 +57,22 @@ export function BlurInput({
     onBlur: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       if (e.target.value !== value) onSave(e.target.value)
     },
+  }
+  if (wrap) {
+    return (
+      <AutoGrowTextarea
+        key={value}
+        {...props}
+        rows={1}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.currentTarget.blur()
+          }
+        }}
+        className={cn(fieldClass, 'h-auto min-h-8 py-1 leading-5', className)}
+      />
+    )
   }
   return multiline ? (
     <AutoGrowTextarea key={value} {...props} className={cn(fieldClass, 'h-auto min-h-[5rem] py-1', className)} />
