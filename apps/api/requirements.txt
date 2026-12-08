@@ -2,8 +2,8 @@ fastapi==0.115.0
 uvicorn[standard]==0.30.6
 sqlalchemy==2.0.54
 alembic==1.13.3
-psycopg2-binary==2.9.11
-pydantic==2.13.5
+psycopg2-binary==2.9.13
+pydantic==2.14.4
 pydantic-settings==2.15.0
 python-jose[cryptography]==3.5.0
 bcrypt==4.2.0
@@ -38,7 +38,7 @@ requests==2.32.3
 
 # The IANA zone database, for `zoneinfo` (services/schedule_window.py).
 #
-# Not currently load-bearing: python:3.11-slim inherits Debian's
+# Not currently load-bearing: python:3.15-slim inherits Debian's
 # /usr/share/zoneinfo and resolves Europe/Vienna without this. It is declared
 # anyway because the failure mode if a future base image drops it is the worst
 # kind — ZoneInfo raises, resolve_zone falls back to UTC, and every scheduled
@@ -79,12 +79,12 @@ Pillow==13.0.0
 # separate committed data file (apps/api/data/common_passwords.txt) so that
 # rule can give its own specific message and can be audited without reading
 # a dependency's internals.
-zxcvbn==4.4.28
+zxcvbn==4.5.0
 # Reading docker-compose.dev.yml in tests/test_dev_mail_config.py, which
 # asserts the dev stack's resolved mail settings. It was already installed
 # transitively; declared because test_declared_dependencies.py is right
 # that an undeclared import works only until whatever pulls it in changes.
-PyYAML==6.0.3
+PyYAML==6.0.4
 
 # The document engine's rich-text allow-list (billing/documents/sanitize.py,
 # D168). nh3 binds `ammonia`, a sanitiser written for exactly this: an

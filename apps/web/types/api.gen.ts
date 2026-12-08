@@ -17355,7 +17355,7 @@ export interface components {
             /** Budget Id */
             budget_id?: string | null;
             /** Language */
-            language?: ("de" | "en") | null;
+            language?: ("en" | "de") | null;
             /**
              * Party Id
              * Format: uuid
@@ -17575,7 +17575,7 @@ export interface components {
             /** Intro Text */
             intro_text?: string | null;
             /** Language */
-            language?: ("de" | "en") | null;
+            language?: ("en" | "de") | null;
             /** Party Id */
             party_id?: string | null;
             /** Payment Terms Choice */

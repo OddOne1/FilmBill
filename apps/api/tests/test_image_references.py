@@ -182,7 +182,17 @@ def test_it_finds_this_repositorys_own_references():
 
     assert len(found) >= 8, f"only found {sorted(found)}"
     assert "postgres:15-alpine" in found
-    assert "python:3.11-slim" in found
+    # The API base image, whatever its tag is today: a Dependabot bump of the
+    # Python version must not break the guard against an empty scan.
+    python_images = {
+        ref: files for ref, files in found.items() if ref.startswith("python:")
+    }
+    assert python_images, f"no python:* base image found in {sorted(found)}"
+    assert any(
+        f.endswith("Dockerfile") or f.endswith("Dockerfile.prod")
+        for files in python_images.values()
+        for f in files
+    ), python_images
     # The replacement, in both stacks that use object storage.
     assert "pgsty/minio:RELEASE.2026-08-04T00-00-00Z" in found
     assert set(found["pgsty/minio:RELEASE.2026-08-04T00-00-00Z"]) == {
