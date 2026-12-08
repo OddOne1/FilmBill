@@ -62,8 +62,8 @@ export default function HomePage() {
           </span>
         </h1>
         <p className="mt-1 text-sm text-text-secondary">
-          Your FilmBill workspace is set up. Quotes, invoices and your catalog
-          arrive in the next phases.
+          Your FilmBill workspace is set up. Contacts, projects, your catalog
+          and quotes are ready; invoices arrive in a later phase.
         </p>
       </div>
 
