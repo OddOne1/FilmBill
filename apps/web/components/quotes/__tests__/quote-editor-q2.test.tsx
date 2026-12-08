@@ -474,6 +474,25 @@ describe('Part 6: narrow screens', () => {
     const labels = Array.from(row.querySelectorAll('.ql-label')).map((el) => el.textContent)
     expect(labels).toEqual(['Amount', 'Days', 'Factor', 'Unit', 'Price', 'Discount %', 'VAT', 'Sum'])
   })
+
+  it('the wide layout has a header for every column, including the move and delete controls', async () => {
+    await screenWith(crewAndCamera())
+    const header = screen.getByTestId('lines-header')
+    const cells = Array.from(header.children).map((el) => el.textContent?.trim() ?? '')
+    // The first cell is the drag handle's icon, the last names the row controls.
+    expect(cells).toEqual(['', 'Name', 'Amount', 'Days', 'Factor', 'Unit', 'Price', 'Discount %', 'VAT', 'Sum', 'Move / delete'])
+    expect(header.children[0].getAttribute('title')).toContain('Drag')
+    expect(header.children[10].getAttribute('title')).toContain('delete')
+  })
+
+  it('a group row has the same cells as the header: handle, title, subtotal, buttons, controls', async () => {
+    await screenWith(crewAndCamera())
+    const group = screen.getAllByTestId('quote-group')[0].querySelector('.ql-group') as HTMLElement
+    const parts = Array.from(group.children).map((el) => (el.matches('.ql-handle') ? 'handle' : el.matches('.ql-group-title') ? 'title' : el.matches('.ql-group-sum') ? 'sum' : el.matches('.ql-group-tools') ? 'tools' : el.matches('.ql-actions') ? 'actions' : '?'))
+    expect(parts).toEqual(['handle', 'title', 'sum', 'tools', 'actions'])
+    expect(within(group).getByTestId('group-subtotal').textContent).toContain('4,200.00')
+    expect(within(group).getByRole('button', { name: 'Delete Crew' })).toBeTruthy()
+  })
 })
 
 describe('Part 7: the Details form and payment terms', () => {

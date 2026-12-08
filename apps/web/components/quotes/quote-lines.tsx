@@ -222,8 +222,10 @@ export function LinesEditor({
       )}
 
       <div className="quote-lines-host">
-        <div className="ql-header border-b border-border pb-1 text-xs text-text-tertiary" aria-hidden="true">
-          <span />
+        <div className="ql-header border-b border-border pb-1 text-xs text-text-tertiary" aria-hidden="true" data-testid="lines-header">
+          <span title="Drag a row by its handle to move it.">
+            <GripVertical className="h-3.5 w-3.5" />
+          </span>
           <span>Name</span>
           <span>Amount</span>
           <span>Days</span>
@@ -233,7 +235,7 @@ export function LinesEditor({
           <span>Discount %</span>
           <span>VAT</span>
           <span className="text-right">Sum</span>
-          <span />
+          <span title="Move up, move down, move to another group, delete.">Move / delete</span>
         </div>
         <div ref={listRef} className="relative" data-testid="quote-lines">
           {rows.map((row) => {
@@ -243,9 +245,9 @@ export function LinesEditor({
               const empty = childrenOf(rows, row.id).length === 0
               return (
                 <div key={`g:${row.id}`} ref={register('group', row.id)} className={cn(dragging('group', row.id) && 'opacity-40')} data-testid="quote-group">
-                  <div className="flex flex-wrap items-start gap-x-2 gap-y-1 border-b border-border bg-bg-secondary/50 py-1.5" style={{ paddingLeft: `${row.depth}rem` }}>
+                  <div className="ql-group border-b border-border bg-bg-secondary/50 py-1.5" style={{ '--ql-depth': `${row.depth}rem` } as React.CSSProperties}>
                     {handle('group', row.id, group.title)}
-                    <div className="min-w-0 flex-[1_1_12rem]">
+                    <div className="ql-group-title">
                       {editable ? (
                         <BlurInput
                           label={`Group ${group.title}`}
@@ -257,10 +259,10 @@ export function LinesEditor({
                         <span className="font-medium">{group.title}</span>
                       )}
                     </div>
-                    <span className="mt-1.5 text-sm font-medium tabular-nums" data-testid="group-subtotal">
+                    <span className="ql-group-sum mt-1.5 text-sm font-medium tabular-nums" data-testid="group-subtotal">
                       {money(group.subtotal)}
                     </span>
-                    <div className="flex flex-wrap items-center gap-1">
+                    <div className="ql-group-tools flex flex-wrap items-center gap-1">
                       <Button size="sm" variant="ghost" disabled={off} title={off ? lockedReason ?? undefined : undefined} onClick={() => void addLine(group.id)} aria-label={`Add line to ${group.title}`}>
                         <Plus className="h-3.5 w-3.5" /> Line
                       </Button>
@@ -272,8 +274,8 @@ export function LinesEditor({
                           <FolderPlus className="h-3.5 w-3.5" /> Sub-group
                         </Button>
                       )}
-                      {controls('group', row.id, group.title, () => removeGroup(group))}
                     </div>
+                    {controls('group', row.id, group.title, () => removeGroup(group))}
                   </div>
                   {empty && (
                     <p className="border-b border-border py-1.5 text-xs italic text-text-tertiary" style={{ paddingLeft: `${row.depth + 1.75}rem` }} data-testid="group-empty">
