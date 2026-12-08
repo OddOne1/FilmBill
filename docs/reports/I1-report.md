@@ -33,14 +33,14 @@ quote-emailing work (Q3, #22) merged first.
 
 ## Verification
 **Run and observed**
-* API suite against the real Postgres and Redis: **4767 passed, 21 skipped,
+* API suite against the real Postgres and Redis: **4803 passed, 21 skipped,
   1 failed**. The failure is `POST /documents/preview/pdf` (502, no Gotenberg here); it
   is environmental and fails the same way without this change. `-m realdb`:
-  2902 collected, about 2891 passing here.
+  2934 collected, about 2922 passing here.
 * New API tests: 57 in `test_invoices_api.py` (55 run, 2 need Gotenberg), the
   isolation matrix now covers all `/invoices` and `/credit-notes` routes with B's
   invoice, B's credit note and B's payment, and the tag set.
-* Web: **1390 tests in 111 files**, `tsc`, `next lint` (two warnings that were
+* Web: **1403 tests in 112 files**, `tsc`, `next lint` (two warnings that were
   there before) and `next build` clean. Generated types and OpenAPI snapshot in sync
   after bringing the local venv to the pinned pydantic 2.13.5.
 * **Mutation checks, each a real FAIL line:** credit-note quantities not negated
@@ -62,7 +62,7 @@ server's data, the web suite under `pnpm ci:web` (no Docker here).
 * [Guessing] One draft credit note per invoice at a time.
 * [Guessing] A payment may not be dated in the future.
 * [Likely] A correction is credit note plus new invoice; Revise (r2 under one number) is not built for invoices.
-* CI floors raised to 4624 and 2805 from local counts; the CI numbers may differ by the few Gotenberg tests that skip here.
+* CI floors raised to 4659 and 2834 from local counts; the CI numbers may differ by the few Gotenberg tests that skip here.
 
 ## What is left (the rest of P2/P3)
 Partial, advance and final invoices and billing plans; sending by email and the
