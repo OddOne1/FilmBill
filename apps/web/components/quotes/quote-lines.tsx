@@ -229,10 +229,9 @@ export function LinesEditor({
           <span>Name</span>
           <span>Amount</span>
           <span>Days</span>
-          <span title="The rental factor. A line is amount × days × factor × price.">Factor</span>
           <span>Unit</span>
           <span>Price</span>
-          <span>Discount %</span>
+          <span title="Percent off this line. A line is amount × days × price, less the discount.">Discount %</span>
           <span>VAT</span>
           <span className="text-right">Sum</span>
           <span title="Move up, move down, move to another group, delete.">Move / delete</span>
@@ -498,7 +497,7 @@ function LineRow({
   const [pendingCode, setPendingCode] = React.useState<string | null>(null)
   const [reason, setReason] = React.useState('')
   const overridden = !!line.tax_override_code && line.tax_override_code !== line.tax_proposed_code
-  const decimal = (key: 'quantity' | 'period_value' | 'factor' | 'unit_price' | 'discount_value') => (next: string) =>
+  const decimal = (key: 'quantity' | 'period_value' | 'unit_price' | 'discount_value') => (next: string) =>
     onUpdate(key === 'discount_value' ? { discount_mode: 'percent', discount_value: next.trim() ? toApiDecimal(next) : null } : { [key]: toApiDecimal(next) })
   const figure = (cls: string, label: string, children: React.ReactNode) => (
     <div className={cls}>
@@ -515,13 +514,22 @@ function LineRow({
             {editable ? <BlurInput label={`Name of ${line.name}`} value={line.name} wrap onSave={(name) => onUpdate({ name })} /> : <span className="break-words">{line.name}</span>}
             {line.description && <div className="break-words text-xs text-text-tertiary">{line.description}</div>}
             {!line.from_budget && <div className="text-[11px] text-text-tertiary">Added on the quote</div>}
+            {trimZeros(line.factor) !== '1' && (
+              <div className="text-[11px] text-status-warning" data-testid="legacy-factor">
+                This line still has a ×{trimZeros(line.factor)} multiplier from an older version, so its sum is amount × days × price × {trimZeros(line.factor)}.{' '}
+                {editable ? (
+                  <button type="button" className="underline" disabled={busy} onClick={() => onUpdate({ factor: '1' })}>
+                    Remove the multiplier
+                  </button>
+                ) : null}
+              </div>
+            )}
           </div>
           {controls}
         </div>
         <div className="ql-figures">
           {figure('ql-amount', 'Amount', editable ? <BlurInput label={`Amount of ${line.name}`} inputMode="decimal" value={trimZeros(line.quantity)} onSave={decimal('quantity')} /> : formatQuantity(line.quantity))}
           {figure('ql-days', 'Days', editable ? <BlurInput label={`Days of ${line.name}`} inputMode="decimal" value={trimZeros(line.period_value)} onSave={decimal('period_value')} /> : formatQuantity(line.period_value))}
-          {figure('ql-factor', 'Factor', editable ? <BlurInput label={`Factor of ${line.name}`} inputMode="decimal" value={trimZeros(line.factor)} onSave={decimal('factor')} /> : formatQuantity(line.factor))}
           {figure(
             'ql-unit',
             'Unit',

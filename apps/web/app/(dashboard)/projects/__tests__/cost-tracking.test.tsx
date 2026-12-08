@@ -96,7 +96,7 @@ describe('the phase switch', () => {
     expect(screen.getByTestId('phase-estimate').getAttribute('aria-checked')).toBe('true')
     expect(screen.queryByTestId('phase-sheet')).toBeNull()
     // A2's own cells are still there and still editable.
-    expect(screen.getByLabelText('Unit price — Gaffer')).toBeInTheDocument()
+    expect(screen.getByLabelText('Price — Gaffer')).toBeInTheDocument()
   })
 
   it('Actual shows the API’s actual per line and per section — the section includes its unallocated cost', async () => {

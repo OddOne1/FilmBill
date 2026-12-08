@@ -1003,7 +1003,7 @@ def line_defaults_from_item(
         "unit_cost": rate_for(db, item, rate_type=RATE_COST, period_unit=unit_period)
         or ZERO,
         "tax_ref": tax_ref_for_item(db, membership, item),
-        "factor_source": "catalog" if item.rental_factor_group_id else "manual",
+        "factor_source": "manual",
     }
 
 
