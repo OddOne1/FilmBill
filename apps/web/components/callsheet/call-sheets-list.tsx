@@ -11,6 +11,7 @@ import { Field, fieldClass } from '@/components/design/fields'
 import { designApi, errorText, type LayoutSummary } from '@/components/design/design-api'
 import { callSheetApi, shortDay, type CallSheetSummary, type Language } from './callsheet-api'
 import type { components } from '@/types/api.gen'
+import { ROW, ROW_LINK } from '@/components/shared/row-link'
 
 type Strip = components['schemas']['CalendarStripResponse']
 
@@ -83,9 +84,9 @@ export function CallSheetsList({ projectId, canEdit }: { projectId: string; canE
           </thead>
           <tbody>
             {sheets.map((sheet) => (
-              <tr key={sheet.id} className="border-b border-border" data-testid="call-sheet-row">
+              <tr key={sheet.id} className={`border-b border-border ${ROW}`} data-testid="call-sheet-row">
                 <td className="py-1.5">
-                  <Link href={`/projects/${projectId}/call-sheets/${sheet.id}`} className="inline-flex items-center gap-1 text-accent hover:underline">
+                  <Link href={`/projects/${projectId}/call-sheets/${sheet.id}`} className={`inline-flex items-center gap-1 text-accent hover:underline ${ROW_LINK}`}>
                     <FileText className="h-3.5 w-3.5" /> {sheet.name}
                   </Link>
                 </td>

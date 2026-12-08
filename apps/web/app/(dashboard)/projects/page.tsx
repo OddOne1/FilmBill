@@ -15,6 +15,7 @@ import {
   STATUS_LABELS,
   useProjectAccess,
 } from './projects-chrome'
+import { ROW, ROW_LINK } from '@/components/shared/row-link'
 
 /**
  * The project list.
@@ -209,7 +210,7 @@ export default function ProjectsPage() {
               <tr
                 key={project.id}
                 data-testid="project-row"
-                className="border-b border-border/60 hover:bg-bg-secondary"
+                className={`border-b border-border/60 ${ROW}`}
               >
                 <td className="py-2 pr-3 font-mono text-xs text-text-secondary">
                   {project.project_number}
@@ -217,7 +218,7 @@ export default function ProjectsPage() {
                 <td className="py-2 pr-3">
                   <Link
                     href={`/projects/${project.id}`}
-                    className="font-medium text-text-primary hover:underline"
+                    className={`font-medium text-text-primary hover:underline ${ROW_LINK}`}
                   >
                     {project.name}
                   </Link>

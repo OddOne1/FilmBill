@@ -572,6 +572,24 @@ def test_a_picked_multi_day_table_becomes_a_discount_the_engine_prices(pg_client
     assert (quote["lines"][-1]["discount_mode"], quote["lines"][-1]["discount_value"]) == (None, None)
 
 
+def test_the_list_shows_a_drafts_net_and_gross_as_its_own_page_does(pg_client, world):
+    """A draft stores no totals, so the list used to show "—" for Net and Gross
+    on a draft that has lines. It prices the draft the way the page does, and
+    follows a change to the quote."""
+    empty = _free(pg_client, world)
+    quote = _free(pg_client, world)
+    quote, _ = _add(pg_client, world, quote["id"], "Director", None, "1250.00", quantity="2", period_value="1")
+    rows = {r["id"]: r for r in _call(pg_client, world, "GET", "/quotes")["quotes"]}
+    assert rows[quote["id"]]["net"] == quote["net"] == "2500.00"
+    assert rows[quote["id"]]["gross"] == quote["gross"] and rows[quote["id"]]["gross"] is not None
+    # A draft with no lines is a real zero, not a missing value.
+    assert rows[empty["id"]]["net"] is not None and Decimal(rows[empty["id"]]["net"]) == 0
+    # Edit the quote: the list follows.
+    quote, _ = _add(pg_client, world, quote["id"], "Gaffer", None, "500.00")
+    again = {r["id"]: r for r in _call(pg_client, world, "GET", "/quotes")["quotes"]}
+    assert again[quote["id"]]["net"] == "3000.00"
+
+
 def test_picking_another_companys_item_is_404_and_adds_nothing(pg_client, world):
     from .company_factories import make_item
 

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Columns3 } from 'lucide-react'
 import { countryLabel } from '@/lib/countries'
 import type { Party } from '@/types'
+import { ROW, ROW_LINK } from '@/components/shared/row-link'
 
 /**
  * The Contacts list as a table that uses the whole window (P1b-4 part 4).
@@ -197,7 +198,7 @@ function cell(party: Party, key: ColumnKey): React.ReactNode {
             <Link
               href={`/contacts/${party.id}`}
               data-testid={`party-row-${party.id}`}
-              className="truncate text-sm font-medium text-text-primary hover:underline"
+              className={`truncate text-sm font-medium text-text-primary hover:underline ${ROW_LINK}`}
             >
               {party.name}
             </Link>
@@ -372,7 +373,7 @@ export function ContactsTable({
             <tr
               key={party.id}
               data-testid={`contacts-tr-${party.id}`}
-              className="border-t border-border align-middle hover:bg-bg-hover/50"
+              className={`border-t border-border align-middle ${ROW}`}
             >
               {columns.map((column) => (
                 <td
