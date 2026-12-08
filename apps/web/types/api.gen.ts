@@ -7820,7 +7820,6 @@ export interface components {
             /**
              * Value
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             value: string;
@@ -8055,10 +8054,7 @@ export interface components {
         AuditEventResponse: {
             /** Action */
             action: string;
-            /**
-             * Changes
-             * @default {}
-             */
+            /** Changes */
             changes: {
                 [key: string]: unknown;
             };
@@ -8751,7 +8747,6 @@ export interface components {
             /**
              * Amount
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             amount: string;
@@ -8875,7 +8870,6 @@ export interface components {
             /**
              * Value
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1.5000
              */
             value: string;
@@ -8916,7 +8910,6 @@ export interface components {
             /**
              * Value
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             value: string;
@@ -9039,7 +9032,6 @@ export interface components {
             /**
              * Amount
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             amount: string;
@@ -9079,7 +9071,6 @@ export interface components {
             /**
              * Open Amount
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             open_amount: string;
@@ -9307,7 +9298,6 @@ export interface components {
             /**
              * Value
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             value: string;
@@ -9509,7 +9499,6 @@ export interface components {
             /**
              * Factor
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             factor: string;
@@ -9538,7 +9527,6 @@ export interface components {
             /**
              * Period Value
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             period_value: string;
@@ -9547,7 +9535,6 @@ export interface components {
             /**
              * Quantity
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             quantity: string;
@@ -9565,14 +9552,12 @@ export interface components {
             /**
              * Unit Cost
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             unit_cost: string;
             /**
              * Unit Price
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             unit_price: string;
@@ -9898,7 +9883,6 @@ export interface components {
             /**
              * Value
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             value: string;
@@ -9908,7 +9892,6 @@ export interface components {
             /**
              * Amount
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             amount: string;
@@ -9917,7 +9900,6 @@ export interface components {
             /**
              * Base Amount
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             base_amount: string;
@@ -9947,7 +9929,6 @@ export interface components {
             /**
              * Value
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             value: string;
@@ -10008,7 +9989,6 @@ export interface components {
             /**
              * Cost Subtotal
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             cost_subtotal: string;
@@ -10019,7 +9999,6 @@ export interface components {
             /**
              * Margin
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             margin: string;
@@ -10032,14 +10011,12 @@ export interface components {
             /**
              * Subtotal
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             subtotal: string;
             /**
              * Subtotal Before Adjustments
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             subtotal_before_adjustments: string;
@@ -10136,21 +10113,18 @@ export interface components {
             /**
              * Cost Net
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             cost_net: string;
             /**
              * Discount Amount
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             discount_amount: string;
             /**
              * Gross
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             gross: string;
@@ -10163,7 +10137,6 @@ export interface components {
             /**
              * Margin
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             margin: string;
@@ -10172,7 +10145,6 @@ export interface components {
             /**
              * Net
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             net: string;
@@ -10181,7 +10153,6 @@ export interface components {
             /**
              * Period Value
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             period_value: string;
@@ -10220,14 +10191,12 @@ export interface components {
             /**
              * Cost
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             cost: string;
             /**
              * Margin
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             margin: string;
@@ -10236,7 +10205,6 @@ export interface components {
             /**
              * Net
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             net: string;
@@ -10247,7 +10215,6 @@ export interface components {
             /**
              * Subtotal
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             subtotal: string;
@@ -10264,14 +10231,12 @@ export interface components {
             /**
              * Cost
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             cost: string;
             /**
              * Margin
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             margin: string;
@@ -10280,7 +10245,6 @@ export interface components {
             /**
              * Net
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             net: string;
@@ -10296,21 +10260,18 @@ export interface components {
             /**
              * Gross
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             gross: string;
             /**
              * Net
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             net: string;
             /**
              * Vat
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             vat: string;
@@ -10495,7 +10456,9 @@ export interface components {
              */
             kind: "created" | "released" | "downloaded" | "marked_sent" | "reopened_draft" | "duplicated";
             /** Payload */
-            payload: Record<string, never>;
+            payload: {
+                [key: string]: unknown;
+            };
             /** Revision Number */
             revision_number?: number | null;
         };
@@ -10558,7 +10521,9 @@ export interface components {
             /** Name */
             name: string;
             /** Overrides */
-            overrides: Record<string, never>;
+            overrides: {
+                [key: string]: unknown;
+            };
             page: components["schemas"]["LayoutPage"];
             /**
              * Project Id
@@ -10697,7 +10662,6 @@ export interface components {
             /**
              * Amount
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             amount: string;
@@ -10731,14 +10695,12 @@ export interface components {
             /**
              * Actual
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             actual: string;
             /**
              * Committed Open
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             committed_open: string;
@@ -10747,14 +10709,12 @@ export interface components {
             /**
              * Efc
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             efc: string;
             /**
              * Estimate Cost
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             estimate_cost: string;
@@ -10771,7 +10731,6 @@ export interface components {
             /**
              * Variance
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             variance: string;
@@ -10796,14 +10755,12 @@ export interface components {
             /**
              * Efc
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             efc: string;
             /**
              * Estimate Cost
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             estimate_cost: string;
@@ -10818,7 +10775,6 @@ export interface components {
             /**
              * Open Commitments Total
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             open_commitments_total: string;
@@ -10832,14 +10788,12 @@ export interface components {
             /**
              * Unallocated Total
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             unallocated_total: string;
             /**
              * Variance
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             variance: string;
@@ -11200,7 +11154,6 @@ export interface components {
             /**
              * Amount
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             amount: string;
@@ -12964,7 +12917,6 @@ export interface components {
             /**
              * Cost
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             cost: string;
@@ -12980,7 +12932,6 @@ export interface components {
             /**
              * Margin
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             margin: string;
@@ -12991,7 +12942,6 @@ export interface components {
             /**
              * Price
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             price: string;
@@ -13016,7 +12966,6 @@ export interface components {
             /**
              * Factor
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             factor: string;
@@ -13043,7 +12992,6 @@ export interface components {
             /**
              * Billable Days
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             billable_days: string;
@@ -13052,7 +13000,6 @@ export interface components {
             /**
              * Factor
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             factor: string;
@@ -13642,7 +13589,6 @@ export interface components {
              * Kind
              * @default overbooked
              * @constant
-             * @enum {string}
              */
             kind: "overbooked";
             /** Message */
@@ -14237,7 +14183,6 @@ export interface components {
             /**
              * Amount
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             amount: string;
@@ -14399,7 +14344,9 @@ export interface components {
             /** Rows */
             rows?: components["schemas"]["LayoutRow-Input"][] | null;
             /** Settings */
-            settings?: Record<string, never>;
+            settings?: {
+                [key: string]: unknown;
+            };
             style?: components["schemas"]["BlockStyle"];
             title?: components["schemas"]["BlockTitle"];
             /** Type */
@@ -14416,7 +14363,9 @@ export interface components {
             /** Rows */
             rows?: components["schemas"]["LayoutRow-Output"][] | null;
             /** Settings */
-            settings?: Record<string, never>;
+            settings?: {
+                [key: string]: unknown;
+            };
             style?: components["schemas"]["BlockStyle"];
             title?: components["schemas"]["BlockTitle"];
             /** Type */
@@ -14656,7 +14605,6 @@ export interface components {
             /**
              * Factor
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             factor: string;
@@ -14680,7 +14628,6 @@ export interface components {
             /**
              * Period Value
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             period_value: string;
@@ -14689,7 +14636,6 @@ export interface components {
             /**
              * Quantity
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             quantity: string;
@@ -14710,7 +14656,6 @@ export interface components {
             /**
              * Unit Price
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             unit_price: string;
@@ -14723,35 +14668,30 @@ export interface components {
             /**
              * Actual
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             actual: string;
             /**
              * Committed Gross
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             committed_gross: string;
             /**
              * Committed Open
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             committed_open: string;
             /**
              * Efc
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             efc: string;
             /**
              * Estimate Cost
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             estimate_cost: string;
@@ -14760,7 +14700,6 @@ export interface components {
             /**
              * Exposure
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             exposure: string;
@@ -14779,7 +14718,6 @@ export interface components {
             /**
              * Remaining
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             remaining: string;
@@ -14791,7 +14729,6 @@ export interface components {
             /**
              * Variance
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             variance: string;
@@ -17606,7 +17543,6 @@ export interface components {
             /**
              * Factor
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             factor: string;
@@ -17618,7 +17554,6 @@ export interface components {
             /**
              * Factor
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1.5000
              */
             factor: string;
@@ -17691,7 +17626,9 @@ export interface components {
         ResolvedResponse: {
             /** Data */
             data: {
-                [key: string]: Record<string, never>;
+                [key: string]: {
+                    [key: string]: unknown;
+                };
             };
             /** Days */
             days: string[];
@@ -17799,7 +17736,9 @@ export interface components {
             /** Released By Name */
             released_by_name?: string | null;
             /** Snapshot */
-            snapshot: Record<string, never>;
+            snapshot: {
+                [key: string]: unknown;
+            };
         };
         /** RevisionList */
         RevisionList: {
@@ -17834,35 +17773,30 @@ export interface components {
             /**
              * Actual
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             actual: string;
             /**
              * Committed Gross
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             committed_gross: string;
             /**
              * Committed Open
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             committed_open: string;
             /**
              * Efc
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             efc: string;
             /**
              * Estimate Cost
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             estimate_cost: string;
@@ -17873,7 +17807,6 @@ export interface components {
             /**
              * Exposure
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             exposure: string;
@@ -17893,35 +17826,30 @@ export interface components {
             /**
              * Remaining
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             remaining: string;
             /**
              * Unallocated
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             unallocated: string;
             /**
              * Unallocated Actual
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             unallocated_actual: string;
             /**
              * Unallocated Committed Open
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             unallocated_committed_open: string;
             /**
              * Variance
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             variance: string;
@@ -18123,7 +18051,6 @@ export interface components {
             /**
              * Committed Open
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             committed_open: string;
@@ -18203,7 +18130,6 @@ export interface components {
             /**
              * Rate
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             rate: string;
@@ -18281,7 +18207,6 @@ export interface components {
             /**
              * Rate
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             rate: string;
@@ -18539,7 +18464,6 @@ export interface components {
             /**
              * Rate
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 1
              * @example 1.5000
              */
             rate: string;
@@ -18559,7 +18483,6 @@ export interface components {
             /**
              * Net
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             net: string;
@@ -18916,7 +18839,6 @@ export interface components {
              * Requires 2Fa
              * @default false
              * @constant
-             * @enum {boolean}
              */
             requires_2fa: false;
             /**
@@ -18935,14 +18857,12 @@ export interface components {
             /**
              * Cost
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             cost: string;
             /**
              * Margin
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             margin: string;
@@ -18953,7 +18873,6 @@ export interface components {
             /**
              * Price
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
-             * @default 0
              * @example 1250.00
              */
             price: string;
@@ -19103,7 +19022,6 @@ export interface components {
              * Requires 2Fa
              * @default true
              * @constant
-             * @enum {boolean}
              */
             requires_2fa: true;
             /** Setup Required */
@@ -20078,7 +19996,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
