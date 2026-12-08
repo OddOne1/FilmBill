@@ -68,6 +68,9 @@ WEB_PORT=${WEB_PORT}
 API_PORT=${API_PORT}
 MINIO_PORT=${MINIO_PORT}
 MAILPIT_UI_PORT=${MAILPIT_UI_PORT}
+# Address used in emailed links, e.g. the Cloudflare Tunnel's https URL.
+# Empty = http://LAN_IP:WEB_PORT.
+PUBLIC_URL=
 
 DATA_DIR=${DATA_DIR}
 

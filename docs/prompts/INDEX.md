@@ -105,6 +105,18 @@ for the next service that forgets to override. And
 `test_declared_dependencies.py`'s stdlib list is missing `stat`, so importing
 it fails that test; worked around here by not importing it.
 
+**2026-12-08 — the Cloudflare Tunnel.** Mathias points a tunnel
+(`https://filmbill.yon.studio`) at port 3100. The bundle had
+`NEXT_PUBLIC_API_URL=http://192.168.1.100:8100` compiled in, so on the tunnel
+Safari blocked every API call (mixed content + CORS) and sign-in showed
+"Failed to send code" — no mail was ever requested. Port 3100 is now a Caddy
+`proxy` (`deploy/server-test/Caddyfile`) that routes `/api/*` to the API with
+the prefix stripped, like production's Traefik, and the bundle is built with
+`/api`. Caddy sets `X-Real-IP` from `Cf-Connecting-Ip`/`X-Forwarded-For` so
+rate limits stay per person. Optional `PUBLIC_URL` sets the address in emailed
+links. Not run here (no Docker daemon): the proxy itself is checked only on
+the server.
+
 ## P0a — notes
 
 **Source.** FreeFrame commit `929f5f5306b54958c9c4f11bd1a283c8255eff76` ("2FA

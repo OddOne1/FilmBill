@@ -228,7 +228,7 @@ def test_only_the_browser_facing_services_publish_a_port(resolved):
     publishing = {
         name for name, svc in resolved["services"].items() if svc.get("ports")
     }
-    assert publishing == {"web", "api", "minio", "mailpit"}, (
+    assert publishing == {"proxy", "api", "minio", "mailpit"}, (
         f"unexpected set of services publishing ports: {sorted(publishing)}"
     )
 
@@ -316,14 +316,54 @@ def test_links_and_presigned_urls_use_the_lan_address(resolved):
         assert "127.0.0.1" not in env[key]
 
 
-def test_the_web_bundle_is_built_against_the_lan_api_url(resolved):
+def test_the_web_bundle_calls_the_api_on_its_own_origin(resolved):
     """`NEXT_PUBLIC_API_URL` is baked in at build time, so it is a build arg
     and not an environment variable — setting it at runtime would do nothing
-    and would look like it had worked (rule 15)."""
-    vals = _example_values()
+    and would look like it had worked (rule 15).
+
+    It is relative. The absolute LAN URL it used to be broke sign-in through
+    the Cloudflare Tunnel: an https page calling http://192.168.1.100:8100 is
+    blocked as mixed content and by CORS, so no code was ever requested."""
     web = resolved["services"]["web"]
     args = web["build"]["args"]
-    assert args["NEXT_PUBLIC_API_URL"] == f"http://{vals['LAN_IP']}:{vals['API_PORT']}"
+    assert args["NEXT_PUBLIC_API_URL"] == "/api"
+
+
+def test_the_proxy_owns_the_web_port_and_web_publishes_nothing(resolved):
+    """`/api` only exists on the page's origin if the thing on WEB_PORT routes
+    it. If web published WEB_PORT again, the bundle's `/api` calls would hit
+    Next and 404, on the LAN and through the tunnel alike."""
+    vals = _example_values()
+    services = resolved["services"]
+    assert not services["web"].get("ports"), "web publishes a port; the proxy must own WEB_PORT"
+
+    proxy = services["proxy"]
+    published = {(p["host_ip"], str(p["published"]), p["target"]) for p in proxy["ports"]}
+    assert published == {(vals["LAN_IP"], vals["WEB_PORT"], 80)}
+
+    mounts = {m["target"]: m for m in proxy.get("volumes") or []}
+    caddyfile = mounts.get("/etc/caddy/Caddyfile")
+    assert caddyfile, "the proxy has no Caddyfile mounted and would serve Caddy's default page"
+    assert Path(caddyfile["source"]) == REPO_ROOT / "deploy" / "server-test" / "Caddyfile"
+    assert caddyfile.get("read_only") is True
+
+
+def test_public_url_replaces_the_lan_address_in_emailed_links():
+    """Set PUBLIC_URL (the tunnel's https address) and every mail-sending
+    service builds links with it; leave it empty and they use the LAN URL
+    (asserted by test_links_and_presigned_urls_use_the_lan_address)."""
+    env = os.environ.copy()
+    env.update(_example_values())
+    env["PUBLIC_URL"] = "https://filmbill.example.test"
+    proc = subprocess.run(
+        ["docker", "compose", "-f", str(COMPOSE_FILE), "--env-file", str(EXAMPLE_ENV),
+         "config", "--format", "json"],
+        capture_output=True, text=True, env=env, cwd=REPO_ROOT,
+    )
+    assert proc.returncode == 0, proc.stderr
+    services = json.loads(proc.stdout)["services"]
+    for name in ("api", "worker", "email_worker", "beat"):
+        assert services[name]["environment"]["FRONTEND_URL"] == "https://filmbill.example.test", name
 
 
 def test_next_server_side_code_gets_an_internal_api_url(resolved):
