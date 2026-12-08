@@ -22,6 +22,7 @@ import { deviceCountsSentence } from '@/lib/device-counts'
 import { DeviceThumb } from './equipment/gear-chrome'
 import { GearPlanner } from './equipment/gear-planner'
 import { CrewAvailabilityView } from '../contacts/crew-availability'
+import { ROW, ROW_ABOVE, ROW_LINK } from '@/components/shared/row-link'
 
 /**
  * One tab of the Catalog (CAT-1): the items of its kinds — Crew & labour,
@@ -433,7 +434,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                 <tr
                   key={item.id}
                   data-testid="catalog-row"
-                  className="border-b border-border/60"
+                  className={`border-b border-border/60 ${ROW}`}
                 >
                   {tab === 'equipment' && (
                     <td className="py-2 pr-3">
@@ -453,7 +454,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                     )}
                     <Link
                       href={`/catalog/${item.id}`}
-                      className="font-medium text-text-primary hover:text-accent"
+                      className={`font-medium text-text-primary hover:text-accent ${ROW_LINK}`}
                     >
                       {item.display_name}
                     </Link>
@@ -517,7 +518,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                   )}
                   {tab === 'crew' && can('parties.view') && (
                     <td data-testid="catalog-row-people" className="py-2 pr-3 text-right text-text-secondary">
-                      <Link href={`/catalog/${item.id}?tab=people`} className="hover:text-accent">
+                      <Link href={`/catalog/${item.id}?tab=people`} className={`hover:text-accent ${ROW_ABOVE}`}>
                         {item.people_count ?? 0}
                       </Link>
                     </td>

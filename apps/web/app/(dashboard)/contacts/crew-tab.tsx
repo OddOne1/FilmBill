@@ -14,6 +14,7 @@ import type { CrewMember, CrewPage, CrewRoleSuggestions } from '@/types'
 import { QuickAdd } from './quick-add'
 import { CrewImport } from './crew-import'
 import { CrewAvailabilityView } from './crew-availability'
+import { ROW, ROW_ABOVE, ROW_LINK } from '@/components/shared/row-link'
 
 /**
  * Contacts → Crew: the people who can be booked on a production (UI-1
@@ -368,9 +369,9 @@ function CrewRow({
   currency: string
 }) {
   return (
-    <tr data-testid="crew-row" className="border-b border-border/60 align-top">
+    <tr data-testid="crew-row" className={`border-b border-border/60 align-top ${ROW}`}>
       <td className="py-2 pr-3">
-        <Link href={`/contacts/${member.id}`} className="font-medium text-text-primary hover:underline">
+        <Link href={`/contacts/${member.id}`} className={`font-medium text-text-primary hover:underline ${ROW_LINK}`}>
           {member.name}
         </Link>
         {member.is_team_member && <TeamChip />}
@@ -405,10 +406,10 @@ function CrewRow({
         </td>
       )}
       <td className="py-2 pr-3 text-text-secondary">
-        {member.phone ? <a href={`tel:${member.phone}`}>{member.phone}</a> : '—'}
+        {member.phone ? <a href={`tel:${member.phone}`} className={ROW_ABOVE}>{member.phone}</a> : '—'}
       </td>
       <td className="py-2 pr-3 text-text-secondary">
-        {member.email ? <a href={`mailto:${member.email}`}>{member.email}</a> : '—'}
+        {member.email ? <a href={`mailto:${member.email}`} className={ROW_ABOVE}>{member.email}</a> : '—'}
       </td>
       <td className="py-2 pr-3 text-xs text-text-secondary">{member.notes ?? ''}</td>
     </tr>

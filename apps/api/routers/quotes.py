@@ -146,7 +146,11 @@ def _quote(db: Session, membership: Membership, quote_id: uuid.UUID) -> Document
 # ─── Response shapes ────────────────────────────────────────────────────────
 
 
-def _summaries(db: Session, rows: list[Document]) -> list[QuoteSummary]:
+def _summaries(db: Session, rows: list[Document], *, price_drafts: bool = True) -> list[QuoteSummary]:
+    """One summary per quote. A draft keeps no stored totals (they are the
+    engine's until finalize), so the list prices each draft the way its own
+    page does: otherwise a draft with lines shows "—" for Net and Gross."""
+    tables = None
     project_ids = {r.project_id for r in rows if r.project_id}
     budget_ids = {r.source_budget_id for r in rows if r.source_budget_id}
     projects = {p.id: p.name for p in db.query(Project).filter(Project.id.in_(project_ids))} if project_ids else {}
@@ -154,6 +158,12 @@ def _summaries(db: Session, rows: list[Document]) -> list[QuoteSummary]:
     out = []
     for row in rows:
         totals = row.totals or {}
+        if price_drafts and row.status == "draft":
+            tables = tables or service.tax_tables(db, row.company_id)
+            try:
+                totals = service.compute(db, row, tables=tables).totals or {}
+            except service.QuoteError:
+                totals = {}  # cannot be priced yet: the page says why, the list says nothing
         out.append(
             QuoteSummary(
                 id=row.id,
@@ -192,7 +202,7 @@ def _warnings(db: Session, membership: Membership, doc: Document, computed: Opti
 
 def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
     db.refresh(doc)
-    summary = _summaries(db, [doc])[0]
+    summary = _summaries(db, [doc], price_drafts=False)[0]
     t = service.tree(db, doc)
     tables = service.tax_tables(db, doc.company_id)
     problems: list[str] = []

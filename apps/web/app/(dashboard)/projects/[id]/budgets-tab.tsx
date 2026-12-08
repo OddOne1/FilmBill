@@ -8,6 +8,7 @@ import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
 import type { Budget, Project } from '@/types'
 import { BudgetsNoAccess, BudgetsReadOnlyNotice, useProjectAccess } from '../projects-chrome'
+import { ROW, ROW_ABOVE, ROW_LINK } from '@/components/shared/row-link'
 
 /**
  * A project's budgets. Draft-only (D72): no number, no finalize — so the
@@ -145,12 +146,12 @@ export function BudgetsTab({ project }: { project: Project }) {
               key={budget.id}
               data-testid="budget-row"
               data-archived={budget.is_active ? undefined : 'true'}
-              className={`flex items-center justify-between gap-3 px-3 py-2 ${budget.is_active ? '' : 'opacity-60'}`}
+              className={`flex items-center justify-between gap-3 px-3 py-2 ${ROW} ${budget.is_active ? '' : 'opacity-60'}`}
             >
               <div className="flex items-center gap-2">
                 <Link
                   href={`/projects/${project.id}/budgets/${budget.id}`}
-                  className="text-sm font-medium text-text-primary hover:underline"
+                  className={`text-sm font-medium text-text-primary hover:underline ${ROW_LINK}`}
                 >
                   {budget.name}
                 </Link>
@@ -182,13 +183,13 @@ export function BudgetsTab({ project }: { project: Project }) {
                   onClick={() =>
                     void act(() => api.post(`/budgets/${budget.id}/restore`), 'The budget could not be restored')
                   }
-                  className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
+                  className={`inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary ${ROW_ABOVE}`}
                 >
                   <RotateCcw className="h-3 w-3" /> Restore
                 </button>
               )}
               {canEditBudgets && budget.is_active && (
-                <div className="flex items-center gap-2">
+                <div className={`flex items-center gap-2 ${ROW_ABOVE}`}>
                   {!budget.is_primary && (
                     <button
                       type="button"

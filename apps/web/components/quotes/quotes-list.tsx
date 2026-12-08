@@ -23,6 +23,7 @@ import {
   type QuoteOptions,
   type QuoteSummary,
 } from './quote-api'
+import { ROW, ROW_LINK } from '@/components/shared/row-link'
 
 export function StatusBadge({ status, withdrawn }: { status: string; withdrawn?: boolean }) {
   const tone =
@@ -150,9 +151,9 @@ export function QuotesTable({
           </thead>
           <tbody>
             {quotes.map((quote) => (
-              <tr key={quote.id} className="border-b border-border" data-testid="quote-row">
+              <tr key={quote.id} className={`border-b border-border ${ROW}`} data-testid="quote-row">
                 <td className="py-1.5">
-                  <Link href={`/quotes/${quote.id}`} className="inline-flex items-center gap-1 text-accent hover:underline">
+                  <Link href={`/quotes/${quote.id}`} className={`inline-flex items-center gap-1 text-accent hover:underline ${ROW_LINK}`}>
                     <FileText className="h-3.5 w-3.5" /> {quote.number ?? 'Draft'}
                   </Link>
                 </td>
