@@ -67,6 +67,14 @@ beforeEach(() => {
 })
 
 describe('the numbers on the sheet', () => {
+  it('the columns read in the quote editor\u2019s order, then the cost columns', async () => {
+    render(<BudgetPage />)
+    const sheet = await screen.findByTestId('budget-sheet')
+    const headers = within(sheet).getAllByRole('columnheader').map((th) => th.textContent?.trim())
+    // Same first six as the quote: Name, Amount, Days, Unit, Price, Discount. Then Sum, then what only the budget has.
+    expect(headers.filter(Boolean)).toEqual(['Name', 'Amount', 'Days', 'Unit', 'Price', 'Discount', 'Sum', 'Unit cost', 'Cost', 'Margin %'])
+  })
+
   it('a section subtotal is the engine’s, not the sum of its rows', async () => {
     render(<BudgetPage />)
     await screen.findByTestId('budget-sheet')
@@ -90,23 +98,25 @@ describe('the numbers on the sheet', () => {
     render(<BudgetPage />)
     await screen.findByTestId('budget-sheet')
     const dop = screen.getAllByTestId('line-row').find((row) => row.getAttribute('data-line') === 'l-dop')!
-    const cell = within(dop).getByLabelText('Period — DoP')
+    const cell = within(dop).getByLabelText('Days — DoP')
     expect(within(cell).getByTestId('followed-value').textContent).toBe('3')
     expect(cell.textContent).toContain('shoot_days')
 
     // Focusing it opens the ref for editing.
     fireEvent.focus(cell)
-    expect((within(dop).getByLabelText('Period — DoP') as HTMLInputElement).value).toBe('=shoot_days')
+    expect((within(dop).getByLabelText('Days — DoP') as HTMLInputElement).value).toBe('=shoot_days')
   })
 
   it('marks a line that differs from its catalog item and explains a catalog factor', async () => {
     render(<BudgetPage />)
     await screen.findByTestId('budget-sheet')
     expect(screen.getByTestId('differs-from-catalog').getAttribute('title')).toContain('1250.00')
-    const factor = screen.getByTestId('factor-explained')
-    expect(factor.textContent).toBe('2.8')
+    // There is no Factor column any more; a line that still has one says so.
+    const factor = screen.getByTestId('legacy-factor')
+    expect(factor.textContent).toContain('×2.8 multiplier')
     expect(factor.getAttribute('title')).toContain('the 5-day row')
     expect(factor.getAttribute('title')).toContain('Standard-Mietfaktoren')
+    expect(screen.queryByRole('columnheader', { name: 'Factor' })).toBeNull()
   })
 
   it('a refused calculation is shown as the API’s sentence and the sheet stays', async () => {
@@ -133,7 +143,7 @@ describe('editing', () => {
     await screen.findByTestId('budget-sheet')
     const before = calculatedFetches()
 
-    const price = screen.getByLabelText('Unit price — Gaffer')
+    const price = screen.getByLabelText('Price — Gaffer')
     fireEvent.change(price, { target: { value: '1.234,56' } })
     fireEvent.blur(price)
 
@@ -149,8 +159,8 @@ describe('editing', () => {
     vi.mocked(api.patch).mockResolvedValue({} as never)
     render(<BudgetPage />)
     await screen.findByTestId('budget-sheet')
-    fireEvent.focus(screen.getByLabelText('Period — DoP'))
-    const period = screen.getByLabelText('Period — DoP')
+    fireEvent.focus(screen.getByLabelText('Days — DoP'))
+    const period = screen.getByLabelText('Days — DoP')
     expect(period.tagName).toBe('INPUT')
     fireEvent.change(period, { target: { value: '4' } })
     fireEvent.blur(period)
@@ -161,10 +171,10 @@ describe('editing', () => {
   it('Enter moves to the same column in the next row', async () => {
     render(<BudgetPage />)
     await screen.findByTestId('budget-sheet')
-    const dopQty = screen.getByLabelText('Quantity — DoP')
+    const dopQty = screen.getByLabelText('Amount — DoP')
     dopQty.focus()
     fireEvent.keyDown(dopQty, { key: 'Enter' })
-    expect(document.activeElement).toBe(screen.getByLabelText('Quantity — Gaffer'))
+    expect(document.activeElement).toBe(screen.getByLabelText('Amount — Gaffer'))
   })
 
   it('a global that lines use cannot be removed, and says by how many', async () => {
@@ -215,7 +225,7 @@ describe('who may do what', () => {
     render(<BudgetPage />)
     await screen.findByTestId('budget-sheet')
     expect(screen.getByTestId('budget-locked').textContent).toContain('Unlock it to edit')
-    expect(screen.queryByLabelText('Unit price — Gaffer')).toBeNull()
+    expect(screen.queryByLabelText('Price — Gaffer')).toBeNull()
     expect(screen.getByTestId('budget-unlock')).toBeInTheDocument()
   })
 
@@ -224,7 +234,7 @@ describe('who may do what', () => {
     render(<BudgetPage />)
     await screen.findByTestId('budget-sheet')
     expect(screen.getByTestId('budgets-read-only')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Unit price — Gaffer')).toBeNull()
+    expect(screen.queryByLabelText('Price — Gaffer')).toBeNull()
     expect(screen.queryByTestId('budget-lock')).toBeNull()
   })
 
