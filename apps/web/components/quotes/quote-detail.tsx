@@ -529,6 +529,7 @@ function LinesTable({
               <th className="py-1.5">Name</th>
               <th className="w-16">Amount</th>
               <th className="w-16">Days</th>
+              <th className="w-16" title="The rental factor. A line is amount × days × factor × price.">Factor</th>
               <th className="w-24">Unit</th>
               <th className="w-24">Price</th>
               <th className="w-20">Discount %</th>
@@ -542,7 +543,7 @@ function LinesTable({
             {quote.groups.map((group) => (
               <React.Fragment key={group.id}>
                 <tr className="border-b border-border bg-bg-secondary/50">
-                  <td colSpan={7} className="py-1.5">
+                  <td colSpan={8} className="py-1.5">
                     {editable ? (
                       <BlurInput
                         label={`Group ${group.title}`}
@@ -612,7 +613,7 @@ function LineRow({
   const [pendingCode, setPendingCode] = React.useState<string | null>(null)
   const [reason, setReason] = React.useState('')
   const overridden = !!line.tax_override_code && line.tax_override_code !== line.tax_proposed_code
-  const decimal = (key: 'quantity' | 'period_value' | 'unit_price' | 'discount_value') => (next: string) =>
+  const decimal = (key: 'quantity' | 'period_value' | 'factor' | 'unit_price' | 'discount_value') => (next: string) =>
     onUpdate(key === 'discount_value' ? { discount_mode: 'percent', discount_value: next.trim() ? toApiDecimal(next) : null } : { [key]: toApiDecimal(next) })
   const group = quote.groups.find((g) => g.id === line.group_id)
   return (
@@ -625,6 +626,7 @@ function LineRow({
         </td>
         <td>{editable ? <BlurInput label={`Amount of ${line.name}`} value={trimZeros(line.quantity)} onSave={decimal('quantity')} /> : formatQuantity(line.quantity)}</td>
         <td>{editable ? <BlurInput label={`Days of ${line.name}`} value={trimZeros(line.period_value)} onSave={decimal('period_value')} /> : formatQuantity(line.period_value)}</td>
+        <td>{editable ? <BlurInput label={`Factor of ${line.name}`} value={trimZeros(line.factor)} onSave={decimal('factor')} /> : formatQuantity(line.factor)}</td>
         <td>
           <select aria-label={`Unit of ${line.name}`} className={fieldClass} value={line.period_unit} disabled={!editable} onChange={(e) => onUpdate({ period_unit: e.target.value as LineUpdate['period_unit'] })}>
             {PERIOD_UNITS.map((u) => (
@@ -686,7 +688,7 @@ function LineRow({
       </tr>
       {(overridden || pendingCode) && (
         <tr className="border-b border-border">
-          <td colSpan={9} className="pb-2">
+          <td colSpan={10} className="pb-2">
             <div className="rounded border border-status-warning/50 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary" data-testid="tax-override-warning">
               <AlertTriangle className="mr-1 inline h-3 w-3" />
               The tax engine proposed {line.tax_proposed_code ?? 'no code'}
