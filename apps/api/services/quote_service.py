@@ -87,6 +87,12 @@ from .document_pdf import pdf_from_rendered
 from .permissions import scoped
 
 QUOTE = "quote"
+INVOICE = "invoice"
+CREDIT_NOTE = "credit_note"
+#: What a message calls each document type (I1): the editing functions below
+#: serve quotes, invoices and credit notes, and a refusal must name the one
+#: the person is looking at.
+NOUNS = {QUOTE: "quote", INVOICE: "invoice", CREDIT_NOTE: "credit note"}
 ZERO = Decimal("0")
 ONE = Decimal("1")
 POSITION_STEP = 10
@@ -94,7 +100,7 @@ MAX_TEXT = 5000
 MAX_REASON = 2000
 
 HEADER_AUDITED = (
-    "party_id", "language", "view_mode", "valid_until", "service_period_start", "service_period_end",
+    "party_id", "language", "view_mode", "valid_until", "due_date", "service_period_start", "service_period_end",
     "title", "payment_terms_choice", "payment_terms_text", "intro_text", "closing_text", "reference",
     "contact_user_id", "contact_text", "tax_override_code", "tax_override_reason", "project_id",
 )
@@ -162,13 +168,24 @@ def display_status(doc: Document, today: Optional[date] = None) -> str:
     return doc.status
 
 
+def noun(doc: Document) -> str:
+    return NOUNS.get(doc.type, "document")
+
+
+def act(doc: Document, what: str) -> str:
+    """An audit action named for the document's type: `quote.line_added`,
+    `invoice.line_added`, `credit_note.line_added`."""
+    return f"{doc.type}.{what}"
+
+
 def editable(doc: Document) -> None:
     if doc.status != "draft":
-        raise QuoteConflict(
-            f"This quote is {doc.status} and cannot be changed. Make a new version to change it."
+        how = "Make a new version to change it." if doc.type == QUOTE else (
+            "Issue a credit note and a new invoice to correct it." if doc.type == INVOICE else "Issue a new credit note to correct it."
         )
+        raise QuoteConflict(f"This {noun(doc)} is {doc.status} and cannot be changed. {how}")
     if doc.withdrawn_at is not None:
-        raise QuoteConflict("This quote was withdrawn and cannot be changed.")
+        raise QuoteConflict(f"This {noun(doc)} was withdrawn and cannot be changed.")
 
 
 def user_names(db: Session, ids: Iterable[Optional[uuid.UUID]]) -> dict[uuid.UUID, str]:
@@ -330,6 +347,11 @@ def propose_lines(db: Session, company: Company, doc: Document, lines: Iterable[
     Returns the engine's warnings as sentences: an unverified VAT ID is a
     warning on the quote, never a block (D49) — and only where the engine
     says it matters (a business abroad), never for a domestic customer."""
+    if doc.type == CREDIT_NOTE:
+        # A credit note reverses what the invoice charged, so it keeps the
+        # invoice's tax codes (copied with the lines); only a line added by
+        # hand gets one proposed (I1).
+        lines = [line for line in lines if not line.tax_proposed_code]
     proposals, warnings = _proposals(db, company, doc.recipient, doc.language, lines)
     for line, proposal in proposals:
         line.tax_proposed_code = None if proposal.blocking else proposal.code
@@ -502,6 +524,10 @@ def engine_data(doc: Document, t: Tree) -> dict:
             "tax_ref": effective_code(doc, line) or "",
             "kind": line.kind or "",
         }
+        if doc.type == CREDIT_NOTE:
+            # A credit note IS a correction: the engine refuses negative
+            # quantities unless the line says so (SCOPE §5.3, A1).
+            payload["allow_negative"] = True
         if line.discount_mode:
             payload["discount"] = {"mode": line.discount_mode, "value": line.discount_value or ZERO}
         return payload
@@ -545,7 +571,10 @@ _DISPLAY_ONLY_WARNINGS = frozenset({WARN_MIXED_DAYS_IN_GROUP, WARN_COLLAPSED_PRI
 
 
 def _s(value: Optional[Decimal]) -> Optional[str]:
-    return None if value is None else format(value, "f")
+    if value is None:
+        return None
+    # A credit note's zero VAT is -28 729.78 × 0 = -0.00 in Decimal; it is zero.
+    return format(abs(value) if value == 0 else value, "f")
 
 
 def compute(db: Session, doc: Document, *, t: Optional[Tree] = None, tables: Optional[TaxTables] = None) -> Computed:
@@ -763,6 +792,45 @@ DEFAULT_TEXTS: dict[tuple[str, str], str] = {
         "Kind regards\n{sender_name}\n{company_name}"
     ),
 }
+#: I1: the built-in texts of an invoice and of a credit note. [Guessing] —
+#: written by Claude for I1, to be read by Mathias (SCOPE D-row).
+INVOICE_TEXTS: dict[tuple[str, str], str] = {
+    ("de", "intro"): (
+        "Sehr geehrte Damen und Herren,\n\n"
+        "für unsere Leistungen im Projekt {project_name} erlauben wir uns, Ihnen Folgendes in Rechnung zu stellen:"
+    ),
+    ("de", "closing"): (
+        "Wir danken für Ihren Auftrag und bitten um Überweisung des Rechnungsbetrags unter Angabe der Rechnungsnummer.\n\n"
+        "Mit freundlichen Grüßen\n{contact_name}"
+    ),
+    ("en", "intro"): (
+        "Dear Sir or Madam,\n\n"
+        "for our services on {project_name} we invoice you as follows:"
+    ),
+    ("en", "closing"): (
+        "Thank you for your order. Please transfer the invoice amount and quote the invoice number.\n\n"
+        "Kind regards\n{contact_name}"
+    ),
+}
+CREDIT_NOTE_TEXTS: dict[tuple[str, str], str] = {
+    ("de", "intro"): (
+        "Sehr geehrte Damen und Herren,\n\n"
+        "zu unserer Rechnung stellen wir Ihnen folgende Korrektur aus:"
+    ),
+    ("de", "closing"): (
+        "Der Betrag wird Ihnen gutgeschrieben bzw. erstattet.\n\n"
+        "Mit freundlichen Grüßen\n{contact_name}"
+    ),
+    ("en", "intro"): (
+        "Dear Sir or Madam,\n\n"
+        "we are issuing the following correction to our invoice:"
+    ),
+    ("en", "closing"): (
+        "The amount will be credited or refunded to you.\n\n"
+        "Kind regards\n{contact_name}"
+    ),
+}
+DEFAULT_TEXTS_BY_TYPE = {QUOTE: DEFAULT_TEXTS, INVOICE: INVOICE_TEXTS, CREDIT_NOTE: CREDIT_NOTE_TEXTS}
 TEXT_VARIABLES = ("customer_name", "project_name", "valid_until", "contact_name")
 #: The email texts know the number and who is sending (Q3).
 EMAIL_VARIABLES = TEXT_VARIABLES + ("number", "sender_name", "company_name")
@@ -783,7 +851,7 @@ def text_template(db: Session, company_id, language: str, kind: str, document_ty
         )
         .first()
     )
-    return row.body if row is not None else DEFAULT_TEXTS[(language, kind)]
+    return row.body if row is not None else DEFAULT_TEXTS_BY_TYPE.get(document_type, DEFAULT_TEXTS)[(language, kind)]
 
 
 def fill_text(template: str, values: dict[str, str], variables: tuple[str, ...] = TEXT_VARIABLES) -> str:
@@ -1016,7 +1084,7 @@ def create(
     _fill_texts(db, doc, project_row)
     propose_lines(db, company, doc, active_lines(db, doc))
     audit.record(
-        db, actor, doc, "quote.created", None,
+        db, actor, doc, act(doc, "created"), None,
         {
             "budget": budget_row.name if budget_row is not None else None,
             "project": project_row.name if project_row is not None else None,
@@ -1028,8 +1096,8 @@ def create(
 
 def _fill_texts(db: Session, doc: Document, project_row: Optional[Project] = None) -> None:
     values = text_values(db, doc, project_row)
-    doc.intro_text = fill_text(text_template(db, doc.company_id, doc.language, "intro"), values)
-    doc.closing_text = fill_text(text_template(db, doc.company_id, doc.language, "closing"), values)
+    doc.intro_text = fill_text(text_template(db, doc.company_id, doc.language, "intro", doc.type), values)
+    doc.closing_text = fill_text(text_template(db, doc.company_id, doc.language, "closing", doc.type), values)
 
 
 # ─── Edit (draft only) ──────────────────────────────────────────────────────
@@ -1062,11 +1130,11 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
     texts_were_default = False
     if "language" in changes and changes["language"] != doc.language:
         if changes["language"] not in DOCUMENT_LANGUAGES:
-            raise QuoteError("Choose German or English as the quote's language.")
+            raise QuoteError(f"Choose German or English as the {noun(doc)}'s language.")
         values = text_values(db, doc)
         texts_were_default = (
-            (doc.intro_text or "") == fill_text(text_template(db, doc.company_id, doc.language, "intro"), values)
-            and (doc.closing_text or "") == fill_text(text_template(db, doc.company_id, doc.language, "closing"), values)
+            (doc.intro_text or "") == fill_text(text_template(db, doc.company_id, doc.language, "intro", doc.type), values)
+            and (doc.closing_text or "") == fill_text(text_template(db, doc.company_id, doc.language, "closing", doc.type), values)
         )
         doc.language = changes["language"]
     if "party_id" in changes and changes["party_id"] != doc.party_id:
@@ -1077,7 +1145,7 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
         if changes["view_mode"] not in VIEW_MODES:
             raise QuoteError("Choose Lines or Groups only as the view.")
         doc.view_mode = changes["view_mode"]
-    for name in ("valid_until", "service_period_start", "service_period_end"):
+    for name in ("valid_until", "due_date", "service_period_start", "service_period_end"):
         if name in changes:
             setattr(doc, name, changes[name])
     if doc.service_period_start and doc.service_period_end and doc.service_period_end < doc.service_period_start:
@@ -1119,15 +1187,15 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
         code = _check_code(db, doc.company_id, changes["tax_override_code"])
         reason = _clean(changes.get("tax_override_reason"), what="reason", limit=MAX_REASON)
         if code and not reason:
-            raise QuoteError("Say why the whole quote uses a different tax code. The reason is kept in the audit log.")
+            raise QuoteError(f"Say why the whole {noun(doc)} uses a different tax code. The reason is kept in the audit log.")
         doc.tax_override_code = code
         doc.tax_override_reason = reason if code else None
     if texts_were_default:
         _fill_texts(db, doc)
     propose_lines(db, company, doc, active_lines(db, doc))
     after = audit.snapshot(doc, HEADER_AUDITED)
-    action = "quote.tax_override" if before.get("tax_override_code") != after.get("tax_override_code") else "quote.updated"
-    audit.record(db, actor, doc, action, before, after, reason=doc.tax_override_reason if action == "quote.tax_override" else None, fields=HEADER_AUDITED)
+    action = act(doc, "tax_override") if before.get("tax_override_code") != after.get("tax_override_code") else act(doc, "updated")
+    audit.record(db, actor, doc, action, before, after, reason=doc.tax_override_reason if action == act(doc, "tax_override") else None, fields=HEADER_AUDITED)
     db.flush()
     return doc
 
@@ -1232,7 +1300,7 @@ def add_line(db: Session, membership, doc: Document, body: dict, *, actor: audit
     db.flush()
     propose_lines(db, membership.company, doc, [line])
     _check_priced(db, doc)
-    audit.record(db, actor, line, "quote.line_added", None, audit.snapshot(line, LINE_FIELDS), fields=LINE_FIELDS, company_id=doc.company_id)
+    audit.record(db, actor, line, act(doc, "line_added"), None, audit.snapshot(line, LINE_FIELDS), fields=LINE_FIELDS, company_id=doc.company_id)
     return line
 
 
@@ -1243,8 +1311,8 @@ def update_line(db: Session, membership, doc: Document, line: DocumentLine, chan
     db.flush()
     _check_priced(db, doc)
     after = audit.snapshot(line, LINE_FIELDS)
-    action = "quote.tax_override" if before.get("tax_override_code") != after.get("tax_override_code") else "quote.line_updated"
-    audit.record(db, actor, line, action, before, after, reason=line.tax_override_reason if action == "quote.tax_override" else None, fields=LINE_FIELDS)
+    action = act(doc, "tax_override") if before.get("tax_override_code") != after.get("tax_override_code") else act(doc, "line_updated")
+    audit.record(db, actor, line, action, before, after, reason=line.tax_override_reason if action == act(doc, "tax_override") else None, fields=LINE_FIELDS)
     return line
 
 
@@ -1252,7 +1320,7 @@ def remove_line(db: Session, doc: Document, line: DocumentLine, *, actor: audit.
     editable(doc)
     line.is_active = False
     db.flush()
-    audit.record(db, actor, line, "quote.line_removed", {"name": line.name}, None)
+    audit.record(db, actor, line, act(doc, "line_removed"), {"name": line.name}, None)
 
 
 def update_group(db: Session, doc: Document, group_id, changes: dict, *, actor: audit.Actor) -> DocumentGroup:
@@ -1266,7 +1334,7 @@ def update_group(db: Session, doc: Document, group_id, changes: dict, *, actor: 
     if "position" in changes and changes["position"] is not None:
         group.position = int(changes["position"])
     db.flush()
-    audit.record(db, actor, group, "quote.group_updated", before, {"title": group.title, "description": group.description, "position": group.position})
+    audit.record(db, actor, group, act(doc, "group_updated"), before, {"title": group.title, "description": group.description, "position": group.position})
     return group
 
 
@@ -1298,7 +1366,7 @@ def add_adjustment(db: Session, doc: Document, body: dict, *, actor: audit.Actor
     _apply_adjustment(db, doc, row, body | {"label": body.get("label")})
     db.flush()
     _check_priced(db, doc)
-    audit.record(db, actor, row, "quote.adjustment_added", None, audit.snapshot(row, ADJUSTMENT_FIELDS), fields=ADJUSTMENT_FIELDS)
+    audit.record(db, actor, row, act(doc, "adjustment_added"), None, audit.snapshot(row, ADJUSTMENT_FIELDS), fields=ADJUSTMENT_FIELDS)
     return row
 
 
@@ -1308,7 +1376,7 @@ def update_adjustment(db: Session, doc: Document, row: DocumentAdjustment, body:
     _apply_adjustment(db, doc, row, body)
     db.flush()
     _check_priced(db, doc)
-    audit.record(db, actor, row, "quote.adjustment_updated", before, audit.snapshot(row, ADJUSTMENT_FIELDS), fields=ADJUSTMENT_FIELDS)
+    audit.record(db, actor, row, act(doc, "adjustment_updated"), before, audit.snapshot(row, ADJUSTMENT_FIELDS), fields=ADJUSTMENT_FIELDS)
     return row
 
 
@@ -1316,7 +1384,7 @@ def remove_adjustment(db: Session, doc: Document, row: DocumentAdjustment, *, ac
     editable(doc)
     row.is_active = False
     db.flush()
-    audit.record(db, actor, row, "quote.adjustment_removed", {"label": row.label}, None)
+    audit.record(db, actor, row, act(doc, "adjustment_removed"), {"label": row.label}, None)
 
 
 # ─── Groups, removing and moving (Q2) ───────────────────────────────────────
@@ -1345,7 +1413,7 @@ def add_group(db: Session, doc: Document, body: dict, *, actor: audit.Actor) -> 
     if parent is not None and parent.parent_id is not None:
         raise QuoteError(
             f"“{parent.title}” is already inside a group. Groups go two levels deep at most; "
-            "add the new group to a top-level group or to the quote."
+            f"add the new group to a top-level group or to the {noun(doc)}."
         )
     group = DocumentGroup(
         company_id=doc.company_id, document_id=doc.id, parent_id=parent.id if parent else None,
@@ -1356,7 +1424,7 @@ def add_group(db: Session, doc: Document, body: dict, *, actor: audit.Actor) -> 
     db.add(group)
     db.flush()
     audit.record(
-        db, actor, group, "quote.group_added", None,
+        db, actor, group, act(doc, "group_added"), None,
         {"title": group.title, "parent": parent.title if parent else None, "position": group.position},
     )
     return group
@@ -1428,7 +1496,7 @@ def remove_group(db: Session, doc: Document, group_id, mode: Optional[str], *, a
     db.flush()
     _check_priced(db, doc)
     audit.record(
-        db, actor, group, "quote.group_removed",
+        db, actor, group, act(doc, "group_removed"),
         {"title": group.title, "lines": len(lines), "groups": len(groups)},
         {
             "mode": mode or "empty",
@@ -1491,7 +1559,7 @@ def move(
     _check_priced(db, doc)
     names = {g.id: g.title for g in t.groups}
     audit.record(
-        db, actor, item, "quote.moved",
+        db, actor, item, act(doc, "moved"),
         {"from": names.get(before["group"]) if before["group"] else None, "position": before["position"]},
         {"kind": kind, "name": item.name if kind == LINE else item.title,
          "to": target.title if target else None, "index": index, "position": item.position},
@@ -1662,7 +1730,7 @@ def add_picked(
     _check_priced(db, doc)
     for line, pick in zip(lines, picks):
         audit.record(
-            db, actor, line, "quote.line_added", None,
+            db, actor, line, act(doc, "line_added"), None,
             audit.snapshot(line, LINE_FIELDS) | {"picked_from": pick["source"]}, company_id=doc.company_id,
         )
     return lines
@@ -1937,9 +2005,9 @@ def print_data(
     tables = tax_tables(db, doc.company_id)
     computed = computed or compute(db, doc, tables=tables)
     recipient = doc.recipient or {}
-    return {
+    data = {
         "schema": 1,
-        "type": QUOTE,
+        "type": doc.type,
         "language": doc.language,
         "currency": doc.currency,
         "draft": draft,
@@ -1947,7 +2015,8 @@ def print_data(
         "version": doc.version,
         "title": doc.title or (project_row.name if project_row else ""),
         "document_date": (document_date or doc.document_date or date.today()).isoformat(),
-        "valid_until": doc.valid_until.isoformat() if doc.valid_until else None,
+        "valid_until": doc.valid_until.isoformat() if doc.valid_until and doc.type == QUOTE else None,
+        "due_date": doc.due_date.isoformat() if doc.due_date else None,
         "service_period": (
             [doc.service_period_start.isoformat(), (doc.service_period_end or doc.service_period_start).isoformat()]
             if doc.service_period_start
@@ -1980,6 +2049,16 @@ def print_data(
             "override_reason": doc.tax_override_reason,
         },
     }
+    # I1: what an invoice came from and what a credit note corrects, as the
+    # source stood when this one was finalized (the snapshot keeps it).
+    source = db.get(Document, doc.source_document_id) if doc.source_document_id else None
+    if source is not None and source.company_id == doc.company_id and doc.type in (INVOICE, CREDIT_NOTE):
+        data["corrects" if doc.type == CREDIT_NOTE else "quote_ref"] = {
+            "number": source.number,
+            "date": source.document_date.isoformat() if source.document_date else None,
+            "reason": doc.credit_reason if doc.type == CREDIT_NOTE else None,
+        }
+    return data
 
 
 def _theme(db: Session, company_id) -> dict:
@@ -2038,14 +2117,14 @@ def finalize_check(db: Session, membership, doc: Document, document_date: Option
     for problem in computed.problems:
         checks.append(Check("tax_problem", problem, blocking=True))
     if not active_lines(db, doc):
-        checks.append(Check("no_lines", "This quote has no lines. Add at least one.", blocking=True))
+        checks.append(Check("no_lines", f"This {noun(doc)} has no lines. Add at least one.", blocking=True))
 
     number = doc.number
     out_of_order = None
     if doc.number is None:
-        series = numbering.active_series(db, company_id=company.id, document_type=QUOTE)
+        series = numbering.active_series(db, company_id=company.id, document_type=doc.type)
         if series is None:
-            checks.append(Check("no_series", "Your company has no active number series for quotes. Add one in Settings → Company → Number series.", blocking=True))
+            checks.append(Check("no_series", f"Your company has no active number series for {noun(doc)}s. Add one in Settings → Company → Number series.", blocking=True))
         else:
             plan = numbering.plan_number(db, series, when)
             number = plan.number
@@ -2059,24 +2138,26 @@ def finalize_check(db: Session, membership, doc: Document, document_date: Option
 
     # Refresh the customer: the snapshot the quote will carry is today's.
     party_row = db.get(Party, doc.party_id)
-    recipient = resolve_recipient(db, company, party_row) if party_row else (doc.recipient or {})
+    recipient = (
+        resolve_recipient(db, company, party_row) if party_row and doc.type != CREDIT_NOTE else (doc.recipient or {})
+    )
     if not recipient.get("has_address"):
-        checks.append(Check("customer_address_missing", "The customer has no billing address. Add one on the customer, or the quote goes out without it."))
+        checks.append(Check("customer_address_missing", f"The customer has no billing address. Add one on the customer, or the {noun(doc)} goes out without it."))
     # Asked of the tax engine with the customer as of now: it warns about an
     # unverified VAT ID only where one would change the tax (D49).
     for code, text in _proposals(db, company, recipient, doc.language, active_lines(db, doc))[1]:
         checks.append(Check("vat_id_not_verified" if code == "buyer_vat_id_not_verified" else f"tax_{code}", text))
     missing = missing_company_fields(company_block(db, company))
     if missing:
-        checks.append(Check("company_footer_incomplete", f"Your company's details are missing: {', '.join(missing)}. Add them in Settings → Company; the quote prints without them."))
-    if payment_terms_printed(doc.payment_terms_choice, doc.payment_terms_text, doc.language) is None:
-        checks.append(Check("no_payment_terms", "No payment terms on this quote."))
+        checks.append(Check("company_footer_incomplete", f"Your company's details are missing: {', '.join(missing)}. Add them in Settings → Company; the {noun(doc)} prints without them."))
+    if doc.type != CREDIT_NOTE and payment_terms_printed(doc.payment_terms_choice, doc.payment_terms_text, doc.language) is None:
+        checks.append(Check("no_payment_terms", f"No payment terms on this {noun(doc)}."))
     lines = active_lines(db, doc)
     overrides = [l.name for l in lines if l.tax_override_code]
     if doc.tax_override_code or overrides:
         names = ", ".join(overrides) if overrides else "every line"
-        checks.append(Check("tax_overrides", f"This quote uses a tax code other than the proposed one on: {names}."))
-    if doc.source_budget_id:
+        checks.append(Check("tax_overrides", f"This {noun(doc)} uses a tax code other than the proposed one on: {names}."))
+    if doc.source_budget_id and doc.type == QUOTE:
         source = db.get(Budget, doc.source_budget_id)
         if source is not None and doc.budget_net_at_copy is not None:
             now = budget_quote_net(db, source)
@@ -2117,9 +2198,9 @@ def finalize(
     editable(locked)
     company = membership.company
     when = document_date or numbering.document_date_in_company_timezone(company)
-    if valid_until is not None:
+    if locked.type == QUOTE and valid_until is not None:
         locked.valid_until = valid_until
-    if locked.valid_until is not None and locked.valid_until < when:
+    if locked.type == QUOTE and locked.valid_until is not None and locked.valid_until < when:
         raise QuoteError("The quote would be valid until a date before its own date. Choose a later valid-until date.")
     check = finalize_check(db, membership, locked, when)
     blocking = [c["message"] for c in check["checks"] if c["blocking"]]
@@ -2128,26 +2209,27 @@ def finalize(
     if check["out_of_order"] and not confirm_out_of_order:
         raise QuoteConflict(
             check["out_of_order"]["message"]
-            + " Confirm that this quote is meant to be dated earlier, then finalize again."
+            + f" Confirm that this {noun(locked)} is meant to be dated earlier, then finalize again."
         )
 
     # The customer as of now, frozen with the quote.
     party_row = db.get(Party, locked.party_id)
-    if party_row is not None:
+    if party_row is not None and locked.type != CREDIT_NOTE:
+        # A credit note keeps the recipient the invoice printed (I1).
         locked.recipient = resolve_recipient(db, company, party_row)
         propose_lines(db, company, locked, active_lines(db, locked))
 
     if locked.number is None:
         plan = numbering.allocate_number(
-            db, company_id=company.id, document_type=QUOTE, document_date=when,
+            db, company_id=company.id, document_type=locked.type, document_date=when,
             entity_type="documents", entity_id=locked.id, actor=actor,
         )
-        series = numbering.active_series(db, company_id=company.id, document_type=QUOTE)
+        series = numbering.active_series(db, company_id=company.id, document_type=locked.type)
         locked.number = plan.number
         locked.series_id = series.id if series is not None else None
         if check["out_of_order"]:
             audit.record(
-                db, actor, locked, "quote.backdated_confirmed", None,
+                db, actor, locked, act(locked, "backdated_confirmed"), None,
                 {"document_date": when, "number": plan.number, "latest_number": check["out_of_order"]["latest_number"]},
                 reason=check["out_of_order"]["message"],
             )
@@ -2157,7 +2239,8 @@ def finalize(
     rendered = render_data(db, locked.company_id, data)
     pdf = pdf_from_rendered(rendered)
     digest = hashlib.sha256(pdf).hexdigest()
-    key = f"documents/{locked.company_id}/quotes/{locked.chain_id}/v{locked.version}-{digest[:16]}.pdf"
+    folder = {QUOTE: "quotes", INVOICE: "invoices", CREDIT_NOTE: "credit-notes"}[locked.type]
+    key = f"documents/{locked.company_id}/{folder}/{locked.chain_id}/v{locked.version}-{digest[:16]}.pdf"
     s3_service.put_object(key, pdf, content_type="application/pdf")
     db.add(
         DocumentVersion(
@@ -2174,7 +2257,7 @@ def finalize(
             earlier.superseded_at = locked.finalized_at
     db.flush()
     audit.record(
-        db, actor, locked, "quote.finalized", {"status": "draft"},
+        db, actor, locked, act(locked, "finalized"), {"status": "draft"},
         {"status": "finalized", "number": locked.number, "version": locked.version, "sha256": digest, "net": computed.totals["net"], "gross": computed.totals["gross"]},
     )
     return locked
@@ -2186,7 +2269,7 @@ def finalize(
 def stored_version(db: Session, doc: Document) -> DocumentVersion:
     row = db.query(DocumentVersion).filter(DocumentVersion.document_id == doc.id).first()
     if row is None:
-        raise QuoteConflict("This quote is a draft and has no stored PDF yet. Download the draft PDF, or finalize it.")
+        raise QuoteConflict(f"This {noun(doc)} is a draft and has no stored PDF yet. Download the draft PDF, or finalize it.")
     return row
 
 
@@ -2212,9 +2295,9 @@ def stored_pdf(db: Session, doc: Document, *, actor: audit.Actor) -> tuple[bytes
 
 def _open(doc: Document, what: str) -> None:
     if doc.status == "draft":
-        raise QuoteConflict(f"This quote is a draft. Finalize it before it can be {what}.")
+        raise QuoteConflict(f"This {noun(doc)} is a draft. Finalize it before it can be {what}.")
     if doc.withdrawn_at is not None:
-        raise QuoteConflict("This quote was withdrawn.")
+        raise QuoteConflict(f"This {noun(doc)} was withdrawn.")
     if doc.superseded_at is not None:
         raise QuoteConflict(f"A later version of this quote exists. Open version {doc.version + 1} or later.")
 
@@ -2233,7 +2316,7 @@ def mark_sent(db: Session, doc: Document, note: Optional[str], *, actor: audit.A
         doc.status = "sent"
     doc.sent_at = doc.sent_at or datetime.now(timezone.utc)
     db.flush()
-    audit.record(db, actor, doc, "quote.marked_sent", {"status": before}, {"status": doc.status}, reason=note)
+    audit.record(db, actor, doc, act(doc, "marked_sent"), {"status": before}, {"status": doc.status}, reason=note)
     return entry
 
 

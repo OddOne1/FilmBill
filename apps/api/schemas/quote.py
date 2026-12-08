@@ -349,6 +349,17 @@ class LinkedBudget(BaseModel):
     project_id: uuid.UUID
 
 
+class QuoteInvoiceRef(BaseModel):
+    """An invoice made from this quote (I1)."""
+
+    id: uuid.UUID
+    number: Optional[str] = None
+    status: str
+    display_status: str
+    gross: Optional[str] = None
+    document_date: Optional[date] = None
+
+
 class QuoteDetail(QuoteSummary):
     language: str
     view_mode: str
@@ -392,6 +403,10 @@ class QuoteDetail(QuoteSummary):
     #: (the page refreshes itself while one is).
     emails: list[EmailOut] = []
     email_pending: bool = False
+    #: I1: the invoices made from this quote, and why one cannot be made now
+    #: (also the disabled button's reason). Empty on an invoice or credit note.
+    invoices: list[QuoteInvoiceRef] = []
+    invoice_refusal: Optional[str] = None
 
 
 class PreviewResponse(BaseModel):

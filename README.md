@@ -13,10 +13,12 @@ and open source so anyone else can run it on their own server.
 
 > **Status: early, in active development.** The platform foundation, contacts,
 > tax, catalog, projects with budgets and cost tracking, a crew and gear
-> calendar, call sheets and **quotes** (created from a budget, numbered
-> gap-free when finalized, with a stored PDF) are built. **Invoices, credit
-> notes and the accounting journal are not built yet**, and there has been no
-> release: nothing here should be used for real bookkeeping. See
+> calendar, call sheets, **quotes**, and (first slice) **invoices and credit
+> notes** (created from a quote or from nothing, numbered gap-free when
+> finalized, with a stored PDF, payments recorded by hand) are built. Sending
+> documents by email, partial and advance invoices and the accounting journal
+> are not built yet, and there has been no release: nothing here should be
+> used for real bookkeeping. See
 > [`docs/prompts/INDEX.md`](docs/prompts/INDEX.md) for what has been built and
 > [`docs/SCOPE.md`](docs/SCOPE.md) for where it is going.
 

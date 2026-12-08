@@ -319,6 +319,8 @@ EXPECTED_SCENARIOS = frozenset(
         # B1.2: a line opting out of an adjustment's role.
         "role-exempt-line",
         "role-exempt-kinds-fee",
+        # I1: a credit note mirrors its invoice, amount discounts included.
+        "credit-note-mirror",
     }
 )
 

@@ -25,6 +25,8 @@ neither party published.
 """
 
 import uuid
+from datetime import date
+from decimal import Decimal
 
 import pytest
 from fastapi.openapi.utils import get_openapi
@@ -140,10 +142,15 @@ _SCOPED_PREFIXES = (
     # Q2. The New quote dialog's options when there is no project — a new
     # top-level path, so it was invisible here until this line.
     "/quote-options",
+    # I1. Invoices and credit notes: two more top-level paths, invisible to
+    # this guard until they were named (it caught only `POST
+    # /quotes/{quote_id}/invoice`, which sits under `/quotes`).
+    "/invoices",
+    "/credit-notes",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
-    "/documents", "/quotes", "/quote-options",
+    "/documents", "/quotes", "/quote-options", "/invoices", "/credit-notes",
 )
 
 
@@ -187,6 +194,36 @@ def _decodable_png() -> bytes:
     out = io.BytesIO()
     Image.new("RGB", (2, 2), (10, 20, 30)).save(out, format="PNG")
     return out.getvalue()
+
+
+
+def _document_cases(prefix: str) -> dict:
+    """The routes `/invoices` and `/credit-notes` share (I1), with the same
+    bodies the quote's cases use."""
+    item = prefix + "/{doc_id}"
+    return {
+        f"GET {prefix}": {"body": None},
+        f"GET {item}": {"body": None},
+        f"PATCH {item}": {"body": {"title": "Stolen"}},
+        f"POST {item}/lines": {"body": {"name": "Stolen", "unit_price": "1"}},
+        f"PATCH {item}/lines/{{line_id}}": {"body": {"name": "Stolen"}},
+        f"POST {item}/lines/{{line_id}}/remove": {"body": {}},
+        f"PATCH {item}/groups/{{group_id}}": {"body": {"title": "Stolen"}},
+        f"POST {item}/adjustments": {"body": {"label": "Stolen", "type": "discount", "mode": "percent", "value": "5"}},
+        f"PATCH {item}/adjustments/{{adjustment_id}}": {"body": {"label": "Stolen"}},
+        f"POST {item}/adjustments/{{adjustment_id}}/remove": {"body": {}},
+        f"GET {item}/preview": {"body": None},
+        f"GET {item}/draft.pdf": {"body": None},
+        f"GET {item}/finalize-check": {"body": None},
+        f"POST {item}/finalize": {"body": {}},
+        f"GET {item}/pdf": {"body": None},
+        f"POST {item}/mark-sent": {"body": {"note": "Stolen"}},
+        f"GET {item}/pick-options": {"body": None},
+        f"POST {item}/lines/pick": {"body": {"picks": [{"source": "item", "id": "00000000-0000-4000-8000-000000000001"}]}},
+        f"POST {item}/groups": {"body": {"title": "Stolen"}},
+        f"POST {item}/groups/{{group_id}}/remove": {"body": {"lines": "with_lines"}},
+        f"POST {item}/move": {"body": {"kind": "line", "id": "00000000-0000-4000-8000-000000000001", "index": 0}},
+    }
 
 
 CASES: dict[str, object] = {
@@ -865,6 +902,20 @@ CASES: dict[str, object] = {
     "POST /quotes/{quote_id}/groups/{group_id}/remove": {"body": {"lines": "with_lines"}},
     "POST /quotes/{quote_id}/move": {"body": {"kind": "line", "id": "00000000-0000-4000-8000-000000000001", "index": 0}},
     "POST /quotes/{quote_id}/create-budget": {"body": {}},
+    # I1: invoices and credit notes. One router builds both prefixes, so one
+    # case list does: `_document_cases` writes the bodies once. `{doc_id}` is
+    # B's invoice on `/invoices` and B's credit note on `/credit-notes` (see
+    # `_send`); an invoice's id on the credit-note route would also answer 404,
+    # but for the wrong reason, which is the silent failure this file exists
+    # to prevent.
+    "POST /quotes/{quote_id}/invoice": {"body": {}},
+    **_document_cases("/invoices"),
+    **_document_cases("/credit-notes"),
+    "POST /invoices": {"body": {}, "body_rows": {"party_id": "party_in_b"}},
+    "POST /invoices/{doc_id}/copy": {"body": {}},
+    "POST /invoices/{doc_id}/credit-note": {"body": {"reason": "Stolen"}},
+    "POST /invoices/{doc_id}/payments": {"body": {"paid_on": "2026-12-01", "amount": "1.00"}},
+    "POST /invoices/{doc_id}/payments/{payment_id}/void": {"body": {"reason": "Stolen"}},
     # Company-level texts: no row id, the header is the whole boundary.
     "GET /company/document-texts": {"body": None},
     "PUT /company/document-texts/{document_type}/{language}/{kind}": {"body": {"body": "Stolen"}},
@@ -922,6 +973,10 @@ OTHER_COMPANY_ROWS = {
     "{asset_id}": "asset_in_b",
     "{sheet_id}": "call_sheet_in_b",
     "{quote_id}": "quote_in_b",
+    # I1: B's invoice (and, for `/credit-notes`, B's credit note: `_send`
+    # swaps it in) and a payment recorded on B's invoice.
+    "{doc_id}": "invoice_in_b",
+    "{payment_id}": "payment_in_b",
     # Not a row id: a revision NUMBER. B's sheet has a revision 1, so the
     # number names a real revision — of a sheet A must not reach.
     "{number}": "revision_number_in_b",
@@ -1143,9 +1198,31 @@ def two_companies(pg_db):
         language="de", currency="EUR", party_id=party_in_b.id, recipient={}, title="Their quote",
     )
     pg_db.add(quote_in_b)
+    # I1: B's invoice, B's credit note of it, and a payment on the invoice.
+    invoice_in_b = Document(
+        company_id=company_b.id, type="invoice", project_id=project_in_b.id, chain_id=uuid.uuid4(),
+        language="de", currency="EUR", party_id=party_in_b.id, recipient={}, title="Their invoice",
+    )
+    pg_db.add(invoice_in_b)
+    pg_db.flush()
+    credit_note_in_b = Document(
+        company_id=company_b.id, type="credit_note", project_id=project_in_b.id, chain_id=uuid.uuid4(),
+        language="de", currency="EUR", party_id=party_in_b.id, recipient={}, title="Their credit note",
+        source_document_id=invoice_in_b.id,
+    )
+    pg_db.add(credit_note_in_b)
+    from apps.api.models.document import DocumentPayment
+
+    payment_in_b = DocumentPayment(
+        company_id=company_b.id, document_id=invoice_in_b.id, paid_on=date(2026, 12, 1), amount=Decimal("1.00"),
+    )
+    pg_db.add(payment_in_b)
     pg_db.commit()
     return {
         "quote_in_b": quote_in_b,
+        "invoice_in_b": invoice_in_b,
+        "credit_note_in_b": credit_note_in_b,
+        "payment_in_b": payment_in_b,
         "call_sheet_in_b": call_sheet_in_b,
         "revision_number_in_b": SimpleNamespace(id=1),
         "theme_in_b": theme_in_b,
@@ -1207,6 +1284,9 @@ LITERAL_PATH_VALUES = {
 
 def _send(client, operation: str, headers: dict, case: dict, world: dict):
     method, path = operation.split(" ", 1)
+    if path.startswith("/credit-notes"):
+        # B's credit note, not B's invoice (see the I1 block in CASES).
+        path = path.replace("{doc_id}", str(world["credit_note_in_b"].id))
     for placeholder, key in OTHER_COMPANY_ROWS.items():
         path = path.replace(placeholder, str(world[key].id))
     for placeholder, value in LITERAL_PATH_VALUES.items():

@@ -8,6 +8,7 @@ import {
   ChevronsLeft,
   Clapperboard,
   FileText,
+  Receipt,
   LayoutDashboard,
   Tags,
   Users,
@@ -67,6 +68,9 @@ const navItems: NavItem[] = [
   // admin, accountant, producer): staff and the tax advisor see no entry,
   // and every quote route answers them 404.
   { href: '/quotes', label: 'Quotes', icon: FileText, permission: 'quotes.view', section: 'Documents' },
+  // I1. Documents → Invoices (and, on a tab, credit notes). `invoices.view` is
+  // the same set as quotes: owner, admin, accountant, producer.
+  { href: '/invoices', label: 'Invoices', icon: Receipt, permission: 'invoices.view', section: 'Documents' },
   // No Gear entry (CAT-1): gear is the Catalog's Equipment tab, one item
   // with what you own of it on top. `/gear` redirects there (next.config.js).
   // No Locations entry (L1b): locations belong to a project and live in its

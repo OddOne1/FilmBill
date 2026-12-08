@@ -1,0 +1,108 @@
+/**
+ * Invoices and credit notes (I1): the API calls and their types.
+ *
+ * One editor serves quotes, invoices and credit notes, so the line, group and
+ * adjustment calls come from `documentApi` (../quotes/quote-api); what is
+ * added here is what only an invoice has: payments, credit notes, the due
+ * date. Every amount is a string the server computed (rule 2).
+ */
+
+import { api } from '@/lib/api'
+import type { components } from '@/types/api.gen'
+import { documentApi } from '../quotes/quote-api'
+
+type S = components['schemas']
+
+export type InvoiceDetail = S['InvoiceDetail']
+export type InvoiceSummary = S['InvoiceSummary']
+export type InvoiceFinalizeCheck = S['InvoiceFinalizeCheck']
+export type Payment = S['PaymentOut']
+export type DocumentRef = S['DocumentRef']
+export type PaymentMethod = S['PaymentIn']['method']
+export type DocKind = 'invoice' | 'credit_note'
+
+const prefixes: Record<DocKind, string> = { invoice: '/invoices', credit_note: '/credit-notes' }
+
+/** The calls one document type answers, whichever of the two it is. */
+export function invoiceApiFor(kind: DocKind) {
+  const prefix = prefixes[kind]
+  return {
+    ...documentApi<InvoiceDetail>(prefix),
+    update: (id: string, body: S['InvoiceUpdate']) => api.patch<InvoiceDetail>(`${prefix}/${id}`, body),
+    finalizeCheck: (id: string, documentDate?: string) =>
+      api.get<InvoiceFinalizeCheck>(`${prefix}/${id}/finalize-check${documentDate ? `?document_date=${documentDate}` : ''}`),
+    finalize: (id: string, body: S['InvoiceFinalizeRequest']) => api.post<InvoiceDetail>(`${prefix}/${id}/finalize`, body),
+    copy: (id: string) => api.post<InvoiceDetail>(`${prefix}/${id}/copy`, {}),
+  }
+}
+
+export const invoiceApi = {
+  ...invoiceApiFor('invoice'),
+  list: (params: { q?: string; status?: string; project_id?: string; party_id?: string } = {}) => {
+    const query = new URLSearchParams()
+    for (const [key, value] of Object.entries(params)) if (value) query.set(key, String(value))
+    const text = query.toString()
+    return api.get<S['InvoiceList']>(`/invoices${text ? `?${text}` : ''}`)
+  },
+  create: (body: S['InvoiceCreate']) => api.post<InvoiceDetail>('/invoices', body),
+  fromQuote: (quoteId: string, body: S['InvoiceFromQuote'] = {}) => api.post<InvoiceDetail>(`/quotes/${quoteId}/invoice`, body),
+  creditNote: (id: string, reason: string | null) => api.post<InvoiceDetail>(`/invoices/${id}/credit-note`, { reason }),
+  pay: (id: string, body: S['PaymentIn']) => api.post<InvoiceDetail>(`/invoices/${id}/payments`, body),
+  voidPayment: (id: string, paymentId: string, reason: string | null) =>
+    api.post<InvoiceDetail>(`/invoices/${id}/payments/${paymentId}/void`, { reason }),
+}
+
+export const creditNoteApi = {
+  ...invoiceApiFor('credit_note'),
+  list: (params: { q?: string; status?: string; project_id?: string; party_id?: string } = {}) => {
+    const query = new URLSearchParams()
+    for (const [key, value] of Object.entries(params)) if (value) query.set(key, String(value))
+    const text = query.toString()
+    return api.get<S['InvoiceList']>(`/credit-notes${text ? `?${text}` : ''}`)
+  },
+}
+
+/** What the list and the badge call each status (the payment state is derived by the server). */
+export const INVOICE_STATUS_LABELS: Record<string, string> = {
+  draft: 'Draft',
+  finalized: 'Open',
+  sent: 'Sent',
+  partially_paid: 'Part paid',
+  paid: 'Paid',
+  overdue: 'Overdue',
+  cancelled: 'Cancelled',
+  superseded: 'Superseded',
+}
+
+export const INVOICE_FILTERS = ['', 'draft', 'finalized', 'sent', 'partially_paid', 'overdue', 'paid', 'cancelled'] as const
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  bank_transfer: 'Bank transfer',
+  cash: 'Cash',
+  card: 'Card',
+  other: 'Other',
+}
+
+/** Why a reader cannot change an invoice (17c). */
+export const INVOICE_EDIT_REASON = 'Changing invoices needs the invoice editing permission (owner, admin or producer).'
+export const INVOICE_FINALIZED_REASON = 'This document is finalized and cannot be changed. To correct an invoice, make a credit note.'
+/** Why "Send via email" is switched off on an invoice or credit note (17c): Q3 emails quotes only. */
+export const INVOICE_EMAIL_REASON = 'Sending invoices by email comes with a later update. Download the PDF and send it yourself, then use Mark as sent.'
+export const PAYMENT_REASON = 'Recording payments needs the payment permission (owner, admin, accountant or producer).'
+export const INVOICE_FINALIZE_REASON = 'Finalizing needs the permission to finalize documents (owner, admin or producer).'
+
+export function documentNumber(d: { number?: string | null }, kind: DocKind): string {
+  return d.number ?? (kind === 'credit_note' ? 'Draft credit note' : 'Draft invoice')
+}
+
+export function today(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export function shortDate(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const [y, m, d] = iso.slice(0, 10).split('-')
+  return `${d}.${m}.${y}`
+}

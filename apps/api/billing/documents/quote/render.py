@@ -70,6 +70,13 @@ FORM_B = {
 }
 
 
+#: What the information block (sender, then one row per fact) needs, in mm,
+#: measured from a rendered page; used to give the letterhead its height.
+INFO_SENDER_MM = 17.0
+INFO_ROW_MM = 3.4
+INFO_GAP_MM = 6.0
+
+
 def _mm(value: float) -> str:
     return f"{value:.2f}mm"
 
@@ -152,6 +159,7 @@ def _css(theme: ResolvedTheme, fonts: dict[str, bytes]) -> str:
         + f"font-weight:700;color:{p['primary']}}}"
         + f".subtitle{{text-align:center;margin:0 0 5mm;color:{p['muted']};font-size:9pt}}"
         + ".intro{margin:0 0 5mm}"
+        + ".correction{margin:0 0 4mm;font-size:9pt}"
         + ".items{width:100%;border-collapse:collapse;font-size:8.5pt}"
         + ".items thead{display:table-header-group}"
         + ".items tr{break-inside:avoid;page-break-inside:avoid}"
@@ -186,15 +194,25 @@ def _css(theme: ResolvedTheme, fonts: dict[str, bytes]) -> str:
 
 def _meta_rows(data: dict, lang: str) -> list[tuple[str, str]]:
     rows: list[tuple[str, str]] = []
+    kind = data.get("type") or "quote"
     if data.get("number"):
         number = data["number"]
         if int(data.get("version") or 1) > 1:
             number = f"{number} · {L.label('version', lang, n=str(data['version']))}"
-        rows.append((L.label("number", lang), number))
+        number_key = {"invoice": "number_invoice", "credit_note": "number_credit_note"}.get(kind, "number")
+        rows.append((L.label(number_key, lang), number))
     if data.get("document_date"):
         rows.append((L.label("date", lang), L.fmt_date(data["document_date"], lang)))
-    if data.get("valid_until"):
+    if data.get("valid_until") and kind == "quote":
         rows.append((L.label("valid_until", lang), L.fmt_date(data["valid_until"], lang)))
+    if data.get("due_date") and kind == "invoice":
+        rows.append((L.label("due_date", lang), L.fmt_date(data["due_date"], lang)))
+    corrects = data.get("corrects") or {}
+    if kind == "credit_note" and corrects.get("number"):
+        rows.append((L.label("corrects", lang), str(corrects["number"])))
+    quote_ref = data.get("quote_ref") or {}
+    if kind == "invoice" and quote_ref.get("number"):
+        rows.append((L.label("quote_ref", lang), str(quote_ref["number"])))
     period = data.get("service_period") or []
     if len(period) == 2 and period[0]:
         start, end = L.fmt_date(period[0], lang), L.fmt_date(period[1] or period[0], lang)
@@ -377,8 +395,17 @@ def render_quote(
     meta = "".join(
         f"<tr><th>{escape(key)}</th><td>{escape(value)}</td></tr>" for key, value in _meta_rows(data, lang)
     )
+    # The information block is placed absolutely, so it cannot push the title
+    # down by itself: give the head the height the block needs. A document
+    # with a due date, a quote reference, a service period, a contact and a
+    # customer VAT ID has nine rows, which ran into the title (found by
+    # rendering an invoice, I1).
+    rows_count = len(_meta_rows(data, lang))
+    info_bottom = (FORM_B["info_top"] - PAGE.top_mm) + INFO_SENDER_MM + rows_count * INFO_ROW_MM + INFO_GAP_MM
+    base_height = FORM_B["address_top"] + FORM_B["address_height"] - PAGE.top_mm
+    head_style = f' style="height:{_mm(info_bottom)}"' if info_bottom > base_height else ""
     head = (
-        '<div class="head">'
+        f'<div class="head"{head_style}>'
         + logo
         + '<div class="address">'
         + f'<div class="return-line"><span>{escape(return_line)}</span></div>'
@@ -392,7 +419,8 @@ def render_quote(
         + "</div></div>"
     )
 
-    word = L.label("quote", lang)
+    kind = data.get("type") or "quote"
+    word = L.label(kind if kind in ("quote", "invoice", "credit_note") else "quote", lang)
     title = f"{word} {data['number']}" if data.get("number") else word
     subtitle = data.get("title") or ""
     columns = "".join(
@@ -407,9 +435,26 @@ def render_quote(
     notes = "".join(f"<p>{_text(note)}</p>" for note in data.get("legal_notes") or [])
     validity = (
         f"<p>{escape(L.label('validity', lang, date=L.fmt_date(data['valid_until'], lang)))}</p>"
-        if data.get("valid_until")
+        if data.get("valid_until") and kind == "quote"
         else ""
     )
+    if kind == "invoice":
+        # The payment request: the due date and the number to quote.
+        due = L.fmt_date(data["due_date"], lang) if data.get("due_date") else ""
+        if due and data.get("number"):
+            validity = f"<p>{escape(L.label('payment_due', lang, date=due, number=data['number']))}</p>"
+        elif due:
+            validity = f"<p>{escape(L.label('payment_due_no_number', lang, date=due))}</p>"
+        elif data.get("number"):
+            validity = f"<p>{escape(L.label('payment_ref_only', lang, number=data['number']))}</p>"
+    correction = ""
+    corrects = data.get("corrects") or {}
+    if kind == "credit_note" and corrects.get("number"):
+        text = L.label("correction_line", lang, number=corrects["number"], date=L.fmt_date(corrects.get("date"), lang))
+        correction = f'<div class="correction"><strong>{escape(text)}</strong>'
+        if corrects.get("reason"):
+            correction += f"<br>{_text(L.label('credit_reason', lang, reason=corrects['reason']))}"
+        correction += "</div>"
     payment = (
         f"<h3>{escape(L.label('payment_terms', lang))}</h3><p>{_text(data['payment_terms'])}</p>"
         if data.get("payment_terms")
@@ -419,6 +464,7 @@ def render_quote(
         '<div class="body">'
         + f'<div class="title">{escape(title)}</div>'
         + (f'<div class="subtitle">{escape(subtitle)}</div>' if subtitle else "")
+        + correction
         + (f'<div class="intro">{_text(data.get("intro_text"))}</div>' if data.get("intro_text") else "")
         + table
         + _totals(data, lang)
