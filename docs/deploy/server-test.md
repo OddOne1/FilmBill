@@ -1,8 +1,9 @@
 # FilmBill — LAN-only test instance on the TrueNAS server
 
 A temporary FilmBill you can open from the office LAN, running on the TrueNAS
-server next to FreeFrame. **Not production, not reachable from the internet,
-not behind Cloudflare.** Its data survives rebuilds.
+server next to FreeFrame. **Not production.** Its data survives rebuilds.
+Mathias also points a Cloudflare Tunnel at it (`https://filmbill.yon.studio`);
+see "Through the Cloudflare Tunnel" near the end.
 
 Everything below runs **in a terminal on your Mac, over SSH to the server**,
 unless a step says otherwise. Each step gives the full command — copy the
@@ -239,7 +240,8 @@ cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/do
 ```
 
 **Paste back:** that table. Every service should be `Up`; `web` and `api` take
-up to a minute to report `(healthy)`.
+up to a minute to report `(healthy)`, and so does `proxy`, which serves both
+on port 3100.
 
 If something is not up:
 
@@ -297,10 +299,9 @@ cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/do
 Your data is untouched by this — it lives in `DATA_DIR`, not in the
 containers.
 
-> **If you change `LAN_IP` or `WEB_PORT`,** the `web` image must be rebuilt,
-> not just restarted. The browser's API address is compiled into the
-> JavaScript bundle at build time, so a restart would appear to work and keep
-> serving the old address.
+> **If you change `LAN_IP` or `WEB_PORT`,** `down` and `up -d` are enough:
+> the browser calls the API at `/api` on whatever address the page came from,
+> so no address is compiled into the bundle any more.
 
 ---
 
@@ -459,7 +460,7 @@ ip -4 addr | grep inet
 ```
 
 Then set `LAN_IP` in `.env.server-test` to an address that is listed,
-`down`, rebuild `web` (the address is compiled in) and `up -d`.
+`down` and `up -d`.
 
 **`port is already allocated`** — something else took the port since the
 pre-flight. Find the owner:
@@ -557,3 +558,48 @@ means here:
   a bug.
 - Sign-in, two-factor codes, invites, PDFs and everything else work normally:
   the session is a bearer token, and no cookie here is marked `Secure`.
+
+---
+
+## Through the Cloudflare Tunnel
+
+Port 3100 is the `proxy` service (Caddy, `deploy/server-test/Caddyfile`). It
+sends `/api/...` to the API and everything else to the web app, so the browser
+only ever talks to the address it opened. Until 2026-12-08 the web bundle had
+`http://192.168.1.100:8100` compiled in instead: on the LAN that worked, but on
+`https://filmbill.yon.studio` Safari blocked every API call ("Fetch API cannot
+load … due to access control checks") and the login page said "Failed to send
+code".
+
+The tunnel keeps pointing at `http://192.168.1.100:3100`; nothing changes in
+Cloudflare.
+
+**Emailed links.** They use the LAN address unless you set `PUBLIC_URL` in
+`.env.server-test`, for example:
+
+```
+PUBLIC_URL=https://filmbill.yon.studio
+```
+
+Then restart (no rebuild needed):
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/docker/cli-plugins/docker-compose -f docker-compose.server-test.yml --env-file .env.server-test -p filmbill-v2 up -d
+```
+
+**Check it works** — the API through the proxy, from the server shell:
+
+```
+curl -s http://192.168.1.100:3100/api/health
+```
+
+**Paste back:** that one line. It should be the same JSON as
+`curl -s http://192.168.1.100:8100/health`.
+
+**Known gap:** a file attached to a project location is downloaded straight
+from MinIO (`http://192.168.1.100:9100`), so that one download only works on
+the LAN.
+
+**Be aware:** anything reachable through the tunnel is on the internet. The
+login, 2FA and rate limits are the protection; Mailpit (8125) and MinIO (9100)
+are not routed through the tunnel and stay LAN-only.
