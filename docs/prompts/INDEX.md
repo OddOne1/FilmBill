@@ -46,6 +46,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | M1 | Mail you can see: a mail log, the settings in effect with Use server defaults, mail status, one reset answer for every address | [`55-filmbill-M1-mail-visibility.md`](55-filmbill-M1-mail-visibility.md) | `3cc3b82`…closing commit | done — see notes |
 | 44 / E-fixes | Hospital search causes and servers, map-link address and merge dialog, restaurant bookings, hotel stays on the crew row, call/wrap sources, My schedule links | [`44-filmbill-E-fixes-hospitals-map-import-hotel-stays-times.md`](44-filmbill-E-fixes-hospitals-map-import-hotel-stays-times.md) | `26d414c`…closing commit | done — see notes |
 | Q1 | The quote from a budget: draft editing, gap-free numbering at finalize, a stored DE/EN PDF in the envelope window, accept/decline/withdraw, versions with the same number | [`53-filmbill-Q1-quote-from-budget.md`](53-filmbill-Q1-quote-from-budget.md) | `955cf1e`…closing commit | done — see notes |
+| Q2 | The quote editor you can work in: the totals diagnosed (the budget's own factor, nothing in the budget changed), delete, one order with moves and drag, add from the catalog, quotes without a budget, a budget from a quote, iPad layout, payment terms as a choice | [`56-filmbill-Q2-quote-editing-free-quotes-catalog-picking.md`](56-filmbill-Q2-quote-editing-free-quotes-catalog-picking.md) | `93e14dc`…closing commit | done — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
@@ -2022,3 +2023,36 @@ lock.
 - Form B positions need a real print; the default texts need Mathias.
 - Not checked: the server, a real browser, Safari, 0043 on the server's
   data.
+
+## Q2 — the quote editor you can actually work in
+
+Full report: [`docs/reports/Q2-report.md`](../reports/Q2-report.md).
+
+**Built** (Mathias tested Q1 on 2026-12-08; built 2026-12-08).
+* Part 0 (D231): the "×10" sums are the budget's own factor of 10 on those
+  lines; the quote copied faithfully and the editor hid the factor. It now
+  shows it. Nothing in the budget changed; a read-only server query and the
+  open factor question ("billed as N days" vs a multiplier) are for Mathias.
+* Delete on drafts with the two-answer question (D232); one walk for editor,
+  preview, PDF and engine (D233); add at the end, one request per move,
+  up/down/Move to… and a pointer-event drag (D234).
+* Add from catalog copies, never links; a shared picker the budget can
+  reuse (D235). Quotes without a budget (D236); a budget from a quote, once,
+  cost 0 "not planned yet" (D237).
+* iPad: a preview that scales, two-row lines below 1140 px, empty groups
+  left out of the PDF, same-name fees with their percentage (D238); one
+  shared form grid (D239); payment terms as a choice plus text, migration
+  0044 (D240).
+
+**Found and fixed by rendering.** The one-row line needed 1118 px, not the
+prompt's 900: at 1000 px it ran off the side. Two rows now go on to 1139 px
+and names wrap.
+
+**Numbers.** API 4550 passed, 31 skipped (Q1: 4490 / 31; 2 more need MinIO, not running locally); `-m realdb` 2700 (2640); web 1363 / 110 files (1317 / 108). Migration 0044. CI floors **4356 → 4414** and **2561 → 2619**.
+
+**Flagged.**
+- Part 0: the "1000m" rows on the server and the factor semantics are
+  Mathias's call (both budget work).
+- The payment-terms wordings are [Guessing].
+- Not checked: the app in a real browser, Safari, the iPad drag, 0044 on the
+  server's data.
