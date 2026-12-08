@@ -1,0 +1,595 @@
+'use client'
+
+import * as React from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { AlertTriangle, ArrowLeft, Download, Loader2, Mail } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { FormGrid, FullRow } from '@/components/ui/form-grid'
+import { Field, fieldClass } from '@/components/design/fields'
+import { errorText } from '@/components/design/design-api'
+import { formatMoney } from '@/lib/money'
+import { saveBlob } from '@/lib/save-file'
+import { usePermissions } from '@/hooks/use-permissions'
+import { useCompanyStore } from '@/stores/company-store'
+import { BlurInput } from '../quotes/quote-inputs'
+import { ActionDialog } from '../quotes/quote-dialogs'
+import { DocumentApiContext, LinesEditor } from '../quotes/quote-lines'
+import { PaymentTerms, ScaledPreview, Totals } from '../quotes/quote-detail'
+import { EMAIL_REASON, type DocumentApi, type QuoteDetail } from '../quotes/quote-api'
+import { InvoiceStatusBadge } from './invoices-list'
+import { CreditNoteDialog, FinalizeInvoiceDialog, PaymentDialog, VoidPaymentDialog } from './invoice-dialogs'
+import {
+  documentNumber,
+  INVOICE_EDIT_REASON,
+  INVOICE_FINALIZE_REASON,
+  INVOICE_FINALIZED_REASON,
+  invoiceApi,
+  invoiceApiFor,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_REASON,
+  shortDate,
+  type DocKind,
+  type InvoiceDetail,
+  type Payment,
+} from './invoice-api'
+
+function when(iso: string): string {
+  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+/**
+ * One invoice or credit note (I1): header, lines, totals, payments, preview.
+ *
+ * It is the quote's screen on another URL prefix: every write returns the
+ * whole document, re-priced by the server's engine, and that response replaces
+ * what is on screen — the browser adds nothing up (rule 2). The paid, open and
+ * credited figures and the status are the server's too, derived from the
+ * payments and credit notes.
+ */
+export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; documentId: string }) {
+  const router = useRouter()
+  const credit = kind === 'credit_note'
+  const noun = credit ? 'credit note' : 'invoice'
+  const base = credit ? '/credit-notes' : '/invoices'
+  const docApi = React.useMemo(() => invoiceApiFor(kind), [kind])
+  const activeCompanyId = useCompanyStore((s) => s.activeCompanyId)
+  const { can, loaded } = usePermissions()
+  const canView = loaded && can('invoices.view')
+  const canEdit = loaded && can('invoices.edit')
+  const canFinalize = canEdit && can('documents.finalize')
+  const canPay = loaded && can('payments.record')
+  const [doc, setDoc] = React.useState<InvoiceDetail | null>(null)
+  const [preview, setPreview] = React.useState<string | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
+  const [busy, setBusy] = React.useState(false)
+  const [dialog, setDialog] = React.useState<null | 'finalize' | 'sent' | 'pay' | 'credit'>(null)
+  const [voiding, setVoiding] = React.useState<Payment | null>(null)
+  const [sentNote, setSentNote] = React.useState('')
+
+  const loadPreview = React.useCallback(
+    async (id: string) => {
+      try {
+        setPreview((await docApi.preview(id)).html)
+      } catch {
+        setPreview(null)
+      }
+    },
+    [docApi],
+  )
+
+  const show = React.useCallback(
+    (next: InvoiceDetail) => {
+      setDoc(next)
+      void loadPreview(next.id)
+    },
+    [loadPreview],
+  )
+
+  React.useEffect(() => {
+    if (!canView) return
+    let live = true
+    docApi
+      .get(documentId)
+      .then((d) => {
+        if (!live) return
+        show(d)
+        setError(null)
+      })
+      .catch((e) => live && setError(errorText(e, `The ${noun} could not be loaded. Reload the page.`)))
+    return () => {
+      live = false
+    }
+  }, [docApi, documentId, canView, activeCompanyId, show, noun])
+
+  // The editor's calls answer with the whole document; here it is always an
+  // invoice or credit note, which is a quote's shape plus its own fields.
+  const act = async (call: () => Promise<QuoteDetail>, fallback: string) => {
+    setBusy(true)
+    setError(null)
+    try {
+      show((await call()) as InvoiceDetail)
+    } catch (e) {
+      setError(errorText(e, fallback))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const download = async (draft: boolean) => {
+    if (!doc) return
+    setError(null)
+    try {
+      saveBlob(await (draft ? docApi.draftPdf(doc.id) : docApi.pdf(doc.id)), draft ? `${noun.replace(' ', '-')}-draft.pdf` : `${doc.number}.pdf`)
+      if (!draft) show(await docApi.get(doc.id))
+    } catch (e) {
+      setError(errorText(e, 'The PDF could not be made. Try again in a minute.'))
+    }
+  }
+
+  const title = credit ? 'Credit note' : 'Invoice'
+  if (loaded && !canView) {
+    return (
+      <div className="p-8">
+        <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
+        <p className="mt-2 text-sm text-text-secondary">Invoices are for owners, admins, accountants and producers.</p>
+      </div>
+    )
+  }
+
+  if (!doc) {
+    return (
+      <div className="p-8">
+        <BackLink />
+        {error ? (
+          <p role="alert" className="mt-4 text-sm text-status-error">
+            {error}
+          </p>
+        ) : (
+          <div className="mt-8 flex items-center gap-2 text-sm text-text-secondary">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading the {noun}…
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const draft = doc.status === 'draft'
+  const editable = draft && canEdit
+  const editWhy = !canEdit ? INVOICE_EDIT_REASON : null
+  const lockedReason = editable ? null : !canEdit ? INVOICE_EDIT_REASON : INVOICE_FINALIZED_REASON
+  const cancelled = doc.display_status === 'cancelled'
+  // Why "Record payment" is off, said beside the button (17c).
+  const payWhy = !canPay
+    ? PAYMENT_REASON
+    : draft
+      ? 'Finalize the invoice first; a payment is recorded on a numbered invoice.'
+      : cancelled
+        ? 'This invoice is credited in full, so nothing is open.'
+        : Number(doc.open ?? 0) <= 0
+          ? 'This invoice is paid in full.'
+          : null
+  const creditWhy = !canEdit ? INVOICE_EDIT_REASON : (doc.credit_refusal ?? null)
+
+  return (
+    <div className="max-w-[110rem] p-4 sm:p-8">
+      <BackLink />
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <h1 className="text-lg font-semibold text-text-primary" data-testid="invoice-title">
+          {title} {documentNumber(doc, kind)}
+        </h1>
+        <InvoiceStatusBadge status={doc.display_status} />
+        <span className="text-sm text-text-secondary">
+          {doc.customer_name}
+          {doc.project_id && (
+            <>
+              {' '}
+              ·{' '}
+              <Link href={`/projects/${doc.project_id}`} className="text-accent hover:underline">
+                {doc.project_name}
+              </Link>
+            </>
+          )}
+          {doc.source && (
+            <>
+              {' '}
+              ·{' '}
+              {credit ? 'Credit for ' : 'From '}
+              <Link
+                href={`${doc.source.type === 'quote' ? '/quotes' : '/invoices'}/${doc.source.id}`}
+                className="text-accent hover:underline"
+                data-testid="source-link"
+              >
+                {doc.source.type === 'quote' ? 'quote' : 'invoice'} {doc.source.number ?? 'draft'}
+              </Link>
+            </>
+          )}
+        </span>
+      </div>
+
+      {/* Actions. Every one that is off says why (17c). */}
+      <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="invoice-actions">
+        {draft ? (
+          <>
+            <Button size="sm" variant="secondary" onClick={() => void download(true)}>
+              <Download className="h-3.5 w-3.5" /> Draft PDF
+            </Button>
+            <Button
+              size="sm"
+              disabled={!canFinalize}
+              title={!canFinalize ? INVOICE_FINALIZE_REASON : undefined}
+              onClick={() => setDialog('finalize')}
+              data-testid="finalize"
+            >
+              Finalize…
+            </Button>
+            {!canFinalize && <span className="text-xs text-text-tertiary">{INVOICE_FINALIZE_REASON}</span>}
+          </>
+        ) : (
+          <>
+            <Button size="sm" variant="secondary" onClick={() => void download(false)} data-testid="download-pdf">
+              <Download className="h-3.5 w-3.5" /> Download PDF
+            </Button>
+            <Button size="sm" variant="secondary" disabled title={EMAIL_REASON} data-testid="send-email">
+              <Mail className="h-3.5 w-3.5" /> Send via email
+            </Button>
+            <Button size="sm" variant="secondary" disabled={!canEdit} title={editWhy ?? undefined} onClick={() => setDialog('sent')} data-testid="mark-sent">
+              Mark as sent
+            </Button>
+            {!credit && (
+              <>
+                <Button size="sm" disabled={!!payWhy} title={payWhy ?? undefined} onClick={() => setDialog('pay')} data-testid="record-payment">
+                  Record payment
+                </Button>
+                <Button size="sm" variant="secondary" disabled={!!creditWhy} title={creditWhy ?? undefined} onClick={() => setDialog('credit')} data-testid="create-credit-note">
+                  Create credit note
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!canEdit}
+                  title={editWhy ?? undefined}
+                  data-testid="copy"
+                  onClick={() =>
+                    void (async () => {
+                      setBusy(true)
+                      setError(null)
+                      try {
+                        const next = await invoiceApi.copy(doc.id)
+                        router.push(`/invoices/${next.id}`)
+                      } catch (e) {
+                        setError(errorText(e, 'The copy could not be made. Try again.'))
+                      } finally {
+                        setBusy(false)
+                      }
+                    })()
+                  }
+                >
+                  Copy as new draft
+                </Button>
+              </>
+            )}
+          </>
+        )}
+      </div>
+      {!draft && (
+        <div className="mt-2 space-y-0.5 text-xs text-text-tertiary">
+          <p data-testid="email-reason">{EMAIL_REASON}</p>
+          {!credit && payWhy && <p data-testid="pay-reason">{payWhy}</p>}
+          {!credit && creditWhy && <p data-testid="credit-reason">{creditWhy}</p>}
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-status-error">
+          {error}
+        </p>
+      )}
+      {(doc.problems.length > 0 || doc.warnings.length > 0) && (
+        <ul className="mt-3 space-y-1" data-testid="invoice-warnings">
+          {doc.problems.map((p) => (
+            <li key={p} className="rounded border border-status-error/40 bg-status-error/10 px-2 py-1 text-xs text-text-primary">
+              <AlertTriangle className="mr-1 inline h-3 w-3" /> {p}
+            </li>
+          ))}
+          {doc.warnings.map((w) => (
+            <li key={w} className="rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1 text-xs text-text-primary">
+              <AlertTriangle className="mr-1 inline h-3 w-3" /> {w}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {!credit && !draft && <Amounts doc={doc} />}
+      {doc.credit_notes.length > 0 && (
+        <p className="mt-3 text-sm" data-testid="credit-notes-of">
+          <span className="text-text-secondary">Credit notes: </span>
+          {doc.credit_notes.map((n, i) => (
+            <React.Fragment key={n.id}>
+              {i > 0 && ', '}
+              <Link href={`/credit-notes/${n.id}`} className="text-accent hover:underline">
+                {n.number ?? 'Draft'}
+              </Link>{' '}
+              <span className="text-text-tertiary">({n.status === 'draft' ? 'draft' : formatMoney(n.gross, doc.currency)})</span>
+            </React.Fragment>
+          ))}
+        </p>
+      )}
+
+      <div className="mt-5 grid gap-6 min-[1700px]:grid-cols-[minmax(0,1fr)_minmax(0,36rem)]">
+        <div className="min-w-0 space-y-6">
+          <HeaderForm
+            doc={doc}
+            credit={credit}
+            editable={editable}
+            reason={draft ? editWhy : INVOICE_FINALIZED_REASON}
+            onSave={(body) => act(() => docApi.update(doc.id, body), 'The change was not saved. Try again.')}
+          />
+          <DocumentApiContext.Provider value={docApi as unknown as DocumentApi}>
+            <LinesEditor quote={doc} editable={editable} lockedReason={lockedReason} busy={busy} act={act} />
+          </DocumentApiContext.Provider>
+          <Totals quote={doc} />
+          {!credit && !draft && (
+            <Payments doc={doc} canPay={canPay} onVoid={(p) => setVoiding(p)} />
+          )}
+          <History doc={doc} />
+        </div>
+        <section aria-label="Preview" className="min-w-0 space-y-2">
+          <h2 className="text-sm font-semibold text-text-primary">Preview</h2>
+          <p className="text-xs text-text-tertiary">
+            {draft ? 'The page the PDF is made from. A draft carries the ENTWURF / DRAFT mark and no number.' : 'The page as stored at finalize. Download PDF gives the stored file itself.'}{' '}
+            The editor writes numbers the way your interface does; the preview and the PDF write them in the {noun}&rsquo;s language.
+          </p>
+          <ScaledPreview html={preview} />
+        </section>
+      </div>
+
+      {dialog === 'finalize' && <FinalizeInvoiceDialog doc={doc} kind={kind} open onOpenChange={(o) => !o && setDialog(null)} onDone={show} />}
+      {dialog === 'pay' && <PaymentDialog invoice={doc} open onOpenChange={(o) => !o && setDialog(null)} onDone={show} />}
+      {dialog === 'credit' && (
+        <CreditNoteDialog
+          invoice={doc}
+          open
+          onOpenChange={(o) => !o && setDialog(null)}
+          onDone={(note) => router.push(`/credit-notes/${note.id}`)}
+        />
+      )}
+      {voiding && <VoidPaymentDialog invoice={doc} payment={voiding} open onOpenChange={(o) => !o && setVoiding(null)} onDone={show} />}
+      {dialog === 'sent' && (
+        <ActionDialog
+          open
+          onOpenChange={(o) => !o && setDialog(null)}
+          title="Mark as sent"
+          description={`Record that you sent the stored PDF yourself — by email, post or hand. The ${noun} stays unchanged.`}
+          action="Mark sent"
+          busyLabel="Saving…"
+          busy={busy}
+          onConfirm={() =>
+            void act(async () => {
+              const done = await docApi.markSent(doc.id, sentNote.trim() || null)
+              setDialog(null)
+              setSentNote('')
+              return done
+            }, 'That did not work. Try again.')
+          }
+        >
+          <Field label="Note" hint="To whom and how, for whoever reads the history next.">
+            <textarea aria-label="Note" className={`${fieldClass} h-16 py-1`} value={sentNote} onChange={(e) => setSentNote(e.target.value)} />
+          </Field>
+        </ActionDialog>
+      )}
+      <span className="sr-only" data-testid="base">{base}</span>
+    </div>
+  )
+}
+
+function BackLink() {
+  return (
+    <Link href="/invoices" className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary">
+      <ArrowLeft className="h-3 w-3" /> Invoices
+    </Link>
+  )
+}
+
+/** Gross, paid, credited and open, as the server worked them out. */
+function Amounts({ doc }: { doc: InvoiceDetail }) {
+  const money = (v: string | null | undefined) => formatMoney(v, doc.currency)
+  return (
+    <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-sm" data-testid="invoice-amounts">
+      {(
+        [
+          ['Gross', doc.totals?.gross, 'amount-gross'],
+          ['Paid', doc.paid, 'amount-paid'],
+          ['Credited', doc.credited, 'amount-credited'],
+          ['Open', doc.open, 'amount-open'],
+        ] as const
+      ).map(([label, value, id]) => (
+        <div key={label}>
+          <dt className="text-xs text-text-tertiary">{label}</dt>
+          <dd className="tabular-nums text-text-primary" data-testid={id}>
+            {money(value)}
+          </dd>
+        </div>
+      ))}
+      {doc.due_date && (
+        <div>
+          <dt className="text-xs text-text-tertiary">Due</dt>
+          <dd className="text-text-primary" data-testid="amount-due">
+            {shortDate(doc.due_date)}
+          </dd>
+        </div>
+      )}
+    </dl>
+  )
+}
+
+function HeaderForm({
+  doc,
+  credit,
+  editable,
+  reason,
+  onSave,
+}: {
+  doc: InvoiceDetail
+  credit: boolean
+  editable: boolean
+  reason: string | null
+  onSave: (body: Record<string, unknown>) => void
+}) {
+  const text = (key: string) => (next: string) => onSave({ [key]: next.trim() === '' ? null : next })
+  const noun = credit ? 'credit note' : 'invoice'
+  return (
+    <section aria-label="Details" className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-sm font-semibold text-text-primary">Details</h2>
+        {!editable && reason && <span className="text-xs text-text-tertiary">{reason}</span>}
+      </div>
+      <FormGrid data-testid="details-grid">
+        <Field label="Customer" hint={credit ? 'A credit note keeps the invoice’s customer.' : undefined}>
+          <div className="break-words text-sm text-text-primary" data-testid="invoice-recipient">
+            {doc.recipient.lines.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+            {doc.recipient.vat_id && <div className="text-xs text-text-secondary">VAT ID {doc.recipient.vat_id}</div>}
+          </div>
+        </Field>
+        <Field label="Language">
+          <select aria-label="Language" className={fieldClass} value={doc.language} disabled={!editable} onChange={(e) => onSave({ language: e.target.value })}>
+            <option value="de">German</option>
+            <option value="en">English</option>
+          </select>
+        </Field>
+        <Field label="Show">
+          <select aria-label="Show" className={fieldClass} value={doc.view_mode} disabled={!editable} onChange={(e) => onSave({ view_mode: e.target.value })}>
+            <option value="lines">Lines</option>
+            <option value="groups">Groups only</option>
+          </select>
+        </Field>
+        <Field label="Subject">
+          <BlurInput label="Subject" value={doc.title ?? ''} disabled={!editable} onSave={text('title')} />
+        </Field>
+        {!credit && (
+          <Field label="Due date" hint="Empty: from the payment terms when you finalize.">
+            <BlurInput label="Due date" type="date" value={doc.due_date ?? ''} disabled={!editable} onSave={text('due_date')} />
+          </Field>
+        )}
+        <Field label="Your reference">
+          <BlurInput label="Your reference" value={doc.reference ?? ''} disabled={!editable} onSave={text('reference')} />
+        </Field>
+        <Field label="Service from" hint={credit ? undefined : 'An invoice needs the date or period of the service.'}>
+          <BlurInput label="Service from" type="date" value={doc.service_period_start ?? ''} disabled={!editable} onSave={text('service_period_start')} />
+        </Field>
+        <Field label="Service until">
+          <BlurInput label="Service until" type="date" value={doc.service_period_end ?? ''} disabled={!editable} onSave={text('service_period_end')} />
+        </Field>
+        <Field label="Contact" hint={doc.contact_text ? undefined : `Empty: ${doc.contact_name ?? 'nobody'}`}>
+          <BlurInput label="Contact" value={doc.contact_text ?? ''} disabled={!editable} onSave={text('contact_text')} />
+        </Field>
+        {credit && (
+          <FullRow>
+            <Field label="Reason" hint="Printed on the credit note and kept in the audit log.">
+              <BlurInput label="Reason" multiline value={doc.credit_reason ?? ''} disabled={!editable} onSave={(next) => onSave({ credit_reason: next })} />
+            </Field>
+          </FullRow>
+        )}
+        {!credit && (
+          <FullRow>
+            <PaymentTerms quote={doc} editable={editable} onSave={(body) => onSave(body as Record<string, unknown>)} />
+          </FullRow>
+        )}
+        <FullRow>
+          <Field label="Intro text">
+            <BlurInput label="Intro text" multiline value={doc.intro_text ?? ''} disabled={!editable} onSave={text('intro_text')} />
+          </Field>
+        </FullRow>
+        <FullRow>
+          <Field label="Closing text">
+            <BlurInput label="Closing text" multiline value={doc.closing_text ?? ''} disabled={!editable} onSave={text('closing_text')} />
+          </Field>
+        </FullRow>
+      </FormGrid>
+      <span className="sr-only">{noun}</span>
+    </section>
+  )
+}
+
+/** The payments recorded by hand; a voided one stays, struck through. */
+function Payments({ doc, canPay, onVoid }: { doc: InvoiceDetail; canPay: boolean; onVoid: (p: Payment) => void }) {
+  return (
+    <section aria-label="Payments" className="space-y-2">
+      <h2 className="text-sm font-semibold text-text-primary">Payments</h2>
+      {doc.payments.length === 0 ? (
+        <p className="text-xs text-text-secondary" data-testid="no-payments">
+          No payment recorded yet.
+        </p>
+      ) : (
+        <table className="w-full text-xs" data-testid="payments">
+          <thead>
+            <tr className="border-b border-border text-left text-text-tertiary">
+              <th className="py-1">Paid on</th>
+              <th className="text-right">Amount</th>
+              <th className="pl-4">Method</th>
+              <th>Note</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {doc.payments.map((p) => (
+              <tr key={p.id} className={`border-b border-border ${p.voided ? 'text-text-tertiary line-through' : ''}`} data-testid="payment-row">
+                <td className="py-1">{shortDate(p.paid_on)}</td>
+                <td className="text-right tabular-nums">{formatMoney(p.amount, doc.currency)}</td>
+                <td className="pl-4">{PAYMENT_METHOD_LABELS[p.method as keyof typeof PAYMENT_METHOD_LABELS] ?? p.method}</td>
+                <td>
+                  {p.note ?? ''}
+                  {p.voided && p.void_reason ? ` (cancelled: ${p.void_reason})` : ''}
+                </td>
+                <td className="text-right">
+                  {!p.voided && (
+                    <button
+                      type="button"
+                      className="text-accent hover:underline disabled:cursor-not-allowed disabled:text-text-tertiary disabled:no-underline"
+                      disabled={!canPay}
+                      title={!canPay ? PAYMENT_REASON : undefined}
+                      onClick={() => onVoid(p)}
+                    >
+                      Cancel payment
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}
+
+function History({ doc }: { doc: InvoiceDetail }) {
+  const own = doc.versions.find((v) => v.id === doc.id)
+  return (
+    <section aria-label="History" className="space-y-2">
+      <h2 className="text-sm font-semibold text-text-primary">History</h2>
+      {!doc.number ? (
+        <p className="text-xs text-text-secondary">Nothing finalized yet. Finalize it to number it and store its PDF.</p>
+      ) : (
+        <p className="text-xs text-text-secondary" data-testid="finalized-line">
+          Finalized {own?.finalized_at ? when(own.finalized_at) : ''}
+          {own?.finalized_by_name ? ` · ${own.finalized_by_name}` : ''}
+          {own?.pdf_sha256 ? ` · PDF ${own.pdf_sha256.slice(0, 8)}` : ''}
+        </p>
+      )}
+      {doc.dispatches.length > 0 && (
+        <ul className="space-y-0.5 text-xs text-text-secondary" data-testid="invoice-dispatches">
+          {doc.dispatches.map((d, index) => (
+            <li key={`${d.at}-${index}`}>
+              {when(d.at)} · {d.method === 'marked_sent' ? 'marked as sent' : d.method === 'downloaded' ? 'downloaded' : d.method}
+              {d.user_name ? ` by ${d.user_name}` : ''}
+              {d.note ? ` — ${d.note}` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}

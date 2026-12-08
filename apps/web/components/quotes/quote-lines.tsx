@@ -10,7 +10,7 @@ import { CatalogPicker, type PickedEntry } from '@/components/shared/catalog-pic
 import { formatMoney, formatQuantity } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { BlurInput, toApiDecimal, trimZeros } from './quote-inputs'
-import { quoteApi, type LineUpdate, type QuoteDetail, type QuoteGroup, type QuoteLine } from './quote-api'
+import { quoteApi, type DocumentApi, type LineUpdate, type QuoteDetail, type QuoteGroup, type QuoteLine } from './quote-api'
 import {
   childrenOf,
   destinations,
@@ -36,6 +36,15 @@ interface DragState {
   boxes: Box[]
   drop: Drop | null
 }
+
+/**
+ * Which document type the editor is writing to (I1). Quotes, invoices and
+ * credit notes share this editor; the screen that owns it provides its API,
+ * and the quote's is the default so nothing that renders it alone changes.
+ */
+export const DocumentApiContext = React.createContext<DocumentApi>(quoteApi as unknown as DocumentApi)
+const useDocumentApi = () => React.useContext(DocumentApiContext)
+
 
 /**
  * The quote's lines and groups (Q2 Parts 1, 2, 3 and 6).
@@ -65,6 +74,7 @@ export function LinesEditor({
   busy: boolean
   act: Act
 }) {
+  const docApi = useDocumentApi()
   const rows = React.useMemo(() => rowsOf(quote), [quote])
   const [message, setMessage] = React.useState<string | null>(null)
   const [removing, setRemoving] = React.useState<QuoteGroup | null>(null)
@@ -77,11 +87,11 @@ export function LinesEditor({
   const groupById = React.useMemo(() => new Map(quote.groups.map((g) => [g.id, g])), [quote.groups])
   const lineById = React.useMemo(() => new Map(quote.lines.map((l) => [l.id, l])), [quote.lines])
 
-  const searchPicks = React.useCallback(async (q: string) => (await quoteApi.pickOptions(quote.id, q)).options, [quote.id])
+  const searchPicks = React.useCallback(async (q: string) => (await docApi.pickOptions(quote.id, q)).options, [docApi, quote.id])
 
   const moveTo = (kind: Kind, id: string, target: Target) => {
     setMessage(null)
-    return act(() => quoteApi.move(quote.id, { kind, id, group_id: target.group_id, index: target.index }), 'The move was not saved. Try again.')
+    return act(() => docApi.move(quote.id, { kind, id, group_id: target.group_id, index: target.index }), 'The move was not saved. Try again.')
   }
 
   const stepBy = (kind: Kind, id: string, direction: -1 | 1) => {
@@ -93,14 +103,14 @@ export function LinesEditor({
   const addLine = (group: string | null) => {
     setMessage(null)
     return act(
-      () => quoteApi.addLine(quote.id, { name: 'New line', kind: 'other', period_unit: 'flat', group_id: group }),
+      () => docApi.addLine(quote.id, { name: 'New line', kind: 'other', period_unit: 'flat', group_id: group }),
       'The line was not added. Try again.',
     )
   }
 
   const addGroup = (parent: string | null) => {
     setMessage(null)
-    return act(() => quoteApi.addGroup(quote.id, { title: parent ? 'New sub-group' : 'New group', parent_id: parent }), 'The group was not added. Try again.')
+    return act(() => docApi.addGroup(quote.id, { title: parent ? 'New sub-group' : 'New group', parent_id: parent }), 'The group was not added. Try again.')
   }
 
   const removeGroup = (group: QuoteGroup) => {
@@ -111,7 +121,7 @@ export function LinesEditor({
     }
     // No line anywhere inside: nothing to ask. Empty sub-groups go with it.
     const hasChildren = childrenOf(rows, group.id).length > 0
-    void act(() => quoteApi.removeGroup(quote.id, group.id, hasChildren ? 'with_lines' : undefined), 'The group was not deleted. Try again.')
+    void act(() => docApi.removeGroup(quote.id, group.id, hasChildren ? 'with_lines' : undefined), 'The group was not deleted. Try again.')
   }
 
   // ── Drag on the handle, with pointer events ──────────────────────────────
@@ -252,7 +262,7 @@ export function LinesEditor({
                           label={`Group ${group.title}`}
                           value={group.title}
                           className="font-medium"
-                          onSave={(title) => void act(() => quoteApi.updateGroup(quote.id, group.id, { title }), 'The group was not renamed. Try again.')}
+                          onSave={(title) => void act(() => docApi.updateGroup(quote.id, group.id, { title }), 'The group was not renamed. Try again.')}
                         />
                       ) : (
                         <span className="font-medium">{group.title}</span>
@@ -298,10 +308,10 @@ export function LinesEditor({
                   handle={handle('line', line.id, line.name)}
                   controls={controls('line', line.id, line.name, () => {
                     setMessage(null)
-                    void act(() => quoteApi.removeLine(quote.id, line.id), 'The line was not deleted. Try again.')
+                    void act(() => docApi.removeLine(quote.id, line.id), 'The line was not deleted. Try again.')
                   })}
                   onUpdate={(body) =>
-                    void act(() => quoteApi.updateLine(quote.id, line.id, body), `“${line.name}” was not changed. Check the value and try again.`)
+                    void act(() => docApi.updateLine(quote.id, line.id, body), `“${line.name}” was not changed. Check the value and try again.`)
                   }
                 />
               </div>
@@ -348,7 +358,7 @@ export function LinesEditor({
           onChoose={(mode) => {
             const group = removing
             setRemoving(null)
-            void act(() => quoteApi.removeGroup(quote.id, group.id, mode), 'The group was not deleted. Try again.')
+            void act(() => docApi.removeGroup(quote.id, group.id, mode), 'The group was not deleted. Try again.')
           }}
         />
       )}
@@ -363,7 +373,7 @@ export function LinesEditor({
           const target = picking?.group ?? null
           let next: QuoteDetail
           try {
-            next = await quoteApi.pick(quote.id, { group_id: target, days, picks })
+            next = await docApi.pick(quote.id, { group_id: target, days, picks })
           } catch (e) {
             throw new Error(errorText(e, 'The entries were not added. Try again.'))
           }
@@ -643,6 +653,7 @@ function Adjustments({
   lockedReason: string | null
   act: Act
 }) {
+  const docApi = useDocumentApi()
   const [type, setType] = React.useState<'surcharge' | 'discount'>('surcharge')
   const [label, setLabel] = React.useState('')
   const [value, setValue] = React.useState('')
@@ -665,7 +676,7 @@ function Adjustments({
                   type="button"
                   aria-label={`Remove ${a.label}`}
                   className="rounded p-1 text-text-tertiary hover:bg-bg-hover"
-                  onClick={() => void act(() => quoteApi.removeAdjustment(quote.id, a.id), 'The fee or discount was not removed. Try again.')}
+                  onClick={() => void act(() => docApi.removeAdjustment(quote.id, a.id), 'The fee or discount was not removed. Try again.')}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -705,7 +716,7 @@ function Adjustments({
             title={why ?? undefined}
             onClick={() =>
               void act(async () => {
-                const next = await quoteApi.addAdjustment(quote.id, {
+                const next = await docApi.addAdjustment(quote.id, {
                   type,
                   label: label.trim(),
                   mode: 'percent',

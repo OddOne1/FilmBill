@@ -1,0 +1,36 @@
+{
+  "why": "A credit note is the exact mirror of its invoice (I1). Its lines carry negative quantities and are flagged `allow_negative`, and the discount on such a line reduces the SIZE of the credit, as it reduced the invoice: 3 days at 100 less 50.00 was 250.00 on the invoice, so its credit is -250.00 — not -350.00, which is what subtracting a flat amount from a negative product would give. A percentage discount already mirrored (the whole product is multiplied by 1 - d/100), and the half cent rounds away from zero like the invoice's own 0.525 -> 0.53 did. VAT is taken on the sum of the nets per category (§5.6): 20 % of -250.53 is -50.106, which rounds to -50.11, so the gross is -300.64 — the invoice's 300.64 with its sign changed.",
+  "document": {
+    "id": "credit-mirror",
+    "children": [
+      {
+        "id": "amount-off",
+        "label": "3 days at 100, less 50.00, credited",
+        "quantity": "-1", "period_value": "3", "period_unit": "day", "unit_price": "100",
+        "discount": { "mode": "amount", "value": "50" },
+        "tax_ref": "AT-20", "allow_negative": true
+      },
+      {
+        "id": "half-of-a-cent-and-a-bit",
+        "label": "50 % of 1.05, credited",
+        "quantity": "-1", "period_value": "1", "period_unit": "piece", "unit_price": "1.05",
+        "discount": { "mode": "percent", "value": "50" },
+        "tax_ref": "AT-20", "allow_negative": true
+      }
+    ]
+  },
+  "expect": {
+    "subtotal": "-250.53",
+    "net": "-250.53",
+    "cost": "0.00",
+    "margin": "-250.53",
+    "margin_percent": "100.00",
+    "net_by_tax_ref": { "AT-20": "-250.53" },
+    "warnings": [],
+    "lines": {
+      "amount-off": { "net": "-250.00" },
+      "half-of-a-cent-and-a-bit": { "net": "-0.53" }
+    },
+    "vat": { "rates": { "AT-20": "20" }, "net": "-250.53", "vat": "-50.11", "gross": "-300.64" }
+  }
+}

@@ -36,7 +36,44 @@ export type LinkedBudget = S['LinkedBudget']
 export type PaymentTermsChoice = QuoteDetail['payment_terms_choice']
 export type Language = 'de' | 'en'
 
+/**
+ * The calls every document type shares (I1): quotes, invoices and credit notes
+ * are one editor on three URL prefixes, so the lines editor takes this and
+ * does not care which it was given. `D` is what the prefix answers with.
+ */
+export function documentApi<D extends QuoteDetail = QuoteDetail>(prefix: string) {
+  return {
+    get: (id: string) => api.get<D>(`${prefix}/${id}`),
+    update: (id: string, body: Record<string, unknown>) => api.patch<D>(`${prefix}/${id}`, body),
+    addLine: (id: string, body: LineCreate) => api.post<D>(`${prefix}/${id}/lines`, body),
+    updateLine: (id: string, lineId: string, body: LineUpdate) => api.patch<D>(`${prefix}/${id}/lines/${lineId}`, body),
+    removeLine: (id: string, lineId: string) => api.post<D>(`${prefix}/${id}/lines/${lineId}/remove`, {}),
+    updateGroup: (id: string, groupId: string, body: S['GroupUpdate']) => api.patch<D>(`${prefix}/${id}/groups/${groupId}`, body),
+    /** A group (or a sub-group, with `parent_id`) at the end of its container. */
+    addGroup: (id: string, body: S['GroupCreate']) => api.post<D>(`${prefix}/${id}/groups`, body),
+    /** Remove a group; `lines` is needed when it holds lines. */
+    removeGroup: (id: string, groupId: string, lines?: 'with_lines' | 'keep_lines') =>
+      api.post<D>(`${prefix}/${id}/groups/${groupId}/remove`, lines ? { lines } : {}),
+    /** One move, one request; the answer is the whole document in its new order. */
+    move: (id: string, body: S['MoveRequest']) => api.post<D>(`${prefix}/${id}/move`, body),
+    pickOptions: (id: string, q: string) =>
+      api.get<S['PickOptions']>(`${prefix}/${id}/pick-options${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+    pick: (id: string, body: S['PickRequest']) => api.post<D>(`${prefix}/${id}/lines/pick`, body),
+    addAdjustment: (id: string, body: S['AdjustmentIn']) => api.post<D>(`${prefix}/${id}/adjustments`, body),
+    removeAdjustment: (id: string, adjustmentId: string) => api.post<D>(`${prefix}/${id}/adjustments/${adjustmentId}/remove`, {}),
+    preview: (id: string) => api.get<S['PreviewResponse']>(`${prefix}/${id}/preview`),
+    draftPdf: (id: string) => api.download(`${prefix}/${id}/draft.pdf`),
+    pdf: (id: string) => api.download(`${prefix}/${id}/pdf`),
+    markSent: (id: string, note: string | null) => api.post<D>(`${prefix}/${id}/mark-sent`, { note }),
+  }
+}
+
+/** What the lines editor needs, whichever document type it is editing. */
+export type DocumentApi = ReturnType<typeof documentApi>
+
 export const quoteApi = {
+  ...documentApi<QuoteDetail>('/quotes'),
+  update: (id: string, body: QuoteUpdate) => api.patch<QuoteDetail>(`/quotes/${id}`, body),
   list: (params: { q?: string; status?: string; project_id?: string; budget_id?: string; without_budget?: boolean } = {}) => {
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(params)) if (value) query.set(key, String(value))
@@ -47,37 +84,12 @@ export const quoteApi = {
   /** Q2: the New quote dialog's defaults when no project is chosen. */
   optionsWithoutProject: () => api.get<QuoteOptions>('/quote-options'),
   create: (body: S['QuoteCreate']) => api.post<QuoteDetail>('/quotes', body),
-  get: (id: string) => api.get<QuoteDetail>(`/quotes/${id}`),
-  update: (id: string, body: QuoteUpdate) => api.patch<QuoteDetail>(`/quotes/${id}`, body),
-  addLine: (id: string, body: LineCreate) => api.post<QuoteDetail>(`/quotes/${id}/lines`, body),
-  updateLine: (id: string, lineId: string, body: LineUpdate) =>
-    api.patch<QuoteDetail>(`/quotes/${id}/lines/${lineId}`, body),
-  removeLine: (id: string, lineId: string) => api.post<QuoteDetail>(`/quotes/${id}/lines/${lineId}/remove`, {}),
-  updateGroup: (id: string, groupId: string, body: S['GroupUpdate']) =>
-    api.patch<QuoteDetail>(`/quotes/${id}/groups/${groupId}`, body),
-  /** Q2: a group (or a sub-group, with `parent_id`) at the end of its container. */
-  addGroup: (id: string, body: S['GroupCreate']) => api.post<QuoteDetail>(`/quotes/${id}/groups`, body),
-  /** Q2: remove a group; `lines` is needed when it holds lines. */
-  removeGroup: (id: string, groupId: string, lines?: 'with_lines' | 'keep_lines') =>
-    api.post<QuoteDetail>(`/quotes/${id}/groups/${groupId}/remove`, lines ? { lines } : {}),
-  /** Q2: one move, one request; the answer is the whole quote in its new order. */
-  move: (id: string, body: S['MoveRequest']) => api.post<QuoteDetail>(`/quotes/${id}/move`, body),
-  pickOptions: (id: string, q: string) =>
-    api.get<S['PickOptions']>(`/quotes/${id}/pick-options${q ? `?q=${encodeURIComponent(q)}` : ''}`),
-  pick: (id: string, body: S['PickRequest']) => api.post<QuoteDetail>(`/quotes/${id}/lines/pick`, body),
   createBudget: (id: string) => api.post<QuoteDetail>(`/quotes/${id}/create-budget`, {}),
-  addAdjustment: (id: string, body: S['AdjustmentIn']) => api.post<QuoteDetail>(`/quotes/${id}/adjustments`, body),
-  removeAdjustment: (id: string, adjustmentId: string) =>
-    api.post<QuoteDetail>(`/quotes/${id}/adjustments/${adjustmentId}/remove`, {}),
   refreshCheck: (id: string) => api.get<RefreshCheck>(`/quotes/${id}/refresh-check`),
   refresh: (id: string) => api.post<QuoteDetail>(`/quotes/${id}/refresh`, { confirm: true }),
-  preview: (id: string) => api.get<S['PreviewResponse']>(`/quotes/${id}/preview`),
-  draftPdf: (id: string) => api.download(`/quotes/${id}/draft.pdf`),
-  pdf: (id: string) => api.download(`/quotes/${id}/pdf`),
   finalizeCheck: (id: string, documentDate?: string) =>
     api.get<FinalizeCheck>(`/quotes/${id}/finalize-check${documentDate ? `?document_date=${documentDate}` : ''}`),
   finalize: (id: string, body: S['FinalizeRequest']) => api.post<QuoteDetail>(`/quotes/${id}/finalize`, body),
-  markSent: (id: string, note: string | null) => api.post<QuoteDetail>(`/quotes/${id}/mark-sent`, { note }),
   accept: (id: string, body: S['DecisionRequest']) => api.post<DecisionResponse>(`/quotes/${id}/accept`, body),
   decline: (id: string, body: S['DecisionRequest']) => api.post<DecisionResponse>(`/quotes/${id}/decline`, body),
   withdraw: (id: string, reason: string) => api.post<QuoteDetail>(`/quotes/${id}/withdraw`, { reason }),

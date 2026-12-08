@@ -62,6 +62,7 @@ from ..schemas.quote import (
     PreviewResponse,
     QuoteCreate,
     QuoteDetail,
+    QuoteInvoiceRef,
     QuoteList,
     QuoteOptions,
     QuoteSummary,
@@ -75,7 +76,7 @@ from ..schemas.quote import (
     VersionOut,
 )
 from ..models.document import TEXT_KINDS
-from ..services import audit, quote_email_service as email_service, quote_service as service
+from ..services import audit, invoice_service, quote_email_service as email_service, quote_service as service
 from ..services.document_pdf import pdf_from_rendered
 from ..services.pdf_service import PdfRenderError
 
@@ -366,12 +367,32 @@ def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
         ],
         email_pending=any(m.status == "queued" for m in mail),
         linked_budget=_linked(db, membership, doc),
+        invoices=_invoices_of(db, doc),
+        invoice_refusal=(
+            (invoice_service.source_refusal(doc) if membership.can("invoices.edit") else "Creating invoices needs the invoice editing permission (owner, admin or producer).")
+            if doc.type == "quote"
+            else None
+        ),
         budget_from_quote_reason=(
             service.budget_from_quote_refusal(db, membership, doc)
             if doc.source_budget_id is None
             else None
         ),
     )
+
+
+def _invoices_of(db: Session, doc: Document) -> list[QuoteInvoiceRef]:
+    if doc.type != "quote":
+        return []
+    rows = invoice_service.invoices_from(db, doc)
+    figures = invoice_service.amounts_for(db, rows)
+    return [
+        QuoteInvoiceRef(
+            id=r.id, number=r.number, status=r.status, display_status=invoice_service.derived_status(r, figures.get(r.id)),
+            gross=(r.totals or {}).get("gross"), document_date=r.document_date,
+        )
+        for r in rows
+    ]
 
 
 def _linked(db: Session, membership: Membership, doc: Document) -> Optional[LinkedBudget]:

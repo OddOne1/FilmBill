@@ -15,6 +15,8 @@ import { cn } from '@/lib/utils'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
 import type { ProjectPage } from '@/types'
+import { InvoiceStatusBadge } from '../invoices/invoices-list'
+import { INVOICE_EDIT_REASON, invoiceApi } from '../invoices/invoice-api'
 import { StatusBadge } from './quotes-list'
 import { ActionDialog, DecisionDialog, FinalizeDialog, RefreshDialog, WithdrawDialog } from './quote-dialogs'
 import { EmailComposer, EmailsPanel } from './quote-email'
@@ -341,6 +343,27 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
       <div className="mt-3">
         <BudgetFromQuote quote={quote} onCreate={() => setDialog('budget')} />
       </div>
+      <div className="mt-3">
+        <InvoicesFromQuote
+          quote={quote}
+          canInvoice={can('invoices.edit')}
+          busy={busy}
+          onCreate={() =>
+            void (async () => {
+              setBusy(true)
+              setError(null)
+              try {
+                const made = await invoiceApi.fromQuote(quote.id)
+                router.push(`/invoices/${made.id}`)
+              } catch (e) {
+                setError(errorText(e, 'The invoice could not be made. Try again.'))
+              } finally {
+                setBusy(false)
+              }
+            })()
+          }
+        />
+      </div>
 
       {/* Side by side only where both have room; else the preview follows
           the totals. Either way it scales to its own width (Part 6). */}
@@ -579,7 +602,7 @@ function HeaderForm({
  * always there. The PDF prints the wording, then the text on the next line;
  * what it will print is shown underneath, as the server composed it.
  */
-function PaymentTerms({ quote, editable, onSave }: { quote: QuoteDetail; editable: boolean; onSave: (body: QuoteUpdate) => void }) {
+export function PaymentTerms({ quote, editable, onSave }: { quote: QuoteDetail; editable: boolean; onSave: (body: QuoteUpdate) => void }) {
   return (
     <div className="space-y-1.5" role="group" aria-label="Payment terms">
       <Field label="Payment terms">
@@ -711,7 +734,54 @@ function BudgetFromQuote({ quote, onCreate }: { quote: QuoteDetail; onCreate: ()
   )
 }
 
-function Totals({ quote }: { quote: QuoteDetail }) {
+/**
+ * I1: invoice this quote. Before: the button, or the reason it is off (17c).
+ * After: the invoices made from it, each with its status. A second invoice is
+ * allowed (the server warns on the invoice); nothing here changes the quote.
+ */
+function InvoicesFromQuote({
+  quote,
+  canInvoice,
+  busy,
+  onCreate,
+}: {
+  quote: QuoteDetail
+  canInvoice: boolean
+  busy: boolean
+  onCreate: () => void
+}) {
+  const why = !canInvoice ? INVOICE_EDIT_REASON : (quote.invoice_refusal ?? null)
+  return (
+    <div className="space-y-1.5" data-testid="quote-invoices">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="secondary" disabled={busy || !!why} title={why ?? undefined} onClick={onCreate} data-testid="create-invoice">
+          Create invoice
+        </Button>
+        {why && (
+          <span className="text-xs text-text-tertiary" data-testid="create-invoice-reason">
+            {why}
+          </span>
+        )}
+      </div>
+      {quote.invoices.length > 0 && (
+        <p className="text-sm" data-testid="invoices-of-quote">
+          <span className="text-text-secondary">Invoices from this quote: </span>
+          {quote.invoices.map((inv, i) => (
+            <React.Fragment key={inv.id}>
+              {i > 0 && ', '}
+              <Link href={`/invoices/${inv.id}`} className="text-accent hover:underline">
+                {inv.number ?? 'Draft'}
+              </Link>{' '}
+              <InvoiceStatusBadge status={inv.display_status} />
+            </React.Fragment>
+          ))}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function Totals({ quote }: { quote: QuoteDetail }) {
   const t = quote.totals
   const money = (v: string | null | undefined) => formatMoney(v, quote.currency)
   if (!t) return <p className="text-sm text-text-secondary">The totals appear once every line can be priced.</p>

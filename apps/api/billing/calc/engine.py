@@ -334,6 +334,12 @@ def _discounted(line: Line, product: Decimal) -> Decimal:
     if line.discount.mode == "percent":
         keep = divide(HUNDRED - line.discount.value, HUNDRED)
         return quantize_amount(multiply(product, keep))
+    if product < ZERO and line.allow_negative:
+        # A correction (I1: a credit note's line). The discount reduces the
+        # SIZE of the line, as it did on the invoice being corrected, so the
+        # credit is the exact mirror of what was invoiced: 100.00 less 20.00
+        # is 80.00, and its credit is -80.00, not -120.00.
+        return quantize_amount(product + line.discount.value)
     return quantize_amount(product - line.discount.value)
 
 

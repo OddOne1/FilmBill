@@ -98,6 +98,9 @@ EXPECTED_TAGS = {
     # Q1: quotes made from a budget, numbered at finalize, and the company's
     # intro and closing texts for them (/company/document-texts).
     "quotes",
+    # I1: invoices and credit notes, one router on two prefixes.
+    "invoices",
+    "credit-notes",
     "notifications",
     #: P0b-3. Settings → Company → Number series. A tag of its own rather
     #: than `companies`, because this is one subject with four endpoints and

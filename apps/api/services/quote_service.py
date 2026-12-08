@@ -571,7 +571,10 @@ _DISPLAY_ONLY_WARNINGS = frozenset({WARN_MIXED_DAYS_IN_GROUP, WARN_COLLAPSED_PRI
 
 
 def _s(value: Optional[Decimal]) -> Optional[str]:
-    return None if value is None else format(value, "f")
+    if value is None:
+        return None
+    # A credit note's zero VAT is -28 729.78 × 0 = -0.00 in Decimal; it is zero.
+    return format(abs(value) if value == 0 else value, "f")
 
 
 def compute(db: Session, doc: Document, *, t: Optional[Tree] = None, tables: Optional[TaxTables] = None) -> Computed:

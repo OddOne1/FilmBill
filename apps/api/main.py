@@ -29,6 +29,7 @@ from .routers import (
     project_calendar,
     project_locations,
     projects,
+    invoices,
     quotes,
     setup,
     site_settings,
@@ -116,6 +117,8 @@ app.include_router(project_calendar.router)
 app.include_router(budgets.router)
 app.include_router(budget_tracking.router)
 app.include_router(quotes.router)
+app.include_router(invoices.invoices_router)
+app.include_router(invoices.credit_notes_router)
 app.include_router(catalog.router)
 app.include_router(calc.router)
 app.include_router(tax.router)

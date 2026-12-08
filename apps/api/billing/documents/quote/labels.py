@@ -24,6 +24,31 @@ MONTHS_EN = (
 
 LABELS: dict[str, dict[str, str]] = {
     "quote": {"de": "Angebot", "en": "Quote"},
+    # I1: invoices and credit notes print through the same layout.
+    "invoice": {"de": "Rechnung", "en": "Invoice"},
+    "credit_note": {"de": "Rechnungskorrektur", "en": "Credit note"},
+    "number_invoice": {"de": "Rechnungsnummer", "en": "Invoice number"},
+    "number_credit_note": {"de": "Korrekturnummer", "en": "Credit note number"},
+    "due_date": {"de": "Fällig am", "en": "Due date"},
+    "quote_ref": {"de": "Bezug Angebot", "en": "Quote"},
+    "corrects": {"de": "Korrektur zu Rechnung", "en": "Corrects invoice"},
+    "correction_line": {
+        "de": "Korrektur zu Rechnung {number} vom {date}.",
+        "en": "Correction of invoice {number} dated {date}.",
+    },
+    "credit_reason": {"de": "Grund: {reason}", "en": "Reason: {reason}"},
+    "payment_due": {
+        "de": "Bitte überweisen Sie den Betrag bis {date} unter Angabe der Rechnungsnummer {number}.",
+        "en": "Please transfer the amount by {date}, quoting invoice number {number}.",
+    },
+    "payment_due_no_number": {
+        "de": "Bitte überweisen Sie den Betrag bis {date}.",
+        "en": "Please transfer the amount by {date}.",
+    },
+    "payment_ref_only": {
+        "de": "Bitte überweisen Sie den Betrag unter Angabe der Rechnungsnummer {number}.",
+        "en": "Please transfer the amount, quoting invoice number {number}.",
+    },
     "version": {"de": "Version {n}", "en": "Version {n}"},
     "draft": {"de": "ENTWURF", "en": "DRAFT"},
     "draft_watermark": {"de": "ENTWURF / DRAFT", "en": "ENTWURF / DRAFT"},
@@ -119,6 +144,8 @@ def _split(value: Decimal | str, places: Optional[int]) -> tuple[str, str, str]:
     number = value if isinstance(value, Decimal) else Decimal(str(value))
     if places is not None:
         number = number.quantize(Decimal(1).scaleb(-places))
+    if number == 0:
+        number = abs(number)  # never "-0.00": a credit note's zero VAT is zero
     text = format(number, "f")
     sign = ""
     if text.startswith("-"):
