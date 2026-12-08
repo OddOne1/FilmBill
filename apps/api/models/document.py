@@ -67,6 +67,9 @@ DOCUMENT_TYPES: tuple[str, ...] = ("quote",)
 DOCUMENT_STATUSES: tuple[str, ...] = ("draft", "finalized", "sent", "accepted", "declined")
 DOCUMENT_LANGUAGES: tuple[str, ...] = ("de", "en")
 VIEW_MODES: tuple[str, ...] = ("lines", "groups")
+#: Q2: the payment terms a document prints, chosen from a short list; the
+#: free text is printed under the chosen wording, or alone with `blank`.
+PAYMENT_TERMS_CHOICES: tuple[str, ...] = ("net14", "net30", "blank")
 DISPATCH_METHODS: tuple[str, ...] = ("downloaded", "marked_sent", "emailed")
 TEXT_KINDS: tuple[str, ...] = ("intro", "closing")
 
@@ -80,8 +83,10 @@ class Document(CompanyScoped, Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     type: Mapped[str] = mapped_column(String(24), nullable=False)
-    project_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="RESTRICT"), nullable=False
+    #: Q2 (migration 0044): optional — a rough quote often comes before any
+    #: project or budget exists.
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="RESTRICT"), nullable=True
     )
     source_budget_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("budgets.id", ondelete="RESTRICT"), nullable=True
@@ -107,7 +112,11 @@ class Document(CompanyScoped, Base):
     service_period_start: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     service_period_end: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     title: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    payment_terms: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: Q2: `net14 | net30 | blank`, and the free text printed under it (or
+    #: alone). Two columns, never one string; 0044 moved every Q1 text into
+    #: `payment_terms_text` with the choice `blank`, word for word.
+    payment_terms_choice: Mapped[str] = mapped_column(String(8), nullable=False, server_default="blank")
+    payment_terms_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     intro_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     closing_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     reference: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -123,6 +132,11 @@ class Document(CompanyScoped, Base):
     #: The budget's quote total (net) when the lines were copied, for the
     #: finalize warning "the budget changed since the quote was created".
     budget_net_at_copy: Mapped[Optional[Any]] = mapped_column(QtyColumn(), nullable=True)
+    #: Q2 Part 5: the budget made FROM this quote (a quote without a source
+    #: budget). A one-way copy: nothing the budget does changes the quote.
+    linked_budget_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("budgets.id", ondelete="RESTRICT"), nullable=True
+    )
     #: The engine's numbers, stored at finalize. NULL on a draft.
     totals: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     finalized_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -150,6 +164,7 @@ class Document(CompanyScoped, Base):
         CheckConstraint(_in("status", DOCUMENT_STATUSES), name="ck_documents_status"),
         CheckConstraint(_in("language", DOCUMENT_LANGUAGES), name="ck_documents_language"),
         CheckConstraint(_in("view_mode", VIEW_MODES), name="ck_documents_view_mode"),
+        CheckConstraint(_in("payment_terms_choice", PAYMENT_TERMS_CHOICES), name="ck_documents_payment_terms_choice"),
         CheckConstraint("version >= 1", name="ck_documents_version"),
         CheckConstraint("status = 'draft' OR number IS NOT NULL", name="ck_documents_numbered"),
         UniqueConstraint("chain_id", "version", name="uq_documents_chain_version"),
@@ -157,6 +172,7 @@ class Document(CompanyScoped, Base):
         Index("ix_documents_project", "project_id"),
         Index("ix_documents_number", "company_id", "number"),
         Index("ix_documents_budget", "source_budget_id"),
+        Index("ix_documents_linked_budget", "linked_budget_id"),
     )
 
 

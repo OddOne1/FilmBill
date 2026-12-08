@@ -19,9 +19,16 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+PaymentTermsChoice = Literal["net14", "net30", "blank"]
+
+
 class QuoteCreate(_Strict):
-    budget_id: uuid.UUID
+    #: Q2: optional. Without a budget the quote starts empty.
+    budget_id: Optional[uuid.UUID] = None
     party_id: uuid.UUID
+    #: Q2: for a quote without a budget; with one, the budget's project.
+    project_id: Optional[uuid.UUID] = None
+    title: Optional[str] = Field(default=None, max_length=255)
     language: Optional[Language] = None
     view_mode: Optional[ViewMode] = None
 
@@ -34,7 +41,8 @@ class QuoteUpdate(_Strict):
     service_period_start: Optional[date] = None
     service_period_end: Optional[date] = None
     title: Optional[str] = None
-    payment_terms: Optional[str] = None
+    payment_terms_choice: Optional[PaymentTermsChoice] = None
+    payment_terms_text: Optional[str] = None
     intro_text: Optional[str] = None
     closing_text: Optional[str] = None
     reference: Optional[str] = None
@@ -42,6 +50,8 @@ class QuoteUpdate(_Strict):
     contact_text: Optional[str] = None
     tax_override_code: Optional[str] = None
     tax_override_reason: Optional[str] = None
+    #: Q2: only on a quote that was not made from a budget.
+    project_id: Optional[uuid.UUID] = None
 
 
 class DiscountIn(_Strict):
@@ -80,6 +90,53 @@ class LineUpdate(_Strict):
     discount_value: Optional[Quantity] = None
     tax_override_code: Optional[str] = None
     tax_override_reason: Optional[str] = None
+
+
+class GroupCreate(_Strict):
+    title: Optional[str] = Field(default=None, max_length=255)
+    description: Optional[str] = None
+    parent_id: Optional[uuid.UUID] = None
+
+
+class GroupRemove(_Strict):
+    #: Required when the group has lines or groups in it.
+    lines: Optional[Literal["with_lines", "keep_lines"]] = None
+
+
+class MoveRequest(_Strict):
+    kind: Literal["line", "group"]
+    id: uuid.UUID
+    #: The group to move into; null is the quote itself.
+    group_id: Optional[uuid.UUID] = None
+    #: The place among that container's children, counted without the item.
+    index: int = Field(ge=0, le=100000)
+
+
+class PickIn(_Strict):
+    source: Literal["item", "location"]
+    id: uuid.UUID
+
+
+class PickRequest(_Strict):
+    group_id: Optional[uuid.UUID] = None
+    days: Optional[Quantity] = None
+    picks: list[PickIn] = Field(min_length=1, max_length=50)
+
+
+class PickOption(BaseModel):
+    source: Literal["item", "location"]
+    id: uuid.UUID
+    name: str
+    kind: str
+    period_unit: str
+    unit_price: Optional[str] = None
+    has_factor: bool
+    sku: Optional[str] = None
+    note: Optional[str] = None
+
+
+class PickOptions(BaseModel):
+    options: list[PickOption]
 
 
 class GroupUpdate(_Strict):
@@ -156,7 +213,7 @@ class QuoteSummary(BaseModel):
     display_status: str
     withdrawn: bool
     customer_name: Optional[str] = None
-    project_id: uuid.UUID
+    project_id: Optional[uuid.UUID] = None
     project_name: Optional[str] = None
     budget_id: Optional[uuid.UUID] = None
     budget_name: Optional[str] = None
@@ -256,6 +313,23 @@ class TaxCodeOption(BaseModel):
     category: str
 
 
+class TreeNode(BaseModel):
+    """One row of the quote in the one order the preview and the PDF use."""
+
+    kind: Literal["line", "group"]
+    id: uuid.UUID
+    depth: int
+    group_id: Optional[uuid.UUID] = None
+
+
+class LinkedBudget(BaseModel):
+    id: uuid.UUID
+    name: str
+    net: str
+    note: Optional[str] = None
+    project_id: uuid.UUID
+
+
 class QuoteDetail(QuoteSummary):
     language: str
     view_mode: str
@@ -264,7 +338,10 @@ class QuoteDetail(QuoteSummary):
     title: Optional[str] = None
     service_period_start: Optional[date] = None
     service_period_end: Optional[date] = None
-    payment_terms: Optional[str] = None
+    payment_terms_choice: PaymentTermsChoice
+    payment_terms_text: Optional[str] = None
+    #: What the PDF prints for the payment terms, in the quote's language.
+    payment_terms_printed: Optional[str] = None
     intro_text: Optional[str] = None
     closing_text: Optional[str] = None
     reference: Optional[str] = None
@@ -287,6 +364,11 @@ class QuoteDetail(QuoteSummary):
     versions: list[VersionOut]
     dispatches: list[DispatchOut]
     budget_locked: Optional[bool] = None
+    #: Q2: the quote in the one order of the preview and the PDF.
+    tree: list[TreeNode]
+    #: Q2 Part 5: the budget made from this quote, and why making one is off.
+    linked_budget: Optional[LinkedBudget] = None
+    budget_from_quote_reason: Optional[str] = None
 
 
 class PreviewResponse(BaseModel):

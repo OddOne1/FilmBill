@@ -27,16 +27,22 @@ export type LineUpdate = S['LineUpdate']
 export type LineCreate = S['LineCreate']
 export type DocumentText = S['DocumentTextOut']
 export type DocumentTextList = S['DocumentTextList']
+export type PickOption = S['PickOption']
+export type TreeNode = S['TreeNode']
+export type LinkedBudget = S['LinkedBudget']
+export type PaymentTermsChoice = QuoteDetail['payment_terms_choice']
 export type Language = 'de' | 'en'
 
 export const quoteApi = {
-  list: (params: { q?: string; status?: string; project_id?: string; budget_id?: string } = {}) => {
+  list: (params: { q?: string; status?: string; project_id?: string; budget_id?: string; without_budget?: boolean } = {}) => {
     const query = new URLSearchParams()
-    for (const [key, value] of Object.entries(params)) if (value) query.set(key, value)
+    for (const [key, value] of Object.entries(params)) if (value) query.set(key, String(value))
     const text = query.toString()
     return api.get<S['QuoteList']>(`/quotes${text ? `?${text}` : ''}`)
   },
   options: (projectId: string) => api.get<QuoteOptions>(`/projects/${projectId}/quote-options`),
+  /** Q2: the New quote dialog's defaults when no project is chosen. */
+  optionsWithoutProject: () => api.get<QuoteOptions>('/quote-options'),
   create: (body: S['QuoteCreate']) => api.post<QuoteDetail>('/quotes', body),
   get: (id: string) => api.get<QuoteDetail>(`/quotes/${id}`),
   update: (id: string, body: QuoteUpdate) => api.patch<QuoteDetail>(`/quotes/${id}`, body),
@@ -46,6 +52,17 @@ export const quoteApi = {
   removeLine: (id: string, lineId: string) => api.post<QuoteDetail>(`/quotes/${id}/lines/${lineId}/remove`, {}),
   updateGroup: (id: string, groupId: string, body: S['GroupUpdate']) =>
     api.patch<QuoteDetail>(`/quotes/${id}/groups/${groupId}`, body),
+  /** Q2: a group (or a sub-group, with `parent_id`) at the end of its container. */
+  addGroup: (id: string, body: S['GroupCreate']) => api.post<QuoteDetail>(`/quotes/${id}/groups`, body),
+  /** Q2: remove a group; `lines` is needed when it holds lines. */
+  removeGroup: (id: string, groupId: string, lines?: 'with_lines' | 'keep_lines') =>
+    api.post<QuoteDetail>(`/quotes/${id}/groups/${groupId}/remove`, lines ? { lines } : {}),
+  /** Q2: one move, one request; the answer is the whole quote in its new order. */
+  move: (id: string, body: S['MoveRequest']) => api.post<QuoteDetail>(`/quotes/${id}/move`, body),
+  pickOptions: (id: string, q: string) =>
+    api.get<S['PickOptions']>(`/quotes/${id}/pick-options${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  pick: (id: string, body: S['PickRequest']) => api.post<QuoteDetail>(`/quotes/${id}/lines/pick`, body),
+  createBudget: (id: string) => api.post<QuoteDetail>(`/quotes/${id}/create-budget`, {}),
   addAdjustment: (id: string, body: S['AdjustmentIn']) => api.post<QuoteDetail>(`/quotes/${id}/adjustments`, body),
   removeAdjustment: (id: string, adjustmentId: string) =>
     api.post<QuoteDetail>(`/quotes/${id}/adjustments/${adjustmentId}/remove`, {}),
@@ -85,6 +102,16 @@ export const EMAIL_REASON = 'Sending quotes by email comes with the next update.
 
 /** Why a reader cannot change a quote (17c). */
 export const EDIT_REASON = 'Changing quotes needs the quote editing permission (owner, admin or producer).'
+
+/** Q2 Part 1: why nothing on a finalized quote can be deleted or moved (17c). */
+export const FINALIZED_REASON = 'This quote is finalized. Make a new version to change it.'
+
+/** Q2 Part 7: the payment-terms choices, as the dropdown says them. */
+export const PAYMENT_TERMS_LABELS: Record<PaymentTermsChoice, string> = {
+  net14: '14 days net',
+  net30: '30 days net',
+  blank: '– blank –',
+}
 
 export function quoteNumber(q: Pick<QuoteSummary, 'number' | 'version'>): string {
   if (!q.number) return 'Draft'

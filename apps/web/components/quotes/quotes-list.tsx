@@ -6,12 +6,13 @@ import { useRouter } from 'next/navigation'
 import * as Dialog from '@radix-ui/react-dialog'
 import { FileText, Plus, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FormGrid } from '@/components/ui/form-grid'
 import { Field, fieldClass } from '@/components/design/fields'
 import { errorText } from '@/components/design/design-api'
 import { api } from '@/lib/api'
 import { formatMoney, NO_VALUE } from '@/lib/money'
 import { cn } from '@/lib/utils'
-import type { PartyPage } from '@/types'
+import type { PartyPage, ProjectPage } from '@/types'
 import {
   EDIT_REASON,
   quoteApi,
@@ -50,6 +51,9 @@ function shortDate(iso: string | null | undefined): string {
 
 const FILTERS = ['', 'draft', 'sent', 'accepted', 'declined', 'expired', 'withdrawn'] as const
 
+/** What the list shows where a quote made without a budget has no budget name. */
+export const NO_BUDGET = 'No budget'
+
 /**
  * A table of quotes: the company's (Documents → Quotes), one project's
  * (its Quotes tab), or one budget's. Search first, then a status filter.
@@ -67,12 +71,13 @@ export function QuotesTable({
   const [error, setError] = React.useState<string | null>(null)
   const [q, setQ] = React.useState('')
   const [status, setStatus] = React.useState<string>('')
+  const [withoutBudget, setWithoutBudget] = React.useState(false)
 
   React.useEffect(() => {
     let live = true
     const timer = setTimeout(() => {
       quoteApi
-        .list({ q: q.trim() || undefined, status: status || undefined, project_id: projectId })
+        .list({ q: q.trim() || undefined, status: status || undefined, project_id: projectId, without_budget: withoutBudget })
         .then((r) => {
           if (!live) return
           setQuotes(r.quotes)
@@ -84,30 +89,39 @@ export function QuotesTable({
       live = false
       clearTimeout(timer)
     }
-  }, [projectId, q, status])
+  }, [projectId, q, status, withoutBudget])
 
-  const filtered = q.trim() !== '' || status !== ''
+  const filtered = q.trim() !== '' || status !== '' || withoutBudget
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="relative">
+      <FormGrid data-testid="quote-filters">
+        <label className="relative block">
           <Search className="pointer-events-none absolute left-2 top-2 h-4 w-4 text-text-tertiary" />
           <input
             aria-label="Search quotes"
             placeholder="Search number, customer, project"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className={cn(fieldClass, 'w-72 pl-8')}
+            className={cn(fieldClass, 'pl-8')}
           />
         </label>
-        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={cn(fieldClass, 'w-40')}>
+        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={fieldClass}>
           {FILTERS.map((f) => (
             <option key={f} value={f}>
               {f === '' ? 'All statuses' : f === 'withdrawn' ? 'Withdrawn' : STATUS_LABELS[f]}
             </option>
           ))}
         </select>
-      </div>
+        <select
+          aria-label="Budget"
+          value={withoutBudget ? 'none' : ''}
+          onChange={(e) => setWithoutBudget(e.target.value === 'none')}
+          className={fieldClass}
+        >
+          <option value="">With or without a budget</option>
+          <option value="none">Only quotes without a budget</option>
+        </select>
+      </FormGrid>
       {error && (
         <p role="alert" className="text-sm text-status-error">
           {error}
@@ -115,16 +129,18 @@ export function QuotesTable({
       )}
       {quotes && quotes.length === 0 && (
         <p className="text-sm text-text-secondary" data-testid="quotes-empty">
-          {filtered ? 'No quote matches. Clear the search or the status filter.' : emptyText}
+          {filtered ? 'No quote matches. Clear the search or the filters.' : emptyText}
         </p>
       )}
       {quotes && quotes.length > 0 && (
+        <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="quote-list">
           <thead>
             <tr className="border-b border-border text-left text-xs text-text-tertiary">
               <th className="py-1.5">Number</th>
               <th>Customer</th>
               {showProject && <th>Project</th>}
+              <th>Budget</th>
               <th>Status</th>
               <th className="text-right">Net</th>
               <th className="text-right">Gross</th>
@@ -142,6 +158,7 @@ export function QuotesTable({
                 </td>
                 <td>{quote.customer_name ?? NO_VALUE}</td>
                 {showProject && <td>{quote.project_name ?? NO_VALUE}</td>}
+                <td data-testid="quote-budget">{quote.budget_id ? quote.budget_name ?? NO_VALUE : <span className="text-text-tertiary">{NO_BUDGET}</span>}</td>
                 <td>
                   <StatusBadge status={quote.display_status} withdrawn={quote.withdrawn} />
                 </td>
@@ -153,6 +170,7 @@ export function QuotesTable({
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   )
@@ -358,6 +376,174 @@ export function CreateQuoteDialog({
           <div className="flex items-center justify-end gap-2">
             {why && <span className="text-xs text-text-tertiary" data-testid="create-why">{why}</span>}
             <Button size="sm" onClick={create} disabled={busy || !options || !!why} title={why ?? undefined}>
+              {busy ? 'Making it…' : 'Make the quote'}
+            </Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
+/** "New quote" on Documents → Quotes (Q2 Part 4): a quote without a budget. */
+export function NewQuoteButton({ canEdit }: { canEdit: boolean }) {
+  const router = useRouter()
+  const [open, setOpen] = React.useState(false)
+  const why = canEdit ? null : EDIT_REASON
+  return (
+    <>
+      <span className="inline-flex flex-wrap items-center gap-2">
+        {why && (
+          <span className="text-xs text-text-tertiary" data-testid="new-quote-reason">
+            {why}
+          </span>
+        )}
+        <Button size="sm" onClick={() => setOpen(true)} disabled={!!why} title={why ?? undefined} data-testid="new-quote">
+          <Plus className="h-3.5 w-3.5" /> New quote
+        </Button>
+      </span>
+      <NewQuoteDialog open={open} onOpenChange={setOpen} onCreated={(id) => router.push(`/quotes/${id}`)} />
+    </>
+  )
+}
+
+/**
+ * A quote from nothing: the customer, a project if there is one, the language
+ * and a subject. It starts empty; lines, groups, catalog picks and fees are
+ * added on the quote itself. Numbering, finalizing, versions and the PDF are
+ * the same as for a quote made from a budget.
+ */
+export function NewQuoteDialog({
+  open,
+  onOpenChange,
+  onCreated,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCreated: (id: string) => void
+}) {
+  const [customers, setCustomers] = React.useState<{ id: string; name: string }[] | null>(null)
+  const [projects, setProjects] = React.useState<{ id: string; name: string }[]>([])
+  const [partyId, setPartyId] = React.useState('')
+  const [projectId, setProjectId] = React.useState('')
+  const [language, setLanguage] = React.useState<Language>('de')
+  const [title, setTitle] = React.useState('')
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    if (!open) return
+    setError(null)
+    let live = true
+    api
+      .get<PartyPage>('/parties?role=customer&limit=200')
+      .then((page) => live && setCustomers(page.parties.map((p) => ({ id: p.id, name: p.name }))))
+      .catch(() => live && setCustomers([]))
+    api
+      .get<ProjectPage>('/projects?limit=200')
+      .then((page) => live && setProjects(page.projects.map((p) => ({ id: p.id, name: p.name }))))
+      .catch(() => live && setProjects([]))
+    return () => {
+      live = false
+    }
+  }, [open])
+
+  // The defaults: a project's client and language, else the company's language.
+  React.useEffect(() => {
+    if (!open) return
+    let live = true
+    ;(projectId ? quoteApi.options(projectId) : quoteApi.optionsWithoutProject())
+      .then((o) => {
+        if (!live) return
+        setLanguage(o.default_language)
+        if (o.default_party_id) setPartyId((current) => current || o.default_party_id || '')
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [open, projectId])
+
+  const why = customers !== null && customers.length === 0
+    ? 'There is no customer yet. Add one under Contacts first.'
+    : !partyId
+      ? 'Choose the customer.'
+      : !title.trim()
+        ? 'Type a subject, for example the name of the shoot.'
+        : null
+
+  const create = async () => {
+    if (why) return
+    setBusy(true)
+    setError(null)
+    try {
+      const quote = await quoteApi.create({ party_id: partyId, project_id: projectId || null, language, title: title.trim() })
+      onOpenChange(false)
+      onCreated(quote.id)
+    } catch (e) {
+      setError(errorText(e, 'The quote could not be made. Try again.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(46rem,94vw)] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-lg border border-border bg-bg-primary p-4 shadow-xl">
+          <div className="flex items-center gap-2">
+            <Dialog.Title className="text-sm font-semibold text-text-primary">New quote</Dialog.Title>
+            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label="Close">
+              <X className="h-4 w-4" />
+            </Dialog.Close>
+          </div>
+          <Dialog.Description className="text-xs text-text-secondary">
+            A quote without a budget starts empty. Add lines, groups, entries from the catalog and fees on the quote itself. To quote a budget, open the project&rsquo;s budget and choose Create quote there.
+          </Dialog.Description>
+          <FormGrid data-testid="new-quote-grid">
+            <Field label="Customer">
+              <select aria-label="Customer" className={fieldClass} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
+                <option value="">Choose…</option>
+                {(customers ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Project" hint="Optional. A budget can be made from the quote later, in this project.">
+              <select aria-label="Project" className={fieldClass} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+                <option value="">No project</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Language" hint="The language of the PDF.">
+              <select aria-label="Language" className={fieldClass} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+                <option value="de">German</option>
+                <option value="en">English</option>
+              </select>
+            </Field>
+            <Field label="Subject">
+              <input aria-label="Subject" className={fieldClass} value={title} onChange={(e) => setTitle(e.target.value)} />
+            </Field>
+          </FormGrid>
+          {error && (
+            <p role="alert" className="text-xs text-status-error">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {why && (
+              <span className="text-xs text-text-tertiary" data-testid="new-quote-why">
+                {why}
+              </span>
+            )}
+            <Button size="sm" onClick={() => void create()} disabled={busy || !!why} title={why ?? undefined}>
               {busy ? 'Making it…' : 'Make the quote'}
             </Button>
           </div>

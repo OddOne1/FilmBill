@@ -1,6 +1,5 @@
 /**
- * Shared fixtures for the quote screens' tests (Q2). Q1's own file keeps its
- * copy; these are the same shapes, exported for the Q2 tests.
+ * Shared fixtures for the quote screens' tests (Q1 and Q2).
  */
 import { vi } from 'vitest'
 import { api } from '@/lib/api'
@@ -31,7 +30,7 @@ export function seed(permissions: string[]) {
 }
 
 export function makeQuote(overrides: Partial<QuoteDetail> = {}): QuoteDetail {
-  return {
+  const base: QuoteDetail = {
     id: 'q1',
     chain_id: 'q1',
     number: null,
@@ -57,7 +56,9 @@ export function makeQuote(overrides: Partial<QuoteDetail> = {}): QuoteDetail {
     title: 'Spot Sommer 2026',
     service_period_start: null,
     service_period_end: null,
-    payment_terms: null,
+    payment_terms_choice: 'blank',
+    payment_terms_text: null,
+    payment_terms_printed: null,
     intro_text: 'Sehr geehrte Damen und Herren,',
     closing_text: 'Mit freundlichen Grüßen',
     reference: null,
@@ -103,8 +104,31 @@ export function makeQuote(overrides: Partial<QuoteDetail> = {}): QuoteDetail {
     versions: [{ id: 'q1', version: 1, status: 'draft', display_status: 'draft', number: null, finalized_at: null, finalized_by_name: null, pdf_sha256: null, pdf_bytes: null }],
     dispatches: [],
     budget_locked: false,
+    tree: [],
+    linked_budget: null,
+    budget_from_quote_reason: null,
     ...overrides,
   }
+  // The order the server sends (quote_service.walk): children by position,
+  // a line before a group at the same position. A test that wants another
+  // order passes its own `tree`.
+  return overrides.tree ? base : { ...base, tree: treeFor(base.groups, base.lines) }
+}
+
+export function treeFor(groups: QuoteDetail['groups'], lines: QuoteDetail['lines']): QuoteDetail['tree'] {
+  const out: QuoteDetail['tree'] = []
+  const visit = (parent: string | null, depth: number) => {
+    const children = [
+      ...lines.filter((l) => (l.group_id ?? null) === parent).map((l) => ({ kind: 'line' as const, id: l.id, position: l.position, rank: 0 })),
+      ...groups.filter((g) => (g.parent_id ?? null) === parent).map((g) => ({ kind: 'group' as const, id: g.id, position: g.position, rank: 1 })),
+    ].sort((a, b) => a.position - b.position || a.rank - b.rank)
+    for (const child of children) {
+      out.push({ kind: child.kind, id: child.id, depth, group_id: parent })
+      if (child.kind === 'group') visit(child.id, depth + 1)
+    }
+  }
+  visit(null, 0)
+  return out
 }
 
 export function finalizedQuote(overrides: Partial<QuoteDetail> = {}): QuoteDetail {

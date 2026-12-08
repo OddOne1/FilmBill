@@ -65,6 +65,7 @@ from ..models.audit import AuditEvent
 from ..models.company import Company, CompanyBankAccount
 from ..models.document import (
     DOCUMENT_LANGUAGES,
+    PAYMENT_TERMS_CHOICES,
     VIEW_MODES,
     Document,
     DocumentAdjustment,
@@ -94,8 +95,8 @@ MAX_REASON = 2000
 
 HEADER_AUDITED = (
     "party_id", "language", "view_mode", "valid_until", "service_period_start", "service_period_end",
-    "title", "payment_terms", "intro_text", "closing_text", "reference", "contact_user_id", "contact_text",
-    "tax_override_code", "tax_override_reason",
+    "title", "payment_terms_choice", "payment_terms_text", "intro_text", "closing_text", "reference",
+    "contact_user_id", "contact_text", "tax_override_code", "tax_override_reason", "project_id",
 )
 LINE_FIELDS = (
     "name", "description", "serial_text", "quantity", "period_value", "period_unit", "factor", "unit_price",
@@ -398,8 +399,83 @@ def tree(db: Session, doc: Document) -> Tree:
     return t
 
 
-def _adjustment_payload(row: DocumentAdjustment) -> dict:
-    payload: dict[str, Any] = {"label": row.label, "type": row.type, "mode": row.mode, "value": row.value, "base": row.base}
+LINE = "line"
+GROUP = "group"
+
+
+def children_of(t: Tree, group_id: Optional[uuid.UUID]) -> list[tuple[str, Any]]:
+    """A container's children in their one order (Q2).
+
+    Lines and groups of one container share one position space: a group
+    added after a line prints after it, and a line added at the end of the
+    quote prints after the last group. Ties (only in rows written before Q2
+    renumbered anything) put the line first and then go by id, so the order
+    never depends on the order the database returns rows in."""
+    items: list[tuple[str, Any]] = [(LINE, line) for line in t.lines_by_group.get(group_id, [])]
+    items += [(GROUP, group) for group in t.groups_by_parent.get(group_id, [])]
+    return sorted(items, key=lambda item: (item[1].position, 0 if item[0] == LINE else 1, str(item[1].id)))
+
+
+@dataclass
+class Node:
+    kind: str
+    row: Any
+    depth: int
+    group_id: Optional[uuid.UUID]
+
+
+def walk(t: Tree) -> list[Node]:
+    """The whole quote, depth first, in the one order (Q2).
+
+    **The one function the editor, the preview, the PDF and the engine's
+    input are built from.** Before Q2 the editor listed every group by its
+    own `position` across the whole quote, while the PDF walked the tree —
+    so a sub-group numbered 10 inside its parent sorted before a top-level
+    group numbered 20 and showed under the wrong heading."""
+    out: list[Node] = []
+
+    def visit(group_id: Optional[uuid.UUID], depth: int) -> None:
+        for kind, row in children_of(t, group_id):
+            out.append(Node(kind=kind, row=row, depth=depth, group_id=group_id))
+            if kind == GROUP:
+                visit(row.id, depth + 1)
+
+    visit(None, 0)
+    return out
+
+
+def has_lines(t: Tree, group_id: uuid.UUID) -> bool:
+    """Does this group hold a line, itself or in a sub-group?"""
+    if t.lines_by_group.get(group_id):
+        return True
+    return any(has_lines(t, child.id) for child in t.groups_by_parent.get(group_id, []))
+
+
+def adjustment_labels(t: Tree, language: str) -> dict[uuid.UUID, str]:
+    """The label each adjustment prints under (Q2).
+
+    Two adjustments with the same label on one quote print their percentage
+    as well — "Production fee 8 %", "Production fee 10 %" — or the customer
+    reads the same line twice with two amounts. A label used once prints as
+    typed."""
+    counts: dict[str, int] = {}
+    for row in t.adjustments:
+        key = (row.label or "").strip().casefold()
+        counts[key] = counts.get(key, 0) + 1
+    out: dict[uuid.UUID, str] = {}
+    for row in t.adjustments:
+        label = row.label or ""
+        if counts.get(label.strip().casefold(), 0) > 1 and row.mode == "percent":
+            label = f"{label} {quote_labels.fmt_percent(row.value, language)}"
+        out[row.id] = label
+    return out
+
+
+def _adjustment_payload(row: DocumentAdjustment, label: Optional[str] = None) -> dict:
+    payload: dict[str, Any] = {
+        "label": row.label if label is None else label, "type": row.type, "mode": row.mode, "value": row.value,
+        "base": row.base,
+    }
     if row.base == "kinds":
         payload["kinds"] = list(row.kinds or [])
     if row.role:
@@ -408,7 +484,10 @@ def _adjustment_payload(row: DocumentAdjustment) -> dict:
 
 
 def engine_data(doc: Document, t: Tree) -> dict:
-    """The engine's input shape. The tax ref of a line is its effective code."""
+    """The engine's input shape, in the one order (`children_of`). The tax
+    ref of a line is its effective code; an adjustment carries the label it
+    prints under."""
+    labels = adjustment_labels(t, doc.language)
 
     def line_payload(line: DocumentLine) -> dict:
         payload: dict[str, Any] = {
@@ -427,25 +506,24 @@ def engine_data(doc: Document, t: Tree) -> dict:
             payload["discount"] = {"mode": line.discount_mode, "value": line.discount_value or ZERO}
         return payload
 
+    def child_payloads(group_id) -> list[dict]:
+        return [line_payload(row) if kind == LINE else group_payload(row) for kind, row in children_of(t, group_id)]
+
     def group_payload(group: DocumentGroup) -> dict:
-        children = [line_payload(line) for line in t.lines_by_group.get(group.id, [])]
-        children += [group_payload(child) for child in t.groups_by_parent.get(group.id, [])]
         return {
             "type": "group",
             "id": str(group.id),
             "title": group.title,
             "description": group.description or "",
-            "children": children,
-            "adjustments": [_adjustment_payload(a) for a in t.adjustments_by_group.get(group.id, [])],
+            "children": child_payloads(group.id),
+            "adjustments": [_adjustment_payload(a, labels.get(a.id)) for a in t.adjustments_by_group.get(group.id, [])],
         }
 
-    children = [line_payload(line) for line in t.lines_by_group.get(None, [])]
-    children += [group_payload(g) for g in t.groups_by_parent.get(None, [])]
     return {
         "id": str(doc.id),
         "title": doc.title or "",
-        "children": children,
-        "adjustments": [_adjustment_payload(a) for a in t.adjustments_by_group.get(None, [])],
+        "children": child_payloads(None),
+        "adjustments": [_adjustment_payload(a, labels.get(a.id)) for a in t.adjustments_by_group.get(None, [])],
     }
 
 
@@ -588,12 +666,17 @@ def _print_rows(doc: Document, t: Tree, result, parsed, tables: TaxTables, warni
         }
 
     def group_rows(group: DocumentGroup, depth: int) -> None:
+        # An empty group is a heading over nothing: shown in the editor with
+        # "No lines yet", never printed (Q2).
+        if not has_lines(t, group.id):
+            return
         gr = group_results[str(group.id)]
         rows.append({"type": "group", "depth": depth, "title": group.title, "description": group.description or "", "sum": _s(gr.subtotal)})
-        for line in t.lines_by_group.get(group.id, []):
-            rows.append(line_row(line, depth + 1))
-        for child in t.groups_by_parent.get(group.id, []):
-            group_rows(child, depth + 1)
+        for kind, row in children_of(t, group.id):
+            if kind == LINE:
+                rows.append(line_row(row, depth + 1))
+            else:
+                group_rows(row, depth + 1)
         for adjustment in gr.adjustments:
             rows.append({"type": "adjustment", "depth": depth + 1, "label": adjustment.label, "amount": _s(adjustment.amount)})
 
@@ -627,13 +710,14 @@ def _print_rows(doc: Document, t: Tree, result, parsed, tables: TaxTables, warni
             }
         )
 
-    for line in t.lines_by_group.get(None, []):
-        rows.append(line_row(line, 0))
-    for group in t.groups_by_parent.get(None, []):
-        if doc.view_mode == "groups":
-            collapsed(group)
+    for kind, row in children_of(t, None):
+        if kind == LINE:
+            rows.append(line_row(row, 0))
+        elif doc.view_mode == "groups":
+            if has_lines(t, row.id):
+                collapsed(row)
         else:
-            group_rows(group, 0)
+            group_rows(row, 0)
     return rows
 
 
@@ -688,10 +772,11 @@ def fill_text(template: str, values: dict[str, str]) -> str:
 
 
 def text_values(db: Session, doc: Document, project_row: Optional[Project] = None) -> dict[str, str]:
-    project_row = project_row or db.get(Project, doc.project_id)
+    project_row = project_row or (db.get(Project, doc.project_id) if doc.project_id else None)
     return {
         "customer_name": (doc.recipient or {}).get("name") or "",
-        "project_name": project_row.name if project_row is not None else "",
+        # A quote without a project (Q2) names its subject instead.
+        "project_name": project_row.name if project_row is not None else (doc.title or ""),
         "valid_until": quote_labels.fmt_date(doc.valid_until, doc.language),
         "contact_name": contact_name(db, doc) or "",
     }
@@ -705,15 +790,43 @@ def contact_name(db: Session, doc: Document) -> Optional[str]:
     return None
 
 
-def _payment_terms(recipient: dict, language: str) -> Optional[str]:
+#: The wording each payment-terms choice prints, per language (Q2). Kept
+#: here with the other default texts, never in the PDF template. [Guessing]
+#: — written by Claude for Q2, to be read by Mathias (SCOPE D-row). `blank`
+#: prints no wording of its own: only the free text, if there is one.
+PAYMENT_TERMS_WORDING: dict[tuple[str, str], str] = {
+    ("de", "net14"): "Zahlbar innerhalb von 14 Tagen ab Rechnungsdatum ohne Abzug.",
+    ("de", "net30"): "Zahlbar innerhalb von 30 Tagen ab Rechnungsdatum ohne Abzug.",
+    ("en", "net14"): "Payable within 14 days of the invoice date, net, without deduction.",
+    ("en", "net30"): "Payable within 30 days of the invoice date, net, without deduction.",
+}
+
+
+def payment_terms_printed(choice: Optional[str], text: Optional[str], language: str) -> Optional[str]:
+    """What the PDF prints: the chosen wording, then the free text on the
+    next line. `None` when there is nothing to print (blank and no text)."""
+    parts = [PAYMENT_TERMS_WORDING.get((language, choice or "blank")), (text or "").strip() or None]
+    printed = "\n".join(p for p in parts if p)
+    return printed or None
+
+
+def _payment_terms(recipient: dict, language: str) -> tuple[str, Optional[str]]:
+    """A new quote's `(choice, text)`.
+
+    Settings → Company has no default payment terms, so a new quote starts
+    `blank` (Q2) — unless the customer has terms of their own, which Q1
+    already printed and Q2 keeps: 14 or 30 days become that choice; other
+    days or a typed text become the free text under `blank`."""
     if recipient.get("payment_terms_text"):
-        return recipient["payment_terms_text"]
+        return "blank", recipient["payment_terms_text"]
     days = recipient.get("payment_terms_days")
+    if days in (14, 30):
+        return f"net{days}", None
     if days:
         if language == "de":
-            return f"Zahlbar innerhalb von {days} Tagen ab Rechnungsdatum ohne Abzug."
-        return f"Payable within {days} days of the invoice date without deduction."
-    return None
+            return "blank", f"Zahlbar innerhalb von {days} Tagen ab Rechnungsdatum ohne Abzug."
+        return "blank", f"Payable within {days} days of the invoice date without deduction."
+    return "blank", None
 
 
 # ─── Create ─────────────────────────────────────────────────────────────────
@@ -817,13 +930,20 @@ def create(
     db: Session,
     membership,
     *,
-    budget_row: Budget,
+    budget_row: Optional[Budget],
     party_row: Party,
     language: Optional[str],
     view_mode: Optional[str],
     actor: audit.Actor,
+    project_row: Optional[Project] = None,
+    title: Optional[str] = None,
 ) -> Document:
-    if not offerable(budget_row):
+    """A quote from a budget (Q1), or from nothing (Q2).
+
+    From a budget, the project is the budget's and the lines are its price
+    side. Without one, the customer is chosen, the project is optional, and
+    the quote starts empty."""
+    if budget_row is not None and not offerable(budget_row):
         raise QuoteError(
             f"{budget_row.name} is a draft that is not the primary budget. Make it primary or lock it, "
             "then create the quote."
@@ -834,40 +954,51 @@ def create(
     if view_mode is not None and view_mode not in VIEW_MODES:
         raise QuoteError("Choose Lines or Groups only as the view.")
     company = membership.company
-    project_row = db.get(Project, budget_row.project_id)
+    if budget_row is not None:
+        if project_row is not None and project_row.id != budget_row.project_id:
+            raise QuoteError("This budget belongs to another project. Choose the budget's own project, or leave the project out.")
+        project_row = db.get(Project, budget_row.project_id)
     recipient = resolve_recipient(db, company, party_row)
     lang = _language(language, recipient, company)
+    subject = _clean(title, what="subject", limit=255)
+    terms_choice, terms_text = _payment_terms(recipient, lang)
     new_id = uuid.uuid4()
     doc = Document(
         id=new_id,
         company_id=company.id,
         type=QUOTE,
-        project_id=budget_row.project_id,
-        source_budget_id=budget_row.id,
+        project_id=project_row.id if project_row is not None else None,
+        source_budget_id=budget_row.id if budget_row is not None else None,
         chain_id=new_id,
         version=1,
         status="draft",
         language=lang,
-        currency=budget_row.currency,
+        currency=budget_row.currency if budget_row is not None else company.default_currency,
         party_id=party_row.id,
         recipient=recipient,
         valid_until=date.today() + timedelta(days=int(company.quote_valid_days or 30)),
-        title=project_row.name if project_row is not None else None,
+        title=subject or (project_row.name if project_row is not None else None),
         reference=recipient.get("po_reference"),
         contact_user_id=actor.user_id,
         view_mode=view_mode or "lines",
-        payment_terms=_payment_terms(recipient, lang),
-        budget_net_at_copy=budget_quote_net(db, budget_row),
+        payment_terms_choice=terms_choice,
+        payment_terms_text=terms_text,
+        budget_net_at_copy=budget_quote_net(db, budget_row) if budget_row is not None else None,
         created_by=actor.user_id,
     )
     db.add(doc)
     db.flush()
-    copy_from_budget(db, doc, budget_row)
+    if budget_row is not None:
+        copy_from_budget(db, doc, budget_row)
     _fill_texts(db, doc, project_row)
     propose_lines(db, company, doc, active_lines(db, doc))
     audit.record(
         db, actor, doc, "quote.created", None,
-        {"budget": budget_row.name, "customer": recipient["name"], "language": lang},
+        {
+            "budget": budget_row.name if budget_row is not None else None,
+            "project": project_row.name if project_row is not None else None,
+            "customer": recipient["name"], "language": lang,
+        },
     )
     return doc
 
@@ -928,8 +1059,22 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
             setattr(doc, name, changes[name])
     if doc.service_period_start and doc.service_period_end and doc.service_period_end < doc.service_period_start:
         raise QuoteError("The service period ends before it starts. Correct the dates.")
+    if "project_id" in changes and changes["project_id"] != doc.project_id:
+        if doc.source_budget_id is not None:
+            raise QuoteError("This quote was made from a budget, so it stays in the budget's project.")
+        if changes["project_id"] is None:
+            doc.project_id = None
+        else:
+            row = project(db, membership, changes["project_id"])
+            if row is None:
+                raise QuoteNotFound("project")
+            doc.project_id = row.id
+    if "payment_terms_choice" in changes:
+        if changes["payment_terms_choice"] not in PAYMENT_TERMS_CHOICES:
+            raise QuoteError("Choose 14 days, 30 days or blank as the payment terms.")
+        doc.payment_terms_choice = changes["payment_terms_choice"]
     for name, what, limit in (
-        ("title", "subject", 255), ("payment_terms", "payment terms", MAX_TEXT), ("intro_text", "intro text", MAX_TEXT),
+        ("title", "subject", 255), ("payment_terms_text", "payment terms", MAX_TEXT), ("intro_text", "intro text", MAX_TEXT),
         ("closing_text", "closing text", MAX_TEXT), ("reference", "reference", 255), ("contact_text", "contact", 255),
     ):
         if name in changes:
@@ -1053,10 +1198,9 @@ def _check_priced(db: Session, doc: Document) -> None:
 def add_line(db: Session, membership, doc: Document, body: dict, *, actor: audit.Actor) -> DocumentLine:
     editable(doc)
     group = _group_of(db, doc, body.get("group_id"))
-    siblings = [l for l in active_lines(db, doc) if l.group_id == (group.id if group else None)]
     line = DocumentLine(
         company_id=doc.company_id, document_id=doc.id, group_id=group.id if group else None,
-        position=_next_position(siblings), name="", kind=body.get("kind") or "other",
+        position=end_position(db, doc, group.id if group else None), name="", kind=body.get("kind") or "other",
         quantity=ONE, period_value=ONE, period_unit=body.get("period_unit") or "day", factor=ONE, unit_price=ZERO,
         tax_class=body.get("tax_class") or "standard",
     )
@@ -1150,6 +1294,499 @@ def remove_adjustment(db: Session, doc: Document, row: DocumentAdjustment, *, ac
     row.is_active = False
     db.flush()
     audit.record(db, actor, row, "quote.adjustment_removed", {"label": row.label}, None)
+
+
+# ─── Groups, removing and moving (Q2) ───────────────────────────────────────
+
+#: Why a group cannot go somewhere, in the words the editor shows.
+MAX_DEPTH = 2
+
+
+def end_position(db: Session, doc: Document, group_id: Optional[uuid.UUID]) -> int:
+    """After the last child — line OR group — of a container (Q2).
+
+    "Add line" in a group puts the line under the group's last line or
+    sub-group; at the bottom of the quote, after the last group. Before Q2
+    a line went after the last LINE of its container, and with lines printed
+    before groups an ungrouped line landed at the very top of the quote."""
+    return _next_position(children_rows(tree(db, doc), group_id))
+
+
+def children_rows(t: Tree, group_id: Optional[uuid.UUID]) -> list:
+    return [row for _, row in children_of(t, group_id)]
+
+
+def add_group(db: Session, doc: Document, body: dict, *, actor: audit.Actor) -> DocumentGroup:
+    editable(doc)
+    parent = _group_of(db, doc, body.get("parent_id"))
+    if parent is not None and parent.parent_id is not None:
+        raise QuoteError(
+            f"“{parent.title}” is already inside a group. Groups go two levels deep at most; "
+            "add the new group to a top-level group or to the quote."
+        )
+    group = DocumentGroup(
+        company_id=doc.company_id, document_id=doc.id, parent_id=parent.id if parent else None,
+        title=_clean(body.get("title"), what="group title", limit=255) or "",
+        description=_clean(body.get("description"), what="group description"),
+        position=end_position(db, doc, parent.id if parent else None),
+    )
+    db.add(group)
+    db.flush()
+    audit.record(
+        db, actor, group, "quote.group_added", None,
+        {"title": group.title, "parent": parent.title if parent else None, "position": group.position},
+    )
+    return group
+
+
+def _renumber(rows: list) -> None:
+    for index, row in enumerate(rows):
+        row.position = (index + 1) * POSITION_STEP
+
+
+def group_contents(t: Tree, group_id: uuid.UUID) -> tuple[list[DocumentLine], list[DocumentGroup], list[DocumentAdjustment]]:
+    """Everything inside a group, its sub-groups' contents included."""
+    lines = list(t.lines_by_group.get(group_id, []))
+    groups: list[DocumentGroup] = []
+    adjustments = list(t.adjustments_by_group.get(group_id, []))
+    for child in t.groups_by_parent.get(group_id, []):
+        groups.append(child)
+        more_lines, more_groups, more_adjustments = group_contents(t, child.id)
+        lines += more_lines
+        groups += more_groups
+        adjustments += more_adjustments
+    return lines, groups, adjustments
+
+
+REMOVE_WITH_LINES = "with_lines"
+REMOVE_KEEP_LINES = "keep_lines"
+
+
+def remove_group(db: Session, doc: Document, group_id, mode: Optional[str], *, actor: audit.Actor) -> dict:
+    """Remove a group, softly, in the caller's transaction (Q2).
+
+    A group with nothing in it goes without a question. A group with lines
+    or sub-groups needs `mode`: `with_lines` removes everything inside it;
+    `keep_lines` moves its lines and sub-groups up one level, in their order,
+    to where the group stood. The group's own discounts and surcharges belong
+    to the group and go with it either way."""
+    editable(doc)
+    group = _group_of(db, doc, group_id)
+    t = tree(db, doc)
+    lines, groups, adjustments = group_contents(t, group.id)
+    own_adjustments = t.adjustments_by_group.get(group.id, [])
+    if (lines or groups) and mode not in (REMOVE_WITH_LINES, REMOVE_KEEP_LINES):
+        raise QuoteError(
+            f"“{group.title or 'This group'}” has {len(lines)} line{'s' if len(lines) != 1 else ''} in it. "
+            "Choose whether to delete the lines too or keep them."
+        )
+    if mode == REMOVE_KEEP_LINES and (lines or groups):
+        siblings = children_rows(t, group.parent_id)
+        at = siblings.index(group)
+        moved = children_rows(t, group.id)
+        for row in moved:
+            if isinstance(row, DocumentLine):
+                row.group_id = group.parent_id
+            else:
+                row.parent_id = group.parent_id
+        _renumber(siblings[:at] + moved + siblings[at + 1:])
+        removed_lines: list[DocumentLine] = []
+        removed_adjustments = list(own_adjustments)
+    else:
+        for row in groups:
+            row.is_active = False
+        for row in lines:
+            row.is_active = False
+        removed_lines = lines
+        removed_adjustments = adjustments
+    for row in removed_adjustments:
+        row.is_active = False
+    group.is_active = False
+    db.flush()
+    _check_priced(db, doc)
+    audit.record(
+        db, actor, group, "quote.group_removed",
+        {"title": group.title, "lines": len(lines), "groups": len(groups)},
+        {
+            "mode": mode or "empty",
+            "removed_lines": [l.name for l in removed_lines],
+            "removed_adjustments": [a.label for a in removed_adjustments],
+        },
+    )
+    return {"removed_lines": len(removed_lines)}
+
+
+def move(
+    db: Session, doc: Document, *, kind: str, item_id, to_group_id, index: int, actor: audit.Actor
+) -> None:
+    """Move one line or group to `index` among the children of `to_group_id`
+    (None: the quote itself), counted without the item itself (Q2).
+
+    One transaction, one audit entry. Positions are renumbered by the server
+    in both containers, so they stay plain 10, 20, 30 … A group moves with
+    everything inside it."""
+    editable(doc)
+    if kind not in (LINE, GROUP):
+        raise QuoteError("Choose a line or a group to move.")
+    item = line_of(db, doc, item_id) if kind == LINE else _group_of(db, doc, item_id)
+    target = _group_of(db, doc, to_group_id)
+    t = tree(db, doc)
+    if kind == GROUP:
+        if target is not None:
+            ancestors = []
+            cursor = target
+            while cursor is not None:
+                ancestors.append(cursor.id)
+                cursor = next((g for g in t.groups if g.id == cursor.parent_id), None)
+            if item.id in ancestors:
+                raise QuoteError(f"“{item.title}” cannot go inside itself or inside one of its own groups.")
+            if t.groups_by_parent.get(item.id):
+                raise QuoteError(
+                    f"“{item.title}” has groups inside it, so it stays at the top level. Groups go two levels deep at most."
+                )
+            if target.parent_id is not None:
+                raise QuoteError(
+                    f"“{target.title}” is already inside a group, so no group can go into it. Groups go two levels deep at most."
+                )
+    source_id = item.group_id if kind == LINE else item.parent_id
+    before = {"group": source_id, "position": item.position}
+    source = [row for row in children_rows(t, source_id) if row is not item]
+    if (target.id if target else None) == source_id:
+        destination = source
+    else:
+        destination = [row for row in children_rows(t, target.id if target else None) if row is not item]
+    index = max(0, min(int(index), len(destination)))
+    destination.insert(index, item)
+    if kind == LINE:
+        item.group_id = target.id if target else None
+    else:
+        item.parent_id = target.id if target else None
+    _renumber(destination)
+    if destination is not source:
+        _renumber(source)
+    db.flush()
+    _check_priced(db, doc)
+    names = {g.id: g.title for g in t.groups}
+    audit.record(
+        db, actor, item, "quote.moved",
+        {"from": names.get(before["group"]) if before["group"] else None, "position": before["position"]},
+        {"kind": kind, "name": item.name if kind == LINE else item.title,
+         "to": target.title if target else None, "index": index, "position": item.position},
+    )
+
+
+# ─── Picking from the catalog, the crew roles and the locations (Q2) ────────
+
+PICK_ITEM = "item"
+PICK_LOCATION = "location"
+MAX_PICKS = 50
+
+#: What kind of line a location becomes. A location has no price in
+#: FilmBill, so it arrives at 0 for somebody to type the price in.
+_LOCATION_KIND = {"shoot": "space_rental", "hotel": "travel"}
+
+
+def _location_use(location) -> str:
+    uses = list(location.uses or [])
+    for use in ("shoot", "hotel"):
+        if use in uses:
+            return use
+    return uses[0] if uses else "other"
+
+
+def _location_text(location) -> Optional[str]:
+    parts = [location.street, " ".join(p for p in (location.zip, location.city) if p)]
+    text = ", ".join(p for p in parts if p)
+    return text or None
+
+
+def _item_unit(db: Session, item) -> str:
+    from ..models.catalog import Unit
+
+    if item.unit_id is not None:
+        unit = db.query(Unit).filter(Unit.id == item.unit_id).first()
+        if unit is not None and unit.period_unit:
+            return unit.period_unit
+    return "day"
+
+
+def pick_options(db: Session, membership, doc: Document, q: Optional[str], *, limit: int = 30) -> list[dict]:
+    """What "Add from catalog" offers: catalog items (equipment, spaces,
+    services and the crew roles, which are the catalog's labor items, with
+    their rates) and locations, by name in either language or by SKU.
+
+    Names are shown in the quote's language, falling back to the other."""
+    from ..models.catalog import Item
+    from ..models.location import Location
+    from . import item_names
+
+    text = (q or "").strip()
+    items = scoped(db.query(Item), membership).filter(Item.is_active.is_(True))
+    if text:
+        like = f"%{text}%"
+        items = items.filter(or_(Item.name_en.ilike(like), Item.name_de.ilike(like), Item.sku.ilike(like)))
+    out: list[dict] = []
+    for item in items.order_by(Item.name_en, Item.id).limit(limit).all():
+        unit = _item_unit(db, item)
+        price = budget_service.rate_for(db, item, rate_type=budget_service.RATE_BILL, period_unit=unit)
+        out.append(
+            {
+                "source": PICK_ITEM, "id": item.id, "name": item_names.item_name(item, doc.language),
+                "kind": item.kind, "period_unit": unit, "unit_price": _s(price) if price is not None else None,
+                "has_factor": item.rental_factor_group_id is not None, "sku": item.sku,
+                "note": None if price is not None else "No price in the catalog. Type it on the quote.",
+            }
+        )
+    locations = scoped(db.query(Location), membership).filter(Location.is_active.is_(True))
+    if text:
+        locations = locations.filter(Location.name.ilike(f"%{text}%"))
+    for location in locations.order_by(Location.name, Location.id).limit(limit).all():
+        use = _location_use(location)
+        out.append(
+            {
+                "source": PICK_LOCATION, "id": location.id, "name": location.name,
+                "kind": _LOCATION_KIND.get(use, "other"), "period_unit": "night" if use == "hotel" else "day",
+                "unit_price": None, "has_factor": False, "sku": None,
+                "note": "Locations have no price in FilmBill. Type it on the quote.",
+            }
+        )
+    return out
+
+
+def _picked_line(db: Session, membership, doc: Document, pick: dict, days: Decimal) -> dict:
+    """The line a pick becomes: copied now, independent from then on."""
+    from ..billing.catalog import FactorError, explain_factor
+    from ..models.catalog import Item
+    from ..models.location import Location
+    from . import item_names
+
+    if pick["source"] == PICK_ITEM:
+        item = scoped(db.query(Item), membership).filter(Item.id == pick["id"], Item.is_active.is_(True)).first()
+        if item is None:
+            raise QuoteNotFound("item")
+        unit = _item_unit(db, item)
+        period = days if unit not in ("flat", "piece") else ONE
+        price = budget_service.rate_for(db, item, rate_type=budget_service.RATE_BILL, period_unit=unit)
+        factor = ONE
+        if item.rental_factor_group_id is not None and period == period.to_integral_value() and period >= 1:
+            # The same lookup the budget uses for a catalog factor (D71).
+            try:
+                factor, _, _ = explain_factor(budget_service.factor_table(db, item), int(period))
+            except FactorError:
+                factor = ONE
+        return {
+            "name": item_names.item_name(item, doc.language)[:500],
+            "description": item.description_customer, "kind": item.kind or "other",
+            "quantity": ONE, "period_value": period, "period_unit": unit, "factor": factor,
+            "unit_price": price if price is not None else ZERO,
+            "tax_class": item.default_tax_class or "standard",
+        }
+    if pick["source"] == PICK_LOCATION:
+        location = scoped(db.query(Location), membership).filter(
+            Location.id == pick["id"], Location.is_active.is_(True)
+        ).first()
+        if location is None:
+            raise QuoteNotFound("location")
+        use = _location_use(location)
+        return {
+            "name": location.name[:500], "description": _location_text(location),
+            "kind": _LOCATION_KIND.get(use, "other"), "quantity": ONE, "period_value": days,
+            "period_unit": "night" if use == "hotel" else "day", "factor": ONE, "unit_price": ZERO,
+            "tax_class": "standard",
+        }
+    raise QuoteError("Pick something from the catalog or the locations.")
+
+
+def add_picked(
+    db: Session, membership, doc: Document, *, group_id, picks: list[dict], days: Optional[Decimal], actor: audit.Actor
+) -> list[DocumentLine]:
+    """Copy each pick into a line at the end of the group, in the order
+    picked. Nothing links back: a later catalog change moves no quote."""
+    editable(doc)
+    if not picks:
+        raise QuoteError("Pick at least one thing to add.")
+    if len(picks) > MAX_PICKS:
+        raise QuoteError(f"Add at most {MAX_PICKS} lines at once.")
+    days = quantize_qty(Decimal(days)) if days is not None else ONE
+    if days <= 0:
+        raise QuoteError("The number of days must be more than zero.")
+    group = _group_of(db, doc, group_id)
+    group_key = group.id if group else None
+    position = end_position(db, doc, group_key)
+    lines: list[DocumentLine] = []
+    for pick in picks:
+        values = _picked_line(db, membership, doc, pick, days)
+        line = DocumentLine(
+            company_id=doc.company_id, document_id=doc.id, group_id=group_key, position=position,
+            name=values["name"] or "—", description=values["description"], kind=values["kind"],
+            quantity=quantize_qty(values["quantity"]), period_value=quantize_qty(values["period_value"]),
+            period_unit=values["period_unit"], factor=quantize_qty(values["factor"]),
+            unit_price=quantize_qty(values["unit_price"]), tax_class=values["tax_class"],
+        )
+        position += POSITION_STEP
+        db.add(line)
+        lines.append(line)
+    db.flush()
+    propose_lines(db, membership.company, doc, lines)
+    _check_priced(db, doc)
+    for line, pick in zip(lines, picks):
+        audit.record(
+            db, actor, line, "quote.line_added", None,
+            audit.snapshot(line, LINE_FIELDS) | {"picked_from": pick["source"]}, company_id=doc.company_id,
+        )
+    return lines
+
+
+# ─── A budget from a quote (Q2 Part 5) ──────────────────────────────────────
+
+#: What every budget line made from a quote says in its notes: its cost was
+#: not planned. FilmBill has no "cost not planned yet" state on a budget line
+#: (there is no open-positions feature), so the cost stays 0.00 and the line
+#: says so in words rather than looking like a free line.
+COST_NOT_PLANNED = "Cost not planned yet."
+UNGROUPED_SECTION = "Lines without a group"
+
+
+def budget_from_quote_refusal(db: Session, membership, doc: Document) -> Optional[str]:
+    """Why "Create budget from this quote" is off, or None when it is on."""
+    if not membership.can("budgets.edit"):
+        return "Making a budget needs the budget editing permission. Ask an owner or admin."
+    if doc.source_budget_id is not None:
+        return "This quote was made from a budget, so it already has one."
+    if doc.linked_budget_id is not None:
+        return "A budget was already made from this quote."
+    if doc.withdrawn_at is not None:
+        return "This quote was withdrawn. Make a new quote instead."
+    if doc.project_id is None:
+        return "This quote has no project. Choose a project in the details first; the budget is made in it."
+    existing = (
+        db.query(Budget)
+        .filter(Budget.company_id == doc.company_id, Budget.project_id == doc.project_id, Budget.is_active.is_(True))
+        .count()
+    )
+    if existing:
+        return "This project already has a budget."
+    return None
+
+
+def create_budget_from_quote(db: Session, membership, doc: Document, *, actor: audit.Actor) -> Budget:
+    """A one-way copy of the quote's price side into a new budget.
+
+    Groups become sections, lines become budget lines with the price side
+    filled (name, amount, days, unit, factor, price, discount, tax code),
+    adjustments become the budget's adjustments. **The cost side stays
+    empty**: 0.00, and the line says "Cost not planned yet." Nothing is
+    copied back, ever; the quote keeps its number, its PDF and its lines."""
+    from ..models.project import BudgetAdjustment
+    from ..core.rounding import quantize_amount
+
+    refusal = budget_from_quote_refusal(db, membership, doc)
+    if refusal is not None:
+        raise QuoteConflict(refusal)
+    computed = compute(db, doc)
+    t = tree(db, doc)
+    project_row = db.get(Project, doc.project_id)
+    number = doc.number or "draft"
+    budget_row = Budget(
+        company_id=doc.company_id, project_id=doc.project_id,
+        name=(f"From quote {number}" if doc.number else f"From the draft quote {doc.title or ''}".strip())[:255],
+        currency=doc.currency, notes=f"Made from quote {number} ({doc.title or project_row.name}). The cost side is not planned yet.",
+        is_primary=False, is_active=True,
+    )
+    db.add(budget_row)
+    db.flush()
+    budget_service.set_primary(db, membership, budget_row)
+
+    def add_section(name: str, parent_id, position: int) -> BudgetSection:
+        section = BudgetSection(
+            company_id=doc.company_id, budget_id=budget_row.id, name=(name or "—")[:255], parent_id=parent_id,
+            position=position, is_active=True,
+        )
+        db.add(section)
+        db.flush()
+        return section
+
+    def add_line(line: DocumentLine, section_id, position: int) -> None:
+        notes = COST_NOT_PLANNED + (f"\n{line.description}" if line.description else "")
+        db.add(
+            BudgetLine(
+                company_id=doc.company_id, section_id=section_id, position=position, description=line.name[:500],
+                kind=line.kind or "other", quantity=line.quantity, period_value=line.period_value,
+                period_unit=line.period_unit, factor=line.factor, factor_source="manual",
+                unit_price=quantize_amount(line.unit_price), unit_cost=ZERO,
+                discount_mode=line.discount_mode, discount_value=line.discount_value,
+                tax_ref=effective_code(doc, line) or "", tags=[], allow_negative=False, notes=notes, is_active=True,
+            )
+        )
+
+    def add_adjustments(rows: list[DocumentAdjustment], section_id) -> None:
+        for index, row in enumerate(rows):
+            db.add(
+                BudgetAdjustment(
+                    company_id=doc.company_id, budget_id=budget_row.id, section_id=section_id,
+                    position=(index + 1) * POSITION_STEP, label=row.label, type=row.type, mode=row.mode,
+                    value=row.value, base=row.base, kinds=list(row.kinds or []), role=row.role, is_active=True,
+                )
+            )
+
+    def copy_group(group: DocumentGroup, parent_id, position: int) -> None:
+        section = add_section(group.title, parent_id, position)
+        for index, (kind, row) in enumerate(children_of(t, group.id)):
+            if kind == LINE:
+                add_line(row, section.id, (index + 1) * POSITION_STEP)
+            else:
+                copy_group(row, section.id, (index + 1) * POSITION_STEP)
+        add_adjustments(t.adjustments_by_group.get(group.id, []), section.id)
+
+    top = children_of(t, None)
+    loose = [row for kind, row in top if kind == LINE]
+    if loose:
+        # A budget has no lines outside a section; the quote's ungrouped
+        # lines get one section of their own, which adds nothing to a total.
+        section = add_section(UNGROUPED_SECTION, None, 0)
+        for index, line in enumerate(loose):
+            add_line(line, section.id, (index + 1) * POSITION_STEP)
+    for index, (kind, row) in enumerate(top):
+        if kind == GROUP:
+            copy_group(row, None, (index + 1) * POSITION_STEP)
+    add_adjustments(t.adjustments_by_group.get(None, []), None)
+    db.flush()
+    doc.linked_budget_id = budget_row.id
+    db.flush()
+    audit.record(
+        db, actor, budget_row, budget_service.BUDGET_CREATED, None,
+        audit.snapshot(budget_row, budget_service.BUDGET_AUDITED),
+        reason=f"Made from quote {number}", fields=budget_service.BUDGET_AUDITED,
+    )
+    audit.record(
+        db, actor, doc, "quote.budget_created", None,
+        {"budget": budget_row.name, "quote_net": computed.totals["net"] if computed.totals else None},
+    )
+    return budget_row
+
+
+def linked_budget_info(db: Session, doc: Document) -> Optional[dict]:
+    """The budget made from this quote, its quote total now, and a sentence
+    when the two differ. Information, never a block."""
+    if doc.linked_budget_id is None:
+        return None
+    row = db.get(Budget, doc.linked_budget_id)
+    if row is None or row.company_id != doc.company_id:
+        return None
+    net = budget_quote_net(db, row)
+    quote_net = (doc.totals or {}).get("net") if doc.status != "draft" else None
+    if quote_net is None:
+        try:
+            quote_net = compute(db, doc).totals["net"]
+        except QuoteError:
+            quote_net = None
+    note = None
+    if quote_net is not None and Decimal(quote_net) != net:
+        note = (
+            f"The budget now totals {quote_labels.fmt_money(net, doc.currency, 'en')}; "
+            f"this quote says {quote_labels.fmt_money(Decimal(quote_net), doc.currency, 'en')}."
+        )
+    return {"id": row.id, "name": row.name, "net": _s(net), "note": note, "project_id": row.project_id}
 
 
 # ─── Refresh from the budget ────────────────────────────────────────────────
@@ -1265,7 +1902,7 @@ def print_data(
     """Everything the PDF prints, as plain data. Stored as the snapshot at
     finalize. Price side only: no cost, no margin, by construction."""
     company = db.get(Company, doc.company_id)
-    project_row = db.get(Project, doc.project_id)
+    project_row = db.get(Project, doc.project_id) if doc.project_id else None
     tables = tax_tables(db, doc.company_id)
     computed = computed or compute(db, doc, tables=tables)
     recipient = doc.recipient or {}
@@ -1300,7 +1937,9 @@ def print_data(
         "company": company_block(db, company),
         "intro_text": doc.intro_text,
         "closing_text": doc.closing_text,
-        "payment_terms": doc.payment_terms,
+        # One string, as Q1 snapshots have it, so a stored Q1 snapshot and a
+        # Q2 one print through the same template.
+        "payment_terms": payment_terms_printed(doc.payment_terms_choice, doc.payment_terms_text, doc.language),
         "view_mode": doc.view_mode,
         "rows": computed.rows,
         "totals": {k: v for k, v in (computed.totals or {}).items() if k != "net_by_tax_ref"},
@@ -1399,6 +2038,8 @@ def finalize_check(db: Session, membership, doc: Document, document_date: Option
     missing = missing_company_fields(company_block(db, company))
     if missing:
         checks.append(Check("company_footer_incomplete", f"Your company's details are missing: {', '.join(missing)}. Add them in Settings → Company; the quote prints without them."))
+    if payment_terms_printed(doc.payment_terms_choice, doc.payment_terms_text, doc.language) is None:
+        checks.append(Check("no_payment_terms", "No payment terms on this quote."))
     lines = active_lines(db, doc)
     overrides = [l.name for l in lines if l.tax_override_code]
     if doc.tax_override_code or overrides:
@@ -1641,7 +2282,8 @@ def new_version(db: Session, membership, doc: Document, *, actor: audit.Actor) -
         language=doc.language, currency=doc.currency, party_id=doc.party_id, recipient=dict(doc.recipient or {}),
         valid_until=date.today() + timedelta(days=int(membership.company.quote_valid_days or 30)),
         service_period_start=doc.service_period_start, service_period_end=doc.service_period_end, title=doc.title,
-        payment_terms=doc.payment_terms, intro_text=doc.intro_text, closing_text=doc.closing_text,
+        payment_terms_choice=doc.payment_terms_choice, payment_terms_text=doc.payment_terms_text,
+        intro_text=doc.intro_text, closing_text=doc.closing_text, linked_budget_id=doc.linked_budget_id,
         reference=doc.reference, contact_user_id=doc.contact_user_id, contact_text=doc.contact_text,
         view_mode=doc.view_mode, tax_override_code=doc.tax_override_code, tax_override_reason=doc.tax_override_reason,
         budget_net_at_copy=doc.budget_net_at_copy, created_by=actor.user_id,
@@ -1693,6 +2335,7 @@ def search(
     status: Optional[str] = None,
     project_id=None,
     budget_id=None,
+    without_budget: bool = False,
     latest_only: bool = True,
 ) -> list[Document]:
     query = quotes(db, membership)
@@ -1700,9 +2343,11 @@ def search(
         query = query.filter(Document.project_id == project_id)
     if budget_id is not None:
         query = query.filter(Document.source_budget_id == budget_id)
+    if without_budget:
+        query = query.filter(Document.source_budget_id.is_(None))
     if q:
         like = f"%{q.strip()}%"
-        query = query.join(Project, Project.id == Document.project_id).filter(
+        query = query.outerjoin(Project, Project.id == Document.project_id).filter(
             or_(Document.number.ilike(like), Document.title.ilike(like), Project.name.ilike(like), Document.recipient["name"].astext.ilike(like))
         )
     rows = query.order_by(Document.created_at.desc(), Document.version.desc()).all()

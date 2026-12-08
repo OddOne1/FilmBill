@@ -6750,6 +6750,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quote-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quote Options Without Project
+         * @description Q2: the New quote dialog without a project: no budgets, the language.
+         */
+        get: operations["quote_options_without_project_quote_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quotes": {
         parameters: {
             query?: never;
@@ -6854,6 +6874,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quotes/{quote_id}/create-budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Budget From Quote
+         * @description Q2 Part 5: a one-way copy of this quote's price side into a new
+         *     budget in its project. Needs `budgets.edit` too (404 without).
+         */
+        post: operations["create_budget_from_quote_quotes__quote_id__create_budget_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quotes/{quote_id}/decline": {
         parameters: {
             query?: never;
@@ -6925,6 +6966,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quotes/{quote_id}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Group */
+        post: operations["add_group_quotes__quote_id__groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quotes/{quote_id}/groups/{group_id}": {
         parameters: {
             query?: never;
@@ -6942,6 +7000,27 @@ export interface paths {
         patch: operations["update_group_quotes__quote_id__groups__group_id__patch"];
         trace?: never;
     };
+    "/quotes/{quote_id}/groups/{group_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Group
+         * @description Q2: soft, audited. A group with lines needs `lines`: `with_lines` or
+         *     `keep_lines` (its lines move up one level, in their order).
+         */
+        post: operations["remove_group_quotes__quote_id__groups__group_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quotes/{quote_id}/lines": {
         parameters: {
             query?: never;
@@ -6953,6 +7032,26 @@ export interface paths {
         put?: never;
         /** Add Line */
         post: operations["add_line_quotes__quote_id__lines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/lines/pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Picked Lines
+         * @description Q2: copy each pick into a line at the end of the group, in order.
+         */
+        post: operations["add_picked_lines_quotes__quote_id__lines_pick_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7010,6 +7109,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quotes/{quote_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move
+         * @description Q2: move one line or group; the answer is the whole new order.
+         */
+        post: operations["move_quotes__quote_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quotes/{quote_id}/new-version": {
         parameters: {
             query?: never;
@@ -7039,6 +7158,27 @@ export interface paths {
          * @description The PDF stored at finalize, byte for byte. Each download is logged.
          */
         get: operations["stored_pdf_quotes__quote_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/pick-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pick Options
+         * @description Q2: what Add from catalog offers — catalog items (crew roles are the
+         *     catalog's labor items) and locations — named in the quote's language.
+         */
+        get: operations["pick_options_quotes__quote_id__pick_options_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13524,6 +13664,15 @@ export interface components {
              */
             worst_day: string;
         };
+        /** GroupCreate */
+        GroupCreate: {
+            /** Description */
+            description?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Title */
+            title?: string | null;
+        };
         /** GroupOut */
         GroupOut: {
             /** Description */
@@ -13543,6 +13692,11 @@ export interface components {
             title: string;
             /** Uniform Period */
             uniform_period: boolean;
+        };
+        /** GroupRemove */
+        GroupRemove: {
+            /** Lines */
+            lines?: ("with_lines" | "keep_lines") | null;
         };
         /** GroupUpdate */
         GroupUpdate: {
@@ -14675,6 +14829,25 @@ export interface components {
             /** Unit Price */
             unit_price?: string | null;
         };
+        /** LinkedBudget */
+        LinkedBudget: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Net */
+            net: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+        };
         /**
          * LocationChange
          * @description What a write answers: the location, and whether this write cleared a
@@ -15203,6 +15376,23 @@ export interface components {
             /** Expires At */
             expires_at?: string | null;
             role?: components["schemas"]["CompanyRole"] | null;
+        };
+        /** MoveRequest */
+        MoveRequest: {
+            /** Group Id */
+            group_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Index */
+            index: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "line" | "group";
         };
         /**
          * MyCrewResponse
@@ -16550,6 +16740,60 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** PickIn */
+        PickIn: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "item" | "location";
+        };
+        /** PickOption */
+        PickOption: {
+            /** Has Factor */
+            has_factor: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Period Unit */
+            period_unit: string;
+            /** Sku */
+            sku?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "item" | "location";
+            /** Unit Price */
+            unit_price?: string | null;
+        };
+        /** PickOptions */
+        PickOptions: {
+            /** Options */
+            options: components["schemas"]["PickOption"][];
+        };
+        /** PickRequest */
+        PickRequest: {
+            /** Days */
+            days?: string | null;
+            /** Group Id */
+            group_id?: string | null;
+            /** Picks */
+            picks: components["schemas"]["PickIn"][];
+        };
         /**
          * PreviewRequest
          * @description An UNSAVED layout: the editor previews what is on screen.
@@ -17026,11 +17270,8 @@ export interface components {
         };
         /** QuoteCreate */
         QuoteCreate: {
-            /**
-             * Budget Id
-             * Format: uuid
-             */
-            budget_id: string;
+            /** Budget Id */
+            budget_id?: string | null;
             /** Language */
             language?: ("de" | "en") | null;
             /**
@@ -17038,6 +17279,10 @@ export interface components {
              * Format: uuid
              */
             party_id: string;
+            /** Project Id */
+            project_id?: string | null;
+            /** Title */
+            title?: string | null;
             /** View Mode */
             view_mode?: ("lines" | "groups") | null;
         };
@@ -17045,6 +17290,8 @@ export interface components {
         QuoteDetail: {
             /** Adjustments */
             adjustments: components["schemas"]["AdjustmentOut"][];
+            /** Budget From Quote Reason */
+            budget_from_quote_reason?: string | null;
             /** Budget Id */
             budget_id?: string | null;
             /** Budget Locked */
@@ -17100,6 +17347,7 @@ export interface components {
             language: string;
             /** Lines */
             lines: components["schemas"]["LineOut"][];
+            linked_budget?: components["schemas"]["LinkedBudget"] | null;
             /** Net */
             net?: string | null;
             /** Number */
@@ -17109,15 +17357,19 @@ export interface components {
              * Format: uuid
              */
             party_id: string;
-            /** Payment Terms */
-            payment_terms?: string | null;
+            /**
+             * Payment Terms Choice
+             * @enum {string}
+             */
+            payment_terms_choice: "net14" | "net30" | "blank";
+            /** Payment Terms Printed */
+            payment_terms_printed?: string | null;
+            /** Payment Terms Text */
+            payment_terms_text?: string | null;
             /** Problems */
             problems: string[];
-            /**
-             * Project Id
-             * Format: uuid
-             */
-            project_id: string;
+            /** Project Id */
+            project_id?: string | null;
             /** Project Name */
             project_name?: string | null;
             recipient: components["schemas"]["RecipientOut"];
@@ -17138,6 +17390,8 @@ export interface components {
             /** Title */
             title?: string | null;
             totals?: components["schemas"]["Totals"] | null;
+            /** Tree */
+            tree: components["schemas"]["TreeNode"][];
             /** Valid Until */
             valid_until?: string | null;
             /** Version */
@@ -17205,11 +17459,8 @@ export interface components {
             net?: string | null;
             /** Number */
             number?: string | null;
-            /**
-             * Project Id
-             * Format: uuid
-             */
-            project_id: string;
+            /** Project Id */
+            project_id?: string | null;
             /** Project Name */
             project_name?: string | null;
             /** Status */
@@ -17235,8 +17486,12 @@ export interface components {
             language?: ("de" | "en") | null;
             /** Party Id */
             party_id?: string | null;
-            /** Payment Terms */
-            payment_terms?: string | null;
+            /** Payment Terms Choice */
+            payment_terms_choice?: ("net14" | "net30" | "blank") | null;
+            /** Payment Terms Text */
+            payment_terms_text?: string | null;
+            /** Project Id */
+            project_id?: string | null;
             /** Reference */
             reference?: string | null;
             /** Service Period End */
@@ -18727,6 +18982,26 @@ export interface components {
             vat: components["schemas"]["VatRow"][];
             /** Vat Total */
             vat_total?: string | null;
+        };
+        /**
+         * TreeNode
+         * @description One row of the quote in the one order the preview and the PDF use.
+         */
+        TreeNode: {
+            /** Depth */
+            depth: number;
+            /** Group Id */
+            group_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "line" | "group";
         };
         /**
          * TwoFactorBackupCodesResponse
@@ -31030,6 +31305,37 @@ export interface operations {
             };
         };
     };
+    quote_options_without_project_quote_options_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteOptions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_quotes_quotes_get: {
         parameters: {
             query?: {
@@ -31037,6 +31343,8 @@ export interface operations {
                 status?: string | null;
                 project_id?: string | null;
                 budget_id?: string | null;
+                /** @description Q2: only quotes made without a budget. */
+                without_budget?: boolean;
                 all_versions?: boolean;
             };
             header?: {
@@ -31318,6 +31626,39 @@ export interface operations {
             };
         };
     };
+    create_budget_from_quote_quotes__quote_id__create_budget_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     decline_quotes__quote_id__decline_post: {
         parameters: {
             query?: never;
@@ -31461,6 +31802,43 @@ export interface operations {
             };
         };
     };
+    add_group_quotes__quote_id__groups_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_group_quotes__quote_id__groups__group_id__patch: {
         parameters: {
             query?: never;
@@ -31499,6 +31877,44 @@ export interface operations {
             };
         };
     };
+    remove_group_quotes__quote_id__groups__group_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupRemove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_line_quotes__quote_id__lines_post: {
         parameters: {
             query?: never;
@@ -31513,6 +31929,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LineCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_picked_lines_quotes__quote_id__lines_pick_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickRequest"];
             };
         };
         responses: {
@@ -31645,6 +32098,43 @@ export interface operations {
             };
         };
     };
+    move_quotes__quote_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     new_version_quotes__quote_id__new_version_post: {
         parameters: {
             query?: never;
@@ -31699,6 +32189,41 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pick_options_quotes__quote_id__pick_options_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickOptions"];
                 };
             };
             /** @description Validation Error */

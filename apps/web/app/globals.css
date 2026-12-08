@@ -255,3 +255,131 @@
   .asset-grid[data-size='M']  { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .asset-grid[data-size='L']  { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+
+/*
+ * Q2 Part 7: the one responsive grid of the document forms (quote Details,
+ * the quote list's filters, the New quote dialog) — <FormGrid>.
+ *
+ * Measured against the grid's own width, not the window's: the Details form
+ * sits beside the preview on a wide screen and alone on an iPad, and the
+ * columns follow the room the form really has. One column below 700 px, two
+ * from 700 px, three from 1100 px. Every cell may shrink below its content's
+ * natural width (min-width: 0), so a field never pushes into its neighbour.
+ */
+.form-grid-host {
+  container: formgrid / inline-size;
+}
+
+.form-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.form-grid > * {
+  min-width: 0;
+}
+
+.form-grid > [data-span='full'] {
+  grid-column: 1 / -1;
+}
+
+@container formgrid (min-width: 700px) {
+  .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container formgrid (min-width: 1100px) {
+  .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* A date field looks like every other field: same box, text on the left.
+   Safari on the iPad centres a date's text and gives the box its own width. */
+input[type='date'] {
+  min-width: 0;
+  text-align: left;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/*
+ * Q2 Part 6: a quote line. From 900 px of editor width it is one row of
+ * columns under a header row; below that it is two rows — name and
+ * description first, the figures underneath with a label each — so no value
+ * is cut to "Ale" or "AT-".
+ */
+.quote-lines-host {
+  container: quotelines / inline-size;
+}
+
+.ql-line {
+  display: block;
+}
+
+.ql-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.25rem 0.5rem;
+}
+
+.ql-name {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.ql-figures {
+  display: grid;
+  gap: 0.25rem 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  margin-top: 0.25rem;
+  padding-left: 1.75rem;
+}
+
+.ql-figures > * {
+  min-width: 0;
+}
+
+.ql-figures > .ql-vat {
+  grid-column: span 2;
+}
+
+.ql-label {
+  display: block;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.ql-header {
+  display: none;
+}
+
+@container quotelines (min-width: 900px) {
+  .ql-line,
+  .ql-header {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(10rem, 1fr) 4.5rem 4.5rem 4.5rem 6.5rem 6.5rem 4.5rem 9rem 7rem auto;
+    grid-template-areas: 'handle name amount days factor unit price discount vat sum actions';
+    column-gap: 0.5rem;
+    align-items: start;
+  }
+  .ql-head,
+  .ql-figures {
+    display: contents;
+  }
+  .ql-handle { grid-area: handle; }
+  .ql-name { grid-area: name; }
+  .ql-actions { grid-area: actions; }
+  .ql-amount { grid-area: amount; }
+  .ql-days { grid-area: days; }
+  .ql-factor { grid-area: factor; }
+  .ql-unit { grid-area: unit; }
+  .ql-price { grid-area: price; }
+  .ql-discount { grid-area: discount; }
+  .ql-figures > .ql-vat { grid-area: vat; }
+  .ql-sum { grid-area: sum; }
+  .ql-line .ql-label { display: none; }
+}

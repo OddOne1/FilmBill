@@ -137,10 +137,13 @@ _SCOPED_PREFIXES = (
     # was invisible here, and only the four quote routes under `/company`
     # and `/projects` tripped the guard below.
     "/quotes",
+    # Q2. The New quote dialog's options when there is no project — a new
+    # top-level path, so it was invisible here until this line.
+    "/quote-options",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
-    "/documents", "/quotes",
+    "/documents", "/quotes", "/quote-options",
 )
 
 
@@ -850,6 +853,15 @@ CASES: dict[str, object] = {
     "POST /quotes/{quote_id}/decline": {"body": {}},
     "POST /quotes/{quote_id}/withdraw": {"body": {"reason": "Stolen"}},
     "POST /quotes/{quote_id}/new-version": {"body": {}},
+    # Q2: groups, removing, moving, picking, a budget from a quote; and the
+    # New quote dialog's options when there is no project.
+    "GET /quote-options": {"body": None},
+    "GET /quotes/{quote_id}/pick-options": {"body": None},
+    "POST /quotes/{quote_id}/lines/pick": {"body": {"picks": [{"source": "item", "id": "00000000-0000-4000-8000-000000000001"}]}},
+    "POST /quotes/{quote_id}/groups": {"body": {"title": "Stolen"}},
+    "POST /quotes/{quote_id}/groups/{group_id}/remove": {"body": {"lines": "with_lines"}},
+    "POST /quotes/{quote_id}/move": {"body": {"kind": "line", "id": "00000000-0000-4000-8000-000000000001", "index": 0}},
+    "POST /quotes/{quote_id}/create-budget": {"body": {}},
     # Company-level texts: no row id, the header is the whole boundary.
     "GET /company/document-texts": {"body": None},
     "PUT /company/document-texts/{document_type}/{language}/{kind}": {"body": {"body": "Stolen"}},

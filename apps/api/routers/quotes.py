@@ -42,12 +42,19 @@ from ..schemas.quote import (
     DocumentTextPreviewIn,
     FinalizeCheck,
     FinalizeRequest,
+    GroupCreate,
     GroupOut,
+    GroupRemove,
     GroupUpdate,
     LineCreate,
     LineOut,
     LineUpdate,
+    LinkedBudget,
+    MoveRequest,
     NoteRequest,
+    PickOption,
+    PickOptions,
+    PickRequest,
     PreviewResponse,
     QuoteCreate,
     QuoteDetail,
@@ -59,6 +66,7 @@ from ..schemas.quote import (
     RecipientOut,
     RefreshCheck,
     TaxCodeOption,
+    TreeNode,
     VersionOut,
 )
 from ..services import audit, quote_service as service
@@ -139,7 +147,7 @@ def _quote(db: Session, membership: Membership, quote_id: uuid.UUID) -> Document
 
 
 def _summaries(db: Session, rows: list[Document]) -> list[QuoteSummary]:
-    project_ids = {r.project_id for r in rows}
+    project_ids = {r.project_id for r in rows if r.project_id}
     budget_ids = {r.source_budget_id for r in rows if r.source_budget_id}
     projects = {p.id: p.name for p in db.query(Project).filter(Project.id.in_(project_ids))} if project_ids else {}
     budgets = {b.id: b.name for b in db.query(Budget).filter(Budget.id.in_(budget_ids))} if budget_ids else {}
@@ -221,7 +229,9 @@ def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
         title=doc.title,
         service_period_start=doc.service_period_start,
         service_period_end=doc.service_period_end,
-        payment_terms=doc.payment_terms,
+        payment_terms_choice=doc.payment_terms_choice,
+        payment_terms_text=doc.payment_terms_text,
+        payment_terms_printed=service.payment_terms_printed(doc.payment_terms_choice, doc.payment_terms_text, doc.language),
         intro_text=doc.intro_text,
         closing_text=doc.closing_text,
         reference=doc.reference,
@@ -322,7 +332,22 @@ def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
             for e in service.dispatches(db, [d.id for d in chain])
         ],
         budget_locked=(source.locked_at is not None) if source is not None else None,
+        tree=[
+            TreeNode(kind=node.kind, id=node.row.id, depth=node.depth, group_id=node.group_id)
+            for node in service.walk(t)
+        ],
+        linked_budget=_linked(db, membership, doc),
+        budget_from_quote_reason=(
+            service.budget_from_quote_refusal(db, membership, doc)
+            if doc.source_budget_id is None
+            else None
+        ),
     )
+
+
+def _linked(db: Session, membership: Membership, doc: Document) -> Optional[LinkedBudget]:
+    info = service.linked_budget_info(db, doc)
+    return LinkedBudget(**info) if info is not None else None
 
 
 # ─── Lists and options ──────────────────────────────────────────────────────
@@ -334,13 +359,14 @@ def list_quotes(
     status_filter: Optional[str] = Query(default=None, alias="status", max_length=32),
     project_id: Optional[uuid.UUID] = None,
     budget_id: Optional[uuid.UUID] = None,
+    without_budget: bool = Query(default=False, description="Q2: only quotes made without a budget."),
     all_versions: bool = False,
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_view),
 ):
     rows = service.search(
         db, membership, q=q, status=status_filter, project_id=project_id, budget_id=budget_id,
-        latest_only=not all_versions,
+        without_budget=without_budget, latest_only=not all_versions,
     )
     return QuoteList(quotes=_summaries(db, rows))
 
@@ -391,6 +417,12 @@ def quote_options(
     )
 
 
+@router.get("/quote-options", response_model=QuoteOptions)
+def quote_options_without_project(membership: Membership = Depends(can_edit)):
+    """Q2: the New quote dialog without a project: no budgets, the language."""
+    return QuoteOptions(budgets=[], default_party_id=None, default_language=service._language(None, {}, membership.company))
+
+
 # ─── Create and edit ────────────────────────────────────────────────────────
 
 
@@ -401,15 +433,16 @@ def create_quote(
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_edit),
 ):
-    budget_row = service.budget(db, membership, body.budget_id)
+    budget_row = service.budget(db, membership, body.budget_id) if body.budget_id else None
+    project_row = service.project(db, membership, body.project_id) if body.project_id else None
     party_row = service.party(db, membership, body.party_id)
-    if budget_row is None or party_row is None:
+    if party_row is None or (body.budget_id and budget_row is None) or (body.project_id and project_row is None):
         _not_found()
     doc = _run(
         db,
         lambda: service.create(
             db, membership, budget_row=budget_row, party_row=party_row, language=body.language,
-            view_mode=body.view_mode, actor=_actor(request, membership),
+            view_mode=body.view_mode, actor=_actor(request, membership), project_row=project_row, title=body.title,
         ),
     )
     return _detail(db, membership, doc)
@@ -476,6 +509,104 @@ def remove_line(
 ):
     doc = _quote(db, membership, quote_id)
     _run(db, lambda: service.remove_line(db, doc, service.line_of(db, doc, line_id), actor=_actor(request, membership)))
+    return _detail(db, membership, doc)
+
+
+@router.get("/quotes/{quote_id}/pick-options", response_model=PickOptions)
+def pick_options(
+    quote_id: uuid.UUID,
+    q: Optional[str] = Query(default=None, max_length=200),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """Q2: what Add from catalog offers — catalog items (crew roles are the
+    catalog's labor items) and locations — named in the quote's language."""
+    doc = _quote(db, membership, quote_id)
+    return PickOptions(options=[PickOption(**o) for o in service.pick_options(db, membership, doc, q)])
+
+
+@router.post("/quotes/{quote_id}/lines/pick", response_model=QuoteDetail, status_code=status.HTTP_201_CREATED)
+def add_picked_lines(
+    quote_id: uuid.UUID,
+    body: PickRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """Q2: copy each pick into a line at the end of the group, in order."""
+    doc = _quote(db, membership, quote_id)
+    _run(
+        db,
+        lambda: service.add_picked(
+            db, membership, doc, group_id=body.group_id, picks=[p.model_dump() for p in body.picks], days=body.days,
+            actor=_actor(request, membership),
+        ),
+    )
+    return _detail(db, membership, doc)
+
+
+@router.post("/quotes/{quote_id}/groups", response_model=QuoteDetail, status_code=status.HTTP_201_CREATED)
+def add_group(
+    quote_id: uuid.UUID,
+    body: GroupCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    doc = _quote(db, membership, quote_id)
+    _run(db, lambda: service.add_group(db, doc, body.model_dump(exclude_unset=True), actor=_actor(request, membership)))
+    return _detail(db, membership, doc)
+
+
+@router.post("/quotes/{quote_id}/groups/{group_id}/remove", response_model=QuoteDetail)
+def remove_group(
+    quote_id: uuid.UUID,
+    group_id: uuid.UUID,
+    body: GroupRemove,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """Q2: soft, audited. A group with lines needs `lines`: `with_lines` or
+    `keep_lines` (its lines move up one level, in their order)."""
+    doc = _quote(db, membership, quote_id)
+    _run(db, lambda: service.remove_group(db, doc, group_id, body.lines, actor=_actor(request, membership)))
+    return _detail(db, membership, doc)
+
+
+@router.post("/quotes/{quote_id}/move", response_model=QuoteDetail)
+def move(
+    quote_id: uuid.UUID,
+    body: MoveRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """Q2: move one line or group; the answer is the whole new order."""
+    doc = _quote(db, membership, quote_id)
+    _run(
+        db,
+        lambda: service.move(
+            db, doc, kind=body.kind, item_id=body.id, to_group_id=body.group_id, index=body.index,
+            actor=_actor(request, membership),
+        ),
+    )
+    return _detail(db, membership, doc)
+
+
+@router.post("/quotes/{quote_id}/create-budget", response_model=QuoteDetail, status_code=status.HTTP_201_CREATED)
+def create_budget_from_quote(
+    quote_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """Q2 Part 5: a one-way copy of this quote's price side into a new
+    budget in its project. Needs `budgets.edit` too (404 without)."""
+    if not membership.can("budgets.edit"):
+        _not_found()
+    doc = _quote(db, membership, quote_id)
+    _run(db, lambda: service.create_budget_from_quote(db, membership, doc, actor=_actor(request, membership)))
     return _detail(db, membership, doc)
 
 
