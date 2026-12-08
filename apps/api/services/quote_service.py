@@ -1567,17 +1567,23 @@ def _picked_line(db: Session, membership, doc: Document, pick: dict, days: Decim
         unit = _item_unit(db, item)
         period = days if unit not in ("flat", "piece") else ONE
         price = budget_service.rate_for(db, item, rate_type=budget_service.RATE_BILL, period_unit=unit)
-        factor = ONE
+        discount = None
         if item.rental_factor_group_id is not None and period == period.to_integral_value() and period >= 1:
-            # The same lookup the budget uses for a catalog factor (D71).
+            # The same lookup the budget uses for a catalog factor (D71). The
+            # table says how many days are BILLED (SCOPE §4.3: "5 days billed
+            # as 2.8"), so the quote shows what that is: a discount in percent.
+            # There is no Factor column on a quote any more (D241).
             try:
-                factor, _, _ = explain_factor(budget_service.factor_table(db, item), int(period))
+                billed, _, _ = explain_factor(budget_service.factor_table(db, item), int(period))
+                percent = quantize_qty((ONE - billed / period) * 100)
+                discount = percent if percent > 0 else None
             except FactorError:
-                factor = ONE
+                discount = None
         return {
             "name": item_names.item_name(item, doc.language)[:500],
             "description": item.description_customer, "kind": item.kind or "other",
-            "quantity": ONE, "period_value": period, "period_unit": unit, "factor": factor,
+            "quantity": ONE, "period_value": period, "period_unit": unit, "factor": ONE,
+            "discount_value": discount,
             "unit_price": price if price is not None else ZERO,
             "tax_class": item.default_tax_class or "standard",
         }
@@ -1622,6 +1628,8 @@ def add_picked(
             quantity=quantize_qty(values["quantity"]), period_value=quantize_qty(values["period_value"]),
             period_unit=values["period_unit"], factor=quantize_qty(values["factor"]),
             unit_price=quantize_qty(values["unit_price"]), tax_class=values["tax_class"],
+            discount_mode="percent" if values.get("discount_value") is not None else None,
+            discount_value=values.get("discount_value"),
         )
         position += POSITION_STEP
         db.add(line)

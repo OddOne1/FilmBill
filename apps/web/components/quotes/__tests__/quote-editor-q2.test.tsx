@@ -57,15 +57,32 @@ const ALEXA = {
   net: '360000.00',
 }
 
-describe('Part 0: every figure a sum is made of is on the row', () => {
-  it('shows the factor, so amount × days × factor × price can be read off the line', async () => {
+describe('Part 0: there is no Factor column; a line that still has a multiplier says so', () => {
+  it('shows amount, days and price with no Factor field, and the old multiplier as a note', async () => {
     serve(makeQuote({ lines: [ALEXA] }))
     render(<QuoteDetailScreen quoteId="q1" />)
-    const factor = (await screen.findByRole('textbox', { name: 'Factor of Alexa 35' })) as HTMLInputElement
-    expect(factor.value).toBe('10')
-    expect((screen.getByRole('textbox', { name: 'Amount of Alexa 35' }) as HTMLInputElement).value).toBe('10')
+    expect(((await screen.findByRole('textbox', { name: 'Amount of Alexa 35' })) as HTMLInputElement).value).toBe('10')
     expect((screen.getByRole('textbox', { name: 'Days of Alexa 35' }) as HTMLInputElement).value).toBe('3')
+    expect(screen.queryByRole('textbox', { name: 'Factor of Alexa 35' })).toBeNull()
     expect(screen.getByTestId('line-net').textContent).toContain('360,000.00')
+    // The factor of 10 is still in the sum, so the line says so instead of hiding it.
+    expect(screen.getByTestId('legacy-factor').textContent).toContain('×10 multiplier')
+  })
+
+  it('"Remove the multiplier" sets the factor to 1 and nothing else', async () => {
+    const quote = makeQuote({ lines: [ALEXA] })
+    serve(quote)
+    render(<QuoteDetailScreen quoteId="q1" />)
+    vi.mocked(api.patch).mockResolvedValue(quote as never)
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove the multiplier' }))
+    await waitFor(() => expect(vi.mocked(api.patch).mock.calls).toEqual([['/quotes/q1/lines/l9', { factor: '1' }]]))
+  })
+
+  it('a line with a factor of 1 has no note', async () => {
+    serve(makeQuote())
+    render(<QuoteDetailScreen quoteId="q1" />)
+    await screen.findAllByTestId('quote-line')
+    expect(screen.queryByTestId('legacy-factor')).toBeNull()
   })
 })
 
@@ -472,7 +489,7 @@ describe('Part 6: narrow screens', () => {
     await screenWith(crewAndCamera())
     const row = screen.getAllByTestId('quote-line')[0]
     const labels = Array.from(row.querySelectorAll('.ql-label')).map((el) => el.textContent)
-    expect(labels).toEqual(['Amount', 'Days', 'Factor', 'Unit', 'Price', 'Discount %', 'VAT', 'Sum'])
+    expect(labels).toEqual(['Amount', 'Days', 'Unit', 'Price', 'Discount %', 'VAT', 'Sum'])
   })
 
   it('the wide layout has a header for every column, including the move and delete controls', async () => {
@@ -480,9 +497,9 @@ describe('Part 6: narrow screens', () => {
     const header = screen.getByTestId('lines-header')
     const cells = Array.from(header.children).map((el) => el.textContent?.trim() ?? '')
     // The first cell is the drag handle's icon, the last names the row controls.
-    expect(cells).toEqual(['', 'Name', 'Amount', 'Days', 'Factor', 'Unit', 'Price', 'Discount %', 'VAT', 'Sum', 'Move / delete'])
+    expect(cells).toEqual(['', 'Name', 'Amount', 'Days', 'Unit', 'Price', 'Discount %', 'VAT', 'Sum', 'Move / delete'])
     expect(header.children[0].getAttribute('title')).toContain('Drag')
-    expect(header.children[10].getAttribute('title')).toContain('delete')
+    expect(header.children[9].getAttribute('title')).toContain('delete')
   })
 
   it('a group row has the same cells as the header: handle, title, subtotal, buttons, controls', async () => {

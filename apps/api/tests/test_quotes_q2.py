@@ -550,19 +550,26 @@ def test_picking_copies_and_does_not_link(pg_client, world):
     assert row.item_id is None  # no link back to the catalog
 
 
-def test_a_picked_rental_factor_comes_from_the_items_table_and_the_engine_prices_it(pg_client, world):
-    """Five days of an item whose table says 5 → 2.8: the line carries 2.8,
-    looked up the way the budget looks it up (D71), and the engine's rule
-    prices it — amount × days × factor × price. No second formula."""
+def test_a_picked_multi_day_table_becomes_a_discount_the_engine_prices(pg_client, world):
+    """Five days of an item whose table says 5 → 2.8 billed days (SCOPE §4.3):
+    the line carries no factor, it carries the same thing as a visible
+    Discount % — 44 % off five days — looked up the way the budget looks up
+    its table (D71), and the engine prices it like any discounted line."""
     rows = _catalog(world)
     quote = _free(pg_client, world)
     quote = _pick(pg_client, world, quote["id"], [("item", rows["alexa"])], days="5")
     (line,) = quote["lines"]
-    assert line["factor"] == "2.8000"
-    assert line["net"] == _rule("1", "5", "2.8", "1200")  # 16800.00
-    # Six days take the five-day row (D71's next-lower rule).
+    assert line["factor"] == "1.0000"
+    assert (line["discount_mode"], line["discount_value"]) == ("percent", "44.0000")
+    assert line["net"] == "3360.00"  # 5 days × 1,200 less 44 % = 2.8 billed days
+    # Six days take the five-day row (D71's next-lower rule): 2.8 of 6 days billed.
     quote = _pick(pg_client, world, quote["id"], [("item", rows["alexa"])], days="6")
-    assert quote["lines"][-1]["factor"] == "2.8000"
+    last = quote["lines"][-1]
+    assert (last["factor"], last["discount_mode"], last["discount_value"]) == ("1.0000", "percent", "53.3333")
+    assert last["net"] == "3360.00"
+    # A day count below the table's first row bills in full: no discount at all.
+    quote = _pick(pg_client, world, quote["id"], [("item", rows["alexa"])], days="1")
+    assert (quote["lines"][-1]["discount_mode"], quote["lines"][-1]["discount_value"]) == (None, None)
 
 
 def test_picking_another_companys_item_is_404_and_adds_nothing(pg_client, world):
@@ -597,8 +604,9 @@ def test_a_quote_without_a_budget_end_to_end(pg_client, world, s3, gotenberg_stu
           {"label": "Production fee", "type": "surcharge", "mode": "percent", "value": "8"}, expect=201)
     quote = _call(pg_client, world, "POST", f"/quotes/{qid}/adjustments",
                   {"label": "Crew discount", "type": "discount", "mode": "percent", "value": "10", "group_id": crew}, expect=201)
-    # 2500 − 10 % = 2250; 1 × 3 × 2.0 × 1200 = 7200; 9450 + 8 % = 10206.00
-    assert quote["totals"]["net"] == "10206.00"
+    # 2500 − 10 % = 2250; three days of the Alexa bill as 2.0 days = 2400
+    # (shown as 33.3333 % off 3 × 1200); 4650 + 8 % = 5022.00
+    assert quote["totals"]["net"] == "5022.00"
 
     done = _finalize(pg_client, world, qid)
     assert done["number"].startswith("AN-") and done["status"] == "finalized"

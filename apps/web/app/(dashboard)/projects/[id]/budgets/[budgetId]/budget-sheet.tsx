@@ -55,10 +55,9 @@ const COLUMNS = [
   'quantity',
   'period',
   'unit',
-  'factor',
   'unit_price',
-  'unit_cost',
   'discount',
+  'unit_cost',
 ] as const
 type Column = (typeof COLUMNS)[number]
 
@@ -320,7 +319,7 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
         </tr>
         {warningsFor(section).map((warning, index) => (
           <tr key={`w-${section.id}-${index}`}>
-            <td colSpan={12} data-testid="sheet-warning" className="px-2 py-1 text-xs text-status-warning">
+            <td colSpan={11} data-testid="sheet-warning" className="px-2 py-1 text-xs text-status-warning">
               ⚠ {warning.message}
             </td>
           </tr>
@@ -359,7 +358,7 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
         {!isCollapsed && childrenOf(section.id).map((child) => renderSection(child, depth + 1))}
         {!isCollapsed && editable && (
           <tr>
-            <td colSpan={12} className="py-1" style={{ paddingLeft: depth * 16 + 24 }}>
+            <td colSpan={11} className="py-1" style={{ paddingLeft: depth * 16 + 24 }}>
               <AddLine
                 budgetId={sheet.budget.id}
                 sectionId={section.id}
@@ -378,15 +377,14 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
       <table data-testid="budget-sheet" className="w-full min-w-[64rem] text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs text-text-tertiary">
-            <th className="py-2 pr-2 font-medium">Description</th>
-            <th className="py-2 pr-2 text-right font-medium">Qty</th>
-            <th className="py-2 pr-2 text-right font-medium">Period</th>
+            <th className="py-2 pr-2 font-medium">Name</th>
+            <th className="py-2 pr-2 text-right font-medium">Amount</th>
+            <th className="py-2 pr-2 text-right font-medium">Days</th>
             <th className="py-2 pr-2 font-medium">Unit</th>
-            <th className="py-2 pr-2 text-right font-medium">Factor</th>
-            <th className="py-2 pr-2 text-right font-medium">Unit price</th>
-            <th className="py-2 pr-2 text-right font-medium">Unit cost</th>
-            <th className="py-2 pr-2 text-right font-medium">Discount</th>
             <th className="py-2 pr-2 text-right font-medium">Price</th>
+            <th className="py-2 pr-2 text-right font-medium" title="Type 10% for a percentage, or an amount in money.">Discount</th>
+            <th className="py-2 pr-2 text-right font-medium">Sum</th>
+            <th className="py-2 pr-2 text-right font-medium" title="What this line costs you. Internal, never on a quote.">Unit cost</th>
             <th className="py-2 pr-2 text-right font-medium">Cost</th>
             <th className="py-2 pr-2 text-right font-medium">Margin %</th>
             <th className="py-2" />
@@ -395,7 +393,7 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
         <tbody>
           {topLevel.length === 0 && (
             <tr>
-              <td colSpan={12} className="py-4 text-sm text-text-secondary">
+              <td colSpan={11} className="py-4 text-sm text-text-secondary">
                 No sections yet.{editable && ' Add one below.'}
               </td>
             </tr>
@@ -488,9 +486,6 @@ function LineRow({
         return line.period_ref
           ? { period_value: toApiDecimal(text), clear: ['period_ref'] }
           : { period_value: toApiDecimal(text) }
-      case 'factor':
-        if (text.toLowerCase() === 'catalog') return { factor_source: 'catalog' }
-        return { factor: toApiDecimal(text), factor_source: 'manual' }
       case 'unit_price':
         return { unit_price: toApiDecimal(text) }
       case 'unit_cost':
@@ -598,7 +593,7 @@ function LineRow({
     <tr data-testid="line-row" data-line={line.id} className="border-b border-border/60">
       <td className="py-0.5 pr-2" style={{ paddingLeft: depth * 16 + 20 }}>
         <div className="flex items-center gap-1">
-          {cell('description', line.description, 'Description', 'left')}
+          {cell('description', line.description, 'Name', 'left')}
           {finished && <FinishedMarker />}
           {difference && (
             <span
@@ -610,14 +605,28 @@ function LineRow({
             </span>
           )}
         </div>
+        {(line.factor_source === 'catalog' || trimZeros(line.factor) !== '1') && (
+          <div className="mt-0.5 text-[11px] text-status-warning" data-testid="legacy-factor" title={factorTitle(explanation)}>
+            This line still has a ×{trimZeros(explanation ? explanation.factor : line.factor)} multiplier from an older version, so its sum is amount × days × price × {trimZeros(explanation ? explanation.factor : line.factor)}.{' '}
+            {editable && (
+              <button
+                type="button"
+                className="underline"
+                onClick={() => onPatch({ factor: '1', factor_source: 'manual' })}
+              >
+                Remove the multiplier
+              </button>
+            )}
+          </div>
+        )}
       </td>
       <td className="w-24 py-0.5 pr-2">
         {line.quantity_ref
-          ? followed('quantity', line.quantity_ref, 'Quantity')
-          : cell('quantity', quantityShown, 'Quantity')}
+          ? followed('quantity', line.quantity_ref, 'Amount')
+          : cell('quantity', quantityShown, 'Amount')}
       </td>
       <td className="w-24 py-0.5 pr-2">
-        {line.period_ref ? followed('period', line.period_ref, 'Period') : cell('period', periodShown, 'Period')}
+        {line.period_ref ? followed('period', line.period_ref, 'Days') : cell('period', periodShown, 'Days')}
       </td>
       <td className="w-24 py-0.5 pr-2">
         {editable ? (
@@ -640,25 +649,12 @@ function LineRow({
           line.period_unit.replace('_', ' ')
         )}
       </td>
-      <td className="w-20 py-0.5 pr-2" data-testid="line-factor">
-        {line.factor_source === 'catalog' ? (
-          <span
-            data-testid="factor-explained"
-            title={factorTitle(explanation) ?? 'Factor from the catalog'}
-            className="block cursor-help text-right tabular-nums underline decoration-dotted"
-          >
-            {explanation ? trimZeros(explanation.factor) : trimZeros(line.factor)}
-          </span>
-        ) : (
-          cell('factor', trimZeros(line.factor), 'Factor')
-        )}
-      </td>
-      <td className="w-28 py-0.5 pr-2">{cell('unit_price', line.unit_price, 'Unit price')}</td>
-      <td className="w-28 py-0.5 pr-2">{cell('unit_cost', line.unit_cost, 'Unit cost')}</td>
+      <td className="w-28 py-0.5 pr-2">{cell('unit_price', line.unit_price, 'Price')}</td>
       <td className="w-20 py-0.5 pr-2">{cell('discount', discountShown, 'Discount')}</td>
       <td data-testid="line-price" className="w-28 py-0.5 pr-2 text-right tabular-nums">
         {formatAmount(result?.net)}
       </td>
+      <td className="w-28 py-0.5 pr-2">{cell('unit_cost', line.unit_cost, 'Unit cost')}</td>
       <td data-testid="line-cost" className="w-28 py-0.5 pr-2 text-right tabular-nums text-text-secondary">
         {formatAmount(result?.cost_net)}
       </td>
