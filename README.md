@@ -11,10 +11,12 @@ crew handling as a first-class part of the product rather than an add-on.
 Built by [YON Studio OG](https://yon.studio) (Vienna) for its own productions,
 and open source so anyone else can run it on their own server.
 
-> **Status: early.** P0a — the platform foundation — is what exists today:
-> accounts, two-factor authentication, invites, notifications, email, site
-> settings and branding, plus the container stack that the business features
-> are built on. There are no invoices yet. See
+> **Status: early, in active development.** The platform foundation, contacts,
+> tax, catalog, projects with budgets and cost tracking, a crew and gear
+> calendar, call sheets and **quotes** (created from a budget, numbered
+> gap-free when finalized, with a stored PDF) are built. **Invoices, credit
+> notes and the accounting journal are not built yet**, and there has been no
+> release: nothing here should be used for real bookkeeping. See
 > [`docs/prompts/INDEX.md`](docs/prompts/INDEX.md) for what has been built and
 > [`docs/SCOPE.md`](docs/SCOPE.md) for where it is going.
 
@@ -34,15 +36,35 @@ the first release, and documents that are versioned rather than edited.
 
 ## What is here today
 
-- **Accounts** — password and magic-code sign-in, invites, first-run setup
-- **Two-factor authentication** — TOTP or email as a second factor, backup
-  codes, optional per user and enforceable instance-wide
-- **Users and administration** — roles, deactivation, admin 2FA recovery
-- **Notifications** — in-app, with per-user email preferences
-- **Email** — SMTP or SES, configurable at runtime, credentials encrypted at
-  rest
-- **Branding** — workspace name, per-theme logos, favicon, theme colours
-- **PDF rendering** — Gotenberg wired in and smoke-tested at `/health/pdf`
+**Platform**
+
+- **Accounts and security** — password and magic-code sign-in, invites,
+  first-run setup, TOTP or email two-factor with backup codes
+- **Companies and users** — several companies per instance, roles and
+  permissions, every business record scoped to its company
+- **Notifications and email** — in-app and email, SMTP or SES configurable at
+  runtime, a mail log
+- **Branding and documents** — workspace name, logos and theme colours, a
+  document design engine, PDF rendering through Gotenberg
+- **Audit trail and number series** — every state change is recorded;
+  gap-free numbering is assigned inside the finalize transaction
+
+**Business**
+
+- **Contacts** — customers, suppliers and people, with tax IDs and
+  verification
+- **Tax** — region packs with rates and rules as data, company-defined rates
+- **Catalog and equipment** — one list of items with ownership, rental
+  prices, dependencies and alternatives
+- **Projects** — production days, budgets, committed and actual costs
+- **Crew and gear planning** — a project calendar with crew assignments and
+  gear bookings that warn about overbooking, locations and hotels
+- **Call sheets** — an editable sheet with released revisions and a PDF
+- **Quotes** — from a budget or from scratch, finalized with a gap-free
+  number, stored DE/EN PDF, accept, decline, withdraw and versions
+
+Money is `Decimal` throughout, finalized documents are never overwritten, and
+one calculation engine does all the arithmetic.
 
 ## Quick start (development)
 
