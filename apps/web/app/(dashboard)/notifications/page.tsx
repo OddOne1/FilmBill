@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Bell, ShieldCheck, Users } from 'lucide-react'
+import { Bell, FileText, ShieldCheck, Users } from 'lucide-react'
 import { useNotificationStore } from '@/stores/notification-store'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { formatRelativeTime } from '@/lib/utils'
@@ -15,6 +15,8 @@ const notificationIcons: Record<NotificationType, React.ElementType> = {
   account: ShieldCheck,
   // R2: "<name> wants to work as crew".
   team: Users,
+  // Q3: "the email for quote … was not sent".
+  document: FileText,
 }
 
 function NotificationItem({ notification }: { notification: Notification }) {

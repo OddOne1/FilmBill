@@ -182,7 +182,14 @@ def _mail_log_queued(task, args, kwargs):
         return None, None
     task_id = str(uuid.uuid4())
     to_address = args[0] if args else kwargs.get("to_email")
-    record_mail(kind=kind, status="queued", to_address=to_address, task_id=task_id, attempts=0)
+    extra = {}
+    if kind == "document":
+        # A document mail names the document, the person and the company it
+        # belongs to, so its quote can list it (Q3). UUIDs travel as strings.
+        for key in ("document_id", "user_id", "company_id"):
+            if kwargs.get(key):
+                extra[key] = uuid.UUID(str(kwargs[key]))
+    record_mail(kind=kind, status="queued", to_address=to_address, task_id=task_id, attempts=0, **extra)
     return task_id, kind
 
 

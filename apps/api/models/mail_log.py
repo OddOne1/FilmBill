@@ -67,3 +67,8 @@ class MailLog(Base):
     company_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("companies.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    #: The document a `document` mail carries (Q3), so a quote can list its
+    #: own mail without anyone reading the instance-level log.
+    document_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True, index=True
+    )

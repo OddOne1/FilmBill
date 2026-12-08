@@ -28,6 +28,7 @@ export const MAIL_KIND_LABELS: Record<string, string> = {
   invite: "Invite",
   security_notice: "Security notice",
   test: "Test email",
+  document: "Quote email",
   other: "Other",
 };
 

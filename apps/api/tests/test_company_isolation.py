@@ -849,6 +849,9 @@ CASES: dict[str, object] = {
     "POST /quotes/{quote_id}/finalize": {"body": {}},
     "GET /quotes/{quote_id}/pdf": {"body": None},
     "POST /quotes/{quote_id}/mark-sent": {"body": {"note": "Stolen"}},
+    # Q3: emailing a quote. Another company's quote is a 404 on both.
+    "GET /quotes/{quote_id}/email-draft": {"body": None},
+    "POST /quotes/{quote_id}/send-email": {"body": {"to": ["stolen@example.com"], "subject": "Stolen", "body": "Stolen"}},
     "POST /quotes/{quote_id}/accept": {"body": {}},
     "POST /quotes/{quote_id}/decline": {"body": {}},
     "POST /quotes/{quote_id}/withdraw": {"body": {"reason": "Stolen"}},

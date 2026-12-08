@@ -6932,6 +6932,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quotes/{quote_id}/email-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Email Draft
+         * @description The composer's starting point: recipients on file, the company's
+         *     wording filled in, the attachment. Sends nothing, writes nothing.
+         */
+        get: operations["email_draft_quotes__quote_id__email_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quotes/{quote_id}/finalize": {
         parameters: {
             query?: never;
@@ -7237,6 +7258,27 @@ export interface paths {
         get: operations["refresh_check_quotes__quote_id__refresh_check_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/send-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Email
+         * @description Queue the quote's PDF for sending. Answers at once: the mail worker
+         *     sends it, and the quote's `emails` list says what happened.
+         */
+        post: operations["send_email_quotes__quote_id__send_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12719,12 +12761,22 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /**
+             * Cc
+             * @default []
+             */
+            cc: string[];
             /** Method */
             method: string;
             /** Note */
             note?: string | null;
             /** Pdf Sha256 */
             pdf_sha256?: string | null;
+            /**
+             * To
+             * @default []
+             */
+            to: string[];
             /** User Name */
             user_name?: string | null;
             /** Version */
@@ -12754,12 +12806,17 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "intro" | "closing";
+            kind: "intro" | "closing" | "email_subject" | "email_body";
             /**
              * Language
              * @enum {string}
              */
             language: "de" | "en";
+            /**
+             * Variables
+             * @default []
+             */
+            variables: string[];
         };
         /** DocumentTextPreview */
         DocumentTextPreview: {
@@ -12770,6 +12827,12 @@ export interface components {
         DocumentTextPreviewIn: {
             /** Body */
             body: string;
+            /**
+             * Kind
+             * @default intro
+             * @enum {string}
+             */
+            kind: "intro" | "closing" | "email_subject" | "email_body";
             /**
              * Language
              * @enum {string}
@@ -12792,6 +12855,81 @@ export interface components {
             party_id: string;
             /** Reason */
             reason: string;
+        };
+        /** EarlierSend */
+        EarlierSend: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** To */
+            to: string[];
+            /** User Name */
+            user_name?: string | null;
+        };
+        /**
+         * EmailDraft
+         * @description What the composer shows before anything is sent (Q3).
+         */
+        EmailDraft: {
+            /** Attachment Bytes */
+            attachment_bytes: number;
+            /** Attachment Name */
+            attachment_name: string;
+            /** Body */
+            body: string;
+            /** Earlier */
+            earlier: components["schemas"]["EarlierSend"][];
+            /** From Name */
+            from_name: string;
+            /** Reply To */
+            reply_to: string;
+            /** Subject */
+            subject: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["EmailSuggestion"][];
+            /** To */
+            to: string[];
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * EmailOut
+         * @description One email a quote's versions went out with (Q3), from the mail log.
+         *
+         *     `detail` is the mail server's error and is given only for a failure;
+         *     the server's reply to a success stays in the instance-level log.
+         */
+        EmailOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Attempts
+             * @default 0
+             */
+            attempts: number;
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "sent" | "failed";
+            /** To */
+            to?: string | null;
+            /** User Name */
+            user_name?: string | null;
+            /** Version */
+            version: number;
         };
         /**
          * EmailSettingsResponse
@@ -12891,6 +13029,13 @@ export interface components {
             smtp_use_tls?: boolean | null;
             /** Smtp User */
             smtp_user?: string | null;
+        };
+        /** EmailSuggestion */
+        EmailSuggestion: {
+            /** Address */
+            address: string;
+            /** Label */
+            label: string;
         };
         /**
          * EtcRequest
@@ -15559,7 +15704,7 @@ export interface components {
          *     enum, deliberately, so the set stays a decision rather than free text.
          * @enum {string}
          */
-        NotificationType: "account" | "team";
+        NotificationType: "account" | "team" | "document";
         /**
          * NumberPreviewRequest
          * @description Ask what a series would issue — without issuing it.
@@ -17267,6 +17412,16 @@ export interface components {
             display_status: string;
             /** Document Date */
             document_date?: string | null;
+            /**
+             * Email Pending
+             * @default false
+             */
+            email_pending: boolean;
+            /**
+             * Emails
+             * @default []
+             */
+            emails: components["schemas"]["EmailOut"][];
             /** Finalized At */
             finalized_at?: string | null;
             /** Gross */
@@ -17855,6 +18010,27 @@ export interface components {
             variance: string;
             /** Variance Percent */
             variance_percent?: string | null;
+        };
+        /** SendEmailRequest */
+        SendEmailRequest: {
+            /** Body */
+            body: string;
+            /** Cc */
+            cc?: string[];
+            /**
+             * Copy To Me
+             * @default false
+             */
+            copy_to_me: boolean;
+            /**
+             * Send Again
+             * @default false
+             */
+            send_again: boolean;
+            /** Subject */
+            subject: string;
+            /** To */
+            to: string[];
         };
         /** SendMagicCodeRequest */
         SendMagicCodeRequest: {
@@ -31650,6 +31826,39 @@ export interface operations {
             };
         };
     };
+    email_draft_quotes__quote_id__email_draft_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     finalize_quotes__quote_id__finalize_post: {
         parameters: {
             query?: never;
@@ -32247,6 +32456,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefreshCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_email_quotes__quote_id__send_email_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
                 };
             };
             /** @description Validation Error */

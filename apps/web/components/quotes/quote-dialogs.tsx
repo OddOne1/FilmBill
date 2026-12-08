@@ -72,6 +72,9 @@ export function ActionDialog({
 }
 
 /** Finalize: the number it will get, the date, and the checklist (Q8). */
+/** What happens right after the number is taken (SCOPE §5.5's "Finalize & …"). */
+export type AfterFinalize = 'nothing' | 'download' | 'email'
+
 export function FinalizeDialog({
   quote,
   open,
@@ -81,8 +84,9 @@ export function FinalizeDialog({
   quote: QuoteDetail
   open: boolean
   onOpenChange: (open: boolean) => void
-  onDone: (quote: QuoteDetail) => void
+  onDone: (quote: QuoteDetail, after: AfterFinalize) => void
 }) {
+  const [after, setAfter] = React.useState<AfterFinalize>('nothing')
   const [documentDate, setDocumentDate] = React.useState(today())
   const [validUntil, setValidUntil] = React.useState(quote.valid_until ?? '')
   const [check, setCheck] = React.useState<FinalizeCheck | null>(null)
@@ -122,7 +126,7 @@ export function FinalizeDialog({
         confirm_out_of_order: backdated,
       })
       onOpenChange(false)
-      onDone(done)
+      onDone(done, after)
     } catch (e) {
       setError(errorText(e, 'The quote could not be finalized. Nothing was numbered; try again.'))
     } finally {
@@ -136,7 +140,15 @@ export function FinalizeDialog({
       onOpenChange={onOpenChange}
       title="Finalize quote"
       description="Finalizing numbers the quote and stores its PDF. After that it cannot be changed; a change needs a new version."
-      action={check?.number ? `Finalize as ${check.number}` : 'Finalize'}
+      action={
+        after === 'download'
+          ? 'Finalize & download'
+          : after === 'email'
+            ? 'Finalize & send…'
+            : check?.number
+              ? `Finalize as ${check.number}`
+              : 'Finalize'
+      }
       busyLabel="Finalizing…"
       why={why}
       onConfirm={() => void finalize()}
@@ -177,6 +189,21 @@ export function FinalizeDialog({
         </ul>
       )}
       {check && check.checks.length === 0 && <p className="text-xs text-text-secondary">Nothing to look at: no warnings.</p>}
+      <fieldset className="space-y-1" data-testid="after-finalize">
+        <legend className="text-xs font-medium text-text-primary">After finalizing</legend>
+        {(
+          [
+            ['nothing', 'Only finalize'],
+            ['download', 'Download the PDF'],
+            ['email', 'Write the email — nothing is sent until you press Send'],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="flex items-center gap-1.5 text-xs text-text-primary">
+            <input type="radio" name="after-finalize" aria-label={label} checked={after === value} onChange={() => setAfter(value)} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
       {check?.out_of_order && (
         <label className="flex items-start gap-1.5 rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary">
           <input type="checkbox" aria-label="Confirm the earlier date" checked={backdated} onChange={(e) => setBackdated(e.target.checked)} />

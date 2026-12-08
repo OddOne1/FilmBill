@@ -1,9 +1,11 @@
 import logging
 import smtplib
 from dataclasses import dataclass
+from email.mime.application import MIMEApplication
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from typing import Optional
+from email.utils import formataddr, formatdate, make_msgid
+from typing import Optional, Sequence
 import boto3
 from botocore.exceptions import ClientError
 from ..config import settings
@@ -89,6 +91,15 @@ class Delivery:
 
     def __bool__(self) -> bool:
         return bool(self.ok)
+
+
+@dataclass
+class Attachment:
+    """One file on a message (Q3: a quote's PDF)."""
+
+    filename: str
+    content: bytes
+    mime_type: str = "application/pdf"
 
 
 def _reply_text(code, resp) -> str:
@@ -219,6 +230,13 @@ class EmailService:
             msg.attach(MIMEText(text_body, "plain"))
         msg.attach(MIMEText(html_body, "html"))
         
+        return self._smtp_transmit(msg.as_string(), [to_email], to_email)
+
+    def _smtp_transmit(self, message: str, recipients: list, label: str) -> bool:
+        """Open the connection and hand `message` to `recipients`.
+
+        One place for the three transports and the capture of the server's
+        reply, shared by the plain mails and the document mail (Q3)."""
         # three transports, not two.
         #
         # This used to read `if smtp_use_tls: SMTP + starttls, else:
@@ -262,16 +280,123 @@ class EmailService:
                 return code, resp
 
             server.data = _data
-            server.sendmail(self.from_address, [to_email], msg.as_string())
+            server.sendmail(self.from_address, recipients, message)
             if replies:
                 self.last_reply = replies[-1]
             server.quit()
             return True
         except Exception as e:
             self.last_error = str(e) or type(e).__name__
-            logger.warning("SMTP error sending to %s: %s", to_email, e)
+            logger.warning("SMTP error sending to %s: %s", label, e)
             return False
     
+    # ------------------------------------------------------------------
+    # Mail with attachments, Cc/Bcc and Reply-To (Q3: a quote's PDF)
+    # ------------------------------------------------------------------
+
+    def build_message(
+        self,
+        *,
+        to: Sequence[str],
+        subject: str,
+        html_body: str,
+        text_body: Optional[str],
+        cc: Sequence[str] = (),
+        reply_to: Optional[str] = None,
+        from_name: Optional[str] = None,
+        attachments: Sequence[Attachment] = (),
+    ) -> MIMEMultipart:
+        """The MIME message. Bcc recipients are NOT in it: they are only
+        recipients of the transaction (see `deliver_message`)."""
+        body = MIMEMultipart("alternative")
+        if text_body:
+            body.attach(MIMEText(text_body, "plain", "utf-8"))
+        body.attach(MIMEText(html_body, "html", "utf-8"))
+        if attachments:
+            msg = MIMEMultipart("mixed")
+            msg.attach(body)
+            for item in attachments:
+                subtype = item.mime_type.split("/", 1)[1] if "/" in item.mime_type else "octet-stream"
+                part = MIMEApplication(item.content, _subtype=subtype)
+                part.add_header("Content-Disposition", "attachment", filename=item.filename)
+                msg.attach(part)
+        else:
+            msg = body
+        msg["Subject"] = subject
+        msg["From"] = formataddr((from_name or self.from_name or "", self.from_address))
+        msg["To"] = ", ".join(to)
+        if cc:
+            msg["Cc"] = ", ".join(cc)
+        if reply_to:
+            msg["Reply-To"] = reply_to
+        msg["Date"] = formatdate(localtime=False)
+        domain = self.from_address.rpartition("@")[2] if self.from_address else None
+        msg["Message-ID"] = make_msgid(domain=domain or None)
+        return msg
+
+    def deliver_message(
+        self,
+        *,
+        to: Sequence[str],
+        subject: str,
+        html_body: str,
+        text_body: Optional[str] = None,
+        cc: Sequence[str] = (),
+        bcc: Sequence[str] = (),
+        reply_to: Optional[str] = None,
+        from_name: Optional[str] = None,
+        attachments: Sequence[Attachment] = (),
+    ) -> Delivery:
+        """Send one message to several people, with files. Never raises.
+
+        Like `deliver`, reports what the server said. Header values are
+        refused if they hold a line break: nothing here trusts a caller to
+        have checked.
+        """
+        self.last_reply = None
+        self.last_error = None
+        base = dict(transport=self.transport_label(), from_address=self.from_address)
+        try:
+            for value in [subject, reply_to or "", from_name or "", *to, *cc, *bcc]:
+                if "\r" in value or "\n" in value:
+                    raise ValueError("A header value contained a line break.")
+            recipients = list(dict.fromkeys([*to, *cc, *bcc]))
+            msg = self.build_message(
+                to=to, subject=subject, html_body=html_body, text_body=text_body, cc=cc,
+                reply_to=reply_to, from_name=from_name, attachments=attachments,
+            )
+            if self.provider == "ses":
+                ok = self._send_raw_via_ses(msg, recipients)
+            elif self.provider == "smtp":
+                if not self.config.smtp_host:
+                    raise ValueError("SMTP host not configured")
+                ok = self._smtp_transmit(msg.as_string(), recipients, ", ".join(to))
+            else:
+                raise ValueError(f"Unknown mail provider: {self.provider}")
+        except Exception as exc:
+            return Delivery(ok=False, error=str(exc) or type(exc).__name__, **base)
+        if ok:
+            return Delivery(ok=True, reply=self.last_reply or "accepted (the server sent no reply text)", **base)
+        return Delivery(ok=False, error=self.last_error or "The mail server did not accept the message.", **base)
+
+    def _send_raw_via_ses(self, msg, recipients: list) -> bool:
+        if not self.config.aws_access_key_id or not self.config.aws_secret_access_key:
+            raise ValueError("AWS SES credentials not configured")
+        ses = self._get_ses_client()
+        try:
+            response = ses.send_raw_email(
+                Source=self.from_address,
+                Destinations=recipients,
+                RawMessage={"Data": msg.as_string()},
+            )
+            message_id = (response or {}).get("MessageId") if isinstance(response, dict) else None
+            self.last_reply = f"SES accepted the message (MessageId {message_id})" if message_id else None
+            return True
+        except ClientError as e:
+            self.last_error = e.response["Error"]["Message"]
+            logger.warning("SES error sending to %s: %s", recipients, self.last_error)
+            return False
+
     def send_email(
         self,
         to_email: str,

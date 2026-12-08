@@ -28,6 +28,9 @@ export type LineCreate = S['LineCreate']
 export type DocumentText = S['DocumentTextOut']
 export type DocumentTextList = S['DocumentTextList']
 export type PickOption = S['PickOption']
+export type EmailDraft = S['EmailDraft']
+export type EmailOut = S['EmailOut']
+export type TextKind = S['DocumentTextOut']['kind']
 export type TreeNode = S['TreeNode']
 export type LinkedBudget = S['LinkedBudget']
 export type PaymentTermsChoice = QuoteDetail['payment_terms_choice']
@@ -80,10 +83,14 @@ export const quoteApi = {
   withdraw: (id: string, reason: string) => api.post<QuoteDetail>(`/quotes/${id}/withdraw`, { reason }),
   newVersion: (id: string) => api.post<QuoteDetail>(`/quotes/${id}/new-version`, {}),
   texts: () => api.get<DocumentTextList>('/company/document-texts'),
-  setText: (language: Language, kind: 'intro' | 'closing', body: string) =>
+  setText: (language: Language, kind: TextKind, body: string) =>
     api.put<DocumentText>(`/company/document-texts/quote/${language}/${kind}`, { body }),
-  previewText: (language: Language, body: string) =>
-    api.post<S['DocumentTextPreview']>('/company/document-texts/preview', { language, body }),
+  previewText: (language: Language, body: string, kind: TextKind = 'intro') =>
+    api.post<S['DocumentTextPreview']>('/company/document-texts/preview', { language, body, kind }),
+  /** Q3: the composer's starting point. Sends nothing. */
+  emailDraft: (id: string) => api.get<EmailDraft>(`/quotes/${id}/email-draft`),
+  /** Q3: queue the stored PDF for sending. Answers at once with the quote; its `emails` say what happened. */
+  sendEmail: (id: string, body: S['SendEmailRequest']) => api.post<QuoteDetail>(`/quotes/${id}/send-email`, body),
 }
 
 /** What the list and the badge call each status. */
@@ -97,8 +104,13 @@ export const STATUS_LABELS: Record<string, string> = {
   expired: 'Expired',
 }
 
-/** Why "Send via email" is switched off in this version (17c). */
-export const EMAIL_REASON = 'Sending quotes by email comes with the next update. Download the PDF and send it yourself, then use Mark as sent.'
+/** Why "Send via email" is switched off on a quote that is no longer the live one (17c). */
+export const EMAIL_CLOSED_REASON =
+  'This quote was withdrawn or a later version exists. Open the newest version to email it.'
+
+/** What the mail log's word means for a person: the server took it; nothing more is known. */
+export const EMAIL_ACCEPTED_NOTE =
+  'Accepted means the mail server took the message. It does not show that it reached the inbox.'
 
 /** Why a reader cannot change a quote (17c). */
 export const EDIT_REASON = 'Changing quotes needs the quote editing permission (owner, admin or producer).'

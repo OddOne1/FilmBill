@@ -39,7 +39,9 @@ STDLIB = {
     "hmac", "html", "http", "inspect", "io", "itertools", "json", "logging", "math",
     "mimetypes", "operator", "os", "pathlib", "platform", "posixpath",
     "pprint", "queue", "random", "re", "secrets", "shlex", "shutil", "signal",
-    "smtplib", "socket", "ssl", "statistics", "string", "struct",
+    # `socketserver`: the real SMTP server `test_quote_email.py` receives
+    # a quote's mail with (Q3).
+    "smtplib", "socket", "socketserver", "ssl", "statistics", "string", "struct",
     "subprocess", "sys", "tempfile", "textwrap", "threading", "time",
     "traceback", "types", "typing", "unicodedata", "unittest", "urllib",
     "uuid", "warnings",

@@ -516,3 +516,154 @@ def prune_mail_log():
         return {"deleted": _prune(db)}
     finally:
         db.close()
+
+
+# ============================================================================
+# DOCUMENT MAIL (email_low queue) — a quote's PDF to a customer (Q3)
+# ============================================================================
+
+
+def _document_failed_for_good(task, to_email, doc, to, user_id, error, subject_label):
+    """A failure no retry can fix: the quote is gone, or its PDF changed."""
+    from ..database import SessionLocal
+    from ..services import quote_email_service as qe
+    from ..services.mail_log import record_mail
+
+    record_mail(
+        kind="document", status="failed", to_address=to_email, subject=subject_label, detail=error,
+        task_id=getattr(task.request, "id", None), attempts=_attempt(task),
+    )
+    if doc is None:
+        return
+    db = SessionLocal()
+    try:
+        qe.after_failed(db, doc=db.get(type(doc), doc.id), to=to, user_id=user_id, error=error)
+        db.commit()
+    except Exception:
+        db.rollback()
+        import logging
+
+        logging.getLogger(__name__).warning("Could not record the failed quote email", exc_info=True)
+    finally:
+        db.close()
+
+
+@shared_task(bind=True, queue="email_low", max_retries=3, default_retry_delay=60)
+def send_document_email(
+    self,
+    to_email: str,
+    *,
+    document_id: str,
+    company_id: str,
+    user_id: Optional[str],
+    to: list,
+    cc: Optional[list] = None,
+    copy_to_me: bool = False,
+    subject: str,
+    body: str,
+):
+    """Send one quote to a customer with its stored PDF attached.
+
+    `to_email` is the To list as one string, only so the dispatcher's
+    `queued` row has something to show; the lists are the arguments.
+
+    The PDF is read from the store and checked against the hash written at
+    finalize — a mismatch is not sent and is not retried. A server that
+    refuses is retried like every other mail; the last failure tells the
+    person who sent it. Once the server HAS accepted the message nothing
+    below may send it again: the bookkeeping after it never raises into a
+    retry.
+    """
+    import logging
+    import uuid as _uuid
+
+    from ..database import SessionLocal
+    from ..models.company import Company
+    from ..models.document import Document, DocumentVersion
+    from ..models.user import User
+    from ..services import quote_email_service as qe
+    from ..services.email_service import Attachment, EmailService
+    from ..services.mail_log import record_mail
+
+    log = logging.getLogger(__name__)
+    cc = list(cc or [])
+    doc_id = _uuid.UUID(document_id)
+    sender_id = _uuid.UUID(user_id) if user_id else None
+    db = SessionLocal()
+    doc = None
+    label = None
+    try:
+        doc = db.get(Document, doc_id)
+        version = (
+            db.query(DocumentVersion).filter(DocumentVersion.document_id == doc_id).first() if doc is not None else None
+        )
+        if doc is None or version is None or str(doc.company_id) != str(company_id):
+            _document_failed_for_good(
+                self, to_email, None, to, sender_id,
+                "The quote could not be found, so nothing was sent.", None,
+            )
+            return {"status": "failed", "reason": "quote not found"}
+        label = qe.log_subject(doc)
+        try:
+            pdf = qe.fetch_pdf(version)
+        except qe.StoredPdfMismatch:
+            _document_failed_for_good(
+                self, to_email, doc, to, sender_id,
+                "The stored PDF of this quote no longer matches the file made at finalize, so it was not sent. "
+                "Tell your administrator.",
+                label,
+            )
+            return {"status": "failed", "reason": "pdf changed"}
+
+        sender = db.get(User, sender_id) if sender_id else None
+        company = db.get(Company, doc.company_id)
+        delivery = EmailService().deliver_message(
+            to=to,
+            subject=subject,
+            html_body=qe.html_from_text(body),
+            text_body=body,
+            cc=cc,
+            bcc=[sender.email] if (copy_to_me and sender is not None) else [],
+            reply_to=sender.email if sender is not None else None,
+            from_name=company.display_name if company is not None else None,
+            attachments=[Attachment(qe.attachment_name(doc), pdf)],
+        )
+        if not delivery:
+            raise MailSendFailed(
+                getattr(delivery, "error", None) or "The mail server did not accept the message.", delivery
+            )
+        record_mail(
+            kind="document", status="sent", to_address=to_email,
+            from_address=getattr(delivery, "from_address", None), subject=label,
+            transport=getattr(delivery, "transport", None),
+            detail=getattr(delivery, "reply", None) or "accepted by the mail server",
+            task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+        )
+    except Exception as exc:
+        db.rollback()
+        _log_failure(self, "document", to_email, exc, subject=label)
+        if _is_final_attempt(self) and doc is not None:
+            try:
+                qe.after_failed(db, doc=doc, to=to, user_id=sender_id, error=str(exc) or type(exc).__name__)
+                db.commit()
+            except Exception:
+                db.rollback()
+                log.warning("Could not record the failed quote email", exc_info=True)
+        db.close()
+        self.retry(exc=exc)
+        return None
+
+    # The server has the message. Whatever goes wrong from here is logged and
+    # swallowed: a retry would send the customer a second copy.
+    try:
+        qe.after_accepted(
+            db, doc=doc, version=version, to=to, cc=cc, copy_to_me=copy_to_me, user_id=sender_id,
+            reply=getattr(delivery, "reply", None),
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.warning("The quote email was sent but its record could not be written", exc_info=True)
+    finally:
+        db.close()
+    return {"status": "sent", "to": to_email}
