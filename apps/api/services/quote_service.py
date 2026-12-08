@@ -745,8 +745,31 @@ DEFAULT_TEXTS: dict[tuple[str, str], str] = {
         "We look forward to working with you. If you have any questions, please get in touch.\n\n"
         "Kind regards\n{contact_name}"
     ),
+    # Q3: the email a quote goes out with. [Guessing] — written by Claude.
+    ("de", "email_subject"): "Angebot {number} – {project_name}",
+    ("de", "email_body"): (
+        "Guten Tag,\n\n"
+        "anbei erhalten Sie unser Angebot {number} zum Projekt {project_name}. "
+        "Es ist gültig bis {valid_until}.\n\n"
+        "Bei Fragen melden wir uns gerne.\n\n"
+        "Freundliche Grüße\n{sender_name}\n{company_name}"
+    ),
+    ("en", "email_subject"): "Quote {number} – {project_name}",
+    ("en", "email_body"): (
+        "Hello,\n\n"
+        "please find our quote {number} for {project_name} attached. "
+        "It is valid until {valid_until}.\n\n"
+        "Please get in touch if you have any questions.\n\n"
+        "Kind regards\n{sender_name}\n{company_name}"
+    ),
 }
 TEXT_VARIABLES = ("customer_name", "project_name", "valid_until", "contact_name")
+#: The email texts know the number and who is sending (Q3).
+EMAIL_VARIABLES = TEXT_VARIABLES + ("number", "sender_name", "company_name")
+
+
+def variables_for(kind: str) -> tuple[str, ...]:
+    return EMAIL_VARIABLES if kind.startswith("email_") else TEXT_VARIABLES
 
 
 def text_template(db: Session, company_id, language: str, kind: str, document_type: str = QUOTE) -> str:
@@ -763,10 +786,10 @@ def text_template(db: Session, company_id, language: str, kind: str, document_ty
     return row.body if row is not None else DEFAULT_TEXTS[(language, kind)]
 
 
-def fill_text(template: str, values: dict[str, str]) -> str:
-    """Replace the four known variables; any other brace is printed as typed."""
+def fill_text(template: str, values: dict[str, str], variables: tuple[str, ...] = TEXT_VARIABLES) -> str:
+    """Replace the known variables; any other brace is printed as typed."""
     out = template
-    for key in TEXT_VARIABLES:
+    for key in variables:
         out = out.replace("{" + key + "}", values.get(key) or "")
     return out
 

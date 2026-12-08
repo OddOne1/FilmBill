@@ -20,7 +20,7 @@ import { api } from '@/lib/api'
 import { useCompanyStore } from '@/stores/company-store'
 import { QuoteDetailScreen } from '../quote-detail'
 import { CreateQuoteDialog } from '../quotes-list'
-import { EMAIL_REASON, EDIT_REASON, type QuoteDetail, type QuoteOptions, type FinalizeCheck } from '../quote-api'
+import { EMAIL_CLOSED_REASON, EDIT_REASON, type QuoteDetail, type QuoteOptions, type FinalizeCheck } from '../quote-api'
 import { ACCOUNTANT, EDITOR, finalizedQuote, makeQuote, seed, serve } from './quote-fixtures'
 
 /**
@@ -161,7 +161,7 @@ describe('the quote screen', () => {
       finalizedQuote({
         status: 'sent',
         display_status: 'sent',
-        dispatches: [{ method: 'marked_sent', version: 1, at: '2026-12-04T10:00:00Z', user_name: 'Owner Tester', note: 'To the agency by mail', pdf_sha256: 'abcdef0123456789' }],
+        dispatches: [{ method: 'marked_sent', version: 1, at: '2026-12-04T10:00:00Z', user_name: 'Owner Tester', note: 'To the agency by mail', pdf_sha256: 'abcdef0123456789', to: [], cc: [] }],
       }) as never,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Mark sent' }))
@@ -218,7 +218,7 @@ describe('the quote screen', () => {
     render(<QuoteDetailScreen quoteId="q1" />)
     await screen.findByText('Quote AN-2026-0014')
     expect((screen.getByTestId('send-email') as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByTestId('send-email-reason').textContent).toBe(EMAIL_REASON)
+    expect(screen.getByTestId('send-email-reason').textContent).toBe(EDIT_REASON)
     expect((screen.getByTestId('mark-sent') as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByTestId('after-send-reason').textContent).toBe(EDIT_REASON)
   })

@@ -107,6 +107,8 @@ export function makeQuote(overrides: Partial<QuoteDetail> = {}): QuoteDetail {
     tree: [],
     linked_budget: null,
     budget_from_quote_reason: null,
+    emails: [],
+    email_pending: false,
     ...overrides,
   }
   // The order the server sends (quote_service.walk): children by position,

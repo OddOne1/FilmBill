@@ -26,6 +26,9 @@ class NotificationType(str, PyEnum):
     #: R2. Something about the company's team: "<name> wants to work as
     #: crew; connect their contact in Team".
     team = "team"
+    #: Q3. Something about a document you sent: "the email for quote
+    #: AN-2026-014 could not be sent".
+    document = "document"
 
 
 class ActivityLog(Base):

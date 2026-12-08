@@ -34,8 +34,7 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-#: What a mail was. Extend here when a new kind of mail appears (prompt 54
-#: adds document mail).
+#: What a mail was. Extend here when a new kind of mail appears.
 MAIL_KINDS = (
     "login_code",
     "reset_code",
@@ -44,6 +43,8 @@ MAIL_KINDS = (
     "invite",
     "security_notice",
     "test",
+    #: Q3: a document (a quote's PDF) sent to a customer.
+    "document",
     "other",
 )
 
@@ -66,6 +67,7 @@ MAIL_TASK_KINDS = {
     "apps.api.tasks.email_tasks.send_backup_email_code_email": "backup_code",
     "apps.api.tasks.email_tasks.send_security_notice_email": "security_notice",
     "apps.api.tasks.email_tasks.send_invite_email": "invite",
+    "apps.api.tasks.email_tasks.send_document_email": "document",
 }
 
 #: Reasons written on `not_sent` rows. Admin-only text: these appear in the
@@ -188,6 +190,7 @@ def record_mail(
     attempts: Optional[int] = None,
     user_id: Optional[uuid.UUID] = None,
     company_id: Optional[uuid.UUID] = None,
+    document_id: Optional[uuid.UUID] = None,
 ) -> Optional[uuid.UUID]:
     """Write or update one row. Returns its id, or None if it could not.
 
@@ -252,6 +255,8 @@ def record_mail(
                 row.user_id = user_id
             if company_id is not None:
                 row.company_id = company_id
+            if document_id is not None:
+                row.document_id = document_id
             row.updated_at = datetime.now(timezone.utc)
             db.commit()
             return row.id

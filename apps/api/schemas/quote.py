@@ -304,6 +304,25 @@ class DispatchOut(BaseModel):
     user_name: Optional[str] = None
     note: Optional[str] = None
     pdf_sha256: Optional[str] = None
+    #: `emailed` only (Q3): who it went to.
+    to: list[str] = []
+    cc: list[str] = []
+
+
+class EmailOut(BaseModel):
+    """One email a quote's versions went out with (Q3), from the mail log.
+
+    `detail` is the mail server's error and is given only for a failure;
+    the server's reply to a success stays in the instance-level log."""
+
+    id: uuid.UUID
+    at: datetime
+    version: int
+    status: Literal["queued", "sent", "failed"]
+    to: Optional[str] = None
+    user_name: Optional[str] = None
+    attempts: int = 0
+    detail: Optional[str] = None
 
 
 class TaxCodeOption(BaseModel):
@@ -369,6 +388,10 @@ class QuoteDetail(QuoteSummary):
     #: Q2 Part 5: the budget made from this quote, and why making one is off.
     linked_budget: Optional[LinkedBudget] = None
     budget_from_quote_reason: Optional[str] = None
+    #: Q3: the quote's emails, newest first, and whether any is still queued
+    #: (the page refreshes itself while one is).
+    emails: list[EmailOut] = []
+    email_pending: bool = False
 
 
 class PreviewResponse(BaseModel):
@@ -428,12 +451,17 @@ class QuoteOptions(BaseModel):
     default_language: Language
 
 
+TextKind = Literal["intro", "closing", "email_subject", "email_body"]
+
+
 class DocumentTextOut(BaseModel):
     document_type: str
     language: Language
-    kind: Literal["intro", "closing"]
+    kind: TextKind
     body: str
     is_default: bool
+    #: The variables this text can use (the email texts know more).
+    variables: list[str] = []
 
 
 class DocumentTextList(BaseModel):
@@ -448,7 +476,43 @@ class DocumentTextIn(_Strict):
 class DocumentTextPreviewIn(_Strict):
     body: str = Field(max_length=5000)
     language: Language
+    kind: TextKind = "intro"
 
 
 class DocumentTextPreview(BaseModel):
     text: str
+
+
+class EmailSuggestion(BaseModel):
+    address: str
+    label: str
+
+
+class EarlierSend(BaseModel):
+    at: datetime
+    to: list[str]
+    user_name: Optional[str] = None
+
+
+class EmailDraft(BaseModel):
+    """What the composer shows before anything is sent (Q3)."""
+
+    to: list[str]
+    suggestions: list[EmailSuggestion]
+    subject: str
+    body: str
+    attachment_name: str
+    attachment_bytes: int
+    reply_to: str
+    from_name: str
+    earlier: list[EarlierSend]
+    warnings: list[str]
+
+
+class SendEmailRequest(_Strict):
+    to: list[str] = Field(max_length=30)
+    cc: list[str] = Field(default_factory=list, max_length=30)
+    subject: str = Field(max_length=1000)
+    body: str = Field(max_length=20000)
+    copy_to_me: bool = False
+    send_again: bool = False

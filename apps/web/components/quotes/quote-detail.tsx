@@ -17,11 +17,12 @@ import { useCompanyStore } from '@/stores/company-store'
 import type { ProjectPage } from '@/types'
 import { StatusBadge } from './quotes-list'
 import { ActionDialog, DecisionDialog, FinalizeDialog, RefreshDialog, WithdrawDialog } from './quote-dialogs'
+import { EmailComposer, EmailsPanel } from './quote-email'
 import { BlurInput } from './quote-inputs'
 import { LinesEditor } from './quote-lines'
 import {
   EDIT_REASON,
-  EMAIL_REASON,
+  EMAIL_CLOSED_REASON,
   FINALIZED_REASON,
   PAYMENT_TERMS_LABELS,
   quoteApi,
@@ -62,7 +63,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
   const [preview, setPreview] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
-  const [dialog, setDialog] = React.useState<null | 'finalize' | 'accept' | 'decline' | 'withdraw' | 'refresh' | 'sent' | 'budget'>(null)
+  const [dialog, setDialog] = React.useState<null | 'finalize' | 'accept' | 'decline' | 'withdraw' | 'refresh' | 'sent' | 'budget' | 'email'>(null)
   const [sentNote, setSentNote] = React.useState('')
 
   const loadPreview = React.useCallback(async (id: string) => {
@@ -96,6 +97,24 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
       live = false
     }
   }, [quoteId, canView, activeCompanyId, show])
+
+  // While a mail is waiting for the worker, ask again every few seconds
+  // until it is sent or failed. The preview does not change, so only the
+  // quote is fetched. Stops by itself after five minutes: the panel then
+  // says the worker may not be running.
+  const pending = quote?.email_pending ?? false
+  React.useEffect(() => {
+    if (!pending) return
+    const started = Date.now()
+    const timer = setInterval(() => {
+      if (Date.now() - started > 5 * 60 * 1000) return clearInterval(timer)
+      quoteApi
+        .get(quoteId)
+        .then((q) => setQuote(q))
+        .catch(() => undefined)
+    }, 3000)
+    return () => clearInterval(timer)
+  }, [pending, quoteId])
 
   const act = async (call: () => Promise<QuoteDetail>, fallback: string) => {
     setBusy(true)
@@ -151,6 +170,8 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
   const decided = quote.status === 'accepted' || quote.status === 'declined'
   const newest = Math.max(...quote.versions.map((v) => v.version))
   const editWhy = !canEdit ? EDIT_REASON : null
+  // Why "Send via email" is off, if it is (17c).
+  const emailWhy = !canEdit ? EDIT_REASON : !open ? EMAIL_CLOSED_REASON : null
   // Why the lines cannot be changed, said beside every control (17c).
   const lockedReason = editable
     ? null
@@ -220,12 +241,21 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
             <Button size="sm" variant="secondary" onClick={() => void download(false, quote.id, fileName(quote))} data-testid="download-pdf">
               <Download className="h-3.5 w-3.5" /> Download PDF
             </Button>
-            <Button size="sm" variant="secondary" disabled title={EMAIL_REASON} data-testid="send-email">
-              <Mail className="h-3.5 w-3.5" /> Send via email
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!!emailWhy}
+              title={emailWhy ?? undefined}
+              onClick={() => setDialog('email')}
+              data-testid="send-email"
+            >
+              <Mail className="h-3.5 w-3.5" /> Send via email…
             </Button>
-            <span className="text-xs text-text-tertiary" data-testid="send-email-reason">
-              {EMAIL_REASON}
-            </span>
+            {emailWhy && (
+              <span className="text-xs text-text-tertiary" data-testid="send-email-reason">
+                {emailWhy}
+              </span>
+            )}
           </>
         )}
       </div>
@@ -306,6 +336,8 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
         </ul>
       )}
 
+      <EmailsPanel quote={quote} />
+
       <div className="mt-3">
         <BudgetFromQuote quote={quote} onCreate={() => setDialog('budget')} />
       </div>
@@ -329,7 +361,21 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
         </section>
       </div>
 
-      {dialog === 'finalize' && <FinalizeDialog quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onDone={show} />}
+      {dialog === 'finalize' && (
+        <FinalizeDialog
+          quote={quote}
+          open
+          onOpenChange={(o) => !o && setDialog(null)}
+          onDone={(done, after) => {
+            show(done)
+            if (after === 'download') void download(false, done.id, fileName(done))
+            if (after === 'email') setDialog('email')
+          }}
+        />
+      )}
+      {dialog === 'email' && (
+        <EmailComposer quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onQueued={(queued) => setQuote(queued)} />
+      )}
       {dialog === 'refresh' && <RefreshDialog quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onDone={show} />}
       {dialog === 'withdraw' && <WithdrawDialog quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onDone={show} />}
       {(dialog === 'accept' || dialog === 'decline') && (
@@ -741,7 +787,7 @@ function History({ quote, onDownload }: { quote: QuoteDetail; onDownload: (id: s
         <ul className="space-y-0.5 text-xs text-text-secondary" data-testid="quote-dispatches">
           {quote.dispatches.map((d, index) => (
             <li key={`${d.at}-${index}`}>
-              {when(d.at)} · version {d.version} · {d.method === 'marked_sent' ? 'marked as sent' : d.method === 'downloaded' ? 'downloaded' : d.method}
+              {when(d.at)} · version {d.version} · {d.method === 'marked_sent' ? 'marked as sent' : d.method === 'downloaded' ? 'downloaded' : d.method === 'emailed' ? `emailed to ${[...d.to, ...d.cc].join(', ')}` : d.method}
               {d.user_name ? ` by ${d.user_name}` : ''}
               {d.note ? ` — ${d.note}` : ''}
             </li>

@@ -71,7 +71,7 @@ VIEW_MODES: tuple[str, ...] = ("lines", "groups")
 #: free text is printed under the chosen wording, or alone with `blank`.
 PAYMENT_TERMS_CHOICES: tuple[str, ...] = ("net14", "net30", "blank")
 DISPATCH_METHODS: tuple[str, ...] = ("downloaded", "marked_sent", "emailed")
-TEXT_KINDS: tuple[str, ...] = ("intro", "closing")
+TEXT_KINDS: tuple[str, ...] = ("intro", "closing", "email_subject", "email_body")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -302,6 +302,8 @@ class DocumentDispatch(CompanyScoped, Base):
     method: Mapped[str] = mapped_column(String(16), nullable=False)
     pdf_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: `emailed` only (Q3): `{"to": [...], "cc": [...], "bcc_sender": bool}`.
+    recipients: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

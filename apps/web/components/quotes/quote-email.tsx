@@ -1,0 +1,231 @@
+'use client'
+
+import * as React from 'react'
+import { Field, fieldClass } from '@/components/design/fields'
+import { errorText } from '@/components/design/design-api'
+import { ActionDialog } from './quote-dialogs'
+import { EMAIL_ACCEPTED_NOTE, quoteApi, type EmailDraft, type EmailOut, type QuoteDetail } from './quote-api'
+
+/** "a@x.example, b@y.example; c@z.example" → three addresses. */
+export function parseAddresses(text: string): string[] {
+  return text
+    .split(/[,;\n]/)
+    .map((a) => a.trim())
+    .filter(Boolean)
+}
+
+function size(bytes: number): string {
+  return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
+}
+
+function when(iso: string): string {
+  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+/**
+ * Send a finalized quote by email (Q3).
+ *
+ * The server fills the subject and the text from the company's wording; what
+ * is sent is exactly what this box shows when "Send" is pressed. The PDF that
+ * goes with it is the one stored at finalize — this screen only names it.
+ * Sending is queued: the dialog closes on "queued", and the quote's Emails
+ * list says what became of it.
+ */
+export function EmailComposer({
+  quote,
+  open,
+  onOpenChange,
+  onQueued,
+}: {
+  quote: QuoteDetail
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onQueued: (quote: QuoteDetail) => void
+}) {
+  const [draft, setDraft] = React.useState<EmailDraft | null>(null)
+  const [to, setTo] = React.useState('')
+  const [cc, setCc] = React.useState('')
+  const [subject, setSubject] = React.useState('')
+  const [body, setBody] = React.useState('')
+  const [copy, setCopy] = React.useState(false)
+  const [again, setAgain] = React.useState(false)
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    if (!open) return
+    let live = true
+    setError(null)
+    quoteApi
+      .emailDraft(quote.id)
+      .then((d) => {
+        if (!live) return
+        setDraft(d)
+        setTo(d.to.join(', '))
+        setSubject(d.subject)
+        setBody(d.body)
+      })
+      .catch((e) => live && setError(errorText(e, 'The email could not be prepared. Close this and try again.')))
+    return () => {
+      live = false
+    }
+  }, [open, quote.id])
+
+  const recipients = parseAddresses(to)
+  const earlier = draft?.earlier ?? []
+  const why = !draft
+    ? error
+      ? 'The email could not be prepared.'
+      : 'Loading the email…'
+    : recipients.length === 0
+      ? 'Add at least one address in To.'
+      : !subject.trim()
+        ? 'Add a subject.'
+        : !body.trim()
+          ? 'Write a short message.'
+          : earlier.length > 0 && !again
+            ? 'This quote was already emailed. Tick “Send again” to send it once more.'
+            : null
+
+  const addable = (draft?.suggestions ?? []).filter((s) => !recipients.some((r) => r.toLowerCase() === s.address.toLowerCase()))
+
+  const send = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const queued = await quoteApi.sendEmail(quote.id, {
+        to: recipients,
+        cc: parseAddresses(cc),
+        subject: subject.trim(),
+        body: body.trim(),
+        copy_to_me: copy,
+        send_again: again,
+      })
+      onOpenChange(false)
+      onQueued(queued)
+    } catch (e) {
+      setError(errorText(e, 'The email was not queued. Nothing was sent; try again.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <ActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Email quote ${quote.number ?? ''}`.trim()}
+      description="The stored PDF of this quote goes with the message, exactly as it was finalized."
+      action="Send"
+      busyLabel="Queueing…"
+      why={why}
+      onConfirm={() => void send()}
+      error={error}
+      busy={busy}
+    >
+      {draft?.warnings.map((w) => (
+        <p key={w} className="rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1 text-xs text-text-primary" data-testid="email-warning">
+          {w}
+        </p>
+      ))}
+      <Field label="To" hint="Separate several addresses with commas.">
+        <input aria-label="To" className={fieldClass} value={to} onChange={(e) => setTo(e.target.value)} />
+      </Field>
+      {addable.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" data-testid="email-suggestions">
+          {addable.map((s) => (
+            <button
+              key={s.address}
+              type="button"
+              className="rounded border border-border px-1.5 py-0.5 text-xs text-accent hover:bg-bg-hover"
+              onClick={() => setTo((t) => [...parseAddresses(t), s.address].join(', '))}
+            >
+              Add {s.address} <span className="text-text-tertiary">({s.label})</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <Field label="Cc">
+        <input aria-label="Cc" className={fieldClass} value={cc} onChange={(e) => setCc(e.target.value)} />
+      </Field>
+      <Field label="Email subject">
+        <input aria-label="Email subject" className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} />
+      </Field>
+      <Field label="Message">
+        <textarea aria-label="Email message" className={`${fieldClass} h-48 py-1`} value={body} onChange={(e) => setBody(e.target.value)} />
+      </Field>
+      {draft && (
+        <p className="text-xs text-text-secondary" data-testid="email-attachment">
+          Attached: <span className="font-mono text-text-primary">{draft.attachment_name}</span> · {size(draft.attachment_bytes)}
+          <br />
+          Sent as {draft.from_name}; replies go to {draft.reply_to}.
+        </p>
+      )}
+      <label className="flex items-center gap-1.5 text-xs text-text-primary">
+        <input type="checkbox" aria-label="Send me a copy" checked={copy} onChange={(e) => setCopy(e.target.checked)} />
+        Send me a copy{draft ? ` (${draft.reply_to})` : ''}
+      </label>
+      {earlier.length > 0 && (
+        <div className="rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary" data-testid="email-earlier">
+          {earlier.map((e) => (
+            <p key={e.at}>
+              Already emailed to {e.to.join(', ')} on {when(e.at)}
+              {e.user_name ? ` by ${e.user_name}` : ''}.
+            </p>
+          ))}
+          <label className="mt-1 flex items-center gap-1.5">
+            <input type="checkbox" aria-label="Send again" checked={again} onChange={(e) => setAgain(e.target.checked)} />
+            Send again
+          </label>
+        </div>
+      )}
+    </ActionDialog>
+  )
+}
+
+const STATUS_TEXT: Record<EmailOut['status'], string> = {
+  queued: 'Waiting to send…',
+  sent: 'Accepted by the mail server',
+  failed: 'Not sent',
+}
+
+/** The quote's emails, newest first, and what became of each. */
+export function EmailsPanel({ quote }: { quote: QuoteDetail }) {
+  if (quote.emails.length === 0) return null
+  const stuck = quote.emails.some((e) => e.status === 'queued' && Date.now() - new Date(e.at).getTime() > 2 * 60 * 1000)
+  return (
+    <section className="mt-4 rounded border border-border p-3" aria-label="Emails" data-testid="quote-emails">
+      <h2 className="text-sm font-medium text-text-primary">Emails</h2>
+      <table className="mt-2 w-full text-xs">
+        <thead className="text-left text-text-tertiary">
+          <tr>
+            <th className="pr-3 font-normal">When</th>
+            <th className="pr-3 font-normal">By</th>
+            <th className="pr-3 font-normal">To</th>
+            <th className="font-normal">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {quote.emails.map((e) => (
+            <tr key={e.id} className="align-top" data-testid="email-row">
+              <td className="pr-3 py-0.5 text-text-secondary">{when(e.at)}</td>
+              <td className="pr-3 py-0.5 text-text-secondary">{e.user_name ?? '—'}</td>
+              <td className="pr-3 py-0.5 text-text-primary">{e.to ?? '—'}</td>
+              <td className={e.status === 'failed' ? 'py-0.5 text-status-error' : 'py-0.5 text-text-primary'}>
+                {STATUS_TEXT[e.status]}
+                {e.status === 'failed' && e.detail ? `: ${e.detail}` : ''}
+                {e.status === 'queued' && e.attempts > 1 ? ` (attempt ${e.attempts})` : ''}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {stuck && (
+        <p className="mt-2 text-xs text-status-warning" data-testid="email-stuck">
+          This email has been waiting for a while. If it stays, ask your administrator whether the mail worker is running.
+        </p>
+      )}
+      <p className="mt-2 text-xs text-text-tertiary">{EMAIL_ACCEPTED_NOTE}</p>
+    </section>
+  )
+}

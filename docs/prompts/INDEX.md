@@ -47,6 +47,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | 44 / E-fixes | Hospital search causes and servers, map-link address and merge dialog, restaurant bookings, hotel stays on the crew row, call/wrap sources, My schedule links | [`44-filmbill-E-fixes-hospitals-map-import-hotel-stays-times.md`](44-filmbill-E-fixes-hospitals-map-import-hotel-stays-times.md) | `26d414c`…closing commit | done — see notes |
 | Q1 | The quote from a budget: draft editing, gap-free numbering at finalize, a stored DE/EN PDF in the envelope window, accept/decline/withdraw, versions with the same number | [`53-filmbill-Q1-quote-from-budget.md`](53-filmbill-Q1-quote-from-budget.md) | `955cf1e`…closing commit | done — see notes |
 | Q2 | The quote editor you can work in: the totals diagnosed (the budget's own factor, nothing in the budget changed), delete, one order with moves and drag, add from the catalog, quotes without a budget, a budget from a quote, iPad layout, payment terms as a choice | [`56-filmbill-Q2-quote-editing-free-quotes-catalog-picking.md`](56-filmbill-Q2-quote-editing-free-quotes-catalog-picking.md) | `93e14dc`…closing commit | done — see notes |
+| Q3 | Email a finalized quote: one message with the stored PDF attached, a composer with the company's wording, "Finalize & …" (only finalize / download / write the email), the mail log, the quote's Emails list, a failure that is never silent | [`54-filmbill-Q3-email-a-quote.md`](54-filmbill-Q3-email-a-quote.md) | `closing commit` | done — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
@@ -2068,3 +2069,29 @@ and names wrap.
 - The payment-terms wordings are [Guessing].
 - Not checked: the app in a real browser, Safari, the iPad drag, 0044 on the
   server's data.
+
+## Q3 — email a finalized quote
+
+Full report: [`docs/reports/Q3-report.md`](../reports/Q3-report.md).
+
+**Built** (2026-12-08, overnight, approved by Mathias).
+* One message to the customer with the quote's stored PDF attached, hash
+  checked, sent by the existing mail worker (D242). Cc, an optional blind
+  copy, Reply-To the sender, From name the company (D244).
+* The Finalize dialog's *After finalizing*: only finalize, download, or write
+  the email; finalize is complete first and nothing is sent until Send
+  (D243). The composer starts from company wording per language, edited in
+  Settings → Company → Document texts (D245).
+* A failed mail is never silent: retries, the mail log, the quote's Emails
+  list, a notification; only an accepted mail makes the quote *sent* (D246).
+  Guards: Send again, double click, 15 MB, 10 recipients, no line breaks
+  (D247). The instance log shows the number, not the wording (D248).
+* Migration 0045. CI floors **4414 → 4443** and **2619 → 2645**.
+
+**Assumptions to confirm** (all [Guessing] in SCOPE): finalize and send are
+two steps; the sender identity; the German and English wording; who may
+send; the limits; that the admin log keeps recipients.
+
+**Not checked:** a real Microsoft 365 or SES send, an inbox, the page in a
+browser, migration 0045 on the server's data.
+

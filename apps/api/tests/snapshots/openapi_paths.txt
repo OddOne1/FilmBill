@@ -107,6 +107,7 @@ GET /quote-options
 GET /quotes
 GET /quotes/{quote_id}
 GET /quotes/{quote_id}/draft.pdf
+GET /quotes/{quote_id}/email-draft
 GET /quotes/{quote_id}/finalize-check
 GET /quotes/{quote_id}/pdf
 GET /quotes/{quote_id}/pick-options
@@ -371,6 +372,7 @@ POST /quotes/{quote_id}/mark-sent
 POST /quotes/{quote_id}/move
 POST /quotes/{quote_id}/new-version
 POST /quotes/{quote_id}/refresh
+POST /quotes/{quote_id}/send-email
 POST /quotes/{quote_id}/withdraw
 POST /setup/create-superadmin
 POST /site-settings/favicon-upload

@@ -40,6 +40,10 @@ from ..schemas.quote import (
     DocumentTextOut,
     DocumentTextPreview,
     DocumentTextPreviewIn,
+    EarlierSend,
+    EmailDraft,
+    EmailOut,
+    EmailSuggestion,
     FinalizeCheck,
     FinalizeRequest,
     GroupCreate,
@@ -65,11 +69,13 @@ from ..schemas.quote import (
     ReasonRequest,
     RecipientOut,
     RefreshCheck,
+    SendEmailRequest,
     TaxCodeOption,
     TreeNode,
     VersionOut,
 )
-from ..services import audit, quote_service as service
+from ..models.document import TEXT_KINDS
+from ..services import audit, quote_email_service as email_service, quote_service as service
 from ..services.document_pdf import pdf_from_rendered
 from ..services.pdf_service import PdfRenderError
 
@@ -87,7 +93,6 @@ PDF_CHANGED = (
     "Do not send it; tell your administrator."
 )
 TEXT_TYPES = ("quote",)
-TEXT_KINDS = ("intro", "closing")
 
 
 def _not_found():
@@ -213,6 +218,9 @@ def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
         db, [d.finalized_by for d in chain] + [e.user_id for e in service.dispatches(db, [d.id for d in chain])]
     )
     source = db.get(Budget, doc.source_budget_id) if doc.source_budget_id else None
+    mail = email_service.mail_rows(db, [d.id for d in chain])
+    mail_names = service.user_names(db, [m.user_id for m in mail])
+    versions_by_doc = {d.id: d.version for d in chain}
     if summary.net is None and totals:
         summary.net = totals.get("net")
         summary.gross = totals.get("gross")
@@ -328,6 +336,7 @@ def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
             DispatchOut(
                 method=e.method, version=e.version, at=e.at, user_name=names.get(e.user_id), note=e.note,
                 pdf_sha256=e.pdf_sha256,
+                to=list((e.recipients or {}).get("to") or []), cc=list((e.recipients or {}).get("cc") or []),
             )
             for e in service.dispatches(db, [d.id for d in chain])
         ],
@@ -336,6 +345,16 @@ def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
             TreeNode(kind=node.kind, id=node.row.id, depth=node.depth, group_id=node.group_id)
             for node in service.walk(t)
         ],
+        emails=[
+            EmailOut(
+                id=m.id, at=m.created_at, version=versions_by_doc.get(m.document_id, doc.version),
+                status=m.status if m.status in ("queued", "sent", "failed") else "failed",
+                to=m.to_address, user_name=mail_names.get(m.user_id), attempts=m.attempts,
+                detail=m.detail if m.status == "failed" else None,
+            )
+            for m in mail
+        ],
+        email_pending=any(m.status == "queued" for m in mail),
         linked_budget=_linked(db, membership, doc),
         budget_from_quote_reason=(
             service.budget_from_quote_refusal(db, membership, doc)
@@ -801,6 +820,53 @@ def mark_sent(
     return _detail(db, membership, doc)
 
 
+# ─── Email (Q3) ─────────────────────────────────────────────────────────────
+
+
+@router.get("/quotes/{quote_id}/email-draft", response_model=EmailDraft)
+def email_draft(quote_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    """The composer's starting point: recipients on file, the company's
+    wording filled in, the attachment. Sends nothing, writes nothing."""
+    doc = _quote(db, membership, quote_id)
+    data = _read(lambda: email_service.compose(db, membership, doc))
+    return EmailDraft(
+        **{**data, "suggestions": [EmailSuggestion(**s) for s in data["suggestions"]],
+           "earlier": [EarlierSend(**e) for e in data["earlier"]]},
+    )
+
+
+@router.post("/quotes/{quote_id}/send-email", response_model=QuoteDetail, status_code=status.HTTP_202_ACCEPTED)
+def send_email(
+    quote_id: uuid.UUID,
+    body: SendEmailRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """Queue the quote's PDF for sending. Answers at once: the mail worker
+    sends it, and the quote's `emails` list says what happened."""
+    from ..tasks.celery_app import send_task_safe
+    from ..tasks.email_tasks import send_document_email
+
+    doc = _quote(db, membership, quote_id)
+    job = _run(
+        db,
+        lambda: email_service.queue(
+            db, membership, doc, to=body.to, cc=body.cc, subject=body.subject, body=body.body,
+            copy_to_me=body.copy_to_me, send_again=body.send_again, actor=_actor(request, membership),
+        ),
+    )
+    # After the commit: the worker must find the quote in the state it was
+    # checked in. The dispatcher writes the `queued` mail-log row.
+    send_task_safe(send_document_email, ", ".join(job["to"]), **job)
+    db.refresh(doc)
+    detail = _detail(db, membership, doc)
+    # The `queued` row is written by the dispatcher a moment after this
+    # answer; the page must already poll.
+    detail.email_pending = True
+    return detail
+
+
 def _decide(db, membership, request, quote_id, body: DecisionRequest, accepted: bool) -> DecisionResponse:
     doc = _quote(db, membership, quote_id)
     outcome = _run(
@@ -897,7 +963,7 @@ def document_texts(db: Session = Depends(get_db), membership: Membership = Depen
                     DocumentTextOut(
                         document_type=document_type, language=language, kind=kind,
                         body=row.body if row is not None else service.DEFAULT_TEXTS[(language, kind)],
-                        is_default=row is None,
+                        is_default=row is None, variables=list(service.variables_for(kind)),
                     )
                 )
     return DocumentTextList(texts=texts, variables=list(service.TEXT_VARIABLES))
@@ -940,6 +1006,7 @@ def set_document_text(
     return DocumentTextOut(
         document_type=document_type, language=language, kind=kind,
         body=text or service.DEFAULT_TEXTS[(language, kind)], is_default=not text,
+        variables=list(service.variables_for(kind)),
     )
 
 
@@ -952,5 +1019,9 @@ def preview_document_text(body: DocumentTextPreviewIn, membership: Membership = 
         "valid_until": service.quote_labels.fmt_date(date.today(), body.language),
         "contact_name": " ".join(p for p in (membership.user.first_name, membership.user.last_name) if p)
         or membership.user.email,
+        "number": "AN-2026-014",
+        "sender_name": " ".join(p for p in (membership.user.first_name, membership.user.last_name) if p)
+        or membership.user.email,
+        "company_name": membership.company.display_name,
     }
-    return DocumentTextPreview(text=service.fill_text(body.body, sample))
+    return DocumentTextPreview(text=service.fill_text(body.body, sample, service.variables_for(body.kind)))
