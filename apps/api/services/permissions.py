@@ -290,6 +290,16 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     #: hold neither: every quote route is a 404 to them.
     "quotes.view": _PRODUCTION,
     "quotes.edit": _PARTY_EDIT,
+    #: I1. Invoices and credit notes follow the quote's line: the people who
+    #: see a budget's prices read them (owner, admin, accountant, producer);
+    #: the people who edit a budget write drafts, mark sent and issue credit
+    #: notes (owner, admin, producer). **Recording a payment is its own key**,
+    #: and the accountant holds it: reconciling money is their job, while
+    #: changing what was invoiced is not. Finalizing needs
+    #: `documents.finalize`. Staff and the tax advisor hold none of them.
+    "invoices.view": _PRODUCTION,
+    "invoices.edit": _PARTY_EDIT,
+    "payments.record": _PRODUCTION,
     #: P5. The archive of finalized documents. The tax advisor's entire
     #: reason for existing in this system.
     "archive.view": _BOOKS | {CompanyRole.tax_advisor},

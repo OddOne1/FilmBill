@@ -25,6 +25,16 @@ deleted (migration 0043):
   never printed on the PDF.
 * `document_texts` — the company's intro and closing text templates per
   document type × language. A missing row means the built-in default.
+* `document_payments` (I1, migration 0045) — payments recorded by hand
+  against a finalized invoice. Soft-voided with a reason, never deleted.
+
+**Invoices and credit notes (I1)** live in the same table: `type` is
+`invoice` or `credit_note`, `due_date` is the invoice's, and
+`source_document_id` points at the quote an invoice was made from or the
+invoice a credit note corrects. A credit note's lines carry negative
+quantities. Nothing about an invoice's payment state is stored on the row:
+paid, overdue and cancelled are derived from the payments and the credit
+notes, so they cannot disagree with them.
 """
 
 import uuid
@@ -52,10 +62,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 try:
     from ..database import Base
-    from ..core.money import QtyColumn
+    from ..core.money import AmountColumn, QtyColumn
 except ImportError:  # pragma: no cover - direct-import path for alembic
     from database import Base
-    from core.money import QtyColumn
+    from core.money import AmountColumn, QtyColumn
 
 try:
     from .company import CompanyScoped
@@ -63,7 +73,7 @@ except ImportError:  # pragma: no cover
     from models.company import CompanyScoped
 
 
-DOCUMENT_TYPES: tuple[str, ...] = ("quote",)
+DOCUMENT_TYPES: tuple[str, ...] = ("quote", "invoice", "credit_note")
 DOCUMENT_STATUSES: tuple[str, ...] = ("draft", "finalized", "sent", "accepted", "declined")
 DOCUMENT_LANGUAGES: tuple[str, ...] = ("de", "en")
 VIEW_MODES: tuple[str, ...] = ("lines", "groups")
@@ -148,6 +158,15 @@ class Document(CompanyScoped, Base):
     decision_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     withdrawn_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     withdrawn_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: I1 (migration 0045). An invoice's due date (a quote has `valid_until`).
+    due_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    #: I1. The quote an invoice was made from, or the invoice a credit note
+    #: corrects. A plain link: nothing the source does changes this document.
+    source_document_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="RESTRICT"), nullable=True
+    )
+    #: I1. Why a credit note was issued; mandatory for one.
+    credit_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     #: Set on a version when a LATER version of the same chain is finalized.
     superseded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[Optional[uuid.UUID]] = mapped_column(
@@ -173,6 +192,7 @@ class Document(CompanyScoped, Base):
         Index("ix_documents_number", "company_id", "number"),
         Index("ix_documents_budget", "source_budget_id"),
         Index("ix_documents_linked_budget", "linked_budget_id"),
+        Index("ix_documents_source_document", "source_document_id"),
     )
 
 
@@ -312,6 +332,43 @@ class DocumentDispatch(CompanyScoped, Base):
     __table_args__ = (
         CheckConstraint(_in("method", DISPATCH_METHODS), name="ck_document_dispatches_method"),
         Index("ix_document_dispatches_document", "document_id", "at"),
+    )
+
+
+PAYMENT_METHODS: tuple[str, ...] = ("bank_transfer", "cash", "card", "other")
+
+
+class DocumentPayment(CompanyScoped, Base):
+    """A payment recorded by hand against a finalized invoice (I1).
+
+    Never deleted: a wrong one is voided with a reason, and the audit log
+    keeps both events. `amount` is positive; the invoice's open amount is
+    its gross minus the credit notes minus the payments not voided."""
+
+    __tablename__ = "document_payments"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="RESTRICT"), nullable=False
+    )
+    paid_on: Mapped[date] = mapped_column(Date, nullable=False)
+    amount: Mapped[Any] = mapped_column(AmountColumn(), nullable=False)
+    method: Mapped[str] = mapped_column(String(16), nullable=False, server_default="bank_transfer")
+    note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    voided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    voided_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    void_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_document_payments_amount"),
+        CheckConstraint(_in("method", PAYMENT_METHODS), name="ck_document_payments_method"),
+        Index("ix_document_payments_document", "document_id"),
     )
 
 
