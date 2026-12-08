@@ -13,7 +13,7 @@ Read CLAUDE.md first (all rules apply: Decimal money, **one calc engine**, compa
 
 ## What is built
 
-### Data (migration 0045)
+### Data (migration 0046)
 `documents.type` gains `invoice` and `credit_note`. New columns on `documents`: `due_date` (date), `source_document_id` (the quote an invoice was made from; the invoice a credit note corrects), `credit_reason` (text, a credit note's mandatory reason). New table `document_payments` (company-scoped; amount `NUMERIC(18,2)`; paid on; method; note; voided at/by/reason — soft, never deleted). Upgrade and downgrade tested.
 
 ### Behaviour

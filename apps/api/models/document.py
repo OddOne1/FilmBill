@@ -25,7 +25,7 @@ deleted (migration 0043):
   never printed on the PDF.
 * `document_texts` — the company's intro and closing text templates per
   document type × language. A missing row means the built-in default.
-* `document_payments` (I1, migration 0045) — payments recorded by hand
+* `document_payments` (I1, migration 0046) — payments recorded by hand
   against a finalized invoice. Soft-voided with a reason, never deleted.
 
 **Invoices and credit notes (I1)** live in the same table: `type` is
@@ -158,7 +158,7 @@ class Document(CompanyScoped, Base):
     decision_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     withdrawn_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     withdrawn_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    #: I1 (migration 0045). An invoice's due date (a quote has `valid_until`).
+    #: I1 (migration 0046). An invoice's due date (a quote has `valid_until`).
     due_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     #: I1. The quote an invoice was made from, or the invoice a credit note
     #: corrects. A plain link: nothing the source does changes this document.

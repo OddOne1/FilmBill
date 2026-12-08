@@ -15004,6 +15004,16 @@ export interface components {
             document_date?: string | null;
             /** Due Date */
             due_date?: string | null;
+            /**
+             * Email Pending
+             * @default false
+             */
+            email_pending: boolean;
+            /**
+             * Emails
+             * @default []
+             */
+            emails: components["schemas"]["EmailOut"][];
             /** Finalized At */
             finalized_at?: string | null;
             /** Gross */

@@ -21,8 +21,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0045_invoices_credit_notes"
-down_revision: Union[str, Sequence[str], None] = "0044_quote_editing"
+revision: str = "0046_invoices_credit_notes"
+down_revision: Union[str, Sequence[str], None] = "0045_quote_email"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -73,7 +73,7 @@ def downgrade() -> None:
     ).scalar()
     if blocking:
         raise RuntimeError(
-            f"{blocking} invoice(s) or credit note(s) exist. 0044 has no place for them, and they are "
+            f"{blocking} invoice(s) or credit note(s) exist. 0045 has no place for them, and they are "
             "legal documents that must not be deleted to make a downgrade pass."
         )
     op.drop_index("ix_document_payments_document", table_name="document_payments")

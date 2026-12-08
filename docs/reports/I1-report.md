@@ -7,13 +7,13 @@ or English), record payments by hand, and correct it with a credit note
 edits all three. Sending by email is still off (prompt 54); partial and advance
 invoices are the next slice.
 
-Commits: `c06968f` (prompt 57, migration 0045, shared editing made type-aware)
-· `52ee623` (services, routes, PDF, web) · closing commit (this report, SCOPE,
+Commits: `04435b0` (prompt 57, migration 0046, shared editing made type-aware)
+· `441e1c3` (services, routes, PDF, web) · closing commit (this report, SCOPE,
 INDEX, README, CI floors). SCOPE rows **D242–D250**.
 
-**One migration:** `0045_invoices_credit_notes` (down revision `0044_quote_editing`;
-`alembic upgrade` and `alembic check` clean). If the quote-emailing work lands a
-migration first, renumber this one.
+**One migration:** `0046_invoices_credit_notes` (down revision `0045_quote_email`;
+`alembic upgrade` and `alembic check` clean). Renumbered from 0045 when the
+quote-emailing work (Q3, #22) merged first.
 
 ## What was built
 * **API.** `/invoices` and `/credit-notes` (one router on two prefixes),
@@ -50,7 +50,7 @@ migration first, renumber this one.
   and the isolation matrix cases for `/credit-notes/{doc_id}`).
 * Invoice and credit-note previews rendered to PNG with Chromium and looked at.
 
-**Statically checked only:** nothing was run on a real server; 0045's downgrade.
+**Statically checked only:** nothing was run on a real server; 0046's downgrade.
 
 **Not checked:** the stored-PDF path against real Gotenberg (those tests skip
 here and run in CI), the screens in a real browser or Safari, the migration on the

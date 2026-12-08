@@ -16,12 +16,13 @@ import { BlurInput } from '../quotes/quote-inputs'
 import { ActionDialog } from '../quotes/quote-dialogs'
 import { DocumentApiContext, LinesEditor } from '../quotes/quote-lines'
 import { PaymentTerms, ScaledPreview, Totals } from '../quotes/quote-detail'
-import { EMAIL_REASON, type DocumentApi, type QuoteDetail } from '../quotes/quote-api'
+import type { DocumentApi, QuoteDetail } from '../quotes/quote-api'
 import { InvoiceStatusBadge } from './invoices-list'
 import { CreditNoteDialog, FinalizeInvoiceDialog, PaymentDialog, VoidPaymentDialog } from './invoice-dialogs'
 import {
   documentNumber,
   INVOICE_EDIT_REASON,
+  INVOICE_EMAIL_REASON,
   INVOICE_FINALIZE_REASON,
   INVOICE_FINALIZED_REASON,
   invoiceApi,
@@ -230,7 +231,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
             <Button size="sm" variant="secondary" onClick={() => void download(false)} data-testid="download-pdf">
               <Download className="h-3.5 w-3.5" /> Download PDF
             </Button>
-            <Button size="sm" variant="secondary" disabled title={EMAIL_REASON} data-testid="send-email">
+            <Button size="sm" variant="secondary" disabled title={INVOICE_EMAIL_REASON} data-testid="send-email">
               <Mail className="h-3.5 w-3.5" /> Send via email
             </Button>
             <Button size="sm" variant="secondary" disabled={!canEdit} title={editWhy ?? undefined} onClick={() => setDialog('sent')} data-testid="mark-sent">
@@ -274,7 +275,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
       </div>
       {!draft && (
         <div className="mt-2 space-y-0.5 text-xs text-text-tertiary">
-          <p data-testid="email-reason">{EMAIL_REASON}</p>
+          <p data-testid="email-reason">{INVOICE_EMAIL_REASON}</p>
           {!credit && payWhy && <p data-testid="pay-reason">{payWhy}</p>}
           {!credit && creditWhy && <p data-testid="credit-reason">{creditWhy}</p>}
         </div>

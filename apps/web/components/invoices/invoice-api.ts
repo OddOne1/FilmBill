@@ -86,6 +86,8 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 /** Why a reader cannot change an invoice (17c). */
 export const INVOICE_EDIT_REASON = 'Changing invoices needs the invoice editing permission (owner, admin or producer).'
 export const INVOICE_FINALIZED_REASON = 'This document is finalized and cannot be changed. To correct an invoice, make a credit note.'
+/** Why "Send via email" is switched off on an invoice or credit note (17c): Q3 emails quotes only. */
+export const INVOICE_EMAIL_REASON = 'Sending invoices by email comes with a later update. Download the PDF and send it yourself, then use Mark as sent.'
 export const PAYMENT_REASON = 'Recording payments needs the payment permission (owner, admin, accountant or producer).'
 export const INVOICE_FINALIZE_REASON = 'Finalizing needs the permission to finalize documents (owner, admin or producer).'
 
