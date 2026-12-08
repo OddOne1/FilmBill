@@ -315,6 +315,9 @@ input[type='date']::-webkit-date-and-time-value {
  */
 .quote-lines-host {
   container: quotelines / inline-size;
+  /* Set here, not inside the container query: a container query styles the
+     container's descendants, never the container itself. */
+  --ql-columns: 1.5rem minmax(11rem, 1fr) 4rem 4rem 4rem 5.5rem 6rem 4rem 8.5rem 7.5rem 10.5rem;
 }
 
 .ql-line {
@@ -359,14 +362,38 @@ input[type='date']::-webkit-date-and-time-value {
   display: none;
 }
 
+/* A group row below the wide layout: title, subtotal, buttons and controls
+   wrap like a toolbar, indented by the group's depth. */
+.ql-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.25rem 0.5rem;
+  padding-left: var(--ql-depth, 0);
+}
+
+.ql-group-title {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
 @container quotelines (min-width: 1140px) {
+  /* One grid for the header, the lines and the group rows. Every column has a
+     fixed or fractional width and none is "auto": an auto column is sized by
+     its own row's content, so the header (empty last cell) and a line
+     (move controls) resolved the 1fr name column to different widths and the
+     header labels sat ~10rem left of their inputs. */
   .ql-line,
-  .ql-header {
+  .ql-header,
+  .ql-group {
     display: grid;
-    grid-template-columns: 1.25rem minmax(11rem, 1fr) 4rem 4rem 4rem 5.5rem 6rem 4rem 8.5rem 7.5rem auto;
+    grid-template-columns: var(--ql-columns);
     grid-template-areas: 'handle name amount days factor unit price discount vat sum actions';
     column-gap: 0.375rem;
     align-items: start;
+  }
+  .ql-header {
+    align-items: end;
   }
   .ql-head,
   .ql-figures {
@@ -374,7 +401,7 @@ input[type='date']::-webkit-date-and-time-value {
   }
   .ql-handle { grid-area: handle; }
   .ql-name { grid-area: name; }
-  .ql-actions { grid-area: actions; }
+  .ql-actions { grid-area: actions; justify-self: start; }
   .ql-amount { grid-area: amount; }
   .ql-days { grid-area: days; }
   .ql-factor { grid-area: factor; }
@@ -384,4 +411,11 @@ input[type='date']::-webkit-date-and-time-value {
   .ql-figures > .ql-vat { grid-area: vat; }
   .ql-sum { grid-area: sum; }
   .ql-line .ql-label { display: none; }
+
+  /* A group row: title in the name column, its buttons over the figure
+     columns, its subtotal in the Sum column, the same controls on the right. */
+  .ql-group { padding-left: 0; }
+  .ql-group-title { grid-area: name; padding-left: var(--ql-depth, 0); }
+  .ql-group-tools { grid-column: amount / vat; align-self: center; justify-self: start; }
+  .ql-group-sum { grid-area: sum; text-align: right; }
 }
