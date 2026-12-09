@@ -57,7 +57,7 @@ here and run in CI), the screens in a real browser or Safari, the migration on t
 server's data, the web suite under `pnpm ci:web` (no Docker here).
 
 ## Assumptions (please overrule)
-* Service date: first slice blocked a missing one; Mathias replaced that on 2026-12-09 with a default plus a confirmation (D258, migration 0047). [Guessing] A quote inside a project gets today's date, not the project's window.
+* Service date: first slice blocked a missing one; Mathias replaced that on 2026-12-09 with a default plus a confirmation (D258, migration 0047). Follow-up the same day: Mathias confirmed a quote inside a project takes the project's calendar window; order is the quote's own period, then the project window, then today (confirmed at finalize). [Guessing] A quote's explicit service period still wins over the project window.
 * [Guessing] "Part paid", "Open" (finalized) and "Cancelled" (credited in full) as status wording.
 * [Guessing] One draft credit note per invoice at a time.
 * [Guessing] A payment may not be dated in the future.
