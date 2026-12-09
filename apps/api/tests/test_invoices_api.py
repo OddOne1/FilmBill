@@ -204,6 +204,15 @@ def test_making_an_invoice_does_not_change_the_quote_and_the_quote_lists_it(pg_c
     assert after["invoices"][0]["display_status"] == "draft"
 
 
+def _mark_superseded(world, quote_id):
+    from datetime import datetime, timezone
+
+    row = world["db"].get(Document, uuid.UUID(quote_id))
+    row.superseded_at = datetime.now(timezone.utc)
+    world["db"].commit()
+    world["db"].expire_all()
+
+
 @pytest.mark.parametrize("state", ["draft", "declined", "withdrawn", "superseded"])
 def test_an_invoice_cannot_be_made_from_a_quote_that_is_not_ready(pg_client, world, s3, gotenberg_stub, state):
     budget = _factors_budget(pg_client, world)
@@ -216,8 +225,9 @@ def test_an_invoice_cannot_be_made_from_a_quote_that_is_not_ready(pg_client, wor
     if state == "withdrawn":
         _post(pg_client, world, f"/quotes/{quote['id']}/withdraw", {"reason": "Customer went elsewhere"}, expect=200)
     if state == "superseded":
-        v2 = _post(pg_client, world, f"/quotes/{quote['id']}/new-version")
-        _finalize(pg_client, world, v2["id"])
+        # New versions are separate quotes now, so only a quote that was
+        # superseded before that change can be in this state: mark one.
+        _mark_superseded(world, quote["id"])
     detail = _get(pg_client, world, quote["id"])
     refused = pg_client.post(f"/quotes/{quote['id']}/invoice", headers=_h(world), json={})
     assert refused.status_code == 409, refused.text

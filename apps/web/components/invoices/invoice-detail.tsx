@@ -15,7 +15,7 @@ import { useCompanyStore } from '@/stores/company-store'
 import { BlurInput } from '../quotes/quote-inputs'
 import { ActionDialog } from '../quotes/quote-dialogs'
 import { DocumentApiContext, LinesEditor } from '../quotes/quote-lines'
-import { PaymentTerms, ScaledPreview, Totals } from '../quotes/quote-detail'
+import { LanguageSelect, PaymentTerms, ScaledPreview, Totals } from '../quotes/quote-detail'
 import type { DocumentApi, QuoteDetail } from '../quotes/quote-api'
 import { InvoiceStatusBadge } from './invoices-list'
 import { CreditNoteDialog, FinalizeInvoiceDialog, PaymentDialog, VoidPaymentDialog } from './invoice-dialogs'
@@ -272,6 +272,12 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
             )}
           </>
         )}
+        <LanguageSelect
+          value={doc.language}
+          editable={editable}
+          reason={draft ? editWhy : INVOICE_FINALIZED_REASON}
+          onChange={(language) => act(() => docApi.update(doc.id, { language }), 'The change was not saved. Try again.')}
+        />
       </div>
       {!draft && (
         <div className="mt-2 space-y-0.5 text-xs text-text-tertiary">
@@ -460,11 +466,16 @@ function HeaderForm({
             {doc.recipient.vat_id && <div className="text-xs text-text-secondary">VAT ID {doc.recipient.vat_id}</div>}
           </div>
         </Field>
-        <Field label="Language">
-          <select aria-label="Language" className={fieldClass} value={doc.language} disabled={!editable} onChange={(e) => onSave({ language: e.target.value })}>
-            <option value="de">German</option>
-            <option value="en">English</option>
-          </select>
+        <Field label="Project">
+          <div className="break-words text-sm text-text-primary" data-testid="invoice-project">
+            {doc.project_id ? (
+              <Link href={`/projects/${doc.project_id}`} className="text-accent hover:underline">
+                {doc.project_name}
+              </Link>
+            ) : (
+              'No project'
+            )}
+          </div>
         </Field>
         <Field label="Show">
           <select aria-label="Show" className={fieldClass} value={doc.view_mode} disabled={!editable} onChange={(e) => onSave({ view_mode: e.target.value })}>
