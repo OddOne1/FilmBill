@@ -167,6 +167,10 @@ class Document(CompanyScoped, Base):
     )
     #: I1. Why a credit note was issued; mandatory for one.
     credit_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: I1 (migration 0047). True while the invoice's service date is today's
+    #: date, chosen by the system because nobody entered one. Finalizing needs
+    #: the user's confirmation of it; typing a service date clears it.
+    service_date_assumed: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     #: Set on a version when a LATER version of the same chain is finalized.
     superseded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[Optional[uuid.UUID]] = mapped_column(

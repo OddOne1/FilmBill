@@ -57,7 +57,7 @@ here and run in CI), the screens in a real browser or Safari, the migration on t
 server's data, the web suite under `pnpm ci:web` (no Docker here).
 
 ## Assumptions (please overrule)
-* [Likely] A missing **service date blocks** finalizing an invoice (Austrian rule). Can become a warning.
+* Service date: first slice blocked a missing one; Mathias replaced that on 2026-12-09 with a default plus a confirmation (D258, migration 0047). [Guessing] A quote inside a project gets today's date, not the project's window.
 * [Guessing] "Part paid", "Open" (finalized) and "Cancelled" (credited in full) as status wording.
 * [Guessing] One draft credit note per invoice at a time.
 * [Guessing] A payment may not be dated in the future.
@@ -69,3 +69,6 @@ Partial, advance and final invoices and billing plans; sending by email and the
 "Finalize & …" group (prompt 54); Revise r2; EPC QR; e-invoice XML and PDF/A; dunning;
 journal posting; the project's Invoices tab; company text templates for invoices in
 Settings; the FilmBill v1 import (release gate R1).
+
+## Follow-up, 2026-12-09: the service date
+No invoice starts without a service date. Quote: its own period, else today. Free invoice: the project's calendar window (one day gives one date), else today. When FilmBill chose today, the finalize dialog asks the user to confirm it (D258). +11 API tests (65 pass in `test_invoices_api.py`, 2 need Gotenberg), +4 web tests (26 in the invoice folder); three mutation checks (confirmation gate removed, flag not cleared on typing, project window ignored) each gave real FAIL lines. CI floors 4669 / 2844 (previous counts plus the delta, not a fresh full run).

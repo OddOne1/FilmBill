@@ -301,6 +301,12 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
         </ul>
       )}
 
+      {!credit && draft && doc.service_date_assumed && (
+        <p className="mt-3 rounded-md border border-status-warning/40 bg-status-warning/10 px-3 py-2 text-sm text-text-primary" data-testid="service-date-note">
+          <AlertTriangle className="mr-1 inline h-3 w-3" /> No service date was entered, so FilmBill used today&rsquo;s date,{' '}
+          {shortDate(doc.service_period_start)}. Change it under Service from, or confirm it when you finalize.
+        </p>
+      )}
       {!credit && !draft && <Amounts doc={doc} />}
       {doc.credit_notes.length > 0 && (
         <p className="mt-3 text-sm" data-testid="credit-notes-of">

@@ -135,6 +135,7 @@ def _detail(db: Session, membership: Membership, doc: Document) -> InvoiceDetail
         credited=format(figures.credited, "f") if figures else None,
         open=format(figures.open, "f") if figures and doc.status != "draft" else None,
         credit_reason=doc.credit_reason,
+        service_date_assumed=bool(doc.service_date_assumed),
         source=_ref(db, source) if source is not None else None,
         payments=[
             PaymentOut(
@@ -330,6 +331,7 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
             lambda: inv.finalize(
                 db, membership, doc, document_date=body.document_date, due_date=body.due_date,
                 confirm_out_of_order=body.confirm_out_of_order, actor=base._actor(request, membership),
+                confirm_service_date=body.confirm_service_date,
             ),
         )
         return _detail(db, membership, done)
