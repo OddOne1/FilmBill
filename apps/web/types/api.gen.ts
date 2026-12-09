@@ -15075,6 +15075,11 @@ export interface components {
             recipient: components["schemas"]["RecipientOut"];
             /** Reference */
             reference?: string | null;
+            /**
+             * Service Date Assumed
+             * @default false
+             */
+            service_date_assumed: boolean;
             /** Service Period End */
             service_period_end?: string | null;
             /** Service Period Start */
@@ -15131,6 +15136,7 @@ export interface components {
             /** Number */
             number?: string | null;
             out_of_order?: components["schemas"]["OutOfOrder"] | null;
+            service_date_assumed?: components["schemas"]["ServiceDateAssumed"] | null;
             totals?: components["schemas"]["Totals"] | null;
             /** Valid Until */
             valid_until?: string | null;
@@ -15142,6 +15148,11 @@ export interface components {
              * @default false
              */
             confirm_out_of_order: boolean;
+            /**
+             * Confirm Service Date
+             * @default false
+             */
+            confirm_service_date: boolean;
             /** Document Date */
             document_date?: string | null;
             /** Due Date */
@@ -19286,6 +19297,16 @@ export interface components {
         SendMagicCodeResponse: {
             /** Email */
             email: string;
+            /** Message */
+            message: string;
+        };
+        /** ServiceDateAssumed */
+        ServiceDateAssumed: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
             /** Message */
             message: string;
         };

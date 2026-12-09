@@ -5,7 +5,7 @@ calendar window) so that finalizing is not blocked. When the date is today's,
 the user has to confirm it before the invoice is numbered; this column is what
 says "the system chose it". Typing a date clears it.
 
-Revision ID: 0047_invoice_service_date_assumed
+Revision ID: 0047_service_date_assumed
 Revises: 0046_invoices_credit_notes
 """
 from typing import Sequence, Union
@@ -13,7 +13,7 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0047_invoice_service_date_assumed"
+revision: str = "0047_service_date_assumed"
 down_revision: Union[str, Sequence[str], None] = "0046_invoices_credit_notes"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None

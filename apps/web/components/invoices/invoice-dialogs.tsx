@@ -43,6 +43,7 @@ export function FinalizeInvoiceDialog({
   const [dueTouched, setDueTouched] = React.useState(false)
   const [check, setCheck] = React.useState<InvoiceFinalizeCheck | null>(null)
   const [backdated, setBackdated] = React.useState(false)
+  const [dateConfirmed, setDateConfirmed] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
 
@@ -71,7 +72,9 @@ export function FinalizeInvoiceDialog({
       ? 'Fix the items marked as blocking first.'
       : check.out_of_order && !backdated
         ? 'Confirm the earlier date first.'
-        : !credit && dueDate && dueDate < documentDate
+        : check.service_date_assumed && !dateConfirmed
+          ? 'Confirm the service date first.'
+          : !credit && dueDate && dueDate < documentDate
           ? 'The due date cannot be before the invoice date.'
           : null
 
@@ -83,6 +86,7 @@ export function FinalizeInvoiceDialog({
         document_date: documentDate,
         due_date: credit ? null : dueDate || null,
         confirm_out_of_order: backdated,
+        confirm_service_date: dateConfirmed,
       })
       onOpenChange(false)
       onDone(done)
@@ -160,6 +164,17 @@ export function FinalizeInvoiceDialog({
         </ul>
       )}
       {check && check.checks.length === 0 && <p className="text-xs text-text-secondary">Nothing to look at: no warnings.</p>}
+      {check?.service_date_assumed && (
+        <label
+          className="flex items-start gap-1.5 rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary"
+          data-testid="service-date-assumed"
+        >
+          <input type="checkbox" aria-label="Confirm the service date" checked={dateConfirmed} onChange={(e) => setDateConfirmed(e.target.checked)} />
+          <span>
+            {check.service_date_assumed.message} I confirm that this is the day of the service. To use another day, close this and change Service from.
+          </span>
+        </label>
+      )}
       {check?.out_of_order && (
         <label className="flex items-start gap-1.5 rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary">
           <input type="checkbox" aria-label="Confirm the earlier date" checked={backdated} onChange={(e) => setBackdated(e.target.checked)} />
