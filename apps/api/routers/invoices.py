@@ -61,6 +61,8 @@ from ..schemas.quote import (
     PickOptions,
     PickRequest,
     PreviewResponse,
+    EmailDraft,
+    SendEmailRequest,
 )
 from ..services import audit, invoice_service as inv, quote_service as service
 from ..services.document_pdf import pdf_from_rendered
@@ -348,6 +350,31 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
         doc = _doc(db, membership, doc_id, doc_type)
         base._run(db, lambda: service.mark_sent(db, doc, body.note, actor=base._actor(request, membership)))
         return _detail(db, membership, doc)
+
+    # ─── Email (I2): Q3's composer and worker, on this document ─────────────
+
+    @router.get(item + "/email-draft", response_model=EmailDraft, name=f"email_draft_{doc_type}")
+    def email_draft(doc_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+        """The composer's starting point. Sends nothing, writes nothing."""
+        return base.email_draft_for(db, membership, _doc(db, membership, doc_id, doc_type))
+
+    @router.post(item + "/send-email", response_model=InvoiceDetail, status_code=status.HTTP_202_ACCEPTED, name=f"send_email_{doc_type}")
+    def send_email(
+        doc_id: uuid.UUID,
+        body: SendEmailRequest,
+        request: Request,
+        db: Session = Depends(get_db),
+        membership: Membership = Depends(can_edit),
+    ):
+        """Queue the stored PDF for sending. Answers at once: the mail worker
+        sends it, and the document's `emails` list says what happened."""
+        doc = _doc(db, membership, doc_id, doc_type)
+        base.queue_email_for(db, membership, request, doc, body)
+        detail = _detail(db, membership, doc)
+        # The dispatcher writes the `queued` row a moment after this answer;
+        # the page must already poll.
+        detail.email_pending = True
+        return detail
 
     if doc_type != inv.INVOICE:
         return router

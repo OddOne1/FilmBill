@@ -17,12 +17,12 @@ import { ActionDialog } from '../quotes/quote-dialogs'
 import { DocumentApiContext, LinesEditor } from '../quotes/quote-lines'
 import { LanguageSelect, PaymentTerms, ScaledPreview, Totals } from '../quotes/quote-detail'
 import type { DocumentApi, QuoteDetail } from '../quotes/quote-api'
+import { EmailComposer, EmailsPanel } from '../quotes/quote-email'
 import { InvoiceStatusBadge } from './invoices-list'
 import { CreditNoteDialog, FinalizeInvoiceDialog, PaymentDialog, VoidPaymentDialog } from './invoice-dialogs'
 import {
   documentNumber,
   INVOICE_EDIT_REASON,
-  INVOICE_EMAIL_REASON,
   INVOICE_FINALIZE_REASON,
   INVOICE_FINALIZED_REASON,
   invoiceApi,
@@ -64,9 +64,26 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
   const [preview, setPreview] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
-  const [dialog, setDialog] = React.useState<null | 'finalize' | 'sent' | 'pay' | 'credit'>(null)
+  const [dialog, setDialog] = React.useState<null | 'finalize' | 'sent' | 'pay' | 'credit' | 'email'>(null)
   const [voiding, setVoiding] = React.useState<Payment | null>(null)
   const [sentNote, setSentNote] = React.useState('')
+
+  // While a mail is waiting for the worker, ask again every few seconds until
+  // it is sent or failed (the quote's rule, Q3). Stops after five minutes; the
+  // Emails list then says the worker may not be running.
+  const pending = doc?.email_pending ?? false
+  React.useEffect(() => {
+    if (!pending) return
+    const started = Date.now()
+    const timer = setInterval(() => {
+      if (Date.now() - started > 5 * 60 * 1000) return clearInterval(timer)
+      docApi
+        .get(documentId)
+        .then((d) => setDoc(d))
+        .catch(() => undefined)
+    }, 3000)
+    return () => clearInterval(timer)
+  }, [pending, docApi, documentId])
 
   const loadPreview = React.useCallback(
     async (id: string) => {
@@ -231,8 +248,8 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
             <Button size="sm" variant="secondary" onClick={() => void download(false)} data-testid="download-pdf">
               <Download className="h-3.5 w-3.5" /> Download PDF
             </Button>
-            <Button size="sm" variant="secondary" disabled title={INVOICE_EMAIL_REASON} data-testid="send-email">
-              <Mail className="h-3.5 w-3.5" /> Send via email
+            <Button size="sm" variant="secondary" disabled={!canEdit} title={editWhy ?? undefined} onClick={() => setDialog('email')} data-testid="send-email">
+              <Mail className="h-3.5 w-3.5" /> Send via email…
             </Button>
             <Button size="sm" variant="secondary" disabled={!canEdit} title={editWhy ?? undefined} onClick={() => setDialog('sent')} data-testid="mark-sent">
               Mark as sent
@@ -281,7 +298,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
       </div>
       {!draft && (
         <div className="mt-2 space-y-0.5 text-xs text-text-tertiary">
-          <p data-testid="email-reason">{INVOICE_EMAIL_REASON}</p>
+          {editWhy && <p data-testid="email-reason">{editWhy}</p>}
           {!credit && payWhy && <p data-testid="pay-reason">{payWhy}</p>}
           {!credit && creditWhy && <p data-testid="credit-reason">{creditWhy}</p>}
         </div>
@@ -345,6 +362,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
           {!credit && !draft && (
             <Payments doc={doc} canPay={canPay} onVoid={(p) => setVoiding(p)} />
           )}
+          <EmailsPanel quote={doc} />
           <History doc={doc} />
         </div>
         <section aria-label="Preview" className="min-w-0 space-y-2">
@@ -358,6 +376,16 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
       </div>
 
       {dialog === 'finalize' && <FinalizeInvoiceDialog doc={doc} kind={kind} open onOpenChange={(o) => !o && setDialog(null)} onDone={show} />}
+      {dialog === 'email' && (
+        <EmailComposer
+          quote={doc}
+          noun={noun}
+          emailApi={docApi}
+          open
+          onOpenChange={(o) => !o && setDialog(null)}
+          onQueued={(queued) => setDoc(queued)}
+        />
+      )}
       {dialog === 'pay' && <PaymentDialog invoice={doc} open onOpenChange={(o) => !o && setDialog(null)} onDone={show} />}
       {dialog === 'credit' && (
         <CreditNoteDialog

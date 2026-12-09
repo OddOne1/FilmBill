@@ -52,10 +52,17 @@ function serveWith(quote: ReturnType<typeof finalizedQuote>, draft: EmailDraft =
   })
 }
 
+/** The addresses shown as bubbles in the To or Cc field, without their crosses. */
+function bubbles(field: 'To' | 'Cc'): string[] {
+  return within(screen.getByRole('group', { name: `${field} addresses` }))
+    .queryAllByTestId('address-bubble')
+    .map((b) => (b.textContent ?? '').replace('×', '').trim())
+}
+
 async function openComposer() {
   fireEvent.click(await screen.findByTestId('send-email'))
   await screen.findByRole('textbox', { name: 'Email subject' })
-  await waitFor(() => expect((screen.getByRole('textbox', { name: 'To' }) as HTMLInputElement).value).not.toBe(''))
+  await waitFor(() => expect(bubbles('To')).not.toEqual([]))
 }
 
 beforeEach(() => {
@@ -68,7 +75,7 @@ describe('the composer', () => {
     serveWith(finalizedQuote())
     render(<QuoteDetailScreen quoteId="q1" />)
     await openComposer()
-    expect((screen.getByRole('textbox', { name: 'To' }) as HTMLInputElement).value).toBe('einkauf@orf.example')
+    expect(bubbles('To')).toEqual(['einkauf@orf.example'])
     expect((screen.getByRole('textbox', { name: 'Email subject' }) as HTMLInputElement).value).toBe(DRAFT.subject)
     expect((screen.getByRole('textbox', { name: 'Email message' }) as HTMLTextAreaElement).value).toBe(DRAFT.body)
     expect(screen.getByTestId('email-attachment').textContent).toContain('AN-2026-0014.pdf · 84 KB')
@@ -78,9 +85,10 @@ describe('the composer', () => {
     const offered = within(screen.getByTestId('email-suggestions'))
     expect(offered.queryByText(/einkauf@orf.example/)).toBeNull()
     fireEvent.click(offered.getByRole('button', { name: /Add chef@orf.example/ }))
-    expect((screen.getByRole('textbox', { name: 'To' }) as HTMLInputElement).value).toBe('einkauf@orf.example, chef@orf.example')
+    expect(bubbles('To')).toEqual(['einkauf@orf.example', 'chef@orf.example'])
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Cc' }), { target: { value: 'buchhaltung@orf.example; me@x.example' } })
+    // A semicolon ends an address; the last one is still being typed and counts.
     fireEvent.change(screen.getByRole('textbox', { name: 'Email subject' }), { target: { value: 'Unser Angebot' } })
     fireEvent.click(screen.getByRole('checkbox', { name: 'Send me a copy' }))
     vi.mocked(api.post).mockResolvedValue(finalizedQuote({ email_pending: true }) as never)
@@ -200,7 +208,7 @@ describe('the buttons that lead to it', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Finalize & send…' }))
       await waitFor(() => expect(api.post).toHaveBeenCalledWith('/quotes/q1/finalize', expect.anything()))
       expect(await screen.findByRole('textbox', { name: 'Email subject' })).toBeTruthy()
-      expect((screen.getByRole('textbox', { name: 'To' }) as HTMLInputElement).value).toBe('einkauf@orf.example')
+      expect(bubbles('To')).toEqual(['einkauf@orf.example'])
       expect(vi.mocked(api.post).mock.calls.some(([p]) => String(p).endsWith('/send-email'))).toBe(false)
     })
 
@@ -303,5 +311,46 @@ describe('the Emails list', () => {
     )
     render(<QuoteDetailScreen quoteId="q1" />)
     expect((await screen.findByTestId('quote-dispatches')).textContent).toContain('emailed to einkauf@orf.example, buchhaltung@orf.example by Owner Tester')
+  })
+})
+
+describe('addresses as bubbles', () => {
+  it('turns Enter, a comma or leaving the box into a bubble; a cross removes one, the preselected too', async () => {
+    serveWith(finalizedQuote())
+    render(<QuoteDetailScreen quoteId="q1" />)
+    await openComposer()
+    const to = screen.getByRole('textbox', { name: 'To' })
+    fireEvent.change(to, { target: { value: 'chef@orf.example' } })
+    fireEvent.keyDown(to, { key: 'Enter' })
+    expect(bubbles('To')).toEqual(['einkauf@orf.example', 'chef@orf.example'])
+    expect((to as HTMLInputElement).value).toBe('')
+    fireEvent.change(to, { target: { value: 'dritter@orf.example,' } })
+    expect(bubbles('To')).toEqual(['einkauf@orf.example', 'chef@orf.example', 'dritter@orf.example'])
+    fireEvent.change(to, { target: { value: 'vierter@orf.example' } })
+    fireEvent.blur(to)
+    expect(bubbles('To')).toHaveLength(4)
+    // The same address twice is one bubble.
+    fireEvent.change(to, { target: { value: 'CHEF@orf.example' } })
+    fireEvent.keyDown(to, { key: 'Enter' })
+    expect(bubbles('To')).toHaveLength(4)
+
+    // The preselected address can be deleted from there.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove einkauf@orf.example' }))
+    expect(bubbles('To')).toEqual(['chef@orf.example', 'dritter@orf.example', 'vierter@orf.example'])
+    // ...and offered again as a suggestion.
+    expect(within(screen.getByTestId('email-suggestions')).getByRole('button', { name: /Add einkauf@orf.example/ })).toBeTruthy()
+  })
+
+  it('what is typed but not yet a bubble is still sent, and removing every bubble says why Send is off', async () => {
+    serveWith(finalizedQuote())
+    render(<QuoteDetailScreen quoteId="q1" />)
+    await openComposer()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove einkauf@orf.example' }))
+    expect(screen.getByTestId('dialog-why').textContent).toBe('Add at least one address in To.')
+    fireEvent.change(screen.getByRole('textbox', { name: 'To' }), { target: { value: 'tippt@orf.example' } })
+    expect(screen.queryByTestId('dialog-why')).toBeNull()
+    vi.mocked(api.post).mockResolvedValue(finalizedQuote({ email_pending: true }) as never)
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/quotes/q1/send-email', expect.objectContaining({ to: ['tippt@orf.example'] })))
   })
 })

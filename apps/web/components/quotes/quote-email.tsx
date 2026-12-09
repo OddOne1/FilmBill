@@ -14,6 +14,79 @@ export function parseAddresses(text: string): string[] {
     .filter(Boolean)
 }
 
+/**
+ * Addresses as removable bubbles (Mathias, 2026-12-09): each address that is
+ * written, or preselected from the point of contact, is a bubble with a cross.
+ * Typing, then Enter, a comma, a semicolon or leaving the box makes the typed
+ * text a bubble. Whatever is still typed when "Send" is pressed counts too
+ * (`text`), so nothing typed is ever dropped silently.
+ */
+export function AddressChips({
+  label,
+  value,
+  onChange,
+  text,
+  onText,
+}: {
+  label: string
+  value: string[]
+  onChange: (next: string[]) => void
+  text: string
+  onText: (next: string) => void
+}) {
+  const commit = (raw: string) => {
+    const parts = parseAddresses(raw)
+    if (parts.length === 0) return onText('')
+    const known = new Set(value.map((a) => a.toLowerCase()))
+    const added = parts.filter((a, i) => !known.has(a.toLowerCase()) && parts.findIndex((b) => b.toLowerCase() === a.toLowerCase()) === i)
+    if (added.length > 0) onChange([...value, ...added])
+    onText('')
+  }
+  return (
+    <div
+      role="group"
+      aria-label={`${label} addresses`}
+      className="flex min-h-9 flex-wrap items-center gap-1 rounded border border-border bg-bg-primary px-1.5 py-1"
+    >
+      {value.map((address) => (
+        <span
+          key={address}
+          data-testid="address-bubble"
+          className="inline-flex items-center gap-1 rounded-full border border-border bg-bg-secondary py-0.5 pl-2 pr-1 text-xs text-text-primary"
+        >
+          {address}
+          <button
+            type="button"
+            aria-label={`Remove ${address}`}
+            className="rounded-full px-1 text-text-tertiary hover:bg-bg-hover hover:text-text-primary"
+            onClick={() => onChange(value.filter((a) => a !== address))}
+          >
+            ×
+          </button>
+        </span>
+      ))}
+      <input
+        aria-label={label}
+        className="min-w-[10rem] flex-1 bg-transparent px-1 text-sm text-text-primary outline-none"
+        value={text}
+        placeholder={value.length === 0 ? 'name@example.com' : ''}
+        onChange={(e) => {
+          const next = e.target.value
+          if (/[,;\n]$/.test(next)) commit(next)
+          else onText(next)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            commit(text)
+          }
+        }}
+        onBlur={() => commit(text)}
+      />
+    </div>
+  )
+}
+
 function size(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
@@ -22,8 +95,15 @@ function when(iso: string): string {
   return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
+/** The two calls a document type answers to be emailed: the quote's, an invoice's and a credit note's. */
+export type EmailApi<T extends QuoteDetail> = {
+  emailDraft: (id: string) => Promise<EmailDraft>
+  sendEmail: (id: string, body: SendEmailBody) => Promise<T>
+}
+type SendEmailBody = Parameters<typeof quoteApi.sendEmail>[1]
+
 /**
- * Send a finalized quote by email (Q3).
+ * Send a finalized quote, invoice or credit note by email (Q3, I2).
  *
  * The server fills the subject and the text from the company's wording; what
  * is sent is exactly what this box shows when "Send" is pressed. The PDF that
@@ -31,20 +111,27 @@ function when(iso: string): string {
  * Sending is queued: the dialog closes on "queued", and the quote's Emails
  * list says what became of it.
  */
-export function EmailComposer({
+export function EmailComposer<T extends QuoteDetail = QuoteDetail>({
   quote,
   open,
   onOpenChange,
   onQueued,
+  noun = 'quote',
+  emailApi = quoteApi as unknown as EmailApi<T>,
 }: {
-  quote: QuoteDetail
+  quote: T
   open: boolean
   onOpenChange: (open: boolean) => void
-  onQueued: (quote: QuoteDetail) => void
+  onQueued: (quote: T) => void
+  /** What the document is called in the dialog: "quote", "invoice" or "credit note". */
+  noun?: string
+  emailApi?: EmailApi<T>
 }) {
   const [draft, setDraft] = React.useState<EmailDraft | null>(null)
-  const [to, setTo] = React.useState('')
-  const [cc, setCc] = React.useState('')
+  const [to, setTo] = React.useState<string[]>([])
+  const [toText, setToText] = React.useState('')
+  const [cc, setCc] = React.useState<string[]>([])
+  const [ccText, setCcText] = React.useState('')
   const [subject, setSubject] = React.useState('')
   const [body, setBody] = React.useState('')
   const [copy, setCopy] = React.useState(false)
@@ -56,12 +143,12 @@ export function EmailComposer({
     if (!open) return
     let live = true
     setError(null)
-    quoteApi
+    emailApi
       .emailDraft(quote.id)
       .then((d) => {
         if (!live) return
         setDraft(d)
-        setTo(d.to.join(', '))
+        setTo(d.to)
         setSubject(d.subject)
         setBody(d.body)
       })
@@ -69,9 +156,11 @@ export function EmailComposer({
     return () => {
       live = false
     }
-  }, [open, quote.id])
+  }, [open, quote.id, emailApi])
 
-  const recipients = parseAddresses(to)
+  // What is still typed counts as well as the bubbles.
+  const recipients = [...to, ...parseAddresses(toText)]
+  const copies = [...cc, ...parseAddresses(ccText)]
   const earlier = draft?.earlier ?? []
   const why = !draft
     ? error
@@ -84,7 +173,7 @@ export function EmailComposer({
         : !body.trim()
           ? 'Write a short message.'
           : earlier.length > 0 && !again
-            ? 'This quote was already emailed. Tick “Send again” to send it once more.'
+            ? `This ${noun} was already emailed. Tick “Send again” to send it once more.`
             : null
 
   const addable = (draft?.suggestions ?? []).filter((s) => !recipients.some((r) => r.toLowerCase() === s.address.toLowerCase()))
@@ -93,9 +182,9 @@ export function EmailComposer({
     setBusy(true)
     setError(null)
     try {
-      const queued = await quoteApi.sendEmail(quote.id, {
+      const queued = await emailApi.sendEmail(quote.id, {
         to: recipients,
-        cc: parseAddresses(cc),
+        cc: copies,
         subject: subject.trim(),
         body: body.trim(),
         copy_to_me: copy,
@@ -114,8 +203,8 @@ export function EmailComposer({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Email quote ${quote.number ?? ''}`.trim()}
-      description="The stored PDF of this quote goes with the message, exactly as it was finalized."
+      title={`Email ${noun} ${quote.number ?? ''}`.trim()}
+      description={`The stored PDF of this ${noun} goes with the message, exactly as it was finalized.`}
       action="Send"
       busyLabel="Queueing…"
       why={why}
@@ -128,8 +217,8 @@ export function EmailComposer({
           {w}
         </p>
       ))}
-      <Field label="To" hint="Separate several addresses with commas.">
-        <input aria-label="To" className={fieldClass} value={to} onChange={(e) => setTo(e.target.value)} />
+      <Field label="To" hint="The contact's address is already here. Type another and press Enter to add it; click × to remove one.">
+        <AddressChips label="To" value={to} onChange={setTo} text={toText} onText={setToText} />
       </Field>
       {addable.length > 0 && (
         <div className="flex flex-wrap gap-1.5" data-testid="email-suggestions">
@@ -138,7 +227,7 @@ export function EmailComposer({
               key={s.address}
               type="button"
               className="rounded border border-border px-1.5 py-0.5 text-xs text-accent hover:bg-bg-hover"
-              onClick={() => setTo((t) => [...parseAddresses(t), s.address].join(', '))}
+              onClick={() => setTo((t) => [...t, s.address])}
             >
               Add {s.address} <span className="text-text-tertiary">({s.label})</span>
             </button>
@@ -146,7 +235,7 @@ export function EmailComposer({
         </div>
       )}
       <Field label="Cc">
-        <input aria-label="Cc" className={fieldClass} value={cc} onChange={(e) => setCc(e.target.value)} />
+        <AddressChips label="Cc" value={cc} onChange={setCc} text={ccText} onText={setCcText} />
       </Field>
       <Field label="Email subject">
         <input aria-label="Email subject" className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} />
@@ -189,8 +278,8 @@ const STATUS_TEXT: Record<EmailOut['status'], string> = {
   failed: 'Not sent',
 }
 
-/** The quote's emails, newest first, and what became of each. */
-export function EmailsPanel({ quote }: { quote: QuoteDetail }) {
+/** The document's emails, newest first, and what became of each. */
+export function EmailsPanel({ quote }: { quote: Pick<QuoteDetail, 'emails'> }) {
   if (quote.emails.length === 0) return null
   const stuck = quote.emails.some((e) => e.status === 'queued' && Date.now() - new Date(e.at).getTime() > 2 * 60 * 1000)
   return (

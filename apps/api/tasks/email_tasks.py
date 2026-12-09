@@ -524,7 +524,7 @@ def prune_mail_log():
 
 
 def _document_failed_for_good(task, to_email, doc, to, user_id, error, subject_label):
-    """A failure no retry can fix: the quote is gone, or its PDF changed."""
+    """A failure no retry can fix: the document is gone, or its PDF changed."""
     from ..database import SessionLocal
     from ..services import quote_email_service as qe
     from ..services.mail_log import record_mail
@@ -543,7 +543,7 @@ def _document_failed_for_good(task, to_email, doc, to, user_id, error, subject_l
         db.rollback()
         import logging
 
-        logging.getLogger(__name__).warning("Could not record the failed quote email", exc_info=True)
+        logging.getLogger(__name__).warning("Could not record the failed document email", exc_info=True)
     finally:
         db.close()
 
@@ -562,7 +562,7 @@ def send_document_email(
     subject: str,
     body: str,
 ):
-    """Send one quote to a customer with its stored PDF attached.
+    """Send one quote, invoice or credit note to a customer with its stored PDF attached.
 
     `to_email` is the To list as one string, only so the dispatcher's
     `queued` row has something to show; the lists are the arguments.
@@ -582,6 +582,7 @@ def send_document_email(
     from ..models.document import Document, DocumentVersion
     from ..models.user import User
     from ..services import quote_email_service as qe
+    from ..services import quote_service as qs
     from ..services.email_service import Attachment, EmailService
     from ..services.mail_log import record_mail
 
@@ -600,16 +601,16 @@ def send_document_email(
         if doc is None or version is None or str(doc.company_id) != str(company_id):
             _document_failed_for_good(
                 self, to_email, None, to, sender_id,
-                "The quote could not be found, so nothing was sent.", None,
+                "The document could not be found, so nothing was sent.", None,
             )
-            return {"status": "failed", "reason": "quote not found"}
+            return {"status": "failed", "reason": "document not found"}
         label = qe.log_subject(doc)
         try:
             pdf = qe.fetch_pdf(version)
         except qe.StoredPdfMismatch:
             _document_failed_for_good(
                 self, to_email, doc, to, sender_id,
-                "The stored PDF of this quote no longer matches the file made at finalize, so it was not sent. "
+                f"The stored PDF of this {qs.noun(doc)} no longer matches the file made at finalize, so it was not sent. "
                 "Tell your administrator.",
                 label,
             )
@@ -663,7 +664,7 @@ def send_document_email(
         db.commit()
     except Exception:
         db.rollback()
-        log.warning("The quote email was sent but its record could not be written", exc_info=True)
+        log.warning("The document email was sent but its record could not be written", exc_info=True)
     finally:
         db.close()
     return {"status": "sent", "to": to_email}

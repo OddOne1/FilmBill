@@ -492,6 +492,7 @@ class DocumentTextPreviewIn(_Strict):
     body: str = Field(max_length=5000)
     language: Language
     kind: TextKind = "intro"
+    document_type: Literal["quote", "invoice", "credit_note"] = "quote"
 
 
 class DocumentTextPreview(BaseModel):
