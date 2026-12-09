@@ -1,0 +1,481 @@
+"""Billing plans: advance, partial and final invoices from one quote (P3).
+
+SCOPE §8.1. A finalized quote can be billed in several invoices:
+
+    quote (the baseline, never changed)
+      └─ plan: milestone 1 (advance 50 %) → milestone 2 (final: the balance)
+
+* An **advance** or **partial** invoice prints every line of the quote at 100 %
+  and bills a **share** of the service (`documents.billing_share`): that share
+  of each tax category's net, taxed like any invoice (`billed_share`).
+* The **final** invoice prints the whole service, then **deducts what the
+  earlier invoices billed**, net and VAT per tax category (`balance_after`).
+  Advance + final add up to the quote to the cent. UStG §11: the VAT of an
+  advance invoice is deducted on the final invoice, never owed twice.
+* The lines of such an invoice are the quote's and are fixed (`lines_editable`).
+* **The chain.** An invoice can only be made when every earlier milestone has a
+  finalized invoice. A credit note against an invoice of the plan is refused
+  while a later invoice of the plan stands: cancel the later one first. A
+  **draft** plan invoice can be discarded, which frees its milestone.
+
+Everything here is data about the quote; the quote is never touched. All the
+arithmetic is the calculation engine's (`billing/calc`).
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from typing import Any, Optional
+
+from sqlalchemy.orm import Session
+
+from ..billing.calc import CalcError, TaxRefTotal, VatResult, balance_after, billed_share
+from ..core.rounding import quantize_qty
+from ..models.document import BILLING_KINDS, BILLING_TRIGGERS, BillingPlan, BillingPlanItem, Document
+from . import audit, invoice_service as inv, quote_service as q
+
+MAX_ITEMS = 20
+ZERO = Decimal("0")
+HUNDRED = Decimal("100")
+
+WORDS = {
+    "de": {"advance": "Anzahlung", "partial": "Teilrechnung", "final": "Schlussrechnung"},
+    "en": {"advance": "Advance payment", "partial": "Partial invoice", "final": "Final invoice"},
+}
+
+
+class PlanError(q.QuoteError):
+    """A plan a person can fix: the message says what to change."""
+
+
+# ─── Reading ────────────────────────────────────────────────────────────────
+
+
+def plan_of(db: Session, quote_row: Document) -> Optional[BillingPlan]:
+    return (
+        db.query(BillingPlan)
+        .filter(BillingPlan.company_id == quote_row.company_id, BillingPlan.quote_id == quote_row.id, BillingPlan.is_active.is_(True))
+        .first()
+    )
+
+
+def items_of(db: Session, plan: BillingPlan) -> list[BillingPlanItem]:
+    return (
+        db.query(BillingPlanItem)
+        .filter(BillingPlanItem.company_id == plan.company_id, BillingPlanItem.plan_id == plan.id)
+        .order_by(BillingPlanItem.position)
+        .all()
+    )
+
+
+def item_of(db: Session, doc: Document) -> Optional[BillingPlanItem]:
+    if doc.billing_item_id is None:
+        return None
+    return db.query(BillingPlanItem).filter(
+        BillingPlanItem.id == doc.billing_item_id, BillingPlanItem.company_id == doc.company_id
+    ).first()
+
+
+def invoice_of(db: Session, item: BillingPlanItem) -> Optional[Document]:
+    """The active invoice made for this milestone, if any."""
+    return (
+        db.query(Document)
+        .filter(
+            Document.company_id == item.company_id, Document.billing_item_id == item.id,
+            Document.type == inv.INVOICE, Document.is_active.is_(True),
+        )
+        .first()
+    )
+
+
+def invoices_by_item(db: Session, items: list[BillingPlanItem]) -> dict[uuid.UUID, Document]:
+    if not items:
+        return {}
+    rows = (
+        db.query(Document)
+        .filter(
+            Document.company_id == items[0].company_id, Document.billing_item_id.in_([i.id for i in items]),
+            Document.type == inv.INVOICE, Document.is_active.is_(True),
+        )
+        .all()
+    )
+    return {row.billing_item_id: row for row in rows}
+
+
+def default_items(language: str) -> list[dict]:
+    """The usual 50 / 50 plan."""
+    words = WORDS.get(language, WORDS["en"])
+    return [
+        {"label": f"{words['advance']} 50 %", "kind": "advance", "percent": "50", "trigger": "on_acceptance", "due_on": None},
+        {"label": words["final"], "kind": "final", "percent": None, "trigger": "on_delivery", "due_on": None},
+    ]
+
+
+# ─── Writing the plan ───────────────────────────────────────────────────────
+
+
+def _percent(value: Any, label: str) -> Decimal:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        raise PlanError(f"The share of “{label}” is not a number. Type a percentage such as 30.") from None
+    if number <= ZERO or number >= HUNDRED:
+        raise PlanError(f"The share of “{label}” must be above 0 and below 100 percent. The final invoice takes what is left.")
+    if number != quantize_qty(number):
+        raise PlanError(f"The share of “{label}” has more than four decimals. Round it.")
+    return number
+
+
+def check_items(items: list[dict]) -> list[dict]:
+    """Validate and normalise a plan: at least one invoice before the final one,
+    the final one last and only once, shares adding up to less than 100."""
+    if len(items) < 2:
+        raise PlanError("A billing plan needs at least two invoices: one before the end, and the final one.")
+    if len(items) > MAX_ITEMS:
+        raise PlanError(f"A billing plan has at most {MAX_ITEMS} invoices. Combine some.")
+    out: list[dict] = []
+    total = ZERO
+    for index, raw in enumerate(items):
+        last = index == len(items) - 1
+        kind = raw.get("kind")
+        if kind not in BILLING_KINDS:
+            raise PlanError("Each invoice of the plan is an advance, a partial or the final invoice.")
+        if last != (kind == "final"):
+            raise PlanError(
+                "The last invoice of a plan is the final invoice, and only the last one is."
+                if not last
+                else "The last invoice of a plan must be the final invoice, which bills what is left."
+            )
+        label = (raw.get("label") or "").strip()
+        if not label:
+            raise PlanError(f"Invoice {index + 1} of the plan needs a name, for example “Anzahlung 50 %”.")
+        if len(label) > 255:
+            raise PlanError(f"The name of invoice {index + 1} is longer than 255 characters. Shorten it.")
+        trigger = raw.get("trigger") or "manual"
+        if trigger not in BILLING_TRIGGERS:
+            raise PlanError(f"“{label}” has a due moment FilmBill does not know.")
+        due_on = raw.get("due_on")
+        if isinstance(due_on, str):
+            due_on = date.fromisoformat(due_on)
+        if trigger == "date" and due_on is None:
+            raise PlanError(f"“{label}” is due on a date, but no date is set. Pick one.")
+        percent = None
+        if kind != "final":
+            percent = _percent(raw.get("percent"), label)
+            total += percent
+        out.append({"label": label, "kind": kind, "percent": percent, "trigger": trigger, "due_on": due_on})
+    if total >= HUNDRED:
+        raise PlanError(
+            f"The invoices before the final one add up to {total.normalize():f} percent. They must add up to less than 100, "
+            "so that the final invoice has something to bill."
+        )
+    return out
+
+
+def creation_refusal(db: Session, quote_row: Document) -> Optional[str]:
+    refusal = inv.source_refusal(quote_row)
+    if refusal:
+        return refusal.replace("an invoice cannot", "a plan cannot")
+    others = [d for d in inv.invoices_from(db, quote_row) if d.billing_item_id is None and d.status != "draft"]
+    if others:
+        return (
+            f"Invoice {others[0].number} was already made from this quote without a plan. "
+            "Billing it again in parts would bill it twice."
+        )
+    return None
+
+
+def save_plan(db: Session, membership, quote_row: Document, items: list[dict], *, actor: audit.Actor) -> BillingPlan:
+    """Make the plan, or replace its list while no invoice exists for it."""
+    quote_row = q._lock(db, quote_row)
+    refusal = creation_refusal(db, quote_row)
+    if refusal:
+        raise q.QuoteConflict(refusal)
+    clean = check_items(items)
+    plan = plan_of(db, quote_row)
+    before = None
+    if plan is not None:
+        existing = items_of(db, plan)
+        if any(invoice_of(db, i) is not None for i in existing):
+            raise q.QuoteConflict(
+                "An invoice of this plan already exists, so the list cannot be replaced. "
+                "Change the invoices that are not made yet one by one, or discard the draft first."
+            )
+        before = [{"label": i.label, "kind": i.kind, "percent": q._s(i.percent)} for i in existing]
+        for old in existing:
+            db.delete(old)
+        db.flush()
+    else:
+        plan = BillingPlan(company_id=quote_row.company_id, quote_id=quote_row.id, created_by=actor.user_id)
+        db.add(plan)
+        db.flush()
+    for position, row in enumerate(clean, start=1):
+        db.add(BillingPlanItem(company_id=quote_row.company_id, plan_id=plan.id, position=position, **row))
+    db.flush()
+    audit.record(
+        db, actor, quote_row, "quote.billing_plan_saved", {"items": before},
+        {"items": [{"label": r["label"], "kind": r["kind"], "percent": q._s(r["percent"])} for r in clean]},
+    )
+    return plan
+
+
+def update_item(db: Session, quote_row: Document, item_id: uuid.UUID, changes: dict, *, actor: audit.Actor) -> BillingPlanItem:
+    """Change a milestone that has no invoice yet."""
+    plan = plan_of(db, quote_row)
+    if plan is None:
+        raise q.QuoteNotFound("plan")
+    items = items_of(db, plan)
+    item = next((i for i in items if i.id == item_id), None)
+    if item is None:
+        raise q.QuoteNotFound("item")
+    if invoice_of(db, item) is not None:
+        raise q.QuoteConflict(f"“{item.label}” already has an invoice and can no longer be changed.")
+    rows = [
+        {"label": i.label, "kind": i.kind, "percent": i.percent, "trigger": i.trigger, "due_on": i.due_on} for i in items
+    ]
+    index = items.index(item)
+    for key in ("label", "percent", "trigger", "due_on"):
+        if key in changes:
+            if key == "percent" and item.kind == "final":
+                raise PlanError("The final invoice has no share: it bills what is left.")
+            rows[index][key] = changes[key]
+    clean = check_items(rows)
+    before = {"label": item.label, "percent": q._s(item.percent), "trigger": item.trigger, "due_on": item.due_on.isoformat() if item.due_on else None}
+    row = clean[index]
+    item.label, item.percent, item.trigger, item.due_on = row["label"], row["percent"], row["trigger"], row["due_on"]
+    db.flush()
+    audit.record(db, actor, quote_row, "quote.billing_plan_item_changed", before, {"label": item.label, "percent": q._s(item.percent)})
+    return item
+
+
+def retire(db: Session, quote_row: Document, *, actor: audit.Actor) -> None:
+    """Take the plan away, while nothing is issued. Drafts are discarded with it."""
+    quote_row = q._lock(db, quote_row)
+    plan = plan_of(db, quote_row)
+    if plan is None:
+        raise q.QuoteNotFound("plan")
+    items = items_of(db, plan)
+    issued = [d for d in (invoice_of(db, i) for i in items) if d is not None and d.status != "draft"]
+    if issued:
+        raise q.QuoteConflict(
+            f"Invoice {issued[0].number} of this plan is already issued, so the plan cannot be removed. "
+            "Cancel the issued invoices with credit notes first."
+        )
+    for item in items:
+        draft = invoice_of(db, item)
+        if draft is not None:
+            draft.is_active = False
+            audit.record(db, actor, draft, q.act(draft, "discarded"), None, {"reason": "billing plan removed"})
+    plan.is_active = False
+    db.flush()
+    audit.record(db, actor, quote_row, "quote.billing_plan_removed", None, None)
+
+
+# ─── Making an invoice for a milestone ──────────────────────────────────────
+
+
+def blocked_reason(db: Session, item: BillingPlanItem, items: list[BillingPlanItem], docs: dict) -> Optional[str]:
+    """Why no invoice can be made for this milestone now, or `None`."""
+    existing = docs.get(item.id)
+    if existing is not None:
+        return f"Already made: {existing.number or 'a draft'}."
+    for earlier in items:
+        if earlier.position >= item.position:
+            break
+        done = docs.get(earlier.id)
+        if done is None:
+            return f"Make “{earlier.label}” first."
+        if done.status == "draft":
+            return f"Finalize “{earlier.label}” first. Its figures are what this invoice builds on."
+    return None
+
+
+def create_invoice(db: Session, membership, quote_row: Document, item_id: uuid.UUID, *, actor: audit.Actor, language: Optional[str] = None) -> Document:
+    quote_row = q._lock(db, quote_row)
+    plan = plan_of(db, quote_row)
+    if plan is None:
+        raise q.QuoteNotFound("plan")
+    items = items_of(db, plan)
+    item = next((i for i in items if i.id == item_id), None)
+    if item is None:
+        raise q.QuoteNotFound("item")
+    refusal = inv.source_refusal(quote_row)
+    if refusal:
+        raise q.QuoteConflict(refusal)
+    reason = blocked_reason(db, item, items, invoices_by_item(db, items))
+    if reason:
+        raise q.QuoteConflict(reason)
+    doc = inv.create_from_quote(db, membership, quote_row, actor=actor, language=language, billing_item=item)
+    return doc
+
+
+def discard_draft(db: Session, doc: Document, *, actor: audit.Actor) -> None:
+    """A draft invoice of a plan that was made by mistake: it goes away and
+    its milestone is free again. Never a finalized one (that is a credit note)."""
+    doc = q._lock(db, doc)
+    if doc.billing_item_id is None:
+        raise q.QuoteConflict("Only a draft invoice of a billing plan can be discarded.")
+    if doc.status != "draft":
+        raise q.QuoteConflict(f"Invoice {doc.number} is finalized and cannot be discarded. Issue a credit note instead.")
+    doc.is_active = False
+    db.flush()
+    audit.record(db, actor, doc, q.act(doc, "discarded"), None, {"billing_item": str(doc.billing_item_id)})
+
+
+def percent_text(value: Any) -> Optional[str]:
+    """`50.0000` → `50`, `12.5000` → `12.5`: how a share is written on screen."""
+    if value is None:
+        return None
+    text = format(Decimal(value).normalize(), "f")
+    return text
+
+
+def forecast(db: Session, quote_row: Document, items: list[BillingPlanItem], docs: dict) -> dict[uuid.UUID, tuple[str, str]]:
+    """Net and gross every milestone bills or would bill, for the plan screen.
+
+    An invoice that exists answers with its own stored totals; one that does
+    not is worked out by the engine from the quote's stored totals, the same
+    functions the invoice itself will use. Nothing here is stored."""
+    out: dict[uuid.UUID, tuple[str, str]] = {}
+    rows = (quote_row.totals or {}).get("vat") or []
+    if not rows:
+        return out
+    rates = {r["code"]: Decimal(r["rate"]) for r in rows if r.get("rate") is not None}
+    whole = VatResult(
+        by_tax_ref=tuple(
+            TaxRefTotal(tax_ref=r["code"], net=Decimal(r["net"]), rate=rates.get(r["code"]), vat=Decimal(r["vat"]), gross=Decimal(r["gross"]))
+            for r in rows
+        ),
+        net=Decimal(quote_row.totals["net"]), vat=Decimal(quote_row.totals["vat_total"]), gross=Decimal(quote_row.totals["gross"]),
+    )
+    previous: list[dict] = []
+    for item in items:
+        doc = docs.get(item.id)
+        if doc is not None and doc.totals:
+            out[item.id] = (doc.totals["net"], doc.totals["gross"])
+            previous.append(_rows(doc.totals))
+            continue
+        try:
+            result = billed_share(whole, Decimal(item.percent), rates) if item.kind != "final" else balance_after(whole, previous)
+        except CalcError:
+            continue
+        out[item.id] = (q._s(result.net), q._s(result.gross))
+        previous.append({r.tax_ref: (r.net, r.vat) for r in result.by_tax_ref})
+    return out
+
+
+def later_invoice_standing(db: Session, invoice: Document) -> Optional[Document]:
+    """The next invoice of the plan that still stands after this one — a draft,
+    or a finalized one that is not credited in full. While one does, this
+    invoice cannot be credited: its figures are what the later one deducts
+    (SCOPE §8.1, the chain lock)."""
+    item = item_of(db, invoice)
+    if item is None:
+        return None
+    plan = db.get(BillingPlan, item.plan_id)
+    for later in items_of(db, plan):
+        if later.position <= item.position:
+            continue
+        doc = invoice_of(db, later)
+        if doc is None:
+            continue
+        if doc.status == "draft" or inv.creditable(db, doc) > 0:
+            return doc
+    return None
+
+
+# ─── What an invoice of a plan bills ────────────────────────────────────────
+
+
+def _rows(totals: Optional[dict]) -> dict[str, tuple[Decimal, Decimal]]:
+    out: dict[str, tuple[Decimal, Decimal]] = {}
+    for row in (totals or {}).get("vat") or []:
+        net, vat = out.get(row["code"], (ZERO, ZERO))
+        out[row["code"]] = (net + Decimal(row["net"]), vat + Decimal(row["vat"]))
+    return out
+
+
+def deductions(db: Session, doc: Document, item: BillingPlanItem) -> list[dict]:
+    """The earlier finalized invoices of the plan, each less its credit notes:
+    what a final invoice deducts. Cancelled invoices come out as zero."""
+    plan = db.get(BillingPlan, item.plan_id)
+    out = []
+    for earlier in items_of(db, plan):
+        if earlier.position >= item.position:
+            break
+        done = invoice_of(db, earlier)
+        if done is None or done.status == "draft" or done.totals is None:
+            continue
+        rows = _rows(done.totals)
+        for note in inv.credit_notes_of(db, done, finalized_only=True):
+            for code, (net, vat) in _rows(note.totals).items():
+                old = rows.get(code, (ZERO, ZERO))
+                rows[code] = (old[0] + net, old[1] + vat)
+        out.append({"number": done.number, "date": done.document_date, "label": earlier.label, "rows": rows})
+    return out
+
+
+def _rate_rows(result: VatResult, rates: dict[str, Decimal]) -> VatResult:
+    """Give a row only an earlier invoice had the rate it was taxed at."""
+    rows = tuple(
+        TaxRefTotal(tax_ref=r.tax_ref, net=r.net, rate=r.rate if r.rate is not None else rates.get(r.tax_ref), vat=r.vat, gross=r.gross)
+        for r in result.by_tax_ref
+    )
+    return VatResult(by_tax_ref=rows, net=result.net, vat=result.vat, gross=result.gross)
+
+
+def billed(db: Session, doc: Document, vat: VatResult, rates: dict[str, Decimal]) -> tuple[Optional[VatResult], Optional[dict]]:
+    """What `doc` bills, from the service's own VAT result, and the block the
+    PDF prints beside it. `(None, None)` for a document that is not part of a
+    plan. Called by `quote_service.compute`.
+
+    * advance / partial invoice: its share of the service;
+    * final invoice: the service less the earlier invoices;
+    * credit note of an invoice of a plan: the **exact mirror** of that
+      invoice, whatever kind it was — so a credit note always cancels what was
+      billed, to the cent, even for a final invoice that bills a balance."""
+    if doc.type == q.CREDIT_NOTE:
+        source = db.get(Document, doc.source_document_id) if doc.source_document_id else None
+        if source is None or source.company_id != doc.company_id or source.billing_item_id is None or not source.totals:
+            return None, None
+        rows = _rows(source.totals)
+        mirrored = VatResult(
+            by_tax_ref=tuple(
+                TaxRefTotal(tax_ref=code, net=-net, rate=rates.get(code), vat=-v, gross=-(net + v)) for code, (net, v) in sorted(rows.items())
+            ),
+            net=-sum((n for n, _ in rows.values()), ZERO),
+            vat=-sum((v for _, v in rows.values()), ZERO),
+            gross=-sum((n + v for n, v in rows.values()), ZERO),
+        )
+        return mirrored, {"kind": "credit", "share": None, "label": source.number}
+    item = item_of(db, doc)
+    if item is None:
+        return None, None
+    info: dict[str, Any] = {"kind": item.kind, "label": item.label}
+    plan = db.get(BillingPlan, item.plan_id)
+    info["position"] = item.position
+    info["count"] = len(items_of(db, plan))
+    if item.kind != "final":
+        share = Decimal(doc.billing_share if doc.billing_share is not None else item.percent)
+        info["share"] = percent_text(share)
+        try:
+            return _rate_rows(billed_share(vat, share, rates), rates), info
+        except CalcError as error:
+            raise q.QuoteError(str(error)) from None
+    previous = deductions(db, doc, item)
+    info["deductions"] = [
+        {
+            "number": d["number"],
+            "date": d["date"].isoformat() if d["date"] else None,
+            "label": d["label"],
+            "gross": q._s(sum((n + v for n, v in d["rows"].values()), ZERO)),
+            "rows": [
+                {"code": code, "rate": q._s(rates.get(code)), "net": q._s(n), "vat": q._s(v), "gross": q._s(n + v)}
+                for code, (n, v) in sorted(d["rows"].items())
+            ],
+        }
+        for d in previous
+    ]
+    return _rate_rows(balance_after(vat, [d["rows"] for d in previous]), rates), info

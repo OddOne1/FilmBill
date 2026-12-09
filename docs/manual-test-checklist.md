@@ -127,6 +127,25 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 10.1 Reload with Ctrl+Shift+R, log in, open one quote and one invoice. *Expect* both load with their preview.
 - [ ] 10.2 Open Settings → Company → Audit log. *Expect* entries for what you just did (email queued, finalized, payment recorded).
 
+## 11. Billing in parts (new, P3)
+Use a finalized quote with a total of a few thousand euros, ideally with lines at two different VAT rates.
+- [ ] 11.1 Open the finalized quote. *Expect* a box **Bill in parts** with a button **Set up…**. On a draft quote *Expect* no box.
+- [ ] 11.2 Click **Set up…**. *Expect* two rows: "Anzahlung 50 %" (50 %) and "Schlussrechnung" (the rest, no percentage field).
+- [ ] 11.3 Change 50 to 30 and click **Save plan**. *Expect* the plan is listed with the amounts the server worked out, and "Create invoice" on the first step only (the second says "Make … first").
+- [ ] 11.4 Click **Add an invoice**, then type shares that add up to 100 or more. Save. *Expect* a refusal in plain words that says what to change. Type a text instead of a number. *Expect* "… is not a number".
+- [ ] 11.5 Remove the extra row, save again. Click **Change plan** and **Remove plan**. *Expect* both work while no invoice exists.
+- [ ] 11.6 Click **Create invoice** on the first step. *Expect* you land on a draft invoice with a banner "Invoice of a billing plan: …, from quote …", all quote lines, a "Whole service" block and "This invoice bills 30 % of the service". The lines cannot be edited and say why.
+- [ ] 11.7 Draft PDF. *Expect* the title "Anzahlungsrechnung", every quote line at 100 %, the share, the totals of this invoice.
+- [ ] 11.8 On the quote, step two. *Expect* "Create invoice" is off and says to make (or finalize) the first one first.
+- [ ] 11.9 Click **Discard this draft** on the invoice. *Expect* you are back on the quote, step one is free again. Create it again. Finalize it (set the service date). *Expect* a number AR-… and no discard button.
+- [ ] 11.10 Create the second invoice. *Expect* the whole service, then "Less AR-… (Anzahlung)" with the amount, then "This invoice bills what is left". Net, VAT and gross of both invoices add up to the quote's net, VAT and gross (add them with a calculator, per VAT rate).
+- [ ] 11.11 Final invoice PDF. *Expect* the title "Schlussrechnung" and a block of earlier invoices with number, date, net and VAT.
+- [ ] 11.12 Try **Create credit note** on the first (finalized) invoice while the final invoice exists. *Expect* it is off, with the reason naming the final invoice.
+- [ ] 11.13 Credit the final invoice, finalize the credit note. *Expect* its totals are exactly the minus of the invoice and its lines cannot be edited. Now credit the first invoice. *Expect* it works.
+- [ ] 11.14 On the quote, **Create invoice** (single invoice) while a plan exists. *Expect* a refusal that says to use the plan or remove it first.
+- [ ] 11.15 Log in as a reader without invoice editing. *Expect* "Set up…" and "Create invoice" are off with the permission message.
+- [ ] 11.16 Log in as a user of another company and open the plan address of the first company's quote. *Expect* "not found".
+
 ---
 
 *Sections for later builds are added below as they are merged.*

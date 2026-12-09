@@ -1,0 +1,229 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { SWRConfig } from 'swr'
+
+vi.mock('@/lib/api', () => ({
+  api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn(), upload: vi.fn(), download: vi.fn() },
+  setActiveCompanyId: vi.fn(),
+  ApiError: class ApiError extends Error {
+    status = 0
+    detail = ''
+  },
+}))
+const push = vi.fn()
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/quotes/q1',
+  useParams: () => ({}),
+  useRouter: () => ({ push }),
+}))
+
+import { api } from '@/lib/api'
+import type { components } from '@/types/api.gen'
+import { BillingPlanPanel } from '../billing-plan'
+import { Totals } from '../quote-detail'
+import { INVOICE_EDIT_REASON, invoiceApi } from '../../invoices/invoice-api'
+import { InvoiceDetailScreen } from '../../invoices/invoice-detail'
+import { BILLER, finalizedInvoice, makeInvoice, seed, serve } from '../../invoices/__tests__/invoice-fixtures'
+
+type Plan = components['schemas']['BillingPlanOut']
+
+/**
+ * Billing a quote in parts in the browser (P3). The web app types
+ * percentages and shows what the server answers; it adds up nothing.
+ */
+
+const SUGGESTION: Plan['suggestion'] = [
+  { kind: 'advance', label: 'Anzahlung 50 %', percent: '50', trigger: 'manual', due_on: null },
+  { kind: 'final', label: 'Schlussrechnung', percent: null, trigger: 'manual', due_on: null },
+]
+
+const NO_PLAN: Plan = { exists: false, id: null, items: [], refusal: null, replaceable: true, service_gross: '4788.00', service_net: '3990.00', suggestion: SUGGESTION }
+
+const WITH_PLAN: Plan = {
+  exists: true,
+  id: 'plan1',
+  replaceable: false,
+  refusal: null,
+  service_gross: '4788.00',
+  service_net: '3990.00',
+  suggestion: SUGGESTION,
+  items: [
+    { id: 'it1', position: 1, kind: 'advance', label: 'Anzahlung 50 %', percent: '50', trigger: 'manual', due_on: null, net: '1995.00', gross: '2394.00', invoice: { id: 'i1', type: 'invoice', number: 'AR-2026-0001', version: 1, status: 'finalized', display_status: 'finalized', gross: '2394.00', document_date: '2026-12-08' }, blocked_reason: null },
+    { id: 'it2', position: 2, kind: 'final', label: 'Schlussrechnung', percent: null, trigger: 'manual', due_on: null, net: '1995.00', gross: '2394.00', invoice: null, blocked_reason: null },
+  ],
+}
+
+function panel(plan: Plan, canEdit = true) {
+  vi.mocked(api.get).mockImplementation(async (path: string) => {
+    if (path === '/quotes/q1/billing-plan') return plan as never
+    throw new Error(`unexpected GET ${path}`)
+  })
+  return render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <BillingPlanPanel quoteId="q1" currency="EUR" canEdit={canEdit} />
+    </SWRConfig>,
+  )
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  seed(BILLER)
+})
+
+describe('the billing plan panel', () => {
+  it('offers the 50/50 suggestion and saves exactly what was typed', async () => {
+    panel(NO_PLAN)
+    fireEvent.click(await screen.findByTestId('plan-start'))
+    const rows = screen.getAllByTestId('plan-row')
+    expect(rows).toHaveLength(2)
+    expect((screen.getByLabelText('Share of invoice 1 in percent') as HTMLInputElement).value).toBe('50')
+    // The final invoice has no percentage field: it takes the rest.
+    expect(within(rows[1]).queryByLabelText(/Share of invoice/)).toBeNull()
+    expect(within(rows[1]).getByText('the rest')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Share of invoice 1 in percent'), { target: { value: '30' } })
+    vi.mocked(api.put).mockResolvedValue(WITH_PLAN as never)
+    fireEvent.click(screen.getByTestId('plan-save'))
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
+    const [path, body] = vi.mocked(api.put).mock.calls[0] as [string, { items: Array<{ kind: string; percent: string | null }> }]
+    expect(path).toBe('/quotes/q1/billing-plan')
+    expect(body.items.map((i) => [i.kind, i.percent])).toEqual([
+      ['advance', '30'],
+      ['final', null],
+    ])
+  })
+
+  it('can add a partial invoice before the final one', async () => {
+    panel(NO_PLAN)
+    fireEvent.click(await screen.findByTestId('plan-start'))
+    fireEvent.click(screen.getByTestId('plan-add'))
+    const rows = screen.getAllByTestId('plan-row')
+    expect(rows).toHaveLength(3)
+    expect(within(rows[1]).getByText('Partial')).toBeTruthy()
+    expect(within(rows[2]).getByText('Final')).toBeTruthy()
+  })
+
+  it('shows the server’s refusal beside the disabled button', async () => {
+    panel({ ...NO_PLAN, refusal: 'Invoice AR-2026-0001 was already made from this quote without a plan. Billing it again in parts would bill it twice.' })
+    const start = await screen.findByTestId('plan-start')
+    expect((start as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByTestId('plan-reason').textContent).toContain('would bill it twice')
+  })
+
+  it('says why a reader cannot set up a plan', async () => {
+    panel(NO_PLAN, false)
+    expect(((await screen.findByTestId('plan-start')) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByTestId('plan-reason').textContent).toBe(INVOICE_EDIT_REASON)
+  })
+
+  it('lists the milestones, links the made invoice and creates the next one from its own route', async () => {
+    panel(WITH_PLAN)
+    const items = await screen.findAllByTestId('plan-item')
+    expect(items).toHaveLength(2)
+    expect(within(items[0]).getByTestId('plan-item-invoice').getAttribute('href')).toBe('/invoices/i1')
+    expect(within(items[0]).queryByTestId('plan-item-create')).toBeNull()
+    // A plan with an invoice cannot be replaced or removed.
+    expect(screen.queryByTestId('plan-edit')).toBeNull()
+    vi.mocked(api.post).mockResolvedValue({ id: 'i2' } as never)
+    fireEvent.click(within(items[1]).getByTestId('plan-item-create'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/quotes/q1/billing-plan/items/it2/invoice', {}))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/invoices/i2'))
+  })
+
+  it('says why a milestone cannot be invoiced yet', async () => {
+    const blocked: Plan = {
+      ...WITH_PLAN,
+      items: [WITH_PLAN.items[0], { ...WITH_PLAN.items[1], blocked_reason: 'Invoice AR-2026-0001 of this plan is still a draft. Finalize it first.' }],
+    }
+    panel(blocked)
+    const items = await screen.findAllByTestId('plan-item')
+    expect((within(items[1]).getByTestId('plan-item-create') as HTMLButtonElement).disabled).toBe(true)
+    expect(within(items[1]).getByTestId('plan-item-reason').textContent).toContain('Finalize it first')
+  })
+
+  it('shows the server’s message when saving is refused', async () => {
+    panel(NO_PLAN)
+    fireEvent.click(await screen.findByTestId('plan-start'))
+    const { ApiError } = await import('@/lib/api')
+    const error = new (ApiError as unknown as new () => Error)() as Error & { status: number; detail: string }
+    error.detail = 'The share of “Anzahlung” must be above 0 and below 100 percent.'
+    vi.mocked(api.put).mockRejectedValue(error)
+    fireEvent.click(screen.getByTestId('plan-save'))
+    expect((await screen.findByTestId('plan-error')).textContent).toContain('must be above 0')
+  })
+})
+
+describe('the totals of an invoice of a plan', () => {
+  const billing = (kind: 'advance' | 'final' | 'credit', extra = {}) => ({
+    kind,
+    share: kind === 'advance' ? '50' : null,
+    label: 'x',
+    position: 1,
+    count: 2,
+    deductions: [] as components['schemas']['BillingDeduction'][],
+    ...extra,
+  })
+  const doc = (b: ReturnType<typeof billing>) =>
+    makeInvoice({
+      totals: {
+        sum_positions: '3990.00',
+        adjustments: [],
+        net: '1995.00',
+        vat: [{ code: 'AT20', rate: '20', net: '1995.00', vat: '399.00', gross: '2394.00' }],
+        vat_total: '399.00',
+        gross: '2394.00',
+        service_total: { sum_positions: '3990.00', adjustments: [], net: '3990.00', vat: [], vat_total: '798.00', gross: '4788.00' },
+        billing: b,
+      },
+    })
+
+  it('shows the whole service and the share an advance bills, from server figures only', () => {
+    render(<Totals quote={doc(billing('advance'))} />)
+    expect(screen.getByTestId('service-gross').textContent).toContain('4,788.00')
+    expect(screen.getByTestId('billing-caption').textContent).toBe('This invoice bills 50 % of the service.')
+    expect(screen.getByTestId('total-gross').textContent).toContain('2,394.00')
+    expect(screen.queryByText('Sum of positions')).toBeNull()
+  })
+
+  it('shows what the final invoice deducts, with the number of the earlier invoice', () => {
+    const final = billing('final', { deductions: [{ number: 'AR-2026-0001', date: '2026-12-08', label: 'Anzahlung 50 %', gross: '2394.00', rows: [] }] })
+    render(<Totals quote={doc(final)} />)
+    const row = screen.getByTestId('billing-deduction')
+    expect(row.parentElement?.textContent).toContain('Less AR-2026-0001 (Anzahlung 50 %)')
+    expect(row.textContent).toContain('2,394.00')
+    expect(screen.getByTestId('billing-caption').textContent).toBe('This invoice bills what is left of the service.')
+  })
+
+  it('says a credit note cancels its invoice in full', () => {
+    render(<Totals quote={doc(billing('credit', { label: 'AR-2026-0001' }))} />)
+    expect(screen.getByTestId('billing-caption').textContent).toBe('This credit note cancels invoice AR-2026-0001 in full.')
+  })
+})
+
+describe('an invoice of a plan', () => {
+  it('names the plan, links the quote and discards a draft through its own route', async () => {
+    const draft = makeInvoice({
+      plan_item_label: 'Anzahlung 50 %',
+      plan_kind: 'advance',
+      plan_quote: { id: 'q9', type: 'quote', number: 'AN-2026-0014', version: 1, status: 'finalized', display_status: 'finalized', gross: '4788.00', document_date: '2026-12-04' },
+      can_discard: true,
+    })
+    serve(draft)
+    vi.mocked(api.post).mockResolvedValue(draft as never)
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    const banner = await screen.findByTestId('plan-banner')
+    expect(banner.textContent).toContain('Anzahlung 50 %')
+    expect(screen.getByTestId('plan-quote-link').getAttribute('href')).toBe('/quotes/q9')
+    fireEvent.click(screen.getByTestId('discard-draft'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/invoices/i1/discard', {}))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/quotes/q9'))
+  })
+
+  it('has no discard button on an issued invoice and no banner on an ordinary one', async () => {
+    serve(finalizedInvoice())
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    await screen.findByTestId('invoice-title')
+    expect(screen.queryByTestId('plan-banner')).toBeNull()
+    expect(screen.queryByTestId('discard-draft')).toBeNull()
+    expect(typeof invoiceApi.discard).toBe('function')
+  })
+})

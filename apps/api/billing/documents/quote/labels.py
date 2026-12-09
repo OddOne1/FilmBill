@@ -26,6 +26,28 @@ LABELS: dict[str, dict[str, str]] = {
     "quote": {"de": "Angebot", "en": "Quote"},
     # I1: invoices and credit notes print through the same layout.
     "invoice": {"de": "Rechnung", "en": "Invoice"},
+    # P3: the invoices of a billing plan.
+    "advance": {"de": "Anzahlungsrechnung", "en": "Advance invoice"},
+    "partial": {"de": "Teilrechnung", "en": "Partial invoice"},
+    "final": {"de": "Schlussrechnung", "en": "Final invoice"},
+    "billing_line_share": {
+        "de": "{label}: {share} % der Gesamtleistung laut Angebot {quote}.",
+        "en": "{label}: {share} % of the total service according to quote {quote}.",
+    },
+    "billing_line_final": {
+        "de": "{label}: Abrechnung der Gesamtleistung laut Angebot {quote} abzüglich der bisherigen Rechnungen.",
+        "en": "{label}: settlement of the total service according to quote {quote} less the previous invoices.",
+    },
+    "service_total": {"de": "Gesamtleistung", "en": "Total service"},
+    "this_invoice": {"de": "Diese Rechnung ({share} %)", "en": "This invoice ({share} %)"},
+    "this_credit_note": {"de": "Diese Korrektur", "en": "This credit note"},
+    "less_previous": {"de": "Abzüglich bisheriger Rechnungen", "en": "Less previous invoices"},
+    "col_invoice": {"de": "Rechnung", "en": "Invoice"},
+    "col_net": {"de": "Netto", "en": "Net"},
+    "col_vat_amount": {"de": "USt", "en": "VAT"},
+    "col_gross": {"de": "Brutto", "en": "Gross"},
+    "balance_due": {"de": "Restbetrag", "en": "Balance due"},
+    "dated": {"de": "vom {date}", "en": "dated {date}"},
     "credit_note": {"de": "Rechnungskorrektur", "en": "Credit note"},
     "number_invoice": {"de": "Rechnungsnummer", "en": "Invoice number"},
     "number_credit_note": {"de": "Korrekturnummer", "en": "Credit note number"},

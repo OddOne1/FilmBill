@@ -34,6 +34,11 @@ from ..database import get_db
 from ..middleware.company import Membership, require
 from ..models.document import Document
 from ..schemas.invoice import (
+    BillingItemIn,
+    BillingItemOut,
+    BillingItemPatch,
+    BillingPlanIn,
+    BillingPlanOut,
     CreditNoteCreate,
     DocumentRef,
     InvoiceCreate,
@@ -64,7 +69,7 @@ from ..schemas.quote import (
     EmailDraft,
     SendEmailRequest,
 )
-from ..services import audit, invoice_service as inv, quote_service as service
+from ..services import audit, billing_plan_service as plans, invoice_service as inv, quote_service as service
 from ..services.document_pdf import pdf_from_rendered
 from ..services.pdf_service import PdfRenderError
 from . import quotes as base
@@ -125,10 +130,11 @@ def _detail(db: Session, membership: Membership, doc: Document) -> InvoiceDetail
     warnings = list(data.get("warnings") or [])
     if doc.type == inv.INVOICE and doc.status == "draft" and source is not None:
         for other in inv.invoices_from(db, source):
-            if other.id != doc.id and other.status != "draft":
+            if doc.billing_item_id is None and other.id != doc.id and other.status != "draft":
                 warnings.append(f"Invoice {other.number} was already made from the same quote. Check that this is not billed twice.")
     data["warnings"] = list(dict.fromkeys(warnings))
     notes = inv.credit_notes_of(db, doc) if doc.type == inv.INVOICE else []
+    item = plans.item_of(db, doc)
     return InvoiceDetail(
         **data,
         type=doc.type,
@@ -150,6 +156,10 @@ def _detail(db: Session, membership: Membership, doc: Document) -> InvoiceDetail
         credit_notes=[_ref(db, n) for n in notes],
         credit_refusal=inv.credit_refusal(db, doc) if doc.type == inv.INVOICE else None,
         creditable=format(inv.creditable(db, doc), "f") if doc.type == inv.INVOICE and doc.status != "draft" else None,
+        plan_quote=_ref(db, source) if item is not None and source is not None else None,
+        plan_item_label=item.label if item is not None else None,
+        plan_kind=item.kind if item is not None else None,
+        can_discard=item is not None and doc.status == "draft",
     )
 
 
@@ -381,6 +391,16 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
 
     # ─── Only an invoice's ──────────────────────────────────────────────────
 
+    @router.post(item + "/discard", response_model=InvoiceDetail, name="discard_invoice")
+    def discard_invoice(doc_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+        """A draft invoice of a billing plan, made by mistake: it is set aside
+        and its milestone is free again. The answer is the quote's plan page
+        data in the invoice's shape, one last time."""
+        doc = _doc(db, membership, doc_id, doc_type)
+        base._run(db, lambda: plans.discard_draft(db, doc, actor=base._actor(request, membership)))
+        db.refresh(doc)
+        return _detail(db, membership, doc)
+
     @router.post(prefix, response_model=InvoiceDetail, status_code=status.HTTP_201_CREATED, name="create_invoice")
     def create_invoice(body: InvoiceCreate, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
         party_row = service.party(db, membership, body.party_id)
@@ -443,7 +463,80 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
         base._run(db, lambda: inv.void_payment(db, doc, payment_id, body.reason, actor=base._actor(request, membership)))
         return _detail(db, membership, doc)
 
+    # ─── The quote's billing plan (P3) ──────────────────────────────────────
+
+    def plan_quote(db: Session, membership: Membership, quote_id: uuid.UUID) -> Document:
+        """The quote's own permission is needed to read it (404 without it)."""
+        if not membership.can("quotes.view"):
+            base._not_found()
+        row = service.quote(db, membership, quote_id)
+        if row is None:
+            base._not_found()
+        return row
+
+    @router.get("/quotes/{quote_id}/billing-plan", response_model=BillingPlanOut, name="get_billing_plan")
+    def get_billing_plan(quote_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+        return _plan_out(db, membership, plan_quote(db, membership, quote_id))
+
+    @router.put("/quotes/{quote_id}/billing-plan", response_model=BillingPlanOut, name="save_billing_plan")
+    def save_billing_plan(quote_id: uuid.UUID, body: BillingPlanIn, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+        """Make the plan, or replace its list while no invoice exists for it."""
+        row = plan_quote(db, membership, quote_id)
+        base._run(db, lambda: plans.save_plan(db, membership, row, [i.model_dump() for i in body.items], actor=base._actor(request, membership)))
+        return _plan_out(db, membership, row)
+
+    @router.patch("/quotes/{quote_id}/billing-plan/items/{item_id}", response_model=BillingPlanOut, name="update_billing_item")
+    def update_billing_item(quote_id: uuid.UUID, item_id: uuid.UUID, body: BillingItemPatch, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+        """Change a milestone that has no invoice yet."""
+        row = plan_quote(db, membership, quote_id)
+        base._run(db, lambda: plans.update_item(db, row, item_id, body.model_dump(exclude_unset=True), actor=base._actor(request, membership)))
+        return _plan_out(db, membership, row)
+
+    @router.post("/quotes/{quote_id}/billing-plan/remove", response_model=BillingPlanOut, name="remove_billing_plan")
+    def remove_billing_plan(quote_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+        """Take the plan away while nothing is issued; its drafts are discarded."""
+        row = plan_quote(db, membership, quote_id)
+        base._run(db, lambda: plans.retire(db, row, actor=base._actor(request, membership)))
+        return _plan_out(db, membership, row)
+
+    @router.post("/quotes/{quote_id}/billing-plan/items/{item_id}/invoice", response_model=InvoiceDetail, status_code=status.HTTP_201_CREATED, name="create_plan_invoice")
+    def create_plan_invoice(quote_id: uuid.UUID, item_id: uuid.UUID, body: InvoiceFromQuote, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+        """The draft invoice of one milestone: the quote's lines, and a share
+        or the balance on top."""
+        row = plan_quote(db, membership, quote_id)
+        doc = base._run(db, lambda: plans.create_invoice(db, membership, row, item_id, actor=base._actor(request, membership), language=body.language))
+        return _detail(db, membership, doc)
+
     return router
+
+
+def _plan_out(db: Session, membership: Membership, quote_row: Document) -> BillingPlanOut:
+    plan = plans.plan_of(db, quote_row)
+    refusal = plans.creation_refusal(db, quote_row)
+    figures = (quote_row.totals or {})
+    base_out = dict(refusal=refusal, service_net=figures.get("net"), service_gross=figures.get("gross"))
+    suggestion = [BillingItemIn(**{**i, "percent": i["percent"]}) for i in plans.default_items(quote_row.language)]
+    if plan is None:
+        return BillingPlanOut(exists=False, suggestion=suggestion, **base_out)
+    items = plans.items_of(db, plan)
+    docs = plans.invoices_by_item(db, items)
+    amounts = plans.forecast(db, quote_row, items, docs)
+    out = []
+    for item in items:
+        doc = docs.get(item.id)
+        net, gross = amounts.get(item.id, (None, None))
+        out.append(
+            BillingItemOut(
+                id=item.id, position=item.position, label=item.label, kind=item.kind,
+                percent=plans.percent_text(item.percent), trigger=item.trigger, due_on=item.due_on,
+                invoice=_ref(db, doc) if doc is not None else None,
+                blocked_reason=plans.blocked_reason(db, item, items, docs),
+                net=net, gross=gross,
+            )
+        )
+    return BillingPlanOut(
+        exists=True, id=plan.id, items=out, replaceable=not docs, suggestion=suggestion, **base_out,
+    )
 
 
 invoices_router = build("/invoices", "invoice", "invoices")

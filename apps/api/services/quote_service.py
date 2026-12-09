@@ -189,6 +189,26 @@ def editable(doc: Document) -> None:
         raise QuoteConflict(f"This {noun(doc)} was withdrawn and cannot be changed.")
 
 
+def lines_editable(db: Session, doc: Document) -> None:
+    """`editable`, and the lines of an invoice that belongs to a billing plan
+    are fixed: they are the quote's, and what is billed now is a share of
+    them (P3). Changing them would change what the other invoices of the plan
+    were calculated from."""
+    editable(doc)
+    if doc.billing_item_id is not None:
+        raise QuoteConflict(
+            f"This {noun(doc)} belongs to a billing plan, so its lines come from the quote and cannot be changed here. "
+            "To bill something extra, make a separate invoice."
+        )
+    if doc.type == CREDIT_NOTE and doc.source_document_id is not None:
+        source = db.get(Document, doc.source_document_id)
+        if source is not None and source.billing_item_id is not None:
+            raise QuoteConflict(
+                "This credit note cancels an invoice of a billing plan in full, so its lines cannot be changed. "
+                "To correct only part of it, cancel the invoice and make a new one."
+            )
+
+
 def user_names(db: Session, ids: Iterable[Optional[uuid.UUID]]) -> dict[uuid.UUID, str]:
     wanted = {i for i in ids if i}
     if not wanted:
@@ -634,6 +654,30 @@ def compute(db: Session, doc: Document, *, t: Optional[Tree] = None, tables: Opt
         "vat_total": _s(vat.vat) if vat is not None else None,
         "gross": _s(vat.gross) if vat is not None else None,
     }
+
+    # P3: an invoice that belongs to a billing plan bills a share of the
+    # service, or the balance after the earlier invoices. The service itself
+    # stays in `service_total`; `net`, `vat` and `gross` are what THIS invoice
+    # bills, which is what payments, lists and credit notes read.
+    if vat is not None and doc.type in (INVOICE, CREDIT_NOTE):
+        from . import billing_plan_service as plans
+
+        def vat_rows(result_vat) -> list[dict]:
+            return [
+                {"code": row.tax_ref, "rate": _s(row.rate), "net": _s(row.net), "vat": _s(row.vat), "gross": _s(row.gross)}
+                for row in result_vat.by_tax_ref
+            ]
+
+        billed_vat, billing = plans.billed(db, doc, vat, rates)
+        if billing is not None:
+            totals["service_total"] = {
+                "sum_positions": totals["sum_positions"], "adjustments": totals["adjustments"], "net": totals["net"],
+                "vat": totals["vat"], "vat_total": totals["vat_total"], "gross": totals["gross"],
+            }
+            vat = billed_vat
+            totals.update(net=_s(vat.net), vat=vat_rows(vat), vat_total=_s(vat.vat), gross=_s(vat.gross), billing=billing)
+            if vat.gross < 0 and doc.type == INVOICE:
+                warnings.append("The earlier invoices of this plan bill more than the service. This invoice is a credit balance.")
 
     line_numbers: dict[str, dict] = {}
     for line_id, lr in result.lines.items():
@@ -1331,7 +1375,7 @@ def _check_priced(db: Session, doc: Document) -> None:
 
 
 def add_line(db: Session, membership, doc: Document, body: dict, *, actor: audit.Actor) -> DocumentLine:
-    editable(doc)
+    lines_editable(db, doc)
     group = _group_of(db, doc, body.get("group_id"))
     line = DocumentLine(
         company_id=doc.company_id, document_id=doc.id, group_id=group.id if group else None,
@@ -1349,7 +1393,7 @@ def add_line(db: Session, membership, doc: Document, body: dict, *, actor: audit
 
 
 def update_line(db: Session, membership, doc: Document, line: DocumentLine, changes: dict, *, actor: audit.Actor) -> DocumentLine:
-    editable(doc)
+    lines_editable(db, doc)
     before = audit.snapshot(line, LINE_FIELDS)
     _apply_line(db, doc, line, changes)
     db.flush()
@@ -1361,14 +1405,14 @@ def update_line(db: Session, membership, doc: Document, line: DocumentLine, chan
 
 
 def remove_line(db: Session, doc: Document, line: DocumentLine, *, actor: audit.Actor) -> None:
-    editable(doc)
+    lines_editable(db, doc)
     line.is_active = False
     db.flush()
     audit.record(db, actor, line, act(doc, "line_removed"), {"name": line.name}, None)
 
 
 def update_group(db: Session, doc: Document, group_id, changes: dict, *, actor: audit.Actor) -> DocumentGroup:
-    editable(doc)
+    lines_editable(db, doc)
     group = _group_of(db, doc, group_id)
     before = {"title": group.title, "description": group.description, "position": group.position}
     if "title" in changes:
@@ -1401,7 +1445,7 @@ def _apply_adjustment(db: Session, doc: Document, row: DocumentAdjustment, body:
 
 
 def add_adjustment(db: Session, doc: Document, body: dict, *, actor: audit.Actor) -> DocumentAdjustment:
-    editable(doc)
+    lines_editable(db, doc)
     row = DocumentAdjustment(
         company_id=doc.company_id, document_id=doc.id, label="", type="discount", mode="percent", value=ZERO,
         base="subtotal", position=_next_position(active_adjustments(db, doc)),
@@ -1415,7 +1459,7 @@ def add_adjustment(db: Session, doc: Document, body: dict, *, actor: audit.Actor
 
 
 def update_adjustment(db: Session, doc: Document, row: DocumentAdjustment, body: dict, *, actor: audit.Actor) -> DocumentAdjustment:
-    editable(doc)
+    lines_editable(db, doc)
     before = audit.snapshot(row, ADJUSTMENT_FIELDS)
     _apply_adjustment(db, doc, row, body)
     db.flush()
@@ -1425,7 +1469,7 @@ def update_adjustment(db: Session, doc: Document, row: DocumentAdjustment, body:
 
 
 def remove_adjustment(db: Session, doc: Document, row: DocumentAdjustment, *, actor: audit.Actor) -> None:
-    editable(doc)
+    lines_editable(db, doc)
     row.is_active = False
     db.flush()
     audit.record(db, actor, row, act(doc, "adjustment_removed"), {"label": row.label}, None)
@@ -1452,7 +1496,7 @@ def children_rows(t: Tree, group_id: Optional[uuid.UUID]) -> list:
 
 
 def add_group(db: Session, doc: Document, body: dict, *, actor: audit.Actor) -> DocumentGroup:
-    editable(doc)
+    lines_editable(db, doc)
     parent = _group_of(db, doc, body.get("parent_id"))
     if parent is not None and parent.parent_id is not None:
         raise QuoteError(
@@ -1505,7 +1549,7 @@ def remove_group(db: Session, doc: Document, group_id, mode: Optional[str], *, a
     `keep_lines` moves its lines and sub-groups up one level, in their order,
     to where the group stood. The group's own discounts and surcharges belong
     to the group and go with it either way."""
-    editable(doc)
+    lines_editable(db, doc)
     group = _group_of(db, doc, group_id)
     t = tree(db, doc)
     lines, groups, adjustments = group_contents(t, group.id)
@@ -1560,7 +1604,7 @@ def move(
     One transaction, one audit entry. Positions are renumbered by the server
     in both containers, so they stay plain 10, 20, 30 … A group moves with
     everything inside it."""
-    editable(doc)
+    lines_editable(db, doc)
     if kind not in (LINE, GROUP):
         raise QuoteError("Choose a line or a group to move.")
     item = line_of(db, doc, item_id) if kind == LINE else _group_of(db, doc, item_id)
@@ -1743,7 +1787,7 @@ def add_picked(
 ) -> list[DocumentLine]:
     """Copy each pick into a line at the end of the group, in the order
     picked. Nothing links back: a later catalog change moves no quote."""
-    editable(doc)
+    lines_editable(db, doc)
     if not picks:
         raise QuoteError("Pick at least one thing to add.")
     if len(picks) > MAX_PICKS:

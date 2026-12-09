@@ -56,6 +56,7 @@ from sqlalchemy import (
     UniqueConstraint,
     event,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -171,6 +172,16 @@ class Document(CompanyScoped, Base):
     #: date, chosen by the system because nobody entered one. Finalizing needs
     #: the user's confirmation of it; typing a service date clears it.
     service_date_assumed: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    #: P3 (migration 0048). The billing-plan milestone this invoice bills, and
+    #: the share of the service it bills, in percent. `billing_share` is set on
+    #: an advance or partial invoice and on a credit note of one; a final
+    #: invoice has an item and no share (it bills the balance).
+    billing_item_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("billing_plan_items.id", ondelete="RESTRICT", use_alter=True, name="fk_documents_billing_item"),
+        nullable=True,
+    )
+    billing_share: Mapped[Optional[Any]] = mapped_column(QtyColumn(), nullable=True)
     #: Set on a version when a LATER version of the same chain is finalized.
     superseded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[Optional[uuid.UUID]] = mapped_column(
@@ -197,6 +208,10 @@ class Document(CompanyScoped, Base):
         Index("ix_documents_budget", "source_budget_id"),
         Index("ix_documents_linked_budget", "linked_budget_id"),
         Index("ix_documents_source_document", "source_document_id"),
+        Index("ix_documents_billing_item", "billing_item_id"),
+        CheckConstraint(
+            "billing_share IS NULL OR (billing_share > 0 AND billing_share <= 100)", name="ck_documents_billing_share"
+        ),
     )
 
 
@@ -340,6 +355,71 @@ class DocumentDispatch(CompanyScoped, Base):
 
 
 PAYMENT_METHODS: tuple[str, ...] = ("bank_transfer", "cash", "card", "other")
+
+
+BILLING_KINDS: tuple[str, ...] = ("advance", "partial", "final")
+BILLING_TRIGGERS: tuple[str, ...] = ("manual", "on_acceptance", "date", "on_delivery")
+
+
+class BillingPlan(CompanyScoped, Base):
+    """How a finalized quote is billed in more than one invoice (P3).
+
+    One active plan per quote. The plan is data about the quote, not part of
+    it: the quote is never changed. Never deleted — a plan that is no longer
+    wanted is retired with `is_active = False`, and only while none of its
+    invoices is finalized."""
+
+    __tablename__ = "billing_plans"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    quote_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="RESTRICT"), nullable=False
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        Index("ix_billing_plans_quote", "quote_id"),
+        Index("uq_billing_plans_active_quote", "quote_id", unique=True, postgresql_where=text("is_active")),
+    )
+
+
+class BillingPlanItem(CompanyScoped, Base):
+    """One milestone of a plan: an advance, a partial or the final invoice.
+
+    `percent` is the share of the service this invoice bills; the final item
+    has none, because it bills what is left. Once an invoice exists for an
+    item, the item is not changed any more."""
+
+    __tablename__ = "billing_plan_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("billing_plans.id", ondelete="RESTRICT"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    label: Mapped[str] = mapped_column(String(255), nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    percent: Mapped[Optional[Any]] = mapped_column(QtyColumn(), nullable=True)
+    trigger: Mapped[str] = mapped_column(String(16), nullable=False, server_default="manual")
+    due_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+
+    __table_args__ = (
+        CheckConstraint(_in("kind", BILLING_KINDS), name="ck_billing_plan_items_kind"),
+        CheckConstraint(_in("trigger", BILLING_TRIGGERS), name="ck_billing_plan_items_trigger"),
+        CheckConstraint(
+            "(kind = 'final' AND percent IS NULL) OR (kind <> 'final' AND percent > 0 AND percent < 100)",
+            name="ck_billing_plan_items_percent",
+        ),
+        UniqueConstraint("plan_id", "position", name="uq_billing_plan_items_position"),
+        Index("ix_billing_plan_items_plan", "plan_id"),
+    )
 
 
 class DocumentPayment(CompanyScoped, Base):

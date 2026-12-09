@@ -324,6 +324,41 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
         </ul>
       )}
 
+      {doc.plan_item_label && doc.plan_quote && (
+        <p className="mt-3 rounded-md border border-border-subtle bg-bg-secondary px-3 py-2 text-sm text-text-primary" data-testid="plan-banner">
+          Invoice of a billing plan: {doc.plan_item_label}, from quote{' '}
+          <Link href={`/quotes/${doc.plan_quote.id}`} className="text-accent hover:underline" data-testid="plan-quote-link">
+            {doc.plan_quote.number ?? 'draft'}
+          </Link>
+          . {draft ? 'Its lines are the quote\u2019s and cannot be changed here.' : null}
+          {doc.can_discard && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="ml-2"
+              disabled={!canEdit || busy}
+              title={!canEdit ? INVOICE_EDIT_REASON : undefined}
+              data-testid="discard-draft"
+              onClick={() =>
+                void (async () => {
+                  setBusy(true)
+                  setError(null)
+                  try {
+                    await invoiceApi.discard(doc.id)
+                    router.push(`/quotes/${doc.plan_quote?.id ?? ''}`)
+                  } catch (e) {
+                    setError(errorText(e, 'The draft could not be discarded. Try again.'))
+                    setBusy(false)
+                  }
+                })()
+              }
+            >
+              Discard this draft
+            </Button>
+          )}
+        </p>
+      )}
+
       {!credit && draft && doc.service_date_assumed && (
         <p className="mt-3 rounded-md border border-status-warning/40 bg-status-warning/10 px-3 py-2 text-sm text-text-primary" data-testid="service-date-note">
           <AlertTriangle className="mr-1 inline h-3 w-3" /> No service date was entered, so FilmBill used today&rsquo;s date,{' '}

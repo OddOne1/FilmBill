@@ -44,6 +44,8 @@ from .location import HotelStay, Location, LocationAttachment, ProjectLocation, 
 from .document_design import DocumentAsset, DocumentLayout, DocumentTheme
 from .call_sheet import CallSheet, CallSheetEvent, CallSheetRevision
 from .document import (
+    BillingPlan,
+    BillingPlanItem,
     Document,
     DocumentAdjustment,
     DocumentDispatch,
@@ -122,6 +124,8 @@ __all__ = [
     "DocumentAsset",
     "CallSheet",
     "CallSheetRevision",
+    "BillingPlan",
+    "BillingPlanItem",
     "Document",
     "DocumentAdjustment",
     "DocumentDispatch",

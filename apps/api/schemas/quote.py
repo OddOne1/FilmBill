@@ -195,6 +195,37 @@ class AdjustmentAmount(BaseModel):
     amount: str
 
 
+class ServiceTotals(BaseModel):
+    """The whole service of a quote an invoice of a billing plan bills part of (P3)."""
+
+    sum_positions: str
+    adjustments: list[AdjustmentAmount] = []
+    net: str
+    vat: list[VatRow] = []
+    vat_total: Optional[str] = None
+    gross: Optional[str] = None
+
+
+class BillingDeduction(BaseModel):
+    number: Optional[str] = None
+    date: Optional[str] = None
+    label: Optional[str] = None
+    rows: list[VatRow] = []
+    #: What the earlier invoice billed in all, summed by the server (rule 2).
+    gross: Optional[str] = None
+
+
+class BillingBlock(BaseModel):
+    """What kind of invoice of a billing plan this is and what it deducts (P3)."""
+
+    kind: Literal["advance", "partial", "final", "credit"]
+    label: Optional[str] = None
+    share: Optional[str] = None
+    position: Optional[int] = None
+    count: Optional[int] = None
+    deductions: list[BillingDeduction] = []
+
+
 class Totals(BaseModel):
     sum_positions: str
     adjustments: list[AdjustmentAmount] = []
@@ -202,6 +233,10 @@ class Totals(BaseModel):
     vat: list[VatRow] = []
     vat_total: Optional[str] = None
     gross: Optional[str] = None
+    #: Only on an invoice of a billing plan (and a credit note of one): `net`,
+    #: `vat` and `gross` above are what THIS document bills; the service is here.
+    service_total: Optional[ServiceTotals] = None
+    billing: Optional[BillingBlock] = None
 
 
 class QuoteSummary(BaseModel):

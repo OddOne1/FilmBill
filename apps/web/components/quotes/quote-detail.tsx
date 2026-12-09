@@ -19,6 +19,7 @@ import { InvoiceStatusBadge } from '../invoices/invoices-list'
 import { INVOICE_EDIT_REASON, invoiceApi } from '../invoices/invoice-api'
 import { StatusBadge } from './quotes-list'
 import { ActionDialog, DecisionDialog, FinalizeDialog, RefreshDialog, WithdrawDialog } from './quote-dialogs'
+import { BillingPlanPanel } from './billing-plan'
 import { EmailComposer, EmailsPanel } from './quote-email'
 import { BlurInput } from './quote-inputs'
 import { LinesEditor } from './quote-lines'
@@ -371,6 +372,11 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
           }
         />
       </div>
+      {quote.status !== 'draft' && (
+        <div className="mt-3">
+          <BillingPlanPanel quoteId={quote.id} currency={quote.currency} canEdit={can('invoices.edit')} />
+        </div>
+      )}
 
       {/* Side by side only where both have room; else the preview follows
           the totals. Either way it scales to its own width (Part 6). */}
@@ -820,10 +826,38 @@ export function Totals({ quote }: { quote: QuoteDetail }) {
   const t = quote.totals
   const money = (v: string | null | undefined) => formatMoney(v, quote.currency)
   if (!t) return <p className="text-sm text-text-secondary">The totals appear once every line can be priced.</p>
+  const billing = t.billing
+  // An invoice of a billing plan bills part of the quote's service (P3): show the
+  // whole service, what the earlier invoices took, and then what is billed now.
+  const partOfService = !!billing && billing.kind !== 'credit' && !!t.service_total
   return (
     <section aria-label="Totals" className="ml-auto max-w-sm space-y-1 text-sm" data-testid="quote-totals">
-      <Row label="Sum of positions" value={money(t.sum_positions)} />
-      {t.adjustments?.map((a) => <Row key={a.label} label={a.label} value={money(a.amount)} />)}
+      {partOfService && t.service_total && (
+        <div className="mb-2 space-y-1 border-b border-border-subtle pb-2" data-testid="billing-service">
+          <Row label="Whole service, net" value={money(t.service_total.net)} />
+          <Row label="Whole service, gross" value={money(t.service_total.gross)} testId="service-gross" />
+          {billing.deductions.map((d) => (
+            <Row
+              key={d.number ?? d.label ?? ''}
+              label={`Less ${d.number ?? 'invoice'}${d.label ? ` (${d.label})` : ''}`}
+              value={money(d.gross)}
+              testId="billing-deduction"
+            />
+          ))}
+          <p className="pt-1 text-xs text-text-secondary" data-testid="billing-caption">
+            {billing.kind === 'final'
+              ? 'This invoice bills what is left of the service.'
+              : `This invoice bills ${billing.share ? formatQuantity(billing.share) : '?'} % of the service.`}
+          </p>
+        </div>
+      )}
+      {billing?.kind === 'credit' && (
+        <p className="pb-1 text-xs text-text-secondary" data-testid="billing-caption">
+          This credit note cancels invoice {billing.label} in full.
+        </p>
+      )}
+      {!billing && <Row label="Sum of positions" value={money(t.sum_positions)} />}
+      {!billing && t.adjustments?.map((a) => <Row key={a.label} label={a.label} value={money(a.amount)} />)}
       <Row label="Total net" value={money(t.net)} strong testId="total-net" />
       {t.vat?.map((v) => <Row key={v.code} label={`VAT ${v.rate ? formatQuantity(v.rate) : '?'} % on ${money(v.net)}`} value={money(v.vat)} />)}
       <Row label="Total gross" value={money(t.gross)} strong testId="total-gross" />

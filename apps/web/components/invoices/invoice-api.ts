@@ -50,6 +50,8 @@ export const invoiceApi = {
   },
   create: (body: S['InvoiceCreate']) => api.post<InvoiceDetail>('/invoices', body),
   fromQuote: (quoteId: string, body: S['InvoiceFromQuote'] = {}) => api.post<InvoiceDetail>(`/quotes/${quoteId}/invoice`, body),
+  /** P3: set a draft invoice of a billing plan aside so its milestone can be invoiced again. */
+  discard: (id: string) => api.post<InvoiceDetail>(`/invoices/${id}/discard`, {}),
   creditNote: (id: string, reason: string | null) => api.post<InvoiceDetail>(`/invoices/${id}/credit-note`, { reason }),
   pay: (id: string, body: S['PaymentIn']) => api.post<InvoiceDetail>(`/invoices/${id}/payments`, body),
   voidPayment: (id: string, paymentId: string, reason: string | null) =>

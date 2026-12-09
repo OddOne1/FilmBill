@@ -547,6 +547,10 @@ def pg_db(pg_engine):
             for table in _APPEND_ONLY_TABLES:
                 conn.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER USER"))
             try:
+                # `documents.billing_item_id` -> `billing_plan_items` -> `billing_plans`
+                # -> `documents` is a cycle (P3), and `sorted_tables` leaves the
+                # foreign key that closes it out of its order. Cut it first.
+                conn.execute(text("UPDATE documents SET billing_item_id = NULL"))
                 for table in reversed(Base.metadata.sorted_tables):
                     conn.execute(table.delete())
             finally:
