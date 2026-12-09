@@ -7,18 +7,25 @@ import { errorText } from '@/components/design/design-api'
 import { fieldClass } from '@/components/design/fields'
 import { cn } from '@/lib/utils'
 import { useCompanyStore } from '@/stores/company-store'
-import { quoteApi, type DocumentText, type Language, type TextKind } from '@/components/quotes/quote-api'
+import { quoteApi, type DocumentText, type Language, type TextDocumentType, type TextKind } from '@/components/quotes/quote-api'
 
 /**
- * Settings → Company → Document texts (Q1, Q3): the intro and closing text a
- * new quote starts with, and the subject and text of the email it goes out
- * with, per language, with the variables filled in.
+ * Settings → Company → Document texts (Q1, Q3, I2): the intro and closing text
+ * a new quote, invoice or credit note starts with, and the subject and text of
+ * the email it goes out with, per language, with the variables filled in.
  *
- * A quote copies its intro and closing text when it is made; changing a
- * template here changes the next quote, never one already made. The email
+ * A document copies its intro and closing text when it is made; changing a
+ * template here changes the next one, never one already made. The email
  * wording is read when the composer opens. An empty box goes back to the
  * built-in text.
  */
+const TYPE_LABELS: Record<TextDocumentType, { title: string; noun: string }> = {
+  quote: { title: 'Quotes', noun: 'quote' },
+  invoice: { title: 'Invoices', noun: 'invoice' },
+  credit_note: { title: 'Credit notes', noun: 'credit note' },
+}
+const TYPE_ORDER: TextDocumentType[] = ['quote', 'invoice', 'credit_note']
+
 const KIND_LABELS: Record<TextKind, string> = {
   intro: 'Intro text',
   closing: 'Closing text',
@@ -45,24 +52,39 @@ export default function DocumentTextsPage() {
   }, [activeCompanyId])
 
   return (
-    <CompanySection title="Document texts" description="The intro and closing text of a new quote, and the email it goes out with —" permission="quotes.edit">
+    <CompanySection title="Document texts" description="The intro and closing text of a new quote, invoice or credit note, and the email it goes out with —" permission="quotes.edit">
       <p className="text-sm text-text-secondary">
-        Words in braces are filled in for each quote; the variables are listed under each text. A quote keeps the intro and closing text it was
-        made with; a change here applies to the next quote. The email wording is used the next time the email is written.
+        Words in braces are filled in for each document; the variables are listed under each text. A document keeps the intro and closing text it was
+        made with; a change here applies to the next one. The email wording is used the next time the email is written.
       </p>
       {error && (
         <p role="alert" className="mt-3 text-sm text-status-error">
           {error}
         </p>
       )}
-      <div className="mt-4 space-y-6">
-        {(texts ?? []).map((t) => (
-          <TextEditor
-            key={`${t.language}-${t.kind}`}
-            text={t}
-            onSaved={(next) => setTexts((all) => (all ?? []).map((x) => (x.language === next.language && x.kind === next.kind ? next : x)))}
-          />
-        ))}
+      <div className="mt-4 space-y-8">
+        {TYPE_ORDER.map((type) => {
+          const own = (texts ?? []).filter((t) => (t.document_type as TextDocumentType) === type)
+          if (own.length === 0) return null
+          return (
+            <div key={type} className="space-y-6" role="group" aria-label={TYPE_LABELS[type].title}>
+              <h2 className="border-b border-border pb-1 text-base font-semibold text-text-primary">{TYPE_LABELS[type].title}</h2>
+              {own.map((t) => (
+                <TextEditor
+                  key={`${t.document_type}-${t.language}-${t.kind}`}
+                  text={t}
+                  onSaved={(next) =>
+                    setTexts((all) =>
+                      (all ?? []).map((x) =>
+                        x.document_type === next.document_type && x.language === next.language && x.kind === next.kind ? next : x,
+                      ),
+                    )
+                  }
+                />
+              ))}
+            </div>
+          )
+        })}
       </div>
     </CompanySection>
   )
@@ -75,14 +97,16 @@ function TextEditor({ text, onSaved }: { text: DocumentText; onSaved: (next: Doc
   const [error, setError] = React.useState<string | null>(null)
   const [saved, setSaved] = React.useState(false)
   const language = text.language as Language
-  const label = `${KIND_LABELS[text.kind as TextKind]}, ${language === 'de' ? 'German' : 'English'}`
+  const type = text.document_type as TextDocumentType
+  // A quote's boxes keep the labels they always had; the others say which document they are for.
+  const label = `${type === 'quote' ? '' : `${TYPE_LABELS[type].noun[0].toUpperCase()}${TYPE_LABELS[type].noun.slice(1)} `}${KIND_LABELS[text.kind as TextKind]}, ${language === 'de' ? 'German' : 'English'}`
   const single = text.kind === 'email_subject'
 
   React.useEffect(() => {
     let live = true
     const timer = setTimeout(() => {
       quoteApi
-        .previewText(language, body, text.kind as TextKind)
+        .previewText(language, body, text.kind as TextKind, type)
         .then((r) => live && setPreview(r.text))
         .catch(() => live && setPreview(null))
     }, 300)
@@ -90,7 +114,7 @@ function TextEditor({ text, onSaved }: { text: DocumentText; onSaved: (next: Doc
       live = false
       clearTimeout(timer)
     }
-  }, [language, body, text.kind])
+  }, [language, body, text.kind, type])
 
   const unchanged = body === text.body
   return (
@@ -123,7 +147,7 @@ function TextEditor({ text, onSaved }: { text: DocumentText; onSaved: (next: Doc
               setBusy(true)
               setError(null)
               try {
-                const next = await quoteApi.setText(language, text.kind as TextKind, body)
+                const next = await quoteApi.setText(language, text.kind as TextKind, body, type)
                 setBody(next.body)
                 onSaved(next)
                 setSaved(true)
@@ -138,7 +162,7 @@ function TextEditor({ text, onSaved }: { text: DocumentText; onSaved: (next: Doc
           Save
         </Button>
         {unchanged && !saved && <span className="text-xs text-text-tertiary">Nothing changed yet.</span>}
-        {saved && <span className="text-xs text-status-success">Saved. {single || text.kind === 'email_body' ? 'The next email uses it.' : 'New quotes use it.'}</span>}
+        {saved && <span className="text-xs text-status-success">Saved. {single || text.kind === 'email_body' ? 'The next email uses it.' : `New ${TYPE_LABELS[type].noun}s use it.`}</span>}
         {!text.is_default && (
           <button
             type="button"

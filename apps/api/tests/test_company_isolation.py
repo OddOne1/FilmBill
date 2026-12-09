@@ -218,6 +218,8 @@ def _document_cases(prefix: str) -> dict:
         f"POST {item}/finalize": {"body": {}},
         f"GET {item}/pdf": {"body": None},
         f"POST {item}/mark-sent": {"body": {"note": "Stolen"}},
+        f"GET {item}/email-draft": {"body": None},
+        f"POST {item}/send-email": {"body": {"to": ["stolen@example.com"], "subject": "Stolen", "body": "Stolen"}},
         f"GET {item}/pick-options": {"body": None},
         f"POST {item}/lines/pick": {"body": {"picks": [{"source": "item", "id": "00000000-0000-4000-8000-000000000001"}]}},
         f"POST {item}/groups": {"body": {"title": "Stolen"}},

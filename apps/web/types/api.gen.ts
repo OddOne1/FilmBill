@@ -3645,6 +3645,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/credit-notes/{doc_id}/email-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Email Draft Credit Note
+         * @description The composer's starting point. Sends nothing, writes nothing.
+         */
+        get: operations["email_draft_credit_note_credit_notes__doc_id__email_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/credit-notes/{doc_id}/finalize": {
         parameters: {
             query?: never;
@@ -3884,6 +3904,27 @@ export interface paths {
         get: operations["preview_credit_note_credit_notes__doc_id__preview_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/credit-notes/{doc_id}/send-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Email Credit Note
+         * @description Queue the stored PDF for sending. Answers at once: the mail worker
+         *     sends it, and the document's `emails` list says what happened.
+         */
+        post: operations["send_email_credit_note_credit_notes__doc_id__send_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5315,6 +5356,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invoices/{doc_id}/email-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Email Draft Invoice
+         * @description The composer's starting point. Sends nothing, writes nothing.
+         */
+        get: operations["email_draft_invoice_invoices__doc_id__email_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{doc_id}/finalize": {
         parameters: {
             query?: never;
@@ -5588,6 +5649,27 @@ export interface paths {
         get: operations["preview_invoice_invoices__doc_id__preview_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{doc_id}/send-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Email Invoice
+         * @description Queue the stored PDF for sending. Answers at once: the mail worker
+         *     sends it, and the document's `emails` list says what happened.
+         */
+        post: operations["send_email_invoice_invoices__doc_id__send_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13654,6 +13736,12 @@ export interface components {
         DocumentTextPreviewIn: {
             /** Body */
             body: string;
+            /**
+             * Document Type
+             * @default quote
+             * @enum {string}
+             */
+            document_type: "quote" | "invoice" | "credit_note";
             /**
              * Kind
              * @default intro
@@ -26860,6 +26948,39 @@ export interface operations {
             };
         };
     };
+    email_draft_credit_note_credit_notes__doc_id__email_draft_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     finalize_credit_note_credit_notes__doc_id__finalize_post: {
         parameters: {
             query?: never;
@@ -27354,6 +27475,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_email_credit_note_credit_notes__doc_id__send_email_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetail"];
                 };
             };
             /** @description Validation Error */
@@ -30103,6 +30261,39 @@ export interface operations {
             };
         };
     };
+    email_draft_invoice_invoices__doc_id__email_draft_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     finalize_invoice_invoices__doc_id__finalize_post: {
         parameters: {
             query?: never;
@@ -30672,6 +30863,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_email_invoice_invoices__doc_id__send_email_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetail"];
                 };
             };
             /** @description Validation Error */

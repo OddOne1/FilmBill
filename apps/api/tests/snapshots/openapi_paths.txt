@@ -50,6 +50,7 @@ GET /company/tax/rules
 GET /credit-notes
 GET /credit-notes/{doc_id}
 GET /credit-notes/{doc_id}/draft.pdf
+GET /credit-notes/{doc_id}/email-draft
 GET /credit-notes/{doc_id}/finalize-check
 GET /credit-notes/{doc_id}/pdf
 GET /credit-notes/{doc_id}/pick-options
@@ -85,6 +86,7 @@ GET /health/storage
 GET /invoices
 GET /invoices/{doc_id}
 GET /invoices/{doc_id}/draft.pdf
+GET /invoices/{doc_id}/email-draft
 GET /invoices/{doc_id}/finalize-check
 GET /invoices/{doc_id}/pdf
 GET /invoices/{doc_id}/pick-options
@@ -293,6 +295,7 @@ POST /credit-notes/{doc_id}/lines/pick
 POST /credit-notes/{doc_id}/lines/{line_id}/remove
 POST /credit-notes/{doc_id}/mark-sent
 POST /credit-notes/{doc_id}/move
+POST /credit-notes/{doc_id}/send-email
 POST /crew
 POST /crew/import
 POST /crew/import/preview
@@ -343,6 +346,7 @@ POST /invoices/{doc_id}/mark-sent
 POST /invoices/{doc_id}/move
 POST /invoices/{doc_id}/payments
 POST /invoices/{doc_id}/payments/{payment_id}/void
+POST /invoices/{doc_id}/send-email
 POST /locations
 POST /locations/coordinates
 POST /locations/resolve-link

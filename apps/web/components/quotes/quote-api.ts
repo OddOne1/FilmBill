@@ -31,6 +31,8 @@ export type PickOption = S['PickOption']
 export type EmailDraft = S['EmailDraft']
 export type EmailOut = S['EmailOut']
 export type TextKind = S['DocumentTextOut']['kind']
+/** The three kinds of document whose wording a company can set (I2 added the last two). */
+export type TextDocumentType = 'quote' | 'invoice' | 'credit_note'
 export type TreeNode = S['TreeNode']
 export type LinkedBudget = S['LinkedBudget']
 export type PaymentTermsChoice = QuoteDetail['payment_terms_choice']
@@ -95,10 +97,10 @@ export const quoteApi = {
   withdraw: (id: string, reason: string) => api.post<QuoteDetail>(`/quotes/${id}/withdraw`, { reason }),
   newVersion: (id: string) => api.post<QuoteDetail>(`/quotes/${id}/new-version`, {}),
   texts: () => api.get<DocumentTextList>('/company/document-texts'),
-  setText: (language: Language, kind: TextKind, body: string) =>
-    api.put<DocumentText>(`/company/document-texts/quote/${language}/${kind}`, { body }),
-  previewText: (language: Language, body: string, kind: TextKind = 'intro') =>
-    api.post<S['DocumentTextPreview']>('/company/document-texts/preview', { language, body, kind }),
+  setText: (language: Language, kind: TextKind, body: string, documentType: TextDocumentType = 'quote') =>
+    api.put<DocumentText>(`/company/document-texts/${documentType}/${language}/${kind}`, { body }),
+  previewText: (language: Language, body: string, kind: TextKind = 'intro', documentType: TextDocumentType = 'quote') =>
+    api.post<S['DocumentTextPreview']>('/company/document-texts/preview', { language, body, kind, document_type: documentType }),
   /** Q3: the composer's starting point. Sends nothing. */
   emailDraft: (id: string) => api.get<EmailDraft>(`/quotes/${id}/email-draft`),
   /** Q3: queue the stored PDF for sending. Answers at once with the quote; its `emails` say what happened. */

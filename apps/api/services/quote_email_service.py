@@ -1,10 +1,14 @@
-"""Emailing a finalized quote (Q3, prompt 54).
+"""Emailing a finalized quote, invoice or credit note (Q3, prompt 54; I2).
 
-The quote leaves the app as **one message** with its **stored PDF** attached.
+The document leaves the app as **one message** with its **stored PDF** attached.
+One service for the three types: the wording, the audit actions and the
+messages are named for the document's type (`qs.noun`, `qs.act`), nothing else
+differs.
+
 Two halves, in two processes:
 
 * the API (`compose`, `queue`) checks everything a person can fix, writes the
-  `quote.email_queued` audit row in the request's transaction and hands the
+  `<type>.email_queued` audit row in the request's transaction and hands the
   worker a plain dict of what to send;
 * the worker (`tasks/email_tasks.send_document_email`) fetches the stored PDF,
   checks its SHA-256, sends, writes the mail log, and calls `after_accepted`
@@ -54,6 +58,10 @@ STALE_QUEUE_MINUTES = 10
 #: server is the judge of the rest; this refuses what can never be an address
 #: and anything that could break a header.
 _ADDRESS = re.compile(r"^[^\s@,;<>()\[\]\\\"]+@[^\s@,;<>()\[\]\\\".]+(\.[^\s@,;<>()\[\]\\\".]+)+$")
+
+
+#: Where a document's own screen is, for the notification's link.
+LINKS = {qs.QUOTE: "/quotes", qs.INVOICE: "/invoices", qs.CREDIT_NOTE: "/credit-notes"}
 
 
 class StoredPdfMismatch(RuntimeError):
@@ -118,12 +126,19 @@ def email_values(db: Session, doc: Document, user: User, company) -> dict[str, s
     values["number"] = doc.number or ""
     values["sender_name"] = sender_name(user)
     values["company_name"] = company.display_name
+    if doc.type == qs.INVOICE:
+        # The same sentence the PDF carries: with the due date when there is
+        # one, without it when the payment terms left it blank.
+        key = "payment_due" if doc.due_date else "payment_ref_only"
+        values["payment_request"] = qs.quote_labels.label(
+            key, doc.language, date=qs.quote_labels.fmt_date(doc.due_date, doc.language), number=doc.number or ""
+        )
     return values
 
 
 def filled(db: Session, doc: Document, user: User, company, kind: str) -> str:
-    template = qs.text_template(db, doc.company_id, doc.language, kind)
-    return qs.fill_text(template, email_values(db, doc, user, company), qs.EMAIL_VARIABLES)
+    template = qs.text_template(db, doc.company_id, doc.language, kind, doc.type)
+    return qs.fill_text(template, email_values(db, doc, user, company), qs.variables_for(kind, doc.type))
 
 
 def html_from_text(text: str) -> str:
@@ -138,7 +153,7 @@ def html_from_text(text: str) -> str:
 
 
 def attachment_name(doc: Document) -> str:
-    suffix = f"-v{doc.version}" if doc.version > 1 else ""
+    suffix = f"-v{doc.version}" if doc.version > 1 and doc.type == qs.QUOTE else ""
     return f"{doc.number}{suffix}.pdf"
 
 
@@ -256,7 +271,9 @@ def queue(
     if not to_list:
         raise qs.QuoteError("This email has no recipient. Add at least one address to To.")
     if len(to_list) + len(cc_list) > MAX_RECIPIENTS:
-        raise qs.QuoteError(f"A quote goes to at most {MAX_RECIPIENTS} addresses in one email. Remove some, or send it twice.")
+        raise qs.QuoteError(
+            f"A {qs.noun(locked)} goes to at most {MAX_RECIPIENTS} addresses in one email. Remove some, or send it twice."
+        )
     subject = (subject or "").strip()
     body = (body or "").strip()
     if not subject:
@@ -266,7 +283,7 @@ def queue(
     if len(subject) > MAX_SUBJECT:
         raise qs.QuoteError(f"The subject is longer than {MAX_SUBJECT} characters. Shorten it.")
     if not body:
-        raise qs.QuoteError("This email has no text. Write a short message to go with the quote.")
+        raise qs.QuoteError(f"This email has no text. Write a short message to go with the {qs.noun(locked)}.")
     if len(body) > MAX_BODY:
         raise qs.QuoteError(f"The message is longer than {MAX_BODY} characters. Shorten it.")
     if version.pdf_bytes > MAX_PDF_BYTES:
@@ -277,12 +294,12 @@ def queue(
         last = sent[-1]
         where = ", ".join((last.recipients or {}).get("to") or []) or "the customer"
         raise qs.QuoteConflict(
-            f"This quote was already emailed to {where} on {last.at.date().isoformat()}. "
+            f"This {qs.noun(locked)} was already emailed to {where} on {last.at.date().isoformat()}. "
             "Tick “Send again” to email it once more."
         )
     if _in_flight(db, locked, now) is not None:
         raise qs.QuoteConflict(
-            "An email for this quote is already waiting to go out. Give it a minute; if it stays waiting, "
+            f"An email for this {qs.noun(locked)} is already waiting to go out. Give it a minute; if it stays waiting, "
             "ask your administrator whether the mail worker is running."
         )
     recent = (
@@ -290,16 +307,18 @@ def queue(
         .filter(
             AuditEvent.entity_type == "documents",
             AuditEvent.entity_id == locked.id,
-            AuditEvent.action == "quote.email_queued",
+            AuditEvent.action == qs.act(locked, "email_queued"),
             AuditEvent.created_at > now - timedelta(seconds=DOUBLE_CLICK_SECONDS),
         )
         .first()
     )
     if recent is not None:
-        raise qs.QuoteConflict("This quote was just queued for sending. Give it a minute before sending it again.")
+        raise qs.QuoteConflict(
+            f"This {qs.noun(locked)} was just queued for sending. Give it a minute before sending it again."
+        )
 
     audit.record(
-        db, actor, locked, "quote.email_queued", None,
+        db, actor, locked, qs.act(locked, "email_queued"), None,
         {"to": to_list, "cc": cc_list, "copy_to_me": bool(copy_to_me), "version": locked.version, "sha256": version.pdf_sha256},
     )
     return {
@@ -329,7 +348,9 @@ def log_subject(doc: Document) -> str:
     """What the instance-level mail log says the mail was: the number, never
     the wording a person typed (D-row: a company's text is not the instance
     administrator's business)."""
-    return f"Quote {doc.number}" + (f" version {doc.version}" if doc.version > 1 else "")
+    return f"{qs.noun(doc).capitalize()} {doc.number}" + (
+        f" version {doc.version}" if doc.version > 1 and doc.type == qs.QUOTE else ""
+    )
 
 
 def after_accepted(
@@ -357,7 +378,7 @@ def after_accepted(
     doc.sent_at = doc.sent_at or datetime.now(timezone.utc)
     db.flush()
     audit.record(
-        db, audit.Actor(user_id=user_id, company_id=doc.company_id), doc, "quote.emailed",
+        db, audit.Actor(user_id=user_id, company_id=doc.company_id), doc, qs.act(doc, "emailed"),
         {"status": before}, {"status": doc.status, "to": to, "cc": cc, "sha256": version.pdf_sha256},
     )
 
@@ -374,22 +395,22 @@ def after_failed(
 
     No dispatch row — nothing was sent — and the quote's status stays."""
     audit.record(
-        db, audit.Actor(user_id=user_id, company_id=doc.company_id), doc, "quote.email_failed", None,
+        db, audit.Actor(user_id=user_id, company_id=doc.company_id), doc, qs.act(doc, "email_failed"), None,
         {"to": to, "error": error[:500]},
     )
     if user_id is None:
         return
-    label = f"{doc.number}" + (f" version {doc.version}" if doc.version > 1 else "")
+    label = f"{doc.number}" + (f" version {doc.version}" if doc.version > 1 and doc.type == qs.QUOTE else "")
     db.add(
         Notification(
             user_id=user_id,
             type=NotificationType.document,
-            title=f"The email for quote {label} was not sent",
+            title=f"The email for {qs.noun(doc)} {label} was not sent",
             body=(
                 f"The mail server did not take the message to {', '.join(to)}: {error[:300]} "
-                "Open the quote to try again, or download the PDF and send it yourself."
+                f"Open the {qs.noun(doc)} to try again, or download the PDF and send it yourself."
             ),
-            link=f"/quotes/{doc.id}",
+            link=f"{LINKS.get(doc.type, '/quotes')}/{doc.id}",
             read=False,
         )
     )

@@ -16,7 +16,7 @@ serves the bytes stored at finalize, checked against their SHA-256.
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -93,7 +93,7 @@ PDF_CHANGED = (
     "The stored PDF of this quote no longer matches the file made at finalize. "
     "Do not send it; tell your administrator."
 )
-TEXT_TYPES = ("quote",)
+TEXT_TYPES = ("quote", "invoice", "credit_note")
 
 
 def _not_found():
@@ -854,16 +854,43 @@ def mark_sent(
 # ─── Email (Q3) ─────────────────────────────────────────────────────────────
 
 
-@router.get("/quotes/{quote_id}/email-draft", response_model=EmailDraft)
-def email_draft(quote_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
-    """The composer's starting point: recipients on file, the company's
-    wording filled in, the attachment. Sends nothing, writes nothing."""
-    doc = _quote(db, membership, quote_id)
+def email_draft_for(db: Session, membership: Membership, doc: Document) -> EmailDraft:
+    """The composer's starting point for a quote, invoice or credit note
+    (I2 serves the last two from its own routes): recipients on file, the
+    company's wording filled in, the attachment. Sends nothing, writes nothing."""
     data = _read(lambda: email_service.compose(db, membership, doc))
     return EmailDraft(
         **{**data, "suggestions": [EmailSuggestion(**s) for s in data["suggestions"]],
            "earlier": [EarlierSend(**e) for e in data["earlier"]]},
     )
+
+
+def queue_email_for(
+    db: Session, membership: Membership, request: Request, doc: Document, body: SendEmailRequest
+) -> None:
+    """Check, audit, commit, THEN hand the worker the job — for any of the
+    three document types. The caller builds the answer."""
+    from ..tasks.celery_app import send_task_safe
+    from ..tasks.email_tasks import send_document_email
+
+    job = _run(
+        db,
+        lambda: email_service.queue(
+            db, membership, doc, to=body.to, cc=body.cc, subject=body.subject, body=body.body,
+            copy_to_me=body.copy_to_me, send_again=body.send_again, actor=_actor(request, membership),
+        ),
+    )
+    # After the commit: the worker must find the document in the state it was
+    # checked in. The dispatcher writes the `queued` mail-log row.
+    send_task_safe(send_document_email, ", ".join(job["to"]), **job)
+    db.refresh(doc)
+
+
+@router.get("/quotes/{quote_id}/email-draft", response_model=EmailDraft)
+def email_draft(quote_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    """The composer's starting point: recipients on file, the company's
+    wording filled in, the attachment. Sends nothing, writes nothing."""
+    return email_draft_for(db, membership, _quote(db, membership, quote_id))
 
 
 @router.post("/quotes/{quote_id}/send-email", response_model=QuoteDetail, status_code=status.HTTP_202_ACCEPTED)
@@ -876,21 +903,8 @@ def send_email(
 ):
     """Queue the quote's PDF for sending. Answers at once: the mail worker
     sends it, and the quote's `emails` list says what happened."""
-    from ..tasks.celery_app import send_task_safe
-    from ..tasks.email_tasks import send_document_email
-
     doc = _quote(db, membership, quote_id)
-    job = _run(
-        db,
-        lambda: email_service.queue(
-            db, membership, doc, to=body.to, cc=body.cc, subject=body.subject, body=body.body,
-            copy_to_me=body.copy_to_me, send_again=body.send_again, actor=_actor(request, membership),
-        ),
-    )
-    # After the commit: the worker must find the quote in the state it was
-    # checked in. The dispatcher writes the `queued` mail-log row.
-    send_task_safe(send_document_email, ", ".join(job["to"]), **job)
-    db.refresh(doc)
+    queue_email_for(db, membership, request, doc, body)
     detail = _detail(db, membership, doc)
     # The `queued` row is written by the dispatcher a moment after this
     # answer; the page must already poll.
@@ -993,8 +1007,8 @@ def document_texts(db: Session = Depends(get_db), membership: Membership = Depen
                 texts.append(
                     DocumentTextOut(
                         document_type=document_type, language=language, kind=kind,
-                        body=row.body if row is not None else service.DEFAULT_TEXTS[(language, kind)],
-                        is_default=row is None, variables=list(service.variables_for(kind)),
+                        body=row.body if row is not None else service.DEFAULT_TEXTS_BY_TYPE[document_type][(language, kind)],
+                        is_default=row is None, variables=list(service.variables_for(kind, document_type)),
                     )
                 )
     return DocumentTextList(texts=texts, variables=list(service.TEXT_VARIABLES))
@@ -1036,8 +1050,8 @@ def set_document_text(
     db.commit()
     return DocumentTextOut(
         document_type=document_type, language=language, kind=kind,
-        body=text or service.DEFAULT_TEXTS[(language, kind)], is_default=not text,
-        variables=list(service.variables_for(kind)),
+        body=text or service.DEFAULT_TEXTS_BY_TYPE[document_type][(language, kind)], is_default=not text,
+        variables=list(service.variables_for(kind, document_type)),
     )
 
 
@@ -1050,9 +1064,16 @@ def preview_document_text(body: DocumentTextPreviewIn, membership: Membership = 
         "valid_until": service.quote_labels.fmt_date(date.today(), body.language),
         "contact_name": " ".join(p for p in (membership.user.first_name, membership.user.last_name) if p)
         or membership.user.email,
-        "number": "AN-2026-014",
+        "number": {"invoice": "AR-2026-014", "credit_note": "KR-2026-003"}.get(body.document_type, "AN-2026-014"),
+        "due_date": service.quote_labels.fmt_date(date.today() + timedelta(days=14), body.language),
+        "payment_request": service.quote_labels.label(
+            "payment_due", body.language,
+            date=service.quote_labels.fmt_date(date.today() + timedelta(days=14), body.language), number="AR-2026-014",
+        ),
         "sender_name": " ".join(p for p in (membership.user.first_name, membership.user.last_name) if p)
         or membership.user.email,
         "company_name": membership.company.display_name,
     }
-    return DocumentTextPreview(text=service.fill_text(body.body, sample, service.variables_for(body.kind)))
+    return DocumentTextPreview(
+        text=service.fill_text(body.body, sample, service.variables_for(body.kind, body.document_type))
+    )

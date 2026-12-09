@@ -812,6 +812,23 @@ INVOICE_TEXTS: dict[tuple[str, str], str] = {
         "Thank you for your order. Please transfer the invoice amount and quote the invoice number.\n\n"
         "Kind regards\n{contact_name}"
     ),
+    # The email an invoice goes out with. [Guessing] — written by Claude.
+    ("de", "email_subject"): "Rechnung {number} – {project_name}",
+    ("de", "email_body"): (
+        "Guten Tag,\n\n"
+        "anbei erhalten Sie unsere Rechnung {number} zum Projekt {project_name}. "
+        "{payment_request}\n\n"
+        "Bei Fragen melden wir uns gerne.\n\n"
+        "Freundliche Grüße\n{sender_name}\n{company_name}"
+    ),
+    ("en", "email_subject"): "Invoice {number} – {project_name}",
+    ("en", "email_body"): (
+        "Hello,\n\n"
+        "please find our invoice {number} for {project_name} attached. "
+        "{payment_request}\n\n"
+        "Please get in touch if you have any questions.\n\n"
+        "Kind regards\n{sender_name}\n{company_name}"
+    ),
 }
 CREDIT_NOTE_TEXTS: dict[tuple[str, str], str] = {
     ("de", "intro"): (
@@ -830,6 +847,21 @@ CREDIT_NOTE_TEXTS: dict[tuple[str, str], str] = {
         "The amount will be credited or refunded to you.\n\n"
         "Kind regards\n{contact_name}"
     ),
+    # The email a credit note goes out with. [Guessing] — written by Claude.
+    ("de", "email_subject"): "Gutschrift {number} – {project_name}",
+    ("de", "email_body"): (
+        "Guten Tag,\n\n"
+        "anbei erhalten Sie unsere Gutschrift {number} zum Projekt {project_name}.\n\n"
+        "Bei Fragen melden wir uns gerne.\n\n"
+        "Freundliche Grüße\n{sender_name}\n{company_name}"
+    ),
+    ("en", "email_subject"): "Credit note {number} – {project_name}",
+    ("en", "email_body"): (
+        "Hello,\n\n"
+        "please find our credit note {number} for {project_name} attached.\n\n"
+        "Please get in touch if you have any questions.\n\n"
+        "Kind regards\n{sender_name}\n{company_name}"
+    ),
 }
 DEFAULT_TEXTS_BY_TYPE = {QUOTE: DEFAULT_TEXTS, INVOICE: INVOICE_TEXTS, CREDIT_NOTE: CREDIT_NOTE_TEXTS}
 TEXT_VARIABLES = ("customer_name", "project_name", "valid_until", "contact_name")
@@ -837,8 +869,18 @@ TEXT_VARIABLES = ("customer_name", "project_name", "valid_until", "contact_name"
 EMAIL_VARIABLES = TEXT_VARIABLES + ("number", "sender_name", "company_name")
 
 
-def variables_for(kind: str) -> tuple[str, ...]:
-    return EMAIL_VARIABLES if kind.startswith("email_") else TEXT_VARIABLES
+def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
+    """The words in braces a text of this kind and document type can use.
+
+    A quote knows `valid_until`. An invoice's email knows `due_date` instead;
+    its intro and closing text are written when the draft is made, before any
+    due date exists, so they know neither. A credit note has neither."""
+    email = kind.startswith("email_")
+    names = EMAIL_VARIABLES if email else TEXT_VARIABLES
+    if document_type == QUOTE:
+        return names
+    names = tuple(n for n in names if n != "valid_until")
+    return names + ("due_date", "payment_request") if (email and document_type == INVOICE) else names
 
 
 def text_template(db: Session, company_id, language: str, kind: str, document_type: str = QUOTE) -> str:
@@ -870,6 +912,7 @@ def text_values(db: Session, doc: Document, project_row: Optional[Project] = Non
         # A quote without a project (Q2) names its subject instead.
         "project_name": project_row.name if project_row is not None else (doc.title or ""),
         "valid_until": quote_labels.fmt_date(doc.valid_until, doc.language),
+        "due_date": quote_labels.fmt_date(doc.due_date, doc.language) if doc.due_date else "",
         "contact_name": contact_name(db, doc) or "",
     }
 
