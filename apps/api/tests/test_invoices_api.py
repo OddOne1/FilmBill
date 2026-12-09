@@ -327,6 +327,21 @@ def test_a_service_date_that_is_emptied_still_blocks_and_says_so(pg_client, worl
     assert refused.status_code == 422 and "service date or period" in refused.json()["detail"]
 
 
+def test_an_invoice_from_a_quote_in_a_project_takes_the_projects_calendar_window(pg_client, world, s3, gotenberg_stub):
+    _block(pg_client, world, "2027-04-12", "2027-04-14")
+    quote = _finalized_quote(pg_client, world)  # in the world's project, with no service period of its own
+    assert quote["project_id"] == world["project"]["id"] and quote["service_period_start"] is None
+    draft = _invoice_from(pg_client, world, quote)
+    assert (draft["service_period_start"], draft["service_period_end"], draft["service_date_assumed"]) == ("2027-04-12", "2027-04-14", False)
+    assert pg_client.get(f"/invoices/{draft['id']}/finalize-check", headers=_h(world)).json()["service_date_assumed"] is None
+
+
+def test_an_invoice_from_a_quote_in_a_project_without_days_gets_todays_date(pg_client, world, s3, gotenberg_stub):
+    quote = _finalized_quote(pg_client, world)
+    draft = _invoice_from(pg_client, world, quote)
+    assert draft["service_date_assumed"] is True
+
+
 def test_an_invoice_from_a_quote_with_a_service_period_keeps_it(pg_client, world, s3, gotenberg_stub):
     quote = _create(pg_client, world, _factors_budget(pg_client, world))
     pg_client.patch(f"/quotes/{quote['id']}", headers=_h(world), json=SERVICE_PERIOD).raise_for_status()

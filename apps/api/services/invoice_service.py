@@ -323,15 +323,17 @@ def create_from_quote(db: Session, membership, quote_row: Document, *, actor: au
     doc.payment_terms_text = quote_row.payment_terms_text
     doc.tax_override_code = quote_row.tax_override_code
     doc.tax_override_reason = quote_row.tax_override_reason
-    # The quote's own service period travels with it; a quote without one gives
-    # the invoice today's date, to be confirmed at finalize (never a block).
+    # The quote's own service period travels with it. A quote without one gives
+    # the invoice its project's calendar window when the project has days, else
+    # today's date, to be confirmed at finalize (never a block).
     if quote_row.service_period_start is not None:
         doc.service_period_start = quote_row.service_period_start
         doc.service_period_end = quote_row.service_period_end
     else:
-        doc.service_period_start = numbering.document_date_in_company_timezone(company)
-        doc.service_period_end = None
-        doc.service_date_assumed = True
+        project = db.get(Project, quote_row.project_id) if quote_row.project_id else None
+        if project is not None and project.company_id != quote_row.company_id:
+            project = None
+        default_service_period(db, membership, doc, project)
     copy_tree(db, quote_row, doc)
     q._fill_texts(db, doc)
     q.propose_lines(db, company, doc, q.active_lines(db, doc))
