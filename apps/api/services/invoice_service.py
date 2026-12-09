@@ -33,7 +33,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Iterable, Optional
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from ..models.document import (
@@ -45,7 +45,7 @@ from ..models.document import (
     DocumentPayment,
 )
 from ..models.party import Party
-from ..models.project import Project
+from ..models.project import Project, ProjectDay
 from . import audit, number_series as numbering, quote_service as q
 from .permissions import scoped
 
@@ -247,6 +247,40 @@ def _new_document(db: Session, membership, *, doc_type: str, party_row: Party, r
     return doc
 
 
+# ─── The service date ───────────────────────────────────────────────────────
+
+
+def project_window(db: Session, project: Optional[Project]) -> Optional[tuple[date, date]]:
+    """First and last day on a project's calendar (its active production
+    days), or `None` when the calendar holds nothing. One day gives a window
+    of one day."""
+    if project is None:
+        return None
+    first, last = (
+        db.query(func.min(ProjectDay.date), func.max(ProjectDay.date))
+        .filter(ProjectDay.project_id == project.id, ProjectDay.company_id == project.company_id, ProjectDay.is_active.is_(True))
+        .one()
+    )
+    return (first, last) if first is not None and last is not None else None
+
+
+def default_service_period(db: Session, membership, doc: Document, project: Optional[Project]) -> None:
+    """Give a new invoice a service date so that finalizing is not blocked.
+
+    From a project's calendar when there is a project and it holds days (one
+    day is one date); otherwise today's date in the company's timezone, and
+    then `service_date_assumed` is set, so the user confirms it at finalize."""
+    window = project_window(db, project)
+    if window is not None:
+        doc.service_period_start, doc.service_period_end = window
+        doc.service_date_assumed = False
+        return
+    today = numbering.document_date_in_company_timezone(membership.company)
+    doc.service_period_start = today
+    doc.service_period_end = None
+    doc.service_date_assumed = True
+
+
 # ─── Create ─────────────────────────────────────────────────────────────────
 
 
@@ -289,8 +323,15 @@ def create_from_quote(db: Session, membership, quote_row: Document, *, actor: au
     doc.payment_terms_text = quote_row.payment_terms_text
     doc.tax_override_code = quote_row.tax_override_code
     doc.tax_override_reason = quote_row.tax_override_reason
-    doc.service_period_start = quote_row.service_period_start
-    doc.service_period_end = quote_row.service_period_end
+    # The quote's own service period travels with it; a quote without one gives
+    # the invoice today's date, to be confirmed at finalize (never a block).
+    if quote_row.service_period_start is not None:
+        doc.service_period_start = quote_row.service_period_start
+        doc.service_period_end = quote_row.service_period_end
+    else:
+        doc.service_period_start = numbering.document_date_in_company_timezone(company)
+        doc.service_period_end = None
+        doc.service_date_assumed = True
     copy_tree(db, quote_row, doc)
     q._fill_texts(db, doc)
     q.propose_lines(db, company, doc, q.active_lines(db, doc))
@@ -314,6 +355,7 @@ def create(db: Session, membership, *, party_row: Party, language: Optional[str]
         project_id=project_row.id if project_row is not None else None, actor=actor,
         title=subject or (project_row.name if project_row is not None else None),
     )
+    default_service_period(db, membership, doc, project_row)
     q._fill_texts(db, doc, project_row)
     audit.record(
         db, actor, doc, q.act(doc, "created"), None,
@@ -420,7 +462,11 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
         if not reason:
             raise QuoteError("A credit note needs its reason. Say why the invoice is credited.")
         doc.credit_reason = reason
-    return q.update_header(db, membership, doc, changes, actor=actor)
+    typed_service_date = "service_period_start" in changes or "service_period_end" in changes
+    done = q.update_header(db, membership, doc, changes, actor=actor)
+    if typed_service_date:
+        doc.service_date_assumed = False  # somebody chose it: nothing left to confirm
+    return done
 
 
 # ─── Finalize ───────────────────────────────────────────────────────────────
@@ -499,6 +545,16 @@ def finalize_check(db: Session, membership, doc: Document, document_date: Option
     for check in _extra_checks(db, membership, doc, when):
         result["checks"].append({"code": check.code, "message": check.message, "blocking": check.blocking})
     result["due_date"] = due_date_for(doc, when).isoformat() if doc.type == INVOICE and due_date_for(doc, when) else None
+    result["service_date_assumed"] = None
+    if doc.type == INVOICE and doc.service_date_assumed and doc.service_period_start is not None:
+        day = doc.service_period_start
+        result["service_date_assumed"] = {
+            "day": day.isoformat(),
+            "message": (
+                f"No service date was entered, so FilmBill used today's date, {day.strftime('%d.%m.%Y')}. "
+                "The invoice will state that the service was provided on this day."
+            ),
+        }
     return result
 
 
@@ -511,6 +567,7 @@ def finalize(
     due_date: Optional[date],
     confirm_out_of_order: bool,
     actor: audit.Actor,
+    confirm_service_date: bool = False,
 ) -> Document:
     """Number, render, store, snapshot — one transaction, no commit here.
 
@@ -533,10 +590,21 @@ def finalize(
     blocking = [c["message"] for c in checked["checks"] if c["blocking"]]
     if blocking:
         raise QuoteError(" ".join(blocking))
-    return q.finalize(
+    assumed = checked.get("service_date_assumed")
+    if assumed and not confirm_service_date:
+        raise QuoteConflict(
+            assumed["message"] + " Confirm this date, or change it under Service from, then finalize again."
+        )
+    done = q.finalize(
         db, membership, locked, document_date=when, valid_until=None,
         confirm_out_of_order=confirm_out_of_order, actor=actor,
     )
+    if assumed:
+        audit.record(
+            db, actor, done, q.act(done, "service_date_confirmed"), None,
+            {"service_date": assumed["day"], "number": done.number}, reason=assumed["message"],
+        )
+    return done
 
 
 # ─── Payments ───────────────────────────────────────────────────────────────

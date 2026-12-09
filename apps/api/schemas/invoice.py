@@ -58,6 +58,8 @@ class InvoiceFinalizeRequest(_Strict):
     document_date: Optional[date] = None
     due_date: Optional[date] = None
     confirm_out_of_order: bool = False
+    #: The user's confirmation of a service date FilmBill chose (today's).
+    confirm_service_date: bool = False
 
 
 class PaymentIn(_Strict):
@@ -120,6 +122,8 @@ class InvoiceDetail(QuoteDetail):
     credited: Optional[str] = None
     open: Optional[str] = None
     credit_reason: Optional[str] = None
+    #: True while the service date is today's, chosen by FilmBill (see migration 0047).
+    service_date_assumed: bool = False
     source: Optional[DocumentRef] = None
     payments: list[PaymentOut] = []
     credit_notes: list[DocumentRef] = []
@@ -128,8 +132,17 @@ class InvoiceDetail(QuoteDetail):
     creditable: Optional[str] = None
 
 
+class ServiceDateAssumed(BaseModel):
+    #: The day FilmBill put on the invoice as its service date.
+    day: date
+    message: str
+
+
 class InvoiceFinalizeCheck(FinalizeCheck):
     """The quote's finalize dialog contents plus the due date the invoice
     would carry."""
 
     due_date: Optional[date] = None
+    #: Set when the service date is today's date, chosen by FilmBill: the
+    #: finalize dialog asks for a confirmation before it will send.
+    service_date_assumed: Optional[ServiceDateAssumed] = None
