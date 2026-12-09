@@ -123,6 +123,16 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 9.1 Log in as a user with the accountant role. *Expect* they can read invoices and record payments but cannot edit lines or send mail.
 - [ ] 9.2 Log in as a user from another company, paste an invoice address from the first company. *Expect* a "not found" page, not the invoice.
 
+## Updating the test server before you start
+Run on the TrueNAS server, one command per line (build and up are always two separate commands):
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src
+git pull
+sudo /usr/libexec/docker/cli-plugins/docker-compose -f docker-compose.server-test.yml --env-file .env.server-test -p filmbill-v2 build --no-cache
+sudo /usr/libexec/docker/cli-plugins/docker-compose -f docker-compose.server-test.yml --env-file .env.server-test -p filmbill-v2 up -d
+```
+The database migration, if the release has one, runs by itself when the api starts.
+
 ## 10. Quick checks after any server update
 - [ ] 10.1 Reload with Ctrl+Shift+R, log in, open one quote and one invoice. *Expect* both load with their preview.
 - [ ] 10.2 Open Settings → Company → Audit log. *Expect* entries for what you just did (email queued, finalized, payment recorded).
