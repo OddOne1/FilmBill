@@ -247,6 +247,61 @@ describe('finalizing an invoice', () => {
   })
 })
 
+describe('a service date FilmBill chose', () => {
+  const assumed = { day: '2026-12-09', message: 'No service date was entered, so FilmBill used today’s date, 09.12.2026. The invoice will state that the service was provided on this day.' }
+  const serveCheck = (invoice: ReturnType<typeof makeInvoice>, service_date_assumed: unknown) =>
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/invoices/i1') return invoice as never
+      if (path === '/invoices/i1/preview') return { html: '<p/>', warnings: [] } as never
+      if (path.startsWith('/invoices/i1/finalize-check'))
+        return { number: 'AR-2026-0002', checks: [], totals: { gross: '4788.00' }, out_of_order: null, due_date: null, service_date_assumed } as never
+      throw new Error(`unexpected GET ${path}`)
+    })
+
+  it('says so on the draft, with the date', async () => {
+    serve(makeInvoice({ service_date_assumed: true, service_period_start: '2026-12-09' }))
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    expect((await screen.findByTestId('service-date-note')).textContent).toContain('09.12.2026')
+  })
+
+  it('says nothing when the date was entered', async () => {
+    serve(makeInvoice({ service_date_assumed: false, service_period_start: '2026-06-01' }))
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    await screen.findByTestId('invoice-title')
+    expect(screen.queryByTestId('service-date-note')).toBeNull()
+  })
+
+  it('keeps Finalize off until the date is confirmed, says why, and sends the confirmation', async () => {
+    serveCheck(makeInvoice({ service_date_assumed: true, service_period_start: '2026-12-09' }), assumed)
+    vi.mocked(api.post).mockResolvedValue(finalizedInvoice() as never)
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    fireEvent.click(await screen.findByTestId('finalize'))
+    const button = await screen.findByRole('button', { name: 'Finalize as AR-2026-0002' })
+    expect(screen.getByTestId('service-date-assumed').textContent).toContain('09.12.2026')
+    expect(button).toBeDisabled()
+    expect(screen.getByTestId('dialog-why').textContent).toBe('Confirm the service date first.')
+    fireEvent.click(screen.getByLabelText('Confirm the service date'))
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    expect(vi.mocked(api.post).mock.calls[0][0]).toBe('/invoices/i1/finalize')
+    expect(vi.mocked(api.post).mock.calls[0][1]).toMatchObject({ confirm_service_date: true })
+  })
+
+  it('asks for no confirmation when the date was entered', async () => {
+    serveCheck(makeInvoice({ service_period_start: '2026-06-01' }), null)
+    vi.mocked(api.post).mockResolvedValue(finalizedInvoice() as never)
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    fireEvent.click(await screen.findByTestId('finalize'))
+    const button = await screen.findByRole('button', { name: 'Finalize as AR-2026-0002' })
+    expect(screen.queryByTestId('service-date-assumed')).toBeNull()
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    expect(vi.mocked(api.post).mock.calls[0][1]).toMatchObject({ confirm_service_date: false })
+  })
+})
+
 describe('a credit note', () => {
   it('names its invoice, carries its reason, and offers no payments', async () => {
     seed(BILLER)

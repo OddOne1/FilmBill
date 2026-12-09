@@ -268,18 +268,126 @@ def test_a_free_invoice_needs_only_a_customer_and_cannot_be_finalized_empty(pg_c
 # ─── Finalize ───────────────────────────────────────────────────────────────
 
 
-def test_finalize_needs_a_service_date_and_says_so(pg_client, world, s3, gotenberg_stub):
-    draft = _invoice(pg_client, world)
+def _day_of(check):
+    """The date the server would stamp today (the company's timezone)."""
+    return check["document_date"]
+
+
+def _block(client, world, start, end):
+    response = client.post(f"/projects/{world['project']['id']}/blocks", headers=_h(world), json={"type": "shoot", "start_date": start, "end_date": end})
+    assert response.status_code == 201, response.text
+
+
+def test_an_invoice_without_a_service_date_gets_todays_and_must_be_confirmed(pg_client, world, s3, gotenberg_stub):
+    draft = _invoice(pg_client, world)  # the quote has no service period
     check = pg_client.get(f"/invoices/{draft['id']}/finalize-check", headers=_h(world)).json()
-    blocking = [c for c in check["checks"] if c["blocking"]]
-    assert [c["code"] for c in blocking] == ["no_service_date"]
+    assert [c for c in check["checks"] if c["blocking"]] == []
+    today = _day_of(check)
+    assert draft["service_period_start"] == today and draft["service_period_end"] is None and draft["service_date_assumed"] is True
+    assumed = check["service_date_assumed"]
+    assert assumed["day"] == today and "today" in assumed["message"] and "FilmBill used" in assumed["message"]
+    # Not confirmed: refused, nothing numbered, and the message says what to do.
     refused = pg_client.post(f"/invoices/{draft['id']}/finalize", headers=_h(world), json={})
-    assert refused.status_code == 422 and "service date or period" in refused.json()["detail"]
+    assert refused.status_code == 409 and "Confirm this date" in refused.json()["detail"], refused.text
     world["db"].expire_all()
     assert _numbers(world, "invoice") == []
-    _patch(pg_client, world, draft["id"], {"service_period_start": "2026-06-15"})  # a single day
-    done = _fin(pg_client, world, draft["id"])
-    assert done["status"] == "finalized" and done["number"] == f"AR-{YEAR}-0001"
+    done = _fin(pg_client, world, draft["id"], confirm_service_date=True)
+    assert done["status"] == "finalized" and done["number"] == f"AR-{YEAR}-0001" and done["service_period_start"] == today
+    world["db"].expire_all()
+    event = world["db"].query(AuditEvent).filter(AuditEvent.company_id == world["company"].id, AuditEvent.action == "invoice.service_date_confirmed").one()
+    assert event.changes["service_date"] == [None, today]  # audit.record keeps changes as [before, after]
+
+
+def test_a_service_date_typed_by_the_user_needs_no_confirmation(pg_client, world, s3, gotenberg_stub):
+    draft = _invoice(pg_client, world)
+    typed = _patch(pg_client, world, draft["id"], {"service_period_start": "2026-06-15"})
+    assert typed["service_date_assumed"] is False
+    check = pg_client.get(f"/invoices/{draft['id']}/finalize-check", headers=_h(world)).json()
+    assert check["service_date_assumed"] is None
+    done = _fin(pg_client, world, draft["id"])  # no confirmation sent
+    assert done["status"] == "finalized" and done["service_period_start"] == "2026-06-15"
+    world["db"].expire_all()
+    assert world["db"].query(AuditEvent).filter(AuditEvent.action == "invoice.service_date_confirmed").count() == 0
+
+
+def test_typing_the_same_day_back_counts_as_choosing_it(pg_client, world, s3, gotenberg_stub):
+    draft = _invoice(pg_client, world)
+    assert draft["service_date_assumed"] is True
+    again = _patch(pg_client, world, draft["id"], {"service_period_start": draft["service_period_start"]})
+    assert again["service_date_assumed"] is False
+    _fin(pg_client, world, draft["id"])
+
+
+def test_a_service_date_that_is_emptied_still_blocks_and_says_so(pg_client, world, s3, gotenberg_stub):
+    draft = _invoice(pg_client, world)
+    _patch(pg_client, world, draft["id"], {"service_period_start": None, "service_period_end": None})
+    check = pg_client.get(f"/invoices/{draft['id']}/finalize-check", headers=_h(world)).json()
+    assert [c["code"] for c in check["checks"] if c["blocking"]] == ["no_service_date"]
+    refused = pg_client.post(f"/invoices/{draft['id']}/finalize", headers=_h(world), json={"confirm_service_date": True})
+    assert refused.status_code == 422 and "service date or period" in refused.json()["detail"]
+
+
+def test_an_invoice_from_a_quote_with_a_service_period_keeps_it(pg_client, world, s3, gotenberg_stub):
+    quote = _create(pg_client, world, _factors_budget(pg_client, world))
+    pg_client.patch(f"/quotes/{quote['id']}", headers=_h(world), json=SERVICE_PERIOD).raise_for_status()
+    quote = _finalize(pg_client, world, quote["id"])
+    draft = _invoice_from(pg_client, world, quote)
+    assert (draft["service_period_start"], draft["service_period_end"], draft["service_date_assumed"]) == ("2026-06-01", "2026-06-30", False)
+    assert _fin(pg_client, world, draft["id"])["status"] == "finalized"
+
+
+def test_a_free_invoice_takes_its_projects_calendar_window(pg_client, world, s3, gotenberg_stub):
+    _block(pg_client, world, "2027-03-10", "2027-03-11")
+    _block(pg_client, world, "2027-03-02", "2027-03-04")
+    response = pg_client.post("/invoices", headers=_h(world), json={"party_id": str(world["orf"].id), "project_id": world["project"]["id"]})
+    assert response.status_code == 201, response.text
+    invoice = response.json()
+    assert (invoice["service_period_start"], invoice["service_period_end"]) == ("2027-03-02", "2027-03-11")
+    assert invoice["service_date_assumed"] is False
+    check = pg_client.get(f"/invoices/{invoice['id']}/finalize-check", headers=_h(world)).json()
+    assert check["service_date_assumed"] is None
+
+
+def test_a_project_with_one_day_gives_that_one_date(pg_client, world, s3, gotenberg_stub):
+    _block(pg_client, world, "2027-05-20", "2027-05-20")
+    invoice = pg_client.post("/invoices", headers=_h(world), json={"party_id": str(world["orf"].id), "project_id": world["project"]["id"]}).json()
+    assert invoice["service_period_start"] == "2027-05-20" and invoice["service_period_end"] in (None, "2027-05-20")
+    assert invoice["service_date_assumed"] is False
+
+
+def test_a_project_without_calendar_days_falls_back_to_today(pg_client, world, s3, gotenberg_stub):
+    invoice = pg_client.post("/invoices", headers=_h(world), json={"party_id": str(world["orf"].id), "project_id": world["project"]["id"]}).json()
+    check = pg_client.get(f"/invoices/{invoice['id']}/finalize-check", headers=_h(world)).json()
+    assert invoice["service_period_start"] == _day_of(check) and invoice["service_date_assumed"] is True
+    assert check["service_date_assumed"]["day"] == _day_of(check)
+
+
+def test_a_free_invoice_without_a_project_gets_todays_date_to_confirm(pg_client, world, s3, gotenberg_stub):
+    invoice = pg_client.post("/invoices", headers=_h(world), json={"party_id": str(world["orf"].id)}).json()
+    assert invoice["service_date_assumed"] is True and invoice["service_period_start"] is not None
+
+
+def test_a_calendar_day_that_was_removed_is_not_part_of_the_window(pg_client, world, s3, gotenberg_stub):
+    from apps.api.models.project import ProjectDay
+
+    _block(pg_client, world, "2027-06-01", "2027-06-03")
+    db = world["db"]
+    for day in db.query(ProjectDay).filter(ProjectDay.project_id == uuid.UUID(world["project"]["id"])):
+        if day.date == date(2027, 6, 3):
+            day.is_active = False
+    db.commit()
+    invoice = pg_client.post("/invoices", headers=_h(world), json={"party_id": str(world["orf"].id), "project_id": world["project"]["id"]}).json()
+    assert (invoice["service_period_start"], invoice["service_period_end"]) == ("2027-06-01", "2027-06-02")
+
+
+def test_a_credit_note_of_an_invoice_with_a_confirmed_date_needs_no_confirmation(pg_client, world, s3, gotenberg_stub):
+    draft = _invoice(pg_client, world)
+    invoice = _fin(pg_client, world, draft["id"], confirm_service_date=True)
+    note = _credit(pg_client, world, invoice["id"])
+    assert note["service_date_assumed"] is False
+    check = pg_client.get(f"/credit-notes/{note['id']}/finalize-check", headers=_h(world)).json()
+    assert check["service_date_assumed"] is None
+    assert _fin(pg_client, world, note["id"], kind="credit-notes")["status"] == "finalized"
 
 
 def test_the_due_date_comes_from_the_payment_terms_unless_one_is_typed(pg_client, world, s3, gotenberg_stub):
