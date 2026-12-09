@@ -260,6 +260,12 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
             )}
           </>
         )}
+        <LanguageSelect
+          value={quote.language}
+          editable={editable}
+          reason={draft ? editWhy : FINALIZED_REASON}
+          onChange={(language) => act(() => quoteApi.update(quote.id, { language }), 'The change was not saved. Try again.')}
+        />
       </div>
       {!draft && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -278,7 +284,8 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
           <Button
             size="sm"
             variant="secondary"
-            disabled={!canEdit || quote.withdrawn || quote.version !== newest}
+            disabled={!canEdit}
+            title={!canEdit ? EDIT_REASON : 'Makes a complete copy as a new draft quote, with V2, V3 … after the subject.'}
             onClick={() =>
               void (async () => {
                 setBusy(true)
@@ -301,7 +308,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
             {!canEdit
               ? EDIT_REASON
               : quote.withdrawn
-                ? 'This quote was withdrawn; nothing more can be recorded on it.'
+                ? 'This quote was withdrawn; nothing more can be recorded on it. New version makes a copy you can send instead.'
                 : quote.display_status === 'superseded'
                   ? `A later version exists. Open version ${newest} to record what happens next.`
                   : decided
@@ -517,6 +524,40 @@ export function ScaledPreview({ html }: { html: string | null }) {
   )
 }
 
+/**
+ * The document language, on the row of the action buttons and pinned to its
+ * right end, on the quote and on the invoice alike. On a wide window that is
+ * the column of the preview, which is the thing the language changes. A
+ * select that is off says why, in its tooltip (17c).
+ */
+export function LanguageSelect({
+  value,
+  editable,
+  reason,
+  onChange,
+}: {
+  value: string
+  editable: boolean
+  reason: string | null
+  onChange: (language: 'de' | 'en') => void
+}) {
+  return (
+    <label className="ml-auto flex items-center gap-2 text-xs font-medium text-text-secondary" title={!editable && reason ? reason : undefined}>
+      Language
+      <select
+        aria-label="Language"
+        className={cn(fieldClass, 'w-auto min-w-[8rem]')}
+        value={value}
+        disabled={!editable}
+        onChange={(e) => onChange(e.target.value as 'de' | 'en')}
+      >
+        <option value="de">German</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+  )
+}
+
 function HeaderForm({
   quote,
   editable,
@@ -549,12 +590,6 @@ function HeaderForm({
           </div>
         </Field>
         <ProjectField quote={quote} editable={editable} onSave={onSave} />
-        <Field label="Language">
-          <select aria-label="Language" className={fieldClass} value={quote.language} disabled={!editable} onChange={(e) => onSave({ language: e.target.value as 'de' | 'en' })}>
-            <option value="de">German</option>
-            <option value="en">English</option>
-          </select>
-        </Field>
         <Field label="Show">
           <select aria-label="Show" className={fieldClass} value={quote.view_mode} disabled={!editable} onChange={(e) => onSave({ view_mode: e.target.value as 'lines' | 'groups' })}>
             <option value="lines">Lines</option>
@@ -564,13 +599,13 @@ function HeaderForm({
         <Field label="Subject">
           <BlurInput label="Subject" value={quote.title ?? ''} disabled={!editable} onSave={text('title')} />
         </Field>
-        <Field label="Valid until">
+        <Field label="Valid until" hint="After this date the quote shows as expired.">
           <BlurInput label="Valid until" type="date" value={quote.valid_until ?? ''} disabled={!editable} onSave={text('valid_until')} />
         </Field>
         <Field label="Your reference">
           <BlurInput label="Your reference" value={quote.reference ?? ''} disabled={!editable} onSave={text('reference')} />
         </Field>
-        <Field label="Service from">
+        <Field label="Service from" hint="The date or period of the service. Optional on a quote.">
           <BlurInput label="Service from" type="date" value={quote.service_period_start ?? ''} disabled={!editable} onSave={text('service_period_start')} />
         </Field>
         <Field label="Service until">

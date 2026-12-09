@@ -218,16 +218,16 @@ describe('Archive hidden until P5 (UI-1)', () => {
   })
 })
 
-describe('Documents → Quotes (Q1)', () => {
-  it('is shown, under Documents, to an accountant, who sees budget prices', () => {
+describe('Quotes (Q1)', () => {
+  it('is shown to an accountant, who sees budget prices, with no heading above it', () => {
     seed(['company.view', 'projects.view', 'budgets.view', 'quotes.view'], 'accountant')
     render(<Sidebar collapsed={false} onToggle={() => {}} />)
     const link = screen.getByText('Quotes').closest('a')
     expect(link).toHaveAttribute('href', '/quotes')
-    expect(screen.getByText('Documents')).toBeInTheDocument()
+    expect(screen.queryByText('Documents')).not.toBeInTheDocument()
   })
 
-  it('is absent for staff, with no Documents heading left behind', () => {
+  it('is absent for staff', () => {
     // Staff hold projects.view (still drawn) — so the absence below is the
     // gate, not an empty sidebar.
     seed(['company.view', 'projects.view', 'catalog.view'], 'staff')
@@ -235,5 +235,19 @@ describe('Documents → Quotes (Q1)', () => {
     expect(screen.getByText('Projects')).toBeInTheDocument()
     expect(screen.queryByText('Quotes')).not.toBeInTheDocument()
     expect(screen.queryByText('Documents')).not.toBeInTheDocument()
+  })
+})
+
+describe('Order of the entries', () => {
+  it('is Dashboard, Projects, Quotes, Invoices, Catalog, Contacts, and nothing else on the way', () => {
+    seed(
+      ['company.view', 'projects.view', 'budgets.view', 'quotes.view', 'invoices.view', 'catalog.view', 'parties.view'],
+      'owner',
+    )
+    render(<Sidebar collapsed={false} onToggle={() => {}} />)
+    const nav = screen.getByRole('navigation')
+    expect(
+      Array.from(nav.children).map((el) => el.textContent?.trim()),
+    ).toEqual(['Dashboard', 'Projects', 'Quotes', 'Invoices', 'Catalog', 'Contacts'])
   })
 })

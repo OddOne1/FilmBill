@@ -429,8 +429,14 @@ def test_a_withdrawn_and_a_superseded_quote_cannot_be_emailed(pg_client, world, 
     assert "was withdrawn" in pg_client.post(f"/quotes/{old['id']}/send-email", headers=_h(world), json=_body()).json()["detail"]
 
     first = _final(pg_client, world)
-    v2 = _post(pg_client, world, f"/quotes/{first['id']}/new-version")
-    _finalize(pg_client, world, v2["id"])
+    # New versions are separate quotes now; a quote superseded before that
+    # change is the only way into this state.
+    from datetime import datetime, timezone
+
+    row = world["db"].get(Document, uuid.UUID(first["id"]))
+    row.superseded_at = datetime.now(timezone.utc)
+    world["db"].commit()
+    world["db"].expire_all()
     refused = pg_client.post(f"/quotes/{first['id']}/send-email", headers=_h(world), json=_body())
     assert refused.status_code == 409 and "A later version of this quote exists" in refused.json()["detail"]
     assert queue_only == []

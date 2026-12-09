@@ -35,6 +35,7 @@ PDF, checked against the stored SHA-256 on every read.
 from __future__ import annotations
 
 import hashlib
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -2379,23 +2380,52 @@ def withdraw(db: Session, doc: Document, reason: Optional[str], *, actor: audit.
     return doc
 
 
+_VERSION_SUFFIX = re.compile(r"^(?P<base>.*?)\s+V(?P<n>\d+)$", re.DOTALL)
+
+
+def _next_version_title(db: Session, doc: Document) -> str:
+    """The subject of a copy: the source's subject with V2, V3 … after it.
+
+    A subject already ending in "V2" is the same family, so copying it gives
+    V3, not "… V2 V2". The number is one above the highest V in the whole
+    company with this subject, so copying the original twice gives V2 and
+    then V3 rather than two quotes both called V2."""
+    title = (doc.title or doc.number or "Quote").strip()
+    match = _VERSION_SUFFIX.match(title)
+    base = match.group("base").strip() if match else title
+    highest = int(match.group("n")) if match else 1
+    prefix = f"{base} V"
+    for (other,) in (
+        db.query(Document.title)
+        .filter(Document.company_id == doc.company_id, Document.type == QUOTE, Document.title.startswith(prefix, autoescape=True))
+        .all()
+    ):
+        found = _VERSION_SUFFIX.match(other or "")
+        if found and found.group("base").strip() == base:
+            highest = max(highest, int(found.group("n")))
+    suffix = f" V{highest + 1}"
+    return base[: 255 - len(suffix)] + suffix
+
+
 def new_version(db: Session, membership, doc: Document, *, actor: audit.Actor) -> Document:
-    """v n+1: a draft copy of a finalized version, same number."""
+    """A complete new quote from a finalized one, with "V2", "V3" … in its subject.
+
+    Everything is copied: customer, texts, lines, groups, adjustments. The
+    copy is its own quote, a draft with no number; it takes the next number
+    of the series when it is finalized, like any other quote. The original is
+    not touched and does not become "superseded" — the two are independent."""
     doc = _lock(db, doc)
     if doc.status == "draft":
-        raise QuoteConflict("This version is still a draft. Change it directly; a new version is made from a finalized quote.")
-    versions = chain(db, doc)
-    if any(v.status == "draft" and v.is_active for v in versions):
-        raise QuoteConflict("A draft of the next version already exists. Open it instead.")
-    if doc.withdrawn_at is not None:
-        raise QuoteConflict("This quote was withdrawn. Make a new quote instead.")
-    latest = max(v.version for v in versions)
+        raise QuoteConflict("This quote is still a draft. Change it directly; a copy is made from a finalized quote.")
+    new_id = uuid.uuid4()
     copy = Document(
+        id=new_id, chain_id=new_id, version=1,
         company_id=doc.company_id, type=doc.type, project_id=doc.project_id, source_budget_id=doc.source_budget_id,
-        chain_id=doc.chain_id, version=latest + 1, number=doc.number, series_id=doc.series_id, status="draft",
+        status="draft",
         language=doc.language, currency=doc.currency, party_id=doc.party_id, recipient=dict(doc.recipient or {}),
         valid_until=date.today() + timedelta(days=int(membership.company.quote_valid_days or 30)),
-        service_period_start=doc.service_period_start, service_period_end=doc.service_period_end, title=doc.title,
+        service_period_start=doc.service_period_start, service_period_end=doc.service_period_end,
+        title=_next_version_title(db, doc),
         payment_terms_choice=doc.payment_terms_choice, payment_terms_text=doc.payment_terms_text,
         intro_text=doc.intro_text, closing_text=doc.closing_text, linked_budget_id=doc.linked_budget_id,
         reference=doc.reference, contact_user_id=doc.contact_user_id, contact_text=doc.contact_text,
@@ -2434,7 +2464,7 @@ def new_version(db: Session, membership, doc: Document, *, actor: audit.Actor) -
             )
         )
     db.flush()
-    audit.record(db, actor, copy, "quote.new_version", None, {"number": copy.number, "version": copy.version, "from_version": doc.version})
+    audit.record(db, actor, copy, "quote.new_version", None, {"copied_from": doc.number, "copied_from_id": str(doc.id), "title": copy.title})
     return copy
 
 

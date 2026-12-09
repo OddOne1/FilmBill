@@ -517,7 +517,7 @@ describe('Part 7: the Details form and payment terms', () => {
     await screenWith(crewAndCamera())
     const grid = screen.getByTestId('details-grid')
     expect(grid.getAttribute('data-form-grid')).toBe('')
-    for (const name of ['Language', 'Subject', 'Valid until', 'Your reference', 'Service from', 'Service until', 'Contact', 'Intro text', 'Closing text', 'Payment terms text']) {
+    for (const name of ['Subject', 'Valid until', 'Your reference', 'Service from', 'Service until', 'Contact', 'Intro text', 'Closing text', 'Payment terms text']) {
       expect(within(grid).getAllByLabelText(name).length).toBeGreaterThan(0)
     }
     // The long texts take a whole row.

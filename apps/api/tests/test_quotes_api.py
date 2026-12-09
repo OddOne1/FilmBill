@@ -666,7 +666,7 @@ def test_the_same_draft_finalized_twice_at_once_takes_one_number_and_the_other_i
     assert world["db"].query(DocumentVersion).filter_by(document_id=uuid.UUID(draft["id"])).count() == 1
 
 
-def test_new_version_clicked_twice_at_once_makes_one_draft_and_the_other_is_told_why(
+def test_new_version_clicked_twice_at_once_makes_two_separate_copies_called_v2_and_v3(
     pg_engine, pg_client, world, s3, gotenberg_stub
 ):
     quote = _create(pg_client, world, _factors_budget(pg_client, world))
@@ -674,15 +674,12 @@ def test_new_version_clicked_twice_at_once_makes_one_draft_and_the_other_is_told
     world["db"].commit()
 
     def new_version(session, membership, doc):
-        return quote_service.new_version(session, membership, doc, actor=audit.actor_from(membership=membership)).version
+        return quote_service.new_version(session, membership, doc, actor=audit.actor_from(membership=membership)).title
 
     made, errors = _twice_at_once(pg_engine, world, quote["id"], new_version)
-    assert made == [2]
-    assert len(errors) == 1 and isinstance(errors[0], quote_service.QuoteConflict), errors
-    assert "already exists" in str(errors[0])
-    world["db"].expire_all()
-    chain_id = world["db"].get(Document, uuid.UUID(quote["id"])).chain_id
-    assert sorted(d.version for d in world["db"].query(Document).filter_by(chain_id=chain_id)) == [1, 2]
+    assert errors == []
+    original = _get(pg_client, world, quote["id"])["title"]
+    assert sorted(made) == [f"{original} V2", f"{original} V3"]
 
 
 def test_a_backdated_quote_needs_a_confirmation_that_is_audited(pg_client, world, s3, gotenberg_stub):
@@ -774,37 +771,58 @@ def test_a_stored_pdf_that_changed_is_refused(pg_client, world, s3, gotenberg_st
     assert "no longer matches" in response.json()["detail"]
 
 
-def test_version_two_keeps_the_number_and_version_one_keeps_its_file(pg_client, world, s3, gotenberg_stub):
+def test_a_new_version_is_a_complete_separate_quote_that_takes_its_own_number(pg_client, world, s3, gotenberg_stub):
     quote = _create(pg_client, world, _factors_budget(pg_client, world))
+    pg_client.patch(f"/quotes/{quote['id']}", headers=_h(world), json={"title": "Winter shoot", "reference": "PO-7"})
     v1 = _finalize(pg_client, world, quote["id"])
     v1_hash = v1["versions"][0]["pdf_sha256"]
     _post(pg_client, world, f"/quotes/{quote['id']}/mark-sent", {"note": "Sent by mail to the agency"}, expect=200)
 
     v2 = _post(pg_client, world, f"/quotes/{quote['id']}/new-version")
-    assert v2["number"] == v1["number"] and v2["version"] == 2 and v2["status"] == "draft"
-    assert v2["chain_id"] == v1["chain_id"]
-    again = pg_client.post(f"/quotes/{quote['id']}/new-version", headers=_h(world))
-    assert again.status_code == 409
+    assert v2["title"] == "Winter shoot V2"
+    assert v2["status"] == "draft" and v2["number"] is None and v2["version"] == 1
+    assert v2["chain_id"] != v1["chain_id"] and v2["id"] != v1["id"]
+    assert v2["reference"] == "PO-7" and v2["customer_name"] == v1["customer_name"]
+    assert len(v2["lines"]) == len(v1["lines"]) > 1
+    assert sorted((l["name"], l["quantity"], l["unit_price"]) for l in v2["lines"]) == sorted(
+        (l["name"], l["quantity"], l["unit_price"]) for l in v1["lines"]
+    )
+    assert v2["intro_text"] == v1["intro_text"] and v2["closing_text"] == v1["closing_text"]
 
+    # A second click makes another copy; the family counts on.
+    v3 = _post(pg_client, world, f"/quotes/{quote['id']}/new-version")
+    assert v3["title"] == "Winter shoot V3"
+    # A copy of a copy continues from its own V.
+    done2 = _finalize(pg_client, world, v2["id"])
+    v4 = _post(pg_client, world, f"/quotes/{done2['id']}/new-version")
+    assert v4["title"] == "Winter shoot V4"
+
+    # Changing the copy does not touch the original, and it gets its own number.
     line = v2["lines"][0]
-    pg_client.patch(f"/quotes/{v2['id']}/lines/{line['id']}", headers=_h(world), json={"unit_price": "999.00"})
-    v2 = _finalize(pg_client, world, v2["id"])
-    assert v2["number"] == v1["number"]
+    pg_client.patch(f"/quotes/{v3['id']}/lines/{line['id']}", headers=_h(world), json={"unit_price": "999.00"})
+    done3 = _finalize(pg_client, world, v3["id"])
+    assert done3["number"] not in (v1["number"], done2["number"])
     world["db"].expire_all()
-    assert _quote_numbers(world) == [v1["number"]]  # v2 took no number
+    assert sorted(_quote_numbers(world)) == sorted([v1["number"], done2["number"], done3["number"]])
 
     old = _get(pg_client, world, quote["id"])
-    assert old["display_status"] == "superseded"
+    assert old["display_status"] != "superseded" and old["version"] == 1
     download = pg_client.get(f"/quotes/{quote['id']}/pdf", headers=_h(world))
     assert hashlib.sha256(download.content).hexdigest() == v1_hash
-    assert [v["pdf_sha256"] for v in v2["versions"]][0] == v1_hash
-    assert v2["versions"][1]["pdf_sha256"] != v1_hash
-    assert pg_client.get(f"/quotes/{v2['id']}/pdf", headers=_h(world)).headers["content-disposition"].endswith('-v2.pdf"')
-    # The list shows the chain once, at its latest version.
-    listed = [q for q in pg_client.get("/quotes", headers=_h(world)).json()["quotes"] if q["chain_id"] == v1["chain_id"]]
-    assert [q["version"] for q in listed] == [2]
-    # Version 2 prints "Version 2" beside the number.
-    assert "Version 2" in _visible(_preview(pg_client, world, v2["id"]))
+    listed = {q["id"] for q in pg_client.get("/quotes", headers=_h(world)).json()["quotes"]}
+    assert {quote["id"], v2["id"], v3["id"], v4["id"]} <= listed
+
+
+def test_a_new_version_of_a_quote_without_a_subject_uses_its_number_and_a_draft_cannot_be_copied(
+    pg_client, world, s3, gotenberg_stub
+):
+    quote = _create(pg_client, world, _factors_budget(pg_client, world))
+    refused = pg_client.post(f"/quotes/{quote['id']}/new-version", headers=_h(world))
+    assert refused.status_code == 409 and "still a draft" in refused.json()["detail"]
+    pg_client.patch(f"/quotes/{quote['id']}", headers=_h(world), json={"title": None})
+    done = _finalize(pg_client, world, quote["id"])
+    copy = _post(pg_client, world, f"/quotes/{quote['id']}/new-version")
+    assert copy["title"] == f"{done['number']} V2"
 
 
 # ─── Languages ──────────────────────────────────────────────────────────────

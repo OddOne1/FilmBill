@@ -644,7 +644,7 @@ def test_a_quote_without_a_budget_end_to_end(pg_client, world, s3, gotenberg_stu
     accepted = _call(pg_client, world, "POST", f"/quotes/{qid}/accept", {"lock_budget": True})
     assert accepted["quote"]["status"] == "accepted" and accepted["locked_budget"] is None
     second = _call(pg_client, world, "POST", f"/quotes/{qid}/new-version", expect=201)
-    assert second["number"] == done["number"] and second["version"] == 2 and second["budget_id"] is None
+    assert second["number"] is None and second["version"] == 1 and second["budget_id"] is None and second["title"].endswith(" V2")
     withdrawn = _call(pg_client, world, "POST", f"/quotes/{qid}/withdraw", {"reason": "Customer went elsewhere"})
     assert withdrawn["withdrawn"] is True
 
