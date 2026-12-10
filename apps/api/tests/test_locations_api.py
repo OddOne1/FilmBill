@@ -98,7 +98,7 @@ def test_every_use_creates(pg_client, pg_db, world, kind):
         phone="+43 1 40400",
     )
     assert (made["uses"], made["country"], made["city"], made["is_active"]) == ([kind], "AT", "Wien", True)
-    assert made["map_link"] == "https://www.google.com/maps/search/?api=1&query=Spitalgasse%2023%2C%201090%20Wien%2C%20AT"
+    assert made["map_link"] == "https://www.openstreetmap.org/search?query=Spitalgasse%2023%2C%201090%20Wien%2C%20AT"
     row = pg_db.get(Location, made["id"])
     assert (row.company_id, row.name_key) == (world["company"].id, f"a {kind}")
     assert _actions(pg_db, row.id) == ["location.created"]
@@ -159,7 +159,7 @@ def test_a_pasted_pair_is_stored_to_six_decimals(pg_client, pg_db, world):
     made = _ok(pg_client, world, coordinates="48,2082; 16,3738")
     assert (made["latitude"], made["longitude"]) == ("48.208200", "16.373800")
     assert made["coordinates_display"] == "Latitude 48.2082, Longitude 16.3738"
-    assert made["map_link"] == "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738"
+    assert made["map_link"] == "https://www.openstreetmap.org/?mlat=48.2082&mlon=16.3738#map=17/48.2082/16.3738"
     row = pg_db.get(Location, made["id"])
     assert (str(row.latitude), str(row.longitude)) == ("48.208200", "16.373800")
 
