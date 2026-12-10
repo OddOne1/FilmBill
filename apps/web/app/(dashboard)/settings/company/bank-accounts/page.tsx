@@ -115,6 +115,8 @@ export default function BankAccountsPage() {
   return (
     <CompanySection
       title="Bank accounts"
+      group="company"
+      tab="/settings/company/bank-accounts"
       description="Where this company is paid —"
     >
       <form

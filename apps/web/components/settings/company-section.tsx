@@ -3,6 +3,8 @@
 import * as React from 'react'
 import { Loader2 } from 'lucide-react'
 import { usePermissions } from '@/hooks/use-permissions'
+import { SETTINGS_GROUPS, type SettingsGroupId } from '@/lib/settings-groups'
+import { SettingsGroupTabs } from '@/components/settings/settings-group-tabs'
 
 /**
  * The frame every Settings → Company screen shares.
@@ -23,10 +25,21 @@ export function CompanySection({
   title,
   description,
   permission = 'company.settings.edit',
+  width = 'form',
+  group,
+  tab,
   children,
 }: {
   title: string
   description?: string
+  /** `form` keeps a short form at a readable width; `wide` lets a table or a
+   *  log use the whole window. */
+  width?: 'form' | 'wide'
+  /** The settings group this screen is a tab of. The group's title replaces
+   *  `title`, and a tab bar is shown under it. */
+  group?: SettingsGroupId
+  /** The href of this screen's tab; required with `group`. */
+  tab?: string
   /** The permission this screen's endpoints enforce. Stated per screen rather
    *  than assumed, so a screen whose API gate differs cannot silently inherit
    *  the wrong one. */
@@ -71,12 +84,15 @@ export function CompanySection({
   }
 
   return (
-    <div className="max-w-3xl p-8">
-      <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
+    <div className={width === 'wide' ? 'p-8' : 'max-w-3xl p-8'}>
+      <h1 className="text-lg font-semibold text-text-primary">
+        {group ? SETTINGS_GROUPS[group].title : title}
+      </h1>
       <p className="mt-1 text-sm text-text-secondary">
         {description ? `${description} ` : ''}
         <span className="text-text-tertiary">{active.display_name}</span>
       </p>
+      {group && tab && <SettingsGroupTabs group={group} current={tab} />}
       <div className="mt-6">{children}</div>
     </div>
   )
