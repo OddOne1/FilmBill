@@ -264,6 +264,33 @@ def project_window(db: Session, project: Optional[Project]) -> Optional[tuple[da
     return (first, last) if first is not None and last is not None else None
 
 
+def project_window_first_seen(db: Session, project: Optional[Project]):
+    """When the first of the project's active calendar days was entered, or
+    `None` when it has none. Used only to decide which of two sources of the
+    service period existed first (D265)."""
+    if project is None:
+        return None
+    return (
+        db.query(func.min(ProjectDay.created_at))
+        .filter(ProjectDay.project_id == project.id, ProjectDay.company_id == project.company_id, ProjectDay.is_active.is_(True))
+        .scalar()
+    )
+
+
+def quote_period_comes_first(db: Session, quote_row: Document, project: Optional[Project]) -> bool:
+    """Mathias, 2026-12-09: "whichever came first wins", the quote's own
+    service period or the project's dates. The quote's side is when its chain
+    began (a new version does not make the period newer); the project's side is
+    when its first calendar day was entered. No project days: the quote wins."""
+    first_day = project_window_first_seen(db, project)
+    if first_day is None:
+        return True
+    began = db.query(func.min(Document.created_at)).filter(
+        Document.chain_id == quote_row.chain_id, Document.company_id == quote_row.company_id
+    ).scalar()
+    return began is not None and began <= first_day
+
+
 def default_service_period(db: Session, membership, doc: Document, project: Optional[Project]) -> None:
     """Give a new invoice a service date so that finalizing is not blocked.
 
@@ -334,16 +361,17 @@ def create_from_quote(
     doc.payment_terms_text = quote_row.payment_terms_text
     doc.tax_override_code = quote_row.tax_override_code
     doc.tax_override_reason = quote_row.tax_override_reason
-    # The quote's own service period travels with it. A quote without one gives
-    # the invoice its project's calendar window when the project has days, else
-    # today's date, to be confirmed at finalize (never a block).
-    if quote_row.service_period_start is not None:
+    # The quote's own service period travels with it, unless the project's
+    # calendar existed before the quote did (D265). A quote without a period
+    # gives the invoice its project's calendar window when the project has
+    # days, else today's date, to be confirmed at finalize (never a block).
+    project = db.get(Project, quote_row.project_id) if quote_row.project_id else None
+    if project is not None and project.company_id != quote_row.company_id:
+        project = None
+    if quote_row.service_period_start is not None and quote_period_comes_first(db, quote_row, project):
         doc.service_period_start = quote_row.service_period_start
         doc.service_period_end = quote_row.service_period_end
     else:
-        project = db.get(Project, quote_row.project_id) if quote_row.project_id else None
-        if project is not None and project.company_id != quote_row.company_id:
-            project = None
         default_service_period(db, membership, doc, project)
     copy_tree(db, quote_row, doc)
     if billing_item is not None:

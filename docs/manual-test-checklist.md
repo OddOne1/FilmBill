@@ -105,6 +105,8 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 7.24 Invoices list → tab **Credit notes**. *Expect* it is listed.
 - [ ] 7.25 **Copy as new draft** on the cancelled invoice. *Expect* a new draft invoice with the same lines, to re-issue.
 - [ ] 7.26 Numbers. *Expect* invoice numbers have no gap, credit-note numbers have no gap.
+- [ ] 7.27 Service period, quote first. Make a quote in a project with **no calendar days**, type a service period on it, finalize it. Then add production days to the project's calendar. Create the invoice from the quote. *Expect* the invoice has the quote's period.
+- [ ] 7.28 Service period, calendar first. In a project that **already has** calendar days, make a quote, type a different service period, finalize, create the invoice. *Expect* the invoice has the project's calendar dates, not the quote's.
 
 ## 8. Emailing an invoice or credit note (new, I2)
 - [ ] 8.1 On a finalized invoice click **Send via email…**. *Expect* the composer with the customer's address as a bubble, the subject "Rechnung AR-… – project" (or English), a text with the payment sentence, and the PDF named AR-….pdf. The title says "Email invoice AR-…".

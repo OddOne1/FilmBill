@@ -351,6 +351,24 @@ def test_an_invoice_from_a_quote_with_a_service_period_keeps_it(pg_client, world
     assert _fin(pg_client, world, draft["id"])["status"] == "finalized"
 
 
+def test_the_quotes_period_wins_when_the_quote_came_before_the_projects_days(pg_client, world, s3, gotenberg_stub):
+    quote = _create(pg_client, world, _factors_budget(pg_client, world))
+    pg_client.patch(f"/quotes/{quote['id']}", headers=_h(world), json=SERVICE_PERIOD).raise_for_status()
+    quote = _finalize(pg_client, world, quote["id"])
+    _block(pg_client, world, "2027-04-12", "2027-04-14")  # the calendar is filled in afterwards
+    draft = _invoice_from(pg_client, world, quote)
+    assert (draft["service_period_start"], draft["service_period_end"]) == ("2026-06-01", "2026-06-30")
+
+
+def test_the_projects_days_win_when_they_came_before_the_quote(pg_client, world, s3, gotenberg_stub):
+    _block(pg_client, world, "2027-04-12", "2027-04-14")
+    quote = _create(pg_client, world, _factors_budget(pg_client, world))
+    pg_client.patch(f"/quotes/{quote['id']}", headers=_h(world), json=SERVICE_PERIOD).raise_for_status()
+    quote = _finalize(pg_client, world, quote["id"])
+    draft = _invoice_from(pg_client, world, quote)
+    assert (draft["service_period_start"], draft["service_period_end"], draft["service_date_assumed"]) == ("2027-04-12", "2027-04-14", False)
+
+
 def test_a_free_invoice_takes_its_projects_calendar_window(pg_client, world, s3, gotenberg_stub):
     _block(pg_client, world, "2027-03-10", "2027-03-11")
     _block(pg_client, world, "2027-03-02", "2027-03-04")
