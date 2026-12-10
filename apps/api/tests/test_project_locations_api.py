@@ -12,6 +12,7 @@ on the crew. Locations: **Studio Wien** (shooting, 48.2082, 16.3738),
 (restaurant).
 """
 
+import io
 import json
 import threading
 from datetime import date
@@ -218,6 +219,21 @@ def stored(monkeypatch):
         calls[key] = (body, content_type)
 
     monkeypatch.setattr("apps.api.services.s3_service.put_object", put_object)
+
+    class _Bucket:
+        """What the object proxy reads from: the same bytes `put_object` got."""
+
+        class exceptions:
+            class NoSuchKey(Exception):
+                pass
+
+        def get_object(self, Bucket, Key, Range=None):
+            if Key not in calls:
+                raise self.exceptions.NoSuchKey(Key)
+            body = calls[Key][0]
+            return {"Body": io.BytesIO(body), "ContentLength": len(body)}
+
+    monkeypatch.setattr("apps.api.routers.files.get_s3_client", lambda *a, **k: _Bucket())
     return calls
 
 
@@ -237,7 +253,14 @@ def test_a_pdf_confirmation_is_stored_and_can_be_downloaded(pg_client, pg_db, wo
     assert row.s3_key.startswith(f"companies/{world['company'].id}/projects/{world['film'].id}/locations/{world['hotel'].id}/")
     link = pg_client.get(_url(world, f"/attachments/{row.id}/download"), headers=_h(world))
     assert link.status_code == 200
-    assert row.s3_key in link.json()["url"] and "booking.pdf" in link.json()["url"]
+    url = link.json()["url"]
+    # A path on this API, not a MinIO address: a page opened through the
+    # Cloudflare Tunnel (https) cannot reach the LAN's bucket.
+    assert url.startswith("/files/object/") and "X-Amz" not in url and "192.168" not in url
+    # And the link really delivers the stored file, under the name it came with.
+    got = pg_client.get(url)
+    assert got.status_code == 200 and got.content == pdf
+    assert 'filename="booking.pdf"' in got.headers["content-disposition"]
 
 
 def test_an_email_and_a_pasted_text(pg_client, world, stored):

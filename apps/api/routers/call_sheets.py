@@ -58,6 +58,7 @@ from ..schemas.call_sheet import (
 from ..services import audit, callsheet_service as service
 from ..services.document_pdf import pdf_from_rendered
 from ..services.pdf_service import PdfRenderError
+from .files import proxy_url_for
 
 router = APIRouter(tags=["call-sheets"])
 
@@ -484,10 +485,14 @@ def revision_pdf(
     membership: Membership = Depends(can_view),
 ):
     """A 10-minute link to the PDF stored at release. Logged as downloaded."""
+    # The link is a path on this API (`/files/object`), not a presigned bucket
+    # address: that is the LAN's, and the Cloudflare Tunnel's https page cannot
+    # use it. (Not in the docstring: it is the OpenAPI description, and the
+    # generated types would change with it.)
     row = _sheet(db, membership, sheet_id)
     rev = _revision(db, row, number)
-    url = _run(db, lambda: service.download_url(db, row, rev, actor=_actor(request, membership)))
-    return PdfLink(url=url)
+    key, filename = _run(db, lambda: service.download_target(db, row, rev, actor=_actor(request, membership)))
+    return PdfLink(url=proxy_url_for(key, expires_hours=10 / 60, download_filename=filename))
 
 
 @router.post("/call-sheets/{sheet_id}/revisions/{number}/mark-sent", response_model=CallSheetEventResponse, status_code=status.HTTP_201_CREATED)

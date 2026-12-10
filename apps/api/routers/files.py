@@ -36,7 +36,7 @@ router = APIRouter(prefix="/files", tags=["files"])
 CHUNK_SIZE = 1024 * 1024  # 1 MB, used when streaming object bodies through
 
 
-def create_object_token(s3_prefix: str, expires_hours: int = 24) -> str:
+def create_object_token(s3_prefix: str, expires_hours: float = 24) -> str:
     """Create a short-lived JWT scoped to everything under an S3 prefix."""
     payload = {
         "sub": "file",
@@ -57,7 +57,7 @@ def _verify_object_token(token: str) -> str:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
 
 
-def proxy_url_for(s3_key: str, expires_hours: int = 24, download_filename: str | None = None) -> str:
+def proxy_url_for(s3_key: str, expires_hours: float = 24, download_filename: str | None = None) -> str:
     """Build a relative, token-authenticated proxy URL for a single S3 object.
 
     Use this everywhere a direct presigned S3 URL would otherwise be returned

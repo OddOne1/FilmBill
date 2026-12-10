@@ -26,13 +26,13 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 5.8 **New version** on a finalized quote. *Expect* a separate **draft** quote, no number yet, subject ending in "V2", all lines copied; the original is unchanged. Finalize the new one: it takes the next number in the series, with no gap.
 
 ## 6. Emailing a quote
-- [ ] 6.1 On a finalized quote click **Send via email…**. *Expect* a window with the customer's email already there as a bubble with a small ×, a subject, a **tall message box (about ten lines, you can drag it taller)** and the PDF's file name and size. The Note and Reason boxes of the other dialogs (mark as sent, withdraw, credit note) are also several lines tall.
+- [ ] 6.1 On a finalized quote click **Review and send…**. *Expect* a window with the customer's email already there as a bubble with a small ×, a subject, a **tall message box (about ten lines, you can drag it taller)** and the PDF's file name and size. The Note and Reason boxes of the other dialogs (mark as sent, withdraw, credit note) are also several lines tall.
 - [ ] 6.2 Type another address, press Enter (or leave a finished address alone for five seconds; a half-typed one stays as it is). *Expect* a second bubble. Type a third followed by a comma. *Expect* a third bubble. Click the × on the first. *Expect* it is removed (the preselected one can be removed too).
 - [ ] 6.3 Remove all bubbles. *Expect* Send is off and says "Add at least one address in To."
 - [ ] 6.4 Put your own address in, edit the subject, tick "Send me a copy", click **Send**. *Expect* the window closes and an "Emails" panel on the quote shows "Waiting to send…", then "Accepted by the mail server".
 - [ ] 6.5 Check your inbox. *Expect* one mail from the company's name, your subject and text, the PDF attached. The PDF is the same as the one **Download PDF** gives on the quote.
 - [ ] 6.6 Quote status. *Expect* "Sent".
-- [ ] 6.7 Open **Send via email…** again. *Expect* "Already emailed to … on …" and Send is off until you tick "Send again".
+- [ ] 6.7 Open **Review and send…** again. *Expect* "Already emailed to … on …" and Send is off until you tick "Send again".
 - [ ] 6.8 Settings → Company → **Document texts**. Change the English email subject for quotes, save, open the composer again. *Expect* the new subject.
 - [ ] 6.9 Break the mail on purpose: **a wrong address is not enough** (Microsoft 365 accepts it and bounces it later, so "Accepted" is correct). Use a wrong password in Settings → Email, or switch the mail setting off. *Expect* the Emails panel shows "Not sent" with the reason, and a notification appears in the bell. The quote status does not change.
 - [ ] 6.10 Settings → Admin → Mail log (instance admin). *Expect* the mail is listed with the number, not with your subject or text.
@@ -53,7 +53,7 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 
 ### Finalize and PDF
 - [ ] 7.10 **Finalize…** the invoice. *Expect* the checklist, the date, the due date (from the customer's payment terms, or typed). Finalizing with a due date before the invoice date is refused with a message.
-- [ ] 7.11 After finalizing. *Expect* a number AR-2026-0001, the PDF with the payment request sentence ("Bitte überweisen Sie den Betrag bis …"), the due date, "Bezug Angebot" if it came from a quote.
+- [ ] 7.11 After finalizing (the review window opens first, see section 15; close it). *Expect* a number AR-2026-0001, the PDF with the payment request sentence ("Bitte überweisen Sie den Betrag bis …"), the due date, "Bezug Angebot" if it came from a quote.
 - [ ] 7.12 Backdate the invoice date before the last invoice's date. *Expect* a confirmation is required and is logged.
 - [ ] 7.13 Finalized invoice cannot be edited; the reason is shown.
 
@@ -77,7 +77,7 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 7.28 Service period, calendar first. In a project that **already has** calendar days, make a quote, type a different service period, finalize, create the invoice. *Expect* the invoice has the project's calendar dates, not the quote's.
 
 ## 8. Emailing an invoice or credit note (new, I2)
-- [ ] 8.1 On a finalized invoice click **Send via email…**. *Expect* the composer with the customer's address as a bubble, the subject "Rechnung AR-… – project" (or English), a text with the payment sentence, and the PDF named AR-….pdf. The title says "Email invoice AR-…".
+- [ ] 8.1 On a finalized invoice click **Review and send…**. *Expect* the composer with the customer's address as a bubble, the subject "Rechnung AR-… – project" (or English), a text with the payment sentence, and the PDF named AR-….pdf. The title says "Email invoice AR-…".
 - [ ] 8.2 With a due date set, *Expect* the text names it. With the payment terms blank (no due date) *Expect* the sentence has no date and no "bis ." left over.
 - [ ] 8.3 Send it to your own address. *Expect* the Emails panel on the invoice goes Waiting → Accepted; the mail has the invoice PDF attached; the invoice status becomes "Sent" (a payment status such as "Part paid" still wins in the list).
 - [ ] 8.4 Open the composer again. *Expect* "Already emailed …" and Send off until "Send again" is ticked. The message says "invoice".
@@ -155,10 +155,19 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 
 *Sections for later builds are added below as they are merged.*
 
-## 12. Small changes after your first click-through (new, 2026-12-10)
-- [ ] 12.1 Invoices list: click anywhere on a row, not only the number. *Expect* the invoice opens. The customer link in the row still opens the customer.
-- [ ] 12.2 On a quote that already has an invoice click **Create invoice**. *Expect* a roomy window listing each existing invoice as an **Open …** link. **Cancel, do not create one** closes it and makes nothing. **Create another invoice** makes the second one.
-- [ ] 12.3 On a finalized invoice record a payment that is more than **Open** (for example 0.05 more). *Expect* a field **Reason for paying more**; without text the button is off and says why. With a reason it is recorded, the payment row's note reads "Overpaid by …: your reason", Open shows as **Overpaid** with the amount, the status is Paid, and the audit log has the reason. Paying exactly what is open never asks.
-- [ ] 12.4 Settings → Company → Document texts. *Expect* under each variable list clickable chips (`{number}` …). Click into a text, then a chip: it appears at the cursor. Select some words, click a chip: it replaces them. Drag a chip into the text: it lands where you drop it.
-- [ ] 12.5 Same page, within Quotes / Invoices / Credit notes. *Expect* a **Deutsch / English** switch; one language is on screen at a time, German first. Typing in German, switching to English and back keeps what you typed.
-- [ ] 12.6 Make an invoice whose lines add up to 0 (set every unit price to 0) and click **Finalize…**. *Expect* a yellow note "This invoice totals 0 …" and the invoice can still be finalized.
+## 14. Small changes after your first click-through (new, 2026-12-10)
+- [ ] 14.1 Invoices list: click anywhere on a row, not only the number. *Expect* the invoice opens. The customer link in the row still opens the customer.
+- [ ] 14.2 On a quote that already has an invoice click **Create invoice**. *Expect* a roomy window listing each existing invoice as an **Open …** link. **Cancel, do not create one** closes it and makes nothing. **Create another invoice** makes the second one.
+- [ ] 14.3 On a finalized invoice record a payment that is more than **Open** (for example 0.05 more). *Expect* a field **Reason for paying more**; without text the button is off and says why. With a reason it is recorded, the payment row's note reads "Overpaid by …: your reason", Open shows as **Overpaid** with the amount, the status is Paid, and the audit log has the reason. Paying exactly what is open never asks.
+- [ ] 14.4 Settings → Company → Document texts. *Expect* under each variable list clickable chips (`{number}` …). Click into a text, then a chip: it appears at the cursor. Select some words, click a chip: it replaces them. Drag a chip into the text: it lands where you drop it.
+- [ ] 14.5 Same page, within Quotes / Invoices / Credit notes. *Expect* a **Deutsch / English** switch; one language is on screen at a time, German first. Typing in German, switching to English and back keeps what you typed.
+- [ ] 14.6 Make an invoice whose lines add up to 0 (set every unit price to 0) and click **Finalize…**. *Expect* a yellow note "This invoice totals 0 …" and the invoice can still be finalized.
+
+## 15. Review-and-send window (new, 2026-12-10)
+- [ ] 15.1 Finalize a draft quote. *Expect* the Finalize window has no "After finalizing" choice any more. After you press Finalize a large window opens: the PDF on the left, the email on the right, and **Download**, **Print** and **Send** at the bottom. Nothing is sent yet.
+- [ ] 15.2 In that window, To already holds the contact's address as a bubble. Type a second address and click outside the box (or press Enter, type `,` or `;`, or wait five seconds): it becomes a bubble. Click the × of one bubble: only that one goes. The message box is tall.
+- [ ] 15.3 Click **Download**. *Expect* the PDF file named like the number is saved. Open the quote's History: one "downloaded" entry. Opening the window alone must not add one.
+- [ ] 15.4 Click **Print**. *Expect* the print dialog for the PDF, or (if your browser will not print the frame, probably Safari) the PDF opens in a new tab to print from there. Write down which of the two you got.
+- [ ] 15.5 Close the window with the × (or Escape). *Expect* the quote is finalized, nothing was sent, the Emails list is empty. Click **Review and send…**: the same window opens again.
+- [ ] 15.6 Press **Send**. *Expect* the window closes and the Emails list shows the mail as waiting, then "Accepted by the mail server".
+- [ ] 15.7 Do the same for an invoice (Finalize…) and for a credit note. *Expect* the same window, titled "Review and send invoice …" / "Review and send credit note …", sending through the invoice's own route.

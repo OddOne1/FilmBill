@@ -4,7 +4,7 @@ import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { AlertTriangle, Download, Send, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { cn, resolveApiMediaUrl } from '@/lib/utils'
 import { usePermissions } from '@/hooks/use-permissions'
 import { Field, fieldClass } from '@/components/design/fields'
 import { LayoutEditor, type SheetMode } from '@/components/design/layout-editor'
@@ -245,8 +245,11 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
           const target = window.open('', '_blank')
           try {
             const link = await callSheetApi.pdfLink(sheetId, n)
-            if (target) target.location.href = link.url
-            else window.location.assign(link.url)
+            // The API hands out a path on itself (`/files/object/...`), so the
+            // same link works on the LAN and through the tunnel.
+            const url = resolveApiMediaUrl(link.url) ?? link.url
+            if (target) target.location.href = url
+            else window.location.assign(url)
             await refreshData()
           } catch (e) {
             target?.close()

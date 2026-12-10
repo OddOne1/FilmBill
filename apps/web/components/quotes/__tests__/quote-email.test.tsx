@@ -224,43 +224,69 @@ describe('the buttons that lead to it', () => {
       render(<QuoteDetailScreen quoteId="q1" />)
     }
 
-    it('by default only finalizes: no composer, no download', async () => {
-      draftScreen()
-      fireEvent.click(await screen.findByTestId('finalize'))
-      await screen.findByTestId('finalize-number')
-      expect((screen.getByRole('radio', { name: 'Only finalize' }) as HTMLInputElement).checked).toBe(true)
-      vi.mocked(api.post).mockResolvedValue(finalizedQuote() as never)
-      fireEvent.click(screen.getByRole('button', { name: 'Finalize as AN-2026-0014' }))
-      expect(await screen.findByText('Quote AN-2026-0014')).toBeTruthy()
-      expect(api.download).not.toHaveBeenCalled()
-      expect(screen.queryByRole('textbox', { name: 'Email subject' })).toBeNull()
-      expect(vi.mocked(api.get).mock.calls.some(([p]) => p === '/quotes/q1/email-draft')).toBe(false)
+    beforeEach(() => {
+      globalThis.URL.createObjectURL = vi.fn(() => 'blob:stored-pdf')
+      globalThis.URL.revokeObjectURL = vi.fn()
+      vi.mocked(api.download).mockResolvedValue(new Blob(['%PDF']) as never)
     })
 
-    it('"write the email" finalizes first and then opens the composer — nothing is sent', async () => {
+    async function finalizeIt() {
       draftScreen()
       fireEvent.click(await screen.findByTestId('finalize'))
       await screen.findByTestId('finalize-number')
-      fireEvent.click(screen.getByRole('radio', { name: /Write the email/ }))
       vi.mocked(api.post).mockResolvedValue(finalizedQuote() as never)
-      fireEvent.click(screen.getByRole('button', { name: 'Finalize & send…' }))
+      // One button now: there is no "after finalizing" choice to make first.
+      expect(screen.queryByRole('radio')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Finalize as AN-2026-0014' }))
       await waitFor(() => expect(api.post).toHaveBeenCalledWith('/quotes/q1/finalize', expect.anything()))
+    }
+
+    it('finalizing opens the review window with the stored PDF and the address already in: nothing is sent, nothing is logged as a download', async () => {
+      await finalizeIt()
       expect(await screen.findByRole('textbox', { name: 'Email subject' })).toBeTruthy()
+      expect(screen.getByText(/Review and send quote/)).toBeTruthy()
       expect(bubbles('To')).toEqual(['einkauf@orf.example'])
+      const frame = await screen.findByTitle('quote PDF')
+      expect(frame.getAttribute('src')).toBe('blob:stored-pdf')
+      // Looking at the file is the quiet fetch; the logged download is only the Download button.
+      expect(api.download).toHaveBeenCalledWith('/quotes/q1/pdf?log_download=false')
+      expect(api.download).not.toHaveBeenCalledWith('/quotes/q1/pdf')
       expect(vi.mocked(api.post).mock.calls.some(([p]) => String(p).endsWith('/send-email'))).toBe(false)
     })
 
-    it('"download" finalizes and fetches the stored PDF', async () => {
-      globalThis.URL.createObjectURL = vi.fn(() => 'blob:x')
-      globalThis.URL.revokeObjectURL = vi.fn()
-      vi.mocked(api.download).mockResolvedValue(new Blob(['%PDF']) as never)
-      draftScreen()
-      fireEvent.click(await screen.findByTestId('finalize'))
-      await screen.findByTestId('finalize-number')
-      fireEvent.click(screen.getByRole('radio', { name: 'Download the PDF' }))
-      vi.mocked(api.post).mockResolvedValue(finalizedQuote() as never)
-      fireEvent.click(screen.getByRole('button', { name: 'Finalize & download' }))
+    it('Download fetches the logged PDF, Print prints the file on screen, and neither sends anything', async () => {
+      await finalizeIt()
+      const frame = (await screen.findByTitle('quote PDF')) as HTMLIFrameElement
+      const print = vi.fn()
+      Object.defineProperty(frame, 'contentWindow', { value: { focus: vi.fn(), print }, configurable: true })
+      fireEvent.click(screen.getByTestId('review-print'))
+      expect(print).toHaveBeenCalledTimes(1)
+      fireEvent.click(screen.getByTestId('review-download'))
       await waitFor(() => expect(api.download).toHaveBeenCalledWith('/quotes/q1/pdf'))
+      expect(vi.mocked(api.post).mock.calls.some(([p]) => String(p).endsWith('/send-email'))).toBe(false)
+    })
+
+    it('Print opens the PDF in a tab where the browser will not print the frame', async () => {
+      await finalizeIt()
+      const frame = (await screen.findByTitle('quote PDF')) as HTMLIFrameElement
+      Object.defineProperty(frame, 'contentWindow', {
+        value: { focus: vi.fn(), print: () => { throw new Error('blocked') } },
+        configurable: true,
+      })
+      const open = vi.spyOn(window, 'open').mockReturnValue(null)
+      fireEvent.click(screen.getByTestId('review-print'))
+      expect(open).toHaveBeenCalledWith('blob:stored-pdf', '_blank')
+      open.mockRestore()
+    })
+
+    it('closing the window sends nothing, and "Review and send…" brings it back', async () => {
+      await finalizeIt()
+      await screen.findByRole('textbox', { name: 'Email subject' })
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Email subject' })).toBeNull())
+      expect(vi.mocked(api.post).mock.calls.some(([p]) => String(p).endsWith('/send-email'))).toBe(false)
+      fireEvent.click(await screen.findByTestId('send-email'))
+      expect(await screen.findByRole('textbox', { name: 'Email subject' })).toBeTruthy()
     })
   })
 })

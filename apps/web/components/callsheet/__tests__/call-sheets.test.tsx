@@ -215,7 +215,9 @@ describe('the editor', () => {
 
   it('shows the revisions and the events, downloads a PDF and marks it sent', async () => {
     use({ released: true })
-    const open = vi.spyOn(window, 'open').mockReturnValue({ location: { href: '' }, close: vi.fn() } as never)
+    vi.stubEnv('NEXT_PUBLIC_API_URL', '/api')
+    const popup = { location: { href: '' }, close: vi.fn() }
+    const open = vi.spyOn(window, 'open').mockReturnValue(popup as never)
     await openEditor()
     const revision = within(screen.getByTestId('revisions')).getByTestId('revision')
     expect(revision.textContent).toContain('Revision 1')
@@ -228,6 +230,9 @@ describe('the editor', () => {
     fireEvent.click(within(revision).getByRole('button', { name: /Download PDF/ }))
     await waitFor(() => expect(stub.calls.gets).toContain(`/call-sheets/${SHEET_ID}/revisions/1/pdf`), WAIT)
     expect(open).toHaveBeenCalled()
+    // The link is a path on the API, resolved against it: the same on the LAN and through the tunnel.
+    await waitFor(() => expect(popup.location.href).toBe('/api/files/object/r1-abc.pdf?token=t'), WAIT)
+    vi.unstubAllEnvs()
 
     fireEvent.click(within(revision).getByRole('button', { name: /Mark as sent/ }))
     const dialog = await screen.findByRole('dialog', {}, WAIT)

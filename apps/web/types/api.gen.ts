@@ -3861,7 +3861,8 @@ export interface paths {
         };
         /**
          * Stored Pdf Credit Note
-         * @description The PDF stored at finalize, byte for byte. Each download is logged.
+         * @description The PDF stored at finalize, byte for byte. Each download is logged;
+         *     the review window passes `log_download=false` to look without logging.
          */
         get: operations["stored_pdf_credit_note_credit_notes__doc_id__pdf_get"];
         put?: never;
@@ -5650,7 +5651,8 @@ export interface paths {
         };
         /**
          * Stored Pdf Invoice
-         * @description The PDF stored at finalize, byte for byte. Each download is logged.
+         * @description The PDF stored at finalize, byte for byte. Each download is logged;
+         *     the review window passes `log_download=false` to look without logging.
          */
         get: operations["stored_pdf_invoice_invoices__doc_id__pdf_get"];
         put?: never;
@@ -8177,7 +8179,8 @@ export interface paths {
         };
         /**
          * Stored Pdf
-         * @description The PDF stored at finalize, byte for byte. Each download is logged.
+         * @description The PDF stored at finalize, byte for byte. Each download is logged;
+         *     the review window passes `log_download=false` to look without logging.
          */
         get: operations["stored_pdf_quotes__quote_id__pdf_get"];
         put?: never;
@@ -27741,7 +27744,9 @@ export interface operations {
     };
     stored_pdf_credit_note_credit_notes__doc_id__pdf_get: {
         parameters: {
-            query?: never;
+            query?: {
+                log_download?: boolean;
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };
@@ -31195,7 +31200,9 @@ export interface operations {
     };
     stored_pdf_invoice_invoices__doc_id__pdf_get: {
         parameters: {
-            query?: never;
+            query?: {
+                log_download?: boolean;
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };
@@ -36112,7 +36119,9 @@ export interface operations {
     };
     stored_pdf_quotes__quote_id__pdf_get: {
         parameters: {
-            query?: never;
+            query?: {
+                log_download?: boolean;
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };

@@ -568,7 +568,14 @@ def test_a_later_change_does_not_alter_revision_1(pg_client, pg_db, world, s3, g
     pg_db.commit()
     _release(pg_client, world, sheet["id"])
     link = pg_client.get(f"/call-sheets/{sheet['id']}/revisions/1/pdf", headers=_h(world))
-    assert link.status_code == 200 and key.split("/")[-1] in link.json()["url"]
+    assert link.status_code == 200
+    url = link.json()["url"]
+    # A path on this API, not a MinIO address: the Cloudflare Tunnel's https
+    # page cannot reach the LAN's bucket. The link delivers revision 1's bytes.
+    assert url.startswith("/files/object/") and key.split("/")[-1] in url and "X-Amz" not in url
+    got = pg_client.get(url)
+    assert got.status_code == 200 and got.content == s3.objects[key]
+    assert "revision 1.pdf" in got.headers["content-disposition"]
 
     snapshot_after = pg_client.get(f"/call-sheets/{sheet['id']}/revisions/1", headers=_h(world)).json()["snapshot"]
     assert snapshot_after == snapshot_before

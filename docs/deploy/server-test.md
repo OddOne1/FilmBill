@@ -596,9 +596,16 @@ curl -s http://192.168.1.100:3100/api/health
 **Paste back:** that one line. It should be the same JSON as
 `curl -s http://192.168.1.100:8100/health`.
 
-**Known gap:** a file attached to a project location is downloaded straight
-from MinIO (`http://192.168.1.100:9100`), so that one download only works on
-the LAN.
+**Files and PDFs.** A booking confirmation (project → Locations) and a released
+call sheet PDF are downloaded through the API (`/api/files/object/...`, a link
+that works for ten minutes), not straight from MinIO, so they open on the
+tunnel too. Until 2026-12-10 they were presigned MinIO addresses
+(`http://192.168.1.100:9100`) and only worked on the LAN.
+
+**Where the mail goes.** This stack sends all mail to Mailpit
+(`http://192.168.1.100:8125`, LAN only) unless Settings → Email says
+otherwise. A sign-in code requested through the tunnel is therefore in
+Mailpit, not in a real inbox.
 
 **Be aware:** anything reachable through the tunnel is on the internet. The
 login, 2FA and rate limits are the protection; Mailpit (8125) and MinIO (9100)
