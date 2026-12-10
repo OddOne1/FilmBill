@@ -108,6 +108,30 @@ describe('an invoice', () => {
     expect(screen.getByRole('button', { name: 'Record payment' })).toBeDisabled()
   })
 
+  it('asks for a reason when the amount is more than is open, sends it, and shows an overpayment in words', async () => {
+    serve(finalizedInvoice())
+    vi.mocked(api.post).mockResolvedValue(
+      finalizedInvoice({ paid: '3788.05', open: '-0.05', display_status: 'paid' }) as never,
+    )
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    fireEvent.click(await screen.findByTestId('record-payment'))
+    const amount = await screen.findByRole('textbox', { name: 'Amount' })
+    // Paying exactly what is open asks for nothing more.
+    expect(screen.queryByRole('textbox', { name: 'Reason for paying more' })).toBeNull()
+    fireEvent.change(amount, { target: { value: '3788.05' } })
+    const reason = await screen.findByRole('textbox', { name: 'Reason for paying more' })
+    // Disabled, and the screen says why.
+    expect(screen.getByRole('button', { name: 'Record payment' })).toBeDisabled()
+    expect(screen.getByTestId('dialog-why').textContent).toContain('Reason for paying more')
+    fireEvent.change(reason, { target: { value: 'Rounding between currencies' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    expect(vi.mocked(api.post).mock.calls[0][1]).toMatchObject({ amount: '3788.05', overpayment_reason: 'Rounding between currencies' })
+    await waitFor(() => expect(screen.getByText('Overpaid')).toBeTruthy())
+    expect(screen.getByTestId('amount-open').textContent).toContain('0.05')
+    expect(screen.getByTestId('amount-open').textContent).not.toContain('-')
+  })
+
   it('shows a cancelled payment struck through and keeps it', async () => {
     serve(
       finalizedInvoice({
@@ -335,6 +359,28 @@ describe('the quote screen', () => {
     render(<QuoteDetailScreen quoteId="q1" />)
     fireEvent.click(await screen.findByTestId('create-invoice'))
     await waitFor(() => expect(push).toHaveBeenCalledWith('/invoices/i9'))
+    expect(api.post).toHaveBeenCalledWith('/quotes/q1/invoice', {})
+  })
+
+  it('asks before a second invoice: open the existing one, cancel, or create another', async () => {
+    serveQuote(
+      finalizedQuote({
+        invoices: [{ id: 'i1', number: 'AR-2026-0001', status: 'finalized', display_status: 'finalized', gross: '4788.00', document_date: '2026-12-08' }],
+      }),
+    )
+    vi.mocked(api.post).mockResolvedValue(makeInvoice({ id: 'i2' }) as never)
+    render(<QuoteDetailScreen quoteId="q1" />)
+    fireEvent.click(await screen.findByTestId('create-invoice'))
+    // Nothing is made yet: the window offers the three ways out.
+    const list = await screen.findByTestId('existing-invoices')
+    expect(api.post).not.toHaveBeenCalled()
+    expect(within(list).getByRole('link', { name: /AR-2026-0001/ })).toHaveAttribute('href', '/invoices/i1')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel, do not create one' }))
+    await waitFor(() => expect(screen.queryByTestId('existing-invoices')).toBeNull())
+    expect(api.post).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('create-invoice'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Create another invoice' }))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/invoices/i2'))
     expect(api.post).toHaveBeenCalledWith('/quotes/q1/invoice', {})
   })
 

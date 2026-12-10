@@ -188,7 +188,7 @@ export function FinalizeInvoiceDialog({
   )
 }
 
-/** Record a payment by hand: the date, the amount (never more than is open), how, and a note. */
+/** Record a payment by hand: the date, the amount, how, and a note. More than is open needs a reason. */
 export function PaymentDialog({
   invoice,
   open,
@@ -204,22 +204,34 @@ export function PaymentDialog({
   const [amount, setAmount] = React.useState(invoice.open ?? '')
   const [method, setMethod] = React.useState<PaymentMethod>('bank_transfer')
   const [note, setNote] = React.useState('')
+  const [overReason, setOverReason] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
 
   const typed = amount.trim().replace(',', '.')
+  const validAmount = /^\d{1,16}(\.\d{1,2})?$/.test(typed) && Number(typed) > 0
+  // Only decides whether to ask for the reason; the server works out what is really open.
+  const paysMore = validAmount && invoice.open != null && Number(typed) > Number(invoice.open)
   const why = !paidOn
     ? 'Choose the day the money arrived.'
-    : !/^\d{1,16}(\.\d{1,2})?$/.test(typed) || Number(typed) <= 0
+    : !validAmount
       ? 'Type the amount received, for example 1200.50.'
-      : null
+      : paysMore && !overReason.trim()
+        ? 'This is more than is open. Say why under “Reason for paying more”, for example “Rounding between currencies”.'
+        : null
 
   const record = async () => {
     if (why) return
     setBusy(true)
     setError(null)
     try {
-      const done = await invoiceApi.pay(invoice.id, { paid_on: paidOn, amount: typed, method, note: note.trim() || null })
+      const done = await invoiceApi.pay(invoice.id, {
+        paid_on: paidOn,
+        amount: typed,
+        method,
+        note: note.trim() || null,
+        overpayment_reason: paysMore ? overReason.trim() : null,
+      })
       onOpenChange(false)
       onDone(done)
     } catch (e) {
@@ -234,7 +246,7 @@ export function PaymentDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Record a payment"
-      description={`Record money you received for this invoice. Open now: ${formatMoney(invoice.open, invoice.currency)}. A payment cannot be larger than that.`}
+      description={`Record money you received for this invoice. Open now: ${formatMoney(invoice.open, invoice.currency)}. If the customer paid more, say why and it is recorded as an overpayment.`}
       action="Record payment"
       busyLabel="Saving…"
       why={why}
@@ -262,6 +274,18 @@ export function PaymentDialog({
           <input aria-label="Note" className={fieldClass} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
+      {paysMore && (
+        <div className="mt-3">
+          <Field label="Reason for paying more" hint="Kept with the payment and in the audit log.">
+            <input
+              aria-label="Reason for paying more"
+              className={fieldClass}
+              value={overReason}
+              onChange={(e) => setOverReason(e.target.value)}
+            />
+          </Field>
+        </div>
+      )}
     </ActionDialog>
   )
 }

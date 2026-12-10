@@ -124,10 +124,10 @@ def _final_invoice(client, world, builder="factors", party=None, **finalize_body
     return _fin(client, world, draft["id"], **finalize_body)
 
 
-def _pay(client, world, invoice_id, amount, expect=201, role="owner", paid_on=None, method="bank_transfer", note=None):
+def _pay(client, world, invoice_id, amount, expect=201, role="owner", paid_on=None, method="bank_transfer", note=None, **extra):
     response = client.post(
         f"/invoices/{invoice_id}/payments", headers=_h(world, role),
-        json={"paid_on": (paid_on or TODAY).isoformat(), "amount": amount, "method": method, "note": note},
+        json={"paid_on": (paid_on or TODAY).isoformat(), "amount": amount, "method": method, "note": note, **extra},
     )
     assert response.status_code == expect, response.text
     return response.json()
@@ -561,6 +561,24 @@ def test_a_company_without_a_vat_id_is_warned_not_blocked(pg_client, world, s3, 
     assert _fin(pg_client, world, draft["id"])["status"] == "finalized"
 
 
+def test_an_invoice_totalling_zero_is_warned_never_blocked(pg_client, world, s3, gotenberg_stub):
+    normal = _invoice(pg_client, world)
+    _patch(pg_client, world, normal["id"], SERVICE_PERIOD)
+    codes = [c["code"] for c in pg_client.get(f"/invoices/{normal['id']}/finalize-check", headers=_h(world)).json()["checks"]]
+    assert "zero_total" not in codes
+
+    free = _invoice(pg_client, world)
+    _patch(pg_client, world, free["id"], SERVICE_PERIOD)
+    for line in free["lines"]:
+        response = pg_client.patch(f"/invoices/{free['id']}/lines/{line['id']}", headers=_h(world), json={"unit_price": "0", "discount_mode": None, "discount_value": None})
+        assert response.status_code == 200, response.text
+    check = pg_client.get(f"/invoices/{free['id']}/finalize-check", headers=_h(world)).json()
+    row = next(c for c in check["checks"] if c["code"] == "zero_total")
+    assert not row["blocking"] and "totals 0" in row["message"]
+    done = _fin(pg_client, world, free["id"])
+    assert done["status"] == "finalized" and Decimal(done["totals"]["gross"]) == 0
+
+
 # ─── Immutability and the stored file ───────────────────────────────────────
 
 
@@ -687,7 +705,7 @@ def test_payments_derive_the_state_and_never_exceed_what_is_open(pg_client, worl
     assert [p["note"] for p in part["payments"]] == ["First half"]
 
     over = _pay(pg_client, world, done["id"], "171.76", expect=422)
-    assert "only" in over["detail"] and "171.75" in over["detail"]
+    assert "only" in over["detail"] and "171.75" in over["detail"] and "Reason for paying more" in over["detail"]
     assert _pay(pg_client, world, done["id"], "0", expect=422)["detail"]
     assert "future" in _pay(pg_client, world, done["id"], "10.00", expect=422, paid_on=TODAY + timedelta(days=2))["detail"]
 
@@ -710,6 +728,29 @@ def test_payments_derive_the_state_and_never_exceed_what_is_open(pg_client, worl
     assert world["db"].query(DocumentPayment).filter_by(document_id=uuid.UUID(done["id"])).count() == 2  # voided, never deleted
     actions = {e.action for e in world["db"].query(AuditEvent).filter(AuditEvent.company_id == world["company"].id)}
     assert {"invoice.payment_recorded", "invoice.payment_voided"} <= actions
+
+
+def test_a_payment_above_what_is_open_is_recorded_only_with_a_reason(pg_client, world, s3, gotenberg_stub):
+    done = _final_invoice(pg_client, world, builder="rounding")  # 271.75 open
+    blank = _pay(pg_client, world, done["id"], "271.80", expect=422, overpayment_reason="   ")
+    assert "Reason for paying more" in blank["detail"]
+    paid = _pay(pg_client, world, done["id"], "271.80", note="Ref 4711", overpayment_reason="Rounded up in EUR to CHF conversion")
+    assert paid["paid"] == "271.80" and paid["open"] == "-0.05" and paid["display_status"] == "paid"
+    assert paid["payments"][-1]["note"] == "Ref 4711 · Overpaid by €0.05: Rounded up in EUR to CHF conversion"
+    world["db"].expire_all()
+    event = (
+        world["db"].query(AuditEvent)
+        .filter(AuditEvent.company_id == world["company"].id, AuditEvent.action == "invoice.payment_recorded")
+        .one()
+    )
+    assert "Overpaid by" in (event.reason or "") and "0.05" in str(event.changes)
+    # once it is paid in full, even a reasoned payment is refused: nothing is open
+    again = _pay(pg_client, world, done["id"], "1.00", expect=409, overpayment_reason="More")
+    assert "nothing open" in again["detail"]
+    # an exact payment never carries an overpayment line, reason or not
+    other = _final_invoice(pg_client, world, builder="rounding")
+    exact = _pay(pg_client, world, other["id"], "271.75", overpayment_reason="Not needed")
+    assert exact["payments"][-1]["note"] is None
 
 
 def test_an_invoice_past_its_due_date_is_overdue_until_it_is_paid(pg_client, world, s3, gotenberg_stub):

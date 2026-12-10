@@ -67,6 +67,8 @@ class PaymentIn(_Strict):
     amount: str = Field(max_length=32, pattern=r"^\d{1,16}(\.\d{1,2})?$")
     method: PaymentMethod = "bank_transfer"
     note: Optional[str] = Field(default=None, max_length=2000)
+    #: Needed only when the amount is more than what is open (rounding, a currency difference).
+    overpayment_reason: Optional[str] = Field(default=None, max_length=500)
 
 
 class PaymentVoid(_Strict):

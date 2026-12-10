@@ -557,6 +557,14 @@ def _extra_checks(db: Session, membership, doc: Document, when: date) -> list[q.
             checks.append(q.Check("due_before_date", "The due date is before the invoice date. Choose a later due date.", blocking=True))
         if not (membership.company.vat_id or "").strip():
             checks.append(q.Check("company_vat_id_missing", "Your company has no VAT ID. An invoice normally shows it; add it in Settings → Company."))
+        if q.active_lines(db, doc) and Decimal((q.compute(db, doc).totals or {}).get("gross") or "0") == 0:
+            # Allowed on purpose (a free replacement, a goodwill invoice): never a block, always a second look.
+            checks.append(
+                q.Check(
+                    "zero_total",
+                    "This invoice totals 0. It is still numbered and cannot be changed afterwards. If that is not intended, check the prices and quantities first.",
+                )
+            )
         siblings = [d for d in invoices_from(db, db.get(Document, doc.source_document_id)) if d.id != doc.id and d.status != "draft"] if doc.source_document_id else []
         for other in siblings:
             checks.append(q.Check("quote_already_invoiced", f"Invoice {other.number} was already made from the same quote. Check that this is not billed twice."))
@@ -672,9 +680,12 @@ def finalize(
 
 def record_payment(
     db: Session, doc: Document, *, paid_on: date, amount: Decimal, method: str, note: Optional[str], actor: audit.Actor,
-    today: Optional[date] = None,
+    today: Optional[date] = None, overpayment_reason: Optional[str] = None,
 ) -> DocumentPayment:
-    """A payment against a finalized invoice, up to what is still open."""
+    """A payment against a finalized invoice, up to what is still open. More
+    than that is recorded only with a reason (Mathias, 2026-12-10: rounding
+    between currencies and the like); the reason goes on the payment's note and
+    into the audit log, and the invoice then shows what was overpaid."""
     doc = q._lock(db, doc)
     if doc.type != INVOICE:
         raise QuoteConflict("Payments are recorded on invoices. A credit note reduces the invoice instead.")
@@ -690,18 +701,30 @@ def record_payment(
     figures = amounts_for(db, [doc])[doc.id]
     if figures.open <= 0:
         raise QuoteConflict("This invoice has nothing open: it is paid or credited in full.")
+    over_note = None
+    over = None
     if amount > figures.open:
         money = lambda v: q.quote_labels.fmt_money(v, doc.currency, "en")  # noqa: E731
-        raise QuoteError(f"The payment is {money(amount)}, but only {money(figures.open)} of this invoice is open.")
+        over = amount - figures.open
+        why = q._clean(overpayment_reason, what="reason", limit=500)
+        if not why:
+            raise QuoteError(
+                f"The payment is {money(amount)}, but only {money(figures.open)} of this invoice is open. "
+                "If the customer really paid more, for example because of rounding between currencies, "
+                "record it again and say why under “Reason for paying more”."
+            )
+        over_note = f"Overpaid by {money(over)}: {why}"
+    typed_note = q._clean(note, what="note", limit=MAX_NOTE)
     row = DocumentPayment(
         company_id=doc.company_id, document_id=doc.id, paid_on=paid_on, amount=amount, method=method,
-        note=q._clean(note, what="note", limit=MAX_NOTE), created_by=actor.user_id,
+        note=" · ".join(t for t in (typed_note, over_note) if t) or None, created_by=actor.user_id,
     )
     db.add(row)
     db.flush()
     audit.record(
         db, actor, row, q.act(doc, "payment_recorded"), None,
-        {"invoice": doc.number, "amount": amount, "paid_on": paid_on, "method": method}, reason=row.note, company_id=doc.company_id,
+        {"invoice": doc.number, "amount": amount, "paid_on": paid_on, "method": method, **({"overpaid_by": over} if over else {})},
+        reason=row.note, company_id=doc.company_id,
     )
     return row
 
