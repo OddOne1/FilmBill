@@ -1,6 +1,12 @@
 # Dashboard — design and open questions
 
-**Status: proposal, nothing built.** Written 2026-12-10 from Mathias's brief: a dashboard that is more than three buttons, that every user can adjust (calendars, project overviews, open to-dos and so on), and that works in English and German. Items marked **[Guessing]** are proposals, not decisions; **[Likely]** has a reason written next to it. When this is decided, the decisions go into `docs/SCOPE.md` (§11.2 tasks, §16 decisions log) and a build prompt is written.
+**Status: approved 2026-12-10, being built in steps** (see §0 and §10). Written from Mathias's brief: a dashboard that is more than three buttons, that every user can adjust (calendars, project overviews, open to-dos and so on), and that works in English and German. Items marked **[Guessing]** are proposals, not decisions; **[Likely]** has a reason written next to it. The decisions are in `docs/SCOPE.md` D275.
+
+## 0. What Mathias decided (2026-12-10)
+* **The three widgets that matter first: To-dos, Calendar and Budget overview**, each for **one project or the whole company**.
+* **Every person and every company has their own dashboard**, fully configurable as widgets.
+* For the open questions the recommendations stand: derived "Needs attention" to-dos first (manual tasks later, if still wanted), preset widths, **an item may be hidden for a week**, no named dashboards yet, company-wide defaults by an admin later, **crew see only their own items**.
+* **Changes to this text while building:** sizes are **Small, Medium, Large** (a third, two thirds, the whole row; "Full" and "Large" were the same on three columns). The "Quick actions" widget is called **Shortcuts**, because it links and does not create. A widget setting can be a **project** (or "all projects"); that is how To-dos, Calendar and Budget overview switch between one project and the whole company.
 
 ## 1. What exists today
 
@@ -33,7 +39,7 @@ The dashboard is a page of **widgets**. Each widget is one small, read-mostly su
 | **Notifications** | Latest unread, mark read | `/me/notifications` | nothing | everyone |
 | **Recent activity** | What changed lately in the company | `activity_log` / audit | one query, filtered by permission | owner, admin |
 | **Mail problems** | Documents whose email failed | mail log | one query | `company.settings.edit` |
-| **Quick actions** | New project, new quote, new invoice, plus today's three shortcuts | none | nothing | by permission |
+| **Shortcuts** | New project, new quote, new invoice, plus today's three shortcuts | none | nothing | by permission |
 | **Money in** (later) | Payments received this month vs last | payments | totals endpoint | `reports.view` |
 | **My to-dos** (later) | Manual tasks assigned to me (see §6b) | new `tasks` table | table + API | everyone |
 
@@ -44,14 +50,14 @@ Not proposed: weather, maps, news or any widget that calls an outside service. T
 ## 4. How a person customizes
 
 1. **Customize** (top right) turns the page into edit mode. Done / Cancel / **Reset to default** stay visible.
-2. In edit mode each widget shows a drag handle, a **size menu** (Small, Medium, Large, Full width), a **settings** button where the widget has options (period, how many rows, which layers) and a **remove** button.
+2. In edit mode each widget shows a drag handle, a **size menu** (Small, Medium, Large), a **settings** button where the widget has options (period, how many rows, which layers) and a **remove** button.
 3. **Add widget** opens a panel listing the widgets the person may use, each with a name and one sentence. Widgets the person has no permission for are **not listed** (they could never show anything; CLAUDE.md 17c is met because there is no dead control). The same widget may be added twice with different settings (two project widgets for two productions).
 4. **Reordering without a mouse:** every widget has Move earlier / Move later in its menu, so keyboard and screen-reader users, and the iPad, never depend on dragging.
 5. Changes are kept in the page while editing and **saved once on Done**. Cancel throws them away. **[Guessing]** If the same person edits in two tabs, the last Done wins.
 6. On a narrow screen the widgets stack in one column in the saved order. Sizes only matter from tablet width up.
 
 ### Layout model (the decision to confirm in Q3)
-**Recommendation: an ordered list with preset widths**, on a three-column CSS grid (Small = 1 column, Medium = 2, Large = 3 with taller content, Full = whole row). No free x/y placement.
+**Recommendation: an ordered list with preset widths**, on a three-column CSS grid (Small = 1 column, Medium = 2, Large = the whole row). No free x/y placement.
 
 Why: it cannot create gaps or overlaps, it degrades to one column by itself, it is testable (the layout is just an array), and it is keyboard-accessible. The risk is that a person who wants a widget "exactly here, this tall" cannot. Free placement (`x, y, w, h`) can be added later without losing data, because the saved array order maps onto it.
 
@@ -120,12 +126,12 @@ New table `user_dashboards` (Alembic migration, never a reset):
 | Role | Default |
 |---|---|
 | Owner, admin | Needs attention · Open invoices · Quotes waiting · Upcoming shoot days · Projects · Calendar |
-| Producer | Needs attention · Upcoming shoot days · Quotes waiting · My drafts · Projects · Quick actions |
+| Producer | Needs attention · Upcoming shoot days · Quotes waiting · My drafts · Projects · Shortcuts |
 | Accountant | Open invoices · Payments due · Needs attention · Money in |
 | Staff | My schedule · Notifications · My to-dos (once they exist) |
 | Tax advisor | Notifications and a one-line note that the archive arrives in a later phase |
 
-Everyone's Quick actions card keeps today's three shortcuts, so nothing disappears.
+Everyone's Shortcuts card keeps today's three shortcuts, so nothing disappears.
 
 ## 9. English and German
 
@@ -140,14 +146,15 @@ Another thread is adding the language switch; this design follows whatever catal
 
 The build should either wait for the translation mechanism or write the keys in the shape that thread decides. **[Guessing]** the second thread to merge adapts.
 
-## 10. What the build would be (rough size)
+## 10. The build, in steps (each its own PR, merged on green CI)
 
-| Step | What | Size |
+| Step | What | State |
 |---|---|---|
-| **D1** | `user_dashboards` migration, GET/PUT/DELETE, widget registry, edit mode (add, remove, size, move, reset), dnd-kit, defaults by role, widgets that need no new queries: Quick actions, Notifications, My schedule, Open invoices, Quotes waiting, Projects | one prompt, medium-large |
-| **D2** | Needs attention (derived rules), Payments due, Crew & gear to confirm, My drafts, Calendar widget with a company-wide calendar endpoint | one to two prompts |
-| **D3** | Manual tasks: table, API, notifications, My to-dos, the task page, permissions | one prompt, medium |
-| **D4** | Snooze, company-wide default layout per role set by an admin, Money in, Recent activity, Mail problems | later, only if wanted |
+| **DASH1** | `user_dashboards` migration (0050), GET/PUT/DELETE `/dashboard`, widget registry, role defaults, edit mode (add, remove, size, move, drag, reset), dnd-kit, widgets Shortcuts, Notifications, My schedule | built |
+| **DASH2** | **To-dos** (derived "Needs attention", hide for a week), a project setting so a widget can show one project or the whole company | next |
+| **DASH3** | **Calendar** with a company-wide calendar endpoint, layers, one project or the whole company | |
+| **DASH4** | **Budget overview**, one project or the whole company (money computed by the API only) | |
+| later | Open invoices, Payments due, Quotes waiting, Projects, Crew & gear to confirm, manual tasks, company default layout by an admin | only if wanted |
 
 Each step ends with the CI floors raised (CLAUDE.md 17e). Tests assert behaviour: a layout saved and read back; a widget removed from a role's permissions disappears and its endpoint answers 404/403; user A cannot read user B's layout; company X's layout never appears in company Y; the Needs-attention list built from real database rows (an overdue invoice, an unanswered quote), not from a double; keyboard move changes the saved order.
 

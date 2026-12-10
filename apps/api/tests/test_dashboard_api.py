@@ -1,4 +1,4 @@
-"""The dashboard layout (D1). Real PostgreSQL.
+"""The dashboard layout (DASH1). Real PostgreSQL.
 
 What is asserted is what the page relies on:
 
@@ -72,7 +72,7 @@ def _types(body):
 def test_a_person_who_never_customized_gets_the_default_of_their_role(pg_client, world):
     owner = _get(pg_client, world)
     assert owner["is_default"] is True
-    assert _types(owner) == ["my_schedule", "notifications", "quick_actions"]
+    assert _types(owner) == ["my_schedule", "notifications", "shortcuts"]
 
     advisor = _get(pg_client, world, user=_member(world, CompanyRole.tax_advisor))
     assert advisor["is_default"] is True
@@ -88,7 +88,7 @@ def test_the_catalogue_lists_every_widget_the_person_may_add_with_its_options(pg
     notifications = catalogue["notifications"]
     assert notifications["sizes"] == ["S", "M", "L"]
     assert notifications["settings"] == [{"key": "rows", "choices": [3, 5, 10], "default": 5}]
-    assert catalogue["quick_actions"]["settings"] == []
+    assert catalogue["shortcuts"]["settings"] == []
 
 
 # ─── Save, read back, reset ─────────────────────────────────────────────────
@@ -97,7 +97,7 @@ def test_the_catalogue_lists_every_widget_the_person_may_add_with_its_options(pg
 def test_a_saved_layout_comes_back_in_the_saved_order_with_sizes_and_settings(pg_client, world):
     layout = [
         _w("a", "notifications", "L", rows=10),
-        _w("b", "quick_actions", "S"),
+        _w("b", "shortcuts", "S"),
         _w("c", "notifications", "M", rows=3),  # the same widget twice
     ]
     saved = _put(pg_client, world, layout)
@@ -106,7 +106,7 @@ def test_a_saved_layout_comes_back_in_the_saved_order_with_sizes_and_settings(pg
     assert again["is_default"] is False
     assert [(w["id"], w["type"], w["size"], w["settings"]) for w in again["widgets"]] == [
         ("a", "notifications", "L", {"rows": 10}),
-        ("b", "quick_actions", "S", {}),
+        ("b", "shortcuts", "S", {}),
         ("c", "notifications", "M", {"rows": 3}),
     ]
 
@@ -120,11 +120,11 @@ def test_saving_twice_keeps_one_row_and_an_empty_dashboard_is_allowed(pg_client,
 
 
 def test_reset_returns_to_the_default_and_removes_the_row(pg_client, world):
-    _put(pg_client, world, [_w("a", "quick_actions")])
+    _put(pg_client, world, [_w("a", "shortcuts")])
     response = pg_client.delete("/dashboard", headers=_h(world))
     assert response.status_code == 200, response.text
     assert response.json()["is_default"] is True
-    assert _types(response.json()) == ["my_schedule", "notifications", "quick_actions"]
+    assert _types(response.json()) == ["my_schedule", "notifications", "shortcuts"]
     assert world["db"].query(UserDashboard).count() == 0
 
 
@@ -137,7 +137,7 @@ def test_a_missing_setting_gets_the_widgets_own_default(pg_client, world):
 
 
 def test_one_layout_per_person_and_per_company(pg_client, world):
-    _put(pg_client, world, [_w("a", "quick_actions", "L")])
+    _put(pg_client, world, [_w("a", "shortcuts", "L")])
 
     # Another person in the same company still sees their own default.
     colleague = _member(world, CompanyRole.producer)
@@ -188,19 +188,19 @@ def test_a_widget_the_role_may_not_use_is_refused_on_save(pg_client, world, rest
 
 
 def test_a_widget_is_dropped_when_the_role_loses_the_permission_but_stays_stored(pg_client, world, restricted_widget):
-    _put(pg_client, world, [_w("a", "invoices_probe"), _w("b", "quick_actions")])
+    _put(pg_client, world, [_w("a", "invoices_probe"), _w("b", "shortcuts")])
     membership = world["db"].query(CompanyMembership).filter_by(company_id=world["company"].id, user_id=world["owner"].id).one()
     membership.role = CompanyRole.staff
     world["db"].commit()
 
-    assert _types(_get(pg_client, world)) == ["quick_actions"]
+    assert _types(_get(pg_client, world)) == ["shortcuts"]
     stored = world["db"].query(UserDashboard).one()
-    assert [w["type"] for w in stored.layout["widgets"]] == ["invoices_probe", "quick_actions"]
+    assert [w["type"] for w in stored.layout["widgets"]] == ["invoices_probe", "shortcuts"]
 
     # Given the permission back, the widget is where it was.
     membership.role = CompanyRole.owner
     world["db"].commit()
-    assert _types(_get(pg_client, world)) == ["invoices_probe", "quick_actions"]
+    assert _types(_get(pg_client, world)) == ["invoices_probe", "shortcuts"]
 
 
 def test_a_hand_edited_row_is_cleaned_on_read(pg_client, world):
@@ -210,7 +210,7 @@ def test_a_hand_edited_row_is_cleaned_on_read(pg_client, world):
         "widgets": [
             {"id": "a", "type": "notifications", "size": "XXL", "settings": {"rows": 999, "evil": "x"}},
             {"id": "b", "type": "no_such_widget", "size": "M", "settings": {}},
-            {"id": "a", "type": "quick_actions", "size": "S", "settings": {}},  # id repeated
+            {"id": "a", "type": "shortcuts", "size": "S", "settings": {}},  # id repeated
             "not even an object",
         ]
     }
@@ -225,11 +225,11 @@ def test_a_hand_edited_row_is_cleaned_on_read(pg_client, world):
 @pytest.mark.parametrize(
     "widgets, message",
     [
-        ([_w("a", "notifications"), _w("a", "quick_actions")], "Each widget on your dashboard needs its own short id."),
+        ([_w("a", "notifications"), _w("a", "shortcuts")], "Each widget on your dashboard needs its own short id."),
         ([_w("bad id!", "notifications")], "Each widget on your dashboard needs its own short id."),
         ([_w("a", "no_such_widget")], "One widget is not available to you."),
         ([_w("a", "notifications", rows=7)], "One widget has an option it cannot take."),
-        ([_w(f"w{i}", "quick_actions") for i in range(25)], "Your dashboard holds at most 24 widgets."),
+        ([_w(f"w{i}", "shortcuts") for i in range(25)], "Your dashboard holds at most 24 widgets."),
     ],
 )
 def test_a_layout_that_cannot_be_saved_says_why_and_stores_nothing(pg_client, world, widgets, message):

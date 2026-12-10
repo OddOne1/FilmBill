@@ -66,7 +66,7 @@ _ROWS = Setting("rows", (3, 5, 10), 5)
 REGISTRY: dict[str, Widget] = {
     widget.type: widget
     for widget in (
-        Widget("quick_actions", "company.view", default_size="S"),
+        Widget("shortcuts", "company.view", default_size="S"),
         Widget("notifications", "company.view", default_size="S", settings=(_ROWS,)),
         Widget("my_schedule", "company.view", default_size="M", settings=(_ROWS,)),
     )
@@ -76,14 +76,14 @@ REGISTRY: dict[str, Widget] = {
 #: dropped, so one list can serve a role whose permissions differ by company
 #: settings. Roles missing here start with `_FALLBACK`.
 _DEFAULTS: dict[CompanyRole, tuple[str, ...]] = {
-    CompanyRole.owner: ("my_schedule", "notifications", "quick_actions"),
-    CompanyRole.admin: ("my_schedule", "notifications", "quick_actions"),
-    CompanyRole.producer: ("my_schedule", "notifications", "quick_actions"),
-    CompanyRole.accountant: ("notifications", "quick_actions"),
+    CompanyRole.owner: ("my_schedule", "notifications", "shortcuts"),
+    CompanyRole.admin: ("my_schedule", "notifications", "shortcuts"),
+    CompanyRole.producer: ("my_schedule", "notifications", "shortcuts"),
+    CompanyRole.accountant: ("notifications", "shortcuts"),
     CompanyRole.staff: ("my_schedule", "notifications"),
     CompanyRole.tax_advisor: ("notifications",),
 }
-_FALLBACK: tuple[str, ...] = ("notifications", "quick_actions")
+_FALLBACK: tuple[str, ...] = ("notifications", "shortcuts")
 
 
 def available(membership) -> list[Widget]:
