@@ -184,6 +184,9 @@ def _css(theme: ResolvedTheme, fonts: dict[str, bytes]) -> str:
         + ".notes{margin-top:3mm;font-size:8pt;break-inside:avoid;page-break-inside:avoid}"
         + ".block{margin-top:5mm;break-inside:avoid;page-break-inside:avoid}"
         + ".block h3{margin:0 0 1mm;font-size:9pt;font-weight:700}"
+        + ".payqr{display:flex;align-items:center;gap:4mm;margin-top:4mm;break-inside:avoid}"
+        + ".payqr img{flex:0 0 28mm;width:28mm;height:28mm;image-rendering:pixelated}"
+        + ".payqr span{font-size:8pt;color:#555}"
         + ".contact{margin-top:6mm;break-inside:avoid;page-break-inside:avoid}"
         # The watermark: fixed, so Chromium repeats it on every printed page.
         + ".watermark{position:fixed;left:0;right:0;top:45%;text-align:center;transform:rotate(-35deg);"
@@ -368,6 +371,22 @@ def _totals(data: dict, lang: str) -> str:
     return "".join(out)
 
 
+def _qr_data_uri(payload: str) -> str:
+    """The payment code as a PNG data URI: nothing remote, nothing to fetch (D168)."""
+    import base64
+    import io
+
+    import qrcode
+    from qrcode.constants import ERROR_CORRECT_M
+
+    code = qrcode.QRCode(error_correction=ERROR_CORRECT_M, box_size=6, border=2)
+    code.add_data(payload)
+    code.make(fit=True)
+    buffer = io.BytesIO()
+    code.make_image(fill_color="black", back_color="white").save(buffer, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
 def _lines(lines: list[Optional[str]]) -> str:
     return "<br>".join(escape(str(line)) for line in lines if line)
 
@@ -502,6 +521,13 @@ def render_quote(
             validity = f"<p>{escape(L.label('payment_due_no_number', lang, date=due))}</p>"
         elif data.get("number"):
             validity = f"<p>{escape(L.label('payment_ref_only', lang, number=data['number']))}</p>"
+    qr_html = ""
+    if kind == "invoice" and data.get("payment_qr"):
+        qr_html = (
+            '<div class="payqr">'
+            f'<img src="{_qr_data_uri(data["payment_qr"])}" alt="EPC QR">'
+            f'<span>{escape(L.label("epc_caption", lang))}</span></div>'
+        )
     quote_number = (data.get("quote_ref") or {}).get("number") or ""
     plan_line = ""
     if billing.get("kind") in ("advance", "partial"):
@@ -531,7 +557,7 @@ def render_quote(
         + table
         + _totals(data, lang)
         + (f'<div class="notes">{notes}</div>' if notes else "")
-        + (f'<div class="block validity">{validity}{payment}</div>' if validity or payment else "")
+        + (f'<div class="block validity">{validity}{payment}{qr_html}</div>' if validity or payment or qr_html else "")
         + (f'<div class="block closing">{_text(data.get("closing_text"))}</div>' if data.get("closing_text") else "")
         + (f'<div class="contact">{escape(data["signature"])}</div>' if data.get("signature") else "")
         + "</div>"
