@@ -124,6 +124,17 @@ Use a finalized quote with a total of a few thousand euros, ideally with lines a
 - [ ] 11.15 Log in as a reader without invoice editing. *Expect* "Set up…" and "Create invoice" are off with the permission message.
 - [ ] 11.16 Log in as a user of another company and open the plan address of the first company's quote. *Expect* "not found".
 
+## 12. Settings layout (changed: sidebar groups, widths, Admin tabs)
+- [ ] 12.1 Settings sidebar. *Expect* one entry **Company** (with tabs General and Bank accounts inside) and one entry **Accounting & tax** (tabs Accounting and Tax). No separate Bank accounts, Tax or Security entries.
+- [ ] 12.2 Click each tab. *Expect* the entry in the sidebar stays highlighted and the address still works if you bookmark it (e.g. `/settings/company/tax`).
+- [ ] 12.3 Open Accounting & tax → Tax and Settings → Company → Audit log, then make the browser window wider and narrower. *Expect* the tables grow and shrink with the window. Open Company → General or Number series. *Expect* the form keeps a readable width.
+- [ ] 12.4 Settings → Team. *Expect* it also uses the full window width.
+- [ ] 12.5 Settings → **Admin**. *Expect* tabs **Users, Security, Email, System** instead of one long list; each tab shows only its own part. Reload on the Email tab. *Expect* you land on Email again.
+- [ ] 12.6 Admin → **Security**. *Expect* the instance-wide "require 2FA" switch and, below it, the company's roles that must use 2FA (this used to be Settings → Company → Security). Tick a role. *Expect* the same warning with the names of the people affected before you save.
+- [ ] 12.7 Open the old address `/settings/company/security`. *Expect* you are taken to Admin → Security.
+- [ ] 12.8 Settings → Profile. *Expect* your own two-factor setup and password change are still there.
+- [ ] 12.9 Log in as a company owner who is not an installation administrator. *Expect* Admin is in the sidebar and shows only the Security tab (the company's 2FA roles). As a tax advisor *Expect* no Admin entry, and Accounting & tax opens on Tax.
+
 ---
 
 *Sections for later builds are added below as they are merged.*

@@ -77,6 +77,9 @@ export default function TaxPage() {
   return (
     <CompanySection
       title="Tax"
+      group="accounting-tax"
+      tab="/settings/company/tax"
+      width="wide"
       description="Tax codes, classes and rules for"
       // Reading is `company.view`; the Codes tab gates its own editing.
       permission="company.view"

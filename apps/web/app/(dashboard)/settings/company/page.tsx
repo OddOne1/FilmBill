@@ -166,6 +166,8 @@ export default function CompanyGeneralPage() {
   return (
     <CompanySection
       title="Company"
+      group="company"
+      tab="/settings/company"
       description="What goes on this company's invoices —"
     >
       <form onSubmit={save} className="space-y-6">

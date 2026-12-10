@@ -156,7 +156,7 @@ describe('the company group follows company permissions', () => {
     // is a list of 404s.
     seedCompany(['company.view', 'company.settings.edit'])
     renderNav()
-    expect(order()).toContain('Bank accounts')
+    expect(order()).toContain('Company')
     expect(order()).not.toContain('Number series')
   })
 
@@ -175,7 +175,7 @@ describe('the company group follows company permissions', () => {
 
     const entries = order()
     expect(entries).toContain('Audit log')
-    expect(entries).not.toContain('Bank accounts')
+    expect(entries).not.toContain('Company')
     expect(entries).not.toContain('Team')
     expect(entries).not.toContain('Number series')
   })
@@ -186,7 +186,7 @@ describe('the company group follows company permissions', () => {
     expect(order()).toContain('Team')
   })
 
-  it('shows it when the permission is held, between Accounting and Security', () => {
+  it('shows it when the permission is held, after Accounting & tax', () => {
     seedCompany([
       'company.view',
       'company.settings.edit',
@@ -197,50 +197,48 @@ describe('the company group follows company permissions', () => {
     const entries = order()
     expect(entries).toContain('Number series')
     expect(entries.indexOf('Number series')).toBeGreaterThan(
-      entries.indexOf('Accounting'),
-    )
-    expect(entries.indexOf('Number series')).toBeLessThan(
-      entries.indexOf('Security'),
+      entries.indexOf('Accounting & tax'),
     )
   })
 
-  it('shows Tax to any member, including one who cannot edit settings', () => {
-    // P1a. Gated on `company.view` and not on `company.settings.edit`: a rate
-    // is printed on every document the company sends, and an accountant or
-    // tax advisor who cannot see the tax table cannot check an invoice
-    // against it. The screen gates its own EDITING and says so, rather than
-    // offering a Save button that 404s (rule 17c).
+  it('shows Accounting & tax to any member, linking to the Tax tab when that is all they may see', () => {
+    // P1a. Tax is gated on `company.view` and not on `company.settings.edit`:
+    // a rate is printed on every document the company sends, and an
+    // accountant or tax advisor who cannot see the tax table cannot check an
+    // invoice against it. The group's Accounting tab needs the settings
+    // permission, so for this member the entry leads to Tax directly rather
+    // than to a page that refuses them (rule 17c).
     seedCompany(['company.view'])
     renderNav()
 
     const entries = order()
-    expect(entries).toContain('Tax')
+    expect(entries).toContain('Accounting & tax')
+    expect(
+      screen.getByRole('link', { name: 'Accounting & tax' }).getAttribute('href'),
+    ).toBe('/settings/company/tax')
     // And nothing that needs the settings permission came with it.
-    expect(entries).not.toContain('Bank accounts')
-    expect(entries).not.toContain('Accounting')
+    expect(entries).not.toContain('Company')
   })
 
-  it('puts Tax between Number series and Security', () => {
-    seedCompany([
-      'company.view',
-      'company.settings.edit',
-      'number_series.manage',
-    ])
+  it('has one entry for Company and Bank accounts, and one for Accounting and Tax', () => {
+    seedCompany(['company.view', 'company.settings.edit'])
     renderNav()
 
     const entries = order()
-    expect(entries.indexOf('Tax')).toBeGreaterThan(
-      entries.indexOf('Number series'),
-    )
-    expect(entries.indexOf('Tax')).toBeLessThan(entries.indexOf('Security'))
+    expect(entries).toContain('Company')
+    expect(entries).toContain('Accounting & tax')
+    expect(entries).not.toContain('Bank accounts')
+    expect(entries).not.toContain('Accounting')
+    expect(entries).not.toContain('Tax')
+    expect(entries).not.toContain('Security')
   })
 
-  it('shows Tax to a tax advisor, whose only other company entry is the log', () => {
+  it('shows Accounting & tax to a tax advisor, whose only other company entry is the log', () => {
     seedCompany(['company.view', 'audit.view', 'archive.view'])
     renderNav()
 
     const entries = order()
-    expect(entries).toContain('Tax')
+    expect(entries).toContain('Accounting & tax')
     expect(entries).toContain('Audit log')
     expect(entries).not.toContain('Team')
   })
@@ -269,6 +267,26 @@ describe('the company group follows company permissions', () => {
     renderNav()
 
     expect(order()).not.toContain('Number series')
-    expect(order()).not.toContain('Bank accounts')
+    expect(order()).not.toContain('Company')
+  })
+})
+
+
+describe('Admin carries Security', () => {
+  it('shows Admin to a company owner who is not an installation administrator', () => {
+    // Security moved under Admin. The company's two-factor rules are gated on
+    // `company.settings.edit`, so the entry has to be reachable by whoever
+    // holds that, not only by an installation administrator.
+    isSuperAdmin = false
+    seedCompany(['company.view', 'company.settings.edit'])
+    renderNav()
+    expect(order()).toContain('Admin')
+  })
+
+  it('hides Admin from a member who may not edit company settings', () => {
+    isSuperAdmin = false
+    seedCompany(['company.view', 'audit.view'])
+    renderNav()
+    expect(order()).not.toContain('Admin')
   })
 })

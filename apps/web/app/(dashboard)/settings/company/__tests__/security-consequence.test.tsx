@@ -8,7 +8,7 @@ vi.mock('@/lib/api', () => ({
 }))
 
 import { api } from '@/lib/api'
-import SecurityPage from '../security/page'
+import { CompanySecurityPanel as SecurityPage } from '@/components/settings/company-security-panel'
 import { useCompanyStore } from '@/stores/company-store'
 import type { Company, CompanyMember } from '@/types'
 

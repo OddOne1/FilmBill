@@ -143,6 +143,7 @@ export default function AuditLogPage() {
   return (
     <CompanySection
       title="Audit log"
+      width="wide"
       description="Every recorded change in"
       permission="audit.view"
     >

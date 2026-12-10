@@ -155,6 +155,8 @@ export default function AccountingPage() {
   return (
     <CompanySection
       title="Accounting"
+      group="accounting-tax"
+      tab="/settings/company/accounting"
       description="How this company's books are kept —"
     >
       <p className="mb-6 rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary">
