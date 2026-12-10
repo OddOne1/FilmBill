@@ -151,6 +151,7 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
   withCc = true,
   addAll = false,
   toHint = "The contact's address is already here. Type another and press Enter to add it; click × to remove one.",
+  description,
 }: {
   quote: T
   open: boolean
@@ -164,6 +165,8 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
   /** Offer one button that adds every suggested address (a crew). */
   addAll?: boolean
   toHint?: string
+  /** What the window says under its title; the default describes a finalized document. */
+  description?: string
 }) {
   const [draft, setDraft] = React.useState<EmailDraft | null>(null)
   const [to, setTo] = React.useState<string[]>([])
@@ -289,7 +292,10 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
       onOpenChange={onOpenChange}
       wide="xl"
       title={`Review and send ${noun} ${quote.number ?? ''}`.trim()}
-      description={`This is the stored PDF of the ${noun}, exactly as it was finalized, and it goes with the message. Download or print it, or check the message and send it. Closing this window sends nothing.`}
+      description={
+        description ??
+        `This is the stored PDF of the ${noun}, exactly as it was finalized, and it goes with the message. Download or print it, or check the message and send it. Closing this window sends nothing.`
+      }
       extraActions={
         <>
           <Button size="sm" variant="secondary" onClick={() => void download()} data-testid="review-download">

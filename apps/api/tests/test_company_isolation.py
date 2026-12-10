@@ -147,6 +147,8 @@ _SCOPED_PREFIXES = (
     # /quotes/{quote_id}/invoice`, which sits under `/quotes`).
     "/invoices",
     "/credit-notes",
+    # D275. Payment reminders: `/dunning` is a new top-level path.
+    "/dunning",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
@@ -921,6 +923,13 @@ CASES: dict[str, object] = {
     "POST /invoices/{doc_id}/discard": {"body": {}},
     # P3b: Section B of a final invoice.
     "POST /invoices/{doc_id}/additions": {"body": {}},
+    # D275: payment reminders. The two settings routes and the list name no row; the
+    # draft and the send name B's invoice.
+    "GET /dunning/overdue": {"body": None},
+    "GET /dunning/settings": {"body": None},
+    "PUT /dunning/settings": {"body": {"level1_days": 1, "level2_days": 2, "level3_days": 3, "interest_rate": None}},
+    "GET /invoices/{doc_id}/reminder-draft": {"body": None, "query": {"level": 1}},
+    "POST /invoices/{doc_id}/send-reminder": {"body": {"level": 1, "to": ["stolen@example.com"], "subject": "s", "body": "b"}},
     # P3: billing plans hang off B's quote; `{item_id}` is only a well-formed id here.
     "GET /quotes/{quote_id}/billing-plan": {"body": None},
     "PUT /quotes/{quote_id}/billing-plan": {"body": {"items": [

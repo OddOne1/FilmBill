@@ -561,8 +561,12 @@ def send_document_email(
     copy_to_me: bool = False,
     subject: str,
     body: str,
+    reminder: Optional[dict] = None,
 ):
     """Send one quote, invoice or credit note to a customer with its stored PDF attached.
+
+    `reminder` is set when the message is a payment reminder for an invoice
+    (D275): after the server accepted it, a reminder notice is written too.
 
     `to_email` is the To list as one string, only so the dispatcher's
     `queued` row has something to show; the lists are the arguments.
@@ -661,6 +665,10 @@ def send_document_email(
             db, doc=doc, version=version, to=to, cc=cc, copy_to_me=copy_to_me, user_id=sender_id,
             reply=getattr(delivery, "reply", None),
         )
+        if reminder:
+            from ..services import dunning_service
+
+            dunning_service.record_notice(db, doc=doc, reminder=reminder, to=to, cc=cc, user_id=sender_id)
         db.commit()
     except Exception:
         db.rollback()
