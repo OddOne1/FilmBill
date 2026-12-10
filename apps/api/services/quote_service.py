@@ -58,6 +58,7 @@ from ..billing.calc import (
 from ..billing.catalog.kinds import KIND_PRODUCT
 from ..billing.documents.quote import QuoteAssets, render_quote
 from ..billing.documents.quote import labels as quote_labels
+from ..billing.documents.quote.epc import epc_payload
 from ..billing.parties.resolver import recipient_buyer_type, tax_inputs
 from ..billing.tax import Override
 from ..core.countries import countries
@@ -2137,6 +2138,19 @@ def print_data(
             "override_reason": doc.tax_override_reason,
         },
     }
+    # The payment QR (EPC/GiroCode): the text a banking app reads, snapshotted with the invoice so the
+    # stored PDF and a later re-render agree. Only on a numbered invoice, in euro, with a valid IBAN.
+    data["payment_qr"] = None
+    bank = (data["company"] or {}).get("bank") or {}
+    if doc.type == INVOICE and data["number"]:
+        data["payment_qr"] = epc_payload(
+            name=company.legal_name,
+            iban=bank.get("iban"),
+            bic=bank.get("bic"),
+            amount=Decimal((data["totals"] or {}).get("gross") or "0"),
+            currency=doc.currency,
+            remittance=quote_labels.label("epc_remittance", doc.language, number=data["number"]),
+        )
     # I1: what an invoice came from and what a credit note corrects, as the
     # source stood when this one was finalized (the snapshot keeps it).
     source = db.get(Document, doc.source_document_id) if doc.source_document_id else None
