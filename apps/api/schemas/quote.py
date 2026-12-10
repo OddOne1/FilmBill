@@ -444,6 +444,8 @@ class QuoteDetail(QuoteSummary):
     #: (also the disabled button's reason). Empty on an invoice or credit note.
     invoices: list[QuoteInvoiceRef] = []
     invoice_refusal: Optional[str] = None
+    #: D266: why this quote cannot be revised now (also the disabled button's reason); empty when it can.
+    revise_refusal: Optional[str] = None
 
 
 class PreviewResponse(BaseModel):

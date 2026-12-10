@@ -8265,6 +8265,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quotes/{quote_id}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revise Quote
+         * @description A draft revision of a finalized quote under the same number (D266).
+         */
+        post: operations["revise_quote_quotes__quote_id__revise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quotes/{quote_id}/send-email": {
         parameters: {
             query?: never;
@@ -15464,6 +15484,8 @@ export interface components {
             recipient: components["schemas"]["RecipientOut"];
             /** Reference */
             reference?: string | null;
+            /** Revise Refusal */
+            revise_refusal?: string | null;
             /**
              * Service Date Assumed
              * @default false
@@ -19083,6 +19105,8 @@ export interface components {
             recipient: components["schemas"]["RecipientOut"];
             /** Reference */
             reference?: string | null;
+            /** Revise Refusal */
+            revise_refusal?: string | null;
             /** Service Period End */
             service_period_end?: string | null;
             /** Service Period Start */
@@ -36243,6 +36267,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefreshCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_quote_quotes__quote_id__revise_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
                 };
             };
             /** @description Validation Error */

@@ -3,12 +3,12 @@
 **In plain words.** Three things the first billing-plan slice left out. (1) An advance can now be a fixed amount, for example 1 500 net, instead of a percentage; the percentage stays the default. (2) The final invoice has a box "Changes and additions" for extra work and corrections since the quote; the quote's own lines above it stay locked. (3) The first invoice of a plan can still be changed while it is a draft; once it is finalized, the later invoices are made from its lines, not from the quote. Migration 0049 is included.
 
 ## What was built
-* Engine `billed_amount` (`billing/calc/engine.py`): a fixed net amount spread over the tax categories in proportion to their net, to the cent, largest remainder. D266.
-* Plan items take a percentage **or** an amount (mixing is allowed); a plan whose earlier invoices are not below the service is refused with a sentence. The plan editor has "Share in %" / "Fixed amount, net" per row; the PDF says "Diese Rechnung (€ 1.500,00 netto)". D266.
-* Section B: `POST /invoices/{id}/additions` opens the group "Änderungen und Ergänzungen" on a draft final invoice; its lines go in through the ordinary line routes, can be negative and carry their own discount %. Everything else on that invoice stays locked, with the reason. An empty group is not printed. D267.
-* The first invoice is editable while a draft; finalizing locks the baseline; later invoices are copied from it; the plan screen's forecast uses it; a non-blocking finalize warning says the service differs from the quote. D268.
+* Engine `billed_amount` (`billing/calc/engine.py`): a fixed net amount spread over the tax categories in proportion to their net, to the cent, largest remainder. D267.
+* Plan items take a percentage **or** an amount (mixing is allowed); a plan whose earlier invoices are not below the service is refused with a sentence. The plan editor has "Share in %" / "Fixed amount, net" per row; the PDF says "Diese Rechnung (€ 1.500,00 netto)". D267.
+* Section B: `POST /invoices/{id}/additions` opens the group "Änderungen und Ergänzungen" on a draft final invoice; its lines go in through the ordinary line routes, can be negative and carry their own discount %. Everything else on that invoice stays locked, with the reason. An empty group is not printed. D268.
+* The first invoice is editable while a draft; finalizing locks the baseline; later invoices are copied from it; the plan screen's forecast uses it; a non-blocking finalize warning says the service differs from the quote. D269.
 * Web: share/amount choice; a "Changes and additions" panel on the invoice page; the invoice page reads `lines_locked_reason`, `additions_open`, `plan_baseline_changed` from the server and says why controls are off.
-* Docs: SCOPE D266–D268, `docs/manual-test-checklist.md` section 12, prompt 60.
+* Docs: SCOPE D267–D269, `docs/manual-test-checklist.md` section 12, prompt 60.
 
 ## Verification
 **Run and observed (local, real PostgreSQL 16 and Redis):** plan tests 49 passed (24 of P3, 25 new; one P3 test was changed because the first invoice is now editable); engine property loop (300 random documents) passed; web suite 1449 passed (117 files); `tsc --noEmit` clean; `alembic upgrade head`, `alembic check` ("No new upgrade operations detected"), downgrade to 0048, upgrade again, downgrade to base all ran clean; the isolation case for `POST /invoices/{doc_id}/additions` is part of the suite.

@@ -42,7 +42,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Iterable, Optional
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from ..billing import documents as design_engine
@@ -181,7 +181,7 @@ def act(doc: Document, what: str) -> str:
 
 def editable(doc: Document) -> None:
     if doc.status != "draft":
-        how = "Make a new version to change it." if doc.type == QUOTE else (
+        how = "Revise it to change it, or make a new version." if doc.type == QUOTE else (
             "Issue a credit note and a new invoice to correct it." if doc.type == INVOICE else "Issue a new credit note to correct it."
         )
         raise QuoteConflict(f"This {noun(doc)} is {doc.status} and cannot be changed. {how}")
@@ -2508,25 +2508,23 @@ def _next_version_title(db: Session, doc: Document) -> str:
     return base[: 255 - len(suffix)] + suffix
 
 
-def new_version(db: Session, membership, doc: Document, *, actor: audit.Actor) -> Document:
-    """A complete new quote from a finalized one, with "V2", "V3" … in its subject.
-
-    Everything is copied: customer, texts, lines, groups, adjustments. The
-    copy is its own quote, a draft with no number; it takes the next number
-    of the series when it is finalized, like any other quote. The original is
-    not touched and does not become "superseded" — the two are independent."""
-    doc = _lock(db, doc)
-    if doc.status == "draft":
-        raise QuoteConflict("This quote is still a draft. Change it directly; a copy is made from a finalized quote.")
+def _clone(
+    db: Session, membership, doc: Document, *, actor: audit.Actor, chain_id=None, version: int = 1,
+    number: Optional[str] = None, title: Optional[str] = None,
+) -> Document:
+    """A draft with everything the quote has: customer, texts, lines, groups,
+    adjustments. By default its own quote (own chain, version 1, no number);
+    with `chain_id`, `version` and `number` it is the next revision of `doc`."""
     new_id = uuid.uuid4()
     copy = Document(
-        id=new_id, chain_id=new_id, version=1,
+        id=new_id, chain_id=chain_id or new_id, version=version, number=number,
+        series_id=doc.series_id if number else None,
         company_id=doc.company_id, type=doc.type, project_id=doc.project_id, source_budget_id=doc.source_budget_id,
         status="draft",
         language=doc.language, currency=doc.currency, party_id=doc.party_id, recipient=dict(doc.recipient or {}),
-        valid_until=date.today() + timedelta(days=int(membership.company.quote_valid_days or 30)),
+        valid_until=doc.valid_until if number else date.today() + timedelta(days=int(membership.company.quote_valid_days or 30)),
         service_period_start=doc.service_period_start, service_period_end=doc.service_period_end,
-        title=_next_version_title(db, doc),
+        title=title if title is not None else _next_version_title(db, doc),
         payment_terms_choice=doc.payment_terms_choice, payment_terms_text=doc.payment_terms_text,
         intro_text=doc.intro_text, closing_text=doc.closing_text, linked_budget_id=doc.linked_budget_id,
         reference=doc.reference, contact_user_id=doc.contact_user_id, contact_text=doc.contact_text,
@@ -2565,8 +2563,73 @@ def new_version(db: Session, membership, doc: Document, *, actor: audit.Actor) -
             )
         )
     db.flush()
+    return copy
+
+
+def new_version(db: Session, membership, doc: Document, *, actor: audit.Actor) -> Document:
+    """A complete new quote from a finalized one, with "V2", "V3" … in its subject.
+
+    The copy is its own quote, a draft with no number; it takes the next number
+    of the series when it is finalized, like any other quote. The original is
+    not touched and does not become "superseded" — the two are independent."""
+    doc = _lock(db, doc)
+    if doc.status == "draft":
+        raise QuoteConflict("This quote is still a draft. Change it directly; a copy is made from a finalized quote.")
+    copy = _clone(db, membership, doc, actor=actor)
     audit.record(db, actor, copy, "quote.new_version", None, {"copied_from": doc.number, "copied_from_id": str(doc.id), "title": copy.title})
     return copy
+
+
+def revise_refusal(db: Session, doc: Document) -> Optional[str]:
+    """Why this quote cannot be revised now, or `None`. A revision keeps the
+    number and replaces the quote the customer has; it is only honest while
+    nothing else stands on that quote (SCOPE §5.5, D266)."""
+    if doc.type != QUOTE:
+        return "Only a quote can be revised. Correct an invoice with a credit note."
+    if doc.status == "draft":
+        return "This quote is still a draft. Change it directly."
+    if doc.withdrawn_at is not None:
+        return "This quote was withdrawn. Make a new version instead."
+    if doc.superseded_at is not None or (
+        db.query(Document.id).filter(Document.chain_id == doc.chain_id, Document.version > doc.version).first() is not None
+    ):
+        later = db.query(func.max(Document.version)).filter(Document.chain_id == doc.chain_id).scalar()
+        return f"A later version of this quote exists (version {later}). Open it to change it."
+    if doc.status in ("accepted", "declined"):
+        return f"This quote was {doc.status}, and a revision would change what was decided. Make a new version instead."
+    from . import billing_plan_service as plans, invoice_service as inv
+
+    made = inv.invoices_from(db, doc)
+    if made:
+        return f"{'Invoice ' + made[0].number if made[0].number else 'A draft invoice'} was made from this quote, so it can no longer change. Make a new version instead."
+    if plans.plan_of(db, doc) is not None:
+        return "This quote has a billing plan. Remove the plan first, or make a new version instead."
+    return None
+
+
+def revise(db: Session, membership, doc: Document, reason: Optional[str], *, actor: audit.Actor) -> Document:
+    """Revise (SCOPE §5.5): a draft **revision** of a finalized quote, same
+    number, next version. It is fully editable; finalizing it replaces the
+    earlier version for the customer, which stays in the history with its PDF
+    (the earlier version is marked superseded at that moment, not before)."""
+    doc = _lock(db, doc)
+    refusal = revise_refusal(db, doc)
+    if refusal:
+        raise QuoteConflict(refusal)
+    reason = (reason or "").strip()
+    if not reason:
+        raise QuoteError("Say why the quote is revised. It is shown in its history.")
+    if len(reason) > 500:
+        raise QuoteError("The reason is longer than 500 characters. Shorten it.")
+    copy = _clone(db, membership, doc, actor=actor, chain_id=doc.chain_id, version=doc.version + 1, number=doc.number, title=doc.title)
+    audit.record(
+        db, actor, copy, "quote.revised", None,
+        {"revises": doc.number, "from_version": doc.version, "to_version": copy.version, "revises_id": str(doc.id)},
+        reason=reason,
+    )
+    return copy
+
+
 
 
 # ─── Lists ──────────────────────────────────────────────────────────────────

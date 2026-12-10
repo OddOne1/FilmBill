@@ -108,6 +108,7 @@ export function makeQuote(overrides: Partial<QuoteDetail> = {}): QuoteDetail {
     linked_budget: null,
     invoices: [],
     invoice_refusal: null,
+    revise_refusal: null,
     budget_from_quote_reason: null,
     emails: [],
     email_pending: false,

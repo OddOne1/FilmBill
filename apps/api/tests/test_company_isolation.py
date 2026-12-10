@@ -895,6 +895,7 @@ CASES: dict[str, object] = {
     "POST /quotes/{quote_id}/decline": {"body": {}},
     "POST /quotes/{quote_id}/withdraw": {"body": {"reason": "Stolen"}},
     "POST /quotes/{quote_id}/new-version": {"body": {}},
+    "POST /quotes/{quote_id}/revise": {"body": {"reason": "Stolen"}},
     # Q2: groups, removing, moving, picking, a budget from a quote; and the
     # New quote dialog's options when there is no project.
     "GET /quote-options": {"body": None},

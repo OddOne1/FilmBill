@@ -377,6 +377,55 @@ export function RefreshDialog({
 }
 
 /** Withdraw: a flag with a reason, never a delete. */
+/** Revise a finalized quote: a draft revision under the same number (D266). */
+export function ReviseDialog({
+  quote,
+  open,
+  onOpenChange,
+  onDone,
+}: {
+  quote: QuoteDetail
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDone: (revision: QuoteDetail) => void
+}) {
+  const [reason, setReason] = React.useState('')
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  return (
+    <ActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Revise quote ${quote.number ?? ''}`.trim()}
+      description={`This makes a draft revision with the same number. You can change everything in it. Until you finalize it, version ${quote.version} stays the quote the customer has; when you finalize it, version ${quote.version + 1} replaces it and version ${quote.version} stays in the history with its PDF.`}
+      action="Start revision"
+      busyLabel="Starting…"
+      why={reason.trim() ? null : 'Say why the quote is revised.'}
+      onConfirm={() =>
+        void (async () => {
+          setBusy(true)
+          setError(null)
+          try {
+            const revision = await quoteApi.revise(quote.id, reason.trim())
+            onOpenChange(false)
+            onDone(revision)
+          } catch (e) {
+            setError(errorText(e, 'The revision could not be started. Try again.'))
+          } finally {
+            setBusy(false)
+          }
+        })()
+      }
+      error={error}
+      busy={busy}
+    >
+      <Field label="Reason" hint="Shown in the quote's history, for example: wrong day rate on the camera.">
+        <textarea aria-label="Reason" className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+    </ActionDialog>
+  )
+}
+
 export function WithdrawDialog({
   quote,
   open,
