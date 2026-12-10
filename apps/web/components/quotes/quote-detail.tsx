@@ -18,7 +18,7 @@ import type { ProjectPage } from '@/types'
 import { InvoiceStatusBadge } from '../invoices/invoices-list'
 import { INVOICE_EDIT_REASON, invoiceApi } from '../invoices/invoice-api'
 import { StatusBadge } from './quotes-list'
-import { ActionDialog, DecisionDialog, FinalizeDialog, RefreshDialog, WithdrawDialog } from './quote-dialogs'
+import { ActionDialog, DecisionDialog, FinalizeDialog, RefreshDialog, ReviseDialog, WithdrawDialog } from './quote-dialogs'
 import { BillingPlanPanel } from './billing-plan'
 import { EmailComposer, EmailsPanel } from './quote-email'
 import { BlurInput } from './quote-inputs'
@@ -66,7 +66,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
   const [preview, setPreview] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
-  const [dialog, setDialog] = React.useState<null | 'finalize' | 'accept' | 'decline' | 'withdraw' | 'refresh' | 'sent' | 'budget' | 'email'>(null)
+  const [dialog, setDialog] = React.useState<null | 'finalize' | 'accept' | 'decline' | 'withdraw' | 'refresh' | 'sent' | 'budget' | 'email' | 'revise'>(null)
   const [sentNote, setSentNote] = React.useState('')
 
   const loadPreview = React.useCallback(async (id: string) => {
@@ -192,6 +192,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-semibold text-text-primary" data-testid="quote-title">
           Quote {quoteNumber(quote)}
+          {quote.version > 1 && <span className="ml-2 text-sm font-normal text-text-secondary">version {quote.version}</span>}
         </h1>
         <StatusBadge status={quote.display_status} withdrawn={quote.withdrawn} />
         <span className="text-sm text-text-secondary">
@@ -285,8 +286,18 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
           <Button
             size="sm"
             variant="secondary"
+            disabled={!canEdit || !!quote.revise_refusal}
+            title={!canEdit ? EDIT_REASON : (quote.revise_refusal ?? 'Change this quote and keep its number. The earlier version stays in the history.')}
+            onClick={() => setDialog('revise')}
+            data-testid="revise"
+          >
+            Revise…
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
             disabled={!canEdit}
-            title={!canEdit ? EDIT_REASON : 'Makes a complete copy as a new draft quote, with V2, V3 … after the subject.'}
+            title={!canEdit ? EDIT_REASON : 'Makes a complete copy as a new draft quote with its own number, with V2, V3 … after the subject.'}
             onClick={() =>
               void (async () => {
                 setBusy(true)
@@ -305,6 +316,11 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
           >
             New version
           </Button>
+          {canEdit && quote.revise_refusal && (
+            <span className="basis-full text-xs text-text-tertiary" data-testid="revise-reason">
+              Revise is off: {quote.revise_refusal}
+            </span>
+          )}
           <span className="text-xs text-text-tertiary" data-testid="after-send-reason">
             {!canEdit
               ? EDIT_REASON
@@ -319,6 +335,13 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
                       : null}
           </span>
         </div>
+      )}
+
+      {draft && quote.version > 1 && (
+        <p className="mt-3 rounded-md border border-border-subtle bg-bg-secondary px-3 py-2 text-sm text-text-primary" data-testid="revision-banner">
+          This is a revision: version {quote.version} of {quote.number}. Until you finalize it, version {quote.version - 1} is still the quote the customer has.
+          Finalizing keeps the number; version {quote.version - 1} stays in the history with its PDF.
+        </p>
       )}
 
       {error && (
@@ -413,6 +436,9 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
         <EmailComposer quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onQueued={(queued) => setQuote(queued)} />
       )}
       {dialog === 'refresh' && <RefreshDialog quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onDone={show} />}
+      {dialog === 'revise' && (
+        <ReviseDialog quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onDone={(revision) => router.push(`/quotes/${revision.id}`)} />
+      )}
       {dialog === 'withdraw' && <WithdrawDialog quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onDone={show} />}
       {(dialog === 'accept' || dialog === 'decline') && (
         <DecisionDialog

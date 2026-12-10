@@ -429,6 +429,7 @@ POST /quotes/{quote_id}/mark-sent
 POST /quotes/{quote_id}/move
 POST /quotes/{quote_id}/new-version
 POST /quotes/{quote_id}/refresh
+POST /quotes/{quote_id}/revise
 POST /quotes/{quote_id}/send-email
 POST /quotes/{quote_id}/withdraw
 POST /setup/create-superadmin

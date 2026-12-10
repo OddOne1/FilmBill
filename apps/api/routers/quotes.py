@@ -373,6 +373,7 @@ def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
             if doc.type == "quote"
             else None
         ),
+        revise_refusal=service.revise_refusal(db, doc) if doc.type == "quote" else None,
         budget_from_quote_reason=(
             service.budget_from_quote_refusal(db, membership, doc)
             if doc.source_budget_id is None
@@ -973,6 +974,20 @@ def new_version(
 ):
     doc = _quote(db, membership, quote_id)
     copy = _run(db, lambda: service.new_version(db, membership, doc, actor=_actor(request, membership)))
+    return _detail(db, membership, copy)
+
+
+@router.post("/quotes/{quote_id}/revise", response_model=QuoteDetail, status_code=status.HTTP_201_CREATED)
+def revise_quote(
+    quote_id: uuid.UUID,
+    body: ReasonRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """A draft revision of a finalized quote under the same number (D266)."""
+    doc = _quote(db, membership, quote_id)
+    copy = _run(db, lambda: service.revise(db, membership, doc, body.reason, actor=_actor(request, membership)))
     return _detail(db, membership, copy)
 
 

@@ -16,11 +16,15 @@ export function parseAddresses(text: string): string[] {
     .filter(Boolean)
 }
 
+/** How long a finished-looking address may sit in the box before it becomes a bubble by itself (Mathias, 2026-12-10). */
+export const ADDRESS_IDLE_MS = 5000
+const LOOKS_LIKE_AN_ADDRESS = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/
+
 /**
  * Addresses as removable bubbles (Mathias, 2026-12-09): each address that is
  * written, or preselected from the point of contact, is a bubble with a cross.
  * Typing, then Enter, a comma, a semicolon or leaving the box makes the typed
- * text a bubble. Whatever is still typed when "Send" is pressed counts too
+ * text a bubble, and so does five seconds of leaving a finished address alone. Whatever is still typed when "Send" is pressed counts too
  * (`text`), so nothing typed is ever dropped silently.
  */
 export function AddressChips({
@@ -44,6 +48,16 @@ export function AddressChips({
     if (added.length > 0) onChange([...value, ...added])
     onText('')
   }
+  // A finished-looking address left alone becomes a bubble by itself. A half-typed one
+  // ("anna@") is left alone, so nobody has the text under their fingers cleared.
+  React.useEffect(() => {
+    const parts = parseAddresses(text)
+    if (parts.length === 0 || !parts.every((p) => LOOKS_LIKE_AN_ADDRESS.test(p))) return
+    const timer = setTimeout(() => commit(text), ADDRESS_IDLE_MS)
+    return () => clearTimeout(timer)
+    // `commit` is rebuilt every render from `value`; the timer restarts whenever either changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, value])
   return (
     <div
       role="group"
