@@ -52,6 +52,8 @@ export const invoiceApi = {
   fromQuote: (quoteId: string, body: S['InvoiceFromQuote'] = {}) => api.post<InvoiceDetail>(`/quotes/${quoteId}/invoice`, body),
   /** P3: set a draft invoice of a billing plan aside so its milestone can be invoiced again. */
   discard: (id: string) => api.post<InvoiceDetail>(`/invoices/${id}/discard`, {}),
+  /** P3b: open "Changes and additions" on a draft final invoice of a plan (idempotent). */
+  startAdditions: (id: string) => api.post<InvoiceDetail>(`/invoices/${id}/additions`, {}),
   creditNote: (id: string, reason: string | null) => api.post<InvoiceDetail>(`/invoices/${id}/credit-note`, { reason }),
   pay: (id: string, body: S['PaymentIn']) => api.post<InvoiceDetail>(`/invoices/${id}/payments`, body),
   voidPayment: (id: string, paymentId: string, reason: string | null) =>

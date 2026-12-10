@@ -34,12 +34,17 @@ LABELS: dict[str, dict[str, str]] = {
         "de": "{label}: {share} % der Gesamtleistung laut Angebot {quote}.",
         "en": "{label}: {share} % of the total service according to quote {quote}.",
     },
+    "billing_line_amount": {
+        "de": "{label}: Teilbetrag {amount} netto der Gesamtleistung laut Angebot {quote}.",
+        "en": "{label}: part of the total service according to quote {quote}, {amount} net.",
+    },
     "billing_line_final": {
         "de": "{label}: Abrechnung der Gesamtleistung laut Angebot {quote} abzüglich der bisherigen Rechnungen.",
         "en": "{label}: settlement of the total service according to quote {quote} less the previous invoices.",
     },
     "service_total": {"de": "Gesamtleistung", "en": "Total service"},
     "this_invoice": {"de": "Diese Rechnung ({share} %)", "en": "This invoice ({share} %)"},
+    "this_invoice_amount": {"de": "Diese Rechnung ({amount} netto)", "en": "This invoice ({amount} net)"},
     "this_credit_note": {"de": "Diese Korrektur", "en": "This credit note"},
     "less_previous": {"de": "Abzüglich bisheriger Rechnungen", "en": "Less previous invoices"},
     "col_invoice": {"de": "Rechnung", "en": "Invoice"},

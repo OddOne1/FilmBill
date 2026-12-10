@@ -847,7 +847,9 @@ export function Totals({ quote }: { quote: QuoteDetail }) {
           <p className="pt-1 text-xs text-text-secondary" data-testid="billing-caption">
             {billing.kind === 'final'
               ? 'This invoice bills what is left of the service.'
-              : `This invoice bills ${billing.share ? formatQuantity(billing.share) : '?'} % of the service.`}
+              : billing.amount
+                ? `This invoice bills ${money(billing.amount)} net of the service.`
+                : `This invoice bills ${billing.share ? formatQuantity(billing.share) : '?'} % of the service.`}
           </p>
         </div>
       )}
