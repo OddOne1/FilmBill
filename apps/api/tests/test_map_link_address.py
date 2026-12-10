@@ -203,7 +203,7 @@ def test_the_lookup_fills_only_the_empty_fields_and_sends_only_the_coordinates(p
     assert len(lookup.asked) == 1
     sent = parse_qs(urlsplit(lookup.asked[0]).query)
     assert sent == {"lat": ["48.219300"], "lon": ["16.351700"], "format": ["jsonv2"], "addressdetails": ["1"], "zoom": ["18"]}
-    assert lookup.headers_seen[0]["User-Agent"] == "FilmBill (self-hosted production software)"
+    assert lookup.headers_seen[0]["User-Agent"] == "FilmBill (+https://github.com/OddOne1/FilmBill; self-hosted production software)"
 
 
 def test_the_lookup_never_replaces_what_the_link_said(pg_client, member, lookup):

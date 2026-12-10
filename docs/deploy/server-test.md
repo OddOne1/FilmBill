@@ -530,6 +530,17 @@ the screen shows. `kind=cannot_connect` is step 1's network problem;
 `kind=busy` a busy server; `kind=unreadable` an answer that was not Overpass
 JSON (a captive portal or a proxy's error page looks like that).
 
+**"The free map service has blocked this server's internet address."** The
+public server overpass-api.de bans addresses that use an anonymous
+User-Agent, ignore a "busy" answer or ask again and again; a ban does not
+lift by itself. FilmBill now names itself in the User-Agent, never retries a
+busy answer at once, leaves a refusing server alone for a while and keeps
+answers for a day, but an address that is already banned stays banned. Check
+it with `https://overpass-api.de/api/status` from the `api` container (step 1):
+a body starting `Your queries are permanently banned` is the ban. The way
+out is a map server of your own (`OVERPASS_URLS` can point at it) or another
+public server.
+
 **Other servers.** An admin can choose the Overpass servers in
 `.env.server-test` — comma-separated, tried in order:
 
