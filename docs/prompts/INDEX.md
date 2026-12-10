@@ -2114,7 +2114,7 @@ browser, migration 0045 on the server's data.
 ## LANG1 — display language (slice 1: infrastructure and shell)
 
 **Built** (2026-12-10).
-* A self-built i18n (no dependency): catalogues `en.json` / `de.json`, `useT()`, plurals through `Intl`. One language per user, in Settings → Appearance; cookie plus profile; the server renders the first paint in it (D273).
+* A self-built i18n (no dependency): catalogues `en.json` / `de.json`, `useT()`, plurals through `Intl`. One language per user, in Settings → Appearance; cookie plus profile; the server renders the first paint in it (D274).
 * Translated: sidebar, top bar and breadcrumbs, user menu, bell, command palette, company switcher, settings navigation, Appearance, dashboard. Every other screen is still English until its slice. `docs/engineering/translating.md` is the how-to.
 * No migration, no API change; every request now carries `Accept-Language`.
 

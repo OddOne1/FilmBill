@@ -1,7 +1,7 @@
 # Translating a screen (display language)
 
 The screens come in English and German; each person chooses their own in
-Settings → Appearance (D273). This is **not** the document language of a quote
+Settings → Appearance (D274). This is **not** the document language of a quote
 or invoice (D243), which belongs to the document.
 
 ## How it works

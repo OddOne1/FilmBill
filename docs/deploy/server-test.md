@@ -299,6 +299,49 @@ cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/do
 Your data is untouched by this — it lives in `DATA_DIR`, not in the
 containers.
 
+### One-off: the move from Redis to Valkey (2026-12-10)
+
+Redis 7.4 and later are not open source, so the stack now runs **Valkey**
+(`valkey/valkey:9.2.2-alpine`). Valkey cannot read the data files an older Redis
+7.4 wrote: started on one it stops with `Can't handle RDB format version 12`
+(observed, not assumed). The instance therefore needs its Redis directory
+cleared **once**. It holds only short-lived things: login codes, rate-limit
+counters, the hospital-search timestamp and queued background jobs. Nothing a
+person typed is in it. Do this when nobody is logging in and no mail is waiting
+to be sent. A login code requested just before is lost and has to be asked for
+again.
+
+**Where:** the server shell. Run the lines one at a time.
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && git pull
+```
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/docker/cli-plugins/docker-compose -f docker-compose.server-test.yml --env-file .env.server-test -p filmbill-v2 down
+```
+
+```
+sudo rm -rf /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-data/redis/*
+```
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/docker/cli-plugins/docker-compose -f docker-compose.server-test.yml --env-file .env.server-test -p filmbill-v2 build --no-cache
+```
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/docker/cli-plugins/docker-compose -f docker-compose.server-test.yml --env-file .env.server-test -p filmbill-v2 up -d
+```
+
+`down` keeps every other data folder. The `redis` folder keeps its owner
+(`999:1000`): the Valkey image runs as the same uid and gid. The first `up -d`
+downloads the Valkey and Gotenberg 8.40.0 images (the Gotenberg one is about
+2.5 GB). **Paste back:** the last 15 lines of
+`sudo docker ps --format '{{.Names}}  {{.Status}}' | grep filmbill-v2`.
+
+The same applies to any other stack that ran the old Redis image with
+`--appendonly`: clear its Redis directory or volume once before the first start.
+
 > **If you change `LAN_IP` or `WEB_PORT`,** `down` and `up -d` are enough:
 > the browser calls the API at `/api` on whatever address the page came from,
 > so no address is compiled into the bundle any more.

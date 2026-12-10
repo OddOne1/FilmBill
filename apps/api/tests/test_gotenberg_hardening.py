@@ -1,6 +1,6 @@
 """Gotenberg may load the page and data: URIs, and nothing else (D168).
 
-The flag names come from `gotenberg --help` of the pinned image (8.21.1), not
+The flag names come from `gotenberg --help` of the pinned image (8.40.0), not
 from memory. What they do was observed, not assumed: a page asking for an
 ``<img>``, a ``<link>``, an ``<iframe>`` and a CSS ``url()`` on another
 container was rendered by an unrestricted Gotenberg — the other container's
@@ -28,7 +28,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[3]
 COMPOSE_FILES = ("docker-compose.dev.yml", "docker-compose.prod.yml", "docker-compose.server-test.yml")
-IMAGE = "gotenberg/gotenberg:8.21.1"
+IMAGE = "gotenberg/gotenberg:8.40.0"
 
 ALLOW = "^(file:///tmp/.*|data:.*)"
 DENY = "^(?!(file:///tmp/|data:)).*"
