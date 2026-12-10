@@ -94,7 +94,7 @@ describe('quote and invoice share one layout', () => {
     render(<QuoteDetailScreen quoteId="q1" />)
     const select = within(await screen.findByTestId('quote-actions')).getByRole('combobox', { name: 'Language' }) as HTMLSelectElement
     expect(select.disabled).toBe(true)
-    expect(select.closest('label')?.getAttribute('title')).toBe('This quote is finalized. Make a new version to change it.')
+    expect(select.closest('label')?.getAttribute('title')).toBe('This quote is finalized. Revise it to change it, or make a new version.')
   })
 })
 
@@ -109,5 +109,41 @@ describe('New version on a quote', () => {
     fireEvent.click(button)
     await waitFor(() => expect(push).toHaveBeenCalledWith('/quotes/copy1'))
     expect(api.post).toHaveBeenCalledWith('/quotes/q1/new-version', {})
+  })
+})
+
+describe('Revise on a quote', () => {
+  it('asks for a reason, says why when it is off, and opens the revision it makes', async () => {
+    seedQuote(EDITOR)
+    serveQuote(finalizedQuote())
+    const revision = makeQuote({ id: 'r2', number: 'AN-2026-0014', version: 2, status: 'draft' })
+    vi.mocked(api.post).mockResolvedValue(revision as never)
+    render(<QuoteDetailScreen quoteId="q1" />)
+    fireEvent.click(await screen.findByTestId('revise'))
+    const start = await screen.findByRole('button', { name: 'Start revision' })
+    expect((start as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByTestId('dialog-why').textContent).toBe('Say why the quote is revised.')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reason' }), { target: { value: 'Wrong day rate' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Start revision' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/quotes/q1/revise', { reason: 'Wrong day rate' }))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/quotes/r2'))
+  })
+
+  it("is off with the server's reason beside it", async () => {
+    seedQuote(EDITOR)
+    serveQuote(finalizedQuote({ revise_refusal: 'Invoice AR-2026-0001 was made from this quote, so it can no longer change. Make a new version instead.' }))
+    render(<QuoteDetailScreen quoteId="q1" />)
+    const button = (await screen.findByTestId('revise')) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(screen.getByTestId('revise-reason').textContent).toContain('Make a new version instead')
+  })
+
+  it('tells a draft revision what finalizing it does', async () => {
+    seedQuote(EDITOR)
+    serveQuote(makeQuote({ number: 'AN-2026-0014', version: 2, status: 'draft' }))
+    render(<QuoteDetailScreen quoteId="q1" />)
+    const banner = await screen.findByTestId('revision-banner')
+    expect(banner.textContent).toContain('version 2 of AN-2026-0014')
+    expect(banner.textContent).toContain('version 1 is still the quote the customer has')
   })
 })

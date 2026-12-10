@@ -82,6 +82,33 @@ describe('the composer', () => {
     expect(box.className).toMatch(/min-h-\[1[0-9]rem\]/)
   })
 
+  it('makes a finished address a bubble after five seconds alone, but leaves a half-typed one', async () => {
+    serveWith(finalizedQuote())
+    render(<QuoteDetailScreen quoteId="q1" />)
+    await openComposer()
+    vi.useFakeTimers()
+    try {
+      const to = screen.getByRole('textbox', { name: 'To' })
+      fireEvent.change(to, { target: { value: 'anna@orf' } })
+      act(() => void vi.advanceTimersByTime(6000))
+      expect(bubbles('To')).toEqual(['einkauf@orf.example'])
+      expect((to as HTMLInputElement).value).toBe('anna@orf')
+
+      fireEvent.change(to, { target: { value: 'anna@orf.example' } })
+      act(() => void vi.advanceTimersByTime(4000))
+      expect(bubbles('To')).toEqual(['einkauf@orf.example'])
+      // Typing again starts the five seconds over.
+      fireEvent.change(to, { target: { value: 'anna@orf.example ' } })
+      act(() => void vi.advanceTimersByTime(4000))
+      expect(bubbles('To')).toEqual(['einkauf@orf.example'])
+      act(() => void vi.advanceTimersByTime(1500))
+      expect(bubbles('To')).toEqual(['einkauf@orf.example', 'anna@orf.example'])
+      expect((to as HTMLInputElement).value).toBe('')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('starts with what the server wrote, names the attachment, and sends exactly what it shows', async () => {
     serveWith(finalizedQuote())
     render(<QuoteDetailScreen quoteId="q1" />)
