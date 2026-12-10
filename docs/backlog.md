@@ -20,7 +20,7 @@ From the first click-through of `docs/manual-test-checklist.md` (2026-12-10). On
 | W5 | Document texts: a German/English toggle per document type; later a Call sheet preset. | toggle done, to test (12.5); the Call sheet preset waits for call-sheet texts |
 | W6 | A 0 € invoice with one 0 € line is allowed. | Warning at finalize, never a block. | done, to test (12.6), D267 |
 | W7 | Settings: pages as wide as the window; Company + Bank accounts and Accounting + Tax as tabbed groups; Security into Admin; Admin in tabs. | open |
-| W8 | Preview-and-send window with Download, Print, Send after finalizing. | quotes, invoices and credit notes **done, to test** (13.x, D268); call sheets, equipment and rental lists wait for their emailing |
+| W8 | Preview-and-send window with Download, Print, Send after finalizing. | quotes, invoices and credit notes **done, to test** (13.x, D268); call sheets **done, to test** (15.x, D270); equipment and rental lists do not exist as documents yet |
 
 ## Not bugs (the checklist said it badly)
 * "Void a payment" is the button **Cancel payment** on the payment's row. "Cancel an invoice" is **Create credit note** for the full amount. An invoice dated in the past is made with the **Invoice date** in the Finalize dialog (an earlier date than the last invoice asks for a confirmation). The checklist now says so.

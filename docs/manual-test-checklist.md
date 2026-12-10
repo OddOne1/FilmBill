@@ -164,3 +164,8 @@ Use a finalized quote with a total of a few thousand euros, ideally with lines a
 - [ ] 14.3 An invoice in another currency, an invoice of a company with no bank account, and a credit note. *Expect* no QR code on any of them.
 - [ ] 14.4 An invoice of a billing plan (an advance invoice). *Expect* the QR amount is that invoice's gross, the same as "Gesamtbetrag brutto" on it.
 
+## 15. Emailing a call sheet (new, 2026-12-10)
+- [ ] 15.1 Release a call sheet revision. *Expect* the review-and-send window opens right after, titled "Review and send call sheet revision N", with the PDF on the left. To is empty. There is no Cc field.
+- [ ] 15.2 Under To you see your booked crew with an email address as suggestions. Click **Add all**, then remove one bubble with its ×. Press **Send**. *Expect* the window closes; the Events list shows one "Marked as sent … via Email to <address>" line per address once the mail server accepted it. Mailpit shows one message per address, each with only that address in To, and the PDF attached.
+- [ ] 15.3 Click **Review and send…** on the same revision and add an address that already got it. *Expect* a message asking you to tick "Send again". Close the window: nothing is sent.
+- [ ] 15.4 Click **Download PDF** on a revision, then **Review and send…**. *Expect* the Events list shows a "PDF downloaded" entry for the Download only, not for opening the window.
