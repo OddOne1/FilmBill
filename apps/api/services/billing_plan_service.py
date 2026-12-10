@@ -31,9 +31,11 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..billing.calc import CalcError, TaxRefTotal, VatResult, balance_after, billed_share
-from ..core.rounding import quantize_qty
-from ..models.document import BILLING_KINDS, BILLING_TRIGGERS, BillingPlan, BillingPlanItem, Document
+from ..billing.calc import CalcError, TaxRefTotal, VatResult, balance_after, billed_amount, billed_share
+from ..core.rounding import quantize_amount, quantize_qty
+from ..models.document import (
+    BILLING_KINDS, BILLING_TRIGGERS, BillingPlan, BillingPlanItem, Document, DocumentGroup, DocumentLine,
+)
 from . import audit, invoice_service as inv, quote_service as q
 
 MAX_ITEMS = 20
@@ -113,6 +115,11 @@ def default_items(language: str) -> list[dict]:
     ]
 
 
+def _service_net(quote_row: Document) -> Optional[Decimal]:
+    net = (quote_row.totals or {}).get("net")
+    return Decimal(net) if net is not None else None
+
+
 # ─── Writing the plan ───────────────────────────────────────────────────────
 
 
@@ -128,15 +135,32 @@ def _percent(value: Any, label: str) -> Decimal:
     return number
 
 
-def check_items(items: list[dict]) -> list[dict]:
+def _amount(value: Any, label: str) -> Decimal:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        raise PlanError(f"The amount of “{label}” is not a number. Type the net amount, for example 5000.") from None
+    if not number.is_finite() or number <= ZERO:
+        raise PlanError(f"The amount of “{label}” must be more than 0. The final invoice takes what is left.")
+    if number != quantize_amount(number):
+        raise PlanError(f"The amount of “{label}” has more than two decimals. Round it to cents.")
+    return number
+
+
+def check_items(items: list[dict], service_net: Optional[Decimal] = None) -> list[dict]:
     """Validate and normalise a plan: at least one invoice before the final one,
-    the final one last and only once, shares adding up to less than 100."""
+    the final one last and only once, and what the others bill (shares and fixed
+    net amounts together) adding up to less than the whole service.
+
+    `service_net` is the quote's net; without it, amounts cannot be compared
+    to the service and only their own rules are checked."""
     if len(items) < 2:
         raise PlanError("A billing plan needs at least two invoices: one before the end, and the final one.")
     if len(items) > MAX_ITEMS:
         raise PlanError(f"A billing plan has at most {MAX_ITEMS} invoices. Combine some.")
     out: list[dict] = []
     total = ZERO
+    amounts = ZERO
     for index, raw in enumerate(items):
         last = index == len(items) - 1
         kind = raw.get("kind")
@@ -162,15 +186,35 @@ def check_items(items: list[dict]) -> list[dict]:
         if trigger == "date" and due_on is None:
             raise PlanError(f"“{label}” is due on a date, but no date is set. Pick one.")
         percent = None
-        if kind != "final":
+        amount = None
+        has_percent = raw.get("percent") not in (None, "")
+        has_amount = raw.get("amount") not in (None, "")
+        if kind == "final":
+            if has_percent or has_amount:
+                raise PlanError("The final invoice has no share and no amount: it bills what is left.")
+        elif has_percent and has_amount:
+            raise PlanError(f"“{label}” has both a percentage and an amount. Use one of them.")
+        elif has_amount:
+            amount = _amount(raw.get("amount"), label)
+            amounts += amount
+        else:
             percent = _percent(raw.get("percent"), label)
             total += percent
-        out.append({"label": label, "kind": kind, "percent": percent, "trigger": trigger, "due_on": due_on})
+        out.append({"label": label, "kind": kind, "percent": percent, "amount": amount, "trigger": trigger, "due_on": due_on})
     if total >= HUNDRED:
         raise PlanError(
             f"The invoices before the final one add up to {total.normalize():f} percent. They must add up to less than 100, "
             "so that the final invoice has something to bill."
         )
+    if amounts > ZERO and service_net is not None:
+        if service_net <= ZERO:
+            raise PlanError("This quote has nothing to bill, so a fixed amount cannot be billed from it.")
+        billed_net = amounts + service_net * total / HUNDRED
+        if billed_net >= service_net:
+            raise PlanError(
+                f"The invoices before the final one bill {billed_net:,.2f} net, but the whole service is {service_net:,.2f} net. "
+                "They must add up to less than the service, so that the final invoice has something to bill."
+            )
     return out
 
 
@@ -193,7 +237,7 @@ def save_plan(db: Session, membership, quote_row: Document, items: list[dict], *
     refusal = creation_refusal(db, quote_row)
     if refusal:
         raise q.QuoteConflict(refusal)
-    clean = check_items(items)
+    clean = check_items(items, _service_net(quote_row))
     plan = plan_of(db, quote_row)
     before = None
     if plan is not None:
@@ -203,7 +247,7 @@ def save_plan(db: Session, membership, quote_row: Document, items: list[dict], *
                 "An invoice of this plan already exists, so the list cannot be replaced. "
                 "Change the invoices that are not made yet one by one, or discard the draft first."
             )
-        before = [{"label": i.label, "kind": i.kind, "percent": q._s(i.percent)} for i in existing]
+        before = [{"label": i.label, "kind": i.kind, "percent": q._s(i.percent), "amount": q._s(i.amount)} for i in existing]
         for old in existing:
             db.delete(old)
         db.flush()
@@ -216,7 +260,7 @@ def save_plan(db: Session, membership, quote_row: Document, items: list[dict], *
     db.flush()
     audit.record(
         db, actor, quote_row, "quote.billing_plan_saved", {"items": before},
-        {"items": [{"label": r["label"], "kind": r["kind"], "percent": q._s(r["percent"])} for r in clean]},
+        {"items": [{"label": r["label"], "kind": r["kind"], "percent": q._s(r["percent"]), "amount": q._s(r["amount"])} for r in clean]},
     )
     return plan
 
@@ -233,20 +277,34 @@ def update_item(db: Session, quote_row: Document, item_id: uuid.UUID, changes: d
     if invoice_of(db, item) is not None:
         raise q.QuoteConflict(f"“{item.label}” already has an invoice and can no longer be changed.")
     rows = [
-        {"label": i.label, "kind": i.kind, "percent": i.percent, "trigger": i.trigger, "due_on": i.due_on} for i in items
+        {"label": i.label, "kind": i.kind, "percent": i.percent, "amount": i.amount, "trigger": i.trigger, "due_on": i.due_on}
+        for i in items
     ]
     index = items.index(item)
-    for key in ("label", "percent", "trigger", "due_on"):
+    for key in ("label", "percent", "amount", "trigger", "due_on"):
         if key in changes:
-            if key == "percent" and item.kind == "final":
-                raise PlanError("The final invoice has no share: it bills what is left.")
+            if key in ("percent", "amount") and item.kind == "final":
+                raise PlanError("The final invoice has no share and no amount: it bills what is left.")
             rows[index][key] = changes[key]
-    clean = check_items(rows)
-    before = {"label": item.label, "percent": q._s(item.percent), "trigger": item.trigger, "due_on": item.due_on.isoformat() if item.due_on else None}
+    # Typing one of share and amount replaces the other.
+    if changes.get("percent") not in (None, "") and "amount" not in changes:
+        rows[index]["amount"] = None
+    if changes.get("amount") not in (None, "") and "percent" not in changes:
+        rows[index]["percent"] = None
+    clean = check_items(rows, _service_net(quote_row))
+    before = {
+        "label": item.label, "percent": q._s(item.percent), "amount": q._s(item.amount), "trigger": item.trigger,
+        "due_on": item.due_on.isoformat() if item.due_on else None,
+    }
     row = clean[index]
-    item.label, item.percent, item.trigger, item.due_on = row["label"], row["percent"], row["trigger"], row["due_on"]
+    item.label, item.percent, item.amount, item.trigger, item.due_on = (
+        row["label"], row["percent"], row["amount"], row["trigger"], row["due_on"],
+    )
     db.flush()
-    audit.record(db, actor, quote_row, "quote.billing_plan_item_changed", before, {"label": item.label, "percent": q._s(item.percent)})
+    audit.record(
+        db, actor, quote_row, "quote.billing_plan_item_changed", before,
+        {"label": item.label, "percent": q._s(item.percent), "amount": q._s(item.amount)},
+    )
     return item
 
 
@@ -332,6 +390,32 @@ def percent_text(value: Any) -> Optional[str]:
     return text
 
 
+def baseline_doc(db: Session, quote_row: Document, items: list[BillingPlanItem], docs: dict) -> Document:
+    """The document the lines of the plan's invoices come from: the quote, until
+    the first invoice of the plan is finalized — from then on that invoice's
+    lines (SCOPE §8.1: the fixed block can change on the first invoice while it
+    is a draft, and finalizing it locks the baseline)."""
+    first = docs.get(items[0].id) if items else None
+    if first is not None and first.status != "draft":
+        return first
+    return quote_row
+
+
+def baseline_totals(db: Session, quote_row: Document, items: list[BillingPlanItem], docs: dict) -> Optional[dict]:
+    """The service totals the invoices of the plan are worked out from: the
+    quote's, or those of the first invoice when it changed the fixed block —
+    also while that invoice is still a draft, so the plan screen is not stale."""
+    first = docs.get(items[0].id) if items else None
+    if first is None:
+        return quote_row.totals
+    if first.status != "draft":
+        return (first.totals or {}).get("service_total") or first.totals
+    try:
+        return (q.compute(db, first).totals or {}).get("service_total") or quote_row.totals
+    except q.QuoteError:
+        return quote_row.totals
+
+
 def forecast(db: Session, quote_row: Document, items: list[BillingPlanItem], docs: dict) -> dict[uuid.UUID, tuple[str, str]]:
     """Net and gross every milestone bills or would bill, for the plan screen.
 
@@ -339,7 +423,8 @@ def forecast(db: Session, quote_row: Document, items: list[BillingPlanItem], doc
     not is worked out by the engine from the quote's stored totals, the same
     functions the invoice itself will use. Nothing here is stored."""
     out: dict[uuid.UUID, tuple[str, str]] = {}
-    rows = (quote_row.totals or {}).get("vat") or []
+    service = baseline_totals(db, quote_row, items, docs)
+    rows = (service or {}).get("vat") or []
     if not rows:
         return out
     rates = {r["code"]: Decimal(r["rate"]) for r in rows if r.get("rate") is not None}
@@ -348,17 +433,32 @@ def forecast(db: Session, quote_row: Document, items: list[BillingPlanItem], doc
             TaxRefTotal(tax_ref=r["code"], net=Decimal(r["net"]), rate=rates.get(r["code"]), vat=Decimal(r["vat"]), gross=Decimal(r["gross"]))
             for r in rows
         ),
-        net=Decimal(quote_row.totals["net"]), vat=Decimal(quote_row.totals["vat_total"]), gross=Decimal(quote_row.totals["gross"]),
+        net=Decimal(service["net"]), vat=Decimal(service["vat_total"]), gross=Decimal(service["gross"]),
     )
     previous: list[dict] = []
     for item in items:
         doc = docs.get(item.id)
-        if doc is not None and doc.totals:
+        if doc is not None and doc.status == "draft":
+            # A draft's own figures, with whatever was added or changed on it.
+            try:
+                drafted = q.compute(db, doc).totals or {}
+            except q.QuoteError:
+                drafted = {}
+            if drafted.get("gross") is not None:
+                out[item.id] = (drafted["net"], drafted["gross"])
+                previous.append(_rows(drafted))
+                continue
+        elif doc is not None and doc.totals:
             out[item.id] = (doc.totals["net"], doc.totals["gross"])
             previous.append(_rows(doc.totals))
             continue
         try:
-            result = billed_share(whole, Decimal(item.percent), rates) if item.kind != "final" else balance_after(whole, previous)
+            if item.kind == "final":
+                result = balance_after(whole, previous)
+            elif item.amount is not None:
+                result = billed_amount(whole, Decimal(item.amount), rates)
+            else:
+                result = billed_share(whole, Decimal(item.percent), rates)
         except CalcError:
             continue
         out[item.id] = (q._s(result.net), q._s(result.gross))
@@ -457,6 +557,15 @@ def billed(db: Session, doc: Document, vat: VatResult, rates: dict[str, Decimal]
     plan = db.get(BillingPlan, item.plan_id)
     info["position"] = item.position
     info["count"] = len(items_of(db, plan))
+    if item.kind != "final" and item.amount is not None:
+        info["amount"] = q._s(Decimal(item.amount))
+        try:
+            return _rate_rows(billed_amount(vat, Decimal(item.amount), rates), rates), info
+        except CalcError:
+            raise q.QuoteError(
+                f"“{item.label}” bills {Decimal(item.amount):,.2f} net, which is not less than the service of this invoice "
+                f"({Decimal(vat.net):,.2f} net). Lower the amount of the plan, or keep the lines as they are."
+            ) from None
     if item.kind != "final":
         share = Decimal(doc.billing_share if doc.billing_share is not None else item.percent)
         info["share"] = percent_text(share)
@@ -479,3 +588,125 @@ def billed(db: Session, doc: Document, vat: VatResult, rates: dict[str, Decimal]
         for d in previous
     ]
     return _rate_rows(balance_after(vat, [d["rows"] for d in previous]), rates), info
+
+
+# ─── What can still be edited on an invoice of a plan (SCOPE §8.1) ──────────
+
+ADDITIONS_TITLE = {"de": "Änderungen und Ergänzungen", "en": "Changes and additions"}
+
+
+def lines_refusal(db: Session, doc: Document, *, group_id: Optional[uuid.UUID] = None) -> Optional[str]:
+    """Why the lines of this invoice of a plan cannot be changed, or `None`.
+
+    * The **first** invoice, while it is a draft: everything (Section A, the
+      fixed block). Finalizing it locks the baseline for the later invoices.
+    * The **final** invoice, while it is a draft: only Section B, "Changes and
+      additions" — the lines inside the group that holds them.
+    * Any other invoice of a plan: nothing; its lines are the baseline's."""
+    item = item_of(db, doc)
+    if item is None:
+        return None
+    if item.position == 1 and item.kind != "final":
+        return None
+    if item.kind == "final":
+        if group_id is not None:
+            group = db.query(DocumentGroup).filter(
+                DocumentGroup.id == group_id, DocumentGroup.document_id == doc.id, DocumentGroup.is_active.is_(True)
+            ).first()
+            if group is not None and group.is_addition:
+                return None
+        return (
+            f"This {q.noun(doc)} is the final invoice of a billing plan. Its lines come from the first invoice and cannot be changed; "
+            "anything extra goes under “Changes and additions”."
+        )
+    return (
+        f"This {q.noun(doc)} belongs to a billing plan, so its lines come from the first invoice and cannot be changed here. "
+        "To bill something extra, add it to the final invoice or make a separate invoice."
+    )
+
+
+def additions_group(db: Session, doc: Document) -> Optional[DocumentGroup]:
+    return (
+        db.query(DocumentGroup)
+        .filter(DocumentGroup.document_id == doc.id, DocumentGroup.is_addition.is_(True), DocumentGroup.is_active.is_(True))
+        .first()
+    )
+
+
+def ensure_additions_group(db: Session, doc: Document, *, actor: audit.Actor) -> DocumentGroup:
+    """The "Changes and additions" group of a draft final invoice, made on
+    first use. Only the final invoice has one: the earlier invoices bill a part
+    of the baseline, and an addition on one of them would be billed in parts."""
+    doc = q._lock(db, doc)
+    q.editable(doc)
+    item = item_of(db, doc)
+    if doc.type != inv.INVOICE or item is None or item.kind != "final":
+        raise q.QuoteConflict(
+            "Changes and additions go on the final invoice of a billing plan. "
+            "An advance or partial invoice bills a share of the quote as it is."
+        )
+    group = additions_group(db, doc)
+    if group is not None:
+        return group
+    group = DocumentGroup(
+        company_id=doc.company_id, document_id=doc.id, title=ADDITIONS_TITLE.get(doc.language, ADDITIONS_TITLE["en"]),
+        position=q.end_position(db, doc, None), is_addition=True,
+    )
+    db.add(group)
+    db.flush()
+    audit.record(db, actor, doc, q.act(doc, "additions_started"), None, {"group": group.title})
+    return group
+
+
+def prune_empty_additions(db: Session, doc: Document) -> None:
+    """An addition group nobody put anything into is not printed."""
+    group = additions_group(db, doc)
+    if group is None:
+        return
+    held = (
+        db.query(DocumentLine)
+        .filter(DocumentLine.document_id == doc.id, DocumentLine.group_id == group.id, DocumentLine.is_active.is_(True))
+        .count()
+    )
+    if held == 0:
+        group.is_active = False
+        db.flush()
+
+
+def lines_state(db: Session, doc: Document) -> dict:
+    """What the invoice page needs to know about editing lines (plan invoices)."""
+    item = item_of(db, doc)
+    if item is None or doc.type != inv.INVOICE:
+        return {}
+    plan = db.get(BillingPlan, item.plan_id)
+    items = items_of(db, plan)
+    quote_row = db.get(Document, plan.quote_id)
+    editable_draft = doc.status == "draft" and doc.is_active
+    first = item.position == 1 and item.kind != "final"
+    out: dict[str, Any] = {
+        "plan_position": item.position,
+        "plan_count": len(items),
+        "lines_locked_reason": None if editable_draft and first else lines_refusal(db, doc),
+        "additions_open": bool(editable_draft and item.kind == "final"),
+    }
+    group = additions_group(db, doc)
+    out["additions_group_id"] = group.id if group is not None else None
+    if first and quote_row is not None:
+        quote_net = (quote_row.totals or {}).get("net")
+        quote_gross = (quote_row.totals or {}).get("gross")
+        service = None
+        if doc.status == "draft":
+            try:
+                service = (q.compute(db, doc).totals or {}).get("service_total")
+            except q.QuoteError:
+                service = None
+        else:
+            service = (doc.totals or {}).get("service_total")
+        now = (service or {}).get("net")
+        now_gross = (service or {}).get("gross")
+        out["plan_baseline_changed"] = bool(
+            now is not None and now_gross is not None and quote_net is not None and quote_gross is not None
+            and (Decimal(now) != Decimal(quote_net) or Decimal(now_gross) != Decimal(quote_gross))
+        )
+        out["plan_quote_net"] = quote_net
+    return out

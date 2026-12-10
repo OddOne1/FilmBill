@@ -16,7 +16,16 @@ time taken) is logged at WARNING; the coordinates never are.
 (`GET /health/services`): reachable, not reachable, or not tried yet. A
 cache hit is not an attempt; nothing is ever sent just to fill the line.
 
-Answers are kept in memory for an hour per rounded point and radius, so
+**Good manners towards the free servers (E-fixes 2).** The main public server
+(overpass-api.de) bans addresses that send an anonymous User-Agent, ignore a
+429, or ask again and again; its usage policy says to wait at least 30
+seconds after a 429. So: the User-Agent names the project and where to read
+it; a 429 is never retried at once; a server that was busy, too slow or
+blocked is left alone for a while (`PAUSE_SECONDS`) instead of being asked on
+every page view; and answers are kept for a day. A server that says "banned"
+is reported as such (`blocked`): the fix is a server of one's own, not a retry.
+
+Answers are kept in memory for a day per rounded point and radius, so
 opening a project's Locations tab twice does not ask twice.
 
 `emergency=yes` in OpenStreetMap means the hospital has an emergency
@@ -39,20 +48,35 @@ import httpx
 
 from ..config import settings
 
-TIMEOUT_SECONDS = 20.0
+#: How long one request may take before the next server is tried. A server
+#: that connects and then says nothing (the busy free instance does this)
+#: must not use up the time of the servers behind it.
+TIMEOUT_SECONDS = 15.0
+#: What Overpass itself is told it may spend (`[timeout:…]`): a little less
+#: than `TIMEOUT_SECONDS`, so it answers "too slow" rather than us hanging up.
+SERVER_TIMEOUT_SECONDS = 12
 #: All servers and retries together, for one point.
-BUDGET_SECONDS = 20.0
+BUDGET_SECONDS = 45.0
 #: The wait before the one retry on a busy server.
 RETRY_WAIT_SECONDS = 1.5
-CACHE_SECONDS = 3600
+#: Hospitals do not move: one day is plenty, and fewer questions to a free server.
+CACHE_SECONDS = 86400
 #: "Busy" in the person's words: the server is there, but not now.
 BUSY_STATUSES = frozenset({429, 502, 503, 504})
-#: The statuses worth one retry on the same server.
-RETRY_STATUSES = frozenset({429, 504})
+#: The only status worth one quick retry on the same server. Never 429: the
+#: Overpass usage policy asks for 30 seconds there, and repeated 429s get an
+#: address banned.
+RETRY_STATUSES = frozenset({504})
+#: The server refuses this address or this client (403, 406).
+BLOCKED_STATUSES = frozenset({403, 406})
+#: How long a server that failed is not asked again. A ban does not lift by
+#: itself; a busy or slow server may.
+PAUSE_SECONDS = {"cannot_connect": 60.0, "busy": 300.0, "unreadable": 300.0, "blocked": 6 * 3600.0}
 
 CANNOT_CONNECT = "cannot_connect"
 BUSY = "busy"
 UNREADABLE = "unreadable"
+BLOCKED = "blocked"
 
 SENTENCES = {
     CANNOT_CONNECT: "This server cannot reach the map service. Add the hospital by hand.",
@@ -61,10 +85,14 @@ SENTENCES = {
         "The map service answered with something FilmBill cannot read. Try again later, "
         "or add the hospital by hand."
     ),
+    BLOCKED: (
+        "The free map service has blocked this server's internet address. "
+        "Add the hospital by hand, or ask your administrator to set up a map server of your own."
+    ),
 }
 
 log = logging.getLogger(__name__)
-USER_AGENT = "FilmBill (self-hosted production software)"
+USER_AGENT = "FilmBill (+https://github.com/OddOne1/FilmBill; self-hosted production software)"
 
 _cache: dict[tuple, tuple[float, list["OsmHospital"]]] = {}
 
@@ -103,12 +131,21 @@ def last_attempt() -> Optional[dict]:
 
 def forget_last_attempt() -> None:
     _last.clear()
+    _paused.clear()
     try:
         from .redis_service import get_redis
 
         get_redis().delete(LAST_ATTEMPT_KEY)
     except Exception:  # noqa: BLE001
         pass
+
+
+#: url -> (monotonic time until which it is left alone, the kind it failed with)
+_paused: dict[str, tuple[float, str]] = {}
+
+
+def forget_pauses() -> None:
+    _paused.clear()
 
 
 def urls() -> list[str]:
@@ -132,7 +169,7 @@ class OsmHospital:
 
 def query_text(latitude, longitude, radius_m: int) -> str:
     return (
-        "[out:json][timeout:20];"
+        f"[out:json][timeout:{SERVER_TIMEOUT_SECONDS}];"
         f'nwr["amenity"="hospital"](around:{int(radius_m)},{float(latitude):.6f},{float(longitude):.6f});'
         "out center tags 60;"
     )
@@ -172,16 +209,31 @@ def _ask(http: httpx.Client, url: str, query: str, timeout: float) -> list:
     """One request. Raises `_Failed` with the kind of failure."""
     try:
         response = http.post(url, data={"data": query}, timeout=timeout)
+    except httpx.TimeoutException as error:
+        if isinstance(error, httpx.ConnectTimeout):
+            raise _Failed(CANNOT_CONNECT) from error
+        # Connected, then no answer in time: the server is there but too slow.
+        raise _Failed(BUSY) from error
     except (httpx.HTTPError, httpx.InvalidURL) as error:
         raise _Failed(CANNOT_CONNECT) from error
     if response.status_code in BUSY_STATUSES:
         raise _Failed(BUSY, response.status_code)
+    if response.status_code in BLOCKED_STATUSES:
+        raise _Failed(BLOCKED, response.status_code)
     if response.status_code >= 400:
         raise _Failed(UNREADABLE, response.status_code)
     try:
-        elements = response.json().get("elements", [])
+        body = response.json()
+        elements = body.get("elements", [])
     except (ValueError, AttributeError) as error:
         raise _Failed(UNREADABLE, response.status_code) from error
+    if "banned" in str(body.get("error") or "").lower() or "blocked" in str(body.get("error") or "").lower():
+        raise _Failed(BLOCKED, response.status_code)
+    # Overpass answers 200 with an empty list and a "remark" when it gave up
+    # (query too slow, out of memory). That is not "no hospital nearby".
+    remark = str(body.get("remark") or "")
+    if "runtime error" in remark.lower() or "timed out" in remark.lower():
+        raise _Failed(BUSY, response.status_code)
     if not isinstance(elements, list):
         raise _Failed(UNREADABLE, response.status_code)
     return elements
@@ -211,6 +263,8 @@ def _overall(kinds: list[str]) -> str:
         return CANNOT_CONNECT
     if BUSY in kinds:
         return BUSY
+    if BLOCKED in kinds:
+        return BLOCKED
     return UNREADABLE
 
 
@@ -249,13 +303,21 @@ def near(
     started = time.monotonic()
     kinds: list[str] = []
     elements = None
+    sent = False
     try:
         for server in servers:
+            paused = _paused.get(server)
+            if paused and time.monotonic() < paused[0]:
+                # Failed a moment ago: not asked again yet (it would only be
+                # the same answer, and a refusing server counts requests).
+                kinds.append(paused[1])
+                continue
             for attempt in (1, 2):
                 remaining = budget_seconds - (time.monotonic() - started)
                 if remaining <= 0:
                     break
                 asked = time.monotonic()
+                sent = True
                 try:
                     elements = _ask(http, server, query, min(TIMEOUT_SECONDS, remaining))
                     break
@@ -268,6 +330,7 @@ def near(
                         and budget_seconds - (time.monotonic() - started) > RETRY_WAIT_SECONDS
                     )
                     if not retry:
+                        _paused[server] = (time.monotonic() + PAUSE_SECONDS[failure.kind], failure.kind)
                         break
                     sleep(RETRY_WAIT_SECONDS)
             if elements is not None:
@@ -277,7 +340,8 @@ def near(
             http.close()
     if elements is None:
         kind = _overall(kinds or [CANNOT_CONNECT])
-        _remember(kind != CANNOT_CONNECT, kind)
+        if sent:  # a server we left alone is not a new attempt
+            _remember(kind != CANNOT_CONNECT, kind)
         raise HospitalSearchError(kind)
     _remember(True, None)
     found = [h for h in (_hospital(e) for e in elements) if h is not None]

@@ -336,6 +336,7 @@ POST /documents/themes/{theme_id}/restore
 POST /email-settings/test
 POST /email-settings/use-server-defaults
 POST /invoices
+POST /invoices/{doc_id}/additions
 POST /invoices/{doc_id}/adjustments
 POST /invoices/{doc_id}/adjustments/{adjustment_id}/remove
 POST /invoices/{doc_id}/copy

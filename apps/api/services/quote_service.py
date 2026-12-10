@@ -190,13 +190,21 @@ def editable(doc: Document) -> None:
         raise QuoteConflict(f"This {noun(doc)} was withdrawn and cannot be changed.")
 
 
-def lines_editable(db: Session, doc: Document) -> None:
+def lines_editable(db: Session, doc: Document, *, group_id: Optional[uuid.UUID] = None) -> None:
     """`editable`, and the lines of an invoice that belongs to a billing plan
-    are fixed: they are the quote's, and what is billed now is a share of
+    are fixed: they are the baseline's, and what is billed now is a share of
     them (P3). Changing them would change what the other invoices of the plan
-    were calculated from."""
+    were calculated from. Two exceptions (SCOPE §8.1): the first invoice while
+    it is a draft, and Section B of the final invoice, which is the group
+    `group_id` names (`billing_plan_service.lines_refusal`)."""
     editable(doc)
-    if doc.billing_item_id is not None:
+    if doc.billing_item_id is not None and doc.type == INVOICE:
+        from . import billing_plan_service as plans
+
+        refusal = plans.lines_refusal(db, doc, group_id=group_id)
+        if refusal:
+            raise QuoteConflict(refusal)
+    elif doc.billing_item_id is not None:
         raise QuoteConflict(
             f"This {noun(doc)} belongs to a billing plan, so its lines come from the quote and cannot be changed here. "
             "To bill something extra, make a separate invoice."
@@ -532,6 +540,7 @@ def engine_data(doc: Document, t: Tree) -> dict:
     ref of a line is its effective code; an adjustment carries the label it
     prints under."""
     labels = adjustment_labels(t, doc.language)
+    addition_groups = {g.id for g in t.groups if g.is_addition}
 
     def line_payload(line: DocumentLine) -> dict:
         payload: dict[str, Any] = {
@@ -546,9 +555,10 @@ def engine_data(doc: Document, t: Tree) -> dict:
             "tax_ref": effective_code(doc, line) or "",
             "kind": line.kind or "",
         }
-        if doc.type == CREDIT_NOTE:
+        if doc.type == CREDIT_NOTE or line.group_id in addition_groups:
             # A credit note IS a correction: the engine refuses negative
-            # quantities unless the line says so (SCOPE §5.3, A1).
+            # quantities unless the line says so (SCOPE §5.3, A1). So is a
+            # line of "Changes and additions" on a final invoice (P3b).
             payload["allow_negative"] = True
         if line.discount_mode:
             payload["discount"] = {"mode": line.discount_mode, "value": line.discount_value or ZERO}
@@ -1376,7 +1386,7 @@ def _check_priced(db: Session, doc: Document) -> None:
 
 
 def add_line(db: Session, membership, doc: Document, body: dict, *, actor: audit.Actor) -> DocumentLine:
-    lines_editable(db, doc)
+    lines_editable(db, doc, group_id=body.get("group_id"))
     group = _group_of(db, doc, body.get("group_id"))
     line = DocumentLine(
         company_id=doc.company_id, document_id=doc.id, group_id=group.id if group else None,
@@ -1394,7 +1404,9 @@ def add_line(db: Session, membership, doc: Document, body: dict, *, actor: audit
 
 
 def update_line(db: Session, membership, doc: Document, line: DocumentLine, changes: dict, *, actor: audit.Actor) -> DocumentLine:
-    lines_editable(db, doc)
+    lines_editable(db, doc, group_id=line.group_id)
+    if "group_id" in changes and changes["group_id"] != line.group_id:
+        lines_editable(db, doc, group_id=changes["group_id"])
     before = audit.snapshot(line, LINE_FIELDS)
     _apply_line(db, doc, line, changes)
     db.flush()
@@ -1406,7 +1418,7 @@ def update_line(db: Session, membership, doc: Document, line: DocumentLine, chan
 
 
 def remove_line(db: Session, doc: Document, line: DocumentLine, *, actor: audit.Actor) -> None:
-    lines_editable(db, doc)
+    lines_editable(db, doc, group_id=line.group_id)
     line.is_active = False
     db.flush()
     audit.record(db, actor, line, act(doc, "line_removed"), {"name": line.name}, None)
@@ -1446,7 +1458,7 @@ def _apply_adjustment(db: Session, doc: Document, row: DocumentAdjustment, body:
 
 
 def add_adjustment(db: Session, doc: Document, body: dict, *, actor: audit.Actor) -> DocumentAdjustment:
-    lines_editable(db, doc)
+    lines_editable(db, doc, group_id=body.get("group_id"))
     row = DocumentAdjustment(
         company_id=doc.company_id, document_id=doc.id, label="", type="discount", mode="percent", value=ZERO,
         base="subtotal", position=_next_position(active_adjustments(db, doc)),
@@ -1460,7 +1472,9 @@ def add_adjustment(db: Session, doc: Document, body: dict, *, actor: audit.Actor
 
 
 def update_adjustment(db: Session, doc: Document, row: DocumentAdjustment, body: dict, *, actor: audit.Actor) -> DocumentAdjustment:
-    lines_editable(db, doc)
+    lines_editable(db, doc, group_id=row.group_id)
+    if "group_id" in body and body["group_id"] != row.group_id:
+        lines_editable(db, doc, group_id=body["group_id"])
     before = audit.snapshot(row, ADJUSTMENT_FIELDS)
     _apply_adjustment(db, doc, row, body)
     db.flush()
@@ -1470,7 +1484,7 @@ def update_adjustment(db: Session, doc: Document, row: DocumentAdjustment, body:
 
 
 def remove_adjustment(db: Session, doc: Document, row: DocumentAdjustment, *, actor: audit.Actor) -> None:
-    lines_editable(db, doc)
+    lines_editable(db, doc, group_id=row.group_id)
     row.is_active = False
     db.flush()
     audit.record(db, actor, row, act(doc, "adjustment_removed"), {"label": row.label}, None)
@@ -1788,7 +1802,7 @@ def add_picked(
 ) -> list[DocumentLine]:
     """Copy each pick into a line at the end of the group, in the order
     picked. Nothing links back: a later catalog change moves no quote."""
-    lines_editable(db, doc)
+    lines_editable(db, doc, group_id=group_id)
     if not picks:
         raise QuoteError("Pick at least one thing to add.")
     if len(picks) > MAX_PICKS:

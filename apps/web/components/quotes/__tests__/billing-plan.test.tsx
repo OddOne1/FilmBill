@@ -92,6 +92,30 @@ describe('the billing plan panel', () => {
     ])
   })
 
+  it('can bill a fixed net amount instead of a share, and saves the amount with no percentage', async () => {
+    panel(NO_PLAN)
+    fireEvent.click(await screen.findByTestId('plan-start'))
+    fireEvent.change(screen.getByLabelText('How invoice 1 is worked out'), { target: { value: 'amount' } })
+    expect(screen.queryByLabelText('Share of invoice 1 in percent')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Net amount of invoice 1'), { target: { value: '1.250,50' } })
+    vi.mocked(api.put).mockResolvedValue(WITH_PLAN as never)
+    fireEvent.click(screen.getByTestId('plan-save'))
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
+    const [, body] = vi.mocked(api.put).mock.calls[0] as [string, { items: Array<{ kind: string; percent: string | null; amount?: string | null }> }]
+    expect(body.items.map((i) => [i.kind, i.percent, i.amount ?? null])).toEqual([
+      ['advance', null, '1250.50'],
+      ['final', null, null],
+    ])
+  })
+
+  it('shows a fixed amount as an amount, net', async () => {
+    panel({ ...WITH_PLAN, items: [{ ...WITH_PLAN.items[0], label: 'Anzahlung', percent: null, amount: '1995.00' }, WITH_PLAN.items[1]] })
+    const items = await screen.findAllByTestId('plan-item')
+    expect(items[0].textContent).toContain('1,995.00')
+    expect(items[0].textContent).toContain('net')
+    expect(items[0].textContent).not.toContain('%')
+  })
+
   it('can add a partial invoice before the final one', async () => {
     panel(NO_PLAN)
     fireEvent.click(await screen.findByTestId('plan-start'))
@@ -182,6 +206,11 @@ describe('the totals of an invoice of a plan', () => {
     expect(screen.getByTestId('billing-caption').textContent).toBe('This invoice bills 50 % of the service.')
     expect(screen.getByTestId('total-gross').textContent).toContain('2,394.00')
     expect(screen.queryByText('Sum of positions')).toBeNull()
+  })
+
+  it('says a fixed amount in money, not as a percentage', () => {
+    render(<Totals quote={doc(billing('advance', { share: null, amount: '1500.00' }))} />)
+    expect(screen.getByTestId('billing-caption').textContent).toBe('This invoice bills €1,500.00 net of the service.')
   })
 
   it('shows what the final invoice deducts, with the number of the earlier invoice', () => {

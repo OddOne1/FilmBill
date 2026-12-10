@@ -516,6 +516,24 @@ describe('Project → Locations', () => {
     await waitFor(() => expect(vi.mocked(api.get).mock.calls.filter(([p]) => p === '/projects/p1/hospital-suggestions')).toHaveLength(2))
   })
 
+  it('a map service that blocked this server is said so, and searching again is not promised to help', async () => {
+    routeTab(projectLocations([entry(STUDIO)]))
+    const blocked: HospitalSuggestions = {
+      source: 'OpenStreetMap', missing_coordinates: [], groups: [],
+      error: 'The free map service has blocked this server\u2019s internet address. Add the hospital by hand, or ask your administrator to set up a map server of your own.',
+      error_kind: 'blocked',
+    }
+    const get = vi.mocked(api.get).getMockImplementation()!
+    vi.mocked(api.get).mockImplementation(async (path: string) =>
+      path === '/projects/p1/hospital-suggestions' ? (blocked as never) : get(path),
+    )
+    render(<LocationsTab project={PROJECT} canEdit />)
+    const notice = await screen.findByTestId('hospital-search-offline')
+    expect(notice).toHaveTextContent('has blocked this server')
+    expect(notice).toHaveTextContent('searching again will not help')
+    expect(screen.queryByTestId('hospital-search-error')).toBeNull()
+  })
+
   it('a busy map service is said as an error, with the API’s sentence', async () => {
     routeTab(projectLocations([entry(STUDIO)]))
     const busy = 'The free map service is busy. Try again in a minute, or add the hospital by hand.'

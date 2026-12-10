@@ -389,7 +389,7 @@ class HospitalSuggestions(BaseModel):
     error: Optional[str] = None
     #: E-fixes: why — `cannot_connect` (this server reaches no map service),
     #: `busy`, or `unreadable`. Null when there is no error.
-    error_kind: Optional[Literal["cannot_connect", "busy", "unreadable"]] = None
+    error_kind: Optional[Literal["cannot_connect", "busy", "unreadable", "blocked"]] = None
     source: str = "OpenStreetMap"
 
 

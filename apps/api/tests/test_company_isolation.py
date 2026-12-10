@@ -919,6 +919,8 @@ CASES: dict[str, object] = {
     "POST /invoices": {"body": {}, "body_rows": {"party_id": "party_in_b"}},
     "POST /invoices/{doc_id}/copy": {"body": {}},
     "POST /invoices/{doc_id}/discard": {"body": {}},
+    # P3b: Section B of a final invoice.
+    "POST /invoices/{doc_id}/additions": {"body": {}},
     # P3: billing plans hang off B's quote; `{item_id}` is only a well-formed id here.
     "GET /quotes/{quote_id}/billing-plan": {"body": None},
     "PUT /quotes/{quote_id}/billing-plan": {"body": {"items": [
