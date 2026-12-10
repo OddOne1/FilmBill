@@ -166,7 +166,7 @@ export default function CompanyMembersPage() {
   }
 
   return (
-    <div className="p-8 max-w-5xl">
+    <div className="p-8">
       <h1 className="text-lg font-semibold text-text-primary">Team</h1>
       <p className="mt-1 text-sm text-text-secondary">
         Who may work in {active?.display_name ?? 'this company'}, and as what —

@@ -10,19 +10,17 @@ import {
   Calculator,
   FileText,
   Hash,
-  Landmark,
   LayoutTemplate,
   Palette,
-  Percent,
   ScrollText,
   Shield,
-  ShieldCheck,
   User,
   Users,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePermissions } from '@/hooks/use-permissions'
+import { SETTINGS_GROUPS, type SettingsGroupId } from '@/lib/settings-groups'
 
 interface SettingsNavItem {
   href: string
@@ -44,6 +42,15 @@ interface SettingsNavItem {
    *  company owner is not automatically anything on the installation. See
    *  apps/api/services/permissions.py. */
   permission?: string
+  /** Seen by an installation administrator, OR by a member holding this
+   *  company permission. Admin uses it: the company's two-factor rules live
+   *  under Admin → Security and a company owner who is not an installation
+   *  administrator must still reach them. */
+  adminOr?: string
+  /** One entry for several pages: the entry shows when any of the group's
+   *  tabs is allowed, links to the first of those, and stays highlighted on
+   *  every tab of the group. See lib/settings-groups.ts. */
+  group?: SettingsGroupId
 }
 
 /**
@@ -79,28 +86,15 @@ const settingsNavGroups: SettingsNavItem[][] = [
   // cannot edit settings sees only the entries they can use rather than a
   // list of 404s.
   //
-  // `exact` on General, because every other entry in this group is a path
-  // UNDER /settings/company — without it, General would highlight on all of
-  // them.
+  // Company and Accounting & tax are one entry each with tabs inside
+  // (lib/settings-groups.ts); Security moved into Admin.
   [
-    {
-      href: '/settings/company',
-      label: 'Company',
-      icon: Building2,
-      permission: 'company.settings.edit',
-      exact: true,
-    },
-    {
-      href: '/settings/company/bank-accounts',
-      label: 'Bank accounts',
-      icon: Landmark,
-      permission: 'company.settings.edit',
-    },
+    { href: '/settings/company', label: 'Company', icon: Building2, group: 'company' },
     {
       href: '/settings/company/accounting',
-      label: 'Accounting',
+      label: 'Accounting & tax',
       icon: Calculator,
-      permission: 'company.settings.edit',
+      group: 'accounting-tax',
     },
     {
       href: '/settings/company/number-series',
@@ -118,23 +112,6 @@ const settingsNavGroups: SettingsNavItem[][] = [
       // Q1: the intro and closing text of a new quote. `quotes.edit`, the
       // key its endpoints enforce.
       permission: 'quotes.edit',
-    },
-    {
-      href: '/settings/company/tax',
-      label: 'Tax',
-      icon: Percent,
-      // `company.view`, not `company.settings.edit`: a rate is printed on
-      // every document the company sends, and an accountant or tax advisor
-      // who cannot see the tax table cannot check an invoice against it. The
-      // screen gates its own EDITING on `company.settings.edit` and says so,
-      // rather than offering a button that 404s (rule 17c).
-      permission: 'company.view',
-    },
-    {
-      href: '/settings/company/security',
-      label: 'Security',
-      icon: ShieldCheck,
-      permission: 'company.settings.edit',
     },
     {
       href: '/settings/company/members',
@@ -155,7 +132,12 @@ const settingsNavGroups: SettingsNavItem[][] = [
     },
   ],
   [
-    { href: '/settings/admin', label: 'Admin', icon: Shield, adminOnly: true },
+    {
+      href: '/settings/admin',
+      label: 'Admin',
+      icon: Shield,
+      adminOr: 'company.settings.edit',
+    },
   ],
 ]
 
@@ -174,6 +156,18 @@ export default function SettingsLayout({
     .map((group) =>
       group.filter((item) => {
         if (item.adminOnly && !isSuperAdmin) return false
+        if (
+          item.adminOr &&
+          !(isSuperAdmin || (companiesLoaded && can(item.adminOr)))
+        ) {
+          return false
+        }
+        if (item.group) {
+          return (
+            companiesLoaded &&
+            SETTINGS_GROUPS[item.group].tabs.some((t) => can(t.permission))
+          )
+        }
         // Hidden until the company list has answered rather than shown and
         // then withdrawn — same reasoning as the main sidebar's Archive
         // entry.
@@ -209,16 +203,30 @@ export default function SettingsLayout({
               )}
             >
               {group.map((item) => {
-                const isActive = item.exact
-                  ? pathname === item.href
-                  : pathname === item.href ||
-                    pathname?.startsWith(item.href + '/')
+                const groupTabs = item.group
+                  ? SETTINGS_GROUPS[item.group].tabs
+                  : null
+                const href =
+                  groupTabs?.find((t) => can(t.permission))?.href ?? item.href
+                // `/settings/company` is the prefix of every company page, so
+                // a tab of a group counts only on its own address (and below).
+                const isActive = groupTabs
+                  ? groupTabs.some((t) =>
+                      t.href === '/settings/company'
+                        ? pathname === t.href
+                        : pathname === t.href ||
+                          pathname?.startsWith(t.href + '/'),
+                    )
+                  : item.exact
+                    ? pathname === item.href
+                    : pathname === item.href ||
+                      pathname?.startsWith(item.href + '/')
                 const Icon = item.icon
 
                 return (
                   <Link
                     key={item.href}
-                    href={item.href}
+                    href={href}
                     className={cn(
                       'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors',
                       isActive

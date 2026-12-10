@@ -114,7 +114,7 @@ Use a finalized quote with a total of a few thousand euros, ideally with lines a
 - [ ] 11.3 Change 50 to 30 and click **Save plan**. *Expect* the plan is listed with the amounts the server worked out, and "Create invoice" on the first step only (the second says "Make … first").
 - [ ] 11.4 Click **Add an invoice**, then type shares that add up to 100 or more. Save. *Expect* a refusal in plain words that says what to change. Type a text instead of a number. *Expect* "… is not a number".
 - [ ] 11.5 Remove the extra row, save again. Click **Change plan** and **Remove plan**. *Expect* both work while no invoice exists.
-- [ ] 11.6 Click **Create invoice** on the first step. *Expect* you land on a draft invoice with a banner "Invoice of a billing plan: …, from quote …", all quote lines, a "Whole service" block and "This invoice bills 30 % of the service". The lines of the first invoice can still be edited (see section 12); later invoices' lines cannot and say why.
+- [ ] 11.6 Click **Create invoice** on the first step. *Expect* you land on a draft invoice with a banner "Invoice of a billing plan: …, from quote …", all quote lines, a "Whole service" block and "This invoice bills 30 % of the service". The lines of the first invoice can still be edited (see section 13); later invoices' lines cannot and say why.
 - [ ] 11.7 Draft PDF. *Expect* the title "Anzahlungsrechnung", every quote line at 100 %, the share, the totals of this invoice.
 - [ ] 11.8 On the quote, step two. *Expect* "Create invoice" is off and says to make (or finalize) the first one first.
 - [ ] 11.9 Click **Discard this draft** on the invoice. *Expect* you are back on the quote, step one is free again. Create it again. Finalize it (set the service date). *Expect* a number AR-… and no discard button.
@@ -126,19 +126,30 @@ Use a finalized quote with a total of a few thousand euros, ideally with lines a
 - [ ] 11.15 Log in as a reader without invoice editing. *Expect* "Set up…" and "Create invoice" are off with the permission message.
 - [ ] 11.16 Log in as a user of another company and open the plan address of the first company's quote. *Expect* "not found".
 
-## 12. Billing in parts, second slice (new, P3b)
+## 12. Settings layout (changed: sidebar groups, widths, Admin tabs)
+- [ ] 12.1 Settings sidebar. *Expect* one entry **Company** (with tabs General and Bank accounts inside) and one entry **Accounting & tax** (tabs Accounting and Tax). No separate Bank accounts, Tax or Security entries.
+- [ ] 12.2 Click each tab. *Expect* the entry in the sidebar stays highlighted and the address still works if you bookmark it (e.g. `/settings/company/tax`).
+- [ ] 12.3 Open Accounting & tax → Tax and Settings → Company → Audit log, then make the browser window wider and narrower. *Expect* the tables grow and shrink with the window. Open Company → General or Number series. *Expect* the form keeps a readable width.
+- [ ] 12.4 Settings → Team. *Expect* it also uses the full window width.
+- [ ] 12.5 Settings → **Admin**. *Expect* tabs **Users, Security, Email, System** instead of one long list; each tab shows only its own part. Reload on the Email tab. *Expect* you land on Email again.
+- [ ] 12.6 Admin → **Security**. *Expect* the instance-wide "require 2FA" switch and, below it, the company's roles that must use 2FA (this used to be Settings → Company → Security). Tick a role. *Expect* the same warning with the names of the people affected before you save.
+- [ ] 12.7 Open the old address `/settings/company/security`. *Expect* you are taken to Admin → Security.
+- [ ] 12.8 Settings → Profile. *Expect* your own two-factor setup and password change are still there.
+- [ ] 12.9 Log in as a company owner who is not an installation administrator. *Expect* Admin is in the sidebar and shows only the Security tab (the company's 2FA roles). As a tax advisor *Expect* no Admin entry, and Accounting & tax opens on Tax.
+
+## 13. Billing in parts, second slice (new, P3b)
 Update first: this build has **migration 0049**. Use a finalized quote with a total of a few thousand euros.
-- [ ] 12.1 **Set up…** a plan. On the first row change **Share in %** to **Fixed amount, net**, type 1.500,00 and save. *Expect* the plan lists the amount "1,500.00 € net" and the gross the server worked out. Type an amount larger than the quote's net. *Expect* a refusal that says the invoices before the final one must add up to less than the service.
-- [ ] 12.2 Create and finalize that first invoice. *Expect* the screen says "This invoice bills … net of the service", and the PDF says "Diese Rechnung (€ 1.500,00 netto)". The final invoice deducts it with number and date.
-- [ ] 12.3 On a quote with lines at two VAT rates, do the same. Add the net and VAT of both invoices per rate. *Expect* they equal the quote's, to the cent.
-- [ ] 12.4 **First invoice:** make a new plan on another quote and create the first invoice. *Expect* a banner "you can still change its lines". Delete a line and add one. *Expect* the banner adds that the service now differs from the quote (with the quote's net). Finalize. *Expect* a warning that the later invoices are made from these lines. Make the second invoice. *Expect* it has the changed lines, not the quote's, and the plan screen's amounts match.
-- [ ] 12.5 After finalizing the first invoice, open it. *Expect* its lines cannot be changed and say why.
-- [ ] 12.6 **Changes and additions:** open the final invoice as a draft. *Expect* the quote lines locked, with the reason, and a box **Changes and additions**. Click **Add a line**, name it "Overtime day 3", amount 2, price 150. *Expect* the whole-service total grows by the line plus whatever percentage discounts or surcharges the quote has on the whole document, and "Less AR-…" still deducts the advance.
-- [ ] 12.7 Add a second line with a **minus** amount (−1) as a correction. *Expect* it lowers the total. Add a line from the catalog. Give a line a discount %.
-- [ ] 12.8 Finalize and open the PDF. *Expect* a group "Änderungen und Ergänzungen" with these lines, the whole service, the deductions and the balance. Advance + final = quote + additions.
-- [ ] 12.9 Open **Changes and additions** and delete every line, then finalize another final invoice without adding anything. *Expect* no empty group on the PDF.
-- [ ] 12.10 On an advance or partial invoice of a plan. *Expect* no Changes and additions box.
-- [ ] 12.11 Credit the final invoice with additions. *Expect* the credit note is exactly the minus of the invoice, and its lines are locked.
+- [ ] 13.1 **Set up…** a plan. On the first row change **Share in %** to **Fixed amount, net**, type 1.500,00 and save. *Expect* the plan lists the amount "1,500.00 € net" and the gross the server worked out. Type an amount larger than the quote's net. *Expect* a refusal that says the invoices before the final one must add up to less than the service.
+- [ ] 13.2 Create and finalize that first invoice. *Expect* the screen says "This invoice bills … net of the service", and the PDF says "Diese Rechnung (€ 1.500,00 netto)". The final invoice deducts it with number and date.
+- [ ] 13.3 On a quote with lines at two VAT rates, do the same. Add the net and VAT of both invoices per rate. *Expect* they equal the quote's, to the cent.
+- [ ] 13.4 **First invoice:** make a new plan on another quote and create the first invoice. *Expect* a banner "you can still change its lines". Delete a line and add one. *Expect* the banner adds that the service now differs from the quote (with the quote's net). Finalize. *Expect* a warning that the later invoices are made from these lines. Make the second invoice. *Expect* it has the changed lines, not the quote's, and the plan screen's amounts match.
+- [ ] 13.5 After finalizing the first invoice, open it. *Expect* its lines cannot be changed and say why.
+- [ ] 13.6 **Changes and additions:** open the final invoice as a draft. *Expect* the quote lines locked, with the reason, and a box **Changes and additions**. Click **Add a line**, name it "Overtime day 3", amount 2, price 150. *Expect* the whole-service total grows by the line plus whatever percentage discounts or surcharges the quote has on the whole document, and "Less AR-…" still deducts the advance.
+- [ ] 13.7 Add a second line with a **minus** amount (−1) as a correction. *Expect* it lowers the total. Add a line from the catalog. Give a line a discount %.
+- [ ] 13.8 Finalize and open the PDF. *Expect* a group "Änderungen und Ergänzungen" with these lines, the whole service, the deductions and the balance. Advance + final = quote + additions.
+- [ ] 13.9 Open **Changes and additions** and delete every line, then finalize another final invoice without adding anything. *Expect* no empty group on the PDF.
+- [ ] 13.10 On an advance or partial invoice of a plan. *Expect* no Changes and additions box.
+- [ ] 13.11 Credit the final invoice with additions. *Expect* the credit note is exactly the minus of the invoice, and its lines are locked.
 
 ---
 

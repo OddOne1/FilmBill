@@ -8,7 +8,7 @@
 * Section B: `POST /invoices/{id}/additions` opens the group "Änderungen und Ergänzungen" on a draft final invoice; its lines go in through the ordinary line routes, can be negative and carry their own discount %. Everything else on that invoice stays locked, with the reason. An empty group is not printed. D268.
 * The first invoice is editable while a draft; finalizing locks the baseline; later invoices are copied from it; the plan screen's forecast uses it; a non-blocking finalize warning says the service differs from the quote. D269.
 * Web: share/amount choice; a "Changes and additions" panel on the invoice page; the invoice page reads `lines_locked_reason`, `additions_open`, `plan_baseline_changed` from the server and says why controls are off.
-* Docs: SCOPE D267–D269, `docs/manual-test-checklist.md` section 12, prompt 60.
+* Docs: SCOPE D267–D269, `docs/manual-test-checklist.md` section 13, prompt 60.
 
 ## Verification
 **Run and observed (local, real PostgreSQL 16 and Redis):** plan tests 49 passed (24 of P3, 25 new; one P3 test was changed because the first invoice is now editable); engine property loop (300 random documents) passed; web suite 1449 passed (117 files); `tsc --noEmit` clean; `alembic upgrade head`, `alembic check` ("No new upgrade operations detected"), downgrade to 0048, upgrade again, downgrade to base all ran clean; the isolation case for `POST /invoices/{doc_id}/additions` is part of the suite.

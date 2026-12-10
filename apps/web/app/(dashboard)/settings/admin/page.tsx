@@ -31,6 +31,9 @@ import { useSiteSettings } from "@/hooks/use-site-settings";
 import { EmailSettingsSection } from "@/components/settings/email-settings-section";
 import { NoResetByEmailNote } from "@/components/settings/mail-visibility";
 import { useRouter } from "next/navigation";
+import { useUrlParam } from "@/lib/use-url-state";
+import { usePermissions } from "@/hooks/use-permissions";
+import { CompanySecurityPanel } from "@/components/settings/company-security-panel";
 import type { UserStatus, AdminUser } from "@/types";
 
 function BulkInviteDialog() {
@@ -429,20 +432,13 @@ function SingleSuperadminBanner({ superadminCount }: { superadminCount: number }
 }
 
 
-export default function AdminPage() {
+function UsersTab() {
   const { user, isSuperAdmin } = useAuthStore();
-  const router = useRouter();
 
   const { data: usersResp, isLoading: loadingUsers } = useSWR<AdminUser[]>(
     "/admin/users",
     () => api.get<AdminUser[]>("/admin/users"),
   );
-
-  React.useEffect(() => {
-    if (user && !isSuperAdmin) {
-      router.replace("/");
-    }
-  }, [user, isSuperAdmin, router]);
 
   const handleDeactivate = async (userId: string) => {
     try {
@@ -693,22 +689,7 @@ export default function AdminPage() {
   );
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-muted">
-          <Shield className="h-5 w-5 text-accent" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">
-            Admin Dashboard
-          </h1>
-          <p className="text-sm text-text-secondary">
-            Manage platform users.
-          </p>
-        </div>
-      </div>
-
+    <div className="space-y-6">
       {/* Counted off the UNFILTERED list, not `admins` — that one is
           narrowed by the search box, and a banner that appeared when
           somebody typed a name would be telling the truth about the wrong
@@ -720,13 +701,6 @@ export default function AdminPage() {
           ).length
         }
       />
-
-      <TimezoneSection />
-      <RequireTwoFactorSection />
-
-      <EmailSettingsSection />
-
-      <ServicesSection />
 
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -795,6 +769,106 @@ export default function AdminPage() {
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+// ─── The page: tabs instead of one long list ────────────────────────────────
+
+type AdminTab = "users" | "security" | "email" | "system";
+
+const ADMIN_TABS: { value: AdminTab; label: string; installation: boolean }[] = [
+  { value: "users", label: "Users", installation: true },
+  { value: "security", label: "Security", installation: false },
+  { value: "email", label: "Email", installation: true },
+  { value: "system", label: "System", installation: true },
+];
+
+/**
+ * Settings → Admin.
+ *
+ * Reachable by an installation administrator (everything) and by a company
+ * member who may edit company settings (the Security tab only: the company's
+ * two-factor rules moved here from Settings → Company). Everybody's own
+ * two-factor and password stay in Settings → Profile.
+ */
+export default function AdminPage() {
+  const { user, isSuperAdmin } = useAuthStore();
+  const { can, loaded } = usePermissions();
+  const router = useRouter();
+  const canCompanySecurity = loaded && can("company.settings.edit");
+
+  const tabs = ADMIN_TABS.filter((t) =>
+    t.installation ? isSuperAdmin : isSuperAdmin || canCompanySecurity,
+  );
+  const [wanted, setTab] = useUrlParam<AdminTab>("tab", "users", {
+    allowed: ["users", "security", "email", "system"],
+  });
+  // A tab the person may not use falls back to the first one they may.
+  const tab = tabs.some((t) => t.value === wanted) ? wanted : tabs[0]?.value;
+
+  React.useEffect(() => {
+    if (user && loaded && !isSuperAdmin && !canCompanySecurity) {
+      router.replace("/");
+    }
+  }, [user, loaded, isSuperAdmin, canCompanySecurity, router]);
+
+  if (!tab) return null;
+
+  return (
+    <div className="space-y-5 p-6">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-muted">
+          <Shield className="h-5 w-5 text-accent" />
+        </div>
+        <div>
+          <h1 className="text-xl font-semibold text-text-primary">Admin</h1>
+          <p className="text-sm text-text-secondary">
+            {isSuperAdmin
+              ? "Manage platform users, security, email and system settings."
+              : "Security rules for your company."}
+          </p>
+        </div>
+      </div>
+
+      <div
+        role="tablist"
+        aria-label="Admin"
+        className="flex gap-1 border-b border-border"
+      >
+        {tabs.map(({ value, label }) => (
+          <button
+            key={value}
+            role="tab"
+            type="button"
+            aria-selected={tab === value}
+            onClick={() => setTab(value)}
+            className={cn(
+              "border-b-2 px-3 py-2 text-sm",
+              tab === value
+                ? "border-accent font-medium text-text-primary"
+                : "border-transparent text-text-secondary hover:text-text-primary",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "users" && isSuperAdmin && <UsersTab />}
+      {tab === "security" && (
+        <div className="space-y-8">
+          {isSuperAdmin && <RequireTwoFactorSection />}
+          <CompanySecurityPanel />
+        </div>
+      )}
+      {tab === "email" && isSuperAdmin && <EmailSettingsSection />}
+      {tab === "system" && isSuperAdmin && (
+        <div className="space-y-6">
+          <TimezoneSection />
+          <ServicesSection />
+        </div>
+      )}
     </div>
   );
 }
