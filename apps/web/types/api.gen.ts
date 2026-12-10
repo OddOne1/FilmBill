@@ -5248,6 +5248,28 @@ export interface paths {
         patch: operations["update_invoice_invoices__doc_id__patch"];
         trace?: never;
     };
+    "/invoices/{doc_id}/additions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Additions
+         * @description Open "Changes and additions" (Section B) on a draft final invoice of
+         *     a billing plan. Idempotent. The lines go in with the ordinary line
+         *     routes, into the group this answer names (`additions_group_id`).
+         */
+        post: operations["start_additions_invoices__doc_id__additions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{doc_id}/adjustments": {
         parameters: {
             query?: never;
@@ -9340,6 +9362,8 @@ export interface components {
          * @description What kind of invoice of a billing plan this is and what it deducts (P3).
          */
         BillingBlock: {
+            /** Amount */
+            amount?: string | null;
             /** Count */
             count?: number | null;
             /**
@@ -9377,6 +9401,8 @@ export interface components {
         };
         /** BillingItemIn */
         BillingItemIn: {
+            /** Amount */
+            amount?: string | null;
             /** Due On */
             due_on?: string | null;
             /**
@@ -9397,6 +9423,8 @@ export interface components {
         };
         /** BillingItemOut */
         BillingItemOut: {
+            /** Amount */
+            amount?: string | null;
             /** Blocked Reason */
             blocked_reason?: string | null;
             /** Due On */
@@ -9427,6 +9455,8 @@ export interface components {
         };
         /** BillingItemPatch */
         BillingItemPatch: {
+            /** Amount */
+            amount?: string | null;
             /** Due On */
             due_on?: string | null;
             /** Label */
@@ -15299,6 +15329,13 @@ export interface components {
         };
         /** InvoiceDetail */
         InvoiceDetail: {
+            /** Additions Group Id */
+            additions_group_id?: string | null;
+            /**
+             * Additions Open
+             * @default false
+             */
+            additions_open: boolean;
             /** Adjustments */
             adjustments: components["schemas"]["AdjustmentOut"][];
             /** Budget From Quote Reason */
@@ -15395,6 +15432,8 @@ export interface components {
             language: string;
             /** Lines */
             lines: components["schemas"]["LineOut"][];
+            /** Lines Locked Reason */
+            lines_locked_reason?: string | null;
             linked_budget?: components["schemas"]["LinkedBudget"] | null;
             /** Net */
             net?: string | null;
@@ -15423,11 +15462,22 @@ export interface components {
              * @default []
              */
             payments: components["schemas"]["PaymentOut"][];
+            /**
+             * Plan Baseline Changed
+             * @default false
+             */
+            plan_baseline_changed: boolean;
+            /** Plan Count */
+            plan_count?: number | null;
             /** Plan Item Label */
             plan_item_label?: string | null;
             /** Plan Kind */
             plan_kind?: ("advance" | "partial" | "final") | null;
+            /** Plan Position */
+            plan_position?: number | null;
             plan_quote?: components["schemas"]["DocumentRef"] | null;
+            /** Plan Quote Net */
+            plan_quote_net?: string | null;
             /** Problems */
             problems: string[];
             /** Project Id */
@@ -30335,6 +30385,39 @@ export interface operations {
                 "application/json": components["schemas"]["InvoiceUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_additions_invoices__doc_id__additions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

@@ -194,7 +194,7 @@ def copy_tree(db: Session, src: Document, dst: Document, *, negate: bool = False
     for group in sorted(t.groups, key=lambda g: (g.parent_id is not None, g.position)):
         new = DocumentGroup(
             company_id=src.company_id, document_id=dst.id, parent_id=group_map.get(group.parent_id),
-            title=group.title, description=group.description, position=group.position,
+            title=group.title, description=group.description, position=group.position, is_addition=group.is_addition,
         )
         db.add(new)
         db.flush()
@@ -373,7 +373,16 @@ def create_from_quote(
         doc.service_period_end = quote_row.service_period_end
     else:
         default_service_period(db, membership, doc, project)
-    copy_tree(db, quote_row, doc)
+    # The lines are the quote's, or — from the second invoice of a plan on —
+    # those of the first invoice, whose fixed block may have changed while it
+    # was a draft (SCOPE §8.1, baseline n+1).
+    lines_from = quote_row
+    if billing_item is not None and billing_item.position > 1:
+        from . import billing_plan_service as plans
+
+        items = plans.items_of(db, db.get(plans.BillingPlan, billing_item.plan_id))
+        lines_from = plans.baseline_doc(db, quote_row, items, plans.invoices_by_item(db, items))
+    copy_tree(db, lines_from, doc)
     if billing_item is not None:
         doc.billing_item_id = billing_item.id
         doc.billing_share = billing_item.percent  # None for the final invoice
@@ -387,6 +396,9 @@ def create_from_quote(
     if billing_item is not None:
         created["billing_item"] = billing_item.label
         created["share"] = q._s(billing_item.percent)
+        created["amount"] = q._s(billing_item.amount)
+        if lines_from is not quote_row:
+            created["lines_from_invoice"] = lines_from.number
     audit.record(db, actor, doc, q.act(doc, "created"), None, created)
     return doc
 
@@ -557,6 +569,17 @@ def _extra_checks(db: Session, membership, doc: Document, when: date) -> list[q.
             checks.append(q.Check("due_before_date", "The due date is before the invoice date. Choose a later due date.", blocking=True))
         if not (membership.company.vat_id or "").strip():
             checks.append(q.Check("company_vat_id_missing", "Your company has no VAT ID. An invoice normally shows it; add it in Settings → Company."))
+        if doc.billing_item_id is not None:
+            from . import billing_plan_service as plans
+
+            if plans.lines_state(db, doc).get("plan_baseline_changed"):
+                checks.append(
+                    q.Check(
+                        "plan_baseline_changed",
+                        "You changed the lines of this first invoice, so its service differs from the quote. "
+                        "Finalizing it locks these lines: the later invoices of the plan are made from them, not from the quote.",
+                    )
+                )
         if q.active_lines(db, doc) and Decimal((q.compute(db, doc).totals or {}).get("gross") or "0") == 0:
             # Allowed on purpose (a free replacement, a goodwill invoice): never a block, always a second look.
             checks.append(
@@ -643,6 +666,10 @@ def finalize(
     check below and the number it takes are one decision."""
     locked = q._lock(db, doc)
     q.editable(locked)
+    if locked.billing_item_id is not None and locked.type == INVOICE:
+        from . import billing_plan_service as plans
+
+        plans.prune_empty_additions(db, locked)
     if locked.type == CREDIT_NOTE and locked.source_document_id:
         q._lock(db, db.get(Document, locked.source_document_id))
     company = membership.company

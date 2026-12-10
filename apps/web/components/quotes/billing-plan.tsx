@@ -9,6 +9,7 @@ import { api } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import type { components } from '@/types/api.gen'
 import { INVOICE_EDIT_REASON } from '../invoices/invoice-api'
+import { toApiDecimal } from './quote-inputs'
 import { errorText } from '@/components/design/design-api'
 
 type S = components['schemas']
@@ -66,7 +67,7 @@ export function BillingPlanPanel({
   }
 
   const editing = rows !== null
-  const startEditing = () => setRows((plan.exists ? plan.items : plan.suggestion).map((i) => ({ kind: i.kind, label: i.label, percent: i.percent ?? null, trigger: i.trigger as ItemIn['trigger'], due_on: i.due_on ?? null })))
+  const startEditing = () => setRows((plan.exists ? plan.items : plan.suggestion).map((i) => ({ kind: i.kind, label: i.label, percent: i.percent ?? null, amount: i.amount ?? null, trigger: i.trigger as ItemIn['trigger'], due_on: i.due_on ?? null })))
 
   const setRow = (index: number, patch: Partial<ItemIn>) => setRows((current) => (current ?? []).map((r, i) => (i === index ? { ...r, ...patch } : r)))
 
@@ -112,7 +113,7 @@ export function BillingPlanPanel({
       {editing && rows && (
         <div className="space-y-2" data-testid="plan-editor">
           <p className="text-xs text-text-secondary">
-            Each invoice before the last bills a share of the whole service. The final invoice bills what is left, so the invoices always add up to the quote.
+            Each invoice before the last bills a share of the whole service, or a fixed amount without VAT. The final invoice bills what is left, so the invoices always add up to the quote.
           </p>
           {rows.map((row, index) => {
             const final = row.kind === 'final'
@@ -128,16 +129,40 @@ export function BillingPlanPanel({
                 {final ? (
                   <span className="w-24 text-xs text-text-secondary">the rest</span>
                 ) : (
-                  <label className="flex items-center gap-1 text-sm">
-                    <input
-                      aria-label={`Share of invoice ${index + 1} in percent`}
-                      className="h-8 w-20 rounded border border-border-subtle bg-bg-primary px-2 text-right text-sm tabular-nums"
-                      inputMode="decimal"
-                      value={row.percent ?? ''}
-                      onChange={(e) => setRow(index, { percent: e.target.value })}
-                    />
-                    %
-                  </label>
+                  <>
+                    <select
+                      aria-label={`How invoice ${index + 1} is worked out`}
+                      className="h-8 rounded border border-border-subtle bg-bg-primary px-2 text-sm"
+                      value={row.amount !== null && row.amount !== undefined ? 'amount' : 'percent'}
+                      onChange={(e) => setRow(index, e.target.value === 'amount' ? { percent: null, amount: '' } : { amount: null, percent: '' })}
+                    >
+                      <option value="percent">Share in %</option>
+                      <option value="amount">Fixed amount, net</option>
+                    </select>
+                    {row.amount !== null && row.amount !== undefined ? (
+                      <label className="flex items-center gap-1 text-sm">
+                        <input
+                          aria-label={`Net amount of invoice ${index + 1}`}
+                          className="h-8 w-28 rounded border border-border-subtle bg-bg-primary px-2 text-right text-sm tabular-nums"
+                          inputMode="decimal"
+                          value={row.amount ?? ''}
+                          onChange={(e) => setRow(index, { amount: toApiDecimal(e.target.value) })}
+                        />
+                        {currency}
+                      </label>
+                    ) : (
+                      <label className="flex items-center gap-1 text-sm">
+                        <input
+                          aria-label={`Share of invoice ${index + 1} in percent`}
+                          className="h-8 w-20 rounded border border-border-subtle bg-bg-primary px-2 text-right text-sm tabular-nums"
+                          inputMode="decimal"
+                          value={row.percent ?? ''}
+                          onChange={(e) => setRow(index, { percent: e.target.value })}
+                        />
+                        %
+                      </label>
+                    )}
+                  </>
                 )}
                 <select
                   aria-label={`When invoice ${index + 1} is due to be made`}
@@ -174,7 +199,7 @@ export function BillingPlanPanel({
               variant="secondary"
               disabled={rows.length >= 20}
               title={rows.length >= 20 ? 'A plan has at most 20 invoices.' : undefined}
-              onClick={() => setRows([...rows.slice(0, -1), { kind: 'partial', label: `Teilrechnung ${rows.length}`, percent: '10', trigger: 'manual', due_on: null }, rows[rows.length - 1]])}
+              onClick={() => setRows([...rows.slice(0, -1), { kind: 'partial', label: `Teilrechnung ${rows.length}`, percent: '10', amount: null, trigger: 'manual', due_on: null }, rows[rows.length - 1]])}
               data-testid="plan-add"
             >
               Add an invoice
@@ -205,7 +230,7 @@ export function BillingPlanPanel({
                 <span className="w-6 text-text-tertiary">{item.position}.</span>
                 <span className="text-text-primary">{item.label}</span>
                 <span className="text-xs text-text-secondary">
-                  {item.kind === 'final' ? 'the rest' : `${item.percent} %`} · {TRIGGER_LABELS[item.trigger] ?? item.trigger}
+                  {item.kind === 'final' ? 'the rest' : item.amount ? `${money(item.amount)} net` : `${item.percent} %`} · {TRIGGER_LABELS[item.trigger] ?? item.trigger}
                   {item.trigger === 'date' && item.due_on ? ` ${item.due_on}` : ''}
                 </span>
                 {item.gross && <span className="tabular-nums text-text-secondary">{money(item.gross)}</span>}
