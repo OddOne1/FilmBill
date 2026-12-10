@@ -605,11 +605,15 @@ def test_there_is_no_route_to_change_or_delete_a_revision_or_delete_a_sheet():
     from apps.api.main import app
 
     routes = [(m, r.path) for r in app.routes for m in getattr(r, "methods", ()) if "call-sheet" in getattr(r, "path", "")]
-    assert len(routes) == 21  # every call sheet route is counted, so a new one is a decision
+    assert len(routes) == 23  # every call sheet route is counted, so a new one is a decision
     assert not [r for r in routes if r[0] == "DELETE"]
     assert not [r for r in routes if "/revisions/{number}" in r[1] and r[0] in ("PUT", "PATCH")]
     revision_writes = sorted(p for m, p in routes if "/revisions" in p and m != "GET")
-    assert revision_writes == ["/call-sheets/{sheet_id}/revisions/{number}/mark-sent"]
+    # Mark-sent and send-email only append events; neither can change the revision (its PDF and hash stay as released).
+    assert revision_writes == [
+        "/call-sheets/{sheet_id}/revisions/{number}/mark-sent",
+        "/call-sheets/{sheet_id}/revisions/{number}/send-email",
+    ]
 
 
 def test_mark_sent_is_logged_by_hand(pg_client, pg_db, world, s3, gotenberg_stub):
