@@ -541,6 +541,58 @@ a body starting `Your queries are permanently banned` is the ban. The way
 out is a map server of your own (`OVERPASS_URLS` can point at it) or another
 public server.
 
+### Your own map server (Austria)
+
+Since 2026-12-10 the stack runs its own Overpass server, the service
+`overpass` (image `wiktorn/overpass-api`, MIT; data from OpenStreetMap through
+Geofabrik, ODbL). Only the `api` container asks it, over the compose network;
+no port is published. The public servers stay behind it in `OVERPASS_URLS` as
+a fallback. It holds **Austria only**: a shoot elsewhere finds "no hospital
+known", and the hospital is added by hand (**New location**, use Hospital).
+Search is a convenience; nothing else depends on it.
+
+**First time** (the `.env.server-test` made earlier still lists only the
+public servers, so it must be changed once). On the TrueNAS shell, one line
+each:
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && git pull
+```
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sed -i 's#^OVERPASS_URLS=.*#OVERPASS_URLS=http://overpass/api/interpreter,https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter#' .env.server-test && grep '^OVERPASS_URLS' .env.server-test
+```
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && . ./.env.server-test && sudo mkdir -p "$DATA_DIR/overpass" && echo "$DATA_DIR/overpass"
+```
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/docker/cli-plugins/docker-compose -f docker-compose.server-test.yml --env-file .env.server-test -p filmbill-v2 build --no-cache
+```
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/docker/cli-plugins/docker-compose -f docker-compose.server-test.yml --env-file .env.server-test -p filmbill-v2 up -d
+```
+
+The first start downloads Austria (about 1 GB) and builds the database. That
+takes a while (an hour or more is normal on a NAS; [Guessing]). Watch it:
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/docker/cli-plugins/docker-compose -f docker-compose.server-test.yml --env-file .env.server-test -p filmbill-v2 logs --tail 30 overpass
+```
+
+It is ready when the container has stopped once and started again (or the log
+shows requests being served). Then run the search test of step 2 above: the
+number of hospitals found should be above zero, from `overpass`. While it is
+not ready the section says it cannot reach the map service, and manual entry
+works as always.
+
+**Another region later.** Set `OVERPASS_PLANET_URL` and `OVERPASS_DIFF_URL` in
+`.env.server-test` (Geofabrik's `…-latest.osm.pbf` and `…-updates/` of the
+same region), stop `overpass`, empty `${DATA_DIR}/overpass`, run `up -d`. The
+database is rebuilt from scratch; the disk needed grows with the region.
+
 **Other servers.** An admin can choose the Overpass servers in
 `.env.server-test` — comma-separated, tried in order:
 
