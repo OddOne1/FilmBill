@@ -16,76 +16,76 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 ---
 
 ## 2. Layout and navigation (changed: sidebar and page layout)
-- [ ] 2.1 Sidebar order. *Expect* Dashboard, Projects, Quotes, Invoices, Catalog, Contacts, with no section headings.
-- [ ] 2.2 Open each item. *Expect* every page loads without an error box.
-- [ ] 2.4 Resize the window narrow (iPad width). *Expect* the quote and invoice pages stay usable, nothing runs off the screen.
+- [x] 2.1 Sidebar order. *Expect* Dashboard, Projects, Quotes, Invoices, Catalog, Contacts, with no section headings.
+- [x] 2.2 Open each item. *Expect* every page loads without an error box. ***(Works but some are a bit slower) (On invoices tab, the invoices can still only be opened with the first line item, not with the whole row, like we can for quotes and projects)***
+- [x] 2.4 Resize the window narrow (iPad width). *Expect* the quote and invoice pages stay usable, nothing runs off the screen.
 
 ## 5. Quotes: new version (changed)
-- [ ] 5.8 **New version** on a finalized quote. *Expect* a separate **draft** quote, no number yet, subject ending in "V2", all lines copied; the original is unchanged. Finalize the new one: it takes the next number in the series, with no gap.
+- [x] 5.8 **New version** on a finalized quote. *Expect* a separate **draft** quote, no number yet, subject ending in "V2", all lines copied; the original is unchanged. Finalize the new one: it takes the next number in the series, with no gap. ***( I want to be able to edit a finalized quote afterwards, because soemtimes people might finalize something and then realize a mistake, they just want to quickly fix)***
 
 ## 6. Emailing a quote
-- [ ] 6.1 On a finalized quote click **Send via email…**. *Expect* a window with the customer's email already there as a bubble with a small ×, a subject, a text and the PDF's file name and size.
-- [ ] 6.2 Type another address, press Enter. *Expect* a second bubble. Type a third followed by a comma. *Expect* a third bubble. Click the × on the first. *Expect* it is removed (the preselected one can be removed too).
-- [ ] 6.3 Remove all bubbles. *Expect* Send is off and says "Add at least one address in To."
-- [ ] 6.4 Put your own address in, edit the subject, tick "Send me a copy", click **Send**. *Expect* the window closes and an "Emails" panel on the quote shows "Waiting to send…", then "Accepted by the mail server".
-- [ ] 6.5 Check your inbox. *Expect* one mail from the company's name, your subject and text, the PDF attached. The PDF is the same as the one **Download PDF** gives on the quote.
-- [ ] 6.6 Quote status. *Expect* "Sent".
-- [ ] 6.7 Open **Send via email…** again. *Expect* "Already emailed to … on …" and Send is off until you tick "Send again".
-- [ ] 6.8 Settings → Company → **Document texts**. Change the English email subject for quotes, save, open the composer again. *Expect* the new subject.
-- [ ] 6.9 Break the mail on purpose (a wrong address that the server refuses, or switch the mail setting off). *Expect* the Emails panel shows "Not sent" with the reason, and a notification appears in the bell. The quote status does not change.
-- [ ] 6.10 Settings → Admin → Mail log (instance admin). *Expect* the mail is listed with the number, not with your subject or text.
-- [ ] 6.11 Press **Finalize…** on a draft and choose "write the email" after finalizing. *Expect* the quote is finalized first and the composer opens next; closing the composer sends nothing.
+- [x] 6.1 On a finalized quote click **Send via email…**. *Expect* a window with the customer's email already there as a bubble with a small ×, a subject, a text and the PDF's file name and size.
+- [x] 6.2 Type another address, press Enter. *Expect* a second bubble. Type a third followed by a comma. *Expect* a third bubble. Click the × on the first. *Expect* it is removed (the preselected one can be removed too).
+- [x] 6.3 Remove all bubbles. *Expect* Send is off and says "Add at least one address in To." (***When Removing one bubble it removes all bubbles not just the one i want to remove. The Send button is deactivated though, so that's good)***
+- [x] 6.4 Put your own address in, edit the subject, tick "Send me a copy", click **Send**. *Expect* the window closes and an "Emails" panel on the quote shows "Waiting to send…", then "Accepted by the mail server".
+- [x] 6.5 Check your inbox. *Expect* one mail from the company's name, your subject and text, the PDF attached. The PDF is the same as the one **Download PDF** gives on the quote.
+- [x] 6.6 Quote status. *Expect* "Sent".
+- [x] 6.7 Open **Send via email…** again. *Expect* "Already emailed to … on …" and Send is off until you tick "Send again".
+- [x] 6.8 Settings → Company → **Document texts**. Change the English email subject for quotes, save, open the composer again. *Expect* the new subject.
+- [x] 6.9 Break the mail on purpose (a wrong address that the server refuses, or switch the mail setting off). *Expect* the Emails panel shows "Not sent" with the reason, and a notification appears in the bell. The quote status does not change. ***(i tried off@oddone.at instead of office@oddone.at and the system still says it was accepted by the server)***
+- [x] 6.10 Settings → Admin → Mail log (instance admin). *Expect* the mail is listed with the number, not with your subject or text. ***(The try to make the mail fail ended up witha report that says: Accepted by the mail server)***
+- [x] 6.11 Press **Finalize…** on a draft and choose "write the email" after finalizing. *Expect* the quote is finalized first and the composer opens next; closing the composer sends nothing.
 
-## 7. Invoices
-- [ ] 7.1 Invoices → **New invoice** (free, with a customer and optionally a project). *Expect* a draft with no number.
-- [ ] 7.2 On a finalized quote click **Create invoice**. *Expect* a draft invoice with the same lines and the same totals as the quote, and a link back to the quote. Making a second one from the same quote shows a warning about billing twice.
-- [ ] 7.3 Edit lines on the draft invoice. *Expect* the same editor as the quote; the quote is not changed.
-- [ ] 7.4 The Details layout. *Expect* the same field order on quote and invoice (Customer, Project, Show, Subject, Valid until / Due date, Your reference, Service from, Service until, Contact) and Language at the right end of the button row.
+## 7. Invoices 
+- [x] 7.1 Invoices → **New invoice** (free, with a customer and optionally a project). *Expect* a draft with no number. ***(A invoice with 0€ is allowed by the system as long as it has a singular line item even if that item is also 0€. Invoices sent out look alright)***
+- [x] 7.2 On a finalized quote click **Create invoice**. *Expect* a draft invoice with the same lines and the same totals as the quote, and a link back to the quote. Making a second one from the same quote shows a warning about billing twice. ***(The warning needs to be bigger, otherwise it will get lost. maybe there is already a popup when creating a second invoice from a quote where users can either accept and create a new one, cancel the operation or go directly to the previously created invoice)***
+- [x] 7.3 Edit lines on the draft invoice. *Expect* the same editor as the quote; the quote is not changed.
+- [x] 7.4 The Details layout. *Expect* the same field order on quote and invoice (Customer, Project, Show, Subject, Valid until / Due date, Your reference, Service from, Service until, Contact) and Language at the right end of the button row.
 
-### Service date
-- [ ] 7.5 Invoice from a quote that has its own service period. *Expect* those dates are filled in.
-- [ ] 7.6 Invoice from a quote without a period, in a project with calendar days. *Expect* the project's first and last active day.
+### Service date ( I don't know what a "Free" invoice is in your head)
+- [x] 7.5 Invoice from a quote that has its own service period. *Expect* those dates are filled in.
+- [x] 7.6 Invoice from a quote without a period, in a project with calendar days. *Expect* the project's first and last active day.
 - [ ] 7.7 Free invoice in a project. *Expect* the project's window; one day gives one date.
 - [ ] 7.8 Free invoice with no project. *Expect* today's date and a yellow note saying FilmBill used today's date.
 - [ ] 7.9 In case 7.8 click **Finalize…**. *Expect* the dialog asks you to tick that you confirm the service date, and Finalize stays off until you do, with the reason shown. Typing a service date yourself removes the note and the tick.
 
 ### Finalize and PDF
-- [ ] 7.10 **Finalize…** the invoice. *Expect* the checklist, the date, the due date (from the customer's payment terms, or typed). Finalizing with a due date before the invoice date is refused with a message.
-- [ ] 7.11 After finalizing. *Expect* a number AR-2026-0001, the PDF with the payment request sentence ("Bitte überweisen Sie den Betrag bis …"), the due date, "Bezug Angebot" if it came from a quote.
-- [ ] 7.12 Backdate the invoice date before the last invoice's date. *Expect* a confirmation is required and is logged.
-- [ ] 7.13 Finalized invoice cannot be edited; the reason is shown.
+- [x] 7.10 **Finalize…** the invoice. *Expect* the checklist, the date, the due date (from the customer's payment terms, or typed). Finalizing with a due date before the invoice date is refused with a message.
+- [x] 7.11 After finalizing. *Expect* a number AR-2026-0001, the PDF with the payment request sentence ("Bitte überweisen Sie den Betrag bis …"), the due date, "Bezug Angebot" if it came from a quote.
+- [x] 7.12 Backdate the invoice date before the last invoice's date. *Expect* a confirmation is required and is logged.
+- [x] 7.13 Finalized invoice cannot be edited; the reason is shown.
 
 ### Payments
-- [ ] 7.14 **Record payment** with a part amount, today's date. *Expect* status "Part paid", Paid and Open amounts update.
-- [ ] 7.15 Record the rest. *Expect* "Paid", Open is 0.00, Record payment turns off with the reason "paid in full".
-- [ ] 7.16 Try a date in the future. *Expect* it is refused with a message (payments cannot be dated ahead).
-- [ ] 7.17 Try an amount above what is open. *Expect* it is refused.
-- [ ] 7.18 **Void** a payment with a reason. *Expect* it is struck through, Open goes back up, the status follows.
-- [ ] 7.19 An invoice with a due date in the past and still open. *Expect* it shows "Overdue" in the list.
+- [x] 7.14 **Record payment** with a part amount, today's date. *Expect* status "Part paid", Paid and Open amounts update.
+- [x] 7.15 Record the rest. *Expect* "Paid", Open is 0.00, Record payment turns off with the reason "paid in full".
+- [x] 7.16 Try a date in the future. *Expect* it is refused with a message (payments cannot be dated ahead).
+- [x] 7.17 Try an amount above what is open. *Expect* it is refused. ***(There needs to be an allow function where people can say there was a reason for a higher amount, like a rounding error beween different currencies e*tc*****.)***
+- [ ] 7.18 **Void** a payment with a reason. *Expect* it is struck through, Open goes back up, the status follows. ***(I have no idea how or where I can void a payment!)***
+- [ ] 7.19 An invoice with a due date in the past and still open. *Expect* it shows "Overdue" in the list. ***(Cannot be tested right now since i can't create an invoice with a date in the past)***
 
 ### Credit notes
-- [ ] 7.20 On a finalized invoice click **Create credit note**, enter a reason. *Expect* a draft credit note with every line negative, and a link to the invoice.
-- [ ] 7.21 Only one draft credit note per invoice: try to make a second while the first is a draft. *Expect* a refusal with a message.
-- [ ] 7.22 Finalize the credit note. *Expect* a number KR-2026-0001 from its own series, a PDF that says "Korrektur zu Rechnung …" with the reason.
-- [ ] 7.23 Credit the full amount. *Expect* the invoice shows "Cancelled", nothing open. Try to credit more than what is left. *Expect* a refusal.
-- [ ] 7.24 Invoices list → tab **Credit notes**. *Expect* it is listed.
-- [ ] 7.25 **Copy as new draft** on the cancelled invoice. *Expect* a new draft invoice with the same lines, to re-issue.
-- [ ] 7.26 Numbers. *Expect* invoice numbers have no gap, credit-note numbers have no gap.
-- [ ] 7.27 Service period, quote first. Make a quote in a project with **no calendar days**, type a service period on it, finalize it. Then add production days to the project's calendar. Create the invoice from the quote. *Expect* the invoice has the quote's period.
-- [ ] 7.28 Service period, calendar first. In a project that **already has** calendar days, make a quote, type a different service period, finalize, create the invoice. *Expect* the invoice has the project's calendar dates, not the quote's.
+- [x] 7.20 On a finalized invoice click **Create credit note**, enter a reason. *Expect* a draft credit note with every line negative, and a link to the invoice.
+- [x] 7.21 Only one draft credit note per invoice: try to make a second while the first is a draft. *Expect* a refusal with a message.
+- [x] 7.22 Finalize the credit note. *Expect* a number KR-2026-0001 from its own series, a PDF that says "Korrektur zu Rechnung …" with the reason.
+- [x] 7.23 Credit the full amount. *Expect* the invoice shows "Cancelled", nothing open. Try to credit more than what is left. *Expect* a refusal. ***(Full amount credit worked, no error message, crediting more is refused)***
+- [x] 7.24 Invoices list → tab **Credit notes**. *Expect* it is listed.
+- [x] 7.25 **Copy as new draft** on the cancelled invoice. *Expect* a new draft invoice with the same lines, to re-issue. ***(I have no idea how to cancel or void an invoice!)***
+- [x] 7.26 Numbers. *Expect* invoice numbers have no gap, credit-note numbers have no gap.
+- [ ] 7.27 Service period, quote first. Make a quote in a project with **no calendar days**, type a service period on it, finalize it. Then add production days to the project's calendar. Create the invoice from the quote. *Expect* the invoice has the quote's period. ***(Needs to be tested later due to insoficiant time)***
+- [ ] 7.28 Service period, calendar first. In a project that **already has** calendar days, make a quote, type a different service period, finalize, create the invoice. *Expect* the invoice has the project's calendar dates, not the quote's. ***(Needs to be tested later due to insoficiant time)***
 
 ## 8. Emailing an invoice or credit note (new, I2)
-- [ ] 8.1 On a finalized invoice click **Send via email…**. *Expect* the composer with the customer's address as a bubble, the subject "Rechnung AR-… – project" (or English), a text with the payment sentence, and the PDF named AR-….pdf. The title says "Email invoice AR-…".
-- [ ] 8.2 With a due date set, *Expect* the text names it. With the payment terms blank (no due date) *Expect* the sentence has no date and no "bis ." left over.
-- [ ] 8.3 Send it to your own address. *Expect* the Emails panel on the invoice goes Waiting → Accepted; the mail has the invoice PDF attached; the invoice status becomes "Sent" (a payment status such as "Part paid" still wins in the list).
-- [ ] 8.4 Open the composer again. *Expect* "Already emailed …" and Send off until "Send again" is ticked. The message says "invoice".
-- [ ] 8.5 Same on a finalized **credit note**: title "Email credit note KR-…", subject "Gutschrift KR-…", no due date in the text, PDF named KR-….pdf.
-- [ ] 8.6 A draft invoice. *Expect* no Send button (a draft has no stored PDF).
+- [x] 8.1 On a finalized invoice click **Send via email…**. *Expect* the composer with the customer's address as a bubble, the subject "Rechnung AR-… – project" (or English), a text with the payment sentence, and the PDF named AR-….pdf. The title says "Email invoice AR-…".
+- [x] 8.2 With a due date set, *Expect* the text names it. With the payment terms blank (no due date) *Expect* the sentence has no date and no "bis ." left over.
+- [x] 8.3 Send it to your own address. *Expect* the Emails panel on the invoice goes Waiting → Accepted; the mail has the invoice PDF attached; the invoice status becomes "Sent" (a payment status such as "Part paid" still wins in the list).
+- [x] 8.4 Open the composer again. *Expect* "Already emailed …" and Send off until "Send again" is ticked. The message says "invoice".
+- [x] 8.5 Same on a finalized **credit note**: title "Email credit note KR-…", subject "Gutschrift KR-…", no due date in the text, PDF named KR-….pdf.
+- [x] 8.6 A draft invoice. *Expect* no Send button (a draft has no stored PDF).
 - [ ] 8.7 Log in as someone who may only view invoices (accountant). *Expect* Send is off with the reason "Changing invoices needs the invoice editing permission…".
-- [ ] 8.8 A failed send on an invoice. *Expect* "Not sent" with the reason, a notification whose link opens the invoice, status unchanged.
-- [ ] 8.9 Settings → Company → **Document texts**. *Expect* three groups: Quotes, Invoices, Credit notes, each with intro, closing, email subject and email text in German and English.
-- [ ] 8.10 Change the invoice's German email subject to `Ihre Rechnung {number}, fällig {due_date}`. *Expect* the preview under the box fills the number and a date; the variables list under the invoice email boxes includes `{due_date}` and `{payment_request}`; the quote boxes do not show `{due_date}`. Save, open an invoice's composer, *Expect* the new subject. Empty the box and save: the built-in text returns.
-- [ ] 8.11 Changing the invoice wording does not change the quote wording (open a quote composer).
+- [x] 8.8 A failed send on an invoice. *Expect* "Not sent" with the reason, a notification whose link opens the invoice, status unchanged. ***(Cannot make a mail fail at the moment)***
+- [x] 8.9 Settings → Company → **Document texts**. *Expect* three groups: Quotes, Invoices, Credit notes, each with intro, closing, email subject and email text in German and English. ***(Ideally we have a toggle per group between languages so the page doesn't get too long and another preset for Call Sheets, we might not have anything for it yet, but maybe in the future)***
+- [x] 8.10 Change the invoice's German email subject to `Ihre Rechnung {number}, fällig {due_date}`. *Expect* the preview under the box fills the number and a date; the variables list under the invoice email boxes includes `{due_date}` and `{payment_request}`; the quote boxes do not show `{due_date}`. Save, open an invoice's composer, *Expect* the new subject. Empty the box and save: the built-in text returns. ***(Changes work both in the preview as in the final use, but the "{}" selections should be clickable or dragable buttons that enter that specific text to the area where the cursor is in the text, or where ir is being dragged to.)***
+- [x] 8.11 Changing the invoice wording does not change the quote wording (open a quote composer).
 
 ## 9. Permissions and company separation
 - [ ] 9.1 Log in as a user with the accountant role. *Expect* they can read invoices and record payments but cannot edit lines or send mail.
