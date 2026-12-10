@@ -88,8 +88,10 @@ S3_BUCKET=filmbill
 MAIL_FROM_ADDRESS=noreply@filmbill.test
 MAIL_FROM_NAME=FilmBill (server test)
 
-OVERPASS_URLS=https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter
+OVERPASS_URLS=http://overpass/api/interpreter,https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter
 NOMINATIM_URL=https://nominatim.openstreetmap.org/reverse
+OVERPASS_PLANET_URL=https://download.geofabrik.de/europe/austria-latest.osm.pbf
+OVERPASS_DIFF_URL=https://download.geofabrik.de/europe/austria-updates/
 
 DOCUMENT_CONCURRENCY=2
 EMAIL_CONCURRENCY=2
