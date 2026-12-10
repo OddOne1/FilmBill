@@ -20,6 +20,7 @@ import type { DocumentApi, QuoteDetail } from '../quotes/quote-api'
 import { EmailComposer, EmailsPanel } from '../quotes/quote-email'
 import { InvoiceStatusBadge } from './invoices-list'
 import { CreditNoteDialog, FinalizeInvoiceDialog, PaymentDialog, VoidPaymentDialog } from './invoice-dialogs'
+import { cn } from '@/lib/utils'
 import {
   documentNumber,
   INVOICE_EDIT_REASON,
@@ -450,7 +451,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
           }
         >
           <Field label="Note" hint="To whom and how, for whoever reads the history next.">
-            <textarea aria-label="Note" className={`${fieldClass} h-16 py-1`} value={sentNote} onChange={(e) => setSentNote(e.target.value)} />
+            <textarea aria-label="Note" className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={sentNote} onChange={(e) => setSentNote(e.target.value)} />
           </Field>
         </ActionDialog>
       )}

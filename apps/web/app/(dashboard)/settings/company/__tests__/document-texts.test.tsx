@@ -42,20 +42,41 @@ beforeEach(() => {
 })
 
 describe('document texts', () => {
-  it('has a group for each document type, with the invoice only under Invoices', async () => {
+  it('has a tab for each document type and shows only the chosen one', async () => {
     render(<DocumentTextsPage />)
-    const invoices = await screen.findByRole('group', { name: 'Invoices' })
+    const tabs = await screen.findAllByRole('tab')
+    expect(tabs.map((t) => t.textContent)).toEqual(['Quotes', 'Invoices', 'Credit notes'])
+    // Quotes first: its texts are on screen, the invoice's and the credit note's are not.
+    expect(screen.getByRole('tab', { name: 'Quotes' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('textbox', { name: 'Email subject, English' })).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Invoice Email subject, English' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Credit note Intro text, English' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Invoices' }))
+    const invoices = screen.getByRole('tabpanel', { name: 'Invoices' })
     expect(within(invoices).getByRole('textbox', { name: 'Invoice Email subject, English' })).toBeTruthy()
-    expect(within(screen.getByRole('group', { name: 'Quotes' })).getByRole('textbox', { name: 'Email subject, English' })).toBeTruthy()
-    expect(within(screen.getByRole('group', { name: 'Credit notes' })).getByRole('textbox', { name: 'Credit note Intro text, English' })).toBeTruthy()
     // The invoice's email knows its due date.
     expect(within(invoices).getAllByText('{due_date}').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('textbox', { name: 'Email subject, English' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Credit notes' }))
+    expect(within(screen.getByRole('tabpanel', { name: 'Credit notes' })).getByRole('textbox', { name: 'Credit note Intro text, English' })).toBeTruthy()
+  })
+
+  it('keeps a text that was typed and not saved when another tab is looked at', async () => {
+    render(<DocumentTextsPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Invoices' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Invoice Email subject, English' }), { target: { value: 'Typed, not saved' } })
+    fireEvent.click(screen.getByRole('tab', { name: 'Quotes' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Invoices' }))
+    expect((screen.getByRole('textbox', { name: 'Invoice Email subject, English' }) as HTMLTextAreaElement).value).toBe('Typed, not saved')
   })
 
   it("saves an invoice's subject to the invoice address, and asks the preview for the same type", async () => {
     vi.mocked(api.put).mockResolvedValue({ ...rows[3], body: 'Rechnung {number}', is_default: false } as never)
     render(<DocumentTextsPage />)
-    const box = await screen.findByRole('textbox', { name: 'Invoice Email subject, English' })
+    fireEvent.click(await screen.findByRole('tab', { name: 'Invoices' }))
+    const box = screen.getByRole('textbox', { name: 'Invoice Email subject, English' })
     fireEvent.change(box, { target: { value: 'Rechnung {number}' } })
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith(
@@ -63,7 +84,7 @@ describe('document texts', () => {
         expect.objectContaining({ document_type: 'invoice', kind: 'email_subject', body: 'Rechnung {number}' }),
       ),
     )
-    const group = screen.getByRole('group', { name: 'Invoices' })
+    const group = screen.getByRole('tabpanel', { name: 'Invoices' })
     const saves = within(group).getAllByRole('button', { name: 'Save' })
     fireEvent.click(saves.find((b) => !(b as HTMLButtonElement).disabled)!)
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
