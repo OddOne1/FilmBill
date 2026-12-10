@@ -6,6 +6,20 @@
 
 FilmBill itself is AGPL-3.0. Everything below is compatible with that unless noted.
 
+## Status after the swaps (SCOPE D273, 2026-12-10)
+
+| # | Item | Status |
+|---|------|--------|
+| 1 | Redis | **Done.** Valkey `9.2.2-alpine` in all three compose files and CI. Existing instances clear their Redis directory once (`docs/deploy/server-test.md`). |
+| 2 | Google and Apple Maps links | **Done.** Generated links go to OpenStreetMap. Pasted Google and Apple links are still read, as agreed. The one server-side request to Google or Apple stays: following a pasted short link once. |
+| 3 | AWS S3 | **Done in the docs** (`docs/deploy/storage.md`). Self-hosted Garage is the documented default and was tested. The production compose file does not run a store yet. |
+| 4 | Gotenberg fonts | **Done.** 8.40.0, verified to contain none of Microsoft's fonts. |
+| 5 | MinIO fork | Left as is (dev and LAN test only). |
+| 6 | Next.js telemetry in dev | **Done.** |
+| 7, 8, 9 | Nominatim and Overpass, VIES and ABR, GitHub and others | Left as is, reasons below. |
+
+The sections below describe the state **before** the swaps, as audited.
+
 ## Summary: what to act on
 
 | # | Item | Where | Problem | Swap effort |

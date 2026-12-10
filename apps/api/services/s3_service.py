@@ -78,6 +78,13 @@ def _get_presign_client():
     }
     if endpoint:
         kwargs["endpoint_url"] = endpoint
+    # Signature Version 4 explicitly. botocore's default for a presigned GET in
+    # the region "us-east-1" is the legacy Version 2 query form
+    # (`AWSAccessKeyId=…&Signature=…`), which MinIO still accepts but Garage
+    # and SeaweedFS refuse as "anonymous access" — found by presigning against
+    # a real Garage (docs/deploy/storage.md). Version 4 is accepted by every
+    # S3-compatible store, AWS included.
+    kwargs["config"] = BotoConfig(signature_version="s3v4")
     return boto3.client("s3", **kwargs)
 
 #: How long startup waits for object storage to answer, and how often it asks.

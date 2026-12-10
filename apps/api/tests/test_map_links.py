@@ -83,7 +83,7 @@ def test_the_scenarios_the_prompt_named_are_all_here():
 
 def test_the_comparison_notices_a_wrong_link():
     case = dict(next(c for c in CASES["map_link"] if c["id"] == "coordinates-beat-the-address"))
-    case["link"] = "https://www.google.com/maps/search/?api=1&query=W%C3%A4hringer%20G%C3%BCrtel%2018-20%2C%201090%20Wien%2C%20AT"
+    case["link"] = "https://www.openstreetmap.org/search?query=W%C3%A4hringer%20G%C3%BCrtel%2018-20%2C%201090%20Wien%2C%20AT"
     with pytest.raises(AssertionError):
         _check_map(case)
 
