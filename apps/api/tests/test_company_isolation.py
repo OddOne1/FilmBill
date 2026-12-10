@@ -864,6 +864,8 @@ CASES: dict[str, object] = {
     "GET /call-sheets/{sheet_id}/revisions/{number}": {"body": None},
     "GET /call-sheets/{sheet_id}/revisions/{number}/pdf": {"body": None},
     "POST /call-sheets/{sheet_id}/revisions/{number}/mark-sent": {"body": {"via": "print", "recipients": "Stolen"}},
+    "GET /call-sheets/{sheet_id}/revisions/{number}/email-draft": {"body": None},
+    "POST /call-sheets/{sheet_id}/revisions/{number}/send-email": {"body": {"to": ["stolen@example.com"], "subject": "s", "body": "b"}},
     "GET /call-sheets/{sheet_id}/events": {"body": None},
     # Q1: quotes. `POST /quotes` names B's budget and customer in the BODY:
     # A must not quote B's budget, so it is a "must 404" case although its

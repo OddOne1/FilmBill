@@ -2209,6 +2209,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/call-sheets/{sheet_id}/revisions/{number}/email-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Email Draft
+         * @description The review window's starting point: the strip's booked crew with an
+         *     email, the wording, the attachment. Sends nothing, writes nothing.
+         */
+        get: operations["email_draft_call_sheets__sheet_id__revisions__number__email_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/call-sheets/{sheet_id}/revisions/{number}/mark-sent": {
         parameters: {
             query?: never;
@@ -2238,11 +2259,34 @@ export interface paths {
         };
         /**
          * Revision Pdf
-         * @description A 10-minute link to the PDF stored at release. Logged as downloaded.
+         * @description A 10-minute link to the PDF stored at release. Logged as downloaded
+         *     (the review window passes `log_download=false` to look without logging).
          */
         get: operations["revision_pdf_call_sheets__sheet_id__revisions__number__pdf_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/revisions/{number}/send-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Email
+         * @description Queue revision n's stored PDF, one message per address. Answers at
+         *     once; the release log gets a "sent via email" line when the mail server
+         *     takes each message.
+         */
+        post: operations["send_email_call_sheets__sheet_id__revisions__number__send_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11622,6 +11666,30 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /**
+         * CallSheetEmailRequest
+         * @description One message per address, so the list may be a whole crew; there is no Cc.
+         */
+        CallSheetEmailRequest: {
+            /** Body */
+            body: string;
+            /** Cc */
+            cc?: string[];
+            /**
+             * Copy To Me
+             * @default false
+             */
+            copy_to_me: boolean;
+            /**
+             * Send Again
+             * @default false
+             */
+            send_again: boolean;
+            /** Subject */
+            subject: string;
+            /** To */
+            to: string[];
+        };
         /** CallSheetEventResponse */
         CallSheetEventResponse: {
             /** Actor Name */
@@ -14109,6 +14177,14 @@ export interface components {
             user_name?: string | null;
             /** Version */
             version: number;
+        };
+        /**
+         * EmailQueued
+         * @description How many messages were handed to the mail worker (one per address).
+         */
+        EmailQueued: {
+            /** Queued */
+            queued: number;
         };
         /**
          * EmailSettingsResponse
@@ -24652,6 +24728,40 @@ export interface operations {
             };
         };
     };
+    email_draft_call_sheets__sheet_id__revisions__number__email_draft_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_sent_call_sheets__sheet_id__revisions__number__mark_sent_post: {
         parameters: {
             query?: never;
@@ -24692,7 +24802,9 @@ export interface operations {
     };
     revision_pdf_call_sheets__sheet_id__revisions__number__pdf_get: {
         parameters: {
-            query?: never;
+            query?: {
+                log_download?: boolean;
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };
@@ -24711,6 +24823,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PdfLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_email_call_sheets__sheet_id__revisions__number__send_email_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallSheetEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailQueued"];
                 };
             };
             /** @description Validation Error */

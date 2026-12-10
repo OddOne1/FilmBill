@@ -183,9 +183,11 @@ def _mail_log_queued(task, args, kwargs):
     task_id = str(uuid.uuid4())
     to_address = args[0] if args else kwargs.get("to_email")
     extra = {}
-    if kind == "document":
+    if kind in ("document", "call_sheet"):
         # A document mail names the document, the person and the company it
         # belongs to, so its quote can list it (Q3). UUIDs travel as strings.
+        # A call sheet mail has no `document_id` (that column points at
+        # `documents`): it names the person and the company only.
         for key in ("document_id", "user_id", "company_id"):
             if kwargs.get(key):
                 extra[key] = uuid.UUID(str(kwargs[key]))

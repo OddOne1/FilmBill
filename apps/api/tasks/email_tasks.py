@@ -668,3 +668,128 @@ def send_document_email(
     finally:
         db.close()
     return {"status": "sent", "to": to_email}
+
+
+@shared_task(bind=True, queue="email_low", max_retries=3, default_retry_delay=60)
+def send_call_sheet_email(
+    self,
+    to_email: str,
+    *,
+    call_sheet_id: str,
+    revision_number: int,
+    company_id: str,
+    user_id: Optional[str],
+    to: str,
+    subject: str,
+    body: str,
+    is_copy: bool = False,
+):
+    """Send one released call sheet revision to ONE address with its stored PDF attached.
+
+    One message per address, so nobody sees who else got it. The PDF is read
+    from the store and checked against the hash written at release; a mismatch
+    is not sent and not retried. Once the server HAS accepted the message
+    nothing below may send it again: the bookkeeping after it never raises
+    into a retry. `is_copy` is the sender's own copy: it writes no log line.
+    """
+    import logging
+    import uuid as _uuid
+
+    from ..database import SessionLocal
+    from ..models.call_sheet import CallSheet, CallSheetRevision
+    from ..models.company import Company
+    from ..models.user import User
+    from ..services import callsheet_email_service as ce
+    from ..services import quote_email_service as qe
+    from ..services.email_service import Attachment, EmailService
+    from ..services.mail_log import record_mail
+
+    log = logging.getLogger(__name__)
+    sender_id = _uuid.UUID(user_id) if user_id else None
+    db = SessionLocal()
+    row = rev = None
+    label = None
+    try:
+        row = db.get(CallSheet, _uuid.UUID(call_sheet_id))
+        rev = (
+            db.query(CallSheetRevision)
+            .filter(CallSheetRevision.call_sheet_id == row.id, CallSheetRevision.number == int(revision_number))
+            .first()
+            if row is not None
+            else None
+        )
+        if row is None or rev is None or str(row.company_id) != str(company_id):
+            record_mail(
+                kind="call_sheet", status="failed", to_address=to_email,
+                detail="The call sheet could not be found, so nothing was sent.",
+                task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+            )
+            return {"status": "failed", "reason": "call sheet not found"}
+        label = ce.log_subject(row, rev)
+        try:
+            pdf = ce.fetch_pdf(rev)
+        except qe.StoredPdfMismatch:
+            error = "The stored PDF of this call sheet no longer matches the file made at release, so it was not sent. Tell your administrator."
+            record_mail(
+                kind="call_sheet", status="failed", to_address=to_email, subject=label, detail=error,
+                task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+            )
+            if not is_copy:
+                ce.after_failed(db, row=row, rev=rev, to=to, user_id=sender_id, error=error, project_id=row.project_id)
+                db.commit()
+            return {"status": "failed", "reason": "pdf changed"}
+
+        sender = db.get(User, sender_id) if sender_id else None
+        company = db.get(Company, row.company_id)
+        delivery = EmailService().deliver_message(
+            to=[to],
+            subject=subject,
+            html_body=qe.html_from_text(body),
+            text_body=body,
+            cc=[],
+            bcc=[],
+            reply_to=sender.email if sender is not None else None,
+            from_name=company.display_name if company is not None else None,
+            attachments=[Attachment(ce.attachment_name(row, rev), pdf)],
+        )
+        if not delivery:
+            raise MailSendFailed(
+                getattr(delivery, "error", None) or "The mail server did not accept the message.", delivery
+            )
+        record_mail(
+            kind="call_sheet", status="sent", to_address=to_email,
+            from_address=getattr(delivery, "from_address", None), subject=label,
+            transport=getattr(delivery, "transport", None),
+            detail=getattr(delivery, "reply", None) or "accepted by the mail server",
+            task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+        )
+    except Exception as exc:
+        db.rollback()
+        _log_failure(self, "call_sheet", to_email, exc, subject=label)
+        if _is_final_attempt(self) and row is not None and rev is not None and not is_copy:
+            try:
+                ce.after_failed(
+                    db, row=row, rev=rev, to=to, user_id=sender_id, error=str(exc) or type(exc).__name__,
+                    project_id=row.project_id,
+                )
+                db.commit()
+            except Exception:
+                db.rollback()
+                log.warning("Could not record the failed call sheet email", exc_info=True)
+        db.close()
+        self.retry(exc=exc)
+        return None
+
+    # The server has the message. Whatever goes wrong from here is logged and
+    # swallowed: a retry would send the crew member a second copy.
+    try:
+        if not is_copy:
+            ce.after_accepted(db, row=row, rev=rev, to=to, user_id=sender_id)
+            db.commit()
+    except Exception:
+        db.rollback()
+        log.warning("The call sheet email was sent but its record could not be written", exc_info=True)
+    finally:
+        db.close()
+    return {"status": "sent", "to": to_email}
+
