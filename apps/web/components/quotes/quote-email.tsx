@@ -11,6 +11,9 @@ import { saveBlob } from '@/lib/save-file'
 import { ActionDialog } from './quote-dialogs'
 import { EMAIL_ACCEPTED_NOTE, quoteApi, type EmailDraft, type EmailOut, type QuoteDetail } from './quote-api'
 
+/** What the window needs of a document: which one it is and what to call it. A quote, an invoice or a call sheet's revision. */
+export type Sendable = { id: string; number?: string | null }
+
 /** "a@x.example, b@y.example; c@z.example" → three addresses. */
 export function parseAddresses(text: string): string[] {
   return text
@@ -115,7 +118,7 @@ function when(iso: string): string {
 }
 
 /** The two calls a document type answers to be emailed: the quote's, an invoice's and a credit note's. */
-export type EmailApi<T extends QuoteDetail> = {
+export type EmailApi<T extends Sendable> = {
   emailDraft: (id: string) => Promise<EmailDraft>
   sendEmail: (id: string, body: SendEmailBody) => Promise<T>
   /** The stored PDF to download (logged) and the same file to look at (not logged). */
@@ -138,13 +141,16 @@ type SendEmailBody = Parameters<typeof quoteApi.sendEmail>[1]
  * Sending is queued: the dialog closes on "queued", and the quote's Emails
  * list says what became of it.
  */
-export function EmailComposer<T extends QuoteDetail = QuoteDetail>({
+export function EmailComposer<T extends Sendable = QuoteDetail>({
   quote,
   open,
   onOpenChange,
   onQueued,
   noun = 'quote',
   emailApi = quoteApi as unknown as EmailApi<T>,
+  withCc = true,
+  addAll = false,
+  toHint = "The contact's address is already here. Type another and press Enter to add it; click × to remove one.",
 }: {
   quote: T
   open: boolean
@@ -153,6 +159,11 @@ export function EmailComposer<T extends QuoteDetail = QuoteDetail>({
   /** What the document is called in the dialog: "quote", "invoice" or "credit note". */
   noun?: string
   emailApi?: EmailApi<T>
+  /** A call sheet goes to each address on its own, so it has no Cc. */
+  withCc?: boolean
+  /** Offer one button that adds every suggested address (a crew). */
+  addAll?: boolean
+  toHint?: string
 }) {
   const [draft, setDraft] = React.useState<EmailDraft | null>(null)
   const [to, setTo] = React.useState<string[]>([])
@@ -312,11 +323,20 @@ export function EmailComposer<T extends QuoteDetail = QuoteDetail>({
             {w}
           </p>
         ))}
-        <Field label="To" hint="The contact's address is already here. Type another and press Enter to add it; click × to remove one.">
+        <Field label="To" hint={toHint}>
           <AddressChips label="To" value={to} onChange={setTo} text={toText} onText={setToText} />
         </Field>
         {addable.length > 0 && (
           <div className="flex flex-wrap gap-1.5" data-testid="email-suggestions">
+            {addAll && addable.length > 1 && (
+              <button
+                type="button"
+                className="rounded border border-accent px-1.5 py-0.5 text-xs text-accent hover:bg-bg-hover"
+                onClick={() => setTo((t) => [...t, ...addable.map((s) => s.address)])}
+              >
+                Add all {addable.length}
+              </button>
+            )}
             {addable.map((s) => (
               <button
                 key={s.address}
@@ -329,9 +349,11 @@ export function EmailComposer<T extends QuoteDetail = QuoteDetail>({
             ))}
           </div>
         )}
-        <Field label="Cc">
-          <AddressChips label="Cc" value={cc} onChange={setCc} text={ccText} onText={setCcText} />
-        </Field>
+        {withCc && (
+          <Field label="Cc">
+            <AddressChips label="Cc" value={cc} onChange={setCc} text={ccText} onText={setCcText} />
+          </Field>
+        )}
         <Field label="Email subject">
           <input aria-label="Email subject" className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} />
         </Field>

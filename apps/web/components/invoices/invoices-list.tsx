@@ -48,7 +48,18 @@ export function InvoiceStatusBadge({ status }: { status: string }) {
  * payment state in the Status column is derived by the server from the
  * payments and credit notes; nothing here works it out (rule 2).
  */
-export function InvoicesTable({ kind }: { kind: DocKind }) {
+export function InvoicesTable({
+  kind,
+  projectId,
+  showProject = true,
+  emptyText,
+}: {
+  kind: DocKind
+  /** Only this project's documents (the project's Invoices tab). */
+  projectId?: string
+  showProject?: boolean
+  emptyText?: string
+}) {
   const [documents, setDocuments] = React.useState<InvoiceSummary[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [q, setQ] = React.useState('')
@@ -61,7 +72,7 @@ export function InvoicesTable({ kind }: { kind: DocKind }) {
     let live = true
     const timer = setTimeout(() => {
       const list = credit ? creditNoteApi.list : invoiceApi.list
-      list({ q: q.trim() || undefined, status: status || undefined })
+      list({ q: q.trim() || undefined, status: status || undefined, project_id: projectId })
         .then((r) => {
           if (!live) return
           setDocuments(r.documents)
@@ -73,7 +84,7 @@ export function InvoicesTable({ kind }: { kind: DocKind }) {
       live = false
       clearTimeout(timer)
     }
-  }, [credit, noun, q, status])
+  }, [credit, noun, q, status, projectId])
 
   const filtered = q.trim() !== '' || status !== ''
   const filters = credit ? (['', 'draft', 'finalized', 'sent'] as const) : INVOICE_FILTERS
@@ -107,7 +118,9 @@ export function InvoicesTable({ kind }: { kind: DocKind }) {
         <p className="text-sm text-text-secondary" data-testid="invoices-empty">
           {filtered
             ? `No ${noun} matches. Clear the search or the filter.`
-            : credit
+            : emptyText
+              ? emptyText
+              : credit
               ? 'No credit notes yet. A credit note is made on a finalized invoice, with the button “Create credit note”.'
               : 'No invoices yet. Make one from a quote (“Create invoice” on the quote) or start a free one with New invoice.'}
         </p>
@@ -119,7 +132,7 @@ export function InvoicesTable({ kind }: { kind: DocKind }) {
               <tr className="border-b border-border text-left text-xs text-text-tertiary">
                 <th className="py-1.5">Number</th>
                 <th>Customer</th>
-                <th>Project</th>
+                {showProject && <th>Project</th>}
                 <th>Status</th>
                 <th className="text-right">Gross</th>
                 {!credit && <th className="text-right">Open</th>}
@@ -136,7 +149,7 @@ export function InvoicesTable({ kind }: { kind: DocKind }) {
                     </Link>
                   </td>
                   <td>{d.customer_name ?? NO_VALUE}</td>
-                  <td>{d.project_name ?? NO_VALUE}</td>
+                  {showProject && <td>{d.project_name ?? NO_VALUE}</td>}
                   <td>
                     <InvoiceStatusBadge status={d.display_status} />
                   </td>
@@ -154,7 +167,7 @@ export function InvoicesTable({ kind }: { kind: DocKind }) {
   )
 }
 
-export function NewInvoiceButton({ canEdit }: { canEdit: boolean }) {
+export function NewInvoiceButton({ canEdit, projectId }: { canEdit: boolean; projectId?: string }) {
   const router = useRouter()
   const [open, setOpen] = React.useState(false)
   const why = canEdit ? null : INVOICE_EDIT_REASON
@@ -170,7 +183,7 @@ export function NewInvoiceButton({ canEdit }: { canEdit: boolean }) {
           <Plus className="h-3.5 w-3.5" /> New invoice
         </Button>
       </span>
-      <NewInvoiceDialog open={open} onOpenChange={setOpen} onCreated={(id) => router.push(`/invoices/${id}`)} />
+      <NewInvoiceDialog open={open} onOpenChange={setOpen} presetProjectId={projectId} onCreated={(id) => router.push(`/invoices/${id}`)} />
     </>
   )
 }
@@ -184,15 +197,18 @@ export function NewInvoiceDialog({
   open,
   onOpenChange,
   onCreated,
+  presetProjectId,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreated: (id: string) => void
+  /** Opened from a project: that project is already chosen. */
+  presetProjectId?: string
 }) {
   const [customers, setCustomers] = React.useState<{ id: string; name: string }[] | null>(null)
   const [projects, setProjects] = React.useState<{ id: string; name: string }[]>([])
   const [partyId, setPartyId] = React.useState('')
-  const [projectId, setProjectId] = React.useState('')
+  const [projectId, setProjectId] = React.useState(presetProjectId ?? '')
   const [language, setLanguage] = React.useState<'de' | 'en'>('de')
   const [title, setTitle] = React.useState('')
   const [busy, setBusy] = React.useState(false)

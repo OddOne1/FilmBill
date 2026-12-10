@@ -1478,13 +1478,16 @@ def release(db: Session, membership, row: CallSheet, note: Optional[str], *, exp
     return revision_row
 
 
-def download_target(db: Session, row: CallSheet, revision_row: CallSheetRevision, *, actor: audit.Actor) -> tuple[str, str]:
+def download_target(
+    db: Session, row: CallSheet, revision_row: CallSheetRevision, *, actor: audit.Actor, log_download: bool = True
+) -> tuple[str, str]:
     """The stored PDF's object key and its download name: never a new render —
     revision n is what went out, whatever the system says today. The router
     turns the key into a link served through the API (`/files/object`), not a
     presigned bucket address, which only the LAN can reach."""
     filename = f"{row.name} - revision {revision_row.number}.pdf".replace("/", "-")
-    _event(db, row, "downloaded", actor, revision_id=revision_row.id, payload={"number": revision_row.number})
+    if log_download:  # the review window only looks at the file; looking is not a download
+        _event(db, row, "downloaded", actor, revision_id=revision_row.id, payload={"number": revision_row.number})
     return revision_row.pdf_key, filename
 
 

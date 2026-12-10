@@ -7,6 +7,8 @@
  * reads are named below, read-only.
  */
 import { api } from '@/lib/api'
+import { resolveApiMediaUrl } from '@/lib/utils'
+import type { EmailApi } from '@/components/quotes/quote-email'
 import type { components } from '@/types/api.gen'
 import type { LayoutResponse } from '@/components/design/design-api'
 import type { Layout, Page, Row } from '@/components/design/layout-ops'
@@ -108,3 +110,31 @@ export const SENT_VIA: { value: SentVia; label: string }[] = [
   { value: 'in_person', label: 'In person' },
   { value: 'other', label: 'Other' },
 ]
+
+/** What the review-and-send window needs to know about a released revision. */
+export type SendableRevision = { id: string; number: string }
+
+/** The stored PDF of a revision as a file: the API hands out a link, the link is fetched. */
+async function revisionPdf(id: string, n: number, logged: boolean): Promise<Blob> {
+  const link = await api.get<S['PdfLink']>(`/call-sheets/${id}/revisions/${n}/pdf${logged ? '' : '?log_download=false'}`)
+  const response = await fetch(resolveApiMediaUrl(link.url) ?? link.url, { cache: 'no-store' })
+  if (!response.ok) throw new Error('The PDF could not be loaded.')
+  return response.blob()
+}
+
+/**
+ * The review-and-send window's calls for one revision (the same window as
+ * quotes and invoices). The "id" the window passes back is the sheet's id; the
+ * revision number is fixed here.
+ */
+export function revisionEmailApi(revision: number): EmailApi<SendableRevision> {
+  return {
+    emailDraft: (id) => api.get<S['EmailDraft']>(`/call-sheets/${id}/revisions/${revision}/email-draft`),
+    sendEmail: async (id, body) => {
+      await api.post<S['EmailQueued']>(`/call-sheets/${id}/revisions/${revision}/send-email`, body)
+      return { id, number: `revision ${revision}` }
+    },
+    pdf: (id) => revisionPdf(id, revision, true),
+    viewPdf: (id) => revisionPdf(id, revision, false),
+  }
+}

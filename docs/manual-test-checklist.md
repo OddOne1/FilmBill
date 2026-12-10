@@ -178,3 +178,13 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 - [ ] 16.3 An invoice in another currency, an invoice of a company with no bank account, and a credit note. *Expect* no QR code on any of them.
 - [ ] 16.4 An invoice of a billing plan (an advance invoice). *Expect* the QR amount is that invoice's gross, the same as "Gesamtbetrag brutto" on it.
 
+## 17. Emailing a call sheet (new, 2026-12-10)
+- [ ] 17.1 Release a call sheet revision. *Expect* the review-and-send window opens right after, titled "Review and send call sheet revision N", with the PDF on the left. To is empty. There is no Cc field.
+- [ ] 17.2 Under To you see your booked crew with an email address as suggestions. Click **Add all**, then remove one bubble with its ×. Press **Send**. *Expect* the window closes; the Events list shows one "Marked as sent … via Email to <address>" line per address once the mail server accepted it. Mailpit shows one message per address, each with only that address in To, and the PDF attached.
+- [ ] 17.3 Click **Review and send…** on the same revision and add an address that already got it. *Expect* a message asking you to tick "Send again". Close the window: nothing is sent.
+- [ ] 17.4 Click **Download PDF** on a revision, then **Review and send…**. *Expect* the Events list shows a "PDF downloaded" entry for the Download only, not for opening the window.
+
+## 18. Invoices tab in a project (new, 2026-12-10)
+- [ ] 18.1 Open a project that has invoices. *Expect* a tab **Invoices** after Quotes, listing only this project's invoices, then its credit notes, with no Project column. Click a row: the invoice opens.
+- [ ] 18.2 Click **New invoice** on that tab. *Expect* the window has this project already chosen.
+- [ ] 18.3 With a role that may not see invoices (staff). *Expect* the tab is not there.

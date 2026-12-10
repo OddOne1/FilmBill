@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { cn, resolveApiMediaUrl } from '@/lib/utils'
 import { usePermissions } from '@/hooks/use-permissions'
 import { Field, fieldClass } from '@/components/design/fields'
+import { EmailComposer } from '@/components/quotes/quote-email'
 import { LayoutEditor, type SheetMode } from '@/components/design/layout-editor'
 import { designApi, errorText, type Catalog, type ThemeResponse } from '@/components/design/design-api'
 import type { Layout } from '@/components/design/layout-ops'
@@ -16,6 +17,7 @@ import {
   asLayout,
   callSheetApi,
   previewSource,
+  revisionEmailApi,
   shortDay,
   type CallSheet,
   type CallSheetEvent,
@@ -65,6 +67,7 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
   const [selectRequest, setSelectRequest] = React.useState<{ id: string; n: number } | null>(null)
   const [releasing, setReleasing] = React.useState(false)
   const [sendingFor, setSendingFor] = React.useState<number | null>(null)
+  const [emailing, setEmailing] = React.useState<number | null>(null)
   const version = React.useRef(0)
 
   const canEdit = loaded && can('callsheets.edit') && !!sheet?.is_active
@@ -257,6 +260,7 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
           }
         }}
         onMarkSent={setSendingFor}
+        onEmail={setEmailing}
       />
       <Events events={events} />
 
@@ -266,11 +270,31 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
         sheetId={sheetId}
         number={nextNumber}
         onReleased={async (n) => {
-          setMessage({ kind: 'ok', text: `Revision ${n} released. Download it below and mark it as sent once it has gone out.` })
+          setMessage({ kind: 'ok', text: `Revision ${n} released. Review and send it, or download it below and mark it as sent once it has gone out.` })
           accept(await callSheetApi.get(sheetId))
           await refreshData()
+          setEmailing(n)
         }}
       />
+      {emailing !== null && (
+        <EmailComposer
+          key={emailing}
+          quote={{ id: sheetId, number: `revision ${emailing}` }}
+          open
+          onOpenChange={(o) => !o && setEmailing(null)}
+          noun="call sheet"
+          emailApi={revisionEmailApi(emailing)}
+          withCc={false}
+          addAll
+          toHint="Each address gets its own message; nobody sees who else received it. Type an address and press Enter to add it; click × to remove one."
+          onQueued={async () => {
+            const n = emailing
+            setEmailing(null)
+            setMessage({ kind: 'ok', text: `Revision ${n} is queued for sending. The Events list shows it once the mail server has accepted it.` })
+            await refreshData()
+          }}
+        />
+      )}
       <MarkSentDialog
         number={sendingFor}
         onClose={() => setSendingFor(null)}
@@ -387,7 +411,7 @@ function Warnings({ resolved, onJump }: { resolved: Resolved | null; onJump: (id
   )
 }
 
-function Revisions({ revisions, canEdit, onDownload, onMarkSent }: { revisions: Revision[]; canEdit: boolean; onDownload: (n: number) => void; onMarkSent: (n: number) => void }) {
+function Revisions({ revisions, canEdit, onDownload, onMarkSent, onEmail }: { revisions: Revision[]; canEdit: boolean; onDownload: (n: number) => void; onMarkSent: (n: number) => void; onEmail: (n: number) => void }) {
   return (
     <section className="space-y-2" aria-label="Revisions">
       <h3 className="text-sm font-semibold text-text-primary">Revisions</h3>
@@ -407,6 +431,11 @@ function Revisions({ revisions, canEdit, onDownload, onMarkSent }: { revisions: 
                   <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" onClick={() => onDownload(r.number)}>
                     <Download className="h-3.5 w-3.5" /> Download PDF
                   </Button>
+                  {canEdit && (
+                    <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" onClick={() => onEmail(r.number)} data-testid="review-and-send">
+                      <Send className="h-3.5 w-3.5" /> Review and send…
+                    </Button>
+                  )}
                   {canEdit && (
                     <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" onClick={() => onMarkSent(r.number)}>
                       <Send className="h-3.5 w-3.5" /> Mark as sent

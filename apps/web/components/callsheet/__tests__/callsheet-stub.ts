@@ -60,7 +60,24 @@ export function makeStub(options: { released?: boolean; previewExtra?: (n: numbe
     if (path === `/call-sheets/${SHEET_ID}/changes`) return clone(state.released ? fixtures.changes : fixtures.changes_none)
     if (path === `/call-sheets/${SHEET_ID}/revisions`) return state.released ? clone(fixtures.revisions) : { revisions: [] }
     if (path === `/call-sheets/${SHEET_ID}/events`) return events()
-    if (path.startsWith(`/call-sheets/${SHEET_ID}/revisions/`) && path.endsWith('/pdf')) return { url: '/files/object/r1-abc.pdf?token=t' }
+    if (path.startsWith(`/call-sheets/${SHEET_ID}/revisions/`) && /\/pdf(\?|$)/.test(path)) return { url: '/files/object/r1-abc.pdf?token=t' }
+    if (path.startsWith(`/call-sheets/${SHEET_ID}/revisions/`) && path.endsWith('/email-draft')) {
+      return {
+        subject: 'Call sheet revision 1',
+        body: 'Hello, the call sheet is attached.',
+        to: [],
+        from_name: 'YON Studio OG',
+        reply_to: 'office@example.com',
+        attachment_name: 'call-sheet-r1.pdf',
+        attachment_bytes: 1200,
+        earlier: [],
+        warnings: [],
+        suggestions: [
+          { address: 'anna@example.com', label: 'Anna, Director' },
+          { address: 'ben@example.com', label: 'Ben, Camera' },
+        ],
+      }
+    }
     throw new Error(`unexpected GET ${path}`)
   })
 
@@ -103,6 +120,7 @@ export function makeStub(options: { released?: boolean; previewExtra?: (n: numbe
     if (path.startsWith(`/call-sheets/${SHEET_ID}/revisions/`) && path.endsWith('/mark-sent')) {
       return clone(fixtures.events.events.find((e: Json) => e.kind === 'marked_sent'))
     }
+    if (path.startsWith(`/call-sheets/${SHEET_ID}/revisions/`) && path.endsWith('/send-email')) return { queued: 1 }
     throw new Error(`unexpected POST ${path}`)
   })
   const patch = vi.fn(async (path: string, body?: Json) => {
