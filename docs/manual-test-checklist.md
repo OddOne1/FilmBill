@@ -2,6 +2,8 @@
 
 For a full click-through on the test server (web `http://192.168.1.100:3100`). Tick each line, write what you saw next to anything that does not match. A new section is added for every feature that is merged.
 
+**Trimmed 2026-12-10.** This list holds only what changed since the evening of 2026-12-08: quote emailing, invoices and credit notes, the service date rules, the new quote and invoice layout and sidebar, invoice emailing, billing in parts and the service-period priority. Older, unchanged areas (login, contacts, editing a quote, finalizing and deciding a quote) were taken out; they are in the git history of this file if you ever want them back. When a feature changes an old area, its lines come back here.
+
 **How to read it.** *Do* is what you click or type. *Expect* is what should happen. Something that does not match is a bug; send me the line number and a screenshot.
 
 **Written from the code, not from a browser.** Claude wrote this from the source and the automated tests; nobody has clicked through it on a real screen yet. Expect some wording to differ slightly.
@@ -13,56 +15,20 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 
 ---
 
-## 1. Login and account
-- [ ] 1.1 Open the web address. *Expect* the login page, no error.
-- [ ] 1.2 Log in with a wrong password. *Expect* a clear message, no login.
-- [ ] 1.3 Log in correctly. *Expect* the dashboard.
-- [ ] 1.4 (If 2FA is on for you) log out and in again. *Expect* a code prompt; a wrong code is refused with a message.
-- [ ] 1.5 Open the profile menu → Settings → Profile. *Expect* your name and email; saving a change works.
-- [ ] 1.6 "Forgot password" with your own address. *Expect* a message that a mail was sent. (Over the Cloudflare address the mail may not arrive; see the server notes.)
-- [ ] 1.7 Switch company in the company switcher (if you have more than one). *Expect* the lists change to that company's data; nothing from the other company stays visible.
-
-## 2. Layout and navigation
+## 2. Layout and navigation (changed: sidebar and page layout)
 - [ ] 2.1 Sidebar order. *Expect* Dashboard, Projects, Quotes, Invoices, Catalog, Contacts, with no section headings.
 - [ ] 2.2 Open each item. *Expect* every page loads without an error box.
-- [ ] 2.3 Open an old address `/parties`. *Expect* it redirects to `/contacts`.
 - [ ] 2.4 Resize the window narrow (iPad width). *Expect* the quote and invoice pages stay usable, nothing runs off the screen.
-- [ ] 2.5 Click the bell (notifications). *Expect* a popup list.
 
-## 3. Contacts
-- [ ] 3.1 Contacts → add an organisation with an email address and a VAT ID. *Expect* it appears in the list.
-- [ ] 3.2 Open it, add a second email address with a label. *Expect* both are shown.
-- [ ] 3.3 Add a person inside the organisation. *Expect* the person is listed under it.
-
-## 4. Quotes: make and edit
-- [ ] 4.1 Quotes → **New quote** → choose the customer, no project. *Expect* a draft quote with no number, "Draft" status.
-- [ ] 4.2 Add a line (name, quantity, unit, price). *Expect* totals (net, VAT, gross) appear and are right.
-- [ ] 4.3 Add a line from the catalog (pick option). *Expect* name and price come from the catalog item.
-- [ ] 4.4 Add a group, move a line into it, move it up and down. *Expect* the order holds after reload.
-- [ ] 4.5 Add a discount (percent) as an adjustment. *Expect* totals change; remove it, totals return.
-- [ ] 4.6 Remove a line. *Expect* it disappears and totals update.
-- [ ] 4.7 Change the language to the other one. *Expect* the preview on the right changes language.
-- [ ] 4.8 Click **Draft PDF**. *Expect* a PDF with the DRAFT mark and no number.
-- [ ] 4.9 Quote made from a project's budget (Project → Budget → create quote). *Expect* the lines match the budget and no internal cost is visible on the quote or the PDF.
-- [ ] 4.10 Reload the page. *Expect* every change you made is still there.
-
-## 5. Quotes: finalize, send, decide
-- [ ] 5.1 **Finalize…** → check the checklist in the dialog. *Expect* blocking items (if any) named in plain words; finalize is off until they are fixed, with the reason shown.
-- [ ] 5.2 Finalize. *Expect* a number like AN-2026-0001, status "Finalized", the lines can no longer be edited, and the reason is shown.
-- [ ] 5.3 **Download PDF**. *Expect* the PDF with the number. Open it a second time; the file is identical to the first.
-- [ ] 5.4 **Mark as sent** with a note. *Expect* status "Sent" and a line in the history.
-- [ ] 5.5 **Send via email…** (see section 6).
-- [ ] 5.6 **Mark as accepted**. *Expect* status "Accepted". If the quote belongs to a budget, you are asked whether to lock the budget.
-- [ ] 5.7 On another finalized quote: **Mark as declined**, and **Withdraw** with a reason. *Expect* each state is shown, and a withdrawn quote cannot be emailed (button off with a reason).
+## 5. Quotes: new version (changed)
 - [ ] 5.8 **New version** on a finalized quote. *Expect* a separate **draft** quote, no number yet, subject ending in "V2", all lines copied; the original is unchanged. Finalize the new one: it takes the next number in the series, with no gap.
-- [ ] 5.9 Numbers. Finalize three quotes in a row. *Expect* three consecutive numbers.
 
 ## 6. Emailing a quote
 - [ ] 6.1 On a finalized quote click **Send via email…**. *Expect* a window with the customer's email already there as a bubble with a small ×, a subject, a text and the PDF's file name and size.
 - [ ] 6.2 Type another address, press Enter. *Expect* a second bubble. Type a third followed by a comma. *Expect* a third bubble. Click the × on the first. *Expect* it is removed (the preselected one can be removed too).
 - [ ] 6.3 Remove all bubbles. *Expect* Send is off and says "Add at least one address in To."
 - [ ] 6.4 Put your own address in, edit the subject, tick "Send me a copy", click **Send**. *Expect* the window closes and an "Emails" panel on the quote shows "Waiting to send…", then "Accepted by the mail server".
-- [ ] 6.5 Check your inbox. *Expect* one mail from the company's name, your subject and text, the PDF attached. The PDF is the same as the one you downloaded in 5.3.
+- [ ] 6.5 Check your inbox. *Expect* one mail from the company's name, your subject and text, the PDF attached. The PDF is the same as the one **Download PDF** gives on the quote.
 - [ ] 6.6 Quote status. *Expect* "Sent".
 - [ ] 6.7 Open **Send via email…** again. *Expect* "Already emailed to … on …" and Send is off until you tick "Send again".
 - [ ] 6.8 Settings → Company → **Document texts**. Change the English email subject for quotes, save, open the composer again. *Expect* the new subject.
@@ -105,6 +71,8 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 7.24 Invoices list → tab **Credit notes**. *Expect* it is listed.
 - [ ] 7.25 **Copy as new draft** on the cancelled invoice. *Expect* a new draft invoice with the same lines, to re-issue.
 - [ ] 7.26 Numbers. *Expect* invoice numbers have no gap, credit-note numbers have no gap.
+- [ ] 7.27 Service period, quote first. Make a quote in a project with **no calendar days**, type a service period on it, finalize it. Then add production days to the project's calendar. Create the invoice from the quote. *Expect* the invoice has the quote's period.
+- [ ] 7.28 Service period, calendar first. In a project that **already has** calendar days, make a quote, type a different service period, finalize, create the invoice. *Expect* the invoice has the project's calendar dates, not the quote's.
 
 ## 8. Emailing an invoice or credit note (new, I2)
 - [ ] 8.1 On a finalized invoice click **Send via email…**. *Expect* the composer with the customer's address as a bubble, the subject "Rechnung AR-… – project" (or English), a text with the payment sentence, and the PDF named AR-….pdf. The title says "Email invoice AR-…".
