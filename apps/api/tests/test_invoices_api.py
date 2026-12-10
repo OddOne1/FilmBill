@@ -415,7 +415,9 @@ def test_the_due_date_comes_from_the_payment_terms_unless_one_is_typed(pg_client
     _post(pg_client, world, f"/invoices/{net30['id']}/lines", {"name": "Day", "unit_price": "100.00"})
     _patch(pg_client, world, net30["id"], {**SERVICE_PERIOD, "payment_terms_choice": "net30"})
     check = pg_client.get(f"/invoices/{net30['id']}/finalize-check", headers=_h(world)).json()
-    assert check["due_date"] == (TODAY + timedelta(days=30)).isoformat()
+    # The server's "today" at this call, not the date the test module was imported on:
+    # a run that crosses midnight made this fail once (2026-12-10).
+    assert check["due_date"] == (date.today() + timedelta(days=30)).isoformat()
 
     typed = pg_client.post("/invoices", headers=_h(world), json={"party_id": str(world["orf"].id)}).json()
     _post(pg_client, world, f"/invoices/{typed['id']}/lines", {"name": "Day", "unit_price": "100.00"})
