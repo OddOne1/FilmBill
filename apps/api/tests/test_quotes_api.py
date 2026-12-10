@@ -58,6 +58,7 @@ from .company_factories import (
 from .document_helpers import remote_references
 from .test_device_picture import FakeS3
 
+# Not read inside tests: a run that crosses midnight made a test compare the server's "today" to this import-time one (2026-12-10). Use date.today() at the call.
 TODAY = date.today()
 YEAR = TODAY.year
 #: A unit cost no price in these budgets has, in both spellings a page could
@@ -683,9 +684,9 @@ def test_new_version_clicked_twice_at_once_makes_two_separate_copies_called_v2_a
 
 
 def test_a_backdated_quote_needs_a_confirmation_that_is_audited(pg_client, world, s3, gotenberg_stub):
-    later, earlier = TODAY, TODAY - timedelta(days=1)
+    later, earlier = date.today(), date.today() - timedelta(days=1)
     if earlier.year != later.year:
-        later, earlier = TODAY + timedelta(days=1), TODAY
+        later, earlier = date.today() + timedelta(days=1), date.today()
     first, second = _drafts(pg_client, world, 2)
     _finalize(pg_client, world, first["id"], document_date=later.isoformat())
 
@@ -1003,7 +1004,7 @@ def test_accepting_can_lock_the_budget_and_is_audited(pg_client, world, s3, gote
     _finalize(pg_client, world, quote["id"])
     _post(pg_client, world, f"/quotes/{quote['id']}/mark-sent", {}, expect=200)
     outcome = _post(pg_client, world, f"/quotes/{quote['id']}/accept",
-                    {"decided_on": TODAY.isoformat(), "note": "Signed PDF received", "lock_budget": True}, expect=200)
+                    {"decided_on": date.today().isoformat(), "note": "Signed PDF received", "lock_budget": True}, expect=200)
     assert outcome["locked_budget"] == "Factors" and outcome["expired_when_accepted"] is False
     assert outcome["quote"]["status"] == "accepted" and outcome["quote"]["budget_locked"] is True
     world["db"].expire_all()
@@ -1015,8 +1016,8 @@ def test_accepting_can_lock_the_budget_and_is_audited(pg_client, world, s3, gote
 
 def test_accepting_an_expired_quote_says_so(pg_client, world, s3, gotenberg_stub):
     quote = _create(pg_client, world, _factors_budget(pg_client, world))
-    _finalize(pg_client, world, quote["id"], document_date=(TODAY - timedelta(days=5)).isoformat(),
-              valid_until=(TODAY - timedelta(days=1)).isoformat())
+    _finalize(pg_client, world, quote["id"], document_date=(date.today() - timedelta(days=5)).isoformat(),
+              valid_until=(date.today() - timedelta(days=1)).isoformat())
     assert _get(pg_client, world, quote["id"])["display_status"] == "expired"
     outcome = _post(pg_client, world, f"/quotes/{quote['id']}/accept", {}, expect=200)
     assert outcome["expired_when_accepted"] is True and outcome["locked_budget"] is None

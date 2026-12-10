@@ -35,7 +35,6 @@ from .company_factories import (
     make_user,
 )
 
-TODAY = date.today()
 
 
 @pytest.fixture
@@ -181,7 +180,7 @@ def _booking(pg_db, world, device, days, status="booked"):
 
 def test_retire_is_refused_while_a_future_booking_holds_it_and_lists_it(pg_client, pg_db, world):
     device = make_device(pg_db, world["company"], name="Alexa 35")
-    soon = [TODAY + timedelta(days=10), TODAY + timedelta(days=11)]
+    soon = [date.today() + timedelta(days=10), date.today() + timedelta(days=11)]
     _booking(pg_db, world, device, soon, status="scheduled")
 
     refused = _retire(pg_client, world, device.catalog_item_id)
@@ -197,15 +196,15 @@ def test_retire_is_refused_while_a_future_booking_holds_it_and_lists_it(pg_clien
 
 def test_retire_is_allowed_with_only_past_and_cancelled_bookings_and_keeps_the_item(pg_client, pg_db, world):
     device = make_device(pg_db, world["company"], name="Alexa 35")
-    _booking(pg_db, world, device, [TODAY - timedelta(days=30)])
-    _booking(pg_db, world, device, [TODAY + timedelta(days=5)], status="cancelled")
+    _booking(pg_db, world, device, [date.today() - timedelta(days=30)])
+    _booking(pg_db, world, device, [date.today() + timedelta(days=5)], status="cancelled")
     make_device_unit(pg_db, world["company"], device, serial_number="AX-1")
 
     done = _retire(pg_client, world, device.catalog_item_id, note="Sold to Ludwig Kameraverleih")
     assert done.status_code == 200, done.text
     ownership = done.json()["ownership"]
     assert (ownership["is_active"], ownership["retired_on"], ownership["retired_note"]) == (
-        False, TODAY.isoformat(), "Sold to Ludwig Kameraverleih",
+        False, date.today().isoformat(), "Sold to Ludwig Kameraverleih",
     )
     assert done.json()["is_active"] is True  # the item stays in the catalog
     assert done.json()["owned_summary"] == {**done.json()["owned_summary"], "is_active": False, "available_today": 0}
@@ -228,7 +227,7 @@ def test_retire_is_allowed_with_only_past_and_cancelled_bookings_and_keeps_the_i
 
 def test_list_rows_carry_owned_and_available_today(pg_client, pg_db, world):
     device = make_device(pg_db, world["company"], name="Alexa 35", quantity_owned=3)
-    _booking(pg_db, world, device, [TODAY])
+    _booking(pg_db, world, device, [date.today()])
     _lens(pg_db, world)
     page = pg_client.get("/catalog/items?kind=equipment_rental", headers=_h(world)).json()
     rows = {row["name_de"]: row for row in page["items"]}
