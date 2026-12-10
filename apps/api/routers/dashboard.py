@@ -22,6 +22,9 @@ from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..schemas.dashboard import (
     CatalogueEntry,
+    BudgetOverviewResponse,
+    BudgetOverviewRow,
+    BudgetOverviewTotal,
     CalendarEvent,
     CalendarResponse,
     CatalogueSetting,
@@ -32,6 +35,7 @@ from ..schemas.dashboard import (
     TodoList,
 )
 from ..services import dashboard_service as service
+from ..services import dashboard_budget as budget_service
 from ..services import dashboard_calendar as calendar_service
 from ..services import dashboard_todos as todo_service
 from ..services.permissions import scoped
@@ -169,4 +173,26 @@ def get_calendar(
             )
             for e in found
         ]
+    )
+
+
+# ─── Budget overview ────────────────────────────────────────────────────────
+
+
+@router.get("/dashboard/budget-overview", response_model=BudgetOverviewResponse, operation_id="get_dashboard_budget_overview")
+def get_budget_overview(
+    project_id: Optional[uuid.UUID] = Query(default=None),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("budgets.view")),
+):
+    """How the budgets of one project, or of the whole company, stand against
+    their estimates. The figures are the budgets' own cost view; totals are
+    per currency."""
+    _require_visible_project(db, membership, project_id)
+    found = budget_service.overview(db, membership, project_id=project_id)
+    return BudgetOverviewResponse(
+        totals=[BudgetOverviewTotal(**vars(t)) for t in found.totals],
+        rows=[BudgetOverviewRow(**vars(r)) for r in found.rows],
+        truncated=found.truncated,
+        unavailable=found.unavailable,
     )
