@@ -364,7 +364,7 @@ function routeTab(data: ProjectLocations) {
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path === '/projects/p1/locations') return data as never
     if (path === '/projects/p1/hospital-suggestions') return SUGGESTIONS as never
-    if (path.startsWith('/projects/p1/attachments/')) return { url: 'https://s3.example/presigned-from-the-api' } as never
+    if (path.startsWith('/projects/p1/attachments/')) return { url: '/files/object/abc?token=t&download=booking.pdf' } as never
     if (path.startsWith('/locations')) return { locations: [], hotels_visible: true } as never
     throw new Error(`unexpected GET ${path}`)
   })
@@ -452,6 +452,7 @@ describe('Project → Locations', () => {
     routeTab(projectLocations([SACHER_ENTRY]))
     vi.mocked(api.upload).mockResolvedValue(projectLocations([SACHER_ENTRY]) as never)
     vi.mocked(api.post).mockResolvedValue(projectLocations([SACHER_ENTRY]) as never)
+    vi.stubEnv('NEXT_PUBLIC_API_URL', '/api')
     const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
     render(<LocationsTab project={PROJECT} canEdit />)
     const box = within(await screen.findByTestId('project-locations-hotel')).getByTestId('location-confirmations')
@@ -461,7 +462,7 @@ describe('Project → Locations', () => {
     fireEvent.click(within(box).getByRole('button', { name: 'Show' }))
     expect(within(box).getByTestId('location-confirmation-text')).toHaveTextContent('Zimmer 12 bestätigt')
     fireEvent.click(within(box).getByRole('button', { name: 'Open' }))
-    await waitFor(() => expect(opened).toHaveBeenCalledWith('https://s3.example/presigned-from-the-api', '_blank', 'noopener'))
+    await waitFor(() => expect(opened).toHaveBeenCalledWith('/api/files/object/abc?token=t&download=booking.pdf', '_blank', 'noopener'))
     fireEvent.change(within(box).getByLabelText('Confirmation title for Hotel Sacher'), { target: { value: 'Direct booking' } })
     const file = new File(['%PDF-1.4'], 'direct.pdf', { type: 'application/pdf' })
     fireEvent.change(within(box).getByLabelText('Attach a confirmation file to Hotel Sacher'), { target: { files: [file] } })
@@ -474,6 +475,7 @@ describe('Project → Locations', () => {
     fireEvent.click(within(box).getByTestId('location-confirmation-save-text'))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/locations/l-sacher/attachments/text', { title: null, text: 'Reservierung bestätigt' }))
     opened.mockRestore()
+    vi.unstubAllEnvs()
   })
 
   it('hospitals are found by themselves near the shooting locations and added with a click', async () => {

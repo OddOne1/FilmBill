@@ -1478,13 +1478,14 @@ def release(db: Session, membership, row: CallSheet, note: Optional[str], *, exp
     return revision_row
 
 
-def download_url(db: Session, row: CallSheet, revision_row: CallSheetRevision, *, actor: audit.Actor) -> str:
-    """A 10-minute presigned link to the STORED PDF (rule 16): never a new
-    render — revision n is what went out, whatever the system says today."""
+def download_target(db: Session, row: CallSheet, revision_row: CallSheetRevision, *, actor: audit.Actor) -> tuple[str, str]:
+    """The stored PDF's object key and its download name: never a new render —
+    revision n is what went out, whatever the system says today. The router
+    turns the key into a link served through the API (`/files/object`), not a
+    presigned bucket address, which only the LAN can reach."""
     filename = f"{row.name} - revision {revision_row.number}.pdf".replace("/", "-")
-    url = s3_service.generate_presigned_get_url(revision_row.pdf_key, expires_in=600, download_filename=filename)
     _event(db, row, "downloaded", actor, revision_id=revision_row.id, payload={"number": revision_row.number})
-    return url
+    return revision_row.pdf_key, filename
 
 
 def mark_sent(db: Session, row: CallSheet, revision_row: CallSheetRevision, body: dict, *, actor: audit.Actor) -> CallSheetEvent:

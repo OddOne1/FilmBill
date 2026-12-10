@@ -45,9 +45,10 @@ from ..schemas.location import (
     RestaurantBookingResponse,
     RestaurantBookingUpdate,
 )
-from ..services import audit, location_service as service, osm_hospitals, s3_service
+from ..services import audit, location_service as service, osm_hospitals
 from ..services.crew_assignment_service import strip_name
 from ..services.permissions import scoped
+from .files import proxy_url_for
 from .locations import responses as location_responses
 
 router = APIRouter(tags=["projects"])
@@ -543,12 +544,16 @@ def download_attachment(
 ):
     """A short-lived link to the stored file (the public presign client,
     rule 16). A text confirmation has no file: its text is in the list."""
+    # Served through this API (`/files/object`), no longer a presigned bucket
+    # address: that is the LAN's, and a page opened through the Cloudflare
+    # Tunnel (https) cannot use it. The docstring above is the OpenAPI
+    # description, so it stays as it was to keep the generated types the same.
     project = _project(db, membership, project_id)
     row = _attachment_row(db, membership, project, attachment_id)
     if row.s3_key is None:
         _not_found()
     return AttachmentDownload(
-        url=s3_service.generate_presigned_get_url(row.s3_key, expires_in=600, download_filename=row.file_name)
+        url=proxy_url_for(row.s3_key, expires_hours=10 / 60, download_filename=row.file_name)
     )
 
 
