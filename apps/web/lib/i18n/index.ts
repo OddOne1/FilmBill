@@ -26,6 +26,24 @@ export const LOCALE_COOKIE = 'fb_locale'
 /** The key in `user.preferences` where the choice is stored per user. */
 export const LOCALE_PREFERENCE_KEY = 'language'
 
+/**
+ * How German addresses the person: `sie` (formal, the default) or `du`.
+ * Chosen per user, like the language. Only German has it; a message that
+ * differs between the two is written twice, `key` for Sie and `key@du` for du.
+ */
+export const FORMALITIES = ['sie', 'du'] as const
+export type Formality = (typeof FORMALITIES)[number]
+export const DEFAULT_FORMALITY: Formality = 'sie'
+export const FORMALITY_COOKIE = 'fb_formality'
+export const FORMALITY_PREFERENCE_KEY = 'formality'
+
+export function isFormality(value: unknown): value is Formality {
+  return typeof value === 'string' && (FORMALITIES as readonly string[]).includes(value)
+}
+
+/** The suffix of a message's du wording in `de.json`. */
+export const DU_SUFFIX = '@du'
+
 /** Each language written in itself, so it can be found by someone who
  *  cannot read the current one. Not translated, on purpose. */
 export const LOCALE_NAMES: Record<Locale, string> = {
@@ -107,13 +125,18 @@ export function translate(
   messages: Messages,
   key: string,
   params?: MessageParams,
+  formality: Formality = DEFAULT_FORMALITY,
 ): string {
+  // In German with du chosen, a message's `@du` wording wins when it has one;
+  // every other message reads the same in both.
+  const find = (k: string): string | undefined =>
+    (locale === 'de' && formality === 'du' ? messages[k + DU_SUFFIX] : undefined) ?? messages[k]
   if (params && typeof params.count === 'number') {
     const form = new Intl.PluralRules(locale).select(params.count)
-    const plural = messages[`${key}_${form}`] ?? messages[`${key}_other`]
+    const plural = find(`${key}_${form}`) ?? find(`${key}_other`)
     if (plural !== undefined) return fill(plural, params)
   }
-  const message = messages[key]
+  const message = find(key)
   return message === undefined ? key : fill(message, params)
 }
 

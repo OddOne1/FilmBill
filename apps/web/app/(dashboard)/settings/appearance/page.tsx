@@ -4,8 +4,8 @@ import * as React from 'react'
 import { Monitor, Moon, Sun, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useThemeStore, type Theme } from '@/stores/theme-store'
-import { useLocale, useSetLocale, useT } from '@/components/shared/i18n-provider'
-import { LOCALES, LOCALE_NAMES } from '@/lib/i18n'
+import { useFormality, useLocale, useSetFormality, useSetLocale, useT } from '@/components/shared/i18n-provider'
+import { FORMALITIES, LOCALES, LOCALE_NAMES } from '@/lib/i18n'
 import type { MessageKey } from '@/lib/i18n/keys'
 
 const themes: {
@@ -38,6 +38,8 @@ export default function AppearancePage() {
   const t = useT()
   const locale = useLocale()
   const setLocale = useSetLocale()
+  const formality = useFormality()
+  const setFormality = useSetFormality()
   const { theme, setTheme } = useThemeStore()
 
   return (
@@ -82,6 +84,43 @@ export default function AppearancePage() {
             )
           })}
         </div>
+
+        {/* du or Sie: only German has the difference, so only German shows
+            the question. Sie is the default; the question is a joke, the
+            answer is the setting. */}
+        {locale === 'de' && (
+          <div className="pt-4" data-testid="formality-setting">
+            <h3 className="text-sm font-medium text-text-primary">{t('appearance.formality')}</h3>
+            <p className="mt-1 text-xs text-text-tertiary">{t('appearance.formalityQuestion')}</p>
+            <div role="radiogroup" aria-label={t('appearance.formality')} className="mt-2 flex flex-wrap gap-3">
+              {FORMALITIES.map((option) => {
+                const isActive = formality === option
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    onClick={() => void setFormality(option)}
+                    className={cn(
+                      'flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm text-text-primary transition-all',
+                      isActive
+                        ? 'border-accent bg-accent/5 ring-1 ring-accent/30'
+                        : 'border-border bg-bg-secondary hover:bg-bg-tertiary hover:border-border-focus',
+                    )}
+                  >
+                    {option === 'du' ? t('appearance.formalityDu') : t('appearance.formalitySie')}
+                    {isActive && (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-white">
+                        <Check className="h-3 w-3" />
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Theme selector */}

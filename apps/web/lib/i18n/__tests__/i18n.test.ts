@@ -46,6 +46,17 @@ describe('translate', () => {
     expect(translate('en', messages, 'hello')).toBe('Hello {name}')
   })
 
+  it('uses the du wording only in German with du chosen', () => {
+    const de = { greet: 'Ihr Konto', 'greet@du': 'Dein Konto', plain: 'Hallo' }
+    expect(translate('de', de, 'greet')).toBe('Ihr Konto')
+    expect(translate('de', de, 'greet', undefined, 'sie')).toBe('Ihr Konto')
+    expect(translate('de', de, 'greet', undefined, 'du')).toBe('Dein Konto')
+    // a message with no du wording reads the same
+    expect(translate('de', de, 'plain', undefined, 'du')).toBe('Hallo')
+    // English has no du
+    expect(translate('en', de, 'greet', undefined, 'du')).toBe('Ihr Konto')
+  })
+
   it('picks the plural form from the count', () => {
     expect(translate('en', messages, 'file', { count: 1 })).toBe('1 file')
     expect(translate('en', messages, 'file', { count: 3 })).toBe('3 files')

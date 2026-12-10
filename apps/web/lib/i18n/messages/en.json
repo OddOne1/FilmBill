@@ -121,5 +121,9 @@
   "dashboard.shortcutBrandingText": "Logo, colours and workspace name",
   "palette.empty": "No results found",
   "common.loading": "Loading…",
-  "company.noneActive": "No company is active. An installation administrator can create one from the company menu in the top bar."
+  "company.noneActive": "No company is active. An installation administrator can create one from the company menu in the top bar.",
+  "appearance.formality": "Form of address",
+  "appearance.formalityQuestion": "We're standing in the same catering queue at six in the morning. Are we on first-name terms?",
+  "appearance.formalityDu": "Of course, we're film people",
+  "appearance.formalitySie": "Let's keep it formal, please"
 }

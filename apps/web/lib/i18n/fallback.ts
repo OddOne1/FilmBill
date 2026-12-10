@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, type Locale, type Messages } from './index'
+import { DEFAULT_FORMALITY, DEFAULT_LOCALE, type Formality, type Locale, type Messages } from './index'
 
 /**
  * What a component rendered WITHOUT a provider reads.
@@ -15,12 +15,13 @@ import { DEFAULT_LOCALE, type Locale, type Messages } from './index'
 export interface I18nValue {
   locale: Locale
   messages: Messages
+  formality: Formality
 }
 
-let fallback: I18nValue = { locale: DEFAULT_LOCALE, messages: {} }
+let fallback: I18nValue = { locale: DEFAULT_LOCALE, messages: {}, formality: DEFAULT_FORMALITY }
 
 export function registerFallbackMessages(locale: Locale, messages: Messages): void {
-  fallback = { locale, messages }
+  fallback = { locale, messages, formality: DEFAULT_FORMALITY }
 }
 
 export function getFallback(): I18nValue {

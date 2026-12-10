@@ -2122,4 +2122,6 @@ browser, migration 0045 on the server's data.
 
 **Not checked:** Safari, the real API (the stand-in answered `/auth/me/preferences`; the real endpoint stores any key, so a bad `language` value is ignored by the web, not refused), the Docker image.
 
-**Assumptions to confirm** ([Guessing]): the German wording; *du* or *Sie*; the role names in the company menu.
+Sie by default; each person can switch to du (joke question in Appearance, German only), D274.
+
+**Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

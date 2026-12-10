@@ -21,8 +21,12 @@ or invoice (D243), which belongs to the document.
 ## Rules for a screen PR
 1. Every visible word moves to the catalogues: text, `aria-label`,
    `placeholder`, `title`, empty states, toasts, confirm dialogs.
-2. Write the German in the same PR. Neutral wording that avoids "du"/"Sie"
-   where it can (Mathias has not chosen one yet; [Guessing]).
+2. Write the German in the same PR, in **Sie** (the default, Mathias
+   2026-12-10). Where a message addresses the reader, add the du wording under
+   the same key plus `@du` (`"userMenu.label": "Ihr Konto"`,
+   `"userMenu.label@du": "Dein Konto"`); each person picks du or Sie in
+   Settings → Appearance (German only). Prefer wording that needs no address
+   at all; the catalogue test fails a Sie text that says *du* and the reverse.
 3. The words a person sees stay the product's own (rule 17f): "Kontakte",
    not "Parteien"; "Angebot", "Rechnung", "Gutschrift".
 4. Add or extend a test that renders the screen in German through

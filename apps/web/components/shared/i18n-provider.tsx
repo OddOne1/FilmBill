@@ -4,11 +4,16 @@ import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { api, setActiveLanguage } from '@/lib/api'
 import {
+  DEFAULT_FORMALITY,
+  FORMALITY_COOKIE,
+  FORMALITY_PREFERENCE_KEY,
   LOCALE_COOKIE,
   LOCALE_PREFERENCE_KEY,
   intlLocale,
+  isFormality,
   isLocale,
   translate,
+  type Formality,
   type Locale,
   type MessageParams,
   type Messages,
@@ -22,16 +27,17 @@ const I18nContext = React.createContext<I18nValue | null>(null)
 
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365
 
-function writeLocaleCookie(locale: Locale): void {
-  document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`
+function writeCookie(name: string, value: string): void {
+  document.cookie = `${name}=${value}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`
 }
 
-function readLocaleCookie(): string | null {
-  const match = document.cookie
-    .split('; ')
-    .find((entry) => entry.startsWith(`${LOCALE_COOKIE}=`))
-  return match ? match.slice(LOCALE_COOKIE.length + 1) : null
+function readCookie(name: string): string | null {
+  const match = document.cookie.split('; ').find((entry) => entry.startsWith(`${name}=`))
+  return match ? match.slice(name.length + 1) : null
 }
+
+const writeLocaleCookie = (locale: Locale) => writeCookie(LOCALE_COOKIE, locale)
+const readLocaleCookie = () => readCookie(LOCALE_COOKIE)
 
 /**
  * Mounted once, in the root layout, with the language the SERVER decided on
@@ -46,13 +52,19 @@ function readLocaleCookie(): string | null {
 export function I18nProvider({
   locale,
   messages,
+  formality = DEFAULT_FORMALITY,
   children,
 }: {
   locale: Locale
   messages: Messages
+  /** du or Sie, German only. */
+  formality?: Formality
   children: React.ReactNode
 }) {
-  const value = React.useMemo(() => ({ locale, messages }), [locale, messages])
+  const value = React.useMemo(
+    () => ({ locale, messages, formality }),
+    [locale, messages, formality],
+  )
   // Browser only. The API client is never called while rendering on the
   // server, so nothing there reads this; and it is set during render rather
   // than in an effect because children's effects (their first fetches) run
@@ -76,8 +88,11 @@ export function I18nProvider({
  */
 function LocaleSync() {
   const router = useRouter()
-  const { locale } = useI18n()
+  const { locale, formality } = useI18n()
   const saved = useAuthStore((state) => state.user?.preferences?.[LOCALE_PREFERENCE_KEY])
+  const savedFormality = useAuthStore(
+    (state) => state.user?.preferences?.[FORMALITY_PREFERENCE_KEY],
+  )
 
   React.useEffect(() => {
     if (!isLocale(saved) || saved === locale) return
@@ -87,6 +102,15 @@ function LocaleSync() {
     // `locale` is deliberately not a dependency: it changes AFTER this ran.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved])
+
+  // The same rule for du / Sie.
+  React.useEffect(() => {
+    if (!isFormality(savedFormality) || savedFormality === formality) return
+    if (readCookie(FORMALITY_COOKIE) === savedFormality) return
+    writeCookie(FORMALITY_COOKIE, savedFormality)
+    router.refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedFormality])
 
   return null
 }
@@ -98,6 +122,11 @@ function useI18n(): I18nValue {
 /** The current display language. */
 export function useLocale(): Locale {
   return useI18n().locale
+}
+
+/** du or Sie (always `sie` outside German, where it makes no difference). */
+export function useFormality(): Formality {
+  return useI18n().formality
 }
 
 /** The tag to hand to `Intl` for numbers and dates (`de-AT`, `en-GB`). */
@@ -113,10 +142,10 @@ export type TranslateFn = (key: MessageKey, params?: MessageParams) => string
  * `de.json` fails the catalogue test.
  */
 export function useT(): TranslateFn {
-  const { locale, messages } = useI18n()
+  const { locale, messages, formality } = useI18n()
   return React.useCallback(
-    (key, params) => translate(locale, messages, key, params),
-    [locale, messages],
+    (key, params) => translate(locale, messages, key, params, formality),
+    [locale, messages, formality],
   )
 }
 
@@ -147,6 +176,32 @@ export function useSetLocale(): (next: Locale) => Promise<void> {
         await api.patch<User>('/auth/me/preferences', { [LOCALE_PREFERENCE_KEY]: next })
       } catch {
         // see above
+      }
+    },
+    [router, setUser],
+  )
+}
+
+/** Choose du or Sie for the signed-in person; same shape as `useSetLocale`. */
+export function useSetFormality(): (next: Formality) => Promise<void> {
+  const router = useRouter()
+  const setUser = useAuthStore((state) => state.setUser)
+
+  return React.useCallback(
+    async (next) => {
+      writeCookie(FORMALITY_COOKIE, next)
+      const current = useAuthStore.getState().user
+      if (current) {
+        setUser({
+          ...current,
+          preferences: { ...(current.preferences ?? {}), [FORMALITY_PREFERENCE_KEY]: next },
+        })
+      }
+      router.refresh()
+      try {
+        await api.patch<User>('/auth/me/preferences', { [FORMALITY_PREFERENCE_KEY]: next })
+      } catch {
+        // the browser has the new choice; the profile catches up on the next change
       }
     },
     [router, setUser],

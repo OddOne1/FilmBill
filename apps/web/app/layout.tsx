@@ -6,7 +6,7 @@ import { FaviconInitializer } from "@/components/shared/favicon-initializer";
 import { ThemeColorsInitializer } from "@/components/shared/theme-colors-initializer";
 import { cookies, headers } from "next/headers";
 import { I18nProvider } from "@/components/shared/i18n-provider";
-import { LOCALE_COOKIE, resolveLocale } from "@/lib/i18n";
+import { FORMALITY_COOKIE, LOCALE_COOKIE, isFormality, resolveLocale } from "@/lib/i18n";
 import { loadMessages } from "@/lib/i18n/catalog";
 import { fetchSiteSettingsServer, toPublicMediaUrl } from "@/lib/site-settings-server";
 import "./globals.css";
@@ -98,6 +98,8 @@ export default async function RootLayout({
     headers().get("accept-language"),
   );
   const messages = await loadMessages(locale);
+  const formalityCookie = cookies().get(FORMALITY_COOKIE)?.value;
+  const formality = isFormality(formalityCookie) ? formalityCookie : "sie";
 
   return (
     <html lang={locale} suppressHydrationWarning>
@@ -113,7 +115,7 @@ export default async function RootLayout({
         <ThemeInitializer />
         <FaviconInitializer />
         <ThemeColorsInitializer />
-        <I18nProvider locale={locale} messages={messages}>
+        <I18nProvider locale={locale} messages={messages} formality={formality}>
           <ToastProvider>{children}</ToastProvider>
         </I18nProvider>
       </body>

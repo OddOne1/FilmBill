@@ -1,16 +1,20 @@
 import { describe, it, expect } from 'vitest'
 import en from '../messages/en.json'
 import de from '../messages/de.json'
-import { LOCALES, placeholdersOf, translate, type Messages } from '..'
+import { DU_SUFFIX, LOCALES, placeholdersOf, translate, type Messages } from '..'
 import { loadMessages } from '../catalog'
 
 const english = en as Messages
 const german = de as Messages
 
 describe('message catalogues', () => {
-  it('German has every key English has, and nothing English lacks', () => {
+  const duKeys = Object.keys(german).filter((key) => key.endsWith(DU_SUFFIX))
+
+  it('German has every key English has, and nothing English lacks (besides du wording)', () => {
     const missing = Object.keys(english).filter((key) => !(key in german))
-    const extra = Object.keys(german).filter((key) => !(key in english))
+    const extra = Object.keys(german).filter(
+      (key) => !key.endsWith(DU_SUFFIX) && !(key in english),
+    )
     expect({ missing, extra }).toEqual({ missing: [], extra: [] })
   })
 
@@ -32,6 +36,28 @@ describe('message catalogues', () => {
           JSON.stringify(placeholdersOf(german[key])),
       )
     expect(wrong).toEqual([])
+  })
+
+  it('a du wording belongs to a Sie message, differs from it and keeps its placeholders', () => {
+    expect(duKeys.length).toBeGreaterThan(0)
+    for (const key of duKeys) {
+      const base = key.slice(0, -DU_SUFFIX.length)
+      expect(german[base], `${key} has no Sie message`).toBeDefined()
+      expect(german[key], `${key} is the same as Sie`).not.toBe(german[base])
+      expect(placeholdersOf(german[key])).toEqual(placeholdersOf(german[base]))
+    }
+    expect(Object.keys(english).filter((key) => key.endsWith(DU_SUFFIX))).toEqual([])
+  })
+
+  it('the Sie wording never says du, and the du wording never says Sie', () => {
+    const informal = /\b(du|dein\w*|dich|dir)\b/i
+    const formal = /\b(Sie|Ihr\w*|Ihnen)\b/
+    // The question that sets the choice names both words on purpose.
+    const sayingBoth = (key: string) => key.startsWith('appearance.formality')
+    const wrongSie = Object.keys(german)
+      .filter((key) => !key.endsWith(DU_SUFFIX) && !sayingBoth(key) && informal.test(german[key]))
+    const wrongDu = duKeys.filter((key) => formal.test(german[key]))
+    expect({ wrongSie, wrongDu }).toEqual({ wrongSie: [], wrongDu: [] })
   })
 
   it('a plural message has an "other" form in both languages', () => {

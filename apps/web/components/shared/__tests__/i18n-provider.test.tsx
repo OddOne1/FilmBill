@@ -100,6 +100,86 @@ describe('I18nProvider', () => {
   })
 })
 
+describe('du and Sie', () => {
+  beforeEach(() => {
+    refresh.mockClear()
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    clearCookie()
+    document.cookie = 'fb_formality=; path=/; max-age=0'
+    localStorage.setItem('fb_access_token', 'token')
+    useAuthStore.setState({ user: user({}), isAuthenticated: true })
+  })
+
+  function Account() {
+    const t = useT()
+    return <p data-testid="account">{t('userMenu.label')}</p>
+  }
+
+  it('addresses with Sie unless du was chosen', () => {
+    const { rerender } = render(
+      <I18nProvider locale="de" messages={de as Messages}>
+        <Account />
+      </I18nProvider>,
+    )
+    expect(screen.getByTestId('account')).toHaveTextContent('Ihr Konto')
+    rerender(
+      <I18nProvider locale="de" messages={de as Messages} formality="du">
+        <Account />
+      </I18nProvider>,
+    )
+    expect(screen.getByTestId('account')).toHaveTextContent('Dein Konto')
+  })
+
+  it('shows the question only in German, with Sie selected by default', () => {
+    const { unmount } = render(
+      <I18nProvider locale="en" messages={en as Messages}>
+        <AppearancePage />
+      </I18nProvider>,
+    )
+    expect(screen.queryByTestId('formality-setting')).not.toBeInTheDocument()
+    unmount()
+    render(
+      <I18nProvider locale="de" messages={de as Messages}>
+        <AppearancePage />
+      </I18nProvider>,
+    )
+    expect(screen.getByTestId('formality-setting')).toHaveTextContent('Catering-Schlange')
+    expect(screen.getByRole('radio', { name: /Lieber beim „Sie“ bleiben/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: /Aber sicher/ })).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('the answer sets du for this person: cookie, refresh, profile', async () => {
+    render(
+      <I18nProvider locale="de" messages={de as Messages}>
+        <AppearancePage />
+      </I18nProvider>,
+    )
+    await userEvent.click(screen.getByRole('radio', { name: /Aber sicher/ }))
+    expect(document.cookie).toContain('fb_formality=du')
+    expect(refresh).toHaveBeenCalledTimes(1)
+    await waitFor(() => {
+      const patch = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/auth/me/preferences'))
+      expect(JSON.parse(patch![1].body)).toEqual({ formality: 'du' })
+    })
+    expect(useAuthStore.getState().user?.preferences?.formality).toBe('du')
+  })
+
+  it('a new browser adopts the profile\'s du once', async () => {
+    useAuthStore.setState({ user: user({ formality: 'du' }) })
+    render(
+      <I18nProvider locale="de" messages={de as Messages}>
+        <Account />
+      </I18nProvider>,
+    )
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
+    expect(document.cookie).toContain('fb_formality=du')
+  })
+})
+
 describe('the language setting on the Appearance page', () => {
   beforeEach(() => {
     refresh.mockClear()

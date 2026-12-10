@@ -87,7 +87,7 @@ describe('the shell in German', () => {
   it('names the user menu and the bell in German', async () => {
     render(inGerman(<><UserMenu /><NotificationBell /></>))
     expect(screen.getByLabelText('Benachrichtigungen, 3 ungelesen')).toBeInTheDocument()
-    await userEvent.click(screen.getByLabelText('Konto'))
+    await userEvent.click(screen.getByLabelText('Ihr Konto'))
     expect(screen.getByRole('menuitem', { name: /Profil/ })).toBeInTheDocument()
   })
 
