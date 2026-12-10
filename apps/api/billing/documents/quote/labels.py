@@ -76,6 +76,11 @@ LABELS: dict[str, dict[str, str]] = {
         "de": "Bitte überweisen Sie den Betrag unter Angabe der Rechnungsnummer {number}.",
         "en": "Please transfer the amount, quoting invoice number {number}.",
     },
+    "epc_remittance": {"de": "Rechnung {number}", "en": "Invoice {number}"},
+    "epc_caption": {
+        "de": "Mit der Banking-App den QR-Code scannen: Empfänger, IBAN, Betrag und Zahlungsreferenz sind schon ausgefüllt.",
+        "en": "Scan the QR code with your banking app: payee, IBAN, amount and reference are filled in.",
+    },
     "version": {"de": "Version {n}", "en": "Version {n}"},
     "draft": {"de": "ENTWURF", "en": "DRAFT"},
     "draft_watermark": {"de": "ENTWURF / DRAFT", "en": "ENTWURF / DRAFT"},

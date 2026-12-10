@@ -171,3 +171,10 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 - [ ] 15.5 Close the window with the × (or Escape). *Expect* the quote is finalized, nothing was sent, the Emails list is empty. Click **Review and send…**: the same window opens again.
 - [ ] 15.6 Press **Send**. *Expect* the window closes and the Emails list shows the mail as waiting, then "Accepted by the mail server".
 - [ ] 15.7 Do the same for an invoice (Finalize…) and for a credit note. *Expect* the same window, titled "Review and send invoice …" / "Review and send credit note …", sending through the invoice's own route.
+
+## 16. Payment QR code on invoices (new, 2026-12-10)
+- [ ] 16.1 Finalize a euro invoice for a company with a bank account (Settings → Company → Bank accounts) and download the PDF. *Expect* under the payment sentence a square QR code and the text "Mit der Banking-App den QR-Code scannen …".
+- [ ] 16.2 **Scan it with your own banking app** (George, Raiffeisen, N26 …: "scan QR / GiroCode"). *Expect* payee = your company, your IBAN, the invoice's gross amount and the reference "Rechnung AR-…" are filled in. Do not send the transfer. Write down which app you used and if anything was wrong.
+- [ ] 16.3 An invoice in another currency, an invoice of a company with no bank account, and a credit note. *Expect* no QR code on any of them.
+- [ ] 16.4 An invoice of a billing plan (an advance invoice). *Expect* the QR amount is that invoice's gross, the same as "Gesamtbetrag brutto" on it.
+

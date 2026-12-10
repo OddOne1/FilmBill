@@ -1105,6 +1105,32 @@ def test_the_real_invoice_pdf_prints_number_due_date_payment_request_and_bank(pg
     assert f"unter Angabe der Rechnungsnummer {done['number']}" in text
     assert "IBAN" in text and "ATU12345678" in text and "None" not in text
     assert "ENTWURF" not in text and "Angebot" not in text.replace("Bezug Angebot", "")
+    assert "Banking-App den QR-Code scannen" in text, "the payment QR caption is not on the stored PDF"
+
+
+def _snapshot_of(world, doc):
+    world["db"].expire_all()
+    return world["db"].query(DocumentVersion).filter(DocumentVersion.document_id == uuid.UUID(doc["id"])).one().snapshot
+
+
+def test_a_finalized_euro_invoice_snapshots_the_payment_qr_and_a_credit_note_does_not(pg_client, world, s3, gotenberg_stub):
+    done = _final_invoice(pg_client, world)
+    snapshot = _snapshot_of(world, done)
+    lines = snapshot["payment_qr"].split("\n")
+    assert lines[:4] == ["BCD", "002", "1", "SCT"] and lines[5] == "YON Studio OG" and lines[6] == "AT611904300234573201"
+    assert lines[7] == f"EUR{Decimal(done['totals']['gross']):.2f}" and lines[10] == f"Rechnung {done['number']}"
+    # The page the stored PDF was made from carries the code.
+    assert 'class="payqr"' in invoice_service.q.render_data(world["db"], world["company"].id, snapshot).html
+    note = _fin(pg_client, world, _credit(pg_client, world, done["id"])["id"], kind="credit-notes")
+    assert _snapshot_of(world, note)["payment_qr"] is None
+
+
+def test_no_payment_qr_without_a_bank_account(pg_client, world, s3, gotenberg_stub):
+    from apps.api.models.company import CompanyBankAccount
+
+    world["db"].query(CompanyBankAccount).filter(CompanyBankAccount.company_id == world["company"].id).delete()
+    world["db"].commit()
+    assert _snapshot_of(world, _final_invoice(pg_client, world))["payment_qr"] is None
 
 
 def test_the_real_credit_note_pdf_prints_the_correction_and_minus(pg_client, world, s3, gotenberg):
