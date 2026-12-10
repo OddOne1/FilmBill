@@ -60,7 +60,7 @@ export function makeStub(options: { released?: boolean; previewExtra?: (n: numbe
     if (path === `/call-sheets/${SHEET_ID}/changes`) return clone(state.released ? fixtures.changes : fixtures.changes_none)
     if (path === `/call-sheets/${SHEET_ID}/revisions`) return state.released ? clone(fixtures.revisions) : { revisions: [] }
     if (path === `/call-sheets/${SHEET_ID}/events`) return events()
-    if (path.startsWith(`/call-sheets/${SHEET_ID}/revisions/`) && path.endsWith('/pdf')) return { url: 'https://storage.example/signed.pdf' }
+    if (path.startsWith(`/call-sheets/${SHEET_ID}/revisions/`) && path.endsWith('/pdf')) return { url: '/files/object/r1-abc.pdf?token=t' }
     throw new Error(`unexpected GET ${path}`)
   })
 

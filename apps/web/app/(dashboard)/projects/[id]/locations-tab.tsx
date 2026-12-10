@@ -6,6 +6,7 @@ import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
 import { usePermissions } from '@/hooks/use-permissions'
 import { dayLabel } from '@/lib/calendar-dates'
+import { resolveApiMediaUrl } from '@/lib/utils'
 import type {
   HospitalOffer,
   HospitalSuggestions,
@@ -535,7 +536,9 @@ function Confirmations({ entry, base, canEdit, run }: { entry: ProjectLocationEn
   const download = async (id: string) => {
     try {
       const link = await api.get<AttachmentDownload_>(`${base}/attachments/${id}/download`)
-      window.open(link.url, '_blank', 'noopener')
+      // The API serves the file itself (a path on the API), so the same link
+      // works on the LAN and through the tunnel.
+      window.open(resolveApiMediaUrl(link.url) ?? link.url, '_blank', 'noopener')
     } catch {
       /* the list shows the file; a failed link is retried by clicking again */
     }

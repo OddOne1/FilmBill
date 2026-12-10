@@ -121,6 +121,16 @@ rate limits stay per person. Optional `PUBLIC_URL` sets the address in emailed
 links. Not run here (no Docker daemon): the proxy itself is checked only on
 the server.
 
+**2026-12-10 — tunnel follow-up.** Checked live through
+`https://filmbill.yon.studio`: `/api/health` answers 200 and no built script
+mentions a LAN address, so the 2026-12-08 proxy fix is deployed and sign-in
+reaches the API. The one place still handing a browser a LAN address was the
+presigned MinIO link for booking confirmations and released call sheet PDFs
+(`download_attachment`, `revision_pdf`); both now return a
+`/files/object/...` link on the API (10 minutes), which the web resolves against
+`NEXT_PUBLIC_API_URL`. API tests follow the link and compare the bytes.
+Not checked: the download in Safari through the tunnel.
+
 ## P0a — notes
 
 **Source.** FreeFrame commit `929f5f5306b54958c9c4f11bd1a283c8255eff76` ("2FA
