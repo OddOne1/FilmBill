@@ -169,3 +169,8 @@ Use a finalized quote with a total of a few thousand euros, ideally with lines a
 - [ ] 15.2 Under To you see your booked crew with an email address as suggestions. Click **Add all**, then remove one bubble with its ×. Press **Send**. *Expect* the window closes; the Events list shows one "Marked as sent … via Email to <address>" line per address once the mail server accepted it. Mailpit shows one message per address, each with only that address in To, and the PDF attached.
 - [ ] 15.3 Click **Review and send…** on the same revision and add an address that already got it. *Expect* a message asking you to tick "Send again". Close the window: nothing is sent.
 - [ ] 15.4 Click **Download PDF** on a revision, then **Review and send…**. *Expect* the Events list shows a "PDF downloaded" entry for the Download only, not for opening the window.
+
+## 16. Invoices tab in a project (new, 2026-12-10)
+- [ ] 16.1 Open a project that has invoices. *Expect* a tab **Invoices** after Quotes, listing only this project's invoices, then its credit notes, with no Project column. Click a row: the invoice opens.
+- [ ] 16.2 Click **New invoice** on that tab. *Expect* the window has this project already chosen.
+- [ ] 16.3 With a role that may not see invoices (staff). *Expect* the tab is not there.
