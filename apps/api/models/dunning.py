@@ -29,7 +29,7 @@ except ImportError:  # pragma: no cover - direct-import path for alembic
 try:
     from .company import CompanyScoped
 except ImportError:  # pragma: no cover
-    from company import CompanyScoped
+    from models.company import CompanyScoped
 
 
 class DunningSettings(CompanyScoped, Base):
