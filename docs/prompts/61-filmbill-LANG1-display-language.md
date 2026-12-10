@@ -1,4 +1,4 @@
-# 60 — L1: switch the whole app between English and German
+# 61 — LANG1: switch the whole app between English and German
 
 Written by Claude from Mathias's request of 2026-12-10 ("the option to switch the whole app between English and German", "something each user can change on their own, not something the admin determines for everyone"). All of CLAUDE.md applies.
 

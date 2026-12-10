@@ -221,6 +221,8 @@ class BillingBlock(BaseModel):
     kind: Literal["advance", "partial", "final", "credit"]
     label: Optional[str] = None
     share: Optional[str] = None
+    #: A fixed net amount instead of a share (P3b).
+    amount: Optional[str] = None
     position: Optional[int] = None
     count: Optional[int] = None
     deductions: list[BillingDeduction] = []

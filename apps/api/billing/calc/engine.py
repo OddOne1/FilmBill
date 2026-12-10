@@ -784,6 +784,51 @@ def billed_share(vat: VatResult, share_percent: Decimal, rates: Mapping[str, Dec
         return VatResult(by_tax_ref=tuple(totals), net=net_total, vat=vat_total, gross=net_total + vat_total)
 
 
+def billed_amount(vat: VatResult, net_amount: Decimal, rates: Mapping[str, Decimal]) -> VatResult:
+    """What an advance or partial invoice bills when it is a fixed **net**
+    amount instead of a percentage (P3b): `net_amount` is spread over the
+    service's tax categories in proportion to each category's net, to the cent,
+    then taxed like any invoice.
+
+    The spread is exact: the categories' shares always add up to `net_amount`
+    (the cents that rounding leaves over go to the categories with the largest
+    remainders, ties to the first in tax-code order), so a fixed amount is never
+    off by a cent. The amount must be above zero and below the service's net;
+    the final invoice bills what is left, so it needs something to bill.
+    """
+    if not isinstance(net_amount, Decimal) or net_amount <= ZERO:
+        raise CalcError(f"a billed amount is above 0, not {net_amount!r}")
+    with exact_arithmetic():
+        if net_amount != quantize_amount(net_amount):
+            raise CalcError("a billed amount has at most two decimals")
+        total = sum((row.net for row in vat.by_tax_ref), ZERO)
+        if total <= ZERO or net_amount >= total:
+            raise CalcError(f"a billed amount of {net_amount} is not below the service's net of {total}")
+        rows = sorted(vat.by_tax_ref, key=lambda r: r.tax_ref)
+        raw = [net_amount * row.net / total for row in rows]
+        shares = [quantize_amount(value) for value in raw]
+        # Largest remainder: hand the missing (or surplus) cents to the rows
+        # whose rounding moved them furthest.
+        diff = net_amount - sum(shares, ZERO)
+        step = Decimal("0.01") if diff > 0 else Decimal("-0.01")
+        order = sorted(range(len(rows)), key=lambda i: ((shares[i] - raw[i]) if diff > 0 else (raw[i] - shares[i]), i))
+        for i in order:
+            if diff == ZERO:
+                break
+            shares[i] += step
+            diff -= step
+        totals: list[TaxRefTotal] = []
+        vat_total = ZERO
+        net_total = ZERO
+        for row, net in zip(rows, shares):
+            rate = rates[row.tax_ref]
+            amount = quantize_amount(percent_of(net, rate))
+            totals.append(TaxRefTotal(tax_ref=row.tax_ref, net=net, rate=rate, vat=amount, gross=net + amount))
+            net_total += net
+            vat_total += amount
+        return VatResult(by_tax_ref=tuple(totals), net=net_total, vat=vat_total, gross=net_total + vat_total)
+
+
 def balance_after(vat: VatResult, previous: Sequence[Mapping[str, tuple[Decimal, Decimal]]]) -> VatResult:
     """What a final invoice bills: the whole service **minus what earlier
     invoices already billed**, per tax category — net and VAT each subtracted,

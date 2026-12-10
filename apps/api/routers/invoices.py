@@ -160,6 +160,7 @@ def _detail(db: Session, membership: Membership, doc: Document) -> InvoiceDetail
         plan_item_label=item.label if item is not None else None,
         plan_kind=item.kind if item is not None else None,
         can_discard=item is not None and doc.status == "draft",
+        **plans.lines_state(db, doc),
     )
 
 
@@ -402,6 +403,15 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
         db.refresh(doc)
         return _detail(db, membership, doc)
 
+    @router.post(item + "/additions", response_model=InvoiceDetail, name="start_additions")
+    def start_additions(doc_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+        """Open "Changes and additions" (Section B) on a draft final invoice of
+        a billing plan. Idempotent. The lines go in with the ordinary line
+        routes, into the group this answer names (`additions_group_id`)."""
+        doc = _doc(db, membership, doc_id, doc_type)
+        base._run(db, lambda: plans.ensure_additions_group(db, doc, actor=base._actor(request, membership)))
+        return _detail(db, membership, doc)
+
     @router.post(prefix, response_model=InvoiceDetail, status_code=status.HTTP_201_CREATED, name="create_invoice")
     def create_invoice(body: InvoiceCreate, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
         party_row = service.party(db, membership, body.party_id)
@@ -511,6 +521,10 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
     return router
 
 
+def q_s(value) -> Optional[str]:
+    return service._s(value)
+
+
 def _plan_out(db: Session, membership: Membership, quote_row: Document) -> BillingPlanOut:
     plan = plans.plan_of(db, quote_row)
     refusal = plans.creation_refusal(db, quote_row)
@@ -529,7 +543,7 @@ def _plan_out(db: Session, membership: Membership, quote_row: Document) -> Billi
         out.append(
             BillingItemOut(
                 id=item.id, position=item.position, label=item.label, kind=item.kind,
-                percent=plans.percent_text(item.percent), trigger=item.trigger, due_on=item.due_on,
+                percent=plans.percent_text(item.percent), amount=q_s(item.amount), trigger=item.trigger, due_on=item.due_on,
                 invoice=_ref(db, doc) if doc is not None else None,
                 blocked_reason=plans.blocked_reason(db, item, items, docs),
                 net=net, gross=gross,

@@ -138,6 +138,17 @@ class InvoiceDetail(QuoteDetail):
     plan_kind: Optional[Literal["advance", "partial", "final"]] = None
     #: Whether this draft can be discarded (a draft invoice of a plan).
     can_discard: bool = False
+    #: Editing a plan invoice's lines (P3b). Where a plan invoice is in its plan.
+    plan_position: Optional[int] = None
+    plan_count: Optional[int] = None
+    #: Why the lines (Section A) cannot be changed, said beside the controls; `None` when they can.
+    lines_locked_reason: Optional[str] = None
+    #: A draft final invoice: "Changes and additions" can be added to it.
+    additions_open: bool = False
+    additions_group_id: Optional[uuid.UUID] = None
+    #: The first invoice's service differs from the quote's (SCOPE §8.1, baseline n+1).
+    plan_baseline_changed: bool = False
+    plan_quote_net: Optional[str] = None
 
 
 class BillingItemIn(_Strict):
@@ -146,6 +157,8 @@ class BillingItemIn(_Strict):
     #: Percent of the service, as a string like every number ("30", "12.5").
     #: None for the final invoice, which bills what is left.
     percent: Optional[str] = None
+    #: A fixed NET amount instead of a percentage ("5000", "1250.50"); one of the two.
+    amount: Optional[str] = None
     trigger: Literal["manual", "on_acceptance", "date", "on_delivery"] = "manual"
     due_on: Optional[date] = None
 
@@ -157,6 +170,7 @@ class BillingPlanIn(_Strict):
 class BillingItemPatch(_Strict):
     label: Optional[str] = Field(default=None, max_length=255)
     percent: Optional[str] = None
+    amount: Optional[str] = None
     trigger: Optional[Literal["manual", "on_acceptance", "date", "on_delivery"]] = None
     due_on: Optional[date] = None
 
@@ -167,6 +181,7 @@ class BillingItemOut(BaseModel):
     label: str
     kind: Literal["advance", "partial", "final"]
     percent: Optional[str] = None
+    amount: Optional[str] = None
     trigger: str
     due_on: Optional[date] = None
     #: The invoice made for this milestone, if any.

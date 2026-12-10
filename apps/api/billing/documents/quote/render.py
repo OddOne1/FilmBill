@@ -364,6 +364,8 @@ def _totals(data: dict, lang: str) -> str:
         caption = L.label("balance_due", lang)
     elif data.get("type") == "credit_note":
         caption = L.label("this_credit_note", lang)
+    elif billing.get("amount") is not None:
+        caption = L.label("this_invoice_amount", lang, amount=money(billing["amount"]))
     else:
         caption = L.label("this_invoice", lang, share=L.fmt_number(billing.get("share") or "0", lang))
     out.append(f'<div class="block"><h3>{escape(caption)}</h3></div>')
@@ -530,7 +532,12 @@ def render_quote(
         )
     quote_number = (data.get("quote_ref") or {}).get("number") or ""
     plan_line = ""
-    if billing.get("kind") in ("advance", "partial"):
+    if billing.get("kind") in ("advance", "partial") and billing.get("amount") is not None:
+        plan_line = L.label(
+            "billing_line_amount", lang, label=billing.get("label") or "",
+            amount=L.fmt_money(billing["amount"], data.get("currency") or "EUR", lang), quote=quote_number,
+        )
+    elif billing.get("kind") in ("advance", "partial"):
         plan_line = L.label("billing_line_share", lang, label=billing.get("label") or "", share=L.fmt_number(billing.get("share") or "0", lang), quote=quote_number)
     elif billing.get("kind") == "final":
         plan_line = L.label("billing_line_final", lang, label=billing.get("label") or "", quote=quote_number)

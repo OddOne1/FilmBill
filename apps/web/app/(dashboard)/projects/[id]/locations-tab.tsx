@@ -653,13 +653,15 @@ function HospitalFinder({ base, canAdd, hasShootWithPin, run }: { base: string; 
         </p>
       )}
       {answer?.error &&
-        (answer.error_kind === 'cannot_connect' ? (
+        (answer.error_kind === 'cannot_connect' || answer.error_kind === 'blocked' ? (
           // E-fixes: not only red text — the section keeps working by hand.
           <div data-testid="hospital-search-offline" className="mt-1 rounded border border-border bg-bg-tertiary px-2 py-1.5 text-text-secondary">
             <p className="font-medium text-text-primary">{answer.error}</p>
             <p className="mt-0.5 text-2xs">
               Use <span className="font-medium">New location</span> above with the use Hospital, or pick one you added before.
-              An administrator can check the server&rsquo;s internet access under Settings → Admin → Services.
+              {answer.error_kind === 'blocked'
+                ? 'The free map service refuses requests from this server, so searching again will not help. An administrator can set up a map server of their own (see the server guide).'
+                : 'An administrator can check the server\u2019s internet access under Settings → Admin → Services.'}
             </p>
           </div>
         ) : (

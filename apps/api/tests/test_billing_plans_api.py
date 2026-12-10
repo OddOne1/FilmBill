@@ -152,12 +152,16 @@ def test_the_pdf_shows_the_whole_service_the_share_and_the_deductions(pg_client,
 
 
 def test_a_draft_shows_the_share_and_the_lines_cannot_be_changed(pg_client, world, s3, gotenberg_stub):
+    # The FIRST invoice of a plan is editable while it is a draft (P3b); the
+    # lines of every later one are the baseline's and fixed.
     quote = _finalized_quote(pg_client, world, BUILDERS["factors"](pg_client, world))
-    plan = _plan(pg_client, world, quote)
-    draft = _make(pg_client, world, quote, plan["items"][0])
-    assert draft["status"] == "draft" and draft["plan_kind"] == "advance" and draft["can_discard"] is True
-    assert draft["totals"]["billing"]["share"] == "50"
-    assert draft["title"].endswith("Anzahlung 50 %")
+    plan = _plan(pg_client, world, quote, THREE_STEPS)
+    _issue(pg_client, world, _make(pg_client, world, quote, plan["items"][0]))
+    draft = _make(pg_client, world, quote, plan["items"][1])
+    assert draft["status"] == "draft" and draft["plan_kind"] == "partial" and draft["can_discard"] is True
+    assert draft["totals"]["billing"]["share"] == "40"
+    assert draft["title"].endswith("Teilrechnung 40 %")
+    assert draft["lines_locked_reason"] and draft["additions_open"] is False
     line = draft["lines"][0]
     for call in (
         lambda: pg_client.patch(f"/invoices/{draft['id']}/lines/{line['id']}", headers=_h(world), json={"quantity": "9"}),

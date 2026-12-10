@@ -15,6 +15,7 @@ import { useCompanyStore } from '@/stores/company-store'
 import { BlurInput } from '../quotes/quote-inputs'
 import { ActionDialog } from '../quotes/quote-dialogs'
 import { DocumentApiContext, LinesEditor } from '../quotes/quote-lines'
+import { AdditionsPanel } from './invoice-additions'
 import { LanguageSelect, PaymentTerms, ScaledPreview, Totals } from '../quotes/quote-detail'
 import type { DocumentApi, QuoteDetail } from '../quotes/quote-api'
 import { EmailComposer, EmailsPanel } from '../quotes/quote-email'
@@ -176,7 +177,12 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
   const draft = doc.status === 'draft'
   const editable = draft && canEdit
   const editWhy = !canEdit ? INVOICE_EDIT_REASON : null
-  const lockedReason = editable ? null : !canEdit ? INVOICE_EDIT_REASON : INVOICE_FINALIZED_REASON
+  // The lines of an invoice of a billing plan are the baseline's (P3b): only the
+  // first invoice's, while it is a draft, can be changed; the server says why not.
+  const linesEditable = editable && !doc.lines_locked_reason
+  // While "Changes and additions" has its own panel, the main editor shows only the fixed block.
+  const editorDoc = doc.additions_open && doc.additions_group_id ? withoutGroup(doc, doc.additions_group_id) : doc
+  const lockedReason = linesEditable ? null : !canEdit ? INVOICE_EDIT_REASON : draft ? (doc.lines_locked_reason ?? null) : INVOICE_FINALIZED_REASON
   const cancelled = doc.display_status === 'cancelled'
   // Why "Record payment" is off, said beside the button (17c).
   const payWhy = !canPay
@@ -331,7 +337,17 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
           <Link href={`/quotes/${doc.plan_quote.id}`} className="text-accent hover:underline" data-testid="plan-quote-link">
             {doc.plan_quote.number ?? 'draft'}
           </Link>
-          . {draft ? 'Its lines are the quote\u2019s and cannot be changed here.' : null}
+          .{' '}
+          {draft && doc.lines_locked_reason ? doc.lines_locked_reason : null}
+          {draft && !doc.lines_locked_reason && doc.plan_position === 1
+            ? 'This is the first invoice: you can still change its lines. Finalizing it locks them, and the later invoices are made from them.'
+            : null}
+          {draft && doc.plan_baseline_changed && doc.plan_quote_net ? (
+            <span data-testid="baseline-changed">
+              {' '}
+              The service now differs from the quote (quote: {formatMoney(doc.plan_quote_net, doc.currency)} net).
+            </span>
+          ) : null}
           {doc.can_discard && (
             <Button
               size="sm"
@@ -392,7 +408,8 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
             onSave={(body) => act(() => docApi.update(doc.id, body), 'The change was not saved. Try again.')}
           />
           <DocumentApiContext.Provider value={docApi as unknown as DocumentApi}>
-            <LinesEditor quote={doc} editable={editable} lockedReason={lockedReason} busy={busy} act={act} />
+            <LinesEditor quote={editorDoc} editable={linesEditable} lockedReason={lockedReason} busy={busy} act={act} />
+            {doc.additions_open && <AdditionsPanel doc={doc} docApi={docApi as unknown as DocumentApi} canEdit={canEdit} busy={busy} act={act} />}
           </DocumentApiContext.Provider>
           <Totals quote={doc} />
           {!credit && !draft && (
@@ -690,4 +707,15 @@ function History({ doc }: { doc: InvoiceDetail }) {
       )}
     </section>
   )
+}
+
+/** The document without one group, its lines and its place in the tree (the additions have their own panel). */
+function withoutGroup(doc: InvoiceDetail, groupId: string): InvoiceDetail {
+  return {
+    ...doc,
+    groups: doc.groups.filter((g) => g.id !== groupId),
+    lines: doc.lines.filter((l) => l.group_id !== groupId),
+    adjustments: doc.adjustments.filter((a) => a.group_id !== groupId),
+    tree: doc.tree.filter((n) => n.id !== groupId && n.group_id !== groupId),
+  }
 }

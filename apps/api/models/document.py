@@ -230,6 +230,9 @@ class DocumentGroup(CompanyScoped, Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     source_section_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    #: Section B of a final invoice of a billing plan ("Changes and additions",
+    #: P3b): the one group whose lines can still be edited there.
+    is_addition: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
 
     __table_args__ = (Index("ix_document_groups_document", "document_id"),)
 
@@ -407,6 +410,9 @@ class BillingPlanItem(CompanyScoped, Base):
     label: Mapped[str] = mapped_column(String(255), nullable=False)
     kind: Mapped[str] = mapped_column(String(8), nullable=False)
     percent: Mapped[Optional[Any]] = mapped_column(QtyColumn(), nullable=True)
+    #: A fixed NET amount instead of a share (P3b); exactly one of `percent`
+    #: and `amount` is set on an advance or a partial, neither on the final.
+    amount: Mapped[Optional[Any]] = mapped_column(AmountColumn(), nullable=True)
     trigger: Mapped[str] = mapped_column(String(16), nullable=False, server_default="manual")
     due_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
 
@@ -414,7 +420,8 @@ class BillingPlanItem(CompanyScoped, Base):
         CheckConstraint(_in("kind", BILLING_KINDS), name="ck_billing_plan_items_kind"),
         CheckConstraint(_in("trigger", BILLING_TRIGGERS), name="ck_billing_plan_items_trigger"),
         CheckConstraint(
-            "(kind = 'final' AND percent IS NULL) OR (kind <> 'final' AND percent > 0 AND percent < 100)",
+            "(kind = 'final' AND percent IS NULL AND amount IS NULL) OR (kind <> 'final' AND "
+            "((percent > 0 AND percent < 100 AND amount IS NULL) OR (amount > 0 AND percent IS NULL)))",
             name="ck_billing_plan_items_percent",
         ),
         UniqueConstraint("plan_id", "position", name="uq_billing_plan_items_position"),

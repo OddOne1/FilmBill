@@ -53,7 +53,7 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 
 ### Finalize and PDF
 - [ ] 7.10 **Finalize…** the invoice. *Expect* the checklist, the date, the due date (from the customer's payment terms, or typed). Finalizing with a due date before the invoice date is refused with a message.
-- [ ] 7.11 After finalizing (the review window opens first, see section 13; close it). *Expect* a number AR-2026-0001, the PDF with the payment request sentence ("Bitte überweisen Sie den Betrag bis …"), the due date, "Bezug Angebot" if it came from a quote.
+- [ ] 7.11 After finalizing (the review window opens first, see section 15; close it). *Expect* a number AR-2026-0001, the PDF with the payment request sentence ("Bitte überweisen Sie den Betrag bis …"), the due date, "Bezug Angebot" if it came from a quote.
 - [ ] 7.12 Backdate the invoice date before the last invoice's date. *Expect* a confirmation is required and is logged.
 - [ ] 7.13 Finalized invoice cannot be edited; the reason is shown.
 
@@ -114,7 +114,7 @@ Use a finalized quote with a total of a few thousand euros, ideally with lines a
 - [ ] 11.3 Change 50 to 30 and click **Save plan**. *Expect* the plan is listed with the amounts the server worked out, and "Create invoice" on the first step only (the second says "Make … first").
 - [ ] 11.4 Click **Add an invoice**, then type shares that add up to 100 or more. Save. *Expect* a refusal in plain words that says what to change. Type a text instead of a number. *Expect* "… is not a number".
 - [ ] 11.5 Remove the extra row, save again. Click **Change plan** and **Remove plan**. *Expect* both work while no invoice exists.
-- [ ] 11.6 Click **Create invoice** on the first step. *Expect* you land on a draft invoice with a banner "Invoice of a billing plan: …, from quote …", all quote lines, a "Whole service" block and "This invoice bills 30 % of the service". The lines cannot be edited and say why.
+- [ ] 11.6 Click **Create invoice** on the first step. *Expect* you land on a draft invoice with a banner "Invoice of a billing plan: …, from quote …", all quote lines, a "Whole service" block and "This invoice bills 30 % of the service". The lines of the first invoice can still be edited (see section 13); later invoices' lines cannot and say why.
 - [ ] 11.7 Draft PDF. *Expect* the title "Anzahlungsrechnung", every quote line at 100 %, the share, the totals of this invoice.
 - [ ] 11.8 On the quote, step two. *Expect* "Create invoice" is off and says to make (or finalize) the first one first.
 - [ ] 11.9 Click **Discard this draft** on the invoice. *Expect* you are back on the quote, step one is free again. Create it again. Finalize it (set the service date). *Expect* a number AR-… and no discard button.
@@ -137,30 +137,44 @@ Use a finalized quote with a total of a few thousand euros, ideally with lines a
 - [ ] 12.8 Settings → Profile. *Expect* your own two-factor setup and password change are still there.
 - [ ] 12.9 Log in as a company owner who is not an installation administrator. *Expect* Admin is in the sidebar and shows only the Security tab (the company's 2FA roles). As a tax advisor *Expect* no Admin entry, and Accounting & tax opens on Tax.
 
+## 13. Billing in parts, second slice (new, P3b)
+Update first: this build has **migration 0049**. Use a finalized quote with a total of a few thousand euros.
+- [ ] 13.1 **Set up…** a plan. On the first row change **Share in %** to **Fixed amount, net**, type 1.500,00 and save. *Expect* the plan lists the amount "1,500.00 € net" and the gross the server worked out. Type an amount larger than the quote's net. *Expect* a refusal that says the invoices before the final one must add up to less than the service.
+- [ ] 13.2 Create and finalize that first invoice. *Expect* the screen says "This invoice bills … net of the service", and the PDF says "Diese Rechnung (€ 1.500,00 netto)". The final invoice deducts it with number and date.
+- [ ] 13.3 On a quote with lines at two VAT rates, do the same. Add the net and VAT of both invoices per rate. *Expect* they equal the quote's, to the cent.
+- [ ] 13.4 **First invoice:** make a new plan on another quote and create the first invoice. *Expect* a banner "you can still change its lines". Delete a line and add one. *Expect* the banner adds that the service now differs from the quote (with the quote's net). Finalize. *Expect* a warning that the later invoices are made from these lines. Make the second invoice. *Expect* it has the changed lines, not the quote's, and the plan screen's amounts match.
+- [ ] 13.5 After finalizing the first invoice, open it. *Expect* its lines cannot be changed and say why.
+- [ ] 13.6 **Changes and additions:** open the final invoice as a draft. *Expect* the quote lines locked, with the reason, and a box **Changes and additions**. Click **Add a line**, name it "Overtime day 3", amount 2, price 150. *Expect* the whole-service total grows by the line plus whatever percentage discounts or surcharges the quote has on the whole document, and "Less AR-…" still deducts the advance.
+- [ ] 13.7 Add a second line with a **minus** amount (−1) as a correction. *Expect* it lowers the total. Add a line from the catalog. Give a line a discount %.
+- [ ] 13.8 Finalize and open the PDF. *Expect* a group "Änderungen und Ergänzungen" with these lines, the whole service, the deductions and the balance. Advance + final = quote + additions.
+- [ ] 13.9 Open **Changes and additions** and delete every line, then finalize another final invoice without adding anything. *Expect* no empty group on the PDF.
+- [ ] 13.10 On an advance or partial invoice of a plan. *Expect* no Changes and additions box.
+- [ ] 13.11 Credit the final invoice with additions. *Expect* the credit note is exactly the minus of the invoice, and its lines are locked.
+
 ---
 
 *Sections for later builds are added below as they are merged.*
 
-## 12. Small changes after your first click-through (new, 2026-12-10)
-- [ ] 12.1 Invoices list: click anywhere on a row, not only the number. *Expect* the invoice opens. The customer link in the row still opens the customer.
-- [ ] 12.2 On a quote that already has an invoice click **Create invoice**. *Expect* a roomy window listing each existing invoice as an **Open …** link. **Cancel, do not create one** closes it and makes nothing. **Create another invoice** makes the second one.
-- [ ] 12.3 On a finalized invoice record a payment that is more than **Open** (for example 0.05 more). *Expect* a field **Reason for paying more**; without text the button is off and says why. With a reason it is recorded, the payment row's note reads "Overpaid by …: your reason", Open shows as **Overpaid** with the amount, the status is Paid, and the audit log has the reason. Paying exactly what is open never asks.
-- [ ] 12.4 Settings → Company → Document texts. *Expect* under each variable list clickable chips (`{number}` …). Click into a text, then a chip: it appears at the cursor. Select some words, click a chip: it replaces them. Drag a chip into the text: it lands where you drop it.
-- [ ] 12.5 Same page, within Quotes / Invoices / Credit notes. *Expect* a **Deutsch / English** switch; one language is on screen at a time, German first. Typing in German, switching to English and back keeps what you typed.
-- [ ] 12.6 Make an invoice whose lines add up to 0 (set every unit price to 0) and click **Finalize…**. *Expect* a yellow note "This invoice totals 0 …" and the invoice can still be finalized.
+## 14. Small changes after your first click-through (new, 2026-12-10)
+- [ ] 14.1 Invoices list: click anywhere on a row, not only the number. *Expect* the invoice opens. The customer link in the row still opens the customer.
+- [ ] 14.2 On a quote that already has an invoice click **Create invoice**. *Expect* a roomy window listing each existing invoice as an **Open …** link. **Cancel, do not create one** closes it and makes nothing. **Create another invoice** makes the second one.
+- [ ] 14.3 On a finalized invoice record a payment that is more than **Open** (for example 0.05 more). *Expect* a field **Reason for paying more**; without text the button is off and says why. With a reason it is recorded, the payment row's note reads "Overpaid by …: your reason", Open shows as **Overpaid** with the amount, the status is Paid, and the audit log has the reason. Paying exactly what is open never asks.
+- [ ] 14.4 Settings → Company → Document texts. *Expect* under each variable list clickable chips (`{number}` …). Click into a text, then a chip: it appears at the cursor. Select some words, click a chip: it replaces them. Drag a chip into the text: it lands where you drop it.
+- [ ] 14.5 Same page, within Quotes / Invoices / Credit notes. *Expect* a **Deutsch / English** switch; one language is on screen at a time, German first. Typing in German, switching to English and back keeps what you typed.
+- [ ] 14.6 Make an invoice whose lines add up to 0 (set every unit price to 0) and click **Finalize…**. *Expect* a yellow note "This invoice totals 0 …" and the invoice can still be finalized.
 
-## 13. Review-and-send window (new, 2026-12-10)
-- [ ] 13.1 Finalize a draft quote. *Expect* the Finalize window has no "After finalizing" choice any more. After you press Finalize a large window opens: the PDF on the left, the email on the right, and **Download**, **Print** and **Send** at the bottom. Nothing is sent yet.
-- [ ] 13.2 In that window, To already holds the contact's address as a bubble. Type a second address and click outside the box (or press Enter, type `,` or `;`, or wait five seconds): it becomes a bubble. Click the × of one bubble: only that one goes. The message box is tall.
-- [ ] 13.3 Click **Download**. *Expect* the PDF file named like the number is saved. Open the quote's History: one "downloaded" entry. Opening the window alone must not add one.
-- [ ] 13.4 Click **Print**. *Expect* the print dialog for the PDF, or (if your browser will not print the frame, probably Safari) the PDF opens in a new tab to print from there. Write down which of the two you got.
-- [ ] 13.5 Close the window with the × (or Escape). *Expect* the quote is finalized, nothing was sent, the Emails list is empty. Click **Review and send…**: the same window opens again.
-- [ ] 13.6 Press **Send**. *Expect* the window closes and the Emails list shows the mail as waiting, then "Accepted by the mail server".
-- [ ] 13.7 Do the same for an invoice (Finalize…) and for a credit note. *Expect* the same window, titled "Review and send invoice …" / "Review and send credit note …", sending through the invoice's own route.
+## 15. Review-and-send window (new, 2026-12-10)
+- [ ] 15.1 Finalize a draft quote. *Expect* the Finalize window has no "After finalizing" choice any more. After you press Finalize a large window opens: the PDF on the left, the email on the right, and **Download**, **Print** and **Send** at the bottom. Nothing is sent yet.
+- [ ] 15.2 In that window, To already holds the contact's address as a bubble. Type a second address and click outside the box (or press Enter, type `,` or `;`, or wait five seconds): it becomes a bubble. Click the × of one bubble: only that one goes. The message box is tall.
+- [ ] 15.3 Click **Download**. *Expect* the PDF file named like the number is saved. Open the quote's History: one "downloaded" entry. Opening the window alone must not add one.
+- [ ] 15.4 Click **Print**. *Expect* the print dialog for the PDF, or (if your browser will not print the frame, probably Safari) the PDF opens in a new tab to print from there. Write down which of the two you got.
+- [ ] 15.5 Close the window with the × (or Escape). *Expect* the quote is finalized, nothing was sent, the Emails list is empty. Click **Review and send…**: the same window opens again.
+- [ ] 15.6 Press **Send**. *Expect* the window closes and the Emails list shows the mail as waiting, then "Accepted by the mail server".
+- [ ] 15.7 Do the same for an invoice (Finalize…) and for a credit note. *Expect* the same window, titled "Review and send invoice …" / "Review and send credit note …", sending through the invoice's own route.
 
-## 14. Payment QR code on invoices (new, 2026-12-10)
-- [ ] 14.1 Finalize a euro invoice for a company with a bank account (Settings → Company → Bank accounts) and download the PDF. *Expect* under the payment sentence a square QR code and the text "Mit der Banking-App den QR-Code scannen …".
-- [ ] 14.2 **Scan it with your own banking app** (George, Raiffeisen, N26 …: "scan QR / GiroCode"). *Expect* payee = your company, your IBAN, the invoice's gross amount and the reference "Rechnung AR-…" are filled in. Do not send the transfer. Write down which app you used and if anything was wrong.
-- [ ] 14.3 An invoice in another currency, an invoice of a company with no bank account, and a credit note. *Expect* no QR code on any of them.
-- [ ] 14.4 An invoice of a billing plan (an advance invoice). *Expect* the QR amount is that invoice's gross, the same as "Gesamtbetrag brutto" on it.
+## 16. Payment QR code on invoices (new, 2026-12-10)
+- [ ] 16.1 Finalize a euro invoice for a company with a bank account (Settings → Company → Bank accounts) and download the PDF. *Expect* under the payment sentence a square QR code and the text "Mit der Banking-App den QR-Code scannen …".
+- [ ] 16.2 **Scan it with your own banking app** (George, Raiffeisen, N26 …: "scan QR / GiroCode"). *Expect* payee = your company, your IBAN, the invoice's gross amount and the reference "Rechnung AR-…" are filled in. Do not send the transfer. Write down which app you used and if anything was wrong.
+- [ ] 16.3 An invoice in another currency, an invoice of a company with no bank account, and a credit note. *Expect* no QR code on any of them.
+- [ ] 16.4 An invoice of a billing plan (an advance invoice). *Expect* the QR amount is that invoice's gross, the same as "Gesamtbetrag brutto" on it.
 
