@@ -18407,6 +18407,8 @@ export interface components {
             method: "bank_transfer" | "cash" | "card" | "other";
             /** Note */
             note?: string | null;
+            /** Overpayment Reason */
+            overpayment_reason?: string | null;
             /**
              * Paid On
              * Format: date

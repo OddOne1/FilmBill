@@ -18,7 +18,7 @@ import type { ProjectPage } from '@/types'
 import { InvoiceStatusBadge } from '../invoices/invoices-list'
 import { INVOICE_EDIT_REASON, invoiceApi } from '../invoices/invoice-api'
 import { StatusBadge } from './quotes-list'
-import { ActionDialog, DecisionDialog, FinalizeDialog, RefreshDialog, ReviseDialog, WithdrawDialog } from './quote-dialogs'
+import { ActionDialog, AnotherInvoiceDialog, DecisionDialog, FinalizeDialog, RefreshDialog, ReviseDialog, WithdrawDialog } from './quote-dialogs'
 import { BillingPlanPanel } from './billing-plan'
 import { EmailComposer, EmailsPanel } from './quote-email'
 import { BlurInput } from './quote-inputs'
@@ -66,7 +66,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
   const [preview, setPreview] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
-  const [dialog, setDialog] = React.useState<null | 'finalize' | 'accept' | 'decline' | 'withdraw' | 'refresh' | 'sent' | 'budget' | 'email' | 'revise'>(null)
+  const [dialog, setDialog] = React.useState<null | 'finalize' | 'accept' | 'decline' | 'withdraw' | 'refresh' | 'sent' | 'budget' | 'email' | 'revise' | 'another'>(null)
   const [sentNote, setSentNote] = React.useState('')
 
   const loadPreview = React.useCallback(async (id: string) => {
@@ -76,6 +76,21 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
       setPreview(null)
     }
   }, [])
+
+  const makeInvoice = async () => {
+    if (!quote) return
+    setBusy(true)
+    setError(null)
+    try {
+      const made = await invoiceApi.fromQuote(quote.id)
+      router.push(`/invoices/${made.id}`)
+    } catch (e) {
+      setError(errorText(e, 'The invoice could not be made. Try again.'))
+      setDialog(null)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const show = React.useCallback(
     (next: QuoteDetail) => {
@@ -379,20 +394,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
           quote={quote}
           canInvoice={can('invoices.edit')}
           busy={busy}
-          onCreate={() =>
-            void (async () => {
-              setBusy(true)
-              setError(null)
-              try {
-                const made = await invoiceApi.fromQuote(quote.id)
-                router.push(`/invoices/${made.id}`)
-              } catch (e) {
-                setError(errorText(e, 'The invoice could not be made. Try again.'))
-              } finally {
-                setBusy(false)
-              }
-            })()
-          }
+          onCreate={() => (quote.invoices.length > 0 ? setDialog('another') : void makeInvoice())}
         />
       </div>
       {quote.status !== 'draft' && (
@@ -436,6 +438,9 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
         <EmailComposer quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onQueued={(queued) => setQuote(queued)} />
       )}
       {dialog === 'refresh' && <RefreshDialog quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onDone={show} />}
+      {dialog === 'another' && (
+        <AnotherInvoiceDialog quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onCreate={() => void makeInvoice()} busy={busy} error={error} />
+      )}
       {dialog === 'revise' && (
         <ReviseDialog quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onDone={(revision) => router.push(`/quotes/${revision.id}`)} />
       )}

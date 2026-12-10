@@ -462,7 +462,7 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
             db,
             lambda: inv.record_payment(
                 db, doc, paid_on=body.paid_on, amount=Decimal(body.amount), method=body.method, note=body.note,
-                actor=base._actor(request, membership),
+                actor=base._actor(request, membership), overpayment_reason=body.overpayment_reason,
             ),
         )
         return _detail(db, membership, doc)

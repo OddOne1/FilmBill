@@ -497,14 +497,18 @@ function Amounts({ doc }: { doc: InvoiceDetail }) {
           ['Credited', doc.credited, 'amount-credited'],
           ['Open', doc.open, 'amount-open'],
         ] as const
-      ).map(([label, value, id]) => (
-        <div key={label}>
-          <dt className="text-xs text-text-tertiary">{label}</dt>
-          <dd className="tabular-nums text-text-primary" data-testid={id}>
-            {money(value)}
-          </dd>
-        </div>
-      ))}
+      ).map(([label, value, id]) => {
+        // The server sends a negative "open" when more was paid than was billed; say so in words.
+        const overpaid = id === 'amount-open' && typeof value === 'string' && value.startsWith('-')
+        return (
+          <div key={label}>
+            <dt className="text-xs text-text-tertiary">{overpaid ? 'Overpaid' : label}</dt>
+            <dd className="tabular-nums text-text-primary" data-testid={id}>
+              {money(overpaid ? value.slice(1) : value)}
+            </dd>
+          </div>
+        )
+      })}
       {doc.due_date && (
         <div>
           <dt className="text-xs text-text-tertiary">Due</dt>

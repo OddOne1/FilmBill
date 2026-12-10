@@ -40,7 +40,7 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 
 ## 7. Invoices
 - [ ] 7.1 Invoices → **New invoice** (free, with a customer and optionally a project). *Expect* a draft with no number.
-- [ ] 7.2 On a finalized quote click **Create invoice**. *Expect* a draft invoice with the same lines and the same totals as the quote, and a link back to the quote. Making a second one from the same quote shows a warning about billing twice.
+- [ ] 7.2 On a finalized quote click **Create invoice**. *Expect* a draft invoice with the same lines and the same totals as the quote, and a link back to the quote. Making a second one from the same quote first opens a window ("This quote already has an invoice") with a link to each existing invoice, **Cancel, do not create one** and **Create another invoice**; the second invoice also carries a warning about billing twice (see 12.2).
 - [ ] 7.3 Edit lines on the draft invoice. *Expect* the same editor as the quote; the quote is not changed.
 - [ ] 7.4 The Details layout. *Expect* the same field order on quote and invoice (Customer, Project, Show, Subject, Valid until / Due date, Your reference, Service from, Service until, Contact) and Language at the right end of the button row.
 
@@ -61,7 +61,7 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 7.14 **Record payment** with a part amount, today's date. *Expect* status "Part paid", Paid and Open amounts update.
 - [ ] 7.15 Record the rest. *Expect* "Paid", Open is 0.00, Record payment turns off with the reason "paid in full".
 - [ ] 7.16 Try a date in the future. *Expect* it is refused with a message (payments cannot be dated ahead).
-- [ ] 7.17 Try an amount above what is open. *Expect* it is refused.
+- [ ] 7.17 Try an amount above what is open. *Expect* a field **Reason for paying more** appears and Record payment stays off, saying why, until you fill it in (see 12.3).
 - [ ] 7.18 Click **Cancel payment** on a payment row, with a reason. *Expect* it is struck through, Open goes back up, the status follows.
 - [ ] 7.19 An invoice with a due date in the past and still open (finalize it with the **Invoice date** three weeks back and tick the confirmation for the earlier date; use 14-day terms). *Expect* it shows "Overdue" in the list.
 
@@ -154,3 +154,11 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 ---
 
 *Sections for later builds are added below as they are merged.*
+
+## 12. Small changes after your first click-through (new, 2026-12-10)
+- [ ] 12.1 Invoices list: click anywhere on a row, not only the number. *Expect* the invoice opens. The customer link in the row still opens the customer.
+- [ ] 12.2 On a quote that already has an invoice click **Create invoice**. *Expect* a roomy window listing each existing invoice as an **Open …** link. **Cancel, do not create one** closes it and makes nothing. **Create another invoice** makes the second one.
+- [ ] 12.3 On a finalized invoice record a payment that is more than **Open** (for example 0.05 more). *Expect* a field **Reason for paying more**; without text the button is off and says why. With a reason it is recorded, the payment row's note reads "Overpaid by …: your reason", Open shows as **Overpaid** with the amount, the status is Paid, and the audit log has the reason. Paying exactly what is open never asks.
+- [ ] 12.4 Settings → Company → Document texts. *Expect* under each variable list clickable chips (`{number}` …). Click into a text, then a chip: it appears at the cursor. Select some words, click a chip: it replaces them. Drag a chip into the text: it lands where you drop it.
+- [ ] 12.5 Same page, within Quotes / Invoices / Credit notes. *Expect* a **Deutsch / English** switch; one language is on screen at a time, German first. Typing in German, switching to English and back keeps what you typed.
+- [ ] 12.6 Make an invoice whose lines add up to 0 (set every unit price to 0) and click **Finalize…**. *Expect* a yellow note "This invoice totals 0 …" and the invoice can still be finalized.

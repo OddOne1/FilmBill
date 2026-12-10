@@ -13,6 +13,7 @@ import { api } from '@/lib/api'
 import { formatMoney, NO_VALUE } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import type { PartyPage, ProjectPage } from '@/types'
+import { ROW, ROW_LINK } from '@/components/shared/row-link'
 import {
   creditNoteApi,
   INVOICE_EDIT_REASON,
@@ -128,9 +129,9 @@ export function InvoicesTable({ kind }: { kind: DocKind }) {
             </thead>
             <tbody>
               {documents.map((d) => (
-                <tr key={d.id} className="border-b border-border" data-testid="invoice-row">
+                <tr key={d.id} className={`border-b border-border ${ROW}`} data-testid="invoice-row">
                   <td className="py-1.5">
-                    <Link href={`${base}/${d.id}`} className="inline-flex items-center gap-1 text-accent hover:underline">
+                    <Link href={`${base}/${d.id}`} className={`inline-flex items-center gap-1 text-accent hover:underline ${ROW_LINK}`}>
                       <FileText className="h-3.5 w-3.5" /> {d.number ?? 'Draft'}
                     </Link>
                   </td>
