@@ -31,6 +31,7 @@ from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.call_sheet import CallSheet, CallSheetRevision
 from ..schemas.call_sheet import (
     CallSheetCreate,
+    CallSheetEmailRequest,
     CallSheetDuplicate,
     CallSheetEventResponse,
     CallSheetList,
@@ -41,6 +42,7 @@ from ..schemas.call_sheet import (
     CallSheetSummary,
     CallSheetUpdate,
     ChangesResponse,
+    EmailQueued,
     EventList,
     HideRequest,
     MarkSentRequest,
@@ -55,7 +57,8 @@ from ..schemas.call_sheet import (
     RevisionSummary,
     StripDay,
 )
-from ..services import audit, callsheet_service as service
+from ..schemas.quote import EarlierSend, EmailDraft, EmailSuggestion
+from ..services import audit, callsheet_email_service as email_service, callsheet_service as service
 from ..services.document_pdf import pdf_from_rendered
 from ..services.pdf_service import PdfRenderError
 from .files import proxy_url_for
@@ -481,17 +484,19 @@ def revision_pdf(
     sheet_id: uuid.UUID,
     number: int,
     request: Request,
+    log_download: bool = True,
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_view),
 ):
-    """A 10-minute link to the PDF stored at release. Logged as downloaded."""
+    """A 10-minute link to the PDF stored at release. Logged as downloaded
+    (the review window passes `log_download=false` to look without logging)."""
     # The link is a path on this API (`/files/object`), not a presigned bucket
     # address: that is the LAN's, and the Cloudflare Tunnel's https page cannot
     # use it. (Not in the docstring: it is the OpenAPI description, and the
     # generated types would change with it.)
     row = _sheet(db, membership, sheet_id)
     rev = _revision(db, row, number)
-    key, filename = _run(db, lambda: service.download_target(db, row, rev, actor=_actor(request, membership)))
+    key, filename = _run(db, lambda: service.download_target(db, row, rev, actor=_actor(request, membership), log_download=log_download))
     return PdfLink(url=proxy_url_for(key, expires_hours=10 / 60, download_filename=filename))
 
 
@@ -512,6 +517,54 @@ def mark_sent(
     return CallSheetEventResponse(
         kind=entry.kind, at=entry.at, actor_name=names.get(entry.actor), revision_number=rev.number, payload=entry.payload or {}
     )
+
+
+@router.get("/call-sheets/{sheet_id}/revisions/{number}/email-draft", response_model=EmailDraft)
+def email_draft(sheet_id: uuid.UUID, number: int, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    """The review window's starting point: the strip's booked crew with an
+    email, the wording, the attachment. Sends nothing, writes nothing."""
+    row = _sheet(db, membership, sheet_id)
+    rev = _revision(db, row, number)
+    data = _run(db, lambda: email_service.compose(db, membership, row, rev))
+    return EmailDraft(
+        **{**data, "suggestions": [EmailSuggestion(**s) for s in data["suggestions"]],
+           "earlier": [EarlierSend(**e) for e in data["earlier"]]},
+    )
+
+
+@router.post("/call-sheets/{sheet_id}/revisions/{number}/send-email", response_model=EmailQueued, status_code=status.HTTP_202_ACCEPTED)
+def send_email(
+    sheet_id: uuid.UUID,
+    number: int,
+    body: CallSheetEmailRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """Queue revision n's stored PDF, one message per address. Answers at
+    once; the release log gets a "sent via email" line when the mail server
+    takes each message."""
+    from ..tasks.celery_app import send_task_safe
+    from ..tasks.email_tasks import send_call_sheet_email
+
+    row = _sheet(db, membership, sheet_id)
+    rev = _revision(db, row, number)
+    if body.cc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="A call sheet is sent to each address on its own, so there is no Cc. Add the address to To instead.",
+        )
+    jobs = _run(
+        db,
+        lambda: email_service.queue(
+            db, membership, row, rev, to=body.to, subject=body.subject, body=body.body,
+            copy_to_me=body.copy_to_me, send_again=body.send_again, actor=_actor(request, membership),
+        ),
+    )
+    # After the commit: the worker must find the revision as it was checked.
+    for job in jobs:
+        send_task_safe(send_call_sheet_email, job["to"], **job)
+    return EmailQueued(queued=len(jobs))
 
 
 @router.get("/call-sheets/{sheet_id}/events", response_model=EventList)

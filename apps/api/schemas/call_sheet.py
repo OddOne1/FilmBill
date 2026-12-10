@@ -207,5 +207,24 @@ class CallSheetEventResponse(BaseModel):
     payload: dict[str, Any]
 
 
+class CallSheetEmailRequest(BaseModel):
+    """One message per address, so the list may be a whole crew; there is no Cc."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    to: list[str] = Field(max_length=100)
+    cc: list[str] = Field(default_factory=list, max_length=30)
+    subject: str = Field(max_length=1000)
+    body: str = Field(max_length=20000)
+    copy_to_me: bool = False
+    send_again: bool = False
+
+
+class EmailQueued(BaseModel):
+    """How many messages were handed to the mail worker (one per address)."""
+
+    queued: int
+
+
 class EventList(BaseModel):
     events: list[CallSheetEventResponse]

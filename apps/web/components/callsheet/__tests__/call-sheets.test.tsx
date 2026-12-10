@@ -243,6 +243,44 @@ describe('the editor', () => {
     expect(lastPost(`/call-sheets/${SHEET_ID}/revisions/1/mark-sent`)!.body).toEqual({ via: 'print', recipients: 'Ben, Clara', note: null })
   })
 
+  it('opens the review-and-send window right after a release; closing it sends nothing', async () => {
+    use({ released: true })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF-1.7')))
+    await openEditor()
+    fireEvent.click(screen.getByRole('button', { name: 'Release revision 2' }))
+    const release = await screen.findByRole('dialog', {}, WAIT)
+    fireEvent.click(within(release).getByRole('button', { name: 'Release revision 2' }))
+    const window_ = await screen.findByRole('dialog', { name: /Review and send call sheet revision 1/ }, WAIT)
+    await waitFor(() => expect(stub.calls.gets).toContain(`/call-sheets/${SHEET_ID}/revisions/1/email-draft`), WAIT)
+    // Looking at the PDF is not a download.
+    await waitFor(() => expect(stub.calls.gets).toContain(`/call-sheets/${SHEET_ID}/revisions/1/pdf?log_download=false`), WAIT)
+    expect(stub.calls.gets).not.toContain(`/call-sheets/${SHEET_ID}/revisions/1/pdf`)
+    fireEvent.click(within(window_).getByRole('button', { name: /Close|Cancel/ }))
+    expect(stub.calls.posts.filter((p) => p.path.endsWith('/send-email'))).toHaveLength(0)
+    vi.unstubAllGlobals()
+  })
+
+  it('reviews a released revision: nobody is preselected, no Cc, Add all, one send request', async () => {
+    use({ released: true })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF-1.7')))
+    await openEditor()
+    const revision = within(screen.getByTestId('revisions')).getByTestId('revision')
+    fireEvent.click(within(revision).getByTestId('review-and-send'))
+    const dialog = await screen.findByRole('dialog', { name: /Review and send call sheet revision 1/ }, WAIT)
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Add all 2/ })).toBeTruthy(), WAIT)
+    expect(within(dialog).queryByLabelText('Cc addresses')).toBeNull()
+    expect(within(dialog).queryByLabelText('Remove anna@example.com')).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: /Add all 2/ }))
+    expect(within(dialog).getByLabelText('Remove anna@example.com')).toBeTruthy()
+    expect(within(dialog).getByLabelText('Remove ben@example.com')).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Send/ }))
+    await waitFor(() => expect(lastPost(`/call-sheets/${SHEET_ID}/revisions/1/send-email`)).toBeTruthy(), WAIT)
+    const body = lastPost(`/call-sheets/${SHEET_ID}/revisions/1/send-email`)!.body as Record<string, unknown>
+    expect(body.to).toEqual(['anna@example.com', 'ben@example.com'])
+    expect(body.cc).toEqual([])
+    vi.unstubAllGlobals()
+  })
+
   it('a release waits for unsaved layout changes and says why', async () => {
     await openEditor()
     selectBlock('notes')

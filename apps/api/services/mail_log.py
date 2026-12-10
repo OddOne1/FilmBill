@@ -45,6 +45,8 @@ MAIL_KINDS = (
     "test",
     #: Q3: a document (a quote's PDF) sent to a customer.
     "document",
+    #: A released call sheet revision sent to one crew member.
+    "call_sheet",
     "other",
 )
 
@@ -68,6 +70,7 @@ MAIL_TASK_KINDS = {
     "apps.api.tasks.email_tasks.send_security_notice_email": "security_notice",
     "apps.api.tasks.email_tasks.send_invite_email": "invite",
     "apps.api.tasks.email_tasks.send_document_email": "document",
+    "apps.api.tasks.email_tasks.send_call_sheet_email": "call_sheet",
 }
 
 #: Reasons written on `not_sent` rows. Admin-only text: these appear in the

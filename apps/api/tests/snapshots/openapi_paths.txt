@@ -24,6 +24,7 @@ GET /call-sheets/{sheet_id}/events
 GET /call-sheets/{sheet_id}/resolved
 GET /call-sheets/{sheet_id}/revisions
 GET /call-sheets/{sheet_id}/revisions/{number}
+GET /call-sheets/{sheet_id}/revisions/{number}/email-draft
 GET /call-sheets/{sheet_id}/revisions/{number}/pdf
 GET /catalog/categories
 GET /catalog/items
@@ -262,6 +263,7 @@ POST /call-sheets/{sheet_id}/preview/pdf
 POST /call-sheets/{sheet_id}/release
 POST /call-sheets/{sheet_id}/restore
 POST /call-sheets/{sheet_id}/revisions/{number}/mark-sent
+POST /call-sheets/{sheet_id}/revisions/{number}/send-email
 POST /catalog/categories
 POST /catalog/categories/{category_id}/deactivate
 POST /catalog/categories/{category_id}/reactivate

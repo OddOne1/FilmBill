@@ -22,6 +22,7 @@ import { GearTab } from './gear-tab'
 import { LocationsTab } from './locations-tab'
 import { CallSheetsList } from '@/components/callsheet/call-sheets-list'
 import { CreateQuoteButton, QuotesTable } from '@/components/quotes/quotes-list'
+import { InvoicesTable, NewInvoiceButton } from '@/components/invoices/invoices-list'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
 
@@ -40,7 +41,38 @@ import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
  * "somebody corrected the name".
  */
 
-type Tab = 'overview' | 'calendar' | 'crew' | 'gear' | 'locations' | 'callsheets' | 'budgets' | 'quotes'
+type Tab = 'overview' | 'calendar' | 'crew' | 'gear' | 'locations' | 'callsheets' | 'budgets' | 'quotes' | 'invoices'
+
+/** Project → Invoices: this project's invoices and credit notes, and New invoice for it. */
+function ProjectInvoices({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+  return (
+    <section className="mt-5 space-y-6" aria-label="Invoices">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-semibold text-text-primary">Invoices</h2>
+          <span className="ml-auto">
+            <NewInvoiceButton canEdit={canEdit} projectId={projectId} />
+          </span>
+        </div>
+        <InvoicesTable
+          kind="invoice"
+          projectId={projectId}
+          showProject={false}
+          emptyText="No invoices for this project yet. Open a quote of this project and choose Create invoice, or start a free one with New invoice."
+        />
+      </div>
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold text-text-primary">Credit notes</h2>
+        <InvoicesTable
+          kind="credit_note"
+          projectId={projectId}
+          showProject={false}
+          emptyText="No credit notes for this project."
+        />
+      </div>
+    </section>
+  )
+}
 
 const TABS: {
   key: Tab
@@ -50,6 +82,7 @@ const TABS: {
   needsLocations?: boolean
   needsCallSheets?: boolean
   needsQuotes?: boolean
+  needsInvoices?: boolean
 }[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'calendar', label: 'Calendar' },
@@ -63,6 +96,8 @@ const TABS: {
   { key: 'budgets', label: 'Budgets' },
   // Q1. The project's quotes; for the people who see budget prices.
   { key: 'quotes', label: 'Quotes', needsQuotes: true },
+  // The project's invoices and credit notes; `invoices.view` is what the sidebar entry needs too.
+  { key: 'invoices', label: 'Invoices', needsInvoices: true },
 ]
 
 export default function ProjectDetailPage() {
@@ -154,7 +189,8 @@ export default function ProjectDetailPage() {
                 (!entry.needsDevices || access.canViewDevices) &&
                 (!entry.needsLocations || can('locations.view')) &&
                 (!entry.needsCallSheets || can('callsheets.view')) &&
-                (!entry.needsQuotes || can('quotes.view')),
+                (!entry.needsQuotes || can('quotes.view')) &&
+                (!entry.needsInvoices || can('invoices.view')),
             ).map((entry) => (
               <button
                 key={entry.key}
@@ -205,6 +241,7 @@ export default function ProjectDetailPage() {
           )}
           {tab === 'budgets' && <BudgetsTab project={project} />}
           {tab === 'quotes' && can('quotes.view') && <ProjectQuotes projectId={project.id} canEdit={can('quotes.edit')} />}
+          {tab === 'invoices' && can('invoices.view') && <ProjectInvoices projectId={project.id} canEdit={can('invoices.edit')} />}
         </>
       )}
     </div>
