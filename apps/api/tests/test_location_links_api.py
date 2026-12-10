@@ -38,8 +38,8 @@ from .company_factories import (
 JUL = lambda day: date(2026, 7, day)  # noqa: E731
 ISO = lambda day: f"2026-07-{day:02d}"  # noqa: E731
 
-STUDIO_LINK = "https://www.google.com/maps/search/?api=1&query=Hauptstra%C3%9Fe%201%2C%202340%20M%C3%B6dling%2C%20AT"
-BARN_LINK = "https://www.google.com/maps/search/?api=1&query=48.3297%2C16.0542"
+STUDIO_LINK = "https://www.openstreetmap.org/search?query=Hauptstra%C3%9Fe%201%2C%202340%20M%C3%B6dling%2C%20AT"
+BARN_LINK = "https://www.openstreetmap.org/?mlat=48.3297&mlon=16.0542#map=17/48.3297/16.0542"
 
 
 @pytest.fixture
@@ -280,12 +280,12 @@ def test_the_crew_row_shows_the_stay_and_the_route_from_it(pg_client, pg_db, wor
     assert [(s["hotel"]["name"], s["check_in"], s["check_out"]) for s in stays] == [("Hotel Test", ISO(7), ISO(10))]
     # From the hotel's coordinates to where 7 July happens: Studio Wien.
     assert stays[0]["route_link"] == (
-        "https://www.google.com/maps/dir/?api=1&origin=48.1986%2C16.3417"
-        "&destination=Hauptstra%C3%9Fe%201%2C%202340%20M%C3%B6dling%2C%20AT"
+        "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&from=48.1986%2C16.3417"
+        "&to=Hauptstra%C3%9Fe%201%2C%202340%20M%C3%B6dling%2C%20AT"
     )
     _bulk(pg_client, world, [7], world["barn"])
     assert _crew(pg_client, world)["hotel_stays"][0]["route_link"] == (
-        "https://www.google.com/maps/dir/?api=1&origin=48.1986%2C16.3417&destination=48.3297%2C16.0542"
+        "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=48.1986%2C16.3417%3B48.3297%2C16.0542"
     )
 
 
@@ -295,9 +295,15 @@ def test_two_hotels_the_route_starts_inside_each_stay(pg_client, pg_db, world):
     _stay(pg_client, world, world["hotel"], 7, 9)
     _stay(pg_client, world, world["hotel_two"], 9, 10)
     stays = _crew(pg_client, world)["hotel_stays"]
-    assert [(s["hotel"]["name"], s["route_link"].split("destination=")[1]) for s in stays] == [
-        ("Hotel Test", "Hauptstra%C3%9Fe%201%2C%202340%20M%C3%B6dling%2C%20AT"),
-        ("Hotel Zwei", "48.3297%2C16.0542"),
+    # Hotel Test has a position, the studio only an address, so the route uses
+    # `from`/`to`; Hotel Zwei is only a city ("Wien") and the barn has a position.
+    assert [(s["hotel"]["name"], s["route_link"]) for s in stays] == [
+        (
+            "Hotel Test",
+            "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&from=48.1986%2C16.3417"
+            "&to=Hauptstra%C3%9Fe%201%2C%202340%20M%C3%B6dling%2C%20AT",
+        ),
+        ("Hotel Zwei", "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&from=Wien&to=48.3297%2C16.0542"),
     ]
 
 

@@ -68,12 +68,13 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # Valkey, not Redis 7.4+ (RSALv2/SSPLv1): see docs/licences.md.
       redis:
-        image: redis:7-alpine
+        image: valkey/valkey:9.2.2-alpine
         ports:
           - 6379:6379
         options: >-
-          --health-cmd "redis-cli ping"
+          --health-cmd "valkey-cli ping"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -117,7 +118,7 @@ jobs:
       # harness, not the server (rule 17b).
       - name: Start Gotenberg
         run: |
-          docker run -d --name gotenberg -p 3000:3000 gotenberg/gotenberg:8.21.1 gotenberg \
+          docker run -d --name gotenberg -p 3000:3000 gotenberg/gotenberg:8.40.0 gotenberg \
             '--chromium-allow-list=^(file:///tmp/.*|data:.*)' \
             '--chromium-deny-list=^(?!(file:///tmp/|data:)).*' \
             '--chromium-disable-javascript=true' \

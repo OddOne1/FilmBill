@@ -28,7 +28,7 @@
        "is_active": true,
        "latitude": "48.208200",
        "longitude": "16.373800",
-       "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+       "map_link": "https://www.openstreetmap.org/?mlat=48.2082&mlon=16.3738#map=17/48.2082/16.3738",
        "name": "Studio Wien",
        "uses": [
         "shoot"
@@ -64,7 +64,7 @@
        "is_active": true,
        "latitude": "48.208200",
        "longitude": "16.373800",
-       "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+       "map_link": "https://www.openstreetmap.org/?mlat=48.2082&mlon=16.3738#map=17/48.2082/16.3738",
        "name": "Studio Wien",
        "uses": [
         "shoot"
@@ -100,7 +100,7 @@
        "is_active": true,
        "latitude": "48.208200",
        "longitude": "16.373800",
-       "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+       "map_link": "https://www.openstreetmap.org/?mlat=48.2082&mlon=16.3738#map=17/48.2082/16.3738",
        "name": "Studio Wien",
        "uses": [
         "shoot"
@@ -139,7 +139,7 @@
      "is_active": true,
      "latitude": "48.208200",
      "longitude": "16.373800",
-     "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+     "map_link": "https://www.openstreetmap.org/?mlat=48.2082&mlon=16.3738#map=17/48.2082/16.3738",
      "name": "Studio Wien",
      "uses": [
       "shoot"
@@ -1194,7 +1194,7 @@
       "name": "Hotel Post",
       "overridden": {},
       "phone": "+43 316 123456",
-      "route_link": "https://www.google.com/maps/dir/?api=1&origin=Wien&destination=48.2082%2C16.3738"
+      "route_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&from=Wien&to=48.2082%2C16.3738"
      }
     ],
     "language": "en",
@@ -1291,11 +1291,11 @@
        "Wed 15 Jul"
       ],
       "key": "00000000-0000-4000-8000-000000000003",
-      "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+      "map_link": "https://www.openstreetmap.org/?mlat=48.2082&mlon=16.3738#map=17/48.2082/16.3738",
       "name": "Studio Wien",
       "overridden": {},
       "phone": null,
-      "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADbUlEQVR4nO2cQY7jNhBFX4UCeikDPsAchb5BzpQjzQ2ko/QBApDLBij8LEhK8iQIMOOB7FYXFw3J8gNIuJr167toEz895j9+ngGHHHLok0LZ2rgB7fICZpfFmM0M8tAf2HD09Bw6HgqSJEE2I6Yg6X0ACCKqYDeAKElKx0/PoSdA7X8f0F8XgLFQN49bftP+9inTc+hAaPjh3qLA4rTUByIvJvK1PGd6Dh0O3UXEWAaRL2i2IINQjPE/ipEXX5NDj0B9K+ijxkEUEL9fjDitj0YB+djpOfQUaKlVBOQ3ERNA7sqSPGA3gLkXIZ9iTQ79KoR2I4GmsbTX1ivWcqQ9ePE1OfQIhJR69RkTENXjoO4WgKRSH8DoEXFyaP24pS02JJUaKj1ACs2K8Ig4O9Q/aahhUT/zNQQ0EZofEVOQJoJHxLmhNUOEKhxacliFwzR2RTHRU4xHxJkhdhliG7HehpZJpupn98TiEXFmaA2GoKYoUksTPWFIdXvYFSEvviaHHoF69ZmA+tVWomeILirrA2iywiPi1FATkFJXCnUrSACEqiPaRjF2geERcWZogFEYrAZ2Qsy3UIDFRDZEHorF9zfZ0dNz6HBo9RkKvdbQXlGsRci+9HjxNTn0CLRzsZsblaCZEmlVD6Paldcap4dWF3tfXNSNotacqavNqjc8Is4O7Vzsdpt6rVHrCujpJHVTwiPizNAA+VoVo8jXYvF7KLRmmb+rkjRGEBmYL+nQ6Tl0OPQvu7LWl1vCcD/ii0G9A2KVkluFIa0VhkfE14IWA5baaK2pvr70finAbiy2SY1PsSaHfhW663uA3jGzqz+guhWtQHVleXKo64ix+xHTuNoTm45YrSvPGqeHend+HooALL4PxRhTLS5an34e0GyhuIt9fqibTmNrsN0O8/WNYnvramq/+JocegT6sRe7jfv+iCoreuR4RJwd2s6Gj10zVANi/GgO1a3/Ib772fCTQ3fd+dq+AN26qbTvr/MeqtNDVVkahNKv3mTkq4AP0/znMmi+LQaE/r4XX5NDvw8KImrLFUHt5F/dQT7Mfz/i/NCu87Y7DgCbqNwZVu5HfAXo/mz4MhC1DO02V2dCBgHI10JM10On59BToO1s+ICm/CZmG3qnRB7QxGJm38oeOm56Dh0Kmf96oUMOOfQ/4x87OSaqsdBm0wAAAABJRU5ErkJggg==",
+      "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADaklEQVR4nO2cXYqkShBGT4xCPSrcBfRS0h30kppZ0t2BLqUX0GA+NijfPOSP1ly4MNRQ42SHD5KlHjCpqMiILyLLxC8fy7dfZ8Ahhxz6S6Fo+ZjYDWJPGVn9COWh/tmv59DzoU6SJIg9LONuEG+yiU5QrIQgSVqf/3oOPRXqATDoNqDbjOEjXdPy8mlaXgXL2AFxhPDvc1/PoT8M7aaZTjB8GuG9rh8XeT2Hng0NGxAtm8UygmY62dt6iddz6BlQXiHq57x+xBEF7T1hBREBBkEaXXxODj0K7SmLgHgTYQWb6GRTvMmmkmuwmJnZ+PzXc+ipUJ9/+wDE3QQbLC9b8gzZPXB2I5efk0OPQEhryT7DCpqHDYI2SGnpCinASNcGSfPF5+TQIxCStmQH+duHrD3M5MhS85CliDRyi2gd6mRvayebyAaSjiDJ3tasXloSrKJrlo1D2QSCtuIPyom8anSC4XAjnfuItqHyJQ8bhGOUwopsEclAgtwivgLUH0MRdwNuYhlXtIwdLK8bBrtpGT/IItbF5+TQg1BSKmtpa9gAdkshxJF/pDqY1z5bhyg5RF0S6MqCIem0ftTlxFeNpqGScw7528+hJPlaMpV5UAo0AY8jGodKujnkXCPZQdUooKwk5Tn3EV8C0hxvtcS5G8sIEG/SzG7p7hR7CO8eRzQO9akThuHDBJ+m5bWThTXXMSwICEoFj15e+2weIjfUASmYANAMVZSA88kjy9YhTvWKNKo35qpU1kzELaJ9iLvkolQ856GUQvPd/Ihrlu1DJ4s4so6yftQmbbLzSJ/dIlqGcjW8qlGnsCJIKkJFFadcj2gdKj6ixhE6ZKpDl6p6hMcRzUOlh2rt9HNKkZurthJt1pXELaJl6BxHJJGyytbh5CiOu+4jGodyNTzMe2/h/SaDToT3Y9vOXrd91cr5xefk0CNQCRzulonDURShovbOuI/4AtCxN3z4zJs20gmwid1sSiPwPsv2obvufB1SBHDWI7o7R3HxOTn0OJT/FwJydTO1yABlG+ietnPZ5F11rUP9zxeWl9xVB5RtoEFgYd5NxH+2y8/Jod8JpYaI72OVJ7RhU+yTKOH7PtuH/hNHhCpqw1mPODfrX3xODj0C3e3tO6qgpf0Wjl09NQ91i2gZMv/3Qocccuh/jh+VSPGdNxXwIgAAAABJRU5ErkJggg==",
       "source_link": null
      }
     ],
@@ -1528,7 +1528,7 @@
       "name": "Hotel Post",
       "overridden": {},
       "phone": "+43 316 123456",
-      "route_link": "https://www.google.com/maps/dir/?api=1&origin=Wien&destination=48.2082%2C16.3738"
+      "route_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&from=Wien&to=48.2082%2C16.3738"
      }
     ],
     "language": "en",
@@ -1625,11 +1625,11 @@
        "Wed 15 Jul"
       ],
       "key": "00000000-0000-4000-8000-000000000003",
-      "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+      "map_link": "https://www.openstreetmap.org/?mlat=48.2082&mlon=16.3738#map=17/48.2082/16.3738",
       "name": "Studio Wien",
       "overridden": {},
       "phone": null,
-      "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADbUlEQVR4nO2cQY7jNhBFX4UCeikDPsAchb5BzpQjzQ2ko/QBApDLBij8LEhK8iQIMOOB7FYXFw3J8gNIuJr167toEz895j9+ngGHHHLok0LZ2rgB7fICZpfFmM0M8tAf2HD09Bw6HgqSJEE2I6Yg6X0ACCKqYDeAKElKx0/PoSdA7X8f0F8XgLFQN49bftP+9inTc+hAaPjh3qLA4rTUByIvJvK1PGd6Dh0O3UXEWAaRL2i2IINQjPE/ipEXX5NDj0B9K+ijxkEUEL9fjDitj0YB+djpOfQUaKlVBOQ3ERNA7sqSPGA3gLkXIZ9iTQ79KoR2I4GmsbTX1ivWcqQ9ePE1OfQIhJR69RkTENXjoO4WgKRSH8DoEXFyaP24pS02JJUaKj1ACs2K8Ig4O9Q/aahhUT/zNQQ0EZofEVOQJoJHxLmhNUOEKhxacliFwzR2RTHRU4xHxJkhdhliG7HehpZJpupn98TiEXFmaA2GoKYoUksTPWFIdXvYFSEvviaHHoF69ZmA+tVWomeILirrA2iywiPi1FATkFJXCnUrSACEqiPaRjF2geERcWZogFEYrAZ2Qsy3UIDFRDZEHorF9zfZ0dNz6HBo9RkKvdbQXlGsRci+9HjxNTn0CLRzsZsblaCZEmlVD6Paldcap4dWF3tfXNSNotacqavNqjc8Is4O7Vzsdpt6rVHrCujpJHVTwiPizNAA+VoVo8jXYvF7KLRmmb+rkjRGEBmYL+nQ6Tl0OPQvu7LWl1vCcD/ii0G9A2KVkluFIa0VhkfE14IWA5baaK2pvr70finAbiy2SY1PsSaHfhW663uA3jGzqz+guhWtQHVleXKo64ix+xHTuNoTm45YrSvPGqeHend+HooALL4PxRhTLS5an34e0GyhuIt9fqibTmNrsN0O8/WNYnvramq/+JocegT6sRe7jfv+iCoreuR4RJwd2s6Gj10zVANi/GgO1a3/Ib772fCTQ3fd+dq+AN26qbTvr/MeqtNDVVkahNKv3mTkq4AP0/znMmi+LQaE/r4XX5NDvw8KImrLFUHt5F/dQT7Mfz/i/NCu87Y7DgCbqNwZVu5HfAXo/mz4MhC1DO02V2dCBgHI10JM10On59BToO1s+ICm/CZmG3qnRB7QxGJm38oeOm56Dh0Kmf96oUMOOfQ/4x87OSaqsdBm0wAAAABJRU5ErkJggg==",
+      "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADaklEQVR4nO2cXYqkShBGT4xCPSrcBfRS0h30kppZ0t2BLqUX0GA+NijfPOSP1ly4MNRQ42SHD5KlHjCpqMiILyLLxC8fy7dfZ8Ahhxz6S6Fo+ZjYDWJPGVn9COWh/tmv59DzoU6SJIg9LONuEG+yiU5QrIQgSVqf/3oOPRXqATDoNqDbjOEjXdPy8mlaXgXL2AFxhPDvc1/PoT8M7aaZTjB8GuG9rh8XeT2Hng0NGxAtm8UygmY62dt6iddz6BlQXiHq57x+xBEF7T1hBREBBkEaXXxODj0K7SmLgHgTYQWb6GRTvMmmkmuwmJnZ+PzXc+ipUJ9/+wDE3QQbLC9b8gzZPXB2I5efk0OPQEhryT7DCpqHDYI2SGnpCinASNcGSfPF5+TQIxCStmQH+duHrD3M5MhS85CliDRyi2gd6mRvayebyAaSjiDJ3tasXloSrKJrlo1D2QSCtuIPyom8anSC4XAjnfuItqHyJQ8bhGOUwopsEclAgtwivgLUH0MRdwNuYhlXtIwdLK8bBrtpGT/IItbF5+TQg1BSKmtpa9gAdkshxJF/pDqY1z5bhyg5RF0S6MqCIem0ftTlxFeNpqGScw7528+hJPlaMpV5UAo0AY8jGodKujnkXCPZQdUooKwk5Tn3EV8C0hxvtcS5G8sIEG/SzG7p7hR7CO8eRzQO9akThuHDBJ+m5bWThTXXMSwICEoFj15e+2weIjfUASmYANAMVZSA88kjy9YhTvWKNKo35qpU1kzELaJ9iLvkolQ856GUQvPd/Ihrlu1DJ4s4so6yftQmbbLzSJ/dIlqGcjW8qlGnsCJIKkJFFadcj2gdKj6ixhE6ZKpDl6p6hMcRzUOlh2rt9HNKkZurthJt1pXELaJl6BxHJJGyytbh5CiOu+4jGodyNTzMe2/h/SaDToT3Y9vOXrd91cr5xefk0CNQCRzulonDURShovbOuI/4AtCxN3z4zJs20gmwid1sSiPwPsv2obvufB1SBHDWI7o7R3HxOTn0OJT/FwJydTO1yABlG+ietnPZ5F11rUP9zxeWl9xVB5RtoEFgYd5NxH+2y8/Jod8JpYaI72OVJ7RhU+yTKOH7PtuH/hNHhCpqw1mPODfrX3xODj0C3e3tO6qgpf0Wjl09NQ91i2gZMv/3Qocccuh/jh+VSPGdNxXwIgAAAABJRU5ErkJggg==",
       "source_link": null
      }
     ],

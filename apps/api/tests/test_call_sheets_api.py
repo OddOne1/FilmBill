@@ -296,7 +296,7 @@ def test_qr_code_and_map_link_only_with_coordinates(pg_client, pg_db, world):
     sheet = _create(pg_client, world, days=["2026-07-14"])
     entry = _resolved(pg_client, world, sheet["id"])["data"]["locations"]["entries"][0]
     assert entry["name"] == "Studio Wien" and entry["coordinates"] == "48.2082, 16.3738"
-    assert entry["map_link"] == "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738"
+    assert entry["map_link"] == "https://www.openstreetmap.org/?mlat=48.2082&mlon=16.3738#map=17/48.2082/16.3738"
     assert entry["qr"].startswith("data:image/png;base64,")
     html = _preview(pg_client, world, sheet["id"])["html"]
     assert '<img class="lc-qr" src="data:image/png;base64,' in html
@@ -345,7 +345,7 @@ def test_hotels_list_guests_of_this_strip_with_a_route(pg_client, world):
     hotels = _resolved(pg_client, world, sheet["id"])["data"]["hotels"]["entries"]
     assert [(h["name"], [g["name"] for g in h["guests"]]) for h in hotels] == [("Hotel Post", ["Anna Berger"])]
     assert hotels[0]["guests"][0]["check_in"] == "Mon 13 Jul" and hotels[0]["guests"][0]["check_out"] == "Thu 16 Jul"
-    assert hotels[0]["route_link"].startswith("https://www.google.com/maps/dir/?api=1&origin=")
+    assert hotels[0]["route_link"].startswith("https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&")
 
 
 # ─── overrides and hiding ───────────────────────────────────────────────────

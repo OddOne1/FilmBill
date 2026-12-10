@@ -28,8 +28,9 @@ def test_both_positions_give_two_links_with_the_right_ends(pg_client, world):
     _stay(pg_client, world, world["hotel"])
     stay = _crew(pg_client, world)["hotel_stays"][0]
     hotel, barn = "48.1986%2C16.3417", "48.3297%2C16.0542"
-    assert stay["route_link"] == f"https://www.google.com/maps/dir/?api=1&origin={hotel}&destination={barn}"
-    assert stay["route_back_link"] == f"https://www.google.com/maps/dir/?api=1&origin={barn}&destination={hotel}"
+    route = "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route="
+    assert stay["route_link"] == f"{route}{hotel}%3B{barn}"
+    assert stay["route_back_link"] == f"{route}{barn}%3B{hotel}"
     assert stay["route_missing"] is None
     # The Locations tab's guest row: the same two links.
     _body, guests = _guest(pg_client, world)
@@ -60,8 +61,8 @@ def test_the_guest_row_route_uses_the_first_day_inside_the_stay(pg_client, world
     _bulk(pg_client, world, [9], world["barn"])
     _stay(pg_client, world, world["hotel"], 9, 10)
     _body, guests = _guest(pg_client, world)
-    assert guests[0]["route_link"].endswith("destination=48.3297%2C16.0542")
-    assert guests[0]["route_back_link"].startswith("https://www.google.com/maps/dir/?api=1&origin=48.3297%2C16.0542")
+    assert guests[0]["route_link"].endswith("%3B48.3297%2C16.0542")
+    assert guests[0]["route_back_link"].startswith("https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=48.3297%2C16.0542%3B")
 
 
 def test_a_stay_with_no_working_day_inside_it_says_so_on_the_guest_row(pg_client, world):

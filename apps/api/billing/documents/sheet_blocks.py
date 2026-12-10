@@ -369,7 +369,7 @@ def _locations_sample(settings: dict, size: int) -> dict:
                 "name": "Studio Wien",
                 "address": "Spitalgasse 23, 1090 Wien, AT",
                 "coordinates": "48.2082, 16.3738",
-                "map_link": "https://www.google.com/maps/search/?api=1&query=48.2082%2C16.3738",
+                "map_link": "https://www.openstreetmap.org/?mlat=48.2082&mlon=16.3738#map=17/48.2082/16.3738",
                 "qr": None,
                 "access_notes": "Gate B, parking in the courtyard.",
                 "contact": "Front desk, +43 1 234 567",
@@ -444,7 +444,7 @@ def _hotels_sample(settings: dict, size: int) -> dict:
                 "name": "Hotel Post",
                 "address": "Hauptplatz 1, 8010 Graz, AT",
                 "phone": "+43 316 123 456",
-                "route_link": "https://www.google.com/maps/dir/?api=1&origin=Hotel&destination=Set",
+                "route_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&from=Hotel&to=Set",
                 "guests": guests,
             }
         ],

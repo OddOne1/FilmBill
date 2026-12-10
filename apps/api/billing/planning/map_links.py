@@ -5,11 +5,13 @@ location record already holds — **no key, no account, no request to any
 outside service** (SCOPE, L1). Opening the link is the only moment a map
 provider is involved, and that happens in the person's own browser.
 
-* `map_link(place)` — `https://www.google.com/maps/search/?api=1&query=…`
-  from the coordinates when both exist, else from the address, else `None`.
-* `directions_link(origin, destination)` — `…/maps/dir/?api=1&origin=…&
-  destination=…`, each end chosen the same way; `None` when either end has
-  nothing to point at.
+* `map_link(place)` — an OpenStreetMap link: `…/?mlat=…&mlon=…#map=17/…/…`
+  from the coordinates when both exist, else `…/search?query=…` from the
+  address, else `None`.
+* `directions_link(origin, destination)` — OpenStreetMap's directions page
+  (routing by the open OSRM engine): `…/directions?engine=…&route=a;b` when
+  both ends have coordinates, else `…&from=…&to=…`, each end chosen the same
+  way; `None` when either end has nothing to point at.
 * `parse_coordinates(text)` — "48.2082, 16.3738", "48.2082 16.3738" or
   "48.2082;16.3738", a decimal comma tolerated ("48,2082; 16,3738"); returns
   a `ParsedCoordinates` with both numbers, or with a `refusal` sentence.
@@ -28,8 +30,15 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Optional, Protocol
 from urllib.parse import quote
 
-MAP_SEARCH_URL = "https://www.google.com/maps/search/?api=1&query="
-MAP_DIRECTIONS_URL = "https://www.google.com/maps/dir/?api=1"
+# Generated links go to OpenStreetMap, never to a proprietary map service:
+# every tool and service FilmBill uses is open source or self-built
+# (docs/licences.md). Links PASTED INTO FilmBill from Google or Apple Maps are
+# still read (see "Pasted Google / Apple Maps links" below) — that is parsing
+# text the person brought, not sending anybody there.
+MAP_VIEW_URL = "https://www.openstreetmap.org/"
+MAP_SEARCH_URL = "https://www.openstreetmap.org/search?query="
+MAP_DIRECTIONS_URL = "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car"
+MAP_ZOOM = 17
 
 #: Six decimals, the database column's scale.
 COORDINATE_PLACES = Decimal("0.000001")
@@ -176,12 +185,20 @@ def address_text(place: Place) -> Optional[str]:
     return ", ".join(present) if present else None
 
 
+def _coordinates(place: Optional[Place]) -> Optional[tuple[str, str]]:
+    """Latitude and longitude as plain text when BOTH exist, else None."""
+    if place is None or place.latitude is None or place.longitude is None:
+        return None
+    return _plain(Decimal(place.latitude)), _plain(Decimal(place.longitude))
+
+
 def _target(place: Optional[Place]) -> Optional[str]:
     """Coordinates when BOTH exist, else the address, else None."""
     if place is None:
         return None
-    if place.latitude is not None and place.longitude is not None:
-        return f"{_plain(Decimal(place.latitude))},{_plain(Decimal(place.longitude))}"
+    pair = _coordinates(place)
+    if pair is not None:
+        return f"{pair[0]},{pair[1]}"
     return address_text(place)
 
 
@@ -190,6 +207,10 @@ def _encode(text: str) -> str:
 
 
 def map_link(place: Optional[Place]) -> Optional[str]:
+    pair = _coordinates(place)
+    if pair is not None:
+        lat, lng = pair
+        return f"{MAP_VIEW_URL}?mlat={_encode(lat)}&mlon={_encode(lng)}#map={MAP_ZOOM}/{lat}/{lng}"
     target = _target(place)
     if target is None:
         return None
@@ -201,7 +222,11 @@ def directions_link(origin: Optional[Place], destination: Optional[Place]) -> Op
     end = _target(destination)
     if start is None or end is None:
         return None
-    return f"{MAP_DIRECTIONS_URL}&origin={_encode(start)}&destination={_encode(end)}"
+    if _coordinates(origin) is not None and _coordinates(destination) is not None:
+        # Two positions: OpenStreetMap's own `route=lat,lon;lat,lon` form.
+        return f"{MAP_DIRECTIONS_URL}&route={_encode(start)}%3B{_encode(end)}"
+    # An address on either end: the page looks it up from `from` and `to`.
+    return f"{MAP_DIRECTIONS_URL}&from={_encode(start)}&to={_encode(end)}"
 
 
 # ─── Pasted Google / Apple Maps links (L1b) ─────────────────────────────────
