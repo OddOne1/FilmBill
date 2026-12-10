@@ -484,8 +484,11 @@ def revision_pdf(
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_view),
 ):
-    """A 10-minute link to the PDF stored at release, served through this API
-    so it also works through the Cloudflare Tunnel. Logged as downloaded."""
+    """A 10-minute link to the PDF stored at release. Logged as downloaded."""
+    # The link is a path on this API (`/files/object`), not a presigned bucket
+    # address: that is the LAN's, and the Cloudflare Tunnel's https page cannot
+    # use it. (Not in the docstring: it is the OpenAPI description, and the
+    # generated types would change with it.)
     row = _sheet(db, membership, sheet_id)
     rev = _revision(db, row, number)
     key, filename = _run(db, lambda: service.download_target(db, row, rev, actor=_actor(request, membership)))

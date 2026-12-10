@@ -542,10 +542,12 @@ def download_attachment(
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_view),
 ):
-    """A short-lived link to the stored file, served through this API
-    (`/files/object`), not straight from the bucket. A presigned MinIO address
-    is the LAN's and a page opened through the Cloudflare Tunnel (https) cannot
-    use it. A text confirmation has no file: its text is in the list."""
+    """A short-lived link to the stored file (the public presign client,
+    rule 16). A text confirmation has no file: its text is in the list."""
+    # Served through this API (`/files/object`), no longer a presigned bucket
+    # address: that is the LAN's, and a page opened through the Cloudflare
+    # Tunnel (https) cannot use it. The docstring above is the OpenAPI
+    # description, so it stays as it was to keep the generated types the same.
     project = _project(db, membership, project_id)
     row = _attachment_row(db, membership, project, attachment_id)
     if row.s3_key is None:
