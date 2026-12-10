@@ -620,6 +620,17 @@ def test_the_invoice_download_is_the_stored_pdf_never_a_new_render(pg_client, pg
     assert methods == ["downloaded", "downloaded"]
 
 
+def test_looking_at_the_stored_invoice_pdf_in_the_review_window_is_not_a_download(pg_client, world, s3, gotenberg_stub):
+    done = _final_invoice(pg_client, world)
+    looked = pg_client.get(f"/invoices/{done['id']}/pdf", headers=_h(world), params={"log_download": "false"})
+    assert looked.status_code == 200 and hashlib.sha256(looked.content).hexdigest() == done["versions"][-1]["pdf_sha256"]
+    world["db"].expire_all()
+    assert world["db"].query(DocumentDispatch).filter_by(document_id=uuid.UUID(done["id"])).count() == 0
+    pg_client.get(f"/invoices/{done['id']}/pdf", headers=_h(world))
+    world["db"].expire_all()
+    assert world["db"].query(DocumentDispatch).filter_by(document_id=uuid.UUID(done["id"])).count() == 1
+
+
 def test_a_stored_invoice_pdf_that_changed_is_refused(pg_client, world, s3, gotenberg_stub):
     done = _final_invoice(pg_client, world)
     key = next(k for k in s3.objects if "/invoices/" in k)

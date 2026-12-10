@@ -268,7 +268,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
               onClick={() => setDialog('email')}
               data-testid="send-email"
             >
-              <Mail className="h-3.5 w-3.5" /> Send via email…
+              <Mail className="h-3.5 w-3.5" /> Review and send…
             </Button>
             {emailWhy && (
               <span className="text-xs text-text-tertiary" data-testid="send-email-reason">
@@ -427,10 +427,10 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
           quote={quote}
           open
           onOpenChange={(o) => !o && setDialog(null)}
-          onDone={(done, after) => {
+          // Right after the number is taken the review window opens: PDF, Download, Print, Send. Closing it sends nothing.
+          onDone={(done) => {
             show(done)
-            if (after === 'download') void download(false, done.id, fileName(done))
-            if (after === 'email') setDialog('email')
+            setDialog('email')
           }}
         />
       )}

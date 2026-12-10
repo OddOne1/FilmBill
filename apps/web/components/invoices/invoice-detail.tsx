@@ -250,7 +250,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
               <Download className="h-3.5 w-3.5" /> Download PDF
             </Button>
             <Button size="sm" variant="secondary" disabled={!canEdit} title={editWhy ?? undefined} onClick={() => setDialog('email')} data-testid="send-email">
-              <Mail className="h-3.5 w-3.5" /> Send via email…
+              <Mail className="h-3.5 w-3.5" /> Review and send…
             </Button>
             <Button size="sm" variant="secondary" disabled={!canEdit} title={editWhy ?? undefined} onClick={() => setDialog('sent')} data-testid="mark-sent">
               Mark as sent
@@ -411,7 +411,19 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
         </section>
       </div>
 
-      {dialog === 'finalize' && <FinalizeInvoiceDialog doc={doc} kind={kind} open onOpenChange={(o) => !o && setDialog(null)} onDone={show} />}
+      {dialog === 'finalize' && (
+        <FinalizeInvoiceDialog
+          doc={doc}
+          kind={kind}
+          open
+          onOpenChange={(o) => !o && setDialog(null)}
+          // Right after the number is taken the review window opens: PDF, Download, Print, Send. Closing it sends nothing.
+          onDone={(done) => {
+            show(done)
+            setDialog('email')
+          }}
+        />
+      )}
       {dialog === 'email' && (
         <EmailComposer
           quote={doc}

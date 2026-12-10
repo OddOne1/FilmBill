@@ -762,6 +762,19 @@ def test_the_download_is_the_stored_pdf_never_a_new_render(pg_client, pg_db, wor
     assert methods == ["downloaded", "downloaded"]
 
 
+def test_looking_at_the_stored_pdf_in_the_review_window_is_not_a_download(pg_client, world, s3, gotenberg_stub):
+    quote = _create(pg_client, world, _factors_budget(pg_client, world))
+    _finalize(pg_client, world, quote["id"])
+    looked = pg_client.get(f"/quotes/{quote['id']}/pdf", headers=_h(world), params={"log_download": "false"})
+    assert looked.status_code == 200 and looked.content.startswith(b"%PDF")
+    world["db"].expire_all()
+    assert world["db"].query(DocumentDispatch).filter_by(document_id=uuid.UUID(quote["id"])).count() == 0
+    downloaded = pg_client.get(f"/quotes/{quote['id']}/pdf", headers=_h(world))
+    assert downloaded.content == looked.content
+    world["db"].expire_all()
+    assert [d.method for d in world["db"].query(DocumentDispatch).filter_by(document_id=uuid.UUID(quote["id"]))] == ["downloaded"]
+
+
 def test_a_stored_pdf_that_changed_is_refused(pg_client, world, s3, gotenberg_stub):
     quote = _create(pg_client, world, _factors_budget(pg_client, world))
     _finalize(pg_client, world, quote["id"])

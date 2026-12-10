@@ -66,6 +66,8 @@ export function documentApi<D extends QuoteDetail = QuoteDetail>(prefix: string)
     preview: (id: string) => api.get<S['PreviewResponse']>(`${prefix}/${id}/preview`),
     draftPdf: (id: string) => api.download(`${prefix}/${id}/draft.pdf`),
     pdf: (id: string) => api.download(`${prefix}/${id}/pdf`),
+    /** The same stored PDF, fetched to look at it in the review window: not logged as a download. */
+    viewPdf: (id: string) => api.download(`${prefix}/${id}/pdf?log_download=false`),
     markSent: (id: string, note: string | null) => api.post<D>(`${prefix}/${id}/mark-sent`, { note }),
   }
 }

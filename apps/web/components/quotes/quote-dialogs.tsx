@@ -32,6 +32,7 @@ export function ActionDialog({
   error,
   busy,
   wide,
+  extraActions,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -45,13 +46,15 @@ export function ActionDialog({
   error?: string | null
   busy?: boolean
   /** A roomier window for dialogs that carry a list or a long explanation. */
-  wide?: boolean
+  wide?: boolean | 'xl'
+  /** Buttons that sit left of the main one, for example Download and Print. */
+  extraActions?: React.ReactNode
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <Dialog.Content className={cn('fixed left-1/2 top-1/2 z-50 max-h-[90vh] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-lg border border-border bg-bg-primary p-4 shadow-xl', wide ? 'w-[min(44rem,94vw)]' : 'w-[min(34rem,94vw)]')}>
+        <Dialog.Content className={cn('fixed left-1/2 top-1/2 z-50 max-h-[90vh] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-lg border border-border bg-bg-primary p-4 shadow-xl', wide === 'xl' ? 'w-[min(66rem,96vw)]' : wide ? 'w-[min(44rem,94vw)]' : 'w-[min(34rem,94vw)]')}>
           <div className="flex items-center gap-2">
             <Dialog.Title className="text-sm font-semibold text-text-primary">{title}</Dialog.Title>
             <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label="Close">
@@ -66,6 +69,7 @@ export function ActionDialog({
             </p>
           )}
           <div className="flex items-center justify-end gap-2">
+            {extraActions}
             {why && <span className="text-xs text-text-tertiary" data-testid="dialog-why">{why}</span>}
             <Button size="sm" onClick={onConfirm} disabled={busy || !!why} title={why ?? undefined}>
               {busy ? busyLabel : action}
@@ -78,9 +82,6 @@ export function ActionDialog({
 }
 
 /** Finalize: the number it will get, the date, and the checklist (Q8). */
-/** What happens right after the number is taken (SCOPE §5.5's "Finalize & …"). */
-export type AfterFinalize = 'nothing' | 'download' | 'email'
-
 export function FinalizeDialog({
   quote,
   open,
@@ -90,9 +91,8 @@ export function FinalizeDialog({
   quote: QuoteDetail
   open: boolean
   onOpenChange: (open: boolean) => void
-  onDone: (quote: QuoteDetail, after: AfterFinalize) => void
+  onDone: (quote: QuoteDetail) => void
 }) {
-  const [after, setAfter] = React.useState<AfterFinalize>('nothing')
   const [documentDate, setDocumentDate] = React.useState(today())
   const [validUntil, setValidUntil] = React.useState(quote.valid_until ?? '')
   const [check, setCheck] = React.useState<FinalizeCheck | null>(null)
@@ -132,7 +132,7 @@ export function FinalizeDialog({
         confirm_out_of_order: backdated,
       })
       onOpenChange(false)
-      onDone(done, after)
+      onDone(done)
     } catch (e) {
       setError(errorText(e, 'The quote could not be finalized. Nothing was numbered; try again.'))
     } finally {
@@ -145,16 +145,8 @@ export function FinalizeDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Finalize quote"
-      description="Finalizing numbers the quote and stores its PDF. After that it cannot be changed; a change needs a new version."
-      action={
-        after === 'download'
-          ? 'Finalize & download'
-          : after === 'email'
-            ? 'Finalize & send…'
-            : check?.number
-              ? `Finalize as ${check.number}`
-              : 'Finalize'
-      }
+      description="Finalizing numbers the quote and stores its PDF. After that it cannot be changed; a change needs a revision or a new version. Next you can look at the PDF, download or print it, and send it."
+      action={check?.number ? `Finalize as ${check.number}` : 'Finalize'}
       busyLabel="Finalizing…"
       why={why}
       onConfirm={() => void finalize()}
@@ -195,21 +187,6 @@ export function FinalizeDialog({
         </ul>
       )}
       {check && check.checks.length === 0 && <p className="text-xs text-text-secondary">Nothing to look at: no warnings.</p>}
-      <fieldset className="space-y-1" data-testid="after-finalize">
-        <legend className="text-xs font-medium text-text-primary">After finalizing</legend>
-        {(
-          [
-            ['nothing', 'Only finalize'],
-            ['download', 'Download the PDF'],
-            ['email', 'Write the email — nothing is sent until you press Send'],
-          ] as const
-        ).map(([value, label]) => (
-          <label key={value} className="flex items-center gap-1.5 text-xs text-text-primary">
-            <input type="radio" name="after-finalize" aria-label={label} checked={after === value} onChange={() => setAfter(value)} />
-            {label}
-          </label>
-        ))}
-      </fieldset>
       {check?.out_of_order && (
         <label className="flex items-start gap-1.5 rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary">
           <input type="checkbox" aria-label="Confirm the earlier date" checked={backdated} onChange={(e) => setBackdated(e.target.checked)} />

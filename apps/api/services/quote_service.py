@@ -2365,19 +2365,22 @@ class StoredPdfMismatch(RuntimeError):
     """The stored bytes no longer match the hash written at finalize."""
 
 
-def stored_pdf(db: Session, doc: Document, *, actor: audit.Actor) -> tuple[bytes, DocumentVersion]:
-    """The PDF stored at finalize — never a new render — and a dispatch row."""
+def stored_pdf(db: Session, doc: Document, *, actor: audit.Actor, log_download: bool = True) -> tuple[bytes, DocumentVersion]:
+    """The PDF stored at finalize — never a new render — and a dispatch row.
+    The review window looks at the file before anything is sent (`log_download`
+    false): looking is not a download, so it writes no row."""
     version = stored_version(db, doc)
     body = s3_service.get_s3_client().get_object(Bucket=s3_service.settings.s3_bucket, Key=version.pdf_key)["Body"].read()
     if hashlib.sha256(body).hexdigest() != version.pdf_sha256:
         raise StoredPdfMismatch(version.pdf_key)
-    db.add(
-        DocumentDispatch(
-            company_id=doc.company_id, document_id=doc.id, version=doc.version, method="downloaded",
-            pdf_sha256=version.pdf_sha256, user_id=actor.user_id,
+    if log_download:
+        db.add(
+            DocumentDispatch(
+                company_id=doc.company_id, document_id=doc.id, version=doc.version, method="downloaded",
+                pdf_sha256=version.pdf_sha256, user_id=actor.user_id,
+            )
         )
-    )
-    db.flush()
+        db.flush()
     return body, version
 
 

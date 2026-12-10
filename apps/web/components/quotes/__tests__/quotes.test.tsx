@@ -134,6 +134,10 @@ describe('the quote screen', () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
       if (path.startsWith('/quotes/q1/finalize-check')) return check as never
       if (path === '/quotes/q1') return makeQuote() as never
+      // Finalizing opens the review window, which reads the email.
+      if (path === '/quotes/q1/email-draft') {
+        return { to: [], suggestions: [], subject: 's', body: 'b', attachment_name: 'a.pdf', attachment_bytes: 1, reply_to: 'o@example.com', from_name: 'F', earlier: [], warnings: [] } as never
+      }
       return { html: '', warnings: [] } as never
     })
     render(<QuoteDetailScreen quoteId="q1" />)

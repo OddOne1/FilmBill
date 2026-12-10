@@ -57,7 +57,7 @@ describe('emailing an invoice', () => {
     serve(invoice, { '/invoices/i1/email-draft': DRAFT })
     render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
     fireEvent.click(await screen.findByTestId('send-email'))
-    expect((await screen.findByRole('heading', { name: 'Email invoice AR-2026-0001' })).textContent).toContain('invoice')
+    expect((await screen.findByRole('heading', { name: 'Review and send invoice AR-2026-0001' })).textContent).toContain('invoice')
     await waitFor(() => expect(toBubbles()).toEqual(['einkauf@orf.example']))
     expect(screen.getByTestId('email-attachment').textContent).toContain('AR-2026-0001.pdf · 60 KB')
 
@@ -76,12 +76,36 @@ describe('emailing an invoice', () => {
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Email subject' })).toBeNull())
   })
 
+  it('finalizing opens the review window on the invoice, with its stored PDF and no email sent', async () => {
+    globalThis.URL.createObjectURL = vi.fn(() => 'blob:invoice-pdf')
+    globalThis.URL.revokeObjectURL = vi.fn()
+    vi.mocked(api.download).mockResolvedValue(new Blob(['%PDF']) as never)
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/invoices/i1') return makeInvoice() as never
+      if (path === '/invoices/i1/preview') return { html: '<p/>', warnings: [] } as never
+      if (path.startsWith('/invoices/i1/finalize-check')) {
+        return { number: 'AR-2026-0001', checks: [], totals: { gross: '4788.00' }, out_of_order: null, due_date: null } as never
+      }
+      if (path === '/invoices/i1/email-draft') return DRAFT as never
+      throw new Error(`unexpected GET ${path}`)
+    })
+    vi.mocked(api.post).mockResolvedValue(finalizedInvoice() as never)
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    fireEvent.click(await screen.findByTestId('finalize'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Finalize as AR-2026-0001' }))
+    expect(await screen.findByRole('heading', { name: 'Review and send invoice AR-2026-0001' })).toBeTruthy()
+    expect((await screen.findByTitle('invoice PDF')).getAttribute('src')).toBe('blob:invoice-pdf')
+    expect(api.download).toHaveBeenCalledWith('/invoices/i1/pdf?log_download=false')
+    await waitFor(() => expect(toBubbles()).toEqual(['einkauf@orf.example']))
+    expect(vi.mocked(api.post).mock.calls.map(([p]) => p)).toEqual(['/invoices/i1/finalize'])
+  })
+
   it('names the credit note, and uses the credit-note route', async () => {
     const note = makeCreditNote({ number: 'KR-2026-0001', status: 'finalized', display_status: 'finalized' })
     serve(note, { '/credit-notes/k1/email-draft': { ...DRAFT, subject: 'Gutschrift KR-2026-0001', attachment_name: 'KR-2026-0001.pdf' } })
     render(<InvoiceDetailScreen kind="credit_note" documentId="k1" />)
     fireEvent.click(await screen.findByTestId('send-email'))
-    await screen.findByRole('heading', { name: 'Email credit note KR-2026-0001' })
+    await screen.findByRole('heading', { name: 'Review and send credit note KR-2026-0001' })
     await waitFor(() => expect((screen.getByRole('textbox', { name: 'Email subject' }) as HTMLInputElement).value).toBe('Gutschrift KR-2026-0001'))
     vi.mocked(api.post).mockResolvedValue(note as never)
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
