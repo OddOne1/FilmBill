@@ -5,6 +5,9 @@ import { Field, fieldClass } from '@/components/design/fields'
 import { AutoGrowTextarea } from '@/components/ui/auto-grow-textarea'
 import { cn } from '@/lib/utils'
 import { errorText } from '@/components/design/design-api'
+import { Download, Printer } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { saveBlob } from '@/lib/save-file'
 import { ActionDialog } from './quote-dialogs'
 import { EMAIL_ACCEPTED_NOTE, quoteApi, type EmailDraft, type EmailOut, type QuoteDetail } from './quote-api'
 
@@ -115,11 +118,19 @@ function when(iso: string): string {
 export type EmailApi<T extends QuoteDetail> = {
   emailDraft: (id: string) => Promise<EmailDraft>
   sendEmail: (id: string, body: SendEmailBody) => Promise<T>
+  /** The stored PDF to download (logged) and the same file to look at (not logged). */
+  pdf: (id: string) => Promise<Blob>
+  viewPdf: (id: string) => Promise<Blob>
 }
 type SendEmailBody = Parameters<typeof quoteApi.sendEmail>[1]
 
 /**
- * Send a finalized quote, invoice or credit note by email (Q3, I2).
+ * The review-and-send window (Q3, I2, W8): the stored PDF on one side, the
+ * email on the other, and Download, Print and Send at the bottom. It opens
+ * right after finalizing and from "Review and send…" on a finalized document.
+ * Closing it sends nothing.
+ *
+ * Send a finalized quote, invoice or credit note by email.
  *
  * The server fills the subject and the text from the company's wording; what
  * is sent is exactly what this box shows when "Send" is pressed. The PDF that
@@ -154,6 +165,52 @@ export function EmailComposer<T extends QuoteDetail = QuoteDetail>({
   const [again, setAgain] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const [pdfUrl, setPdfUrl] = React.useState<string | null>(null)
+  const [pdfMissing, setPdfMissing] = React.useState(false)
+  const frame = React.useRef<HTMLIFrameElement>(null)
+
+  // The stored file, fetched to look at. Looking is not a download and is not logged as one.
+  React.useEffect(() => {
+    if (!open) return
+    let live = true
+    let url: string | null = null
+    setPdfMissing(false)
+    Promise.resolve(emailApi.viewPdf(quote.id))
+      .then((blob) => {
+        if (!live) return
+        if (!(blob instanceof Blob) || typeof URL.createObjectURL !== 'function') return setPdfMissing(true)
+        url = URL.createObjectURL(blob)
+        setPdfUrl(url)
+      })
+      .catch(() => live && setPdfMissing(true))
+    return () => {
+      live = false
+      if (url && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url)
+      setPdfUrl(null)
+    }
+  }, [open, quote.id, emailApi])
+
+  const download = async () => {
+    setError(null)
+    try {
+      saveBlob(await emailApi.pdf(quote.id), draft?.attachment_name ?? `${quote.number ?? noun}.pdf`)
+    } catch (e) {
+      setError(errorText(e, 'The PDF could not be downloaded. Try again in a minute.'))
+    }
+  }
+
+  // Print the file that is on screen; where the browser will not print a framed PDF, open it in a tab to print from there.
+  const print = () => {
+    try {
+      const win = frame.current?.contentWindow
+      if (!win) throw new Error('no frame')
+      win.focus()
+      win.print()
+    } catch {
+      if (pdfUrl) window.open(pdfUrl, '_blank')
+      else setError('The PDF is not loaded yet. Wait a moment, or use Download.')
+    }
+  }
 
   React.useEffect(() => {
     if (!open) return
@@ -219,8 +276,19 @@ export function EmailComposer<T extends QuoteDetail = QuoteDetail>({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Email ${noun} ${quote.number ?? ''}`.trim()}
-      description={`The stored PDF of this ${noun} goes with the message, exactly as it was finalized.`}
+      wide="xl"
+      title={`Review and send ${noun} ${quote.number ?? ''}`.trim()}
+      description={`This is the stored PDF of the ${noun}, exactly as it was finalized, and it goes with the message. Download or print it, or check the message and send it. Closing this window sends nothing.`}
+      extraActions={
+        <>
+          <Button size="sm" variant="secondary" onClick={() => void download()} data-testid="review-download">
+            <Download className="h-3.5 w-3.5" /> Download
+          </Button>
+          <Button size="sm" variant="secondary" onClick={print} data-testid="review-print">
+            <Printer className="h-3.5 w-3.5" /> Print
+          </Button>
+        </>
+      }
       action="Send"
       busyLabel="Queueing…"
       why={why}
@@ -228,63 +296,76 @@ export function EmailComposer<T extends QuoteDetail = QuoteDetail>({
       error={error}
       busy={busy}
     >
-      {draft?.warnings.map((w) => (
-        <p key={w} className="rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1 text-xs text-text-primary" data-testid="email-warning">
-          {w}
-        </p>
-      ))}
-      <Field label="To" hint="The contact's address is already here. Type another and press Enter to add it; click × to remove one.">
-        <AddressChips label="To" value={to} onChange={setTo} text={toText} onText={setToText} />
-      </Field>
-      {addable.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" data-testid="email-suggestions">
-          {addable.map((s) => (
-            <button
-              key={s.address}
-              type="button"
-              className="rounded border border-border px-1.5 py-0.5 text-xs text-accent hover:bg-bg-hover"
-              onClick={() => setTo((t) => [...t, s.address])}
-            >
-              Add {s.address} <span className="text-text-tertiary">({s.label})</span>
-            </button>
-          ))}
-        </div>
-      )}
-      <Field label="Cc">
-        <AddressChips label="Cc" value={cc} onChange={setCc} text={ccText} onText={setCcText} />
-      </Field>
-      <Field label="Email subject">
-        <input aria-label="Email subject" className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} />
-      </Field>
-      <Field label="Message">
-        {/* Tall from the start (about ten lines) and growing with the text; `cn` so the field's own h-8 does not win. */}
-        <AutoGrowTextarea aria-label="Email message" className={cn(fieldClass, 'h-auto min-h-[15rem] resize-y py-2 leading-relaxed')} value={body} onChange={(e) => setBody(e.target.value)} />
-      </Field>
-      {draft && (
-        <p className="text-xs text-text-secondary" data-testid="email-attachment">
-          Attached: <span className="font-mono text-text-primary">{draft.attachment_name}</span> · {size(draft.attachment_bytes)}
-          <br />
-          Sent as {draft.from_name}; replies go to {draft.reply_to}.
-        </p>
-      )}
-      <label className="flex items-center gap-1.5 text-xs text-text-primary">
-        <input type="checkbox" aria-label="Send me a copy" checked={copy} onChange={(e) => setCopy(e.target.checked)} />
-        Send me a copy{draft ? ` (${draft.reply_to})` : ''}
-      </label>
-      {earlier.length > 0 && (
-        <div className="rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary" data-testid="email-earlier">
-          {earlier.map((e) => (
-            <p key={e.at}>
-              Already emailed to {e.to.join(', ')} on {when(e.at)}
-              {e.user_name ? ` by ${e.user_name}` : ''}.
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div className="min-w-0" data-testid="review-pdf">
+          {pdfUrl ? (
+            <iframe ref={frame} title={`${noun} PDF`} src={pdfUrl} className="h-[60vh] w-full rounded border border-border bg-bg-secondary" />
+          ) : (
+            <p className="flex h-40 items-center justify-center rounded border border-dashed border-border px-3 text-center text-xs text-text-tertiary">
+              {pdfMissing ? 'The PDF could not be shown here. Download still works.' : 'Loading the PDF…'}
             </p>
-          ))}
-          <label className="mt-1 flex items-center gap-1.5">
-            <input type="checkbox" aria-label="Send again" checked={again} onChange={(e) => setAgain(e.target.checked)} />
-            Send again
-          </label>
+          )}
         </div>
-      )}
+        <div className="min-w-0 space-y-3">
+        {draft?.warnings.map((w) => (
+          <p key={w} className="rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1 text-xs text-text-primary" data-testid="email-warning">
+            {w}
+          </p>
+        ))}
+        <Field label="To" hint="The contact's address is already here. Type another and press Enter to add it; click × to remove one.">
+          <AddressChips label="To" value={to} onChange={setTo} text={toText} onText={setToText} />
+        </Field>
+        {addable.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" data-testid="email-suggestions">
+            {addable.map((s) => (
+              <button
+                key={s.address}
+                type="button"
+                className="rounded border border-border px-1.5 py-0.5 text-xs text-accent hover:bg-bg-hover"
+                onClick={() => setTo((t) => [...t, s.address])}
+              >
+                Add {s.address} <span className="text-text-tertiary">({s.label})</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <Field label="Cc">
+          <AddressChips label="Cc" value={cc} onChange={setCc} text={ccText} onText={setCcText} />
+        </Field>
+        <Field label="Email subject">
+          <input aria-label="Email subject" className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} />
+        </Field>
+        <Field label="Message">
+          {/* Tall from the start (about ten lines) and growing with the text; `cn` so the field's own h-8 does not win. */}
+          <AutoGrowTextarea aria-label="Email message" className={cn(fieldClass, 'h-auto min-h-[15rem] resize-y py-2 leading-relaxed')} value={body} onChange={(e) => setBody(e.target.value)} />
+        </Field>
+        {draft && (
+          <p className="text-xs text-text-secondary" data-testid="email-attachment">
+            Attached: <span className="font-mono text-text-primary">{draft.attachment_name}</span> · {size(draft.attachment_bytes)}
+            <br />
+            Sent as {draft.from_name}; replies go to {draft.reply_to}.
+          </p>
+        )}
+        <label className="flex items-center gap-1.5 text-xs text-text-primary">
+          <input type="checkbox" aria-label="Send me a copy" checked={copy} onChange={(e) => setCopy(e.target.checked)} />
+          Send me a copy{draft ? ` (${draft.reply_to})` : ''}
+        </label>
+        {earlier.length > 0 && (
+          <div className="rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary" data-testid="email-earlier">
+            {earlier.map((e) => (
+              <p key={e.at}>
+                Already emailed to {e.to.join(', ')} on {when(e.at)}
+                {e.user_name ? ` by ${e.user_name}` : ''}.
+              </p>
+            ))}
+            <label className="mt-1 flex items-center gap-1.5">
+              <input type="checkbox" aria-label="Send again" checked={again} onChange={(e) => setAgain(e.target.checked)} />
+              Send again
+            </label>
+          </div>
+        )}
+        </div>
+      </div>
     </ActionDialog>
   )
 }

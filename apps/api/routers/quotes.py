@@ -826,12 +826,14 @@ def finalize(
 def stored_pdf(
     quote_id: uuid.UUID,
     request: Request,
+    log_download: bool = True,
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_view),
 ):
-    """The PDF stored at finalize, byte for byte. Each download is logged."""
+    """The PDF stored at finalize, byte for byte. Each download is logged;
+    the review window passes `log_download=false` to look without logging."""
     doc = _quote(db, membership, quote_id)
-    body, version = _run(db, lambda: service.stored_pdf(db, doc, actor=_actor(request, membership)))
+    body, version = _run(db, lambda: service.stored_pdf(db, doc, actor=_actor(request, membership), log_download=log_download))
     suffix = f"-v{version.version}" if version.version > 1 else ""
     return _pdf_response(body, f"{version.number}{suffix}.pdf")
 

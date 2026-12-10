@@ -349,10 +349,11 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
         return _detail(db, membership, done)
 
     @router.get(item + "/pdf", responses={200: {"content": {"application/pdf": {}}}}, name=f"stored_pdf_{doc_type}")
-    def stored_pdf(doc_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
-        """The PDF stored at finalize, byte for byte. Each download is logged."""
+    def stored_pdf(doc_id: uuid.UUID, request: Request, log_download: bool = True, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+        """The PDF stored at finalize, byte for byte. Each download is logged;
+        the review window passes `log_download=false` to look without logging."""
         doc = _doc(db, membership, doc_id, doc_type)
-        body, version = base._run(db, lambda: service.stored_pdf(db, doc, actor=base._actor(request, membership)))
+        body, version = base._run(db, lambda: service.stored_pdf(db, doc, actor=base._actor(request, membership), log_download=log_download))
         return base._pdf_response(body, f"{version.number}.pdf")
 
     @router.post(item + "/mark-sent", response_model=InvoiceDetail, name=f"mark_sent_{doc_type}")
