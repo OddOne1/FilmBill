@@ -9,6 +9,8 @@ import { errorText } from '@/components/design/design-api'
 import { formatMoney } from '@/lib/money'
 import { quoteApi, type DecisionResponse, type FinalizeCheck, type QuoteDetail, type RefreshCheck } from './quote-api'
 import { cn } from '@/lib/utils'
+import Link from 'next/link'
+import { InvoiceStatusBadge } from '../invoices/invoices-list'
 
 function today(): string {
   const d = new Date()
@@ -29,6 +31,7 @@ export function ActionDialog({
   onConfirm,
   error,
   busy,
+  wide,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -41,12 +44,14 @@ export function ActionDialog({
   onConfirm: () => void
   error?: string | null
   busy?: boolean
+  /** A roomier window for dialogs that carry a list or a long explanation. */
+  wide?: boolean
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(34rem,94vw)] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-lg border border-border bg-bg-primary p-4 shadow-xl">
+        <Dialog.Content className={cn('fixed left-1/2 top-1/2 z-50 max-h-[90vh] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-lg border border-border bg-bg-primary p-4 shadow-xl', wide ? 'w-[min(44rem,94vw)]' : 'w-[min(34rem,94vw)]')}>
           <div className="flex items-center gap-2">
             <Dialog.Title className="text-sm font-semibold text-text-primary">{title}</Dialog.Title>
             <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label="Close">
@@ -372,6 +377,58 @@ export function RefreshDialog({
         </div>
       )}
       {check && lost.length === 0 && <p className="text-xs text-text-secondary">No changes of yours are lost.</p>}
+    </ActionDialog>
+  )
+}
+
+/**
+ * A second invoice from the same quote: say what already exists, offer the
+ * way to the existing one, and only then make another (W1, Mathias 2026-12-10).
+ */
+export function AnotherInvoiceDialog({
+  quote,
+  open,
+  onOpenChange,
+  onCreate,
+  busy,
+  error,
+}: {
+  quote: QuoteDetail
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCreate: () => void
+  busy: boolean
+  error: string | null
+}) {
+  const many = quote.invoices.length > 1
+  return (
+    <ActionDialog
+      wide
+      open={open}
+      onOpenChange={onOpenChange}
+      title="This quote already has an invoice"
+      description={`${many ? 'These invoices were' : 'This invoice was'} already made from quote ${quote.number ?? ''}. Open ${many ? 'one of them' : 'it'} if that is the one you need. Make another only if you really bill this quote twice, for example a part of it that was not invoiced yet.`}
+      action="Create another invoice"
+      busyLabel="Creating…"
+      onConfirm={onCreate}
+      error={error}
+      busy={busy}
+    >
+      <ul className="space-y-1 text-sm" data-testid="existing-invoices">
+        {quote.invoices.map((inv) => (
+          <li key={inv.id} className="flex items-center gap-2">
+            <Link href={`/invoices/${inv.id}`} className="text-accent hover:underline">
+              Open {inv.number ?? 'the draft invoice'}
+            </Link>
+            <InvoiceStatusBadge status={inv.display_status} />
+          </li>
+        ))}
+      </ul>
+      <div className="flex justify-start">
+        <Button size="sm" variant="secondary" onClick={() => onOpenChange(false)}>
+          Cancel, do not create one
+        </Button>
+      </div>
     </ActionDialog>
   )
 }

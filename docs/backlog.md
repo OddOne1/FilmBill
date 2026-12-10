@@ -5,7 +5,7 @@ From the first click-through of `docs/manual-test-checklist.md` (2026-12-10). On
 ## Bugs and mismatches
 | # | Said | Reading | State |
 |---|---|---|---|
-| B1 | Invoices list: only the first cell opens an invoice, quotes and projects open from the whole row. | Inconsistent list rows. | open |
+| B1 | Invoices list: only the first cell opens an invoice, quotes and projects open from the whole row. | Inconsistent list rows. | done, to test (12.1) |
 | B2 | Removing one address bubble removes all of them (6.3). Repeated 2026-12-10: two bubbles, the second added with Enter, a click on its × removed both. | **Not reproduced** in Chromium with a real browser harness (Enter, then ×, then blur: only the clicked one goes). Safari is not available here. Bubbles now also form on blur, on , or ; and after 5 s idle. **Not reproduced:** the chips pass real pointer-event tests (remove one of three, with and without typed text). Needs exact steps and browser. | open, needs repro |
 | B3 | A mail to a wrong address still says "Accepted by the mail server" (6.9, 6.10, 8.8). | Expected: Microsoft 365 accepts the message and bounces it later (D246). "Accepted" is not "delivered". A real failure is made by a wrong SMTP password or the mail setting off. Bounce handling is a separate feature. Checklist wording fixed. | explained |
 | B4 | Pages feel slow (2.2). | Not measured. | open, needs which pages |
@@ -13,12 +13,12 @@ From the first click-through of `docs/manual-test-checklist.md` (2026-12-10). On
 ## Wanted changes
 | # | Said | State |
 |---|---|---|
-| W1 | A second invoice from the same quote: the warning is too small. A popup with: create another, cancel, go to the existing invoice. | open |
-| W2 | A payment above what is open should be allowed with a reason (rounding, currencies). | open |
+| W1 | A second invoice from the same quote: the warning is too small. A popup with: create another, cancel, go to the existing invoice. | done, to test (12.2) |
+| W2 | A payment above what is open should be allowed with a reason (rounding, currencies). | done, to test (12.3), D267 |
 | W3 | Edit a finalized quote afterwards (a mistake found right after). | **Built as Revise** (D266): same number, version 2, version 1 kept. Refused after an invoice, a plan or an acceptance. | done, to test |
-| W4 | Variables like `{number}` in Document texts as clickable buttons that insert at the cursor. | open |
-| W5 | Document texts: a German/English toggle per document type; later a Call sheet preset. | open |
-| W6 | A 0 € invoice with one 0 € line is allowed. | Add a warning at finalize (never a block). | open |
+| W4 | Variables like `{number}` in Document texts as clickable buttons that insert at the cursor. | done, to test (12.4); chips are also draggable |
+| W5 | Document texts: a German/English toggle per document type; later a Call sheet preset. | toggle done, to test (12.5); the Call sheet preset waits for call-sheet texts |
+| W6 | A 0 € invoice with one 0 € line is allowed. | Warning at finalize, never a block. | done, to test (12.6), D267 |
 | W7 | Settings: pages as wide as the window; Company + Bank accounts and Accounting + Tax as tabbed groups; Security into Admin; Admin in tabs. | open |
 | W8 | Preview-and-send window with Download, Print, Send after finalizing. | open |
 

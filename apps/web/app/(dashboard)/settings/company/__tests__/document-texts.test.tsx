@@ -63,6 +63,42 @@ describe('document texts', () => {
     expect(within(screen.getByRole('tabpanel', { name: 'Credit notes' })).getByRole('textbox', { name: 'Credit note Intro text, English' })).toBeTruthy()
   })
 
+  it('puts a clicked variable at the cursor, replacing a selection, and carries one when dragged', async () => {
+    render(<DocumentTextsPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Invoices' }))
+    const section = within(screen.getByRole('region', { name: 'Invoice Email subject, English' }))
+    const box = screen.getByRole('textbox', { name: 'Invoice Email subject, English' }) as HTMLTextAreaElement
+    fireEvent.change(box, { target: { value: 'Invoice for you' } })
+    // Cursor after "Invoice ".
+    box.setSelectionRange(8, 8)
+    fireEvent.click(section.getByRole('button', { name: 'Insert {number}' }))
+    expect(box.value).toBe('Invoice {number}for you')
+    // A selected word is replaced.
+    box.setSelectionRange(8, 16)
+    fireEvent.click(section.getByRole('button', { name: 'Insert {due_date}' }))
+    expect(box.value).toBe('Invoice {due_date}for you')
+    // Dragging hands the browser the variable as plain text, which a text box drops at the pointer.
+    const data = { setData: vi.fn() }
+    fireEvent.dragStart(section.getByRole('button', { name: 'Insert {number}' }), { dataTransfer: data })
+    expect(data.setData).toHaveBeenCalledWith('text/plain', '{number}')
+  })
+
+  it('shows one language at a time per document type, German first, and keeps what was typed', async () => {
+    const both = rows.flatMap((r) => [{ ...r, language: 'de', body: `de ${r.body}` }, r])
+    vi.mocked(api.get).mockResolvedValue({ texts: both, variables: [] } as never)
+    render(<DocumentTextsPage />)
+    const toggle = await screen.findByTestId('language-toggle-quote')
+    expect(within(toggle).getByRole('button', { name: 'Deutsch' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('textbox', { name: 'Email subject, German' })).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Email subject, English' })).toBeNull()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email subject, German' }), { target: { value: 'Typed in German' } })
+    fireEvent.click(within(toggle).getByRole('button', { name: 'English' }))
+    expect(screen.getByRole('textbox', { name: 'Email subject, English' })).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Email subject, German' })).toBeNull()
+    fireEvent.click(within(toggle).getByRole('button', { name: 'Deutsch' }))
+    expect((screen.getByRole('textbox', { name: 'Email subject, German' }) as HTMLTextAreaElement).value).toBe('Typed in German')
+  })
+
   it('keeps a text that was typed and not saved when another tab is looked at', async () => {
     render(<DocumentTextsPage />)
     fireEvent.click(await screen.findByRole('tab', { name: 'Invoices' }))

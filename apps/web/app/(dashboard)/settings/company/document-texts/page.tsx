@@ -37,6 +37,8 @@ export default function DocumentTextsPage() {
   const [texts, setTexts] = React.useState<DocumentText[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [tab, setTab] = React.useState<TextDocumentType>('quote')
+  // One language at a time per document type (W5): German first, as the customers are Austrian.
+  const [chosen, setChosen] = React.useState<Partial<Record<TextDocumentType, Language>>>({})
 
   React.useEffect(() => {
     let live = true
@@ -86,6 +88,9 @@ export default function DocumentTextsPage() {
       {TYPE_ORDER.map((type) => {
         const own = (texts ?? []).filter((t) => (t.document_type as TextDocumentType) === type)
         if (own.length === 0) return null
+        const languages = (['de', 'en'] as Language[]).filter((l) => own.some((t) => t.language === l))
+        const picked = chosen[type]
+        const shown = picked && languages.includes(picked) ? picked : languages[0]
         return (
           <div
             key={type}
@@ -95,18 +100,38 @@ export default function DocumentTextsPage() {
             hidden={tab !== type}
             className="mt-5 space-y-6"
           >
+            {languages.length > 1 && (
+              <div role="group" aria-label={`Language of the ${TYPE_LABELS[type].noun} texts`} className="flex gap-1" data-testid={`language-toggle-${type}`}>
+                {languages.map((lang) => (
+                  <button
+                    key={lang}
+                    type="button"
+                    aria-pressed={shown === lang}
+                    onClick={() => setChosen((c) => ({ ...c, [type]: lang }))}
+                    className={cn(
+                      'rounded border px-2.5 py-1 text-xs',
+                      shown === lang ? 'border-accent bg-accent/10 text-text-primary' : 'border-border text-text-secondary hover:text-text-primary',
+                    )}
+                  >
+                    {lang === 'de' ? 'Deutsch' : 'English'}
+                  </button>
+                ))}
+              </div>
+            )}
+            {/* Both languages stay mounted, so a text typed and not yet saved survives a switch. */}
             {own.map((t) => (
-              <TextEditor
-                key={`${t.document_type}-${t.language}-${t.kind}`}
-                text={t}
-                onSaved={(next) =>
-                  setTexts((all) =>
-                    (all ?? []).map((x) =>
-                      x.document_type === next.document_type && x.language === next.language && x.kind === next.kind ? next : x,
-                    ),
-                  )
-                }
-              />
+              <div key={`${t.document_type}-${t.language}-${t.kind}`} hidden={t.language !== shown}>
+                <TextEditor
+                  text={t}
+                  onSaved={(next) =>
+                    setTexts((all) =>
+                      (all ?? []).map((x) =>
+                        x.document_type === next.document_type && x.language === next.language && x.kind === next.kind ? next : x,
+                      ),
+                    )
+                  }
+                />
+              </div>
             ))}
           </div>
         )
@@ -126,6 +151,22 @@ function TextEditor({ text, onSaved }: { text: DocumentText; onSaved: (next: Doc
   // A quote's boxes keep the labels they always had; the others say which document they are for.
   const label = `${type === 'quote' ? '' : `${TYPE_LABELS[type].noun[0].toUpperCase()}${TYPE_LABELS[type].noun.slice(1)} `}${KIND_LABELS[text.kind as TextKind]}, ${language === 'de' ? 'German' : 'English'}`
   const single = text.kind === 'email_subject'
+  const field = React.useRef<HTMLTextAreaElement>(null)
+
+  // A variable goes in where the cursor is (or replaces the selected words), and the cursor stays after it.
+  const insert = (variable: string) => {
+    const el = field.current
+    const token = `{${variable}}`
+    const from = el?.selectionStart ?? body.length
+    const to = el?.selectionEnd ?? body.length
+    setBody(`${body.slice(0, from)}${token}${body.slice(to)}`)
+    setSaved(false)
+    const caret = from + token.length
+    requestAnimationFrame(() => {
+      el?.focus()
+      el?.setSelectionRange(caret, caret)
+    })
+  }
 
   React.useEffect(() => {
     let live = true
@@ -148,16 +189,26 @@ function TextEditor({ text, onSaved }: { text: DocumentText; onSaved: (next: Doc
         <h2 className="text-sm font-medium text-text-primary">{label}</h2>
         {text.is_default && <span className="text-xs text-text-tertiary">Built-in text</span>}
       </div>
-      <textarea aria-label={label} className={cn(fieldClass, single ? 'h-9 py-1' : text.kind === 'email_body' ? 'h-44 py-1' : 'h-28 py-1')} value={body} onChange={(e) => { setBody(e.target.value); setSaved(false) }} />
-      <p className="text-xs text-text-tertiary">
-        Variables:{' '}
-        {text.variables.map((v, i) => (
-          <React.Fragment key={v}>
-            {i > 0 && ', '}
-            <code className="rounded bg-bg-secondary px-1">{`{${v}}`}</code>
-          </React.Fragment>
+      <textarea ref={field} aria-label={label} className={cn(fieldClass, single ? 'h-9 py-1' : text.kind === 'email_body' ? 'h-44 py-1' : 'h-28 py-1')} value={body} onChange={(e) => { setBody(e.target.value); setSaved(false) }} />
+      <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-tertiary" data-testid="variable-chips">
+        <span>Variables, click one or drag it into the text:</span>
+        {text.variables.map((v) => (
+          <button
+            key={v}
+            type="button"
+            draggable
+            aria-label={`Insert {${v}}`}
+            title={`Click to put {${v}} at the cursor, or drag it into the text`}
+            // Keep the cursor in the box when the chip is pressed.
+            onMouseDown={(e) => e.preventDefault()}
+            onDragStart={(e) => e.dataTransfer.setData('text/plain', `{${v}}`)}
+            onClick={() => insert(v)}
+            className="cursor-grab rounded border border-border bg-bg-secondary px-1.5 py-0.5 font-mono text-text-primary hover:border-accent hover:text-accent"
+          >
+            {`{${v}}`}
+          </button>
         ))}
-      </p>
+      </div>
       {preview !== null && (
         <div className="whitespace-pre-wrap rounded border border-border bg-bg-secondary px-2 py-1.5 text-xs text-text-secondary" data-testid="text-preview">
           {preview}
