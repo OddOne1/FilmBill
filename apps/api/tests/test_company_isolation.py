@@ -915,6 +915,16 @@ CASES: dict[str, object] = {
     **_document_cases("/credit-notes"),
     "POST /invoices": {"body": {}, "body_rows": {"party_id": "party_in_b"}},
     "POST /invoices/{doc_id}/copy": {"body": {}},
+    "POST /invoices/{doc_id}/discard": {"body": {}},
+    # P3: billing plans hang off B's quote; `{item_id}` is only a well-formed id here.
+    "GET /quotes/{quote_id}/billing-plan": {"body": None},
+    "PUT /quotes/{quote_id}/billing-plan": {"body": {"items": [
+        {"kind": "advance", "label": "Stolen", "percent": "50", "trigger": "manual"},
+        {"kind": "final", "label": "Stolen", "trigger": "manual"},
+    ]}},
+    "PATCH /quotes/{quote_id}/billing-plan/items/{item_id}": {"body": {"label": "Stolen"}},
+    "POST /quotes/{quote_id}/billing-plan/remove": {"body": {}},
+    "POST /quotes/{quote_id}/billing-plan/items/{item_id}/invoice": {"body": {}},
     "POST /invoices/{doc_id}/credit-note": {"body": {"reason": "Stolen"}},
     "POST /invoices/{doc_id}/payments": {"body": {"paid_on": "2026-12-01", "amount": "1.00"}},
     "POST /invoices/{doc_id}/payments/{payment_id}/void": {"body": {"reason": "Stolen"}},

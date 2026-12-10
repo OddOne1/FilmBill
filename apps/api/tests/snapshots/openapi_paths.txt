@@ -122,6 +122,7 @@ GET /projects/{project_id}/quote-options
 GET /quote-options
 GET /quotes
 GET /quotes/{quote_id}
+GET /quotes/{quote_id}/billing-plan
 GET /quotes/{quote_id}/draft.pdf
 GET /quotes/{quote_id}/email-draft
 GET /quotes/{quote_id}/finalize-check
@@ -191,6 +192,7 @@ PATCH /projects/{project_id}/gear/{booking_id}
 PATCH /projects/{project_id}/stays/{stay_id}
 PATCH /quotes/{quote_id}
 PATCH /quotes/{quote_id}/adjustments/{adjustment_id}
+PATCH /quotes/{quote_id}/billing-plan/items/{item_id}
 PATCH /quotes/{quote_id}/groups/{group_id}
 PATCH /quotes/{quote_id}/lines/{line_id}
 PATCH /site-settings
@@ -336,6 +338,7 @@ POST /invoices/{doc_id}/adjustments
 POST /invoices/{doc_id}/adjustments/{adjustment_id}/remove
 POST /invoices/{doc_id}/copy
 POST /invoices/{doc_id}/credit-note
+POST /invoices/{doc_id}/discard
 POST /invoices/{doc_id}/finalize
 POST /invoices/{doc_id}/groups
 POST /invoices/{doc_id}/groups/{group_id}/remove
@@ -411,6 +414,8 @@ POST /quotes
 POST /quotes/{quote_id}/accept
 POST /quotes/{quote_id}/adjustments
 POST /quotes/{quote_id}/adjustments/{adjustment_id}/remove
+POST /quotes/{quote_id}/billing-plan/items/{item_id}/invoice
+POST /quotes/{quote_id}/billing-plan/remove
 POST /quotes/{quote_id}/create-budget
 POST /quotes/{quote_id}/decline
 POST /quotes/{quote_id}/finalize
@@ -446,3 +451,4 @@ PUT /devices/{device_id}/rental
 PUT /me/crew
 PUT /me/crew/roles
 PUT /projects/{project_id}/blocks/{block_id}/days
+PUT /quotes/{quote_id}/billing-plan

@@ -299,13 +299,24 @@ def source_refusal(quote_row: Document) -> Optional[str]:
     return None
 
 
-def create_from_quote(db: Session, membership, quote_row: Document, *, actor: audit.Actor, language: Optional[str] = None) -> Document:
+def create_from_quote(
+    db: Session, membership, quote_row: Document, *, actor: audit.Actor, language: Optional[str] = None, billing_item=None
+) -> Document:
     """A draft invoice with everything the quote has, at 100 %. The quote is
-    not changed; a second invoice from it is allowed (partial billing is P3)
-    and warned about on the screen."""
+    not changed; a second invoice from it is allowed and warned about on the
+    screen. With `billing_item` (P3) it is the invoice of one milestone of the
+    quote's billing plan: the same lines, and a share or a balance on top."""
     refusal = source_refusal(quote_row)
     if refusal:
         raise QuoteConflict(refusal)
+    if billing_item is None:
+        from . import billing_plan_service as plans
+
+        if plans.plan_of(db, quote_row) is not None:
+            raise QuoteConflict(
+                "This quote is billed through a billing plan. Make the invoice from the plan, "
+                "or remove the plan first if this quote should be billed in one invoice."
+            )
     party_row = q._check_customer(db.get(Party, quote_row.party_id))
     company = membership.company
     recipient = q.resolve_recipient(db, company, party_row)
@@ -335,12 +346,20 @@ def create_from_quote(db: Session, membership, quote_row: Document, *, actor: au
             project = None
         default_service_period(db, membership, doc, project)
     copy_tree(db, quote_row, doc)
+    if billing_item is not None:
+        doc.billing_item_id = billing_item.id
+        doc.billing_share = billing_item.percent  # None for the final invoice
+        doc.title = f"{quote_row.title} – {billing_item.label}" if quote_row.title else billing_item.label
+        doc.title = doc.title[:255]
+        if billing_item.trigger == "date" and billing_item.due_on is not None:
+            doc.due_date = billing_item.due_on
     q._fill_texts(db, doc)
     q.propose_lines(db, company, doc, q.active_lines(db, doc))
-    audit.record(
-        db, actor, doc, q.act(doc, "created"), None,
-        {"from_quote": quote_row.number, "quote_version": quote_row.version, "customer": recipient["name"], "language": lang},
-    )
+    created = {"from_quote": quote_row.number, "quote_version": quote_row.version, "customer": recipient["name"], "language": lang}
+    if billing_item is not None:
+        created["billing_item"] = billing_item.label
+        created["share"] = q._s(billing_item.percent)
+    audit.record(db, actor, doc, q.act(doc, "created"), None, created)
     return doc
 
 
@@ -409,6 +428,17 @@ def credit_refusal(db: Session, invoice: Document) -> Optional[str]:
         return "This invoice is already credited in full."
     if any(n.status == "draft" for n in credit_notes_of(db, invoice)):
         return "A draft credit note for this invoice already exists. Open it instead."
+    if invoice.billing_item_id is not None:
+        from . import billing_plan_service as plans
+
+        later = plans.later_invoice_standing(db, invoice)
+        if later is not None:
+            which = f"Invoice {later.number}" if later.number else "A draft invoice"
+            return (
+                f"{which} of the same billing plan builds on this invoice. "
+                + ("Discard that draft" if later.status == "draft" else "Cancel it with a credit note")
+                + " first, then credit this one."
+            )
     return None
 
 

@@ -298,22 +298,74 @@ def _rows(data: dict, lang: str) -> str:
     return "".join(out)
 
 
+def _negated(value: str) -> str:
+    """`123.40` → `-123.40`; zero stays `0.00`. A deduction is printed as a minus."""
+    from decimal import Decimal
+
+    number = Decimal(value)
+    return format(-number if number != 0 else abs(number), "f")
+
+
+def _total_rows(totals: dict, lang: str, money, *, positions: bool = True) -> list[str]:
+    """The rows of one totals table: positions and adjustments (when asked
+    for), net, VAT per rate, gross."""
+    rows = []
+    if positions:
+        rows.append(f'<tr class="positions"><td>{L.label("sum_positions", lang)}</td><td class="amount">{money(totals["sum_positions"])}</td></tr>')
+        for adjustment in totals.get("adjustments") or []:
+            rows.append(
+                f'<tr class="adjustment"><td>{escape(adjustment["label"])}</td>'
+                f'<td class="amount">{money(adjustment["amount"])}</td></tr>'
+            )
+    rows.append(f'<tr class="net"><td>{L.label("net", lang)}</td><td class="amount">{money(totals["net"])}</td></tr>')
+    for vat in totals.get("vat") or []:
+        text = L.label("vat_line", lang, rate=L.fmt_percent(vat["rate"], lang) if vat.get("rate") is not None else "", base=money(vat["net"]))
+        rows.append(f'<tr class="vat"><td>{escape(text)}</td><td class="amount">{money(vat["vat"])}</td></tr>')
+    rows.append(f'<tr class="gross"><td>{L.label("gross", lang)}</td><td class="amount">{money(totals["gross"])}</td></tr>')
+    return rows
+
+
 def _totals(data: dict, lang: str) -> str:
     totals = data.get("totals") or {}
     currency = data.get("currency") or "EUR"
     money = lambda v: L.fmt_money(v, currency, lang)  # noqa: E731
-    rows = [f'<tr class="positions"><td>{L.label("sum_positions", lang)}</td><td class="amount">{money(totals["sum_positions"])}</td></tr>']
-    for adjustment in totals.get("adjustments") or []:
-        rows.append(
-            f'<tr class="adjustment"><td>{escape(adjustment["label"])}</td>'
-            f'<td class="amount">{money(adjustment["amount"])}</td></tr>'
+    billing = totals.get("billing")
+    if not billing:
+        return f'<table class="totals"><tbody>{"".join(_total_rows(totals, lang, money))}</tbody></table>'
+    # P3: an invoice of a billing plan prints the whole service first, then
+    # what THIS document bills — a share, or the balance after the earlier
+    # invoices — so the customer can see both and how they relate.
+    service = totals.get("service_total") or totals
+    out = [
+        f'<div class="block"><h3>{escape(L.label("service_total", lang))}</h3></div>',
+        f'<table class="totals"><tbody>{"".join(_total_rows(service, lang, money))}</tbody></table>',
+    ]
+    if billing.get("deductions"):
+        head = (
+            f'<tr><th>{escape(L.label("col_invoice", lang))}</th><th class="num">{escape(L.label("col_net", lang))}</th>'
+            f'<th class="num">{escape(L.label("col_vat_amount", lang))}</th><th class="num">{escape(L.label("col_gross", lang))}</th></tr>'
         )
-    rows.append(f'<tr class="net"><td>{L.label("net", lang)}</td><td class="amount">{money(totals["net"])}</td></tr>')
-    for vat in totals.get("vat") or []:
-        text = L.label("vat_line", lang, rate=L.fmt_percent(vat["rate"], lang), base=money(vat["net"]))
-        rows.append(f'<tr class="vat"><td>{escape(text)}</td><td class="amount">{money(vat["vat"])}</td></tr>')
-    rows.append(f'<tr class="gross"><td>{L.label("gross", lang)}</td><td class="amount">{money(totals["gross"])}</td></tr>')
-    return f'<table class="totals"><tbody>{"".join(rows)}</tbody></table>'
+        body = []
+        for deduction in billing["deductions"]:
+            when = L.label("dated", lang, date=L.fmt_date(deduction["date"], lang)) if deduction.get("date") else ""
+            for row in deduction.get("rows") or []:
+                rate = f" ({L.fmt_percent(row['rate'], lang)})" if row.get("rate") is not None else ""
+                body.append(
+                    f'<tr><td>{escape((deduction.get("number") or "") + " " + when)}{escape(rate)}</td>'
+                    f'<td class="amount">{money(_negated(row["net"]))}</td>'
+                    f'<td class="amount">{money(_negated(row["vat"]))}</td>'
+                    f'<td class="amount">{money(_negated(row["gross"]))}</td></tr>'
+                )
+        out.append(f'<div class="block"><h3>{escape(L.label("less_previous", lang))}</h3></div>')
+        out.append(f'<table class="totals deductions"><thead>{head}</thead><tbody>{"".join(body)}</tbody></table>')
+        caption = L.label("balance_due", lang)
+    elif data.get("type") == "credit_note":
+        caption = L.label("this_credit_note", lang)
+    else:
+        caption = L.label("this_invoice", lang, share=L.fmt_number(billing.get("share") or "0", lang))
+    out.append(f'<div class="block"><h3>{escape(caption)}</h3></div>')
+    out.append(f'<table class="totals"><tbody>{"".join(_total_rows(totals, lang, money, positions=False))}</tbody></table>')
+    return "".join(out)
 
 
 def _lines(lines: list[Optional[str]]) -> str:
@@ -421,6 +473,9 @@ def render_quote(
 
     kind = data.get("type") or "quote"
     word = L.label(kind if kind in ("quote", "invoice", "credit_note") else "quote", lang)
+    billing = (data.get("totals") or {}).get("billing") or {}
+    if kind == "invoice" and billing.get("kind") in ("advance", "partial", "final"):
+        word = L.label(billing["kind"], lang)
     title = f"{word} {data['number']}" if data.get("number") else word
     subtitle = data.get("title") or ""
     columns = "".join(
@@ -447,6 +502,12 @@ def render_quote(
             validity = f"<p>{escape(L.label('payment_due_no_number', lang, date=due))}</p>"
         elif data.get("number"):
             validity = f"<p>{escape(L.label('payment_ref_only', lang, number=data['number']))}</p>"
+    quote_number = (data.get("quote_ref") or {}).get("number") or ""
+    plan_line = ""
+    if billing.get("kind") in ("advance", "partial"):
+        plan_line = L.label("billing_line_share", lang, label=billing.get("label") or "", share=L.fmt_number(billing.get("share") or "0", lang), quote=quote_number)
+    elif billing.get("kind") == "final":
+        plan_line = L.label("billing_line_final", lang, label=billing.get("label") or "", quote=quote_number)
     correction = ""
     corrects = data.get("corrects") or {}
     if kind == "credit_note" and corrects.get("number"):
@@ -465,6 +526,7 @@ def render_quote(
         + f'<div class="title">{escape(title)}</div>'
         + (f'<div class="subtitle">{escape(subtitle)}</div>' if subtitle else "")
         + correction
+        + (f'<div class="block"><p><strong>{escape(plan_line)}</strong></p></div>' if plan_line else "")
         + (f'<div class="intro">{_text(data.get("intro_text"))}</div>' if data.get("intro_text") else "")
         + table
         + _totals(data, lang)

@@ -5339,6 +5339,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invoices/{doc_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Invoice
+         * @description A draft invoice of a billing plan, made by mistake: it is set aside
+         *     and its milestone is free again. The answer is the quote's plan page
+         *     data in the invoice's shape, one last time.
+         */
+        post: operations["discard_invoice_invoices__doc_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{doc_id}/draft.pdf": {
         parameters: {
             query?: never;
@@ -7728,6 +7750,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quotes/{quote_id}/billing-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Billing Plan */
+        get: operations["get_billing_plan_quotes__quote_id__billing_plan_get"];
+        /**
+         * Save Billing Plan
+         * @description Make the plan, or replace its list while no invoice exists for it.
+         */
+        put: operations["save_billing_plan_quotes__quote_id__billing_plan_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/billing-plan/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Billing Item
+         * @description Change a milestone that has no invoice yet.
+         */
+        patch: operations["update_billing_item_quotes__quote_id__billing_plan_items__item_id__patch"];
+        trace?: never;
+    };
+    "/quotes/{quote_id}/billing-plan/items/{item_id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Plan Invoice
+         * @description The draft invoice of one milestone: the quote's lines, and a share
+         *     or the balance on top.
+         */
+        post: operations["create_plan_invoice_quotes__quote_id__billing_plan_items__item_id__invoice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/billing-plan/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Billing Plan
+         * @description Take the plan away while nothing is issued; its drafts are discarded.
+         */
+        post: operations["remove_billing_plan_quotes__quote_id__billing_plan_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quotes/{quote_id}/create-budget": {
         parameters: {
             query?: never;
@@ -9207,6 +9311,143 @@ export interface components {
             is_default?: boolean | null;
             /** Label */
             label?: string | null;
+        };
+        /**
+         * BillingBlock
+         * @description What kind of invoice of a billing plan this is and what it deducts (P3).
+         */
+        BillingBlock: {
+            /** Count */
+            count?: number | null;
+            /**
+             * Deductions
+             * @default []
+             */
+            deductions: components["schemas"]["BillingDeduction"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "advance" | "partial" | "final" | "credit";
+            /** Label */
+            label?: string | null;
+            /** Position */
+            position?: number | null;
+            /** Share */
+            share?: string | null;
+        };
+        /** BillingDeduction */
+        BillingDeduction: {
+            /** Date */
+            date?: string | null;
+            /** Gross */
+            gross?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Number */
+            number?: string | null;
+            /**
+             * Rows
+             * @default []
+             */
+            rows: components["schemas"]["VatRow"][];
+        };
+        /** BillingItemIn */
+        BillingItemIn: {
+            /** Due On */
+            due_on?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "advance" | "partial" | "final";
+            /** Label */
+            label: string;
+            /** Percent */
+            percent?: string | null;
+            /**
+             * Trigger
+             * @default manual
+             * @enum {string}
+             */
+            trigger: "manual" | "on_acceptance" | "date" | "on_delivery";
+        };
+        /** BillingItemOut */
+        BillingItemOut: {
+            /** Blocked Reason */
+            blocked_reason?: string | null;
+            /** Due On */
+            due_on?: string | null;
+            /** Gross */
+            gross?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            invoice?: components["schemas"]["DocumentRef"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "advance" | "partial" | "final";
+            /** Label */
+            label: string;
+            /** Net */
+            net?: string | null;
+            /** Percent */
+            percent?: string | null;
+            /** Position */
+            position: number;
+            /** Trigger */
+            trigger: string;
+        };
+        /** BillingItemPatch */
+        BillingItemPatch: {
+            /** Due On */
+            due_on?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Percent */
+            percent?: string | null;
+            /** Trigger */
+            trigger?: ("manual" | "on_acceptance" | "date" | "on_delivery") | null;
+        };
+        /** BillingPlanIn */
+        BillingPlanIn: {
+            /** Items */
+            items: components["schemas"]["BillingItemIn"][];
+        };
+        /**
+         * BillingPlanOut
+         * @description A quote's billing plan, or the suggestion for one when it has none.
+         */
+        BillingPlanOut: {
+            /** Exists */
+            exists: boolean;
+            /** Id */
+            id?: string | null;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["BillingItemOut"][];
+            /** Refusal */
+            refusal?: string | null;
+            /**
+             * Replaceable
+             * @default true
+             */
+            replaceable: boolean;
+            /** Service Gross */
+            service_gross?: string | null;
+            /** Service Net */
+            service_net?: string | null;
+            /**
+             * Suggestion
+             * @default []
+             */
+            suggestion: components["schemas"]["BillingItemIn"][];
         };
         /**
          * BlockChangeResponse
@@ -15046,6 +15287,11 @@ export interface components {
             /** Budget Name */
             budget_name?: string | null;
             /**
+             * Can Discard
+             * @default false
+             */
+            can_discard: boolean;
+            /**
              * Chain Id
              * Format: uuid
              */
@@ -15154,6 +15400,11 @@ export interface components {
              * @default []
              */
             payments: components["schemas"]["PaymentOut"][];
+            /** Plan Item Label */
+            plan_item_label?: string | null;
+            /** Plan Kind */
+            plan_kind?: ("advance" | "partial" | "final") | null;
+            plan_quote?: components["schemas"]["DocumentRef"] | null;
             /** Problems */
             problems: string[];
             /** Project Id */
@@ -19398,6 +19649,30 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * ServiceTotals
+         * @description The whole service of a quote an invoice of a billing plan bills part of (P3).
+         */
+        ServiceTotals: {
+            /**
+             * Adjustments
+             * @default []
+             */
+            adjustments: components["schemas"]["AdjustmentAmount"][];
+            /** Gross */
+            gross?: string | null;
+            /** Net */
+            net: string;
+            /** Sum Positions */
+            sum_positions: string;
+            /**
+             * Vat
+             * @default []
+             */
+            vat: components["schemas"]["VatRow"][];
+            /** Vat Total */
+            vat_total?: string | null;
+        };
         /** SetPasswordRequest */
         SetPasswordRequest: {
             /** Password */
@@ -20410,10 +20685,12 @@ export interface components {
              * @default []
              */
             adjustments: components["schemas"]["AdjustmentAmount"][];
+            billing?: components["schemas"]["BillingBlock"] | null;
             /** Gross */
             gross?: string | null;
             /** Net */
             net: string;
+            service_total?: components["schemas"]["ServiceTotals"] | null;
             /** Sum Positions */
             sum_positions: string;
             /**
@@ -30227,6 +30504,39 @@ export interface operations {
             };
         };
     };
+    discard_invoice_invoices__doc_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     draft_pdf_invoice_invoices__doc_id__draft_pdf_get: {
         parameters: {
             query?: never;
@@ -34887,6 +35197,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_billing_plan_quotes__quote_id__billing_plan_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_billing_plan_quotes__quote_id__billing_plan_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingPlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_billing_item_quotes__quote_id__billing_plan_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingItemPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_plan_invoice_quotes__quote_id__billing_plan_items__item_id__invoice_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceFromQuote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_billing_plan_quotes__quote_id__billing_plan_remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlanOut"];
                 };
             };
             /** @description Validation Error */

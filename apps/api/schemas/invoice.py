@@ -130,6 +130,66 @@ class InvoiceDetail(QuoteDetail):
     #: Why a credit note cannot be started now (also the disabled button's reason).
     credit_refusal: Optional[str] = None
     creditable: Optional[str] = None
+    #: The milestone this invoice bills, when it belongs to a billing plan (P3).
+    plan_quote: Optional[DocumentRef] = None
+    plan_item_label: Optional[str] = None
+    plan_kind: Optional[Literal["advance", "partial", "final"]] = None
+    #: Whether this draft can be discarded (a draft invoice of a plan).
+    can_discard: bool = False
+
+
+class BillingItemIn(_Strict):
+    label: str = Field(max_length=255)
+    kind: Literal["advance", "partial", "final"]
+    #: Percent of the service, as a string like every number ("30", "12.5").
+    #: None for the final invoice, which bills what is left.
+    percent: Optional[str] = None
+    trigger: Literal["manual", "on_acceptance", "date", "on_delivery"] = "manual"
+    due_on: Optional[date] = None
+
+
+class BillingPlanIn(_Strict):
+    items: list[BillingItemIn] = Field(max_length=20)
+
+
+class BillingItemPatch(_Strict):
+    label: Optional[str] = Field(default=None, max_length=255)
+    percent: Optional[str] = None
+    trigger: Optional[Literal["manual", "on_acceptance", "date", "on_delivery"]] = None
+    due_on: Optional[date] = None
+
+
+class BillingItemOut(BaseModel):
+    id: uuid.UUID
+    position: int
+    label: str
+    kind: Literal["advance", "partial", "final"]
+    percent: Optional[str] = None
+    trigger: str
+    due_on: Optional[date] = None
+    #: The invoice made for this milestone, if any.
+    invoice: Optional[DocumentRef] = None
+    #: Why no invoice can be made for it now (also the disabled button's reason).
+    blocked_reason: Optional[str] = None
+    #: Net and gross this milestone bills, worked out by the server.
+    net: Optional[str] = None
+    gross: Optional[str] = None
+
+
+class BillingPlanOut(BaseModel):
+    """A quote's billing plan, or the suggestion for one when it has none."""
+
+    exists: bool
+    id: Optional[uuid.UUID] = None
+    items: list[BillingItemOut] = []
+    #: The list can be replaced as a whole (no invoice exists for it yet).
+    replaceable: bool = True
+    #: Why no plan can be made or changed on this quote now, or `None`.
+    refusal: Optional[str] = None
+    #: A 50 / 50 plan in the quote's language, offered before there is a plan.
+    suggestion: list[BillingItemIn] = []
+    service_net: Optional[str] = None
+    service_gross: Optional[str] = None
 
 
 class ServiceDateAssumed(BaseModel):

@@ -754,6 +754,69 @@ def _apply_vat(result: CalcResult, rates: Mapping[str, Decimal]) -> VatResult:
     )
 
 
+# ─── Partial billing (P3): a share of the service, and the balance ──────────
+
+
+def billed_share(vat: VatResult, share_percent: Decimal, rates: Mapping[str, Decimal]) -> VatResult:
+    """What an advance or partial invoice bills: `share_percent` of the
+    service's net **in every tax category**, rounded per category, then taxed
+    like any invoice (SCOPE §8.1).
+
+    The share is of the NET of each category, not of the gross, so a share of
+    50 % of a document with two rates is 50 % of each rate's net. The VAT is
+    one rounding of the billed net's sum, the same rule as `apply_vat`. A
+    share outside 0 … 100 is a refusal, and so is a credit-note-style
+    negative one: a credit note negates its LINES, not its share.
+    """
+    if not isinstance(share_percent, Decimal) or share_percent <= ZERO or share_percent > HUNDRED:
+        raise CalcError(f"a billed share is a percentage above 0 and at most 100, not {share_percent!r}")
+    with exact_arithmetic():
+        totals: list[TaxRefTotal] = []
+        vat_total = ZERO
+        net_total = ZERO
+        for row in vat.by_tax_ref:
+            net = quantize_amount(percent_of(row.net, share_percent))
+            rate = rates[row.tax_ref]
+            amount = quantize_amount(percent_of(net, rate))
+            totals.append(TaxRefTotal(tax_ref=row.tax_ref, net=net, rate=rate, vat=amount, gross=net + amount))
+            net_total += net
+            vat_total += amount
+        return VatResult(by_tax_ref=tuple(totals), net=net_total, vat=vat_total, gross=net_total + vat_total)
+
+
+def balance_after(vat: VatResult, previous: Sequence[Mapping[str, tuple[Decimal, Decimal]]]) -> VatResult:
+    """What a final invoice bills: the whole service **minus what earlier
+    invoices already billed**, per tax category — net and VAT each subtracted,
+    not recomputed (SCOPE §8.1, UStG §11: VAT invoiced in an advance is
+    deducted, never owed twice).
+
+    `previous` has one mapping per earlier invoice, `tax_ref → (net, vat)`,
+    already reduced by anything credited against it. Subtracting the VAT
+    instead of taxing the balance is what makes advance + final add up to the
+    service's VAT to the cent. A category only an earlier invoice had shows as
+    a negative row; a balance below zero is a refund, and the caller says so.
+    """
+    with exact_arithmetic():
+        refs = sorted({row.tax_ref for row in vat.by_tax_ref} | {ref for each in previous for ref in each})
+        base = {row.tax_ref: row for row in vat.by_tax_ref}
+        totals: list[TaxRefTotal] = []
+        net_total = ZERO
+        vat_total = ZERO
+        for ref in refs:
+            row = base.get(ref)
+            net = row.net if row is not None else ZERO
+            amount = row.vat if row is not None and row.vat is not None else ZERO
+            for each in previous:
+                if ref in each:
+                    net -= each[ref][0]
+                    amount -= each[ref][1]
+            rate = row.rate if row is not None else None
+            totals.append(TaxRefTotal(tax_ref=ref, net=net, rate=rate, vat=amount, gross=net + amount))
+            net_total += net
+            vat_total += amount
+        return VatResult(by_tax_ref=tuple(totals), net=net_total, vat=vat_total, gross=net_total + vat_total)
+
+
 # ─── The collapsed group row (§5.4's uniform-days rule) ─────────────────────
 
 
