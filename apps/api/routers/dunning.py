@@ -1,4 +1,4 @@
-"""Payment reminders (D275).
+"""Payment reminders (D276).
 
 * `GET /dunning/overdue` and `GET/PUT /dunning/settings`: the late invoices
   with their reminder level, and the company's timing.

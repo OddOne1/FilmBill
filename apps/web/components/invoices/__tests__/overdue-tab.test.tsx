@@ -20,7 +20,7 @@ import { OverdueTab, offeredLevel } from '../overdue-tab'
 import { BILLER, READER, seed } from './invoice-fixtures'
 
 /**
- * Overdue invoices and reminders (D275). The server says what is late, how
+ * Overdue invoices and reminders (D276). The server says what is late, how
  * late and what the interest is; these tests pin what the screen DRAWS from
  * that and what it SENDS.
  */

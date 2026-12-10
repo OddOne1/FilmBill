@@ -147,7 +147,7 @@ _SCOPED_PREFIXES = (
     # /quotes/{quote_id}/invoice`, which sits under `/quotes`).
     "/invoices",
     "/credit-notes",
-    # D275. Payment reminders: `/dunning` is a new top-level path.
+    # D276. Payment reminders: `/dunning` is a new top-level path.
     "/dunning",
 )
 _SCOPED_EXACT = (
@@ -923,7 +923,7 @@ CASES: dict[str, object] = {
     "POST /invoices/{doc_id}/discard": {"body": {}},
     # P3b: Section B of a final invoice.
     "POST /invoices/{doc_id}/additions": {"body": {}},
-    # D275: payment reminders. The two settings routes and the list name no row; the
+    # D276: payment reminders. The two settings routes and the list name no row; the
     # draft and the send name B's invoice.
     "GET /dunning/overdue": {"body": None},
     "GET /dunning/settings": {"body": None},

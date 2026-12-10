@@ -26,6 +26,18 @@ export function getActiveCompanyId(): string | null {
   return activeCompanyId
 }
 
+/**
+ * The language the person reads the screens in, sent as `Accept-Language` so
+ * the API can answer in it (messages first, as they are translated). Same
+ * single-writer shape as the company above: the i18n provider sets it, nothing
+ * else does, and a request never has to remember it.
+ */
+let activeLanguage: string | null = null
+
+export function setActiveLanguage(language: string | null): void {
+  activeLanguage = language
+}
+
 export class ApiError extends Error {
   status: number
   detail: string
@@ -63,6 +75,9 @@ async function request<T>(
     // fetches before it knows which company it is in.
     if (activeCompanyId) {
       headers['X-Company-Id'] = activeCompanyId
+    }
+    if (activeLanguage) {
+      headers['Accept-Language'] = activeLanguage
     }
     return headers
   }
@@ -135,6 +150,7 @@ async function uploadRequest<T>(path: string, formData: FormData): Promise<T> {
     // other and lands in a company like any other; leaving it out here is
     // how one code path ends up unscoped while its neighbour is fine.
     if (activeCompanyId) headers['X-Company-Id'] = activeCompanyId
+    if (activeLanguage) headers['Accept-Language'] = activeLanguage
     return headers
   }
 
@@ -180,6 +196,7 @@ async function downloadRequest(path: string, body?: unknown): Promise<Blob> {
     const headers: Record<string, string> = {}
     if (token) headers['Authorization'] = `Bearer ${token}`
     if (activeCompanyId) headers['X-Company-Id'] = activeCompanyId
+    if (activeLanguage) headers['Accept-Language'] = activeLanguage
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     return headers
   }

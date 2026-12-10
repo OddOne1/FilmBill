@@ -566,7 +566,7 @@ def send_document_email(
     """Send one quote, invoice or credit note to a customer with its stored PDF attached.
 
     `reminder` is set when the message is a payment reminder for an invoice
-    (D275): after the server accepted it, a reminder notice is written too.
+    (D276): after the server accepted it, a reminder notice is written too.
 
     `to_email` is the To list as one string, only so the dispatcher's
     `queued` row has something to show; the lists are the arguments.

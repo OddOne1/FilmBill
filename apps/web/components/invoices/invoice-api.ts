@@ -114,7 +114,7 @@ export function shortDate(iso: string | null | undefined): string {
   return `${d}.${m}.${y}`
 }
 
-// ─── Payment reminders (D275) ───────────────────────────────────────────────
+// ─── Payment reminders (D276) ───────────────────────────────────────────────
 
 export type OverdueInvoice = S['OverdueInvoice']
 export type DunningSettings = S['DunningSettingsOut']

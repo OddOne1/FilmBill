@@ -45,7 +45,8 @@ export function resolveApiMediaUrl(url: string | null | undefined): string | nul
   return withApiOrigin(url)
 }
 
-export function formatRelativeTime(date: string): string {
+export function formatRelativeTime(date: string, locale: 'en' | 'de' = 'en'): string {
+  if (locale === 'de') return formatRelativeTimeDe(date)
   const now = Date.now()
   const then = new Date(date).getTime()
   const diffMs = now - then
@@ -75,4 +76,21 @@ export function formatRelativeTime(date: string): string {
 export function truncate(str: string, length: number): string {
   if (str.length <= length) return str
   return str.slice(0, length) + '...'
+}
+
+/** The German reading of the same ladder: the platform's own plural rules and
+ *  unit names, so no word list of ours to keep right. */
+function formatRelativeTimeDe(date: string): string {
+  const diffSecs = Math.floor((Date.now() - new Date(date).getTime()) / 1000)
+  if (diffSecs < 60) return 'gerade eben'
+  const rtf = new Intl.RelativeTimeFormat('de', { numeric: 'always' })
+  const diffMins = Math.floor(diffSecs / 60)
+  if (diffMins < 60) return rtf.format(-diffMins, 'minute')
+  const diffHours = Math.floor(diffMins / 60)
+  if (diffHours < 24) return rtf.format(-diffHours, 'hour')
+  const diffDays = Math.floor(diffHours / 24)
+  if (diffDays < 30) return rtf.format(-diffDays, 'day')
+  const diffMonths = Math.floor(diffDays / 30)
+  if (diffMonths < 12) return rtf.format(-diffMonths, 'month')
+  return rtf.format(-Math.floor(diffMonths / 12), 'year')
 }

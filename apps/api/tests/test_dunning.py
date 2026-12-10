@@ -1,4 +1,4 @@
-"""Payment reminders (D275). Real PostgreSQL and a real local SMTP server.
+"""Payment reminders (D276). Real PostgreSQL and a real local SMTP server.
 
 The thing under test is the message a mail server receives (the invoice's own
 stored PDF, the reminder's words) and the notice written only AFTER the server

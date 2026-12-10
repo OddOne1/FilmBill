@@ -5,38 +5,40 @@ import Link from 'next/link'
 import { Bell, Settings, Brush } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
-function getGreeting(): string {
+function getGreeting(t: TranslateFn): string {
   const hour = new Date().getHours()
-  if (hour < 12) return 'Good morning'
-  if (hour < 17) return 'Good afternoon'
-  return 'Good evening'
+  if (hour < 12) return t('dashboard.greetingMorning')
+  if (hour < 17) return t('dashboard.greetingAfternoon')
+  return t('dashboard.greetingEvening')
 }
 
 interface Shortcut {
   href: string
-  label: string
-  description: string
+  label: MessageKey
+  description: MessageKey
   icon: React.ElementType
 }
 
 const shortcuts: Shortcut[] = [
   {
     href: '/notifications',
-    label: 'Notifications',
-    description: 'Everything that happened on your account',
+    label: 'dashboard.shortcutNotifications',
+    description: 'dashboard.shortcutNotificationsText',
     icon: Bell,
   },
   {
     href: '/settings/profile',
-    label: 'Your profile',
-    description: 'Name, password and two-factor authentication',
+    label: 'dashboard.shortcutProfile',
+    description: 'dashboard.shortcutProfileText',
     icon: Settings,
   },
   {
     href: '/settings/branding',
-    label: 'Branding',
-    description: 'Logo, colours and workspace name',
+    label: 'dashboard.shortcutBranding',
+    description: 'dashboard.shortcutBrandingText',
     icon: Brush,
   },
 ]
@@ -49,21 +51,21 @@ const shortcuts: Shortcut[] = [
  * The real dashboard arrives with the documents it summarises (P2).
  */
 export default function HomePage() {
-  usePageTitle('Dashboard')
+  const t = useT()
+  usePageTitle(t('dashboard.title'))
   const { user } = useAuthStore()
 
   return (
     <div className="p-6 space-y-8 max-w-3xl">
       <div>
         <h1 className="text-xl font-semibold text-text-primary">
-          {getGreeting()},{' '}
+          {getGreeting(t)},{' '}
           <span className="text-accent">
-            {user?.first_name ?? user?.name?.split(' ')[0] ?? 'there'}
+            {user?.first_name ?? user?.name?.split(' ')[0] ?? t('dashboard.fallbackName')}
           </span>
         </h1>
         <p className="mt-1 text-sm text-text-secondary">
-          Your FilmBill workspace is set up. Contacts, projects, your catalog
-          and quotes are ready; invoices arrive in a later phase.
+          {t('dashboard.intro')}
         </p>
       </div>
 
@@ -81,10 +83,10 @@ export default function HomePage() {
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-medium text-text-primary group-hover:text-accent transition-colors">
-                  {item.label}
+                  {t(item.label)}
                 </p>
                 <p className="text-xs text-text-tertiary mt-0.5">
-                  {item.description}
+                  {t(item.description)}
                 </p>
               </div>
             </Link>

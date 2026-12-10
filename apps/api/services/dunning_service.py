@@ -1,4 +1,4 @@
-"""Payment reminders (dunning), first slice (D275).
+"""Payment reminders (dunning), first slice (D276).
 
 A reminder is the invoice's own email, sent again with different words and the
 **stored invoice PDF attached**: no new document, no number, no fee. This
@@ -44,7 +44,7 @@ ZERO = Decimal("0")
 DEFAULTS = (7, 21, 35)
 
 #: Subject and text per language and level. {…} is filled by `fill`.
-#: [Guessing]: written by Claude for D275, to be read by Mathias.
+#: [Guessing]: written by Claude for D276, to be read by Mathias.
 WORDING: dict[tuple[str, int], tuple[str, str]] = {
     ("de", 1): (
         "Zahlungserinnerung: Rechnung {number}",

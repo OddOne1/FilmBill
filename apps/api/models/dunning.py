@@ -1,4 +1,4 @@
-"""Payment reminders (dunning), first slice (D275).
+"""Payment reminders (dunning), first slice (D276).
 
 Two tables and nothing else: the company's timing (`dunning_settings`, one row
 per company, made on first read) and one row per reminder an invoice's

@@ -4,6 +4,10 @@ import { ToastProvider } from "@/components/shared/toast";
 import { ThemeInitializer } from "@/components/shared/theme-initializer";
 import { FaviconInitializer } from "@/components/shared/favicon-initializer";
 import { ThemeColorsInitializer } from "@/components/shared/theme-colors-initializer";
+import { cookies, headers } from "next/headers";
+import { I18nProvider } from "@/components/shared/i18n-provider";
+import { FORMALITY_COOKIE, LOCALE_COOKIE, isFormality, resolveLocale } from "@/lib/i18n";
+import { loadMessages } from "@/lib/i18n/catalog";
 import { fetchSiteSettingsServer, toPublicMediaUrl } from "@/lib/site-settings-server";
 import "./globals.css";
 
@@ -81,13 +85,24 @@ export const viewport: Viewport = {
   themeColor: "#0A0A0B",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // The display language: the person's own choice (cookie), else the browser's
+  // preference, else English. Decided HERE, on the server, so the very first
+  // paint is already in it and <html lang> is right for screen readers.
+  const locale = resolveLocale(
+    cookies().get(LOCALE_COOKIE)?.value,
+    headers().get("accept-language"),
+  );
+  const messages = await loadMessages(locale);
+  const formalityCookie = cookies().get(FORMALITY_COOKIE)?.value;
+  const formality = isFormality(formalityCookie) ? formalityCookie : "sie";
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <head>
         {/* Inline script to apply theme BEFORE paint -- prevents flash */}
         <script
@@ -100,7 +115,9 @@ export default function RootLayout({
         <ThemeInitializer />
         <FaviconInitializer />
         <ThemeColorsInitializer />
-        <ToastProvider>{children}</ToastProvider>
+        <I18nProvider locale={locale} messages={messages} formality={formality}>
+          <ToastProvider>{children}</ToastProvider>
+        </I18nProvider>
       </body>
     </html>
   );

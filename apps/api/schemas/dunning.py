@@ -1,4 +1,4 @@
-"""Payment reminders (D275): request and response shapes. Money is a string."""
+"""Payment reminders (D276): request and response shapes. Money is a string."""
 
 from __future__ import annotations
 

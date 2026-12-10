@@ -1,4 +1,4 @@
-"""Payment reminders, first slice (D275).
+"""Payment reminders, first slice (D276).
 
 * `dunning_settings`: the company's timing (days after the due date for levels
   1-3) and an optional yearly interest rate. One row per company.

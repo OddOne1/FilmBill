@@ -28,7 +28,7 @@ export function offeredLevel(row: Pick<OverdueInvoice, 'level' | 'suggested_leve
 }
 
 /**
- * Overdue invoices (D275): what is late, which reminder was sent last, and
+ * Overdue invoices (D276): what is late, which reminder was sent last, and
  * Send reminder, which opens the same review-and-send window as an invoice's
  * own email. The server decides what is late, how late and what the interest
  * is; this screen shows it (rule 2).
