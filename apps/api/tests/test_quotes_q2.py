@@ -334,7 +334,7 @@ def test_a_finalized_quote_refuses_delete_and_move_and_says_why(pg_client, world
     ):
         response = pg_client.post(path, headers=_h(world), json=body)
         assert response.status_code == 409, path
-        assert "Make a new version to change it." in response.json()["detail"]
+        assert "Revise it to change it, or make a new version." in response.json()["detail"]
 
 
 # ─── Part 2: one order, adding at the end, moving ───────────────────────────

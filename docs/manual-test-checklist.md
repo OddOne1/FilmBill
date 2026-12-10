@@ -21,11 +21,13 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 2.4 Resize the window narrow (iPad width). *Expect* the quote and invoice pages stay usable, nothing runs off the screen.
 
 ## 5. Quotes: new version (changed)
+- [ ] 5.7 **Revise…** on a finalized, not-yet-invoiced quote. *Expect* a dialog asking for a reason (Start revision is off until you type one). Start it. *Expect* a draft with the **same number**, "version 2" in the title and a note that version 1 is still the quote the customer has. Change a line, finalize. *Expect* the same number, a new PDF that says "Version 2", and the quote's history lists version 1 and 2, both downloadable; version 1 shows as superseded.
+- [ ] 5.7b On a quote that has an invoice, a billing plan or was accepted. *Expect* Revise is off and says why and to use New version.
 - [ ] 5.8 **New version** on a finalized quote. *Expect* a separate **draft** quote, no number yet, subject ending in "V2", all lines copied; the original is unchanged. Finalize the new one: it takes the next number in the series, with no gap.
 
 ## 6. Emailing a quote
 - [ ] 6.1 On a finalized quote click **Send via email…**. *Expect* a window with the customer's email already there as a bubble with a small ×, a subject, a **tall message box (about ten lines, you can drag it taller)** and the PDF's file name and size. The Note and Reason boxes of the other dialogs (mark as sent, withdraw, credit note) are also several lines tall.
-- [ ] 6.2 Type another address, press Enter. *Expect* a second bubble. Type a third followed by a comma. *Expect* a third bubble. Click the × on the first. *Expect* it is removed (the preselected one can be removed too).
+- [ ] 6.2 Type another address, press Enter (or leave a finished address alone for five seconds; a half-typed one stays as it is). *Expect* a second bubble. Type a third followed by a comma. *Expect* a third bubble. Click the × on the first. *Expect* it is removed (the preselected one can be removed too).
 - [ ] 6.3 Remove all bubbles. *Expect* Send is off and says "Add at least one address in To."
 - [ ] 6.4 Put your own address in, edit the subject, tick "Send me a copy", click **Send**. *Expect* the window closes and an "Emails" panel on the quote shows "Waiting to send…", then "Accepted by the mail server".
 - [ ] 6.5 Check your inbox. *Expect* one mail from the company's name, your subject and text, the PDF attached. The PDF is the same as the one **Download PDF** gives on the quote.

@@ -160,8 +160,8 @@ describe('Part 1: delete', () => {
     await screenWith(finalizedQuote({ groups: crewAndCamera().groups, lines: crewAndCamera().lines, tree: crewAndCamera().tree }))
     const remove = screen.getByRole('button', { name: 'Delete DoP' }) as HTMLButtonElement
     expect(remove.disabled).toBe(true)
-    expect(remove.title).toBe('This quote is finalized. Make a new version to change it.')
-    expect(screen.getByTestId('lines-locked').textContent).toBe('This quote is finalized. Make a new version to change it.')
+    expect(remove.title).toBe('This quote is finalized. Revise it to change it, or make a new version.')
+    expect(screen.getByTestId('lines-locked').textContent).toBe('This quote is finalized. Revise it to change it, or make a new version.')
   })
 })
 

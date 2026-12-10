@@ -95,6 +95,8 @@ export const quoteApi = {
   accept: (id: string, body: S['DecisionRequest']) => api.post<DecisionResponse>(`/quotes/${id}/accept`, body),
   decline: (id: string, body: S['DecisionRequest']) => api.post<DecisionResponse>(`/quotes/${id}/decline`, body),
   withdraw: (id: string, reason: string) => api.post<QuoteDetail>(`/quotes/${id}/withdraw`, { reason }),
+  /** D266: a draft revision under the same number; the reason goes in the history. */
+  revise: (id: string, reason: string) => api.post<QuoteDetail>(`/quotes/${id}/revise`, { reason }),
   newVersion: (id: string) => api.post<QuoteDetail>(`/quotes/${id}/new-version`, {}),
   texts: () => api.get<DocumentTextList>('/company/document-texts'),
   setText: (language: Language, kind: TextKind, body: string, documentType: TextDocumentType = 'quote') =>
@@ -130,7 +132,7 @@ export const EMAIL_ACCEPTED_NOTE =
 export const EDIT_REASON = 'Changing quotes needs the quote editing permission (owner, admin or producer).'
 
 /** Q2 Part 1: why nothing on a finalized quote can be deleted or moved (17c). */
-export const FINALIZED_REASON = 'This quote is finalized. Make a new version to change it.'
+export const FINALIZED_REASON = 'This quote is finalized. Revise it to change it, or make a new version.'
 
 /** Q2 Part 7: the payment-terms choices, as the dropdown says them. */
 export const PAYMENT_TERMS_LABELS: Record<PaymentTermsChoice, string> = {
