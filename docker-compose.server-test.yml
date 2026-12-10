@@ -75,7 +75,9 @@ x-api-env: &api_env
   GOTENBERG_URL: http://gotenberg:3000
   # E-fixes: the OpenStreetMap services (hospital search, address lookup).
   # Set in .env.server-test; the defaults apply to an env file made before.
-  OVERPASS_URLS: ${OVERPASS_URLS:-https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter}
+  # The map server of this stack first (service `overpass`, Austria), the
+  # public ones behind it. Mathias, 2026-12-10: open source or self-built.
+  OVERPASS_URLS: ${OVERPASS_URLS:-http://overpass/api/interpreter,https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter}
   NOMINATIM_URL: ${NOMINATIM_URL:-https://nominatim.openstreetmap.org/reverse}
   # Mail goes to Mailpit, in this stack, and leaves the server never.
   #
@@ -189,6 +191,35 @@ services:
   # `depends_on: minio-init`: it raced the API rather than preceding it. The
   # bucket is created by the API's own `ensure_bucket_exists`, which is
   # idempotent and retries while MinIO is still coming up.
+
+  # Our own map server for the hospital search (OpenStreetMap's Overpass API,
+  # image `wiktorn/overpass-api`, MIT). Added 2026-12-10 after overpass-api.de
+  # banned this server's address: a free public server is not something to
+  # build a feature on. No published port: only `api` asks it, over the
+  # compose network. First start downloads Austria from Geofabrik and builds
+  # the database (OVERPASS_MODE=init); that takes a while and the container
+  # stops once when done, `restart: unless-stopped` then starts it for good
+  # and it keeps itself current from Geofabrik's daily changes. Until it is
+  # ready the API gets "connection refused", says so, and the hospital can be
+  # added by hand. Another region = another PLANET/DIFF URL and an EMPTY
+  # ${DATA_DIR}/overpass (docs/deploy/server-test.md).
+  overpass:
+    image: wiktorn/overpass-api
+    container_name: filmbill-v2-overpass
+    labels: *labels
+    environment:
+      OVERPASS_MODE: init
+      OVERPASS_PLANET_URL: ${OVERPASS_PLANET_URL:-https://download.geofabrik.de/europe/austria-latest.osm.pbf}
+      OVERPASS_DIFF_URL: ${OVERPASS_DIFF_URL:-https://download.geofabrik.de/europe/austria-updates/}
+      OVERPASS_PLANET_PREPROCESS: "mv /db/planet.osm.bz2 /db/planet.osm.pbf && osmium cat -o /db/planet.osm.bz2 /db/planet.osm.pbf && rm /db/planet.osm.pbf"
+      OVERPASS_META: "no"
+      OVERPASS_COMPRESSION: gz
+      # `around` searches need no area index; skipping it saves hours.
+      OVERPASS_USE_AREAS: "false"
+      OVERPASS_UPDATE_SLEEP: "86400"
+    volumes:
+      - ${DATA_DIR}/overpass:/db
+    restart: unless-stopped
 
   gotenberg:
     image: gotenberg/gotenberg:8.40.0
