@@ -99,3 +99,15 @@ nh3==0.3.8
 # row repeats on page 2 and a free container is never split. Nothing in the
 # app imports it; no PDF text tool was declared before D1. Pure Python.
 pypdf==7.2.0
+
+# E-invoice (billing/einvoice, services/einvoice_service.py).
+#
+# lxml writes the Cross Industry Invoice XML and checks it against the
+# official EN 16931 schema before it is embedded in an invoice. drafthorse
+# (Apache-2.0, by pretix) is declared only for the schema files it ships —
+# Factur-X_1.0.07_EN16931.xsd and the files it imports — which
+# billing/einvoice/cii.py loads from the installed package, so the repository
+# does not carry a copy that could drift from the published one. Nothing from
+# drafthorse's own model classes is used.
+lxml==6.2.1
+drafthorse==2025.2.0

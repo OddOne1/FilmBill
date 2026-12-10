@@ -90,6 +90,7 @@ jobs:
       JWT_SECRET: ci-test-secret-key-not-for-production
       FRONTEND_URL: http://localhost:3100
       GOTENBERG_URL: http://localhost:3000
+      MUSTANG_JAR: /tmp/mustang/Mustang-CLI-2.27.0.jar
 
     steps:
       - uses: actions/checkout@v4
@@ -135,6 +136,20 @@ jobs:
           docker logs gotenberg
           echo "::error::Gotenberg did not become healthy."
           exit 1
+
+      # E-invoice: an open-source validator for what FilmBill produces — the
+      # Mustang validator (Apache-2.0; it bundles veraPDF for PDF/A and the
+      # official EN 16931, Peppol and XRechnung 3.0 rules). Pinned by version
+      # AND hash: the jar is downloaded from Maven Central at run time and run
+      # over invoices, so a changed file must fail here, not pass quietly.
+      # tests/test_einvoice_validator.py FAILS rather than skips without it.
+      - name: Download the Mustang validator
+        run: |
+          mkdir -p "$(dirname "$MUSTANG_JAR")"
+          curl -fsSL --retry 4 -o "$MUSTANG_JAR" \
+            https://repo1.maven.org/maven2/org/mustangproject/Mustang-CLI/2.27.0/Mustang-CLI-2.27.0.jar
+          echo "b1e6b4acc5ff0ea9458d3c57f21291f2614560a10e9ac9bb47df826b5b7641b0  $MUSTANG_JAR" | sha256sum -c -
+          java -version
 
       # UI-2: a real object store, so the picture upload and `/health/storage`
       # are checked against MinIO itself and not only against the in-memory

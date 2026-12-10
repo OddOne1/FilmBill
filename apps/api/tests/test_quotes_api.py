@@ -78,21 +78,56 @@ def s3(monkeypatch):
     return fake
 
 
+def _stub_pdf(tag: bytes) -> bytes:
+    """A real, readable one-page PDF that carries `tag` — what the stub answers
+    with. It has to be a PDF a reader can open, not a string that starts with
+    %PDF: invoices are converted to PDF/A by pypdf after Gotenberg answers, and
+    that step reads the file (a stub that is not a PDF would test the stub)."""
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+    ]
+    out = b"%PDF-1.4\n% stub " + tag + b"\n"
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n".encode() + b"0000000000 65535 f \n"
+    out += b"".join(f"{offset:010d} 00000 n \n".encode() for offset in offsets)
+    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return out
+
+
 class _PdfResponse:
     def __init__(self, html: bytes, status_code: int = 200):
         self.status_code = status_code
-        self.content = b"%PDF-1.4 stub " + hashlib.sha256(html).hexdigest().encode()
+        self.content = _stub_pdf(hashlib.sha256(html).hexdigest().encode())
         self.text = "" if status_code == 200 else "boom"
 
 
 @pytest.fixture
 def gotenberg_stub(monkeypatch):
     """What the PDF route SENDS: every index.html and footer.html, in order.
-    `fail` makes the next calls answer 503, as a Gotenberg that is down."""
-    state = {"pages": [], "footers": [], "fail": False}
+    `fail` makes the next calls answer 503, as a Gotenberg that is down;
+    `fail_embed` fails only the e-invoice step. `xml` is every XML sent to be
+    embedded in an invoice's PDF."""
+    state = {"pages": [], "footers": [], "fail": False, "fail_embed": False, "xml": []}
     lock = threading.Lock()
 
     def post(url, files=None, data=None, timeout=None):
+        if url.endswith("/forms/pdfengines/factur-x"):
+            # The e-invoice step: the PDF that came in, with the XML "inside".
+            pdf = next(f[1][1] for f in files if f[1][0] == "document.pdf")
+            xml = next(f[1][1] for f in files if f[1][0] == "factur-x.xml")
+            with lock:
+                state["xml"].append(xml)
+            if state["fail"] or state["fail_embed"]:
+                return _PdfResponse(pdf, status_code=503)
+            response = _PdfResponse(pdf)
+            response.content = pdf + b"\n%%FACTUR-X " + hashlib.sha256(xml).hexdigest().encode()
+            return response
         page = next(f[1][1] for f in files if f[1][0] == "index.html")
         footer = next((f[1][1] for f in files if f[1][0] == "footer.html"), b"")
         with lock:

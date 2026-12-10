@@ -51,11 +51,13 @@ GET /company/tax/rules
 GET /credit-notes
 GET /credit-notes/{doc_id}
 GET /credit-notes/{doc_id}/draft.pdf
+GET /credit-notes/{doc_id}/e-invoice.xml
 GET /credit-notes/{doc_id}/email-draft
 GET /credit-notes/{doc_id}/finalize-check
 GET /credit-notes/{doc_id}/pdf
 GET /credit-notes/{doc_id}/pick-options
 GET /credit-notes/{doc_id}/preview
+GET /credit-notes/{doc_id}/xrechnung.xml
 GET /crew
 GET /crew/availability
 GET /crew/export.csv
@@ -87,11 +89,13 @@ GET /health/storage
 GET /invoices
 GET /invoices/{doc_id}
 GET /invoices/{doc_id}/draft.pdf
+GET /invoices/{doc_id}/e-invoice.xml
 GET /invoices/{doc_id}/email-draft
 GET /invoices/{doc_id}/finalize-check
 GET /invoices/{doc_id}/pdf
 GET /invoices/{doc_id}/pick-options
 GET /invoices/{doc_id}/preview
+GET /invoices/{doc_id}/xrechnung.xml
 GET /locations
 GET /locations/{location_id}
 GET /locations/{location_id}/usage

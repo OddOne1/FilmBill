@@ -27,12 +27,12 @@ import uuid
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..middleware.company import Membership, require
-from ..models.document import Document
+from ..models.document import Document, DocumentVersion
 from ..schemas.invoice import (
     BillingItemIn,
     BillingItemOut,
@@ -42,6 +42,7 @@ from ..schemas.invoice import (
     CreditNoteCreate,
     DocumentRef,
     InvoiceCreate,
+    EInvoiceInfo,
     InvoiceDetail,
     InvoiceFinalizeCheck,
     InvoiceFinalizeRequest,
@@ -69,7 +70,7 @@ from ..schemas.quote import (
     EmailDraft,
     SendEmailRequest,
 )
-from ..services import audit, billing_plan_service as plans, invoice_service as inv, quote_service as service
+from ..services import audit, billing_plan_service as plans, einvoice_service, invoice_service as inv, quote_service as service
 from ..services.document_pdf import pdf_from_rendered
 from ..services.pdf_service import PdfRenderError
 from . import quotes as base
@@ -87,6 +88,13 @@ def _doc(db: Session, membership: Membership, doc_id: uuid.UUID, doc_type: str) 
     if row is None:
         base._not_found()
     return row
+
+
+def _xml_response(xml: bytes, filename: str) -> Response:
+    return Response(
+        content=xml, media_type="application/xml",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"},
+    )
 
 
 def _ref(db: Session, row: Document, figures=None) -> DocumentRef:
@@ -114,6 +122,18 @@ def _summaries(db: Session, pairs) -> list[InvoiceSummary]:
             )
         )
     return out
+
+
+def _e_invoice(db: Session, doc: Document) -> Optional[EInvoiceInfo]:
+    if doc.status == "draft":
+        return None
+    version = db.query(DocumentVersion).filter(DocumentVersion.document_id == doc.id).first()
+    if version is None:
+        return None
+    return EInvoiceInfo(
+        pdf_conformance=version.pdf_conformance, embedded=version.einvoice_xml_key is not None,
+        xrechnung=version.xrechnung_key is not None, note=version.einvoice_note,
+    )
 
 
 def _detail(db: Session, membership: Membership, doc: Document) -> InvoiceDetail:
@@ -156,6 +176,7 @@ def _detail(db: Session, membership: Membership, doc: Document) -> InvoiceDetail
         credit_notes=[_ref(db, n) for n in notes],
         credit_refusal=inv.credit_refusal(db, doc) if doc.type == inv.INVOICE else None,
         creditable=format(inv.creditable(db, doc), "f") if doc.type == inv.INVOICE and doc.status != "draft" else None,
+        e_invoice=_e_invoice(db, doc),
         plan_quote=_ref(db, source) if item is not None and source is not None else None,
         plan_item_label=item.label if item is not None else None,
         plan_kind=item.kind if item is not None else None,
@@ -356,6 +377,20 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
         doc = _doc(db, membership, doc_id, doc_type)
         body, version = base._run(db, lambda: service.stored_pdf(db, doc, actor=base._actor(request, membership), log_download=log_download))
         return base._pdf_response(body, f"{version.number}.pdf")
+
+    @router.get(item + "/e-invoice.xml", responses={200: {"content": {"application/xml": {}}}}, name=f"e_invoice_xml_{doc_type}")
+    def e_invoice_xml(doc_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+        """The structured data inside the stored PDF (Factur-X / ZUGFeRD, EN 16931), as its own file."""
+        doc = _doc(db, membership, doc_id, doc_type)
+        body, version = base._run(db, lambda: einvoice_service.stored_xml(db, doc, einvoice_service.EMBEDDED))
+        return _xml_response(body, f"{version.number}-factur-x.xml")
+
+    @router.get(item + "/xrechnung.xml", responses={200: {"content": {"application/xml": {}}}}, name=f"xrechnung_xml_{doc_type}")
+    def xrechnung_xml(doc_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+        """The XRechnung file made for a customer with a Leitweg-ID."""
+        doc = _doc(db, membership, doc_id, doc_type)
+        body, version = base._run(db, lambda: einvoice_service.stored_xml(db, doc, einvoice_service.XRECHNUNG_FILE))
+        return _xml_response(body, f"{version.number}-xrechnung.xml")
 
     @router.post(item + "/mark-sent", response_model=InvoiceDetail, name=f"mark_sent_{doc_type}")
     def mark_sent(doc_id: uuid.UUID, body: NoteRequest, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
