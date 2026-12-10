@@ -6,6 +6,7 @@ import { useNotificationStore } from '@/stores/notification-store'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { formatRelativeTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { useLocale } from '@/components/shared/i18n-provider'
 import { EmptyState } from '@/components/shared/empty-state'
 import { cn } from '@/lib/utils'
 import type { Notification, NotificationType } from '@/types'
@@ -20,6 +21,7 @@ const notificationIcons: Record<NotificationType, React.ElementType> = {
 }
 
 function NotificationItem({ notification }: { notification: Notification }) {
+  const locale = useLocale()
   const { markAsRead } = useNotificationStore()
   const Icon = notificationIcons[notification.type] ?? Bell
 
@@ -46,7 +48,7 @@ function NotificationItem({ notification }: { notification: Notification }) {
           <p className="text-xs text-text-secondary line-clamp-2">{notification.body}</p>
         )}
         <p className="text-xs text-text-tertiary">
-          {formatRelativeTime(notification.created_at)}
+          {formatRelativeTime(notification.created_at, locale)}
         </p>
       </div>
 

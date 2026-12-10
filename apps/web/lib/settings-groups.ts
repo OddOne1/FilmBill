@@ -10,42 +10,46 @@
  */
 export type SettingsGroupId = 'company' | 'accounting-tax'
 
+import type { MessageKey } from '@/lib/i18n/keys'
+
 export interface SettingsGroupTab {
   href: string
-  label: string
+  /** Catalogue key (messages/en.json). */
+  label: MessageKey
   permission: string
 }
 
 export interface SettingsGroup {
   id: SettingsGroupId
-  title: string
+  /** Catalogue key (messages/en.json). */
+  title: MessageKey
   tabs: SettingsGroupTab[]
 }
 
 export const SETTINGS_GROUPS: Record<SettingsGroupId, SettingsGroup> = {
   company: {
     id: 'company',
-    title: 'Company',
+    title: 'settings.nav.company',
     tabs: [
-      { href: '/settings/company', label: 'General', permission: 'company.settings.edit' },
+      { href: '/settings/company', label: 'settings.tab.general', permission: 'company.settings.edit' },
       {
         href: '/settings/company/bank-accounts',
-        label: 'Bank accounts',
+        label: 'settings.tab.bankAccounts',
         permission: 'company.settings.edit',
       },
     ],
   },
   'accounting-tax': {
     id: 'accounting-tax',
-    title: 'Accounting & tax',
+    title: 'settings.nav.accountingTax',
     tabs: [
       {
         href: '/settings/company/accounting',
-        label: 'Accounting',
+        label: 'settings.tab.accounting',
         permission: 'company.settings.edit',
       },
       // `company.view`, not `company.settings.edit`: see the Tax screen.
-      { href: '/settings/company/tax', label: 'Tax', permission: 'company.view' },
+      { href: '/settings/company/tax', label: 'settings.tab.tax', permission: 'company.view' },
     ],
   },
 }

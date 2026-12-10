@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useNotificationStore } from '@/stores/notification-store'
 import { formatRelativeTime } from '@/lib/utils'
+import { useLocale, useT } from '@/components/shared/i18n-provider'
 import { cn } from '@/lib/utils'
 import type { Notification, NotificationType } from '@/types'
 
@@ -39,6 +40,7 @@ export function badgeText(unread: number): string | null {
 }
 
 function NotificationItem({ notification, onClose }: { notification: Notification; onClose: () => void }) {
+  const locale = useLocale()
   const { markAsRead } = useNotificationStore()
   const Icon = notificationIcons[notification.type] ?? Bell
 
@@ -81,7 +83,7 @@ function NotificationItem({ notification, onClose }: { notification: Notificatio
         {notification.body && (
           <p className="text-xs text-text-secondary line-clamp-2">{notification.body}</p>
         )}
-        <p className="text-2xs text-text-tertiary mt-0.5">{formatRelativeTime(notification.created_at)}</p>
+        <p className="text-2xs text-text-tertiary mt-0.5">{formatRelativeTime(notification.created_at, locale)}</p>
       </div>
       {!notification.read && (
         <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-accent" />
@@ -92,6 +94,7 @@ function NotificationItem({ notification, onClose }: { notification: Notificatio
 
 /** What is inside the popup: tabs, the list, mark all read, settings. */
 export function NotificationPanel({ onClose }: { onClose: () => void }) {
+  const t = useT()
   const { notifications, isLoading, markAllRead, unreadCount } = useNotificationStore()
   const [tab, setTab] = React.useState<'all' | 'unread'>('all')
 
@@ -100,20 +103,20 @@ export function NotificationPanel({ onClose }: { onClose: () => void }) {
   return (
     <div data-testid="notification-panel" className="flex max-h-[min(480px,calc(100vh-4rem))] flex-col">
       <div className="flex items-center justify-between px-3 h-10 border-b border-border shrink-0">
-        <span className="text-sm font-semibold text-text-primary">Notifications</span>
+        <span className="text-sm font-semibold text-text-primary">{t('notifications.title')}</span>
         <div className="flex items-center gap-1">
           <Link
             href="/notifications"
             onClick={onClose}
             className="rounded-md px-1.5 py-1 text-xs text-text-tertiary hover:text-text-primary hover:bg-bg-hover transition-colors"
           >
-            See all
+            {t('notifications.seeAll')}
           </Link>
           <Link
             href="/settings/notifications"
             onClick={onClose}
-            aria-label="Notification settings"
-            title="Notification settings"
+            aria-label={t('notifications.settings')}
+            title={t('notifications.settings')}
             className="flex items-center justify-center h-7 w-7 rounded-md text-text-tertiary hover:text-text-primary hover:bg-bg-hover transition-colors"
           >
             <Settings className="h-4 w-4" />
@@ -122,7 +125,7 @@ export function NotificationPanel({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-border shrink-0">
-        <div role="tablist" aria-label="Which notifications" className="flex items-center gap-3">
+        <div role="tablist" aria-label={t('notifications.which')} className="flex items-center gap-3">
           {(['all', 'unread'] as const).map((key) => (
             <button
               key={key}
@@ -135,7 +138,7 @@ export function NotificationPanel({ onClose }: { onClose: () => void }) {
                 tab === key ? 'text-text-primary' : 'text-text-tertiary hover:text-text-secondary',
               )}
             >
-              {key === 'all' ? 'All' : 'Unread'}
+              {key === 'all' ? t('notifications.tabAll') : t('notifications.tabUnread')}
             </button>
           ))}
         </div>
@@ -145,7 +148,7 @@ export function NotificationPanel({ onClose }: { onClose: () => void }) {
             onClick={() => void markAllRead().catch(() => {})}
             className="text-xs text-text-tertiary hover:text-text-primary transition-colors"
           >
-            Mark all as read
+            {t('notifications.markAllRead')}
           </button>
         )}
       </div>
@@ -163,12 +166,12 @@ export function NotificationPanel({ onClose }: { onClose: () => void }) {
               <Bell className="h-6 w-6 text-text-tertiary" />
             </div>
             <p className="text-sm font-medium text-text-primary">
-              {tab === 'unread' && notifications.length > 0 ? 'Nothing unread' : 'No updates yet'}
+              {tab === 'unread' && notifications.length > 0 ? t('notifications.nothingUnread') : t('notifications.noUpdates')}
             </p>
             <p className="text-xs text-text-tertiary mt-1">
               {tab === 'unread' && notifications.length > 0
-                ? 'You have read every notification. The All tab still lists them.'
-                : 'New activity on your account will show here.'}
+                ? t('notifications.readAll')
+                : t('notifications.newActivity')}
             </p>
           </div>
         ) : (
@@ -185,6 +188,7 @@ export function NotificationPanel({ onClose }: { onClose: () => void }) {
 
 /** The bell in the top bar, its badge, and the popup it opens. */
 export function NotificationBell() {
+  const t = useT()
   const { unreadCount, fetchNotifications } = useNotificationStore()
   const [open, setOpen] = React.useState(false)
   const pathname = usePathname()
@@ -210,7 +214,11 @@ export function NotificationBell() {
         <button
           type="button"
           data-testid="notification-bell"
-          aria-label={badge ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+          aria-label={
+            badge
+              ? t('notifications.bellUnread', { count: unreadCount })
+              : t('notifications.title')
+          }
           className={cn(
             'relative flex h-7 w-7 items-center justify-center rounded-md border border-nav-border text-nav-text/70 transition-colors hover:border-nav-text/50 hover:text-nav-text',
             open && 'border-nav-text/50 bg-nav-text/10 text-nav-text',
@@ -236,7 +244,7 @@ export function NotificationBell() {
           // Never over the sidebar: keep a sidebar's width free on the left
           // (the expanded sidebar is 192 px) and a little room on the right.
           collisionPadding={{ left: 200, right: 8, top: 8, bottom: 8 }}
-          aria-label="Notifications"
+          aria-label={t('notifications.title')}
           data-testid="notification-popover"
           className="z-50 w-[380px] max-w-[calc(100vw-13rem)] overflow-hidden rounded-lg border border-border bg-bg-primary shadow-2xl outline-none"
         >

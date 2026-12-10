@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { useCompanyStore } from '@/stores/company-store'
 import { useAuthStore } from '@/stores/auth-store'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
 
 /**
  * Which company the app is acting in, in the top bar.
@@ -26,7 +27,28 @@ import { useAuthStore } from '@/stores/auth-store'
  * skeleton: the header is 44px of chrome and a placeholder that appears and
  * vanishes is more noticeable than the thing arriving.
  */
+/** A role's name in the current language; an unknown role keeps its code. */
+function roleName(role: string, t: TranslateFn): string {
+  switch (role) {
+    case 'owner':
+      return t('role.owner')
+    case 'admin':
+      return t('role.admin')
+    case 'accountant':
+      return t('role.accountant')
+    case 'producer':
+      return t('role.producer')
+    case 'staff':
+      return t('role.staff')
+    case 'tax_advisor':
+      return t('role.tax_advisor')
+    default:
+      return role.replace('_', ' ')
+  }
+}
+
 export function CompanySwitcher() {
+  const t = useT()
   const companies = useCompanyStore((state) => state.companies)
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   const select = useCompanyStore((state) => state.select)
@@ -76,7 +98,7 @@ export function CompanySwitcher() {
       >
         <Building2 className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">
-          {active ? active.display_name : 'No company'}
+          {active ? active.display_name : t('company.none')}
         </span>
         <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
       </button>
@@ -114,7 +136,7 @@ export function CompanySwitcher() {
                       company and a tax advisor in another needs to know
                       which hat they are about to put on. */}
                   <span className="truncate text-[10px] text-text-tertiary">
-                    {company.role.replace('_', ' ')}
+                    {roleName(company.role, t)}
                   </span>
                 </span>
               </button>
@@ -133,7 +155,7 @@ export function CompanySwitcher() {
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-text-secondary transition-colors hover:bg-bg-hover/70 hover:text-text-primary"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
-                New company…
+                {t('company.new')}
               </Link>
             </>
           )}

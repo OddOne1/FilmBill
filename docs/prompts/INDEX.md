@@ -51,6 +51,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | I1 | Invoices and credit notes, first slice: an invoice from a quote or from nothing, numbered AR-… at finalize with a stored PDF, payments by hand with a derived status, a credit note (KR-…) that mirrors the invoice to the cent; the quote editor serves all three | [`57-filmbill-I1-invoices-and-credit-notes.md`](57-filmbill-I1-invoices-and-credit-notes.md) | `04435b0`…closing commit | done — see [report](../reports/I1-report.md) |
 | I2 | Email an invoice and a credit note with the quote's composer and worker; the company's wording per document type in Settings; addresses as bubbles with a cross | [`58-filmbill-I2-email-invoices.md`](58-filmbill-I2-email-invoices.md) | `closing commit` | done — see [report](../reports/I2-report.md) |
 | P3 | Billing plans: bill a quote in parts — advance and partial invoices by percentage, a final invoice that bills the rest and deducts the earlier ones, per tax category, to the cent; chain lock; discard a draft | [`59-filmbill-P3-billing-plans.md`](59-filmbill-P3-billing-plans.md) | `c92280b` | done — see [report](../reports/P3-report.md) |
+| L1 | Display language: switch the whole app between English and German per user (self-built i18n, cookie + profile, shell translated, Appearance setting); screens follow in later slices | [`60-filmbill-L1-display-language.md`](60-filmbill-L1-display-language.md) | _this PR_ | slice 1 done — shell only, see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
@@ -2108,3 +2109,16 @@ send; the limits; that the admin log keeps recipients.
 **Not checked:** a real Microsoft 365 or SES send, an inbox, the page in a
 browser, migration 0045 on the server's data.
 
+
+## L1 — display language (slice 1: infrastructure and shell)
+
+**Built** (2026-12-10).
+* A self-built i18n (no dependency): catalogues `en.json` / `de.json`, `useT()`, plurals through `Intl`. One language per user, in Settings → Appearance; cookie plus profile; the server renders the first paint in it (D270).
+* Translated: sidebar, top bar and breadcrumbs, user menu, bell, command palette, company switcher, settings navigation, Appearance, dashboard. Every other screen is still English until its slice. `docs/engineering/translating.md` is the how-to.
+* No migration, no API change; every request now carries `Accept-Language`.
+
+**Run and observed:** web suite 1486 passed (new: catalogue parity, resolution, provider, Appearance switch, the shell in German); lint and typecheck clean; in a real Chromium against `next dev` with a stand-in API: first paint in German from the cookie and from `Accept-Language`, the switch (cookie, refresh, PATCH body, German sidebar and page), survival of a reload, and a second browser without a cookie adopting the profile's language. Two mutation checks show real FAIL lines.
+
+**Not checked:** Safari, the real API (the stand-in answered `/auth/me/preferences`; the real endpoint stores any key, so a bad `language` value is ignored by the web, not refused), the Docker image.
+
+**Assumptions to confirm** ([Guessing]): the German wording; *du* or *Sie*; the role names in the company menu.

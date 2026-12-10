@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import { Avatar } from '@/components/shared/avatar'
 import { useAuthStore } from '@/stores/auth-store'
 import { useCompanyStore } from '@/stores/company-store'
+import { useT } from '@/components/shared/i18n-provider'
 import type { MyCrewProfile } from '@/types'
 
 /**
@@ -19,6 +20,7 @@ import type { MyCrewProfile } from '@/types'
  * (a tax advisor has no crew profile) leaves Profile alone in the menu.
  */
 export function UserMenu() {
+  const t = useT()
   const user = useAuthStore((state) => state.user)
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   const [open, setOpen] = React.useState(false)
@@ -64,7 +66,7 @@ export function UserMenu() {
         data-testid="user-menu"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Your account"
+        aria-label={t('userMenu.label')}
         onClick={() => setOpen((value) => !value)}
         className="flex items-center rounded-full ring-offset-1 hover:ring-2 hover:ring-nav-text/30"
       >
@@ -77,20 +79,20 @@ export function UserMenu() {
           className="absolute right-0 top-9 z-30 w-56 rounded-md border border-border bg-bg-primary p-1 shadow-lg"
         >
           <div className="px-2 py-1.5">
-            <div className="truncate text-sm font-medium text-text-primary">{user?.name ?? 'Account'}</div>
+            <div className="truncate text-sm font-medium text-text-primary">{user?.name ?? t('nav.account')}</div>
             <div className="truncate text-xs text-text-tertiary">{user?.email ?? ''}</div>
           </div>
           <Link role="menuitem" href="/settings/profile" className={item} onClick={() => setOpen(false)}>
-            <UserRound className="h-4 w-4" /> Profile
+            <UserRound className="h-4 w-4" /> {t('userMenu.profile')}
           </Link>
           {profile && (
             <Link role="menuitem" href="/my/crew-profile" className={item} onClick={() => setOpen(false)}>
-              <HardHat className="h-4 w-4" /> My crew profile
+              <HardHat className="h-4 w-4" /> {t('userMenu.crewProfile')}
             </Link>
           )}
           {profile?.is_crew && (
             <Link role="menuitem" href="/my/schedule" className={item} onClick={() => setOpen(false)}>
-              <CalendarDays className="h-4 w-4" /> My schedule
+              <CalendarDays className="h-4 w-4" /> {t('userMenu.schedule')}
             </Link>
           )}
         </div>

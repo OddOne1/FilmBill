@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react'
 import { usePermissions } from '@/hooks/use-permissions'
 import { SETTINGS_GROUPS, type SettingsGroupId } from '@/lib/settings-groups'
 import { SettingsGroupTabs } from '@/components/settings/settings-group-tabs'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * The frame every Settings → Company screen shares.
@@ -46,13 +47,14 @@ export function CompanySection({
   permission?: string
   children: React.ReactNode
 }) {
+  const t = useT()
   const { can, loaded, active } = usePermissions()
 
   if (!loaded) {
     return (
       <div className="flex items-center gap-2 p-8 text-sm text-text-tertiary">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Loading…
+        {t('common.loading')}
       </div>
     )
   }
@@ -65,8 +67,7 @@ export function CompanySection({
       <div className="p-8">
         <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
         <p className="mt-2 text-sm text-text-secondary">
-          No company is active. An installation administrator can create one
-          from the company menu in the top bar.
+          {t('company.noneActive')}
         </p>
       </div>
     )
@@ -77,7 +78,7 @@ export function CompanySection({
       <div className="p-8">
         <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
         <p className="mt-2 text-sm text-text-secondary">
-          Your role in {active.display_name} does not include this.
+          {t('settings.noPermission', { company: active.display_name })}
         </p>
       </div>
     )
@@ -86,7 +87,7 @@ export function CompanySection({
   return (
     <div className={width === 'wide' ? 'p-8' : 'max-w-3xl p-8'}>
       <h1 className="text-lg font-semibold text-text-primary">
-        {group ? SETTINGS_GROUPS[group].title : title}
+        {group ? t(SETTINGS_GROUPS[group].title) : title}
       </h1>
       <p className="mt-1 text-sm text-text-secondary">
         {description ? `${description} ` : ''}
