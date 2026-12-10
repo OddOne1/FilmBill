@@ -71,6 +71,17 @@ beforeEach(() => {
 })
 
 describe('the composer', () => {
+  it('gives the message a tall box, not the one line every field has (Mathias, 2026-12-10)', async () => {
+    serveWith(finalizedQuote())
+    render(<QuoteDetailScreen quoteId="q1" />)
+    await openComposer()
+    // The shared field style fixes the height at one line (h-8); a second height class
+    // next to it does not win, which is how this box came out one line tall.
+    const box = screen.getByRole('textbox', { name: 'Email message' })
+    expect(box.className.split(/\s+/)).not.toContain('h-8')
+    expect(box.className).toMatch(/min-h-\[1[0-9]rem\]/)
+  })
+
   it('starts with what the server wrote, names the attachment, and sends exactly what it shows', async () => {
     serveWith(finalizedQuote())
     render(<QuoteDetailScreen quoteId="q1" />)

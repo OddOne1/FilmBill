@@ -8,6 +8,7 @@ import { Field, fieldClass } from '@/components/design/fields'
 import { errorText } from '@/components/design/design-api'
 import { formatMoney } from '@/lib/money'
 import { quoteApi, type DecisionResponse, type FinalizeCheck, type QuoteDetail, type RefreshCheck } from './quote-api'
+import { cn } from '@/lib/utils'
 
 function today(): string {
   const d = new Date()
@@ -278,7 +279,7 @@ export function DecisionDialog({
         <input type="date" aria-label="Decided on" className={fieldClass} value={decidedOn} onChange={(e) => setDecidedOn(e.target.value)} />
       </Field>
       <Field label="Note">
-        <textarea aria-label="Note" className={`${fieldClass} h-16 py-1`} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea aria-label="Note" className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       {offerLock && (
         <label className="flex items-start gap-1.5 text-xs text-text-primary">
@@ -418,7 +419,7 @@ export function WithdrawDialog({
       busy={busy}
     >
       <Field label="Reason">
-        <textarea aria-label="Reason" className={`${fieldClass} h-16 py-1`} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <textarea aria-label="Reason" className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </ActionDialog>
   )

@@ -2,6 +2,8 @@
 
 import * as React from 'react'
 import { Field, fieldClass } from '@/components/design/fields'
+import { AutoGrowTextarea } from '@/components/ui/auto-grow-textarea'
+import { cn } from '@/lib/utils'
 import { errorText } from '@/components/design/design-api'
 import { ActionDialog } from './quote-dialogs'
 import { EMAIL_ACCEPTED_NOTE, quoteApi, type EmailDraft, type EmailOut, type QuoteDetail } from './quote-api'
@@ -241,7 +243,8 @@ export function EmailComposer<T extends QuoteDetail = QuoteDetail>({
         <input aria-label="Email subject" className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} />
       </Field>
       <Field label="Message">
-        <textarea aria-label="Email message" className={`${fieldClass} h-48 py-1`} value={body} onChange={(e) => setBody(e.target.value)} />
+        {/* Tall from the start (about ten lines) and growing with the text; `cn` so the field's own h-8 does not win. */}
+        <AutoGrowTextarea aria-label="Email message" className={cn(fieldClass, 'h-auto min-h-[15rem] resize-y py-2 leading-relaxed')} value={body} onChange={(e) => setBody(e.target.value)} />
       </Field>
       {draft && (
         <p className="text-xs text-text-secondary" data-testid="email-attachment">

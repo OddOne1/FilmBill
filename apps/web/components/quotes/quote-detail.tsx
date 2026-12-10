@@ -462,7 +462,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
           }
         >
           <Field label="Note" hint="To whom and how, for whoever reads the history next.">
-            <textarea aria-label="Note" className={`${fieldClass} h-16 py-1`} value={sentNote} onChange={(e) => setSentNote(e.target.value)} />
+            <textarea aria-label="Note" className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={sentNote} onChange={(e) => setSentNote(e.target.value)} />
           </Field>
         </ActionDialog>
       )}

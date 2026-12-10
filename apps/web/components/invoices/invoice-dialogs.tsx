@@ -6,6 +6,7 @@ import { Field, fieldClass } from '@/components/design/fields'
 import { errorText } from '@/components/design/design-api'
 import { formatMoney } from '@/lib/money'
 import { ActionDialog } from '../quotes/quote-dialogs'
+import { cn } from '@/lib/utils'
 import {
   invoiceApi,
   invoiceApiFor,
@@ -361,7 +362,7 @@ export function CreditNoteDialog({
       busy={busy}
     >
       <Field label="Reason" hint="Printed on the credit note.">
-        <textarea aria-label="Reason" className={`${fieldClass} h-16 py-1`} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <textarea aria-label="Reason" className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </ActionDialog>
   )

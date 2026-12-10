@@ -36,6 +36,7 @@ export default function DocumentTextsPage() {
   const activeCompanyId = useCompanyStore((s) => s.activeCompanyId)
   const [texts, setTexts] = React.useState<DocumentText[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
+  const [tab, setTab] = React.useState<TextDocumentType>('quote')
 
   React.useEffect(() => {
     let live = true
@@ -62,30 +63,54 @@ export default function DocumentTextsPage() {
           {error}
         </p>
       )}
-      <div className="mt-4 space-y-8">
-        {TYPE_ORDER.map((type) => {
-          const own = (texts ?? []).filter((t) => (t.document_type as TextDocumentType) === type)
-          if (own.length === 0) return null
-          return (
-            <div key={type} className="space-y-6" role="group" aria-label={TYPE_LABELS[type].title}>
-              <h2 className="border-b border-border pb-1 text-base font-semibold text-text-primary">{TYPE_LABELS[type].title}</h2>
-              {own.map((t) => (
-                <TextEditor
-                  key={`${t.document_type}-${t.language}-${t.kind}`}
-                  text={t}
-                  onSaved={(next) =>
-                    setTexts((all) =>
-                      (all ?? []).map((x) =>
-                        x.document_type === next.document_type && x.language === next.language && x.kind === next.kind ? next : x,
-                      ),
-                    )
-                  }
-                />
-              ))}
-            </div>
-          )
-        })}
+      <div role="tablist" aria-label="Document type" className="mt-4 flex gap-1 border-b border-border">
+        {TYPE_ORDER.map((type) => (
+          <button
+            key={type}
+            type="button"
+            role="tab"
+            id={`texts-tab-${type}`}
+            aria-selected={tab === type}
+            aria-controls={`texts-panel-${type}`}
+            onClick={() => setTab(type)}
+            className={cn(
+              '-mb-px border-b-2 px-3 py-1.5 text-sm',
+              tab === type ? 'border-accent text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary',
+            )}
+          >
+            {TYPE_LABELS[type].title}
+          </button>
+        ))}
       </div>
+      {/* Every tab stays mounted, so a text typed in one and not yet saved is not lost by looking at another. */}
+      {TYPE_ORDER.map((type) => {
+        const own = (texts ?? []).filter((t) => (t.document_type as TextDocumentType) === type)
+        if (own.length === 0) return null
+        return (
+          <div
+            key={type}
+            role="tabpanel"
+            id={`texts-panel-${type}`}
+            aria-labelledby={`texts-tab-${type}`}
+            hidden={tab !== type}
+            className="mt-5 space-y-6"
+          >
+            {own.map((t) => (
+              <TextEditor
+                key={`${t.document_type}-${t.language}-${t.kind}`}
+                text={t}
+                onSaved={(next) =>
+                  setTexts((all) =>
+                    (all ?? []).map((x) =>
+                      x.document_type === next.document_type && x.language === next.language && x.kind === next.kind ? next : x,
+                    ),
+                  )
+                }
+              />
+            ))}
+          </div>
+        )
+      })}
     </CompanySection>
   )
 }

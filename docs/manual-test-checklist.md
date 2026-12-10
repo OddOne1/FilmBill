@@ -24,7 +24,7 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 5.8 **New version** on a finalized quote. *Expect* a separate **draft** quote, no number yet, subject ending in "V2", all lines copied; the original is unchanged. Finalize the new one: it takes the next number in the series, with no gap.
 
 ## 6. Emailing a quote
-- [ ] 6.1 On a finalized quote click **Send via email…**. *Expect* a window with the customer's email already there as a bubble with a small ×, a subject, a text and the PDF's file name and size.
+- [ ] 6.1 On a finalized quote click **Send via email…**. *Expect* a window with the customer's email already there as a bubble with a small ×, a subject, a **tall message box (about ten lines, you can drag it taller)** and the PDF's file name and size. The Note and Reason boxes of the other dialogs (mark as sent, withdraw, credit note) are also several lines tall.
 - [ ] 6.2 Type another address, press Enter. *Expect* a second bubble. Type a third followed by a comma. *Expect* a third bubble. Click the × on the first. *Expect* it is removed (the preselected one can be removed too).
 - [ ] 6.3 Remove all bubbles. *Expect* Send is off and says "Add at least one address in To."
 - [ ] 6.4 Put your own address in, edit the subject, tick "Send me a copy", click **Send**. *Expect* the window closes and an "Emails" panel on the quote shows "Waiting to send…", then "Accepted by the mail server".
@@ -83,7 +83,7 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 8.6 A draft invoice. *Expect* no Send button (a draft has no stored PDF).
 - [ ] 8.7 Log in as someone who may only view invoices (accountant). *Expect* Send is off with the reason "Changing invoices needs the invoice editing permission…".
 - [ ] 8.8 A failed send on an invoice. *Expect* "Not sent" with the reason, a notification whose link opens the invoice, status unchanged.
-- [ ] 8.9 Settings → Company → **Document texts**. *Expect* three groups: Quotes, Invoices, Credit notes, each with intro, closing, email subject and email text in German and English.
+- [ ] 8.9 Settings → Company → **Document texts**. *Expect* three **tabs**: Quotes, Invoices, Credit notes, each with intro, closing, email subject and email text in German and English. Type something in the Invoices tab without saving, click the Quotes tab and back: the text is still there.
 - [ ] 8.10 Change the invoice's German email subject to `Ihre Rechnung {number}, fällig {due_date}`. *Expect* the preview under the box fills the number and a date; the variables list under the invoice email boxes includes `{due_date}` and `{payment_request}`; the quote boxes do not show `{due_date}`. Save, open an invoice's composer, *Expect* the new subject. Empty the box and save: the built-in text returns.
 - [ ] 8.11 Changing the invoice wording does not change the quote wording (open a quote composer).
 
