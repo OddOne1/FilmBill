@@ -97,12 +97,12 @@ def test_the_first_server_fails_the_second_answers():
     assert asked == [A, B]
 
 
-def test_a_busy_server_is_asked_once_more_after_a_wait_then_the_next():
+def test_a_504_is_asked_once_more_after_a_wait_then_the_next():
     asked, waited = [], []
 
     def handler(request):
         asked.append(request.url.host)
-        return httpx.Response(429) if request.url.host == "overpass-a.example" else httpx.Response(200, json=ANSWER)
+        return httpx.Response(504) if request.url.host == "overpass-a.example" else httpx.Response(200, json=ANSWER)
 
     found = osm_hospitals.near(LAT, LNG, 30000, client=_client(handler), sleep=waited.append)
     assert [h.name for h in found] == ["AKH Wien"]
@@ -209,6 +209,7 @@ def test_the_health_line_follows_the_last_real_attempt():
         "This server cannot reach the map service. Add the hospital by hand.",
     )
     assert line["checked_at"]
+    osm_hospitals.forget_pauses()  # the pause has run out
     _search(lambda request: httpx.Response(200, json=ANSWER))
     assert (_hospital_line()["state"], _hospital_line()["detail"]) == ("reachable", None)
 
@@ -235,3 +236,144 @@ def test_the_last_attempt_is_shared_through_redis_not_kept_per_process():
     assert json.loads(stored)["kind"] == "cannot_connect"
     osm_hospitals._last.clear()
     assert _hospital_line()["state"] == "not_reachable"
+
+
+# ── The server that connects and then says nothing (found on the TrueNAS test
+# server: overpass-api.de ReadTimeout after 20 s used the whole budget, the
+# second server was never asked, and the screen said "cannot reach"). ───────
+
+
+def test_a_read_timeout_moves_on_to_the_next_server():
+    asked = []
+
+    def handler(request):
+        asked.append(request.url.host)
+        if request.url.host == "overpass-a.example":
+            raise httpx.ReadTimeout("slow", request=request)
+        return httpx.Response(200, json=ANSWER)
+
+    found = _search(handler)
+    assert [h.name for h in found] == ["AKH Wien"]
+    # Once on the slow server (a timeout is not retried there), then the next.
+    assert asked == ["overpass-a.example", "overpass-b.example"]
+
+
+def test_a_read_timeout_everywhere_says_busy_not_cannot_connect():
+    with pytest.raises(osm_hospitals.HospitalSearchError) as failed:
+        _search(lambda request: (_ for _ in ()).throw(httpx.ReadTimeout("slow", request=request)))
+    assert failed.value.kind == "busy"
+
+
+def test_a_gave_up_remark_is_busy_not_an_empty_result():
+    gave_up = {"elements": [], "remark": "runtime error: Query timed out in \"query\" at line 3 after 13 seconds."}
+    asked = []
+
+    def handler(request):
+        asked.append(request.url.host)
+        return httpx.Response(200, json=gave_up if request.url.host == "overpass-a.example" else ANSWER)
+
+    found = _search(handler)
+    assert [h.name for h in found] == ["AKH Wien"]
+    assert asked == ["overpass-a.example", "overpass-b.example"]
+
+
+def test_one_slow_server_leaves_time_for_the_next():
+    # The default round must fit one full timeout on every configured server.
+    assert osm_hospitals.BUDGET_SECONDS >= 2 * osm_hospitals.TIMEOUT_SECONDS
+    assert osm_hospitals.SERVER_TIMEOUT_SECONDS < osm_hospitals.TIMEOUT_SECONDS
+    assert f"[timeout:{osm_hospitals.SERVER_TIMEOUT_SECONDS}]" in osm_hospitals.query_text(LAT, LNG, 30000)
+
+
+# ── Good manners towards the free servers (overpass-api.de had banned the
+# TrueNAS server's address: "Your queries are permanently banned"). ─────────
+
+
+def test_a_429_is_never_retried_straight_away():
+    asked, waited = [], []
+
+    def handler(request):
+        asked.append(request.url.host)
+        return httpx.Response(429)
+
+    with pytest.raises(osm_hospitals.HospitalSearchError):
+        osm_hospitals.near(LAT, LNG, 30000, client=_client(handler), sleep=waited.append)
+    assert asked == ["overpass-a.example", "overpass-b.example"]  # once each
+    assert waited == []
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(403, text="forbidden"),
+        httpx.Response(406, text="not acceptable"),
+        httpx.Response(200, json={"error": "Your queries are permanently banned from overpass-api.de. Please install your own Overpass instance."}),
+    ],
+    ids=["403", "406", "banned-body"],
+)
+def test_a_server_that_banned_us_says_blocked(response):
+    with pytest.raises(osm_hospitals.HospitalSearchError) as failed:
+        _search(lambda request: response)
+    assert failed.value.kind == "blocked"
+    assert "blocked this server's internet address" in str(failed.value)
+    assert "map server of your own" in str(failed.value)
+
+
+def test_blocked_on_one_and_down_on_the_other_still_says_blocked():
+    def handler(request):
+        if request.url.host == "overpass-a.example":
+            return httpx.Response(200, json={"error": "permanently banned"})
+        return httpx.Response(500, text="<html>Internal Server Error</html>")
+
+    with pytest.raises(osm_hospitals.HospitalSearchError) as failed:
+        _search(handler)
+    assert failed.value.kind == "blocked"
+
+
+def test_a_server_that_failed_is_left_alone_for_a_while():
+    asked = []
+
+    def handler(request):
+        asked.append(request.url.host)
+        if request.url.host == "overpass-a.example":
+            return httpx.Response(200, json={"error": "permanently banned"})
+        return httpx.Response(200, json=ANSWER)
+
+    _search(handler, use_cache=False)
+    _search(handler, use_cache=False)
+    # The banned server was asked once; the second search went straight on.
+    assert asked == ["overpass-a.example", "overpass-b.example", "overpass-b.example"]
+
+
+def test_when_every_server_is_left_alone_nothing_is_sent_and_the_line_keeps_its_time():
+    with pytest.raises(osm_hospitals.HospitalSearchError):
+        _search(lambda request: httpx.Response(200, json={"error": "permanently banned"}))
+    first = _hospital_line()
+    asked = []
+
+    def handler(request):
+        asked.append(request.url.host)
+        return httpx.Response(200, json=ANSWER)
+
+    with pytest.raises(osm_hospitals.HospitalSearchError) as failed:
+        _search(handler, use_cache=False)
+    assert failed.value.kind == "blocked"
+    assert asked == []
+    assert _hospital_line()["checked_at"] == first["checked_at"]
+
+
+def test_the_request_names_the_project_not_an_anonymous_client(monkeypatch):
+    seen = []
+
+    def handler(request):
+        seen.append(request.headers.get("user-agent"))
+        return httpx.Response(200, json=ANSWER)
+
+    real = httpx.Client
+
+    class Client(real):  # the client `near` builds itself; only its transport is swapped
+        def __init__(self, **kw):
+            super().__init__(transport=httpx.MockTransport(handler), **kw)
+
+    monkeypatch.setattr(httpx, "Client", Client)
+    osm_hospitals.near(LAT, LNG, 30000, use_cache=False)
+    assert seen and seen[0].startswith("FilmBill (+https://github.com/")

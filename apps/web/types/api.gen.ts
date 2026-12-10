@@ -15093,7 +15093,7 @@ export interface components {
             /** Error */
             error?: string | null;
             /** Error Kind */
-            error_kind?: ("cannot_connect" | "busy" | "unreadable") | null;
+            error_kind?: ("cannot_connect" | "busy" | "unreadable" | "blocked") | null;
             /** Groups */
             groups: components["schemas"]["HospitalGroupResponse"][];
             /** Missing Coordinates */

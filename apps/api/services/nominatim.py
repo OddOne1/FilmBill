@@ -28,7 +28,7 @@ from ..config import settings
 TIMEOUT_SECONDS = 8.0
 CACHE_SECONDS = 3600
 MIN_INTERVAL_SECONDS = 1.0
-USER_AGENT = "FilmBill (self-hosted production software)"
+USER_AGENT = "FilmBill (+https://github.com/OddOne1/FilmBill; self-hosted production software)"
 NOT_AVAILABLE = "Address lookup not available on this server."
 
 log = logging.getLogger(__name__)
