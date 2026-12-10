@@ -1,6 +1,6 @@
 # 62 — DASH1: the dashboard foundation (per-person widget layout)
 
-Written by Claude from Mathias's request of 2026-12-10 ("a customizable dashboard that every user can adjust to their liking with calendars, project overviews, open to-dos") and his answers the same evening. Design: `docs/design/dashboard.md`; decision D275. All of CLAUDE.md applies.
+Written by Claude from Mathias's request of 2026-12-10 ("a customizable dashboard that every user can adjust to their liking with calendars, project overviews, open to-dos") and his answers the same evening. Design: `docs/design/dashboard.md`; decision D276. All of CLAUDE.md applies.
 
 ## This step
 1. **Storage.** `user_dashboards` (migration 0050): one row per person per company, `layout` JSONB (`{widgets: [{id, type, size, settings}]}`), no row until a person customizes.

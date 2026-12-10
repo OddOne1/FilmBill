@@ -1,6 +1,6 @@
 # Dashboard — design and open questions
 
-**Status: approved 2026-12-10, being built in steps** (see §0 and §10). Written from Mathias's brief: a dashboard that is more than three buttons, that every user can adjust (calendars, project overviews, open to-dos and so on), and that works in English and German. Items marked **[Guessing]** are proposals, not decisions; **[Likely]** has a reason written next to it. The decisions are in `docs/SCOPE.md` D275.
+**Status: approved 2026-12-10, being built in steps** (see §0 and §10). Written from Mathias's brief: a dashboard that is more than three buttons, that every user can adjust (calendars, project overviews, open to-dos and so on), and that works in English and German. Items marked **[Guessing]** are proposals, not decisions; **[Likely]** has a reason written next to it. The decisions are in `docs/SCOPE.md` D276.
 
 ## 0. What Mathias decided (2026-12-10)
 * **The three widgets that matter first: To-dos, Calendar and Budget overview**, each for **one project or the whole company**.
