@@ -32,7 +32,7 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 6.6 Quote status. *Expect* "Sent".
 - [ ] 6.7 Open **Send via email…** again. *Expect* "Already emailed to … on …" and Send is off until you tick "Send again".
 - [ ] 6.8 Settings → Company → **Document texts**. Change the English email subject for quotes, save, open the composer again. *Expect* the new subject.
-- [ ] 6.9 Break the mail on purpose (a wrong address that the server refuses, or switch the mail setting off). *Expect* the Emails panel shows "Not sent" with the reason, and a notification appears in the bell. The quote status does not change.
+- [ ] 6.9 Break the mail on purpose: **a wrong address is not enough** (Microsoft 365 accepts it and bounces it later, so "Accepted" is correct). Use a wrong password in Settings → Email, or switch the mail setting off. *Expect* the Emails panel shows "Not sent" with the reason, and a notification appears in the bell. The quote status does not change.
 - [ ] 6.10 Settings → Admin → Mail log (instance admin). *Expect* the mail is listed with the number, not with your subject or text.
 - [ ] 6.11 Press **Finalize…** on a draft and choose "write the email" after finalizing. *Expect* the quote is finalized first and the composer opens next; closing the composer sends nothing.
 
@@ -60,8 +60,8 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 7.15 Record the rest. *Expect* "Paid", Open is 0.00, Record payment turns off with the reason "paid in full".
 - [ ] 7.16 Try a date in the future. *Expect* it is refused with a message (payments cannot be dated ahead).
 - [ ] 7.17 Try an amount above what is open. *Expect* it is refused.
-- [ ] 7.18 **Void** a payment with a reason. *Expect* it is struck through, Open goes back up, the status follows.
-- [ ] 7.19 An invoice with a due date in the past and still open. *Expect* it shows "Overdue" in the list.
+- [ ] 7.18 Click **Cancel payment** on a payment row, with a reason. *Expect* it is struck through, Open goes back up, the status follows.
+- [ ] 7.19 An invoice with a due date in the past and still open (finalize it with the **Invoice date** three weeks back and tick the confirmation for the earlier date; use 14-day terms). *Expect* it shows "Overdue" in the list.
 
 ### Credit notes
 - [ ] 7.20 On a finalized invoice click **Create credit note**, enter a reason. *Expect* a draft credit note with every line negative, and a link to the invoice.
@@ -69,7 +69,7 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 7.22 Finalize the credit note. *Expect* a number KR-2026-0001 from its own series, a PDF that says "Korrektur zu Rechnung …" with the reason.
 - [ ] 7.23 Credit the full amount. *Expect* the invoice shows "Cancelled", nothing open. Try to credit more than what is left. *Expect* a refusal.
 - [ ] 7.24 Invoices list → tab **Credit notes**. *Expect* it is listed.
-- [ ] 7.25 **Copy as new draft** on the cancelled invoice. *Expect* a new draft invoice with the same lines, to re-issue.
+- [ ] 7.25 **Copy as new draft** on the cancelled invoice (to cancel one: **Create credit note** for the full amount). *Expect* a new draft invoice with the same lines, to re-issue.
 - [ ] 7.26 Numbers. *Expect* invoice numbers have no gap, credit-note numbers have no gap.
 - [ ] 7.27 Service period, quote first. Make a quote in a project with **no calendar days**, type a service period on it, finalize it. Then add production days to the project's calendar. Create the invoice from the quote. *Expect* the invoice has the quote's period.
 - [ ] 7.28 Service period, calendar first. In a project that **already has** calendar days, make a quote, type a different service period, finalize, create the invoice. *Expect* the invoice has the project's calendar dates, not the quote's.
@@ -82,7 +82,7 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 - [ ] 8.5 Same on a finalized **credit note**: title "Email credit note KR-…", subject "Gutschrift KR-…", no due date in the text, PDF named KR-….pdf.
 - [ ] 8.6 A draft invoice. *Expect* no Send button (a draft has no stored PDF).
 - [ ] 8.7 Log in as someone who may only view invoices (accountant). *Expect* Send is off with the reason "Changing invoices needs the invoice editing permission…".
-- [ ] 8.8 A failed send on an invoice. *Expect* "Not sent" with the reason, a notification whose link opens the invoice, status unchanged.
+- [ ] 8.8 A failed send on an invoice (break the mail setting as in 6.9). *Expect* "Not sent" with the reason, a notification whose link opens the invoice, status unchanged.
 - [ ] 8.9 Settings → Company → **Document texts**. *Expect* three **tabs**: Quotes, Invoices, Credit notes, each with intro, closing, email subject and email text in German and English. Type something in the Invoices tab without saving, click the Quotes tab and back: the text is still there.
 - [ ] 8.10 Change the invoice's German email subject to `Ihre Rechnung {number}, fällig {due_date}`. *Expect* the preview under the box fills the number and a date; the variables list under the invoice email boxes includes `{due_date}` and `{payment_request}`; the quote boxes do not show `{due_date}`. Save, open an invoice's composer, *Expect* the new subject. Empty the box and save: the built-in text returns.
 - [ ] 8.11 Changing the invoice wording does not change the quote wording (open a quote composer).

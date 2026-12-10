@@ -1,0 +1,27 @@
+# Backlog from Mathias's test notes
+
+From the first click-through of `docs/manual-test-checklist.md` (2026-12-10). One line per item: what was said, what we think it is, state. His own annotated copy is on the branch `mathias-test-notes` (never merged).
+
+## Bugs and mismatches
+| # | Said | Reading | State |
+|---|---|---|---|
+| B1 | Invoices list: only the first cell opens an invoice, quotes and projects open from the whole row. | Inconsistent list rows. | open |
+| B2 | Removing one address bubble removes all of them (6.3). | **Not reproduced:** the chips pass real pointer-event tests (remove one of three, with and without typed text). Needs exact steps and browser. | open, needs repro |
+| B3 | A mail to a wrong address still says "Accepted by the mail server" (6.9, 6.10, 8.8). | Expected: Microsoft 365 accepts the message and bounces it later (D246). "Accepted" is not "delivered". A real failure is made by a wrong SMTP password or the mail setting off. Bounce handling is a separate feature. Checklist wording fixed. | explained |
+| B4 | Pages feel slow (2.2). | Not measured. | open, needs which pages |
+
+## Wanted changes
+| # | Said | State |
+|---|---|---|
+| W1 | A second invoice from the same quote: the warning is too small. A popup with: create another, cancel, go to the existing invoice. | open |
+| W2 | A payment above what is open should be allowed with a reason (rounding, currencies). | open |
+| W3 | Edit a finalized quote afterwards (a mistake found right after). | Needs a decision: Revise (r2 under the same number, old PDF kept) fits rule 3. See D259. | open, design |
+| W4 | Variables like `{number}` in Document texts as clickable buttons that insert at the cursor. | open |
+| W5 | Document texts: a German/English toggle per document type; later a Call sheet preset. | open |
+| W6 | A 0 € invoice with one 0 € line is allowed. | Add a warning at finalize (never a block). | open |
+| W7 | Settings: pages as wide as the window; Company + Bank accounts and Accounting + Tax as tabbed groups; Security into Admin; Admin in tabs. | open |
+| W8 | Preview-and-send window with Download, Print, Send after finalizing. | open |
+
+## Not bugs (the checklist said it badly)
+* "Void a payment" is the button **Cancel payment** on the payment's row. "Cancel an invoice" is **Create credit note** for the full amount. An invoice dated in the past is made with the **Invoice date** in the Finalize dialog (an earlier date than the last invoice asks for a confirmation). The checklist now says so.
+* 7.27 and 7.28 (service period) and the permission and billing-plan lines are still to be tested.
