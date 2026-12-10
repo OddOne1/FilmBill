@@ -89,6 +89,7 @@ describe('message catalogues', () => {
       'projects.fStatus', 'projects.tab.crew', 'projects.tab.budgets',
       'docs.colBudget', 'docs.colStatus', 'docs.colVersion', 'docs.optional',
       'quote.details', 'quote.versionLabel', 'qd.versionPart',
+      'dashboard.widgetTodos',
     ])
     const untranslated = Object.keys(english).filter(
       (key) => !sameOnPurpose.has(key) && english[key] === german[key],

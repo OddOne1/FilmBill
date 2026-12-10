@@ -1,5 +1,6 @@
 """Request and response shapes for the dashboard (layouts and the widget catalogue)."""
 
+import uuid
 from typing import Literal, Union
 
 from pydantic import BaseModel, Field
@@ -23,8 +24,52 @@ class DashboardSave(BaseModel):
 
 class CatalogueSetting(BaseModel):
     key: str
-    choices: list[SettingValue]
+    #: `choice`: pick one of `choices`. `project`: one project of the company
+    #: or `all`; `choices` is empty and the page lists the projects itself.
+    kind: Literal["choice", "project"] = "choice"
+    choices: list[SettingValue] = []
     default: SettingValue
+
+
+TodoKind = Literal[
+    "invoice_overdue",
+    "invoice_due_soon",
+    "quote_expiring",
+    "quote_unanswered",
+    "draft_stale",
+    "crew_unconfirmed",
+    "crew_declined",
+]
+
+
+class TodoItem(BaseModel):
+    """One thing that needs a person. The page writes the sentence from
+    `kind` and these facts, in the person's language."""
+
+    key: str
+    kind: TodoKind
+    link: str
+    #: A document number, a title or a person's name; data, never translated.
+    subject: str | None = None
+    #: The customer, or the project for crew.
+    detail: str | None = None
+    #: Days overdue / until due / until it expires / since sent / since last
+    #: touched / until the first day, as the kind says.
+    days: int | None = None
+    project_id: uuid.UUID | None = None
+    project_name: str | None = None
+    #: For a stale draft: `quote`, `invoice` or `credit_note`.
+    doc_type: Literal["quote", "invoice", "credit_note"] | None = None
+
+
+class TodoList(BaseModel):
+    items: list[TodoItem]
+    #: How many items this person has hidden for a week.
+    hidden: int
+
+
+class TodoHide(BaseModel):
+    key: str = Field(min_length=3, max_length=200)
 
 
 class CatalogueEntry(BaseModel):

@@ -20,9 +20,9 @@ endpoint that checks the permission itself).
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, UniqueConstraint, func
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -51,3 +51,21 @@ class UserDashboard(CompanyScoped, Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class DashboardSnooze(CompanyScoped, Base):
+    """One to-do a person hid for a week (DASH2): `item_key` is
+    `kind:entity-id`, `until` the last day it stays hidden. Rows past their
+    day are ignored and cleared on the next hide."""
+
+    __tablename__ = "dashboard_snoozes"
+    __table_args__ = (
+        UniqueConstraint("user_id", "company_id", "item_key", name="uq_dashboard_snoozes_user_company_key"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    item_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    until: Mapped[date] = mapped_column(Date, nullable=False)

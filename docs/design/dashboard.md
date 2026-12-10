@@ -1,6 +1,6 @@
 # Dashboard — design and open questions
 
-**Status: approved 2026-12-10, being built in steps** (see §0 and §10). Written from Mathias's brief: a dashboard that is more than three buttons, that every user can adjust (calendars, project overviews, open to-dos and so on), and that works in English and German. Items marked **[Guessing]** are proposals, not decisions; **[Likely]** has a reason written next to it. The decisions are in `docs/SCOPE.md` D276.
+**Status: approved 2026-12-10, being built in steps** (see §0 and §10). Written from Mathias's brief: a dashboard that is more than three buttons, that every user can adjust (calendars, project overviews, open to-dos and so on), and that works in English and German. Items marked **[Guessing]** are proposals, not decisions; **[Likely]** has a reason written next to it. The decisions are in `docs/SCOPE.md` D287.
 
 ## 0. What Mathias decided (2026-12-10)
 * **The three widgets that matter first: To-dos, Calendar and Budget overview**, each for **one project or the whole company**.
@@ -150,8 +150,8 @@ The build should either wait for the translation mechanism or write the keys in 
 
 | Step | What | State |
 |---|---|---|
-| **DASH1** | `user_dashboards` migration (0050), GET/PUT/DELETE `/dashboard`, widget registry, role defaults, edit mode (add, remove, size, move, drag, reset), dnd-kit, widgets Shortcuts, Notifications, My schedule | built |
-| **DASH2** | **To-dos** (derived "Needs attention", hide for a week), a project setting so a widget can show one project or the whole company | next |
+| **DASH1** | `user_dashboards` migration (0052), GET/PUT/DELETE `/dashboard`, widget registry, role defaults, edit mode (add, remove, size, move, drag, reset), dnd-kit, widgets Shortcuts, Notifications, My schedule | built |
+| **DASH2** | **To-dos** (derived "Needs attention", hide for a week), a project setting so a widget can show one project or the whole company; migration 0057 | built |
 | **DASH3** | **Calendar** with a company-wide calendar endpoint, layers, one project or the whole company | |
 | **DASH4** | **Budget overview**, one project or the whole company (money computed by the API only) | |
 | later | Open invoices, Payments due, Quotes waiting, Projects, Crew & gear to confirm, manual tasks, company default layout by an admin | only if wanted |
