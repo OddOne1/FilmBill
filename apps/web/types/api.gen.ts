@@ -4227,6 +4227,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Calendar
+         * @description What happens between two dates (at most 62 days apart): project days
+         *     for planners, a person's own days for everybody else, and the due and
+         *     expiry dates of open documents the person may see.
+         */
+        get: operations["get_dashboard_calendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/todos": {
         parameters: {
             query?: never;
@@ -12199,6 +12221,37 @@ export interface components {
             updated_at: string;
             /** Wrap Time */
             wrap_time?: string | null;
+        };
+        /**
+         * CalendarEvent
+         * @description One entry on a day. The page writes the label from `kind` and these facts.
+         */
+        CalendarEvent: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Day Type */
+            day_type?: string | null;
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "day" | "my_day" | "invoice_due" | "quote_expires";
+            /** Label */
+            label: string;
+            /** Link */
+            link?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+        };
+        /** CalendarResponse */
+        CalendarResponse: {
+            /** Events */
+            events: components["schemas"]["CalendarEvent"][];
         };
         /**
          * CalendarStripResponse
@@ -29836,6 +29889,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_calendar: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+                project_id?: string | null;
+                /** @description Shoot, prep, travel … days */
+                days?: boolean;
+                /** @description Invoice due dates and quote expiry dates */
+                due?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarResponse"];
                 };
             };
             /** @description Validation Error */

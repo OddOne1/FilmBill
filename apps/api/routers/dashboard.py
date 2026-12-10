@@ -12,6 +12,7 @@ widget's own endpoint.
 """
 
 import uuid
+from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -21,6 +22,8 @@ from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..schemas.dashboard import (
     CatalogueEntry,
+    CalendarEvent,
+    CalendarResponse,
     CatalogueSetting,
     DashboardResponse,
     DashboardSave,
@@ -29,6 +32,7 @@ from ..schemas.dashboard import (
     TodoList,
 )
 from ..services import dashboard_service as service
+from ..services import dashboard_calendar as calendar_service
 from ..services import dashboard_todos as todo_service
 from ..services.permissions import scoped
 from ..models.project import Project
@@ -79,6 +83,18 @@ def reset_dashboard(db: Session = Depends(get_db), membership: Membership = Depe
     return _response(db, membership)
 
 
+def _require_visible_project(db: Session, membership: Membership, project_id: Optional[uuid.UUID]) -> None:
+    """A project of another company, one that does not exist and one this
+    person may not open all answer the same 404."""
+    if project_id is None:
+        return
+    visible = membership.can("projects.view") and (
+        scoped(db.query(Project.id), membership).filter(Project.id == project_id).first() is not None
+    )
+    if not visible:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+
+
 # ─── To-dos ("Needs attention") ─────────────────────────────────────────────
 
 
@@ -91,12 +107,7 @@ def get_todos(
     """What needs this person, most urgent first, worked out from the
     documents and bookings they may see. `project_id` limits it to one
     project; a project this person may not see answers 404 like any other."""
-    if project_id is not None:
-        visible = membership.can("projects.view") and (
-            scoped(db.query(Project.id), membership).filter(Project.id == project_id).first() is not None
-        )
-        if not visible:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+    _require_visible_project(db, membership, project_id)
     result = todo_service.todos(db, membership, project_id=project_id)
     return TodoList(
         items=[
@@ -126,3 +137,36 @@ def show_hidden_todos(db: Session = Depends(get_db), membership: Membership = De
     """Bring every hidden item back at once."""
     todo_service.show_hidden_again(db, membership)
     db.commit()
+
+
+# ─── Calendar ───────────────────────────────────────────────────────────────
+
+
+@router.get("/dashboard/calendar", response_model=CalendarResponse, operation_id="get_dashboard_calendar")
+def get_calendar(
+    start: date = Query(),
+    end: date = Query(),
+    project_id: Optional[uuid.UUID] = Query(default=None),
+    days: bool = Query(default=True, description="Shoot, prep, travel … days"),
+    due: bool = Query(default=True, description="Invoice due dates and quote expiry dates"),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("company.view")),
+):
+    """What happens between two dates (at most 62 days apart): project days
+    for planners, a person's own days for everybody else, and the due and
+    expiry dates of open documents the person may see."""
+    if end < start or (end - start).days > calendar_service.MAX_RANGE_DAYS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The calendar shows at most two months at a time. Choose a shorter period.",
+        )
+    _require_visible_project(db, membership, project_id)
+    found = calendar_service.events(db, membership, start, end, project_id=project_id, days=days, due=due)
+    return CalendarResponse(
+        events=[
+            CalendarEvent(
+                date=e.date, kind=e.kind, label=e.label, link=e.link, detail=e.detail, day_type=e.day_type, project_id=e.project_id
+            )
+            for e in found
+        ]
+    )

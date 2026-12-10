@@ -1,6 +1,7 @@
 """Request and response shapes for the dashboard (layouts and the widget catalogue)."""
 
 import uuid
+from datetime import date
 from typing import Literal, Union
 
 from pydantic import BaseModel, Field
@@ -85,3 +86,25 @@ class DashboardResponse(BaseModel):
     is_default: bool
     #: What this person may add; widgets they may not use are absent.
     catalogue: list[CatalogueEntry]
+
+
+CalendarKind = Literal["day", "my_day", "invoice_due", "quote_expires"]
+
+
+class CalendarEvent(BaseModel):
+    """One entry on a day. The page writes the label from `kind` and these facts."""
+
+    date: date
+    kind: CalendarKind
+    #: A project name or a document number; data, never translated.
+    label: str
+    link: str | None = None
+    #: The customer, or a crew member's role.
+    detail: str | None = None
+    #: prep, shoot, travel, wrap, post or office, for `day` and `my_day`.
+    day_type: str | None = None
+    project_id: uuid.UUID | None = None
+
+
+class CalendarResponse(BaseModel):
+    events: list[CalendarEvent]

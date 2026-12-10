@@ -9,7 +9,7 @@ import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useCompanyStore } from '@/stores/company-store'
 import { useT } from '@/components/shared/i18n-provider'
-import { SETTING_LABELS, WIDGET_VIEWS } from '@/lib/dashboard/registry'
+import { CHOICE_LABELS, SETTING_LABELS, WIDGET_VIEWS } from '@/lib/dashboard/registry'
 import { SIZES, SPAN } from '@/lib/dashboard/layout'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { DashboardCatalogueEntry, DashboardSize, DashboardWidgetEntry, ProjectPage } from '@/types'
@@ -176,7 +176,7 @@ export function WidgetFrame({ widget, catalogue, editing, isFirst, isLast, onMov
                 >
                   {setting.choices.map((choice) => (
                     <option key={String(choice)} value={String(choice)}>
-                      {String(choice)}
+                      {CHOICE_LABELS[String(choice)] ? t(CHOICE_LABELS[String(choice)]) : String(choice)}
                     </option>
                   ))}
                 </select>
