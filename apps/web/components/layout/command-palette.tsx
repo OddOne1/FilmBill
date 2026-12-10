@@ -14,6 +14,8 @@ import {
   Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/shared/i18n-provider";
+import type { MessageKey } from "@/lib/i18n/keys";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -22,7 +24,7 @@ interface CommandPaletteProps {
 
 interface CommandItem {
   id: string;
-  label: string;
+  label: MessageKey;
   icon: React.ElementType;
   href?: string;
   action?: () => void;
@@ -42,42 +44,42 @@ interface CommandItem {
 const STATIC_ITEMS: CommandItem[] = [
   {
     id: "home",
-    label: "Dashboard",
+    label: "nav.dashboard",
     icon: LayoutDashboard,
     href: "/",
     group: "navigation",
   },
   {
     id: "notifications",
-    label: "Notifications",
+    label: "notifications.title",
     icon: Bell,
     href: "/notifications",
     group: "navigation",
   },
   {
     id: "settings",
-    label: "Settings",
+    label: "settings.title",
     icon: Settings,
     href: "/settings",
     group: "navigation",
   },
   {
     id: "settings-profile",
-    label: "Profile",
+    label: "settings.nav.profile",
     icon: User,
     href: "/settings/profile",
     group: "settings",
   },
   {
     id: "settings-appearance",
-    label: "Appearance",
+    label: "settings.nav.appearance",
     icon: Palette,
     href: "/settings/appearance",
     group: "settings",
   },
   {
     id: "settings-branding",
-    label: "Branding",
+    label: "settings.nav.branding",
     icon: Brush,
     href: "/settings/branding",
     group: "settings",
@@ -85,6 +87,7 @@ const STATIC_ITEMS: CommandItem[] = [
 ];
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
+  const t = useT();
   const router = useRouter();
   const [query, setQuery] = React.useState("");
 
@@ -113,7 +116,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200" />
         <Dialog.Content className="fixed left-1/2 top-[20%] z-50 w-full max-w-lg -translate-x-1/2 -translate-y-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:duration-200">
-          <Dialog.Title className="sr-only">Command Palette</Dialog.Title>
+          <Dialog.Title className="sr-only">{t("palette.title")}</Dialog.Title>
           <Command
             className="overflow-hidden rounded-xl border border-border bg-bg-elevated shadow-2xl"
             loop
@@ -122,7 +125,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             <div className="flex items-center border-b border-border px-3 gap-2">
               <Search className="h-4 w-4 text-text-tertiary shrink-0" />
               <Command.Input
-                placeholder="Jump to..."
+                placeholder={t("palette.placeholder")}
                 value={query}
                 onValueChange={setQuery}
                 className="h-12 w-full bg-transparent text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none"
@@ -130,10 +133,10 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             </div>
             <Command.List className="max-h-80 overflow-y-auto p-1.5">
               <Command.Empty className="py-8 text-center text-sm text-text-tertiary">
-                No results found
+                {t("palette.empty")}
               </Command.Empty>
 
-              <Command.Group heading="Navigation" className={groupHeadingClass}>
+              <Command.Group heading={t("palette.groupNavigation")} className={groupHeadingClass}>
                 {navItems.map((item) => (
                   <CommandItemRow
                     key={item.id}
@@ -145,7 +148,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
               <Command.Separator className="my-1 h-px bg-border-secondary" />
 
-              <Command.Group heading="Settings" className={groupHeadingClass}>
+              <Command.Group heading={t("palette.groupSettings")} className={groupHeadingClass}>
                 {settingsItems.map((item) => (
                   <CommandItemRow
                     key={item.id}
@@ -161,15 +164,15 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 <kbd className="rounded border border-border px-1 py-0.5 font-mono text-2xs">
                   ↑↓
                 </kbd>{" "}
-                navigate{" "}
+                {t("palette.navigate")}{" "}
                 <kbd className="rounded border border-border px-1 py-0.5 font-mono text-2xs">
                   ↵
                 </kbd>{" "}
-                select{" "}
+                {t("palette.select")}{" "}
                 <kbd className="rounded border border-border px-1 py-0.5 font-mono text-2xs">
                   esc
                 </kbd>{" "}
-                close
+                {t("palette.close")}
               </p>
             </div>
           </Command>
@@ -186,10 +189,12 @@ function CommandItemRow({
   item: CommandItem;
   onSelect: () => void;
 }) {
+  const t = useT();
+  const label = t(item.label);
   const Icon = item.icon;
   return (
     <Command.Item
-      value={item.label}
+      value={label}
       onSelect={onSelect}
       className={cn(
         "flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm text-text-secondary",
@@ -198,7 +203,7 @@ function CommandItemRow({
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />
-      <span className="flex-1">{item.label}</span>
+      <span className="flex-1">{label}</span>
       {item.shortcut && (
         <span className="text-2xs text-text-tertiary">{item.shortcut}</span>
       )}

@@ -21,10 +21,13 @@ import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePermissions } from '@/hooks/use-permissions'
 import { SETTINGS_GROUPS, type SettingsGroupId } from '@/lib/settings-groups'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 interface SettingsNavItem {
   href: string
-  label: string
+  /** Catalogue key of the entry's name (messages/en.json). */
+  label: MessageKey
   icon: React.ElementType
   /** Gated on the INSTALLATION role (User.role === superadmin): branding,
    *  design, user administration. Nothing to do with companies. */
@@ -66,17 +69,17 @@ interface SettingsNavItem {
  */
 const settingsNavGroups: SettingsNavItem[][] = [
   [
-    { href: '/settings/profile', label: 'Profile', icon: User },
-    { href: '/settings/appearance', label: 'Appearance', icon: Palette },
-    { href: '/settings/notifications', label: 'Notifications', icon: Bell },
+    { href: '/settings/profile', label: 'settings.nav.profile', icon: User },
+    { href: '/settings/appearance', label: 'settings.nav.appearance', icon: Palette },
+    { href: '/settings/notifications', label: 'settings.nav.notifications', icon: Bell },
   ],
   [
-    { href: '/settings/branding', label: 'Branding', icon: Brush, adminOnly: true },
+    { href: '/settings/branding', label: 'settings.nav.branding', icon: Brush, adminOnly: true },
     // D1: the company's document designs, so a COMPANY permission —
     // everybody but the tax advisor sees them, owners, admins and producers
     // change them (`design.edit`, checked on the page). Branding beside it
     // stays the installation's.
-    { href: '/settings/design', label: 'Design', icon: LayoutTemplate, permission: 'design.view' },
+    { href: '/settings/design', label: 'settings.nav.design', icon: LayoutTemplate, permission: 'design.view' },
   ],
   // ── The active company ────────────────────────────────────────────────
   //
@@ -89,16 +92,16 @@ const settingsNavGroups: SettingsNavItem[][] = [
   // Company and Accounting & tax are one entry each with tabs inside
   // (lib/settings-groups.ts); Security moved into Admin.
   [
-    { href: '/settings/company', label: 'Company', icon: Building2, group: 'company' },
+    { href: '/settings/company', label: 'settings.nav.company', icon: Building2, group: 'company' },
     {
       href: '/settings/company/accounting',
-      label: 'Accounting & tax',
+      label: 'settings.nav.accountingTax',
       icon: Calculator,
       group: 'accounting-tax',
     },
     {
       href: '/settings/company/number-series',
-      label: 'Number series',
+      label: 'settings.nav.numberSeries',
       icon: Hash,
       // `number_series.manage`, not `company.settings.edit`: re-pointing a
       // number series is a structural act — rule 5's gap-free promise is what
@@ -107,7 +110,7 @@ const settingsNavGroups: SettingsNavItem[][] = [
     },
     {
       href: '/settings/company/document-texts',
-      label: 'Document texts',
+      label: 'settings.nav.documentTexts',
       icon: FileText,
       // Q1: the intro and closing text of a new quote. `quotes.edit`, the
       // key its endpoints enforce.
@@ -117,13 +120,13 @@ const settingsNavGroups: SettingsNavItem[][] = [
       href: '/settings/company/members',
       // R2: the members page is the Team page — logins, roles, and who
       // also works as crew.
-      label: 'Team',
+      label: 'settings.nav.team',
       icon: Users,
       permission: 'company.members.manage',
     },
     {
       href: '/settings/company/audit-log',
-      label: 'Audit log',
+      label: 'settings.nav.auditLog',
       icon: ScrollText,
       // Owner, Admin and the tax advisor (Mathias, 2026-10-20). The advisor
       // holds `audit.view` and `company.view` and nothing else here, so this
@@ -134,7 +137,7 @@ const settingsNavGroups: SettingsNavItem[][] = [
   [
     {
       href: '/settings/admin',
-      label: 'Admin',
+      label: 'settings.nav.admin',
       icon: Shield,
       adminOr: 'company.settings.edit',
     },
@@ -146,6 +149,7 @@ export default function SettingsLayout({
 }: {
   children: React.ReactNode
 }) {
+  const t = useT()
   const pathname = usePathname()
   const { user, isSuperAdmin } = useAuthStore()
   const { can, loaded: companiesLoaded } = usePermissions()
@@ -184,9 +188,9 @@ export default function SettingsLayout({
       {/* Settings Sidebar */}
       <aside className="w-56 border-r border-border bg-bg-secondary shrink-0">
         <div className="p-4 border-b border-border">
-          <h2 className="text-sm font-semibold text-text-primary">Settings</h2>
+          <h2 className="text-sm font-semibold text-text-primary">{t('settings.title')}</h2>
           <p className="text-xs text-text-tertiary mt-0.5">
-            {user?.name ?? 'User'}
+            {user?.name ?? t('nav.user')}
           </p>
         </div>
 
@@ -235,7 +239,7 @@ export default function SettingsLayout({
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
-                    <span>{item.label}</span>
+                    <span>{t(item.label)}</span>
                   </Link>
                 )
               })}

@@ -4,51 +4,136 @@ import * as React from 'react'
 import { Monitor, Moon, Sun, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useThemeStore, type Theme } from '@/stores/theme-store'
+import { useFormality, useLocale, useSetFormality, useSetLocale, useT } from '@/components/shared/i18n-provider'
+import { FORMALITIES, LOCALES, LOCALE_NAMES } from '@/lib/i18n'
+import type { MessageKey } from '@/lib/i18n/keys'
 
-const themes: { value: Theme; label: string; description: string; icon: React.ElementType }[] = [
+const themes: {
+  value: Theme
+  label: MessageKey
+  description: MessageKey
+  icon: React.ElementType
+}[] = [
   {
     value: 'dark',
-    label: 'Dark',
-    description: 'Dark background with light text',
+    label: 'appearance.themeDark',
+    description: 'appearance.themeDarkText',
     icon: Moon,
   },
   {
     value: 'light',
-    label: 'Light',
-    description: 'Light background with dark text',
+    label: 'appearance.themeLight',
+    description: 'appearance.themeLightText',
     icon: Sun,
   },
   {
     value: 'system',
-    label: 'System',
-    description: 'Follows your operating system preference',
+    label: 'appearance.themeSystem',
+    description: 'appearance.themeSystemText',
     icon: Monitor,
   },
 ]
 
 export default function AppearancePage() {
+  const t = useT()
+  const locale = useLocale()
+  const setLocale = useSetLocale()
+  const formality = useFormality()
+  const setFormality = useSetFormality()
   const { theme, setTheme } = useThemeStore()
 
   return (
     <div className="p-6 max-w-2xl">
       <div className="mb-6">
-        <h1 className="text-lg font-semibold text-text-primary">Appearance</h1>
+        <h1 className="text-lg font-semibold text-text-primary">{t('appearance.title')}</h1>
         <p className="text-sm text-text-tertiary mt-1">
-          Customize how FilmBill looks on your device.
+          {t('appearance.subtitle')}
         </p>
+      </div>
+
+      {/* Language: a choice each person makes for themselves (stored on
+          their own profile), never one an administrator makes for everybody. */}
+      <div className="mb-8 space-y-3" data-testid="language-setting">
+        <h2 className="text-sm font-medium text-text-primary">{t('appearance.language')}</h2>
+        <p className="text-xs text-text-tertiary">{t('appearance.languageText')}</p>
+        <div role="radiogroup" aria-label={t('appearance.language')} className="flex gap-3">
+          {LOCALES.map((option) => {
+            const isActive = locale === option
+            return (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={isActive}
+                lang={option}
+                onClick={() => void setLocale(option)}
+                className={cn(
+                  'relative flex min-w-[8rem] items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium text-text-primary transition-all',
+                  isActive
+                    ? 'border-accent bg-accent/5 ring-1 ring-accent/30'
+                    : 'border-border bg-bg-secondary hover:bg-bg-tertiary hover:border-border-focus',
+                )}
+              >
+                {LOCALE_NAMES[option]}
+                {isActive && (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-white">
+                    <Check className="h-3 w-3" />
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* du or Sie: only German has the difference, so only German shows
+            the question. Sie is the default; the question is a joke, the
+            answer is the setting. */}
+        {locale === 'de' && (
+          <div className="pt-4" data-testid="formality-setting">
+            <h3 className="text-sm font-medium text-text-primary">{t('appearance.formality')}</h3>
+            <p className="mt-1 text-xs text-text-tertiary">{t('appearance.formalityQuestion')}</p>
+            <div role="radiogroup" aria-label={t('appearance.formality')} className="mt-2 flex flex-wrap gap-3">
+              {FORMALITIES.map((option) => {
+                const isActive = formality === option
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    onClick={() => void setFormality(option)}
+                    className={cn(
+                      'flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm text-text-primary transition-all',
+                      isActive
+                        ? 'border-accent bg-accent/5 ring-1 ring-accent/30'
+                        : 'border-border bg-bg-secondary hover:bg-bg-tertiary hover:border-border-focus',
+                    )}
+                  >
+                    {option === 'du' ? t('appearance.formalityDu') : t('appearance.formalitySie')}
+                    {isActive && (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-white">
+                        <Check className="h-3 w-3" />
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Theme selector */}
       <div className="space-y-3">
-        <h2 className="text-sm font-medium text-text-primary">Theme</h2>
+        <h2 className="text-sm font-medium text-text-primary">{t('appearance.theme')}</h2>
         <div className="grid grid-cols-3 gap-3">
-          {themes.map((t) => {
-            const Icon = t.icon
-            const isActive = theme === t.value
+          {themes.map((option) => {
+            const Icon = option.icon
+            const isActive = theme === option.value
             return (
               <button
-                key={t.value}
-                onClick={() => setTheme(t.value)}
+                key={option.value}
+                onClick={() => setTheme(option.value)}
                 className={cn(
                   'relative flex flex-col items-center gap-3 rounded-xl border p-4 transition-all text-center',
                   isActive
@@ -60,12 +145,12 @@ export default function AppearancePage() {
                 <div
                   className={cn(
                     'w-full aspect-[4/3] rounded-lg border overflow-hidden flex flex-col',
-                    t.value === 'dark' && 'bg-[#0d0d10] border-[#2e2e3a]',
-                    t.value === 'light' && 'bg-white border-[#e0e0e6]',
-                    t.value === 'system' && 'border-[#2e2e3a]',
+                    option.value === 'dark' && 'bg-[#0d0d10] border-[#2e2e3a]',
+                    option.value === 'light' && 'bg-white border-[#e0e0e6]',
+                    option.value === 'system' && 'border-[#2e2e3a]',
                   )}
                 >
-                  {t.value === 'system' ? (
+                  {option.value === 'system' ? (
                     <div className="flex-1 flex">
                       <div className="flex-1 bg-[#0d0d10]" />
                       <div className="flex-1 bg-white" />
@@ -75,18 +160,18 @@ export default function AppearancePage() {
                       <div
                         className={cn(
                           'h-2.5 flex items-center gap-1 px-2',
-                          t.value === 'dark' ? 'bg-[#16161a]' : 'bg-[#f0f0f4]',
+                          option.value === 'dark' ? 'bg-[#16161a]' : 'bg-[#f0f0f4]',
                         )}
                       >
-                        <div className={cn('h-1 w-1 rounded-full', t.value === 'dark' ? 'bg-[#5e5e6e]' : 'bg-[#c0c0c8]')} />
-                        <div className={cn('h-1 w-1 rounded-full', t.value === 'dark' ? 'bg-[#5e5e6e]' : 'bg-[#c0c0c8]')} />
-                        <div className={cn('h-1 w-1 rounded-full', t.value === 'dark' ? 'bg-[#5e5e6e]' : 'bg-[#c0c0c8]')} />
+                        <div className={cn('h-1 w-1 rounded-full', option.value === 'dark' ? 'bg-[#5e5e6e]' : 'bg-[#c0c0c8]')} />
+                        <div className={cn('h-1 w-1 rounded-full', option.value === 'dark' ? 'bg-[#5e5e6e]' : 'bg-[#c0c0c8]')} />
+                        <div className={cn('h-1 w-1 rounded-full', option.value === 'dark' ? 'bg-[#5e5e6e]' : 'bg-[#c0c0c8]')} />
                       </div>
                       <div className="flex-1 flex gap-px p-1">
-                        <div className={cn('w-1/4 rounded-sm', t.value === 'dark' ? 'bg-[#16161a]' : 'bg-[#f0f0f4]')} />
+                        <div className={cn('w-1/4 rounded-sm', option.value === 'dark' ? 'bg-[#16161a]' : 'bg-[#f0f0f4]')} />
                         <div className="flex-1 flex flex-col gap-px p-0.5">
-                          <div className={cn('h-1/2 rounded-sm', t.value === 'dark' ? 'bg-[#1e1e24]' : 'bg-[#e8e8ee]')} />
-                          <div className={cn('h-1/2 rounded-sm', t.value === 'dark' ? 'bg-[#1e1e24]' : 'bg-[#e8e8ee]')} />
+                          <div className={cn('h-1/2 rounded-sm', option.value === 'dark' ? 'bg-[#1e1e24]' : 'bg-[#e8e8ee]')} />
+                          <div className={cn('h-1/2 rounded-sm', option.value === 'dark' ? 'bg-[#1e1e24]' : 'bg-[#e8e8ee]')} />
                         </div>
                       </div>
                     </>
@@ -97,9 +182,9 @@ export default function AppearancePage() {
                 <div>
                   <div className="flex items-center justify-center gap-1.5">
                     <Icon className="h-4 w-4 text-text-secondary" />
-                    <span className="text-sm font-medium text-text-primary">{t.label}</span>
+                    <span className="text-sm font-medium text-text-primary">{t(option.label)}</span>
                   </div>
-                  <p className="text-2xs text-text-tertiary mt-0.5">{t.description}</p>
+                  <p className="text-2xs text-text-tertiary mt-0.5">{t(option.description)}</p>
                 </div>
 
                 {/* Active indicator */}

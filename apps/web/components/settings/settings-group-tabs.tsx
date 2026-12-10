@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { usePermissions } from '@/hooks/use-permissions'
 import { SETTINGS_GROUPS, type SettingsGroupId } from '@/lib/settings-groups'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * The tab bar of a settings group (Company · Bank accounts, Accounting · Tax).
@@ -21,12 +22,13 @@ export function SettingsGroupTabs({
   /** The href of the tab being shown. */
   current: string
 }) {
+  const t = useT()
   const { can } = usePermissions()
   const tabs = SETTINGS_GROUPS[group].tabs.filter((tab) => can(tab.permission))
 
   return (
     <nav
-      aria-label={SETTINGS_GROUPS[group].title}
+      aria-label={t(SETTINGS_GROUPS[group].title)}
       data-testid="settings-group-tabs"
       className="mt-5 flex gap-1 border-b border-border"
     >
@@ -44,7 +46,7 @@ export function SettingsGroupTabs({
                 : 'border-transparent text-text-secondary hover:text-text-primary',
             )}
           >
-            {tab.label}
+            {t(tab.label)}
           </Link>
         )
       })}

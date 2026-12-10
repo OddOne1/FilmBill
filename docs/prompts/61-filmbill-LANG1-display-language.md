@@ -1,0 +1,19 @@
+# 61 — LANG1: switch the whole app between English and German
+
+Written by Claude from Mathias's request of 2026-12-10 ("the option to switch the whole app between English and German", "something each user can change on their own, not something the admin determines for everyone"). All of CLAUDE.md applies.
+
+**Why.** The screens are English only. The team and many customers work in German. Document language (quotes, invoices) already exists and is separate (D243).
+
+## Slice 1 (this prompt): infrastructure and shell
+1. **Self-built i18n, no new dependency** (standing rule: open source or self-built). Catalogues `en.json` / `de.json`, `useT()`, `{name}` placeholders, plurals through `Intl.PluralRules`. Only the active language is sent to the browser.
+2. **Per user.** Stored in the user's own `preferences.language`; mirrored in the cookie `fb_locale` so the server renders the first paint in the right language and sets `<html lang>`. Without a choice: the browser's `Accept-Language`, else English. A new browser adopts the profile's language after login. No admin or company setting exists, on purpose.
+3. **Shell translated:** sidebar, top bar and breadcrumbs, user menu, notification bell and popup, command palette, company switcher, settings navigation and tabs, Appearance (with the new Language setting), the dashboard.
+4. **Formats:** `useIntlLocale()` (`de-AT`, `en-GB`); relative times in German.
+5. **Du or Sie:** Sie by default; a per-user toggle (German only) in Appearance, asked as a joke question; `key@du` variants in `de.json`; cookie `fb_formality` + `preferences.formality`.
+6. **API:** every request carries `Accept-Language`.
+
+## Next slices (one PR each, screen by screen)
+Login and account; Profile and notifications; Projects (list, detail, calendar, call sheets); Quotes; Invoices and credit notes; Contacts and crew; Catalog and gear; Company settings (General, Bank, Accounting, Tax, Number series, Document texts, Team, Audit log); Admin and Branding and Design. Then **API messages** (errors, warnings) answered in the request's language, and date/number formats on every screen. See `docs/engineering/translating.md`.
+
+## Tests
+Catalogue parity (every English key in German, same placeholders, nothing left untranslated); language choice and `Accept-Language` resolution; the provider (profile sync once, no refresh loop when the cookie matches, `Accept-Language` on requests); the Appearance switch (cookie, refresh, PATCH body); the shell rendered in German through the real catalogue. Mutation checks: ignoring the cookie fails `prefers the saved choice over the browser`; dropping the cookie guard in the sync fails two provider tests.

@@ -8,17 +8,50 @@ import { useBreadcrumbStore } from '@/stores/breadcrumb-store'
 import { CompanySwitcher } from './company-switcher'
 import { NotificationBell } from './notification-popover'
 import { UserMenu } from './user-menu'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 interface HeaderProps {
   onSearchOpen: () => void
 }
 
-const LABEL_MAP: Record<string, string> = {
-  notifications: 'Notifications',
-  'crew-profile': 'My crew profile',
-  schedule: 'My schedule',
-  settings: 'Settings',
-  new: 'New',
+/** The route segments that have a name of their own, as catalogue keys. A
+ *  segment not listed here falls back to its capitalised address. */
+const LABEL_KEYS: Record<string, MessageKey> = {
+  notifications: 'crumb.notifications',
+  'crew-profile': 'crumb.crewProfile',
+  schedule: 'crumb.schedule',
+  settings: 'crumb.settings',
+  new: 'crumb.new',
+  projects: 'crumb.projects',
+  quotes: 'crumb.quotes',
+  invoices: 'crumb.invoices',
+  'credit-notes': 'crumb.creditNotes',
+  catalog: 'crumb.catalog',
+  contacts: 'crumb.contacts',
+  archive: 'crumb.archive',
+  profile: 'crumb.profile',
+  appearance: 'crumb.appearance',
+  branding: 'crumb.branding',
+  design: 'crumb.design',
+  admin: 'crumb.admin',
+  company: 'crumb.company',
+  accounting: 'crumb.accounting',
+  tax: 'crumb.tax',
+  'bank-accounts': 'crumb.bankAccounts',
+  'number-series': 'crumb.numberSeries',
+  'document-texts': 'crumb.documentTexts',
+  members: 'crumb.members',
+  'audit-log': 'crumb.auditLog',
+  calendar: 'crumb.calendar',
+  'call-sheets': 'crumb.callSheets',
+  budgets: 'crumb.budgets',
+  equipment: 'crumb.equipment',
+  import: 'crumb.import',
+  units: 'crumb.units',
+  categories: 'crumb.categories',
+  'rental-factors': 'crumb.rentalFactors',
+  calculator: 'crumb.calculator',
 }
 
 /** Looks like a UUID (8-4-4-4-12 hex) */
@@ -32,7 +65,11 @@ function isUuid(s: string): boolean {
  */
 const SKIP_SEGMENTS = new Set<string>(['my'])
 
-function buildBreadcrumbs(pathname: string, dynamicLabels: Record<string, string>): { label: string; href: string }[] {
+function buildBreadcrumbs(
+  pathname: string,
+  dynamicLabels: Record<string, string>,
+  t: TranslateFn,
+): { label: string; href: string }[] {
   const segments = pathname.split('/').filter(Boolean)
   const crumbs: { label: string; href: string }[] = []
 
@@ -45,7 +82,7 @@ function buildBreadcrumbs(pathname: string, dynamicLabels: Record<string, string
     if (isUuid(segment) && !dynamicLabels[segment]) continue
     const label =
       dynamicLabels[segment] ??
-      LABEL_MAP[segment] ??
+      (LABEL_KEYS[segment] ? t(LABEL_KEYS[segment]) : undefined) ??
       segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, ' ')
     crumbs.push({ label, href: path })
   }
@@ -54,9 +91,10 @@ function buildBreadcrumbs(pathname: string, dynamicLabels: Record<string, string
 }
 
 export function Header({ onSearchOpen }: HeaderProps) {
+  const t = useT()
   const pathname = usePathname()
   const { labels, extraCrumbs } = useBreadcrumbStore()
-  const urlCrumbs = buildBreadcrumbs(pathname, labels)
+  const urlCrumbs = buildBreadcrumbs(pathname, labels, t)
   const breadcrumbs = [...urlCrumbs, ...extraCrumbs.map((c) => ({ label: c.label, href: c.href ?? '' }))]
 
   return (
@@ -104,7 +142,7 @@ export function Header({ onSearchOpen }: HeaderProps) {
           className="flex items-center gap-1.5 rounded-md border border-nav-border bg-nav-text/5 px-2.5 py-1 text-xs text-nav-text/70 hover:border-nav-text/50 hover:text-nav-text transition-colors"
         >
           <Search className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Search</span>
+          <span className="hidden sm:inline">{t('header.search')}</span>
           <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded border border-nav-border bg-nav-text/10 px-1 py-0.5 font-mono text-[10px] text-nav-text/70">
             <span>⌘</span>K
           </kbd>

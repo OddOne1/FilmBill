@@ -20,10 +20,13 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { useThemeStore } from '@/stores/theme-store'
 import { Avatar } from '@/components/shared/avatar'
 import { ARCHIVE_NAV_ENABLED } from '@/lib/nav-flags'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 interface NavItem {
   href: string
-  label: string
+  /** Catalogue key of the entry's name (messages/en.json). */
+  label: MessageKey
   icon: React.ElementType
   /** The company permission this entry needs, if any.
    *
@@ -45,29 +48,29 @@ interface NavItem {
 // gives it content (ARCHIVE_NAV_ENABLED, lib/nav-flags.ts): an entry that
 // opens an empty page was worse than none (Mathias, 2026-11-26).
 const navItems: NavItem[] = [
-  { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/', label: 'nav.dashboard', icon: LayoutDashboard },
   // A2. Projects, their production days and their budgets. `projects.view`
   // includes staff — a crew member may see which days are shoot days — but
   // the budgets inside are closed to them (`budgets.view`, D77).
-  { href: '/projects', label: 'Projects', icon: Clapperboard, permission: 'projects.view' },
+  { href: '/projects', label: 'nav.projects', icon: Clapperboard, permission: 'projects.view' },
   // Q1. Quotes. `quotes.view` is the budget-price set (owner, admin,
   // accountant, producer): staff and the tax advisor see no entry, and every
   // quote route answers them 404.
-  { href: '/quotes', label: 'Quotes', icon: FileText, permission: 'quotes.view' },
+  { href: '/quotes', label: 'nav.quotes', icon: FileText, permission: 'quotes.view' },
   // I1. Invoices (and, on a tab, credit notes). `invoices.view` is the same
   // set as quotes: owner, admin, accountant, producer.
-  { href: '/invoices', label: 'Invoices', icon: Receipt, permission: 'invoices.view' },
+  { href: '/invoices', label: 'nav.invoices', icon: Receipt, permission: 'invoices.view' },
   // A1. The price list, and the calculator that runs on the same engine
   // every quote and invoice will. `catalog.view` is held by everybody except
   // the tax advisor — staff included, because looking up what a truck costs
   // per day is reading a price list, not reading the customer base.
-  { href: '/catalog', label: 'Catalog', icon: Tags, permission: 'catalog.view' },
+  { href: '/catalog', label: 'nav.catalog', icon: Tags, permission: 'catalog.view' },
   // P1b. Customers, suppliers, partners and the people in them. A top-level
   // entry rather than a company setting, because a customer list is not a
   // setting — it is one of the two things the application is about.
   // No Crew entry (UI-1): crew are people, and they live in Contacts → the
   // Crew tab. `/crew` redirects there (next.config.js).
-  { href: '/contacts', label: 'Contacts', icon: Users, permission: 'parties.view' },
+  { href: '/contacts', label: 'nav.contacts', icon: Users, permission: 'parties.view' },
   // No Gear entry (CAT-1): gear is the Catalog's Equipment tab, one item
   // with what you own of it on top. `/gear` redirects there (next.config.js).
   // No Locations entry (L1b): locations belong to a project and live in its
@@ -75,7 +78,7 @@ const navItems: NavItem[] = [
   // Hidden until P5, the bookkeeping document archive; see lib/nav-flags.ts.
   {
     href: '/archive',
-    label: 'Archive',
+    label: 'nav.archive',
     icon: Archive,
     permission: 'archive.view',
     shown: () => ARCHIVE_NAV_ENABLED,
@@ -88,6 +91,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
+  const t = useT()
   const pathname = usePathname()
   const { user } = useAuthStore()
   const { orgName, logoDarkUrl, logoLightUrl } = useSiteSettings()
@@ -121,7 +125,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           'flex h-11 items-center shrink-0 border-b border-nav-border hover:bg-nav-text/10 transition-colors',
           collapsed ? 'justify-center px-0' : 'px-4 gap-2.5',
         )}
-        title="Go to dashboard"
+        title={t('nav.goToDashboard')}
       >
         {/* Logo: theme-aware custom logo, or the default FilmBill icons */}
         {customLogo ? (
@@ -178,12 +182,12 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                   ? 'bg-nav-text/15 text-nav-text'
                   : 'text-nav-text/60 hover:bg-nav-text/10 hover:text-nav-text',
               )}
-              title={collapsed ? item.label : undefined}
+              title={collapsed ? t(item.label) : undefined}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={isActive ? 2 : 1.5} />
               {!collapsed && (
                 <span className={cn('text-[13px]', isActive && 'font-medium')}>
-                  {item.label}
+                  {t(item.label)}
                 </span>
               )}
             </Link>
@@ -202,7 +206,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
             the Profile page, which is where this lands. */}
         <Link
           href="/settings/profile"
-          title={collapsed ? (user?.name ?? 'Account') : undefined}
+          title={collapsed ? (user?.name ?? t('nav.account')) : undefined}
           className={cn(
             'flex w-full items-center rounded-md text-nav-text/60 hover:bg-nav-text/10 hover:text-nav-text transition-colors',
             collapsed ? 'justify-center h-9 w-9 mx-auto' : 'gap-2.5 px-2 py-1.5',
@@ -212,7 +216,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           {!collapsed && (
             <div className="flex flex-col items-start overflow-hidden min-w-0">
               <span className="truncate text-[13px] font-medium text-nav-text leading-tight w-full text-left">
-                {user?.name ?? 'User'}
+                {user?.name ?? t('nav.user')}
               </span>
               <span className="truncate text-[10px] text-nav-text/50 leading-tight w-full text-left">
                 {user?.email ?? ''}
@@ -228,10 +232,10 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
             'flex w-full items-center rounded-md text-nav-text/50 hover:bg-nav-text/10 hover:text-nav-text transition-colors',
             collapsed ? 'justify-center h-8 w-8 mx-auto' : 'gap-2 px-2.5 h-8',
           )}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? t('nav.expand') : t('nav.collapse')}
         >
           <ChevronsLeft className={cn('h-4 w-4 transition-transform', collapsed && 'rotate-180')} />
-          {!collapsed && <span className="text-xs">Collapse</span>}
+          {!collapsed && <span className="text-xs">{t('nav.collapseShort')}</span>}
         </button>
       </div>
     </aside>
