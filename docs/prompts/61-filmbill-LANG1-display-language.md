@@ -68,3 +68,7 @@ The project's call sheet list, the new-sheet window, the editor's toolbar, warni
 ## Slice 13: deliverables and the budget list
 
 The project's Deliverables tab (card, rounds, the four windows) and the Budgets tab (list, new budget, archive window). Keys `dl.*` and `bl.*`. `WORDS` and `STATUS_LABEL` in `deliverables-tab.tsx` stay as the English constants; the screen uses the catalogue. The budget sheet itself (`budgets/[budgetId]/*`, about 5000 lines) is the next slices. Tests: `deliverables-german.test.tsx`, `budgets-german.test.tsx`.
+
+## Slice 14: the budget screens
+
+Everything under `projects/[id]/budgets/[budgetId]/`: the page and top sheet (`bg.*`), fee (`bf.*`), CSV import (`bi.*`), close (`bc.*`), glossary (`gl.*`, `lib/budget-glossary.ts`), item kinds (`ik.*`, `iks.*`, `lib/item-kinds.ts`), cost tracking (`bt.*`), quick cost (`qc.*`), extras (`bx.*`), globals (`gp.*`), adjustments (`ap.*`), the sheet editor (`bs.*`) and the Costs tab (`cost.*`). Exported English constants stay (`STATE_SENTENCE`, `PHASE_LABELS`, `IMPORT_LABELS` now maps to keys); helpers that build text take `t` (`adjustmentScope(row, section, currency, t?)`, `phaseText`, `kindLabel`, `kindShortLabel`). A new section, sub-section or line made while the screen is German is stored with its German name. Vocabulary: Position (line), Abschnitt (section), Einzelkosten (unit cost), Bestellung / Eingangsrechnung (commitment / actual). Tests: `budget-sheet-german.test.tsx` and the earlier slice tests.

@@ -2157,4 +2157,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 13 — deliverables and budget list** (2026-12-11). `components/deliverables/deliverables-tab.tsx` (`dl.*`), `projects/[id]/budgets-tab.tsx` (`bl.*`). The budget sheet (`budgets/[budgetId]/*`) is not yet translated.
 
+**Slice 14 — budget screens** (2026-12-11). All of `projects/[id]/budgets/[budgetId]/*` (`bg`, `bf`, `bi`, `bc`, `gl`, `ik`, `iks`, `bt`, `qc`, `bx`, `gp`, `ap`, `bs`, `cost`). Not yet German: the call-sheet layout designer (`components/design/*`), the catalogue picker, company settings, admin.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

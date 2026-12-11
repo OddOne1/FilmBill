@@ -55,7 +55,7 @@ describe('Budgets in German', () => {
     render(german(<BudgetsTab project={makeProject()} />))
     const row = await screen.findByTestId('budget-row')
     expect(row.textContent).toContain('Hauptbudget')
-    expect(row.textContent).toContain('2 Abschnitte · 5 Zeilen')
+    expect(row.textContent).toContain('2 Abschnitte · 5 Positionen')
     expect(screen.getByLabelText('Name des neuen Budgets')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Anlegen' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Beispiel anlegen (S1)' })).toBeInTheDocument()
