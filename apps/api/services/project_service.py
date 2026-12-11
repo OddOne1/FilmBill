@@ -426,6 +426,9 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     "recurring_invoices",
     # Working material of the project, no stored files: they go with it.
     "deliverables", "deliverable_rounds",
+    # Stops are a grouping of the project's own rows (multi-stop projects). What is listed under one that
+    # has to be kept (a finalized document, a released call sheet) blocks the delete first.
+    "project_stops",
 })
 
 
@@ -502,6 +505,7 @@ def delete_check(db: Session, project: Project) -> DeleteCheck:
         ("crew", "crew booking", "crew bookings", n("crew_assignments")),
         ("gear", "gear booking", "gear bookings", n("gear_bookings")),
         ("deliverables", "deliverable", "deliverables", n("deliverables")),
+        ("stops", "stop", "stops", n("project_stops")),
     ):
         if count:
             removes.append(_plural(count, one, many))

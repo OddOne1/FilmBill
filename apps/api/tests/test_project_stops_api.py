@@ -502,3 +502,32 @@ def test_a_quote_without_a_budget_can_be_created_in_a_stop_of_its_project(pg_cli
         "/quotes", headers=_h(world), json={"party_id": str(world["orf"].id), "stop_id": stop["id"]}
     )
     assert no_project.status_code == 422 and "belongs to a project" in no_project.json()["detail"]
+
+
+# ─── Deleting a project that has stops ──────────────────────────────────────
+
+
+def test_a_project_with_stops_and_only_drafts_is_deleted_with_its_stops(pg_client, world):
+    from apps.api.models.project import Project, ProjectStop
+
+    db = world["db"]
+    stop = _stop(pg_client, world, "Stop 1")
+    budget = _factors_budget(pg_client, world)
+    _move(pg_client, world, "budget", [budget["id"]], to=stop["id"])
+    check = pg_client.get(f"/projects/{_project(world)}/delete-check", headers=_h(world)).json()
+    assert check["can_delete"] is True and "1 stop" in check["removes"]
+
+    response = pg_client.post(f"/projects/{_project(world)}/discard", headers=_h(world), json={})
+    assert response.status_code == 200, response.text
+    db.expire_all()
+    assert db.query(Project).filter(Project.id == uuid.UUID(_project(world))).count() == 0
+    assert db.query(ProjectStop).filter(ProjectStop.id == uuid.UUID(stop["id"])).count() == 0
+
+
+def test_a_finalized_document_listed_under_a_stop_still_blocks_deleting_the_project(pg_client, world, s3, gotenberg_stub):
+    one = _stop(pg_client, world, "Stop 1")
+    quote = _finalized_quote(pg_client, world)
+    _move(pg_client, world, "document", [quote["id"]], to=one["id"])
+    check = pg_client.get(f"/projects/{_project(world)}/delete-check", headers=_h(world)).json()
+    assert check["can_delete"] is False
+    assert any("finalized documents" in line for line in check["blockers"])
