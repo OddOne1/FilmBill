@@ -12,6 +12,8 @@ import { designApi, errorText, type LayoutSummary } from '@/components/design/de
 import { callSheetApi, shortDay, type CallSheetSummary, type Language } from './callsheet-api'
 import type { components } from '@/types/api.gen'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
+import { api } from '@/lib/api'
+import { matchesStop } from '@/lib/stops'
 
 type Strip = components['schemas']['CalendarStripResponse']
 
@@ -35,11 +37,40 @@ function when(iso: string): string {
  * subset; it starts from one of the company's sheet layouts, or from the
  * standard call sheet. Creating one opens the editor.
  */
-export function CallSheetsList({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+export function CallSheetsList({
+  projectId,
+  canEdit,
+  stopFilter = '',
+}: {
+  projectId: string
+  canEdit: boolean
+  /** Multi-stop projects: show only the sheets of strips listed under this stop (`?stop=`). */
+  stopFilter?: string
+}) {
   const router = useRouter()
-  const [sheets, setSheets] = React.useState<CallSheetSummary[] | null>(null)
+  const [allSheets, setSheets] = React.useState<CallSheetSummary[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [creating, setCreating] = React.useState(false)
+  // A sheet belongs to a strip, and a strip to a stop: the stop of each strip.
+  const [stripStops, setStripStops] = React.useState<Record<string, string | null> | null>(null)
+  React.useEffect(() => {
+    if (!stopFilter) return
+    let live = true
+    api
+      .get<{ strips: Strip[] }>(`/projects/${projectId}/calendar`)
+      .then((r) => live && setStripStops(Object.fromEntries(r.strips.map((s) => [s.id, s.stop_id ?? null]))))
+      .catch((e) => live && setError(errorText(e, 'The call sheets could not be filtered. Reload the page.')))
+    return () => {
+      live = false
+    }
+  }, [projectId, stopFilter])
+  // While the strips' stops are still loading, nothing is shown rather than the wrong sheets.
+  const sheets =
+    allSheets && stopFilter
+      ? stripStops
+        ? allSheets.filter((sheet) => matchesStop(stopFilter, stripStops[sheet.block_id]))
+        : null
+      : allSheets
 
   React.useEffect(() => {
     let live = true
