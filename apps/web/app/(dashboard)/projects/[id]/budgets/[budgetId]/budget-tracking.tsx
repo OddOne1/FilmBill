@@ -20,15 +20,16 @@ import { EntryForm, type EntryKind } from './budget-costs'
 import { entriesByLine, QuickCostCell } from './budget-quick-cost'
 import {
   glossary,
-  PHASE_CLICK_HINT,
   PHASE_COLUMN,
   PHASE_GLOSSARY,
-  PHASE_SENTENCE,
+  phaseSentence,
   unsignedPercent,
   varianceWords,
 } from '@/lib/budget-glossary'
 import { FinishedMarker, HoverInfo, Term } from './budget-glossary-ui'
 import type { GlossaryId } from '@/lib/budget-glossary'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * Cost planning on the sheet (slice B1).
@@ -78,14 +79,15 @@ function phaseValue(row: LineTracking | RollupTracking | undefined, phase: Phase
 }
 
 /** A phase's value as a person reads it: under/over in words, the rest as amounts. */
-function phaseText(row: LineTracking | RollupTracking | undefined, phase: Phase): string {
+function phaseText(row: LineTracking | RollupTracking | undefined, phase: Phase, t: TranslateFn): string {
   const value = phaseValue(row, phase)
-  return phase === 'variance' ? varianceWords(value) : formatAmount(value)
+  return phase === 'variance' ? varianceWords(value, t) : formatAmount(value)
 }
 
 export function PhaseSwitch({ phase, onChange }: { phase: Phase; onChange: (phase: Phase) => void }) {
+  const t = useT()
   return (
-    <div role="radiogroup" aria-label="Phase" className="inline-flex rounded-md border border-border p-0.5 text-xs">
+    <div role="radiogroup" aria-label={t('bt.phase')} className="inline-flex rounded-md border border-border p-0.5 text-xs">
       {PHASES.map((key) => (
         <HoverInfo key={key} id={PHASE_GLOSSARY[key]} className="items-center pr-1">
           <button
@@ -100,7 +102,7 @@ export function PhaseSwitch({ phase, onChange }: { phase: Phase; onChange: (phas
                 : 'rounded px-2.5 py-1 text-text-secondary hover:text-text-primary'
             }
           >
-            {PHASE_LABELS[key]}
+            {glossary(PHASE_GLOSSARY[key], t).label}
           </button>
         </HoverInfo>
       ))}
@@ -109,13 +111,14 @@ export function PhaseSwitch({ phase, onChange }: { phase: Phase; onChange: (phas
 }
 
 function OverBudget() {
+  const t = useT()
   return (
     <span
       data-testid="over-budget"
-      title="Forecast to cost more than planned"
+      title={t('bt.overTitle')}
       className="ml-1.5 inline-flex items-center gap-0.5 rounded bg-danger/10 px-1 text-[10px] font-medium text-danger"
     >
-      <AlertTriangle className="h-3 w-3" /> over
+      <AlertTriangle className="h-3 w-3" /> {t('bt.over')}
     </span>
   )
 }
@@ -123,15 +126,16 @@ function OverBudget() {
 /** What a line row says beside its name: "finished", or the amount still to
  *  spend when somebody set it by hand. */
 function LineMarkers({ row }: { row: LineTracking | undefined }) {
+  const t = useT()
   if (row?.finished) return <FinishedMarker />
   if (row?.remaining_rule !== 'etc') return null
   return (
     <span
       data-testid="line-has-etc"
-      title="You set what is still to spend on this line yourself"
+      title={t('bt.etcTitle')}
       className="ml-1.5 rounded bg-accent/10 px-1 text-[10px] font-medium text-accent"
     >
-      still to spend {formatAmount(row.etc)}
+      {t('bt.etcMarker', { amount: formatAmount(row.etc) })}
     </span>
   )
 }
@@ -157,6 +161,7 @@ export function PhaseSheet({
   canPickParty?: boolean
   onChange?: () => Promise<void> | void
 }) {
+  const t = useT()
   const [collapsed, setCollapsed] = React.useState<Set<string>>(new Set())
   // UI-3 part 2: Ordered and Spent are typed into the line's own cell.
   const quickKind: EntryKind | null = phase === 'committed' ? 'commitment' : phase === 'actual' ? 'actual' : null
@@ -194,7 +199,7 @@ export function PhaseSheet({
       await onChange?.()
     } catch (err) {
       setBulk(null)
-      setBulkError(err instanceof ApiError ? err.detail : 'That did not work')
+      setBulkError(err instanceof ApiError ? err.detail : t('bt.failed'))
     }
   }
   const sections = [...sheet.sections].sort((a, b) => a.position - b.position)
@@ -216,7 +221,7 @@ export function PhaseSheet({
             <div className="flex items-center gap-1.5" style={{ paddingLeft: depth * 16 }}>
               <button
                 type="button"
-                aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${section.name}`}
+                aria-label={isCollapsed ? t('bt.expandAria', { name: section.name }) : t('bt.collapseAria', { name: section.name })}
                 onClick={() =>
                   setCollapsed((previous) => {
                     const next = new Set(previous)
@@ -240,7 +245,7 @@ export function PhaseSheet({
                     onClick={() => void runBulk(section, 'finish')}
                     className="text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
                   >
-                    Finish all lines in this section
+                    {t('bt.finishAll')}
                   </button>
                   <button
                     type="button"
@@ -248,7 +253,7 @@ export function PhaseSheet({
                     onClick={() => void runBulk(section, 'reopen')}
                     className="text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
                   >
-                    Reopen all
+                    {t('bt.reopenAll')}
                   </button>
                 </span>
               )}
@@ -260,8 +265,7 @@ export function PhaseSheet({
                   <ul className="mt-0.5 list-disc pl-4">
                     {(bulk.answer.skipped ?? []).map((row) => (
                       <li key={row.line_id} data-testid="bulk-skipped">
-                        {linesById.get(row.line_id)?.description ?? row.description}: {formatAmount(row.committed_open)} ordered,
-                        not yet invoiced
+                        {t('bt.skipped', { description: linesById.get(row.line_id)?.description ?? row.description, amount: formatAmount(row.committed_open) })}
                       </li>
                     ))}
                   </ul>
@@ -271,12 +275,12 @@ export function PhaseSheet({
           </td>
           <td className="py-1.5 pr-2 text-right tabular-nums text-text-secondary">{formatAmount(rollup?.estimate_cost)}</td>
           <td data-testid="phase-section-value" className="py-1.5 pr-2 text-right font-medium tabular-nums">
-            {phaseText(rollup, phase)}
+            {phaseText(rollup, phase, t)}
           </td>
           <td className="py-1.5 text-right text-xs tabular-nums text-text-tertiary">
             {rollup && rollup.unallocated !== undefined && rollup.unallocated !== '0.00' ? (
-              <span data-testid="phase-unallocated" title={glossary('not_on_a_line').explanation}>
-                {formatAmount(rollup.unallocated)} not on a line
+              <span data-testid="phase-unallocated" title={glossary('not_on_a_line', t).explanation}>
+                {t('bt.notOnLine', { amount: formatAmount(rollup.unallocated) })}
               </span>
             ) : null}
           </td>
@@ -313,13 +317,13 @@ export function PhaseSheet({
                       budgetId={sheet.budget.id}
                       line={line}
                       kind={quickKind}
-                      value={phaseText(row, phase)}
+                      value={phaseText(row, phase, t)}
                       entries={quickEntries.get(line.id) ?? []}
                       canEdit={canEdit}
                       onSaved={afterQuickSave}
                     />
                   ) : (
-                    phaseText(row, phase)
+                    phaseText(row, phase, t)
                   )}
                 </td>
                 <td />
@@ -334,18 +338,16 @@ export function PhaseSheet({
   return (
     <div className="mt-4 overflow-x-auto">
       <p data-testid="phase-explained" className="mb-2 text-xs text-text-secondary">
-        {PHASE_SENTENCE[phase]} {PHASE_CLICK_HINT}
+        {phaseSentence(phase, t)} {t('gl.clickHint')}
       </p>
       {quickKind && canEdit && (
         <p data-testid="quick-cost-hint" className="mb-2 text-xs text-text-secondary">
-          Click an amount in the {quickKind === 'commitment' ? 'Ordered' : 'Spent'} column to add one for that line.
+          {t('bt.quickHint', { column: quickKind === 'commitment' ? t('bt.colOrdered') : t('bt.colSpent') })}
         </p>
       )}
       {!canEdit && (
         <p data-testid="quick-cost-read-only" className="mb-2 text-xs text-text-tertiary">
-          {closed
-            ? 'This budget is closed: costs, still to spend and finishing lines are refused. Reopen it first.'
-            : 'The amounts are read-only here: adding or voiding costs needs the budget edit permission.'}
+          {closed ? t('bt.closedRO') : t('bt.readOnly')}
         </p>
       )}
       {canEdit &&
@@ -360,7 +362,7 @@ export function PhaseSheet({
                   onClick={() => setAdding(kind)}
                   className={adding === kind ? 'font-medium text-text-primary underline' : 'text-text-secondary'}
                 >
-                  {kind === 'commitment' ? 'An order' : 'A spent amount'}
+                  {kind === 'commitment' ? t('bt.addOrder') : t('bt.addSpent')}
                 </button>
               ))}
             </div>
@@ -384,7 +386,7 @@ export function PhaseSheet({
             onClick={() => setAdding(quickKind ?? 'commitment')}
             className="mb-2 text-xs text-accent hover:underline"
           >
-            Add another cost…
+            {t('bt.addAnother')}
           </button>
         ))}
       {bulkError && (
@@ -393,12 +395,12 @@ export function PhaseSheet({
         </p>
       )}
       {!tracking && (
-        <p className="mb-2 text-xs text-text-tertiary">The cost figures could not be loaded, so the columns are empty.</p>
+        <p className="mb-2 text-xs text-text-tertiary">{t('bt.noTracking')}</p>
       )}
       <table data-testid="phase-sheet" data-phase={phase} className="w-full min-w-[40rem] text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs text-text-tertiary">
-            <th className="py-2 pr-2 font-medium">Description</th>
+            <th className="py-2 pr-2 font-medium">{t('bt.description')}</th>
             <th data-testid="phase-head-planned" className="py-2 pr-2 text-right font-medium">
               <Term id="planned" />
             </th>
@@ -413,11 +415,11 @@ export function PhaseSheet({
           {tracking?.budget && (
             <tr className="border-t-2 border-border font-medium">
               <td className="py-2 pr-2">
-                Total{tracking.budget.over_budget && <OverBudget />}
+                {t('bt.total')}{tracking.budget.over_budget && <OverBudget />}
               </td>
               <td className="py-2 pr-2 text-right tabular-nums">{formatAmount(tracking.budget.estimate_cost)}</td>
               <td data-testid="phase-total" className="py-2 pr-2 text-right tabular-nums">
-                {phaseText(tracking.budget, phase)}
+                {phaseText(tracking.budget, phase, t)}
               </td>
               <td />
             </tr>
@@ -446,6 +448,7 @@ export function LineDrawer({
   onClose: () => void
   onChange: () => Promise<void> | void
 }) {
+  const t = useT()
   const budgetId = sheet.budget.id
   const row = tracking?.lines?.[line.id]
   const [ledger, setLedger] = React.useState<BudgetLedger | null>(null)
@@ -466,9 +469,9 @@ export function LineDrawer({
       if (showVoided) query.set('include_voided', 'true')
       setLedger(await api.get<BudgetLedger>(`/budgets/${budgetId}/ledger?${query.toString()}`))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not load this line’s costs')
+      setError(err instanceof ApiError ? err.detail : t('bt.d.loadFailed'))
     }
-  }, [budgetId, line.id, showVoided])
+  }, [budgetId, line.id, showVoided, t])
 
   React.useEffect(() => {
     void loadLedger()
@@ -485,7 +488,7 @@ export function LineDrawer({
       await api.put(`/budgets/${budgetId}/lines/${line.id}/etc`, { etc: value })
       await refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Still to spend could not be saved')
+      setError(err instanceof ApiError ? err.detail : t('bt.d.etcFailed'))
     }
   }
 
@@ -500,7 +503,7 @@ export function LineDrawer({
       setConfirmFinish(false)
       await refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The line could not be marked finished')
+      setError(err instanceof ApiError ? err.detail : t('bt.d.finishFailed'))
     }
   }
 
@@ -510,12 +513,12 @@ export function LineDrawer({
       await api.post(`/budgets/${budgetId}/lines/${line.id}/reopen`)
       await refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The line could not be reopened')
+      setError(err instanceof ApiError ? err.detail : t('bt.d.reopenFailed'))
     }
   }
 
   const voidEntry = async (kind: EntryKind, id: string) => {
-    const reason = window.prompt('Why is this entry being voided? It stays in the ledger with this reason.')
+    const reason = window.prompt(t('bt.d.voidPrompt'))
     if (!reason || !reason.trim()) return
     setError(null)
     try {
@@ -524,14 +527,14 @@ export function LineDrawer({
       })
       await refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not void the entry')
+      setError(err instanceof ApiError ? err.detail : t('bt.d.voidFailed'))
     }
   }
 
   return (
     <aside
       data-testid="line-drawer"
-      aria-label={`Costs for ${line.description}`}
+      aria-label={t('bt.d.aria', { name: line.description })}
       className="fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto border-l border-border bg-bg-primary p-5 shadow-xl"
     >
       <div className="flex items-start justify-between gap-3">
@@ -539,11 +542,11 @@ export function LineDrawer({
           <h2 className="text-base font-semibold text-text-primary">{line.description}</h2>
           {line.catalog_difference && (
             <p data-testid="drawer-catalog-difference" className="mt-1 text-xs text-status-warning">
-              Its rates differ from the catalog item “{line.catalog_difference.item_name}” — see the Estimate sheet.
+              {t('bt.d.catalogDiff', { name: line.catalog_difference.item_name })}
             </p>
           )}
         </div>
-        <button type="button" aria-label="Close" onClick={onClose} className="text-text-tertiary hover:text-text-primary">
+        <button type="button" aria-label={t('bt.d.close')} onClick={onClose} className="text-text-tertiary hover:text-text-primary">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -563,16 +566,12 @@ export function LineDrawer({
         </dd>
         <dt className="text-text-secondary"><Term id="variance" /></dt>
         <dd data-testid="drawer-variance" className={`text-right tabular-nums ${row?.over_budget ? 'text-danger' : ''}`}>
-          {varianceWords(row?.variance)}
+          {varianceWords(row?.variance, t)}
           {row?.variance_percent ? ` (${unsignedPercent(row.variance_percent)} %)` : ''}
         </dd>
       </dl>
       <p data-testid="drawer-rule" className="mt-2 text-xs text-text-tertiary">
-        {row?.finished
-          ? 'Finished: nothing more is expected on this line.'
-          : row?.remaining_rule === 'etc'
-            ? 'Still to spend is the amount you set for this line.'
-            : 'Still to spend is worked out for you: what is left of the planned cost, or what is still on order if that is more.'}
+        {row?.finished ? t('bt.d.ruleFinished') : row?.remaining_rule === 'etc' ? t('bt.d.ruleEtc') : t('bt.d.ruleAuto')}
       </p>
 
       {canEdit && row && (
@@ -584,7 +583,7 @@ export function LineDrawer({
               onClick={() => void reopen()}
               className="rounded-md border border-border px-3 py-1.5 text-xs"
             >
-              Reopen
+              {t('bt.d.reopen')}
             </button>
           ) : (
             <button
@@ -593,19 +592,18 @@ export function LineDrawer({
               onClick={() => void finish(false)}
               className="rounded-md border border-border px-3 py-1.5 text-xs"
             >
-              Mark finished
+              {t('bt.d.finish')}
             </button>
           )}
           {!row.finished && (
             <p className="mt-1 text-[11px] text-text-tertiary">
-              Marking it finished says nothing more will be spent, so its forecast final cost becomes what was spent.
+              {t('bt.d.finishNote')}
             </p>
           )}
           {confirmFinish && (
-            <div data-testid="finish-confirm" role="alertdialog" aria-label="Finish a line with an open order" className="mt-2 rounded-md border border-status-warning/60 p-2 text-xs">
+            <div data-testid="finish-confirm" role="alertdialog" aria-label={t('bt.d.confirmAria')} className="mt-2 rounded-md border border-status-warning/60 p-2 text-xs">
               <p>
-                {formatAmount(row.committed_open)} is still ordered and not yet invoiced on this line. Finish it anyway? Its
-                forecast will no longer count that order.
+                {t('bt.d.confirmText', { amount: formatAmount(row.committed_open) })}
               </p>
               <div className="mt-2 flex gap-2">
                 <button
@@ -614,14 +612,14 @@ export function LineDrawer({
                   onClick={() => void finish(true)}
                   className="rounded-md border border-border px-2 py-1"
                 >
-                  Finish anyway
+                  {t('bt.d.finishAnyway')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmFinish(false)}
                   className="rounded-md border border-border px-2 py-1"
                 >
-                  Keep it open
+                  {t('bt.d.keepOpen')}
                 </button>
               </div>
             </div>
@@ -632,14 +630,14 @@ export function LineDrawer({
       {canEdit && (
         <div className="mt-4 rounded-md border border-border p-3">
           <label className="text-xs text-text-secondary" htmlFor="etc-input">
-            Set still to spend yourself
+            {t('bt.d.setEtc')}
           </label>
           <div className="mt-1 flex items-center gap-2">
             <input
               id="etc-input"
-              aria-label={`Still to spend — ${line.description}`}
+              aria-label={t('bt.d.etcAria', { name: line.description })}
               value={etc}
-              placeholder="worked out"
+              placeholder={t('bt.d.worked')}
               onChange={(event) => setEtc(event.target.value)}
               className="w-32 rounded border border-border bg-transparent px-2 py-1 text-right text-sm tabular-nums"
             />
@@ -650,21 +648,21 @@ export function LineDrawer({
               onClick={() => void saveEtc(toApiAmount(etc))}
               className="rounded-md border border-border px-2 py-1 text-xs disabled:opacity-50"
             >
-              Set
+              {t('bt.d.set')}
             </button>
             <button
               type="button"
               data-testid="etc-clear"
               disabled={row?.remaining_rule !== 'etc'}
-              title={row?.remaining_rule !== 'etc' ? 'Nothing is set by hand — still to spend is already worked out for you.' : undefined}
+              title={row?.remaining_rule !== 'etc' ? t('bt.d.nothingSet') : undefined}
               onClick={() => void saveEtc(null)}
               className="rounded-md border border-border px-2 py-1 text-xs disabled:opacity-50"
             >
-              Clear
+              {t('bt.d.clear')}
             </button>
           </div>
           {row?.remaining_rule !== 'etc' && (
-            <p className="mt-1 text-[11px] text-text-tertiary">Nothing is set by hand, so Clear has nothing to clear.</p>
+            <p className="mt-1 text-[11px] text-text-tertiary">{t('bt.d.nothingToClear')}</p>
           )}
         </div>
       )}
@@ -676,10 +674,10 @@ export function LineDrawer({
       )}
 
       <div className="mt-5 flex items-center justify-between">
-        <h3 className="text-sm font-medium text-text-primary">Orders and invoices</h3>
+        <h3 className="text-sm font-medium text-text-primary">{t('bt.d.ledger')}</h3>
         <label className="flex items-center gap-1 text-xs text-text-secondary">
           <input type="checkbox" checked={showVoided} onChange={(event) => setShowVoided(event.target.checked)} />
-          Show voided
+          {t('bt.d.showVoided')}
         </label>
       </div>
       <EntryList ledger={ledger} canEdit={canEdit} onVoid={voidEntry} />
@@ -707,7 +705,7 @@ export function LineDrawer({
               onClick={() => setAdding('commitment')}
               className="rounded-md border border-border px-3 py-1.5 text-xs"
             >
-              + Commitment
+              {t('bt.d.addCommitment')}
             </button>
             <button
               type="button"
@@ -715,15 +713,13 @@ export function LineDrawer({
               onClick={() => setAdding('actual')}
               className="rounded-md border border-border px-3 py-1.5 text-xs"
             >
-              + Actual
+              {t('bt.d.addActual')}
             </button>
           </div>
         )
       ) : (
         <p data-testid="drawer-read-only" className="mt-3 text-xs text-text-tertiary">
-          {closed
-            ? 'This budget is closed: costs, still to spend and finishing lines are refused. Reopen it first.'
-            : 'Adding or voiding costs needs the budget edit permission.'}
+          {closed ? t('bt.closedRO') : t('bt.d.editPerm')}
         </p>
       )}
     </aside>
@@ -751,22 +747,23 @@ export function EntryList({
   onClose?: (row: BudgetCommitment) => void
   onCancel?: (row: BudgetCommitment) => void
 }) {
-  if (!ledger) return <p className="mt-2 text-xs text-text-tertiary">Loading…</p>
+  const t = useT()
+  if (!ledger) return <p className="mt-2 text-xs text-text-tertiary">{t('bt.l.loading')}</p>
   const rows: { kind: EntryKind; row: BudgetCommitment | BudgetActual; date: string }[] = [
     ...(ledger.commitments ?? []).map((row) => ({ kind: 'commitment' as const, row, date: row.commitment_date })),
     ...(ledger.actuals ?? []).map((row) => ({ kind: 'actual' as const, row, date: row.incurred_on })),
   ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
-  if (rows.length === 0) return <p className="mt-2 text-xs text-text-tertiary">Nothing booked yet.</p>
+  if (rows.length === 0) return <p className="mt-2 text-xs text-text-tertiary">{t('bt.l.none')}</p>
   return (
     <table data-testid="ledger" className="mt-2 w-full text-xs">
       <thead>
         <tr className="border-b border-border text-left text-text-tertiary">
-          <th className="py-1 pr-2 font-medium">Date</th>
-          <th className="py-1 pr-2 font-medium">Kind</th>
-          <th className="py-1 pr-2 font-medium">Where</th>
-          <th className="py-1 pr-2 font-medium">Payee / reference</th>
-          <th className="py-1 pr-2 text-right font-medium">Amount</th>
-          <th className="py-1 pr-2 font-medium">Status</th>
+          <th className="py-1 pr-2 font-medium">{t('bt.l.date')}</th>
+          <th className="py-1 pr-2 font-medium">{t('bt.l.kind')}</th>
+          <th className="py-1 pr-2 font-medium">{t('bt.l.where')}</th>
+          <th className="py-1 pr-2 font-medium">{t('bt.l.payee')}</th>
+          <th className="py-1 pr-2 text-right font-medium">{t('bt.l.amount')}</th>
+          <th className="py-1 pr-2 font-medium">{t('bt.l.status')}</th>
           <th className="py-1" />
         </tr>
       </thead>
@@ -782,9 +779,9 @@ export function EntryList({
               className={`border-b border-border/60 ${row.is_voided ? 'text-text-tertiary line-through' : ''}`}
             >
               <td className="py-1 pr-2 tabular-nums">{date}</td>
-              <td className="py-1 pr-2">{kind === 'commitment' ? 'Order' : 'Invoice'}</td>
+              <td className="py-1 pr-2">{kind === 'commitment' ? t('bt.l.order') : t('bt.l.invoice')}</td>
               <td className="py-1 pr-2">
-                <span className="font-mono">{row.section_code ?? ''}</span> {row.line_description ?? <em>section only</em>}
+                <span className="font-mono">{row.section_code ?? ''}</span> {row.line_description ?? <em>{t('bt.l.sectionOnly')}</em>}
               </td>
               <td className="py-1 pr-2">
                 {row.payee ?? NO_VALUE}
@@ -793,18 +790,18 @@ export function EntryList({
               <td className="py-1 pr-2 text-right tabular-nums">
                 {formatAmount(row.amount)}
                 {commitment && commitment.status === 'open' && !row.is_voided && (
-                  <span className="block text-[10px] text-text-tertiary">open {formatAmount(commitment.open_amount)}</span>
+                  <span className="block text-[10px] text-text-tertiary">{t('bt.l.open', { amount: formatAmount(commitment.open_amount) })}</span>
                 )}
               </td>
               <td className="py-1 pr-2">
                 {row.is_voided ? (
-                  <span title={row.void_reason ?? undefined}>voided</span>
+                  <span title={row.void_reason ?? undefined}>{t('bt.l.voided')}</span>
                 ) : commitment ? (
-                  commitment.status
+                  t(`bt.l.status.${commitment.status}` as MessageKey)
                 ) : (row as BudgetActual).paid_on ? (
-                  'paid'
+                  t('bt.l.paid')
                 ) : (
-                  'unpaid'
+                  t('bt.l.unpaid')
                 )}
               </td>
               <td className="py-1 text-right whitespace-nowrap">
@@ -812,22 +809,22 @@ export function EntryList({
                   <span className="flex justify-end gap-2">
                     {commitment && commitment.status === 'open' && onClose && (
                       <button type="button" onClick={() => onClose(commitment)} className="hover:underline">
-                        Close
+                        {t('bt.l.closeBtn')}
                       </button>
                     )}
                     {commitment && commitment.status === 'open' && onCancel && (
                       <button type="button" onClick={() => onCancel(commitment)} className="hover:underline">
-                        Cancel
+                        {t('bt.l.cancelBtn')}
                       </button>
                     )}
                     {onVoid && (
                       <button
                         type="button"
-                        aria-label={`Void ${kind} ${row.reference ?? row.id}`}
+                        aria-label={t('bt.l.voidAria', { kind, ref: row.reference ?? row.id })}
                         onClick={() => onVoid(kind, row.id)}
                         className="text-danger hover:underline"
                       >
-                        Void
+                        {t('bt.l.void')}
                       </button>
                     )}
                   </span>
@@ -853,8 +850,9 @@ export function CostForecast({
   tracking: BudgetTracking | null
   currency: string
 }) {
+  const t = useT()
   if (!tracking?.budget) {
-    return <p className="mt-6 text-sm text-text-secondary">The cost forecast could not be loaded.</p>
+    return <p className="mt-6 text-sm text-text-secondary">{t('bt.f.none')}</p>
   }
   const total = tracking.budget
   const sections = [...sheet.sections].filter((section) => !section.parent_id).sort((a, b) => a.position - b.position)
@@ -866,21 +864,21 @@ export function CostForecast({
     ['variance', 'variance'],
   ]
   const cell = (key: keyof RollupTracking, row: RollupTracking | undefined) =>
-    key === 'variance' ? varianceWords(row?.variance) : formatAmount(row?.[key] as string | undefined)
+    key === 'variance' ? varianceWords(row?.variance, t) : formatAmount(row?.[key] as string | undefined)
   return (
     <section data-testid="cost-forecast" className="mt-8 max-w-5xl">
-      <h2 className="text-sm font-semibold text-text-primary">Cost forecast ({currency})</h2>
+      <h2 className="text-sm font-semibold text-text-primary">{t('bt.f.title', { currency })}</h2>
       <table className="mt-2 w-full text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs text-text-tertiary">
-            <th className="py-2 pr-3 font-medium">Code</th>
-            <th className="py-2 pr-3 font-medium">Section</th>
+            <th className="py-2 pr-3 font-medium">{t('bt.f.code')}</th>
+            <th className="py-2 pr-3 font-medium">{t('bt.f.section')}</th>
             {columns.map(([key, id]) => (
               <th key={key} data-testid={`forecast-head-${key}`} className="py-2 pr-3 text-right font-medium">
                 <Term id={id} />
               </th>
             ))}
-            <th className="py-2 font-medium">Spent and owed against the plan</th>
+            <th className="py-2 font-medium">{t('bt.f.bar')}</th>
           </tr>
         </thead>
         <tbody>
@@ -911,7 +909,7 @@ export function CostForecast({
           <tr data-testid="forecast-unallocated" className="border-b border-border/60 text-text-secondary">
             <td />
             <td className="py-1.5 pr-3 italic">
-              <Term id="not_on_a_line" suffix=" (booked on a section)" />
+              <Term id="not_on_a_line" suffix={t('bt.f.onSection')} />
             </td>
             <td className="py-1.5 pr-3 text-right">{NO_VALUE}</td>
             <td className="py-1.5 pr-3 text-right tabular-nums">{formatAmount(total.unallocated_committed_open)}</td>
@@ -925,7 +923,7 @@ export function CostForecast({
           <tr data-testid="forecast-total" className="font-medium">
             <td />
             <td className="py-2 pr-3">
-              Total{total.over_budget && <OverBudget />}
+              {t('bt.total')}{total.over_budget && <OverBudget />}
             </td>
             {columns.map(([key]) => (
               <td key={key} data-testid={`forecast-total-${key}`} className="py-2 pr-3 text-right tabular-nums">
@@ -954,8 +952,7 @@ export function CostForecast({
         </dd>
       </dl>
       <p className="mt-2 text-xs text-text-tertiary">
-        Forecast profit is the agreed price minus the forecast final cost. The price does not move when costs do — that is
-        what lets this number show an overrun, and what shows the money left over when a line comes in under plan.
+        {t('bt.f.note')}
       </p>
     </section>
   )
@@ -970,6 +967,7 @@ export function CostForecast({
  * with the over-budget marker rather than as a bar that leaves the cell.
  */
 function SpendBar({ row }: { row: RollupTracking | undefined }) {
+  const t = useT()
   if (!row) return null
   const estimate = Number(row.estimate_cost)
   const actual = Number(row.actual)
@@ -981,7 +979,7 @@ function SpendBar({ row }: { row: RollupTracking | undefined }) {
     <div
       data-testid="spend-bar"
       role="img"
-      aria-label={`Spent ${formatAmount(row.actual)}, ordered not yet invoiced ${formatAmount(row.committed_open)}, planned ${formatAmount(row.estimate_cost)}`}
+      aria-label={t('bt.f.barAria', { spent: formatAmount(row.actual), ordered: formatAmount(row.committed_open), planned: formatAmount(row.estimate_cost) })}
       className="relative h-2 w-32 overflow-hidden rounded bg-bg-secondary"
     >
       <div className="absolute inset-y-0 left-0 bg-accent" style={{ width: pct(actual) }} />
