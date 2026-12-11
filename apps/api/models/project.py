@@ -91,6 +91,11 @@ PROJECT_DAY_TYPES: tuple[str, ...] = (
 #: one place it can be broken.
 PROJECT_SERIES_TYPE = "project"
 
+#: A stop's lifecycle (multi-stop projects, SCOPE §16). Planning is where a stop
+#: starts; `cancelled` is a stop that will not happen and is kept for the
+#: figures and the audit log, never deleted.
+STOP_STATUSES: tuple[str, ...] = ("planning", "confirmed", "done", "cancelled")
+
 #: An extra's lifecycle (B1.1). Only `accepted` counts in any total;
 #: a withdrawn extra is `declined` with a note — nothing is deleted.
 EXTRA_PROPOSED = "proposed"
@@ -188,6 +193,11 @@ class Project(CompanyScoped, Base):
     #: yet is a normal thing to plan.
     end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: What this project calls its stops ("Stop", "Episode", "Drehblock" …),
+    #: singular and plural as typed or picked. NULL means the app's default
+    #: word. Free text on purpose: the production decides the word.
+    stop_label: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    stop_label_plural: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -216,6 +226,66 @@ class Project(CompanyScoped, Base):
         ),
         Index("ix_projects_company_status", "company_id", "status"),
         Index("ix_projects_company_client", "company_id", "client_party_id"),
+    )
+
+
+class ProjectStop(CompanyScoped, Base):
+    """One stop of a project: a city, a production week, an episode (multi-stop).
+
+    A thin grouping and not a second project. A stop owns nothing itself: its
+    strips, budgets and documents point at it through a nullable `stop_id`,
+    and crew, gear, hotel stays and call sheets belong to it through their
+    strip. A project with no stops behaves exactly as before.
+
+    **Dates are not stored.** A stop's dates are the earliest start and the
+    latest end of its strips, so the days stay the one source of truth.
+
+    **Never deleted.** `is_active = False` retires a stop, and only while no
+    open document is listed under it. `client_party_id` is an override for the
+    rare stop billed to another company; NULL means the project's customer.
+    """
+
+    __tablename__ = "project_stops"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("projects.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default="planning"
+    )
+    client_party_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("parties.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="true"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('planning', 'confirmed', 'done', 'cancelled')",
+            name="ck_project_stops_status",
+        ),
+        Index("ix_project_stops_company_project", "company_id", "project_id"),
+        Index("ix_project_stops_client", "client_party_id"),
     )
 
 
@@ -248,6 +318,12 @@ class ProjectBlock(CompanyScoped, Base):
         ForeignKey("projects.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
+    )
+    #: The stop this strip belongs to; NULL = project level.
+    stop_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("project_stops.id", ondelete="RESTRICT"),
+        nullable=True,
     )
     #: The strip's main type, one of `PROJECT_DAY_TYPES`.
     type: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -291,6 +367,7 @@ class ProjectBlock(CompanyScoped, Base):
         ),
         Index("ix_project_blocks_company_project", "company_id", "project_id"),
         Index("ix_project_blocks_location", "location_id"),
+        Index("ix_project_blocks_stop", "stop_id"),
     )
 
 
@@ -406,6 +483,12 @@ class Budget(CompanyScoped, Base):
         nullable=False,
         index=True,
     )
+    #: The stop this budget belongs to; NULL = project level.
+    stop_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("project_stops.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     #: The company currency, always — A2 writes no other. A column rather
     #: than an assumption for the reason `item_rates.currency` is one: a
@@ -466,7 +549,10 @@ class Budget(CompanyScoped, Base):
     def is_closed(self) -> bool:
         return self.closed_at is not None
 
-    __table_args__ = (Index("ix_budgets_company_project", "company_id", "project_id"),)
+    __table_args__ = (
+        Index("ix_budgets_company_project", "company_id", "project_id"),
+        Index("ix_budgets_stop", "stop_id"),
+    )
 
 
 class BudgetSection(CompanyScoped, Base):

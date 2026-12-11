@@ -37,6 +37,7 @@ from .project import (
     Project,
     ProjectBlock,
     ProjectDay,
+    ProjectStop,
 )
 from .crew import CrewAssignment, CrewAssignmentDay, CrewUnavailability, PartyCrewRole
 from .device import Device, DeviceAlternative, DeviceAssociation, DeviceUnit

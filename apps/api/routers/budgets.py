@@ -97,6 +97,7 @@ from ..services import (
     budget_extras_service,
     budget_fee_service,
     budget_service,
+    project_stop_service,
 )
 from ..services.permissions import scoped
 
@@ -293,6 +294,7 @@ def _budget_response(db: Session, budget: Budget) -> BudgetResponse:
     return BudgetResponse(
         id=budget.id,
         project_id=budget.project_id,
+        stop_id=budget.stop_id,
         name=budget.name,
         currency=budget.currency,
         notes=budget.notes,
@@ -434,6 +436,12 @@ def create_budget(
     membership: Membership = Depends(require("budgets.edit")),
 ):
     project = _project_or_404(db, membership, project_id)
+    try:
+        stop = project_stop_service.usable_stop(db, membership, project, body.stop_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Stop not found") from None
+    except project_stop_service.StopError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from None
     company_currency = membership.company.default_currency
     if body.currency is not None and body.currency.upper() != company_currency:
         _refuse(
@@ -448,6 +456,7 @@ def create_budget(
     budget = Budget(
         company_id=membership.company_id,
         project_id=project.id,
+        stop_id=stop.id if stop else None,
         name=body.name.strip(),
         currency=company_currency,
         notes=body.notes,

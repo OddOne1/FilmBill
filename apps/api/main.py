@@ -28,6 +28,7 @@ from .routers import (
     number_series,
     parties,
     project_calendar,
+    project_stops,
     project_locations,
     projects,
     deliverables,
@@ -118,6 +119,7 @@ app.include_router(documents.router)
 app.include_router(call_sheets.router)
 app.include_router(projects.router)
 app.include_router(project_calendar.router)
+app.include_router(project_stops.router)
 app.include_router(budgets.router)
 app.include_router(budget_tracking.router)
 app.include_router(quotes.router)

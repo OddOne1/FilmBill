@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.document import Document, DocumentText
-from ..models.project import Budget, Project
+from ..models.project import Budget, Project, ProjectStop
 from ..schemas.quote import (
     AdjustmentIn,
     AdjustmentOut,
@@ -162,6 +162,8 @@ def _summaries(db: Session, rows: list[Document], *, price_drafts: bool = True) 
     budget_ids = {r.source_budget_id for r in rows if r.source_budget_id}
     projects = {p.id: p.name for p in db.query(Project).filter(Project.id.in_(project_ids))} if project_ids else {}
     budgets = {b.id: b.name for b in db.query(Budget).filter(Budget.id.in_(budget_ids))} if budget_ids else {}
+    stop_ids = {r.stop_id for r in rows if r.stop_id}
+    stop_names = {s.id: s.name for s in db.query(ProjectStop).filter(ProjectStop.id.in_(stop_ids))} if stop_ids else {}
     out = []
     for row in rows:
         totals = row.totals or {}
@@ -183,6 +185,8 @@ def _summaries(db: Session, rows: list[Document], *, price_drafts: bool = True) 
                 customer_name=(row.recipient or {}).get("name"),
                 project_id=row.project_id,
                 project_name=projects.get(row.project_id),
+                stop_id=row.stop_id,
+                stop_name=stop_names.get(row.stop_id),
                 budget_id=row.source_budget_id,
                 budget_name=budgets.get(row.source_budget_id),
                 net=totals.get("net"),
@@ -495,6 +499,7 @@ def create_quote(
         lambda: service.create(
             db, membership, budget_row=budget_row, party_row=party_row, language=body.language,
             view_mode=body.view_mode, actor=_actor(request, membership), project_row=project_row, title=body.title,
+            stop_id=body.stop_id,
         ),
     )
     return _detail(db, membership, doc)

@@ -34,7 +34,7 @@ from ..billing.documents.callsheet import times
 from ..database import get_db
 from ..middleware.company import Membership, require
 from ..models.party import Party
-from ..models.project import Budget, Project, ProjectBlock, ProjectDay
+from ..models.project import Budget, Project, ProjectBlock, ProjectDay, ProjectStop
 from ..schemas.project import (
     ProjectCreate,
     ProjectDeleteCheck,
@@ -141,6 +141,18 @@ def _budget_counts(db: Session, project_ids: list[uuid.UUID]) -> dict:
     return {project_id: int(total) for project_id, total in rows}
 
 
+def _stop_counts(db: Session, project_ids: list[uuid.UUID]) -> dict:
+    if not project_ids:
+        return {}
+    rows = (
+        db.query(ProjectStop.project_id, func.count())
+        .filter(ProjectStop.project_id.in_(project_ids), ProjectStop.is_active.is_(True))
+        .group_by(ProjectStop.project_id)
+        .all()
+    )
+    return {project_id: int(total) for project_id, total in rows}
+
+
 def _client_names(db: Session, projects: list[Project]) -> dict:
     ids = [p.client_party_id for p in projects if p.client_party_id is not None]
     if not ids:
@@ -157,6 +169,7 @@ def _project_response(
     client_name: Optional[str] = None,
     day_counts: Optional[dict] = None,
     budget_count: int = 0,
+    stop_count: int = 0,
 ) -> ProjectResponse:
     return ProjectResponse(
         id=project.id,
@@ -169,6 +182,9 @@ def _project_response(
         start_date=project.start_date,
         end_date=project.end_date,
         notes=project.notes,
+        stop_label=project.stop_label,
+        stop_label_plural=project.stop_label_plural,
+        stop_count=stop_count,
         day_counts=day_counts or {},
         budget_count=budget_count,
         created_at=project.created_at,
@@ -183,6 +199,7 @@ def _one(db: Session, project: Project) -> ProjectResponse:
         client_name=names.get(project.client_party_id),
         day_counts=_day_counts(db, [project.id]).get(project.id, {}),
         budget_count=_budget_counts(db, [project.id]).get(project.id, 0),
+        stop_count=_stop_counts(db, [project.id]).get(project.id, 0),
     )
 
 
@@ -236,6 +253,7 @@ def list_projects(
     names = _client_names(db, rows)
     days = _day_counts(db, ids)
     budgets = _budget_counts(db, ids)
+    stops = _stop_counts(db, ids)
     return ProjectPage(
         projects=[
             _project_response(
@@ -243,6 +261,7 @@ def list_projects(
                 client_name=names.get(row.client_party_id),
                 day_counts=days.get(row.id, {}),
                 budget_count=budgets.get(row.id, 0),
+                stop_count=stops.get(row.id, 0),
             )
             for row in rows
         ],
@@ -314,6 +333,11 @@ def update_project(
     changes = body.model_dump(exclude_unset=True)
     if "client_party_id" in changes:
         _check_client(db, membership, changes["client_party_id"])
+
+    for label_field in ("stop_label", "stop_label_plural"):
+        # An emptied field goes back to the app's default word.
+        if label_field in changes and changes[label_field] is not None:
+            changes[label_field] = changes[label_field].strip() or None
 
     before = audit.snapshot(project, project_service.PROJECT_AUDITED)
     for field_name, value in changes.items():

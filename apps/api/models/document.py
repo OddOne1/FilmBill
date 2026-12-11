@@ -99,6 +99,12 @@ class Document(CompanyScoped, Base):
     project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("projects.id", ondelete="RESTRICT"), nullable=True
     )
+    #: Multi-stop projects: the stop this document is LISTED under; NULL = the
+    #: project level. Moving it changes only this link, never the document's
+    #: content, number or stored PDF, and writes an audit event.
+    stop_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("project_stops.id", ondelete="RESTRICT"), nullable=True
+    )
     source_budget_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("budgets.id", ondelete="RESTRICT"), nullable=True
     )
@@ -204,6 +210,7 @@ class Document(CompanyScoped, Base):
         UniqueConstraint("chain_id", "version", name="uq_documents_chain_version"),
         Index("ix_documents_company_type_status", "company_id", "type", "status"),
         Index("ix_documents_project", "project_id"),
+        Index("ix_documents_stop", "stop_id"),
         Index("ix_documents_number", "company_id", "number"),
         Index("ix_documents_budget", "source_budget_id"),
         Index("ix_documents_linked_budget", "linked_budget_id"),

@@ -70,6 +70,7 @@ from .company_factories import (
     make_party_tax_id,
     make_project,
     make_project_block,
+    make_project_stop,
     make_project_day,
     make_rental_factor_group,
     make_superadmin,
@@ -463,6 +464,17 @@ CASES: dict[str, object] = {
         "body": {"type": "shoot", "start_date": "2026-07-01", "end_date": "2026-07-02"}
     },
     "PATCH /projects/{project_id}/blocks/{block_id}": {"body": {"label": "Stolen"}},
+    # Multi-stop projects. `{stop_id}` is B's stop of B's project; the move case
+    # also names B's stop in the body, so a handler that checked only the path
+    # would still move B's rows.
+    "GET /projects/{project_id}/stops": {"body": None},
+    "POST /projects/{project_id}/stops": {"body": {"name": "Stolen"}},
+    "PATCH /projects/{project_id}/stops/{stop_id}": {"body": {"name": "Stolen"}},
+    "POST /projects/{project_id}/stops/{stop_id}/retire": {"body": None},
+    "POST /projects/{project_id}/stops/{stop_id}/restore": {"body": None},
+    "POST /projects/{project_id}/stops/move": {
+        "body": {"kind": "budget", "ids": ["00000000-0000-4000-8000-000000000001"], "confirm": True},
+    },
     "POST /projects/{project_id}/blocks/{block_id}/move": {
         "body": {"start_date": "2026-08-03"}
     },
@@ -986,6 +998,7 @@ OTHER_COMPANY_ROWS = {
     "{project_id}": "project_in_b",
     "{day_id}": "day_in_b",
     "{block_id}": "block_in_b",
+    "{stop_id}": "stop_in_b",
     "{budget_id}": "budget_in_b",
     "{section_id}": "section_in_b",
     "{line_id}": "line_in_b",
@@ -1141,6 +1154,7 @@ def two_companies(pg_db):
     project_in_b = make_project(pg_db, company_b, client=party_in_b)
     day_in_b = make_project_day(pg_db, company_b, project_in_b)
     block_in_b = make_project_block(pg_db, company_b, project_in_b)
+    stop_in_b = make_project_stop(pg_db, company_b, project_in_b)
     # And a budget of B's with one of everything in it, so each
     # `/budgets/...{id}` lookup has a real neighbour to find rather than an
     # id that names nothing.
@@ -1317,6 +1331,7 @@ def two_companies(pg_db):
         "project_in_b": project_in_b,
         "day_in_b": day_in_b,
         "block_in_b": block_in_b,
+        "stop_in_b": stop_in_b,
         "budget_in_b": budget_in_b,
         "section_in_b": section_in_b,
         "line_in_b": line_in_b,

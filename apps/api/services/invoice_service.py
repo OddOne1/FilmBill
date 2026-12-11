@@ -236,6 +236,7 @@ def _new_document(db: Session, membership, *, doc_type: str, party_row: Party, r
     terms_choice, terms_text = q._payment_terms(recipient, language)
     doc = Document(
         id=new_id, company_id=company.id, type=doc_type, project_id=project_id, chain_id=new_id, version=1,
+        stop_id=source.stop_id if source is not None else None,
         status="draft", language=language, currency=source.currency if source is not None else company.default_currency,
         party_id=party_row.id, recipient=recipient, title=title, reference=recipient.get("po_reference"),
         contact_user_id=actor.user_id, view_mode="lines", payment_terms_choice=terms_choice,
@@ -440,6 +441,7 @@ def copy_invoice(db: Session, membership, invoice: Document, *, actor: audit.Act
         db, membership, doc_type=INVOICE, party_row=party_row, recipient=recipient,
         language=invoice.language, project_id=invoice.project_id, actor=actor, title=invoice.title, source=None,
     )
+    doc.stop_id = invoice.stop_id
     doc.reference = invoice.reference
     doc.contact_user_id = invoice.contact_user_id or doc.contact_user_id
     doc.contact_text = invoice.contact_text
@@ -496,7 +498,7 @@ def create_credit_note(db: Session, membership, invoice: Document, *, reason: Op
     company = membership.company
     new_id = uuid.uuid4()
     doc = Document(
-        id=new_id, company_id=company.id, type=CREDIT_NOTE, project_id=invoice.project_id,
+        id=new_id, company_id=company.id, type=CREDIT_NOTE, project_id=invoice.project_id, stop_id=invoice.stop_id,
         chain_id=new_id, version=1, status="draft", language=invoice.language, currency=invoice.currency,
         party_id=invoice.party_id, recipient=dict(invoice.recipient or {}), title=invoice.title,
         reference=invoice.reference, contact_user_id=actor.user_id, view_mode=invoice.view_mode,

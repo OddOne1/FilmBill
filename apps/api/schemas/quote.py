@@ -28,6 +28,9 @@ class QuoteCreate(_Strict):
     party_id: uuid.UUID
     #: Q2: for a quote without a budget; with one, the budget's project.
     project_id: Optional[uuid.UUID] = None
+    #: Multi-stop projects: list the quote under this stop. With a budget the
+    #: budget's own stop is the default.
+    stop_id: Optional[uuid.UUID] = None
     title: Optional[str] = Field(default=None, max_length=255)
     language: Optional[Language] = None
     view_mode: Optional[ViewMode] = None
@@ -259,6 +262,10 @@ class QuoteSummary(BaseModel):
     customer_name: Optional[str] = None
     project_id: Optional[uuid.UUID] = None
     project_name: Optional[str] = None
+    #: Multi-stop projects: the stop this document is listed under (None =
+    #: project level) and its name.
+    stop_id: Optional[uuid.UUID] = None
+    stop_name: Optional[str] = None
     budget_id: Optional[uuid.UUID] = None
     budget_name: Optional[str] = None
     net: Optional[str] = None

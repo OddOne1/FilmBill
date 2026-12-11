@@ -56,6 +56,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | P5-e | E-invoice and PDF/A-3: Factur-X (EN 16931) inside invoices and credit notes, XRechnung file for Leitweg-ID customers, validated with Mustang and veraPDF | [`66-filmbill-P5-einvoice-pdfa.md`](66-filmbill-P5-einvoice-pdfa.md) | this PR | done — [report](../reports/P5-report.md) |
 | DEL1 | Delete what was never issued: draft quotes, invoices and credit notes, unreleased call sheets, projects with nothing finalized (Archive instead otherwise) | [`62-filmbill-DEL1-delete-drafts-and-projects.md`](62-filmbill-DEL1-delete-drafts-and-projects.md) | _this PR_ | done — D285, migration 0054 |
 | DASH1 | Dashboard foundation: a widget layout per person and company, edit mode, widgets Shortcuts, Notifications, My schedule | [`62-filmbill-DASH1-dashboard-foundation.md`](62-filmbill-DASH1-dashboard-foundation.md) | _this PR_ | slice 1 done — see notes |
+| MS1 | Multi-stop projects, slice 1: stops, moves with preview and confirm | [`63-filmbill-MS-stops.md`](63-filmbill-MS-stops.md) | pending | in review |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---

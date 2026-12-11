@@ -694,6 +694,18 @@ def make_project_day(
     return row
 
 
+def make_project_stop(db, company: Company, project, *, name: str = "Stop 1", position: int = 1, status: str = "planning"):
+    """A stop of a project (multi-stop projects)."""
+    from apps.api.models.project import ProjectStop
+
+    stop = ProjectStop(
+        company_id=company.id, project_id=project.id, name=name, position=position, status=status
+    )
+    db.add(stop)
+    db.flush()
+    return stop
+
+
 def make_project_block(
     db,
     company: Company,
