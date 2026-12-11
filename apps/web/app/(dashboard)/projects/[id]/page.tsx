@@ -14,6 +14,7 @@ import {
   ProjectsReadOnlyNotice,
   STATUS_LABELS,
   useProjectAccess,
+  useProjectLabels,
 } from '../projects-chrome'
 import { DaysTab } from './days-tab'
 import { BudgetsTab } from './budgets-tab'
@@ -27,6 +28,8 @@ import { InvoicesTable, NewInvoiceButton } from '@/components/invoices/invoices-
 import { DeliverablesTab } from '@/components/deliverables/deliverables-tab'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * One project: Overview · Calendar · Crew · Gear · Budgets.
@@ -47,11 +50,12 @@ type Tab = 'overview' | 'calendar' | 'crew' | 'gear' | 'locations' | 'callsheets
 
 /** Project → Invoices: this project's invoices and credit notes, and New invoice for it. */
 function ProjectInvoices({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+  const t = useT()
   return (
-    <section className="mt-5 space-y-6" aria-label="Invoices">
+    <section className="mt-5 space-y-6" aria-label={t('projects.invoices')}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-sm font-semibold text-text-primary">Invoices</h2>
+          <h2 className="text-sm font-semibold text-text-primary">{t('projects.invoices')}</h2>
           <span className="ml-auto">
             <NewInvoiceButton canEdit={canEdit} projectId={projectId} />
           </span>
@@ -60,16 +64,16 @@ function ProjectInvoices({ projectId, canEdit }: { projectId: string; canEdit: b
           kind="invoice"
           projectId={projectId}
           showProject={false}
-          emptyText="No invoices for this project yet. Open a quote of this project and choose Create invoice, or start a free one with New invoice."
+          emptyText={t('projects.noInvoices')}
         />
       </div>
       <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-text-primary">Credit notes</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('projects.creditNotes')}</h2>
         <InvoicesTable
           kind="credit_note"
           projectId={projectId}
           showProject={false}
-          emptyText="No credit notes for this project."
+          emptyText={t('projects.noCreditNotes')}
         />
       </div>
     </section>
@@ -78,7 +82,7 @@ function ProjectInvoices({ projectId, canEdit }: { projectId: string; canEdit: b
 
 const TABS: {
   key: Tab
-  label: string
+  label: MessageKey
   needsParties?: boolean
   needsDevices?: boolean
   needsLocations?: boolean
@@ -86,25 +90,27 @@ const TABS: {
   needsQuotes?: boolean
   needsInvoices?: boolean
 }[] = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'calendar', label: 'Calendar' },
-  { key: 'crew', label: 'Crew', needsParties: true },
-  { key: 'gear', label: 'Gear', needsDevices: true },
+  { key: 'overview', label: 'projects.tab.overview' },
+  { key: 'calendar', label: 'projects.tab.calendar' },
+  { key: 'crew', label: 'projects.tab.crew', needsParties: true },
+  { key: 'gear', label: 'projects.tab.gear', needsDevices: true },
   // L1b. Where the project happens, where the crew sleep, the hospitals.
-  { key: 'locations', label: 'Locations', needsLocations: true },
+  { key: 'locations', label: 'projects.tab.locations', needsLocations: true },
   // C1. A call sheet is crew information: without `callsheets.view` (staff,
   // the accountant, the tax advisor) the tab is not drawn at all.
-  { key: 'callsheets', label: 'Call sheets', needsCallSheets: true },
-  { key: 'budgets', label: 'Budgets' },
+  { key: 'callsheets', label: 'projects.tab.callsheets', needsCallSheets: true },
+  { key: 'budgets', label: 'projects.tab.budgets' },
   // Q1. The project's quotes; for the people who see budget prices.
-  { key: 'quotes', label: 'Quotes', needsQuotes: true },
+  { key: 'quotes', label: 'projects.tab.quotes', needsQuotes: true },
   // The project's invoices and credit notes; `invoices.view` is what the sidebar entry needs too.
-  { key: 'invoices', label: 'Invoices', needsInvoices: true },
+  { key: 'invoices', label: 'projects.tab.invoices', needsInvoices: true },
   // D284. What the project owes the customer and where each piece stands; anyone who sees the project reads it.
-  { key: 'deliverables', label: 'Deliverables' },
+  { key: 'deliverables', label: 'projects.tab.deliverables' },
 ]
 
 export default function ProjectDetailPage() {
+  const t = useT()
+  const labels = useProjectLabels()
   const params = useParams<{ id: string }>()
   const projectId = params.id
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
@@ -125,16 +131,16 @@ export default function ProjectDetailPage() {
       setProject(await api.get<Project>(`/projects/${projectId}`))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not load the project')
+      setError(err instanceof ApiError ? err.detail : t('projects.loadOneFailed'))
     }
-  }, [projectId])
+  }, [projectId, t])
 
   React.useEffect(() => {
     if (!access.loaded || access.refused) return
     void load()
   }, [access.loaded, access.refused, activeCompanyId, load])
 
-  if (access.refused) return <ProjectsNoAccess title="Project" />
+  if (access.refused) return <ProjectsNoAccess title={t('projects.titleOne')} />
 
   return (
     // The calendar takes the full width (B2a): a month of strips in a narrow
@@ -147,7 +153,7 @@ export default function ProjectDetailPage() {
           href="/projects"
           className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
         >
-          <ArrowLeft className="h-3 w-3" /> Projects
+          <ArrowLeft className="h-3 w-3" /> {t('projects.title')}
         </Link>
       )}
 
@@ -160,7 +166,7 @@ export default function ProjectDetailPage() {
       {!project ? (
         !error && (
           <div className="mt-8 flex items-center gap-2 text-sm text-text-secondary">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading the project…
+            <Loader2 className="h-4 w-4 animate-spin" /> {t('projects.loadingOne')}
           </div>
         )
       ) : (
@@ -170,7 +176,7 @@ export default function ProjectDetailPage() {
               href="/projects"
               className="inline-flex items-center gap-1 self-center text-xs text-text-secondary hover:text-text-primary"
             >
-              <ArrowLeft className="h-3 w-3" /> Projects
+              <ArrowLeft className="h-3 w-3" /> {t('projects.title')}
             </Link>
             <h1 className="text-lg font-semibold text-text-primary">{project.name}</h1>
             <span className="font-mono text-xs text-text-tertiary">
@@ -180,13 +186,13 @@ export default function ProjectDetailPage() {
               data-testid="project-status"
               className="rounded bg-bg-secondary px-2 py-0.5 text-xs text-text-secondary"
             >
-              {STATUS_LABELS[project.status] ?? project.status}
+              {labels.status(project.status)}
             </span>
           </div>
 
           {access.loaded && !access.canEdit && <ProjectsReadOnlyNotice />}
 
-          <nav aria-label="Project" className="mt-3 flex gap-1 border-b border-border">
+          <nav aria-label={t('projects.tabsLabel')} className="mt-3 flex gap-1 border-b border-border">
             {TABS.filter(
               (entry) =>
                 (!entry.needsParties || access.canViewParties) &&
@@ -209,7 +215,7 @@ export default function ProjectDetailPage() {
                     : 'border-b-2 border-transparent px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary'
                 }
               >
-                {entry.label}
+                {t(entry.label)}
               </button>
             ))}
           </nav>
@@ -264,6 +270,8 @@ function OverviewTab({
   canViewParties: boolean
   onSaved: (project: Project) => void
 }) {
+  const t = useT()
+  const labels = useProjectLabels()
   const [draft, setDraft] = React.useState<ProjectUpdate>({})
   const [clients, setClients] = React.useState<Party[]>([])
   const [error, setError] = React.useState<string | null>(null)
@@ -294,7 +302,7 @@ function OverviewTab({
     try {
       onSaved(await api.patch<Project>(`/projects/${project.id}`, draft))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not save the project')
+      setError(err instanceof ApiError ? err.detail : t('projects.saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -305,7 +313,7 @@ function OverviewTab({
     try {
       onSaved(await api.post<Project>(`/projects/${project.id}/status`, { status }))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not change the status')
+      setError(err instanceof ApiError ? err.detail : t('projects.statusFailed'))
     }
   }
 
@@ -314,16 +322,16 @@ function OverviewTab({
   if (!canEdit) {
     return (
       <dl className="mt-5 grid max-w-2xl grid-cols-[10rem_1fr] gap-y-2 text-sm">
-        <dt className="text-text-tertiary">Client</dt>
+        <dt className="text-text-tertiary">{t('projects.fClient')}</dt>
         <dd className="text-text-primary">{project.client_name ?? '—'}</dd>
-        <dt className="text-text-tertiary">Dates</dt>
+        <dt className="text-text-tertiary">{t('projects.colDates')}</dt>
         <dd className="text-text-primary">
           {project.start_date}
           {project.end_date ? ` – ${project.end_date}` : ''}
         </dd>
-        <dt className="text-text-tertiary">Description</dt>
+        <dt className="text-text-tertiary">{t('projects.fDescription')}</dt>
         <dd className="text-text-primary">{project.description || '—'}</dd>
-        <dt className="text-text-tertiary">Notes</dt>
+        <dt className="text-text-tertiary">{t('projects.fNotes')}</dt>
         <dd className="whitespace-pre-wrap text-text-primary">{project.notes || '—'}</dd>
       </dl>
     )
@@ -332,38 +340,38 @@ function OverviewTab({
   return (
     <div className="mt-5 grid max-w-3xl gap-3 sm:grid-cols-2">
       <label className="text-xs text-text-secondary">
-        Name
+        {t('projects.fName')}
         <Input
-          aria-label="Name"
+          aria-label={t('projects.fName')}
           value={String(value('name'))}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })}
         />
       </label>
       <label className="text-xs text-text-secondary">
-        Status
+        {t('projects.fStatus')}
         <select
-          aria-label="Status"
+          aria-label={t('projects.fStatus')}
           value={project.status}
           onChange={(e) => void changeStatus(e.target.value)}
           className="mt-1 block w-full rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
         >
           {Object.keys(STATUS_LABELS).map((status) => (
             <option key={status} value={status}>
-              {STATUS_LABELS[status]}
+              {labels.status(status)}
             </option>
           ))}
         </select>
       </label>
       <label className="text-xs text-text-secondary">
-        Client
+        {t('projects.fClient')}
         {canViewParties ? (
           <select
-            aria-label="Client"
+            aria-label={t('projects.fClient')}
             value={String(value('client_party_id'))}
             onChange={(e) => setDraft({ ...draft, client_party_id: e.target.value || null })}
             className="mt-1 block w-full rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
           >
-            <option value="">No client</option>
+            <option value="">{t('projects.noClient')}</option>
             {project.client_party_id &&
               !clients.some((client) => client.id === project.client_party_id) && (
                 <option value={project.client_party_id}>{project.client_name}</option>
@@ -378,25 +386,25 @@ function OverviewTab({
           <span className="mt-1 block text-sm text-text-primary">
             {project.client_name ?? '—'}{' '}
             <span className="text-xs text-text-tertiary">
-              (changing it needs access to Contacts)
+              {t('projects.needsContacts')}
             </span>
           </span>
         )}
       </label>
       <div />
       <label className="text-xs text-text-secondary">
-        Start date
+        {t('projects.startDate')}
         <Input
-          aria-label="Start date"
+          aria-label={t('projects.startDate')}
           type="date"
           value={String(value('start_date'))}
           onChange={(e) => setDraft({ ...draft, start_date: e.target.value })}
         />
       </label>
       <label className="text-xs text-text-secondary">
-        End date
+        {t('projects.endDate')}
         <Input
-          aria-label="End date"
+          aria-label={t('projects.endDate')}
           type="date"
           value={String(value('end_date'))}
           min={String(value('start_date')) || undefined}
@@ -407,17 +415,17 @@ function OverviewTab({
         />
       </label>
       <label className="text-xs text-text-secondary sm:col-span-2">
-        Description
+        {t('projects.fDescription')}
         <Input
-          aria-label="Description"
+          aria-label={t('projects.fDescription')}
           value={String(value('description'))}
           onChange={(e) => setDraft({ ...draft, description: e.target.value })}
         />
       </label>
       <label className="text-xs text-text-secondary sm:col-span-2">
-        Notes
+        {t('projects.fNotes')}
         <textarea
-          aria-label="Notes"
+          aria-label={t('projects.fNotes')}
           value={String(value('notes'))}
           onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
           rows={4}
@@ -431,9 +439,9 @@ function OverviewTab({
           disabled={!dirty || busy}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          Save
+          {t('common.save')}
         </button>
-        {!dirty && <span className="text-xs text-text-tertiary">Nothing changed yet.</span>}
+        {!dirty && <span className="text-xs text-text-tertiary">{t('projects.nothingChanged')}</span>}
         {error && (
           <span role="alert" className="text-xs text-danger">
             {error}
@@ -448,10 +456,11 @@ function OverviewTab({
 
 /** Project → Quotes (Q1): this project's quotes and Create quote. */
 function ProjectQuotes({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+  const t = useT()
   return (
-    <section className="mt-5 space-y-3" aria-label="Quotes">
+    <section className="mt-5 space-y-3" aria-label={t('projects.quotes')}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-semibold text-text-primary">Quotes</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('projects.quotes')}</h2>
         <span className="ml-auto">
           <CreateQuoteButton projectId={projectId} canEdit={canEdit} />
         </span>
@@ -459,7 +468,7 @@ function ProjectQuotes({ projectId, canEdit }: { projectId: string; canEdit: boo
       <QuotesTable
         projectId={projectId}
         showProject={false}
-        emptyText="No quotes for this project yet. Choose Create quote to make one from the primary or a locked budget."
+        emptyText={t('projects.noQuotes')}
       />
     </section>
   )
