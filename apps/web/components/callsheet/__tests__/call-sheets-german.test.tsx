@@ -66,7 +66,7 @@ describe('call sheets in German', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Neue Tagesdisposition' }))
     const make = await screen.findByRole('button', { name: 'Disposition erstellen' }, WAIT)
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText('Alle Arbeitstage des Abschnitts')).toBeInTheDocument()
+    expect(within(dialog).getByText('Alle Arbeitstage des Zeitraums')).toBeInTheDocument()
     expect(within(dialog).getByRole('option', { name: 'Standard-Disposition' })).toBeInTheDocument()
     expect(within(dialog).getByRole('option', { name: 'Deutsch' })).toBeInTheDocument()
     await waitFor(() => expect((make as HTMLButtonElement).disabled).toBe(false), WAIT)

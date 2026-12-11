@@ -76,3 +76,7 @@ Everything under `projects/[id]/budgets/[budgetId]/`: the page and top sheet (`b
 ## Slice 15: my schedule and my crew profile
 
 `/my/schedule` (`mys.*`) and `/my/crew-profile` (`myc.*`). Day-type words come from `useProjectLabels()`, dates from `useIntlLocale()`; English keeps the browser's own date format on the day lines. Test: `my/__tests__/my-german.test.tsx`.
+
+## Vocabulary decision: strip = Zeitraum
+
+Mathias chose "Zeitraum" (2026-12-11) for the calendar's strip. A budget section stays "Abschnitt", so the two words no longer collide. All strip keys (`cal.*`, `sp.*`, `sl.*`, `sc.*`, `sg.*`, `pc.*`, `pg.*`, `dt.*`, `ca.*`, `pl.*`, `lf.*`, `cs.*`, `cb.*`) say Zeitraum.
