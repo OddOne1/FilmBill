@@ -66,7 +66,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | DASH4 | Dashboard Budget overview: spent against the estimate per currency, over-budget budgets first, one project or the whole company; the budgets' own cost view, nothing recomputed | [`69-filmbill-DASH4-dashboard-budget-overview.md`](69-filmbill-DASH4-dashboard-budget-overview.md) | _this PR_ | done |
 | DASH5 | Dashboard fixes after the first test: sizes work, whole-header drag, project in title, schedule bubbles, no Shortcuts widget, full width | [`70-filmbill-DASH5-dashboard-fixes.md`](70-filmbill-DASH5-dashboard-fixes.md) | _this PR_ | done |
 | DEL2 | Delete withdrawn quotes and never-sent invoices (owner/admin, audited), numbering reset for quotes and invoices, draft-invoice delete goes to the invoices, Repeat date hint | [`71-filmbill-DEL2-delete-numbered-and-reset.md`](71-filmbill-DEL2-delete-numbered-and-reset.md) | _this PR_ | done |
-| TT1 | Time tracker: hours per person and day from start and end, project working-hours settings (all-in, 8, 10, 12 or other), overtime offered as a draft quote on the stop | [`71-filmbill-TT1-time-tracker.md`](71-filmbill-TT1-time-tracker.md) | _this PR_ | pending
+| TT1 | Time tracker: hours per person and day from start and end, project working-hours settings (all-in, 8, 10, 12 or other), overtime offered as a draft quote on the stop | [`72-filmbill-TT1-time-tracker.md`](72-filmbill-TT1-time-tracker.md) | _this PR_ | pending
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---

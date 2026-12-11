@@ -1,6 +1,6 @@
 # Time tracker — design notes and defaults
 
-**Status: built 2026-12-11 (TT1, migration 0059, SCOPE D292).** Mathias's brief (2026-12-11): *"a timetracker in the projects where I can type in the start and end times for each person for each day and that automatically calculates the working hours. It can also ask then to add the overtime hours to the specific stop as an additional charge (always a quote first). The main working hours need to be set in a project's settings tab, sometimes there are all-in contracts without overtime, sometimes 10h, sometimes 8h, sometimes 12h."*
+**Status: built 2026-12-11 (TT1, migration 0059, SCOPE D293).** Mathias's brief (2026-12-11): *"a timetracker in the projects where I can type in the start and end times for each person for each day and that automatically calculates the working hours. It can also ask then to add the overtime hours to the specific stop as an additional charge (always a quote first). The main working hours need to be set in a project's settings tab, sometimes there are all-in contracts without overtime, sometimes 10h, sometimes 8h, sometimes 12h."*
 
 ## What exists
 - **Project → Settings** (new tab): working hours (all-in / 8 / 10 / 12 / other), standard break, overtime price factor. Stored on `projects` (`base_hours`, `overtime_all_in`, `default_break_minutes`, `overtime_factor`).

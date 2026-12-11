@@ -1,6 +1,6 @@
-# 71 — TT1: Time tracker
+# 72 — TT1: Time tracker
 
-Written by Claude from Mathias's message of 2026-12-11. Design and defaults: `docs/design/time-tracker.md`; decision D292. All of CLAUDE.md applies.
+Written by Claude from Mathias's message of 2026-12-11. Design and defaults: `docs/design/time-tracker.md`; decision D293. All of CLAUDE.md applies.
 
 1. **Migration 0059.** `time_entries` (one per assignment and day; stop derived through the strip) and four columns on `projects`: `base_hours`, `overtime_all_in`, `default_break_minutes`, `overtime_factor`. `time_entries` is in `KNOWN_PROJECT_TABLES`.
 2. **API** (`routers/time_tracking.py`, `services/time_tracking_service.py`): `GET .../time/day`, `GET .../time/summary`, `PUT .../time/entries`, `POST .../time/entries/{id}/remove`, `GET .../time/overtime`, `POST .../time/overtime/quote`. The project's four settings go through `PATCH /projects/{id}`. Overtime only ever becomes a **draft quote** on the stop.
