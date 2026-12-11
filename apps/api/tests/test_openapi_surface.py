@@ -63,6 +63,10 @@ EXPECTED_TAGS = {
     #: tag — budgets expose cost and margin and are closed to staff, which
     #: is the one permission boundary in A2 that is not about editing.
     "budgets",
+    #: DASH1. The person's own dashboard layout, and the data its widgets
+    #: show (to-dos, calendar, budget overview in later steps). A tag of its
+    #: own because every route under it is about the signed-in person's page.
+    "dashboard",
     "calc",
     #: A1. The price list: items, categories, units and rental factor
     #: tables. A top-level PATH rather than `/company/...` for the same

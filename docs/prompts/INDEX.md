@@ -54,6 +54,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | P3b | Billing plans, second slice: a fixed net amount instead of a percentage, Section B (changes and additions) on the final invoice, the first invoice's fixed block editable while it is a draft | [`60-filmbill-P3b-billing-plans-amounts-additions.md`](60-filmbill-P3b-billing-plans-amounts-additions.md) | `closing commit` | done — see [report](../reports/P3b-report.md) |
 | LANG1 | Display language: switch the whole app between English and German per user (self-built i18n, cookie + profile, shell translated, Appearance setting); screens follow in later slices | [`61-filmbill-LANG1-display-language.md`](61-filmbill-LANG1-display-language.md) | _this PR_ | slice 1 done — shell only, see notes |
 | DEL1 | Delete what was never issued: draft quotes, invoices and credit notes, unreleased call sheets, projects with nothing finalized (Archive instead otherwise) | [`62-filmbill-DEL1-delete-drafts-and-projects.md`](62-filmbill-DEL1-delete-drafts-and-projects.md) | _this PR_ | done — D277, migration 0051 |
+| DASH1 | Dashboard foundation: a widget layout per person and company, edit mode, widgets Shortcuts, Notifications, My schedule | [`62-filmbill-DASH1-dashboard-foundation.md`](62-filmbill-DASH1-dashboard-foundation.md) | _this PR_ | slice 1 done — see notes |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---

@@ -8,14 +8,17 @@ are never allowed. Projects that never issued anything can be deleted on the
 same terms.
 
 Revision ID: 0051_call_sheet_discard
-Revises: 0050_dunning
+Revises: 0050_dunning, 0050_user_dashboards
+
+Also the merge of the two 0050 migrations: dunning (D276) and the dashboard layouts
+both followed 0049, which left main with two heads.
 """
 from typing import Sequence, Union
 
 from alembic import op
 
 revision: str = "0051_call_sheet_discard"
-down_revision: Union[str, Sequence[str], None] = "0050_dunning"
+down_revision: Union[str, Sequence[str], None] = ("0050_dunning", "0050_user_dashboards")
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
