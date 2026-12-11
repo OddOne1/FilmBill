@@ -20,6 +20,7 @@ import { BudgetsTab } from './budgets-tab'
 import { CrewTab } from './crew-tab'
 import { GearTab } from './gear-tab'
 import { LocationsTab } from './locations-tab'
+import { DeleteProject } from './delete-project'
 import { CallSheetsList } from '@/components/callsheet/call-sheets-list'
 import { CreateQuoteButton, QuotesTable } from '@/components/quotes/quotes-list'
 import { InvoicesTable, NewInvoiceButton } from '@/components/invoices/invoices-list'
@@ -439,6 +440,7 @@ function OverviewTab({
           </span>
         )}
       </div>
+      <DeleteProject project={project} onArchive={() => changeStatus('archived')} />
     </div>
   )
 }

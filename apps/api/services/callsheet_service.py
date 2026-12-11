@@ -408,6 +408,31 @@ def archive_sheet(db: Session, row: CallSheet, *, actor: audit.Actor) -> CallShe
     return row
 
 
+def discard_refusal(db: Session, row: CallSheet) -> Optional[str]:
+    """Why this call sheet cannot be deleted, or `None`. Once a sheet was
+    released, the crew may hold a copy, so it is archived and not deleted."""
+    if revisions(db, row):
+        return (
+            f"“{row.name}” was already released, and the crew may hold a copy, so it cannot be deleted. "
+            "Archive it instead; it stays readable and can be restored."
+        )
+    return None
+
+
+def discard_sheet(db: Session, row: CallSheet, *, actor: audit.Actor) -> None:
+    """Delete a call sheet that was never released. It leaves nothing behind
+    but its own small history (created, duplicated …); the audit log keeps
+    what it was called and which days it covered."""
+    refusal = discard_refusal(db, row)
+    if refusal:
+        raise CallSheetConflict(refusal)
+    from . import purge
+
+    audit.record(db, actor, row, "call_sheet.discarded", _snapshot_fields(row), None, fields=SHEET_FIELDS, reason="Unreleased sheet deleted")
+    purge.execute(db, purge.plan(db, CallSheet.__table__, [row.id]))
+    db.expunge(row)
+
+
 def restore_sheet(db: Session, row: CallSheet, *, actor: audit.Actor) -> CallSheet:
     if row.is_active:
         return row

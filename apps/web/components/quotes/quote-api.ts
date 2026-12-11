@@ -97,6 +97,8 @@ export const quoteApi = {
   accept: (id: string, body: S['DecisionRequest']) => api.post<DecisionResponse>(`/quotes/${id}/accept`, body),
   decline: (id: string, body: S['DecisionRequest']) => api.post<DecisionResponse>(`/quotes/${id}/decline`, body),
   withdraw: (id: string, reason: string) => api.post<QuoteDetail>(`/quotes/${id}/withdraw`, { reason }),
+  /** Delete a draft. A finalized quote answers 409 and is withdrawn instead. */
+  discard: (id: string) => api.post<{ id: string; project_id: string | null }>(`/quotes/${id}/discard`, {}),
   /** D266: a draft revision under the same number; the reason goes in the history. */
   revise: (id: string, reason: string) => api.post<QuoteDetail>(`/quotes/${id}/revise`, { reason }),
   newVersion: (id: string) => api.post<QuoteDetail>(`/quotes/${id}/new-version`, {}),

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, ArrowLeft, Download, Loader2, Mail, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DeleteDialog } from '@/components/ui/delete-dialog'
 import { FormGrid, FullRow } from '@/components/ui/form-grid'
 import { Field, fieldClass } from '@/components/design/fields'
 import { errorText } from '@/components/design/design-api'
@@ -66,7 +67,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
   const [preview, setPreview] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
-  const [dialog, setDialog] = React.useState<null | 'finalize' | 'accept' | 'decline' | 'withdraw' | 'refresh' | 'sent' | 'budget' | 'email' | 'revise' | 'another'>(null)
+  const [dialog, setDialog] = React.useState<null | 'finalize' | 'accept' | 'decline' | 'withdraw' | 'refresh' | 'sent' | 'budget' | 'email' | 'revise' | 'another' | 'delete'>(null)
   const [sentNote, setSentNote] = React.useState('')
 
   const loadPreview = React.useCallback(async (id: string) => {
@@ -254,6 +255,17 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
               Finalize…
             </Button>
             {!canFinalize && <span className="text-xs text-text-tertiary">{FINALIZE_REASON}</span>}
+            <Button
+              size="sm"
+              variant="secondary"
+              className="ml-auto text-status-error"
+              disabled={!canEdit}
+              title={!canEdit ? EDIT_REASON : quote.version > 1 ? 'Delete this revision. The finalized quote stays as it is.' : 'Delete this draft. It has no number yet, so nothing is left out of the series.'}
+              onClick={() => setDialog('delete')}
+              data-testid="delete-draft"
+            >
+              Delete draft…
+            </Button>
           </>
         ) : (
           <>
@@ -443,6 +455,22 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
       )}
       {dialog === 'revise' && (
         <ReviseDialog quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onDone={(revision) => router.push(`/quotes/${revision.id}`)} />
+      )}
+      {dialog === 'delete' && (
+        <DeleteDialog
+          open
+          onOpenChange={(o) => !o && setDialog(null)}
+          title={quote.version > 1 ? `Delete revision ${quote.version}?` : 'Delete this draft quote?'}
+          description={
+            quote.version > 1
+              ? `Revision ${quote.version} of quote ${quote.number} and its changes are deleted for good. The finalized quote stays as it is, and you can revise it again.`
+              : 'The draft and its lines are deleted. It has no number yet, so nothing is left out of the quote numbers. The deletion is recorded in the audit log.'
+          }
+          onConfirm={async () => {
+            await quoteApi.discard(quote.id)
+            router.push(quote.project_id ? `/projects/${quote.project_id}?tab=quotes` : '/quotes')
+          }}
+        />
       )}
       {dialog === 'withdraw' && <WithdrawDialog quote={quote} open onOpenChange={(o) => !o && setDialog(null)} onDone={show} />}
       {(dialog === 'accept' || dialog === 'decline') && (

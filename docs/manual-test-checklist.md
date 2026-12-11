@@ -211,3 +211,18 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 - [ ] 22.5 Give a deliverable a due date in the past. *Expect* a red "Late" tag; after delivery the tag is gone.
 - [ ] 22.6 **Edit…** → untick Active → Save. *Expect* the card disappears; **Show archived** brings it back. With a staff login: the tab is there, the list is readable, every change control is dead and says why.
 
+
+
+
+## 23. Deleting drafts and projects (new, D285)
+- [ ] 23.1 Open a **draft** quote. *Expect* a red **Delete draft…** at the right of the buttons. Click it. *Expect* a window asking "Delete this draft quote?" and nothing is deleted yet. Press Cancel. *Expect* the quote is still there. Click it again and press **Delete**. *Expect* you land on the project's Quotes tab (or Quotes) and the draft is gone from every list.
+- [ ] 23.2 Finalize a quote, then create the next quote and finalize it. *Expect* the numbers follow each other with no gap, even though you deleted a draft in between.
+- [ ] 23.3 Open a **finalized** quote. *Expect* no Delete button; **Withdraw** is there. Same for a finalized invoice: no Delete, **Create credit note** is there.
+- [ ] 23.4 Open a **draft invoice** and delete it. *Expect* the same window and you land on the project's Invoices tab. Create an invoice from the same quote again. *Expect* no "already has an invoice" warning.
+- [ ] 23.5 Start a credit note on a finalized invoice and delete the draft credit note. *Expect* you land on the invoice and can start a new credit note.
+- [ ] 23.6 **Revise…** a finalized quote, then **Delete draft…** on the revision. *Expect* the window says "Delete revision 2?", and afterwards the finalized quote is the current one and **Revise…** works again and makes version 2.
+- [ ] 23.7 Open a call sheet that was **never released**. *Expect* **Delete call sheet…** next to Release. Delete it. *Expect* you land on the project's Call sheets tab and it is gone.
+- [ ] 23.8 Open a **released** call sheet. *Expect* no Delete, but **Archive**. Click it. *Expect* it is marked archived and Restore appears; Restore brings it back.
+- [ ] 23.9 Make a throw-away project with a day, a budget and a draft quote. Overview → **Delete project…**. *Expect* a window listing what goes with it. Delete it. *Expect* you land on Projects and it is gone, together with its draft quote. The customer is still in Contacts.
+- [ ] 23.10 On a project with a **finalized** quote or invoice: **Delete project…**. *Expect* a window that names the finalized document, has no Delete button, and offers **Archive instead**. Press it. *Expect* the project is archived.
+- [ ] 23.11 Settings → Audit log. *Expect* entries for what you deleted (`quote.discarded`, `invoice.discarded`, `call_sheet.discarded`, `project.deleted`).

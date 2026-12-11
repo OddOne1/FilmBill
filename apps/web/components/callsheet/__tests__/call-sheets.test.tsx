@@ -317,3 +317,33 @@ describe('pasting rows from a spreadsheet', () => {
     ])
   })
 })
+
+describe('deleting and archiving a call sheet', () => {
+  it('an unreleased sheet is deleted after the question, then the person lands on the project\'s call sheets', async () => {
+    await openEditor()
+    expect(screen.queryByTestId('archive-call-sheet')).toBeNull()
+    fireEvent.click(screen.getByTestId('delete-call-sheet'))
+    expect(stub.calls.posts.some((c) => c.path.endsWith('/discard'))).toBe(false)
+    fireEvent.click(await screen.findByTestId('confirm-delete'))
+    await waitFor(() => expect(stub.calls.posts.some((c) => c.path === `/call-sheets/${SHEET_ID}/discard`)).toBe(true), WAIT)
+    await waitFor(() => expect(holder.push).toHaveBeenCalledWith(`/projects/${PROJECT_ID}?tab=callsheets`), WAIT)
+  })
+
+  it('a released sheet cannot be deleted, only archived, and archiving can be undone', async () => {
+    use({ released: true })
+    await openEditor()
+    expect(screen.queryByTestId('delete-call-sheet')).toBeNull()
+    fireEvent.click(screen.getByTestId('archive-call-sheet'))
+    await waitFor(() => expect(stub.calls.posts.some((c) => c.path === `/call-sheets/${SHEET_ID}/archive`)).toBe(true), WAIT)
+    fireEvent.click(await screen.findByTestId('restore-call-sheet'))
+    await waitFor(() => expect(stub.calls.posts.some((c) => c.path === `/call-sheets/${SHEET_ID}/restore`)).toBe(true), WAIT)
+  })
+
+  it('says why Delete is off for a person who may not edit call sheets', async () => {
+    seed(['projects.view', 'callsheets.view', 'design.view'])
+    await openEditor()
+    const button = screen.getByTestId('delete-call-sheet') as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(button.title).toContain('call sheet editing permission')
+  })
+})

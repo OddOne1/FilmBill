@@ -168,11 +168,35 @@ $$ LANGUAGE plpgsql;
 """
 
 
+#: The one exception to "append-only", and it is narrow: an event row may be
+#: deleted while its sheet has NEVER been released (no revision points at it).
+#: Such a sheet can be deleted by a person; its events are only "created" and
+#: "duplicated", nothing the crew was ever sent. The first release makes the
+#: whole history permanent, and revisions themselves are never deletable. The
+#: audit log keeps what the sheet was. No percent sign here either.
+EVENTS_GUARD_FUNCTION = """
+CREATE OR REPLACE FUNCTION call_sheet_events_guard() RETURNS trigger AS $$
+BEGIN
+    IF TG_OP = 'DELETE' AND NOT EXISTS (
+        SELECT 1 FROM call_sheet_revisions r WHERE r.call_sheet_id = OLD.call_sheet_id
+    ) THEN
+        RETURN OLD;
+    END IF;
+    RAISE EXCEPTION USING
+        MESSAGE = TG_TABLE_NAME || ' is append-only; '
+                  || TG_OP || ' is not permitted on it',
+        ERRCODE = 'restrict_violation';
+END;
+$$ LANGUAGE plpgsql;
+"""
+
+
 def _triggers(table: str) -> str:
+    row_function = "call_sheet_events_guard" if table == "call_sheet_events" else "call_sheet_history_append_only"
     return f"""
 CREATE TRIGGER {table}_no_update_delete
     BEFORE UPDATE OR DELETE ON {table}
-    FOR EACH ROW EXECUTE FUNCTION call_sheet_history_append_only();
+    FOR EACH ROW EXECUTE FUNCTION {row_function}();
 
 CREATE TRIGGER {table}_no_truncate
     BEFORE TRUNCATE ON {table}
@@ -193,5 +217,5 @@ event.listen(
 event.listen(
     CallSheetEvent.__table__,
     "after_create",
-    DDL(APPEND_ONLY_FUNCTION + _triggers("call_sheet_events")).execute_if(dialect="postgresql"),
+    DDL(APPEND_ONLY_FUNCTION + EVENTS_GUARD_FUNCTION + _triggers("call_sheet_events")).execute_if(dialect="postgresql"),
 )
