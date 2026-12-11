@@ -82,6 +82,9 @@ describe('message catalogues', () => {
     // translation somebody forgot.
     const sameOnPurpose = new Set([
       
+      'bi.col.detail', 
+      'bg.budget', 'bg.nav', 'bg.top.code', 
+      
       'dl.c.feedback', 'dl.format', 'dl.name', 'dl.optional', 
       'cb.call', 'cb.wrap', 
       'cs.via.whatsapp', 

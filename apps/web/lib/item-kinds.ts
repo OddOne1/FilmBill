@@ -1,4 +1,6 @@
 import type { ItemKind } from '@/types'
+import type { TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * The item kinds (SCOPE §4.1) and their plain names, for screens that show
@@ -39,4 +41,14 @@ export const ITEM_KIND_SHORT: Record<ItemKind, string> = {
 
 export function kindShort(kind: string): string {
   return ITEM_KIND_SHORT[kind as ItemKind] ?? kind
+}
+
+/** The kind's plain name in the reader's language (the maps above are English). */
+export function kindLabel(kind: string, t: TranslateFn): string {
+  return kind in ITEM_KIND_LABELS ? t(`ik.${kind}` as MessageKey) : kind
+}
+
+/** The one-word form, in the reader's language. */
+export function kindShortLabel(kind: string, t: TranslateFn): string {
+  return kind in ITEM_KIND_SHORT ? t(`iks.${kind}` as MessageKey) : kind
 }
