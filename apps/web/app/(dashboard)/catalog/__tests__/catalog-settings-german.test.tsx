@@ -30,6 +30,7 @@ import RentalFactorsPage from '../settings/rental-factors/page'
 import CalculatorPage from '../settings/calculator/page'
 import ImportExportPage from '../settings/import/page'
 import { BookingsTab } from '../[id]/gear/bookings-tab'
+import { AlternativesTab } from '../[id]/gear/alternatives-tab'
 import type { DeviceDetail } from '@/types'
 
 const german = (ui: React.ReactNode, formality: 'sie' | 'du' = 'sie') => (
@@ -162,5 +163,31 @@ describe('The catalog settings in German', () => {
     expect(row).toHaveTextContent('· mit Stativ')
     expect(screen.getByTestId('device-booking-status')).toHaveTextContent('gebucht')
     expect(row).toHaveTextContent('überbucht')
+  })
+
+  it('shows the alternatives tab: intro with the device name, row controls and the add dialog in German', async () => {
+    const ref = (id: string, name: string) => ({ id, name, category: null, is_active: true, thumbnail_url: null })
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/devices/d1/alternatives') {
+        return {
+          alternatives: [
+            { id: 'r1', device: ref('d1', 'Alexa 35'), alternative: ref('m1', 'Alexa Mini LF'), position: 0, note: null, price_hint: null, created_at: '', updated_at: '' },
+          ],
+          offered_by: [],
+          reverse_added: null,
+        } as never
+      }
+      return { devices: [], total: 0, categories: [] } as never
+    })
+    const device = { id: 'd1', name: 'Alexa 35', is_active: true } as unknown as DeviceDetail
+    render(german(<AlternativesTab device={device} canEdit />))
+    expect(await screen.findByText(/In dieser Reihenfolge angeboten, wenn Alexa 35 überbucht ist/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Notiz zu Alexa Mini LF')).toBeInTheDocument()
+    expect(screen.getByLabelText('Preishinweis für Alexa Mini LF')).toBeInTheDocument()
+    expect(screen.getByLabelText('Alexa Mini LF nach unten')).toBeInTheDocument()
+    expect(screen.getByText('Kein anderes Gerät bietet Alexa 35 als Alternative an.')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('alternative-add-open'))
+    expect(await screen.findByText('Alternative für Alexa 35 hinzufügen')).toBeInTheDocument()
+    expect(screen.getByText('Wählen Sie das Gerät, das stattdessen angeboten wird.')).toBeInTheDocument()
   })
 })
