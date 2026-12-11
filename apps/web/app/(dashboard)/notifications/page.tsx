@@ -6,7 +6,7 @@ import { useNotificationStore } from '@/stores/notification-store'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { formatRelativeTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { useLocale } from '@/components/shared/i18n-provider'
+import { useLocale, useT } from '@/components/shared/i18n-provider'
 import { EmptyState } from '@/components/shared/empty-state'
 import { cn } from '@/lib/utils'
 import type { Notification, NotificationType } from '@/types'
@@ -60,7 +60,8 @@ function NotificationItem({ notification }: { notification: Notification }) {
 }
 
 export default function NotificationsPage() {
-  usePageTitle('Notifications')
+  const t = useT()
+  usePageTitle(t('notifications.title'))
   const { notifications, isLoading, fetchNotifications, markAllRead, unreadCount } =
     useNotificationStore()
 
@@ -73,16 +74,16 @@ export default function NotificationsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-lg font-semibold text-text-primary">Notifications</h1>
+          <h1 className="text-lg font-semibold text-text-primary">{t('notifications.title')}</h1>
           {unreadCount > 0 && (
             <p className="text-sm text-text-secondary mt-0.5">
-              {unreadCount} unread
+              {t('notifs.unreadCount', { count: unreadCount })}
             </p>
           )}
         </div>
         {unreadCount > 0 && (
           <Button variant="ghost" size="sm" onClick={() => void markAllRead().catch(() => {})}>
-            Mark all read
+            {t('notifications.markAllRead')}
           </Button>
         )}
       </div>
@@ -100,8 +101,8 @@ export default function NotificationsPage() {
       ) : notifications.length === 0 ? (
         <EmptyState
           icon={Bell}
-          title="No Updates Yet"
-          description="New activity on your account will show here."
+          title={t('notifications.noUpdates')}
+          description={t('notifications.newActivity')}
         />
       ) : (
         <div className="space-y-0.5">
