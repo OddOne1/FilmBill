@@ -132,6 +132,7 @@ GET /projects/{project_id}/hospital-suggestions
 GET /projects/{project_id}/locations
 GET /projects/{project_id}/quote-options
 GET /projects/{project_id}/stops
+GET /projects/{project_id}/stops/figures
 GET /quote-options
 GET /quotes
 GET /quotes/{quote_id}

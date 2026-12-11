@@ -126,3 +126,70 @@ class StopMoveResponse(BaseModel):
     items: list[StopMoveItem]
     notes: list[str] = Field(default_factory=list)
     changed: int = 0
+
+
+# ─── Figures (slice 3) ──────────────────────────────────────────────────────
+
+from ..core.money import Money  # noqa: E402
+
+
+class FigureBudget(BaseModel):
+    """What the stop's counted budget says. `budget_id` is None when the stop
+    has no budget: the screen says "no budget", never 0."""
+
+    budget_id: Optional[uuid.UUID] = None
+    budget_name: Optional[str] = None
+    #: How many active budgets the stop has. More than one means the newest
+    #: is counted and the screen says so.
+    budget_count: int = 0
+    #: The quote as locked (net) and with accepted extras (net).
+    baseline_net: Optional[Money] = None
+    net_with_extras: Optional[Money] = None
+    estimate_cost: Optional[Money] = None
+    extras_proposed: Money
+    extras_accepted: Money
+    committed_open: Optional[Money] = None
+    actual: Optional[Money] = None
+    remaining: Optional[Money] = None
+    forecast_cost: Optional[Money] = None
+    forecast_margin: Optional[Money] = None
+
+
+class FigureQuotes(BaseModel):
+    count: int
+    quoted_net: Money
+    accepted_net: Money
+
+
+class FigureInvoices(BaseModel):
+    count: int
+    invoiced_net: Money
+    credited_net: Money
+    invoiced_gross: Money
+    paid: Money
+    open: Money
+    overdue: Money
+
+
+class StopFigures(BaseModel):
+    """One stop's figures, or the project level's (`stop_id` None)."""
+
+    stop_id: Optional[uuid.UUID] = None
+    name: Optional[str] = None
+    budget: Optional[FigureBudget] = None
+    quotes: Optional[FigureQuotes] = None
+    invoices: Optional[FigureInvoices] = None
+
+
+class ProjectFigures(BaseModel):
+    currency: str
+    stops: list[StopFigures]
+    project_level: StopFigures
+    #: Everything summed: the stops and the project level.
+    total: StopFigures
+    #: The project-level quote(s) beside the sum of the stops' quotes. Both
+    #: are estimates by design (decision 1); the difference is shown, never
+    #: enforced.
+    overall_quoted_net: Optional[Money] = None
+    stops_quoted_net: Optional[Money] = None
+    difference_net: Optional[Money] = None

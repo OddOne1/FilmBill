@@ -30,6 +30,7 @@ from ..models.document import Document
 from ..models.party import Party
 from ..models.project import Budget, Project, ProjectBlock, ProjectStop
 from ..schemas.project_stop import (
+    ProjectFigures,
     StopMoveItem,
     StopMoveRequest,
     StopMoveResponse,
@@ -39,7 +40,7 @@ from ..schemas.project_stop import (
     StopResponse,
     StopUpdate,
 )
-from ..services import audit, project_stop_service as stops
+from ..services import audit, project_stop_figures as figures, project_stop_service as stops
 from ..services.permissions import scoped
 from .projects import _project_or_404
 
@@ -380,3 +381,15 @@ def move_to_stop(
     )
     db.commit()
     return _move_response(plan, to_stop, moved=True, changed=changed)
+
+
+@router.get("/projects/{project_id}/stops/figures", response_model=ProjectFigures)
+def project_figures(
+    project_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("projects.view")),
+):
+    """Budget, quote and invoice figures per stop, for the project level and
+    for everything together. A part the caller has no right to see is null."""
+    project = _project_or_404(db, membership, project_id)
+    return figures.project_figures(db, membership, project)
