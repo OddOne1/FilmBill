@@ -6,7 +6,8 @@ import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { usePermissions } from '@/hooks/use-permissions'
 import { addDays, toUtc } from '@/lib/calendar-dates'
-import { DAY_TYPE_LABELS } from '../../projects/projects-chrome'
+import { useProjectLabels } from '../../projects/projects-chrome'
+import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import type { MySchedule, MyScheduleEntry, MyScheduleGroup } from '@/types'
 
 /**
@@ -21,8 +22,9 @@ import type { MySchedule, MyScheduleEntry, MyScheduleGroup } from '@/types'
  * groups, never a group.
  */
 
-function day(value: string) {
-  return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+/** English keeps the browser's own format; German is `de-AT`. */
+function day(value: string, locale: string) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString(locale.startsWith('de') ? locale : undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 function hhmm(value?: string | null) {
@@ -30,21 +32,22 @@ function hhmm(value?: string | null) {
 }
 
 /** "Thu 3" — the weekday and the day of the month. */
-function weekdayDay(value: string) {
-  return toUtc(value).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
+function weekdayDay(value: string, locale: string) {
+  return toUtc(value).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
-function monthOf(value: string) {
-  return toUtc(value).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })
+function monthOf(value: string, locale: string) {
+  return toUtc(value).toLocaleDateString(locale, { month: 'short', timeZone: 'UTC' })
 }
 
 /** "Shoot · Thu 3 – Fri 4 Dec", "Travel · Sat 5 Dec", "Prep · Mon 30 Nov – Tue 1 Dec". */
-function groupTitle(group: Pick<MyScheduleGroup, 'day_type' | 'first_date' | 'last_date'>) {
-  const type = DAY_TYPE_LABELS[group.day_type] ?? group.day_type
-  const last = `${weekdayDay(group.last_date)} ${monthOf(group.last_date)}`
+function groupTitle(group: Pick<MyScheduleGroup, 'day_type' | 'first_date' | 'last_date'>, type: string, locale: string) {
+  const last = `${weekdayDay(group.last_date, locale)} ${monthOf(group.last_date, locale)}`
   if (group.first_date === group.last_date) return `${type} · ${last}`
   const first =
-    monthOf(group.first_date) === monthOf(group.last_date) ? weekdayDay(group.first_date) : `${weekdayDay(group.first_date)} ${monthOf(group.first_date)}`
+    monthOf(group.first_date, locale) === monthOf(group.last_date, locale)
+      ? weekdayDay(group.first_date, locale)
+      : `${weekdayDay(group.first_date, locale)} ${monthOf(group.first_date, locale)}`
   return `${type} · ${first} – ${last}`
 }
 
@@ -66,6 +69,9 @@ function stripHref(entry: MyScheduleEntry) {
 }
 
 function Entry({ entry }: { entry: MyScheduleEntry }) {
+  const t = useT()
+  const labels = useProjectLabels()
+  const locale = useIntlLocale()
   return (
     <li data-testid="schedule-entry" className="rounded-md border border-border px-3 py-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -79,7 +85,7 @@ function Entry({ entry }: { entry: MyScheduleEntry }) {
           </span>
         )}
         <span className="text-text-secondary">
-          {entry.first_date === entry.last_date ? day(entry.first_date) : `${day(entry.first_date)} – ${day(entry.last_date)}`}
+          {entry.first_date === entry.last_date ? day(entry.first_date, locale) : `${day(entry.first_date, locale)} – ${day(entry.last_date, locale)}`}
         </span>
         {entry.role_name && <span className="text-text-secondary">· {entry.role_name}</span>}
         <span
@@ -90,7 +96,7 @@ function Entry({ entry }: { entry: MyScheduleEntry }) {
               : 'rounded bg-bg-tertiary px-1.5 py-0.5 text-2xs text-text-secondary'
           }
         >
-          {entry.status === 'booked' ? 'Booked' : 'Scheduled'}
+          {entry.status === 'booked' ? t('mys.booked') : t('mys.scheduled')}
         </span>
       </div>
       <ol className="mt-1 text-xs text-text-secondary">
@@ -102,7 +108,7 @@ function Entry({ entry }: { entry: MyScheduleEntry }) {
             <li key={group.first_date} data-testid="schedule-group" data-type={group.day_type} className={gap ? 'mt-3' : 'mt-1'}>
               {gap && <span data-testid="schedule-gap" aria-hidden="true" className="-mt-2 mb-1 block border-t border-dashed border-border" />}
               <span data-testid="schedule-group-title" className="font-medium text-text-primary">
-                {groupTitle(group)}
+                {groupTitle(group, labels.dayType(group.day_type), locale)}
               </span>
               <ul className="mt-0.5 space-y-0.5 pl-3">
                 {group.days.map((d) => {
@@ -110,9 +116,9 @@ function Entry({ entry }: { entry: MyScheduleEntry }) {
                   const wrap = hhmm(d.wrap_time)
                   return (
                     <li key={d.date} data-testid="schedule-day">
-                      {day(d.date)}
-                      {call && ` · call ${call}`}
-                      {wrap && ` · wrap ${wrap}`}
+                      {day(d.date, locale)}
+                      {call && ` · ${t('mys.call', { time: call })}`}
+                      {wrap && ` · ${t('mys.wrap', { time: wrap })}`}
                       {d.location && ` · ${d.location}`}
                     </li>
                   )
@@ -122,7 +128,7 @@ function Entry({ entry }: { entry: MyScheduleEntry }) {
           )
         })}
       </ol>
-      {entry.note && <p className="mt-1 text-xs text-text-tertiary">Note: {entry.note}</p>}
+      {entry.note && <p className="mt-1 text-xs text-text-tertiary">{t('mys.note', { note: entry.note })}</p>}
     </li>
   )
 }
@@ -154,6 +160,7 @@ function Section({ title, entries }: { title: string; entries: MyScheduleEntry[]
 }
 
 export default function MySchedulePage() {
+  const t = useT()
   const { loaded, active } = usePermissions()
   const [schedule, setSchedule] = React.useState<MySchedule | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -167,18 +174,18 @@ export default function MySchedulePage() {
       .catch((err) => {
         if (cancelled) return
         if (err instanceof ApiError && err.status === 404) setSchedule({ available: false, upcoming: [], past: [] })
-        else setError(err instanceof ApiError ? err.detail : 'Your schedule could not be loaded. Try again.')
+        else setError(err instanceof ApiError ? err.detail : t('mys.loadFailed'))
       })
     return () => {
       cancelled = true
     }
-  }, [loaded, active?.id])
+  }, [loaded, active?.id, t])
 
   return (
     <div className="max-w-3xl p-8">
-      <h1 className="text-lg font-semibold text-text-primary">My schedule</h1>
+      <h1 className="text-lg font-semibold text-text-primary">{t('mys.title')}</h1>
       <p className="mt-1 text-sm text-text-secondary">
-        Your own bookings in {active?.display_name ?? 'your company'}. Read only.
+        {t('mys.intro', { company: active?.display_name ?? t('mys.yourCompany') })}
       </p>
       {error ? (
         <p role="alert" className="mt-4 text-sm text-status-error">
@@ -187,30 +194,30 @@ export default function MySchedulePage() {
       ) : !schedule ? (
         <div className="mt-6 flex items-center gap-2 text-sm text-text-tertiary">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading…
+          {t('common.loading')}
         </div>
       ) : !schedule.available ? (
         <p data-testid="schedule-unavailable" className="mt-6 text-sm text-text-secondary">
-          Your schedule shows once you work as crew. Switch it on in{' '}
+          {t('mys.unavailable1')}{' '}
           <Link href="/my/crew-profile" className="text-accent hover:underline">
-            My crew profile
+            {t('mys.crewProfileLink')}
           </Link>
           .
         </p>
       ) : (schedule.upcoming ?? []).length === 0 && (schedule.past ?? []).length === 0 ? (
         <p data-testid="schedule-empty" className="mt-6 text-sm text-text-secondary">
-          No bookings yet.
+          {t('mys.empty')}
         </p>
       ) : (
         <>
           {(schedule.upcoming ?? []).length > 0 ? (
-            <Section title="Upcoming" entries={schedule.upcoming ?? []} />
+            <Section title={t('mys.upcoming')} entries={schedule.upcoming ?? []} />
           ) : (
             <p data-testid="schedule-no-upcoming" className="mt-6 text-sm text-text-secondary">
-              No upcoming bookings.
+              {t('mys.noUpcoming')}
             </p>
           )}
-          {(schedule.past ?? []).length > 0 && <Section title="Earlier" entries={schedule.past ?? []} />}
+          {(schedule.past ?? []).length > 0 && <Section title={t('mys.earlier')} entries={schedule.past ?? []} />}
         </>
       )}
     </div>
