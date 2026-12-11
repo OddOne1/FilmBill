@@ -235,3 +235,14 @@ Needs the test server updated (migration, new images). Use a customer and compan
 - [ ] 24.4 Finalize a credit note. *Expect* the same button; the XML is a credit note with positive amounts and your invoice's number as the reference.
 - [ ] 24.5 Remove your company's VAT ID and tax number in Settings → Company, then finalize an invoice. *Expect* a note in the finalize window (not a block) that the structured data cannot be made, the invoice is finalized, and the page says why instead of showing the XML button. Put the VAT ID back.
 - [ ] 24.6 Public sector: there is no screen for the Leitweg-ID yet; skip unless you want to set `einvoice_routing` on a contact through the API.
+
+
+## 25. Multi-stop projects (new, 2026-12-11)
+- [ ] 25.1 Open a project → **Overview**. *Expect* a **Stops** block with "No stops yet" and an **Add Stop** button. Click it, name it "Stop 1 – Hamburg". If the project already has strips or budgets, tick **Move into Stop 1** for strips and budgets and leave quotes and invoices unticked. *Expect* the stop in the list, and a **Stop** picker at the top of the project.
+- [ ] 25.2 Add "Stop 2 – Köln". In the picker choose Stop 1. *Expect* Calendar, Budgets, Quotes, Invoices and Call sheets show only Stop 1's rows. **Project level** shows what belongs to no stop; **All** shows everything with a Stop column.
+- [ ] 25.3 In Quotes, click **Move…** on a finalized quote, choose Stop 2. *Expect* a window that first lists what would move and what stays (invoices made from the quote stay), and only moves after you confirm. The quote keeps its number and PDF. Move it back to **Project level** the same way.
+- [ ] 25.4 Move a finalized invoice that has a credit note. *Expect* the window says the credit note moves with it.
+- [ ] 25.5 Try **Retire** on a stop that has an unpaid invoice or a draft. *Expect* a sentence naming the document. Retire a paid stop: it leaves the list and the picker, and **Show retired** brings it back with **Restore**.
+- [ ] 25.6 Project settings: choose the word **Drehblock** (or type your own). *Expect* buttons, headings and the picker use it, in German and English.
+- [ ] 25.7 Overview → **Figures per Stop**. *Expect* one row per stop plus Project level and Whole project: Budget, Extras accepted, Spent, Still to spend, Quoted, Invoiced, Paid, Open. A stop with no budget says **No budget**, not 0. Under the table: the overall quote, the quotes of the stops and the difference. Record a payment on an invoice in a stop and reload: only that stop's Paid and Open change.
+- [ ] 25.8 As a producer without access to invoices (or as staff): the columns you may not see are missing.

@@ -73,6 +73,8 @@ function plan(overrides: Partial<StopMoveResponse> = {}): StopMoveResponse {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.post).mockResolvedValue({} as never)
+  // The panel also asks for the figures; these tests are not about them.
+  vi.mocked(api.get).mockResolvedValue({ currency: 'EUR', stops: [] } as never)
 })
 
 describe('Add stop', () => {

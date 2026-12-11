@@ -8085,6 +8085,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/stops/figures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Figures
+         * @description Budget, quote and invoice figures per stop, for the project level and
+         *     for everything together. A part the caller has no right to see is null.
+         */
+        get: operations["project_figures_projects__project_id__stops_figures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/stops/move": {
         parameters: {
             query?: never;
@@ -15163,6 +15184,108 @@ export interface components {
             /** Rule */
             rule: string;
         };
+        /**
+         * FigureBudget
+         * @description What the stop's counted budget says. `budget_id` is None when the stop
+         *     has no budget: the screen says "no budget", never 0.
+         */
+        FigureBudget: {
+            /** Actual */
+            actual?: string | null;
+            /** Baseline Net */
+            baseline_net?: string | null;
+            /**
+             * Budget Count
+             * @default 0
+             */
+            budget_count: number;
+            /** Budget Id */
+            budget_id?: string | null;
+            /** Budget Name */
+            budget_name?: string | null;
+            /** Committed Open */
+            committed_open?: string | null;
+            /** Estimate Cost */
+            estimate_cost?: string | null;
+            /**
+             * Extras Accepted
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            extras_accepted: string;
+            /**
+             * Extras Proposed
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            extras_proposed: string;
+            /** Forecast Cost */
+            forecast_cost?: string | null;
+            /** Forecast Margin */
+            forecast_margin?: string | null;
+            /** Net With Extras */
+            net_with_extras?: string | null;
+            /** Remaining */
+            remaining?: string | null;
+        };
+        /** FigureInvoices */
+        FigureInvoices: {
+            /** Count */
+            count: number;
+            /**
+             * Credited Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            credited_net: string;
+            /**
+             * Invoiced Gross
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            invoiced_gross: string;
+            /**
+             * Invoiced Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            invoiced_net: string;
+            /**
+             * Open
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            open: string;
+            /**
+             * Overdue
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            overdue: string;
+            /**
+             * Paid
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            paid: string;
+        };
+        /** FigureQuotes */
+        FigureQuotes: {
+            /**
+             * Accepted Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            accepted_net: string;
+            /** Count */
+            count: number;
+            /**
+             * Quoted Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            quoted_net: string;
+        };
         /** FinalizeCheck */
         FinalizeCheck: {
             /** Checks */
@@ -19710,6 +19833,21 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ProjectFigures */
+        ProjectFigures: {
+            /** Currency */
+            currency: string;
+            /** Difference Net */
+            difference_net?: string | null;
+            /** Overall Quoted Net */
+            overall_quoted_net?: string | null;
+            project_level: components["schemas"]["StopFigures"];
+            /** Stops */
+            stops: components["schemas"]["StopFigures"][];
+            /** Stops Quoted Net */
+            stops_quoted_net?: string | null;
+            total: components["schemas"]["StopFigures"];
+        };
         /** ProjectGearResponse */
         ProjectGearResponse: {
             counts: components["schemas"]["GearStripCounts"];
@@ -21074,6 +21212,19 @@ export interface components {
              * @enum {string}
              */
             status: "planning" | "confirmed" | "done" | "cancelled";
+        };
+        /**
+         * StopFigures
+         * @description One stop's figures, or the project level's (`stop_id` None).
+         */
+        StopFigures: {
+            budget?: components["schemas"]["FigureBudget"] | null;
+            invoices?: components["schemas"]["FigureInvoices"] | null;
+            /** Name */
+            name?: string | null;
+            quotes?: components["schemas"]["FigureQuotes"] | null;
+            /** Stop Id */
+            stop_id?: string | null;
         };
         /** StopList */
         StopList: {
@@ -37195,6 +37346,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StopResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_figures_projects__project_id__stops_figures_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectFigures"];
                 };
             };
             /** @description Validation Error */

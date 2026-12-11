@@ -5,6 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Plus } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
+import { StopFiguresTable } from '@/components/stops/stop-figures'
 import { useT } from '@/components/shared/i18n-provider'
 import { writeUrlParams } from '@/lib/use-url-state'
 import type { Party, PartyPage, Project, ProjectStop, ProjectStopList, StopCounts } from '@/types'
@@ -70,7 +71,7 @@ export function StopsPanel({
   }
 
   return (
-    <section aria-label={words.words} data-testid="stops-panel" className="mt-8 max-w-3xl">
+    <section aria-label={words.words} data-testid="stops-panel" className="mt-8 max-w-5xl">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-sm font-semibold text-text-primary">{t('stops.title', { words: words.words })}</h2>
         <label className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
@@ -159,6 +160,14 @@ export function StopsPanel({
             </li>
           ))}
         </ul>
+      )}
+
+      {stops.length > 0 && (
+        <StopFiguresTable
+          projectId={project.id}
+          words={words}
+          reloadKey={JSON.stringify([stops.map((s) => [s.id, s.is_active, s.counts]), list?.project_level])}
+        />
       )}
 
       {adding && list && (

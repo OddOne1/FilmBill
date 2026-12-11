@@ -18,7 +18,7 @@ vi.mock('next/navigation', () => ({
 import { api } from '@/lib/api'
 import ProjectDetailPage from '../[id]/page'
 import { BudgetsTab } from '../[id]/budgets-tab'
-import type { Budget, ProjectStop, ProjectStopList } from '@/types'
+import type { Budget, ProjectFigures, ProjectStop, ProjectStopList, StopFigures } from '@/types'
 import { ALL_PERMISSIONS, makeProject, seedCompany } from './fixtures'
 
 /**
@@ -68,6 +68,27 @@ function budget(id: string, name: string, stopId: string | null): Budget {
   }
 }
 
+const NOTHING = { count: 0, quoted_net: '0.00', accepted_net: '0.00' }
+const NO_INVOICES = {
+  count: 0, invoiced_net: '0.00', credited_net: '0.00', invoiced_gross: '0.00', paid: '0.00', open: '0.00', overdue: '0.00',
+}
+
+function figs(stopId: string | null, name: string | null, extra: Partial<StopFigures> = {}): StopFigures {
+  return { stop_id: stopId, name, budget: null, quotes: NOTHING, invoices: NO_INVOICES, ...extra }
+}
+
+function emptyFigures(stops: ProjectStop[]): ProjectFigures {
+  return {
+    currency: 'EUR',
+    stops: stops.map((s) => figs(s.id, s.name)),
+    project_level: figs(null, null),
+    total: figs(null, null),
+    overall_quoted_net: null,
+    stops_quoted_net: null,
+    difference_net: null,
+  }
+}
+
 function serve(stops: ProjectStop[], extra: Record<string, unknown> = {}, project = makeProject()) {
   const body: ProjectStopList = {
     stops,
@@ -78,6 +99,7 @@ function serve(stops: ProjectStop[], extra: Record<string, unknown> = {}, projec
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path in extra) return extra[path] as never
     if (path === '/projects/p1') return project as never
+    if (path === '/projects/p1/stops/figures') return emptyFigures(stops) as never
     if (path.startsWith('/projects/p1/stops')) return body as never
     return [] as never
   })
@@ -207,5 +229,85 @@ describe('Budgets of one stop', () => {
     fireEvent.change(screen.getByLabelText('New budget name'), { target: { value: 'Overall v2' } })
     fireEvent.click(screen.getByRole('button', { name: /Create$/ }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/budgets', { name: 'Overall v2', is_primary: false }))
+  })
+})
+
+
+describe('Figures per stop', () => {
+  const budgetOf = (net: string) => ({
+    budget_id: 'b9', budget_name: 'Hamburg budget', budget_count: 1, baseline_net: net, net_with_extras: net,
+    estimate_cost: '60.00', extras_proposed: '0.00', extras_accepted: '500.00', committed_open: '0.00',
+    actual: '1200.00', remaining: '800.00', forecast_cost: '2000.00', forecast_margin: '0.00',
+  })
+
+  const open = async (figures: ProjectFigures) => {
+    serve([HAMBURG, KOELN], { '/projects/p1/stops/figures': figures })
+    render(<ProjectDetailPage />)
+    return screen.findByTestId('stop-figures')
+  }
+
+  it('shows each stop its own numbers, a "No budget" where there is none, and the project total', async () => {
+    const figures: ProjectFigures = {
+      ...emptyFigures([HAMBURG, KOELN]),
+      stops: [
+        figs('s1', HAMBURG.name, {
+          budget: budgetOf('5000.00'),
+          quotes: { count: 1, quoted_net: '4800.00', accepted_net: '4800.00' },
+          invoices: { ...NO_INVOICES, count: 1, invoiced_net: '2400.00', paid: '1000.00', open: '1880.00' },
+        }),
+        figs('s2', KOELN.name),
+      ],
+      total: figs(null, null, { budget: budgetOf('5000.00'), quotes: { count: 1, quoted_net: '4800.00', accepted_net: '4800.00' } }),
+    }
+    const table = await open(figures)
+    const hamburg = within(table).getByTestId('figure-row-s1')
+    expect(within(hamburg).getByTestId('fig-budget')).toHaveTextContent('5,000.00')
+    expect(within(hamburg).getByTestId('fig-quoted')).toHaveTextContent('4,800.00')
+    expect(within(hamburg).getByTestId('fig-invoiced')).toHaveTextContent('2,400.00')
+    expect(within(hamburg).getByTestId('fig-open')).toHaveTextContent('1,880.00')
+    // A stop with no budget says so, and shows no zero in its place.
+    const koeln = within(table).getByTestId('figure-row-s2')
+    expect(within(koeln).getByTestId('fig-budget')).toHaveTextContent('No budget')
+    expect(within(koeln).getByTestId('fig-budget')).not.toHaveTextContent('0.00')
+    expect(within(table).getByTestId('figure-row-total')).toBeInTheDocument()
+  })
+
+  it('puts the overall quote beside the stop quotes with the difference', async () => {
+    const figures: ProjectFigures = {
+      ...emptyFigures([HAMBURG, KOELN]),
+      overall_quoted_net: '10000.00', stops_quoted_net: '4800.00', difference_net: '5200.00',
+    }
+    const table = await open(figures)
+    const sentence = within(table).getByTestId('figure-overall')
+    expect(sentence).toHaveTextContent('10,000.00')
+    expect(sentence).toHaveTextContent('4,800.00')
+    expect(sentence).toHaveTextContent('5,200.00')
+  })
+
+  it('leaves out the columns of a part the person may not see', async () => {
+    const figures: ProjectFigures = {
+      ...emptyFigures([HAMBURG, KOELN]),
+      stops: [figs('s1', HAMBURG.name, { quotes: null, invoices: null }), figs('s2', KOELN.name, { quotes: null, invoices: null })],
+      project_level: figs(null, null, { quotes: null, invoices: null }),
+      total: figs(null, null, { quotes: null, invoices: null }),
+    }
+    const table = await open(figures)
+    expect(within(table).queryByText('Quoted')).toBeNull()
+    expect(within(table).queryByText('Invoiced')).toBeNull()
+  })
+
+  it('says when the figures could not be loaded instead of drawing an empty table', async () => {
+    serve([HAMBURG], {})
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/projects/p1/stops/figures') throw new Error('boom')
+      if (path === '/projects/p1') return makeProject() as never
+      if (path.startsWith('/projects/p1/stops')) {
+        return { stops: [HAMBURG], stop_label: null, stop_label_plural: null, project_level: HAMBURG.counts } as never
+      }
+      return [] as never
+    })
+    render(<ProjectDetailPage />)
+    expect(await screen.findByTestId('figures-failed')).toBeInTheDocument()
+    expect(screen.queryByTestId('stop-figures')).toBeNull()
   })
 })
