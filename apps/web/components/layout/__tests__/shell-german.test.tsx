@@ -78,7 +78,7 @@ describe('the shell in German', () => {
 
   it('names the settings navigation in German', () => {
     render(inGerman(<SettingsLayout>x</SettingsLayout>))
-    for (const word of ['Einstellungen', 'Profil', 'Darstellung', 'Benachrichtigungen', 'Firma', 'Buchhaltung & Steuer', 'Nummernkreise', 'Dokumenttexte', 'Prüfprotokoll', 'Administration']) {
+    for (const word of ['Einstellungen', 'Profil', 'Benachrichtigungen', 'Firma', 'Buchhaltung & Steuer', 'Nummernkreise', 'Dokumenttexte', 'Prüfprotokoll', 'Administration']) {
       expect(screen.getByText(word)).toBeInTheDocument()
     }
     expect(screen.queryByText('Number series')).not.toBeInTheDocument()

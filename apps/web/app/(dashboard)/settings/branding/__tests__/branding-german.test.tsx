@@ -24,7 +24,7 @@ vi.mock('next/navigation', () => ({
 import de from '@/lib/i18n/messages/de.json'
 import type { Messages } from '@/lib/i18n'
 import { I18nProvider } from '@/components/shared/i18n-provider'
-import BrandingPage from '../page'
+import { BrandingSection as BrandingPage } from '@/components/settings/branding-section'
 
 beforeEach(() => {
   vi.clearAllMocks()

@@ -29,6 +29,7 @@ import { PlainTh, SortableTh, useSort } from "@/components/shared/sortable";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 import { EmailSettingsSection } from "@/components/settings/email-settings-section";
+import { BrandingSection } from "@/components/settings/branding-section";
 import { NoResetByEmailNote } from "@/components/settings/mail-visibility";
 import { useRouter } from "next/navigation";
 import { useUrlParam } from "@/lib/use-url-state";
@@ -779,12 +780,13 @@ function UsersTab() {
 
 // ─── The page: tabs instead of one long list ────────────────────────────────
 
-type AdminTab = "users" | "security" | "email" | "system";
+type AdminTab = "users" | "security" | "email" | "branding" | "system";
 
 const ADMIN_TABS: { value: AdminTab; label: MessageKey; installation: boolean }[] = [
   { value: "users", label: "adm.tab.users", installation: true },
   { value: "security", label: "adm.tab.security", installation: false },
   { value: "email", label: "adm.tab.email", installation: true },
+  { value: "branding", label: "settings.nav.branding", installation: true },
   { value: "system", label: "adm.tab.system", installation: true },
 ];
 
@@ -807,7 +809,7 @@ export default function AdminPage() {
     tab.installation ? isSuperAdmin : isSuperAdmin || canCompanySecurity,
   );
   const [wanted, setTab] = useUrlParam<AdminTab>("tab", "users", {
-    allowed: ["users", "security", "email", "system"],
+    allowed: ["users", "security", "email", "branding", "system"],
   });
   // A tab the person may not use falls back to the first one they may.
   const tab = tabs.some((x) => x.value === wanted) ? wanted : tabs[0]?.value;
@@ -868,6 +870,7 @@ export default function AdminPage() {
         </div>
       )}
       {tab === "email" && isSuperAdmin && <EmailSettingsSection />}
+      {tab === "branding" && isSuperAdmin && <BrandingSection />}
       {tab === "system" && isSuperAdmin && (
         <div className="space-y-6">
           <TimezoneSection />

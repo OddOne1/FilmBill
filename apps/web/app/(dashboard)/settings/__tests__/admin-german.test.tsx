@@ -100,7 +100,7 @@ describe('Admin in German', () => {
   it('names the tabs, the user table and the row actions in German', async () => {
     render(german(<AdminPage />))
 
-    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Benutzer:innen', 'Sicherheit', 'E-Mail', 'System'])
+    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Benutzer:innen', 'Sicherheit', 'E-Mail', 'Branding', 'System'])
     expect(await screen.findByText('Benutzer:innen der Plattform')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Mehrere einladen/ })).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Nach Name oder E-Mail suchen')).toBeInTheDocument()
