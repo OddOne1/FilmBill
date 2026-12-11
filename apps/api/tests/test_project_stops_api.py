@@ -531,3 +531,120 @@ def test_a_finalized_document_listed_under_a_stop_still_blocks_deleting_the_proj
     check = pg_client.get(f"/projects/{_project(world)}/delete-check", headers=_h(world)).json()
     assert check["can_delete"] is False
     assert any("finalized documents" in line for line in check["blockers"])
+# ─── Figures (slice 3) ──────────────────────────────────────────────────────
+
+
+from decimal import Decimal  # noqa: E402
+
+from .test_invoices_api import _pay  # noqa: E402
+
+
+def _figures(client, world, role="owner", expect=200):
+    response = client.get(f"/projects/{_project(world)}/stops/figures", headers=_h(world, role))
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _dec(value):
+    return Decimal(value)
+
+
+def test_figures_of_a_project_without_stops_are_all_at_project_level(pg_client, world):
+    figures = _figures(pg_client, world)
+    assert figures["stops"] == []
+    # Nothing exists yet: a missing budget is null, never 0.
+    assert figures["project_level"]["budget"] is None
+    assert figures["total"]["budget"] is None
+    assert figures["project_level"]["invoices"]["count"] == 0
+
+
+def test_a_stop_with_no_budget_says_so_instead_of_showing_zero(pg_client, world):
+    _stop(pg_client, world, "Stop 1")
+    figures = _figures(pg_client, world)
+    assert figures["stops"][0]["budget"] is None
+    assert figures["stops"][0]["quotes"]["count"] == 0
+
+
+def test_invoice_figures_follow_the_invoice_into_its_stop_and_add_up(pg_client, world, s3, gotenberg_stub):
+    one = _stop(pg_client, world, "Stop 1")
+    inside = _final_invoice(pg_client, world)
+    outside = _final_invoice(pg_client, world)
+    _move(pg_client, world, "document", [inside["id"]], to=one["id"])
+    _pay(pg_client, world, inside["id"], "100.00")
+
+    figures = _figures(pg_client, world)
+    stop, level, total = figures["stops"][0]["invoices"], figures["project_level"]["invoices"], figures["total"]["invoices"]
+    gross = _dec(inside["totals"]["gross"])
+    assert stop["count"] == 1 and level["count"] == 1 and total["count"] == 2
+    assert _dec(stop["invoiced_net"]) == _dec(inside["totals"]["net"])
+    assert _dec(stop["invoiced_gross"]) == gross
+    assert _dec(stop["paid"]) == Decimal("100.00")
+    assert _dec(stop["open"]) == gross - Decimal("100.00")
+    # The other invoice is untouched by a payment on this one.
+    assert _dec(level["paid"]) == 0
+    assert _dec(level["open"]) == _dec(outside["totals"]["gross"])
+    assert _dec(total["open"]) == _dec(stop["open"]) + _dec(level["open"])
+    assert _dec(total["invoiced_net"]) == _dec(inside["totals"]["net"]) + _dec(outside["totals"]["net"])
+
+
+def test_a_credit_note_is_counted_with_the_stop_of_its_invoice(pg_client, world, s3, gotenberg_stub):
+    one = _stop(pg_client, world, "Stop 1")
+    invoice = _final_invoice(pg_client, world)
+    draft = _credit(pg_client, world, invoice["id"])
+    credit = _fin(pg_client, world, draft["id"], kind="credit-notes")
+    _move(pg_client, world, "document", [invoice["id"]], to=one["id"])
+
+    figures = _figures(pg_client, world)
+    assert _dec(figures["project_level"]["invoices"]["credited_net"]) == 0
+    stop = figures["stops"][0]["invoices"]
+    assert _dec(stop["credited_net"]) == -_dec(credit["totals"]["net"]) != 0
+    # A full credit note leaves nothing open on the invoice.
+    assert _dec(stop["open"]) == 0
+
+
+def test_overall_quote_is_shown_beside_the_stop_quotes_with_the_difference(pg_client, world, s3, gotenberg_stub):
+    one = _stop(pg_client, world, "Stop 1")
+    overall = _finalized_quote(pg_client, world)
+    in_stop = _finalized_quote(pg_client, world)
+    _move(pg_client, world, "document", [in_stop["id"]], to=one["id"])
+
+    figures = _figures(pg_client, world)
+    assert _dec(figures["overall_quoted_net"]) == _dec(overall["totals"]["net"])
+    assert _dec(figures["stops_quoted_net"]) == _dec(in_stop["totals"]["net"])
+    assert _dec(figures["difference_net"]) == _dec(overall["totals"]["net"]) - _dec(in_stop["totals"]["net"])
+    assert _dec(figures["total"]["quotes"]["quoted_net"]) == _dec(overall["totals"]["net"]) + _dec(in_stop["totals"]["net"])
+
+
+def test_a_draft_quote_is_not_quoted(pg_client, world, s3, gotenberg_stub):
+    _create(pg_client, world, _factors_budget(pg_client, world))
+    assert _figures(pg_client, world)["project_level"]["quotes"]["count"] == 0
+
+
+def test_budget_figures_are_the_budgets_own_numbers_and_follow_it_into_its_stop(pg_client, world):
+    one = _stop(pg_client, world, "Stop 1")
+    budget = _factors_budget(pg_client, world)
+    _move(pg_client, world, "budget", [budget["id"]], to=one["id"])
+    calculated = pg_client.get(f"/budgets/{budget['id']}/calculated", headers=_h(world, "owner")).json()
+
+    figures = _figures(pg_client, world)
+    mine = figures["stops"][0]["budget"]
+    assert mine["budget_id"] == budget["id"] and mine["budget_count"] == 1
+    assert _dec(mine["baseline_net"]) == _dec(calculated["totals"]["baseline"]["net"])
+    assert _dec(mine["net_with_extras"]) == _dec(calculated["totals"]["with_extras"]["net"])
+    assert figures["project_level"]["budget"] is None
+    assert _dec(figures["total"]["budget"]["baseline_net"]) == _dec(mine["baseline_net"])
+
+
+@pytest.mark.parametrize("role,sees_budget,sees_quotes,sees_invoices", [
+    ("owner", True, True, True),
+    ("accountant", True, True, True),
+    ("staff", False, False, False),
+])
+def test_figures_only_contain_what_the_role_may_see(pg_client, world, role, sees_budget, sees_quotes, sees_invoices):
+    _stop(pg_client, world, "Stop 1")
+    _factors_budget(pg_client, world)
+    figures = _figures(pg_client, world, role=role)
+    part = figures["project_level"]
+    assert (part["budget"] is not None) == sees_budget
+    assert (part["quotes"] is not None) == sees_quotes
+    assert (part["invoices"] is not None) == sees_invoices

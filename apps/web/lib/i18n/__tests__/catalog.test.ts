@@ -90,6 +90,8 @@ describe('message catalogues', () => {
       'docs.colBudget', 'docs.colStatus', 'docs.colVersion', 'docs.optional',
       'quote.details', 'quote.versionLabel', 'qd.versionPart',
       'dashboard.widgetTodos', 'dashboard.calDay',
+      // Multi-stop projects: "Name", "Status" and the placeholders that are the stop's own word.
+      'stops.default.word', 'stops.default.words', 'stops.nameLabel', 'stops.title', 'stops.status', 'stops.stopColumn', 'stops.figures.colBudget',
     ])
     const untranslated = Object.keys(english).filter(
       (key) => !sameOnPurpose.has(key) && english[key] === german[key],

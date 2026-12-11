@@ -16,6 +16,10 @@ import {
 } from '@/lib/calendar-dates'
 import type { BlockChange, BlockCreate, CalendarStrip, CrewStripCounts, GearStripCounts, Project, ProjectCalendar, ProjectCrew, ProjectGear } from '@/types'
 import { usePermissions } from '@/hooks/use-permissions'
+import { useT } from '@/components/shared/i18n-provider'
+import { StopCell } from '@/components/stops/stop-picker'
+import { matchesStop, STOP_NONE, stopWords, type StopWords } from '@/lib/stops'
+import type { ProjectStop } from '@/types'
 import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
 import { DAY_TYPES } from '../projects-chrome'
 import { BookedDays, CreateStripForm, DayStripsList } from './calendar/calendar-parts'
@@ -62,11 +66,20 @@ export function DaysTab({
   project,
   canEdit,
   onChanged,
+  stops = [],
+  words,
+  stopFilter = '',
 }: {
   project: Project
   canEdit: boolean
   onChanged: () => void
+  /** Multi-stop projects: the stops, the word for one, the `?stop=` filter. */
+  stops?: ProjectStop[]
+  words?: StopWords
+  stopFilter?: string
 }) {
+  const t = useT()
+  const stopWord = words ?? stopWords(project, t)
   const [calendar, setCalendar] = React.useState<ProjectCalendar | null>(null)
   // The month in the address wins; without one, the month the calendar
   // opens on by itself (the open strip's, today's, or the first planned).
@@ -222,7 +235,10 @@ export function DaysTab({
       'The strip could not be moved',
     )
 
-  const create = async (body: BlockCreate) => {
+  const create = async (plain: BlockCreate) => {
+    // A strip made while one stop is shown belongs to that stop.
+    const body: BlockCreate =
+      stopFilter && stopFilter !== STOP_NONE ? { ...plain, stop_id: stopFilter } : plain
     const change = await run(
       () => api.post<BlockChange>(`/projects/${project.id}/blocks`, body),
       'The strip could not be created',
@@ -234,7 +250,10 @@ export function DaysTab({
     }
   }
 
-  const strips = React.useMemo(() => calendar?.strips ?? [], [calendar])
+  const strips = React.useMemo(
+    () => (calendar?.strips ?? []).filter((strip) => matchesStop(stopFilter, strip.stop_id)),
+    [calendar, stopFilter],
+  )
   const selected = strips.find((strip) => strip.id === selectedId) ?? null
   const shownMonth = month ?? today.slice(0, 7)
 
@@ -411,6 +430,25 @@ export function DaysTab({
                 actions={actions}
                 onClose={() => setSelectedId(null)}
               >
+                {stops.some((stop) => stop.is_active) && selected.kind === 'strip' && (
+                  <div data-testid="strip-stop" className="flex items-center gap-2 border-t border-border px-3 py-2 text-xs text-text-tertiary">
+                    {stopWord.word}:
+                    <StopCell
+                      projectId={project.id}
+                      kind="strip"
+                      ids={[selected.id]}
+                      title={selected.label ?? selected.start_date}
+                      stopId={selected.stop_id}
+                      stops={stops}
+                      words={stopWord}
+                      canMove={canEdit}
+                      onMoved={async () => {
+                        await load()
+                        onChanged()
+                      }}
+                    />
+                  </div>
+                )}
                 {canSeeCrew && selected.kind === 'strip' && (
                   <StripCrew
                     projectId={project.id}

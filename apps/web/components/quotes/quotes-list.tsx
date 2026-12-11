@@ -13,6 +13,8 @@ import { api } from '@/lib/api'
 import { formatMoney, NO_VALUE } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import type { PartyPage, ProjectPage } from '@/types'
+import { StopCell, type StopColumn } from '@/components/stops/stop-picker'
+import { matchesStop } from '@/lib/stops'
 import {
   quoteApi,
   quoteNumber,
@@ -65,14 +67,18 @@ export function QuotesTable({
   projectId,
   showProject = true,
   emptyText,
+  stopColumn,
 }: {
   projectId?: string
   showProject?: boolean
   emptyText: string
+  /** Multi-stop projects: the Stop column, the stop filter and Move…. */
+  stopColumn?: StopColumn
 }) {
   const t = useT()
   const words = useQuoteWords()
-  const [quotes, setQuotes] = React.useState<QuoteSummary[] | null>(null)
+  const [tick, setTick] = React.useState(0)
+  const [allQuotes, setQuotes] = React.useState<QuoteSummary[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [q, setQ] = React.useState('')
   const [status, setStatus] = React.useState<string>('')
@@ -94,8 +100,10 @@ export function QuotesTable({
       live = false
       clearTimeout(timer)
     }
-  }, [projectId, q, status, withoutBudget, t])
+  }, [projectId, q, status, withoutBudget, t, tick])
 
+  const showStops = !!stopColumn && stopColumn.stops.some((stop) => stop.is_active)
+  const quotes = allQuotes && stopColumn ? allQuotes.filter((quote) => matchesStop(stopColumn.stopFilter, quote.stop_id)) : allQuotes
   const filtered = q.trim() !== '' || status !== '' || withoutBudget
   return (
     <div className="space-y-3">
@@ -145,6 +153,7 @@ export function QuotesTable({
               <th className="py-1.5">{t('docs.colNumber')}</th>
               <th>{t('docs.colCustomer')}</th>
               {showProject && <th>{t('docs.colProject')}</th>}
+              {showStops && <th>{stopColumn!.words.word}</th>}
               <th>{t('docs.colBudget')}</th>
               <th>{t('docs.colStatus')}</th>
               <th className="text-right">{t('docs.colNet')}</th>
@@ -163,6 +172,25 @@ export function QuotesTable({
                 </td>
                 <td>{quote.customer_name ?? NO_VALUE}</td>
                 {showProject && <td>{quote.project_name ?? NO_VALUE}</td>}
+                {showStops && (
+                  <td>
+                    <StopCell
+                      projectId={quote.project_id ?? projectId ?? ''}
+                      kind="document"
+                      ids={[quote.id]}
+                      title={quote.number ?? t('docs.draft')}
+                      stopId={quote.stop_id}
+                      stopName={quote.stop_name}
+                      stops={stopColumn!.stops}
+                      words={stopColumn!.words}
+                      canMove={stopColumn!.canMove}
+                      onMoved={async () => {
+                        await stopColumn!.onMoved()
+                        setTick((n) => n + 1)
+                      }}
+                    />
+                  </td>
+                )}
                 <td data-testid="quote-budget">{quote.budget_id ? quote.budget_name ?? NO_VALUE : <span className="text-text-tertiary">{t('quotes.noBudget')}</span>}</td>
                 <td>
                   <StatusBadge status={quote.display_status} withdrawn={quote.withdrawn} />

@@ -9,6 +9,10 @@ import { Input } from '@/components/ui/input'
 import type { Budget, Project } from '@/types'
 import { BudgetsNoAccess, BudgetsReadOnlyNotice, useProjectAccess } from '../projects-chrome'
 import { ROW, ROW_ABOVE, ROW_LINK } from '@/components/shared/row-link'
+import { StopCell } from '@/components/stops/stop-picker'
+import { matchesStop, STOP_NONE, stopWords, type StopWords } from '@/lib/stops'
+import { useT } from '@/components/shared/i18n-provider'
+import type { ProjectStop } from '@/types'
 
 /**
  * A project's budgets. Draft-only (D72): no number, no finalize — so the
@@ -17,9 +21,24 @@ import { ROW, ROW_ABOVE, ROW_LINK } from '@/components/shared/row-link'
  * project's totals, and comes back under **Show archived** with Restore. The
  * four rules that refuse it are the API's, and its sentence is shown as is.
  */
-export function BudgetsTab({ project }: { project: Project }) {
-  const { loaded, canViewBudgets, canEditBudgets, budgetsRefused } = useProjectAccess()
-  const [budgets, setBudgets] = React.useState<Budget[] | null>(null)
+export function BudgetsTab({
+  project,
+  stops = [],
+  words,
+  stopFilter = '',
+  onMoved,
+}: {
+  project: Project
+  /** Multi-stop projects: the stops, the word for one, the `?stop=` filter. */
+  stops?: ProjectStop[]
+  words?: StopWords
+  stopFilter?: string
+  onMoved?: () => void | Promise<void>
+}) {
+  const t = useT()
+  const stopWord = words ?? stopWords(project, t)
+  const { loaded, canViewBudgets, canEditBudgets, budgetsRefused, canEdit: canEditProject } = useProjectAccess()
+  const [allBudgets, setBudgets] = React.useState<Budget[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [name, setName] = React.useState('')
   const [busy, setBusy] = React.useState(false)
@@ -42,6 +61,11 @@ export function BudgetsTab({ project }: { project: Project }) {
   }, [loaded, canViewBudgets, load])
 
   if (budgetsRefused) return <BudgetsNoAccess />
+
+  const budgets = allBudgets && allBudgets.filter((row) => matchesStop(stopFilter, row.stop_id))
+  const hasStops = stops.some((stop) => stop.is_active)
+  // A budget made while one stop is shown belongs to that stop.
+  const newStopId = stopFilter && stopFilter !== STOP_NONE ? stopFilter : undefined
 
   const act = async (call: () => Promise<unknown>, failure: string) => {
     setBusy(true)
@@ -70,6 +94,7 @@ export function BudgetsTab({ project }: { project: Project }) {
                 await api.post(`/projects/${project.id}/budgets`, {
                   name: name.trim(),
                   is_primary: false,
+                  ...(newStopId ? { stop_id: newStopId } : {}),
                 })
                 setName('')
               }, 'The budget could not be created')
@@ -173,6 +198,22 @@ export function BudgetsTab({ project }: { project: Project }) {
                 <span className="text-xs text-text-tertiary">
                   {budget.section_count} sections · {budget.line_count} lines
                 </span>
+                {hasStops && (
+                  <StopCell
+                    projectId={project.id}
+                    kind="budget"
+                    ids={[budget.id]}
+                    title={budget.name}
+                    stopId={budget.stop_id}
+                    stops={stops}
+                    words={stopWord}
+                    canMove={canEditBudgets && canEditProject && budget.is_active}
+                    onMoved={async () => {
+                      await onMoved?.()
+                      await load()
+                    }}
+                  />
+                )}
               </div>
               {canEditBudgets && !budget.is_active && (
                 <button

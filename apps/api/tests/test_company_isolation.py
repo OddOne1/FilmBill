@@ -468,6 +468,7 @@ CASES: dict[str, object] = {
     # also names B's stop in the body, so a handler that checked only the path
     # would still move B's rows.
     "GET /projects/{project_id}/stops": {"body": None},
+    "GET /projects/{project_id}/stops/figures": {"body": None},
     "POST /projects/{project_id}/stops": {"body": {"name": "Stolen"}},
     "PATCH /projects/{project_id}/stops/{stop_id}": {"body": {"name": "Stolen"}},
     "POST /projects/{project_id}/stops/{stop_id}/retire": {"body": None},
