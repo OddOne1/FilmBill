@@ -8,6 +8,9 @@ import { useSiteSettings } from '@/hooks/use-site-settings'
 import { useThemeStore } from '@/stores/theme-store'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useT } from '@/components/shared/i18n-provider'
+import { SlotText, SLOT } from '@/components/shared/slot-text'
+import type { MessageKey } from '@/lib/i18n/keys'
 import {
   DEFAULT_LIGHT_TOKENS,
   DEFAULT_DARK_TOKENS,
@@ -39,7 +42,7 @@ function LogoUploadSlot({
   onUndo,
   previewBg,
   accept = 'image/png,image/jpeg,image/svg+xml,image/webp',
-  hint = 'PNG, JPG, SVG or WebP · Max 2 MB',
+  hint,
 }: {
   label: string
   description: string
@@ -53,6 +56,7 @@ function LogoUploadSlot({
   accept?: string
   hint?: string
 }) {
+  const t = useT()
   const fileInputRef = React.useRef<HTMLInputElement>(null)
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -74,7 +78,7 @@ function LogoUploadSlot({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={logoUrl} alt={label} className="h-full w-full object-contain p-1" />
         ) : (
-          <span className="text-xs text-text-tertiary text-center leading-tight px-1">No logo</span>
+          <span className="text-xs text-text-tertiary text-center leading-tight px-1">{t('br.noLogo')}</span>
         )}
       </div>
 
@@ -97,7 +101,7 @@ function LogoUploadSlot({
             disabled={uploading}
           >
             <Upload className="h-3.5 w-3.5" />
-            {logoUrl ? 'Replace' : 'Upload'}
+            {logoUrl ? t('br.replace') : t('br.upload')}
           </Button>
           {pending && (
             <Button
@@ -107,26 +111,26 @@ function LogoUploadSlot({
               disabled={uploading}
             >
               <X className="h-3.5 w-3.5" />
-              Undo
+              {t('br.undo')}
             </Button>
           )}
         </div>
-        <p className="text-2xs text-text-tertiary mt-2">{hint}</p>
+        <p className="text-2xs text-text-tertiary mt-2">{hint ?? t('br.hintImages')}</p>
       </div>
     </div>
   )
 }
 
-const COLOR_TOKEN_FIELDS: { key: keyof ThemeColorTokens; label: string }[] = [
-  { key: 'bgPrimary', label: 'Background' },
-  { key: 'bgSecondary', label: 'Background (secondary)' },
-  { key: 'textPrimary', label: 'Text' },
-  { key: 'textSecondary', label: 'Text (secondary)' },
-  { key: 'borderPrimary', label: 'Border' },
-  { key: 'accent', label: 'Accent' },
-  { key: 'accentForeground', label: 'Text on accent' },
-  { key: 'navBg', label: 'Nav background' },
-  { key: 'navText', label: 'Nav text' },
+const COLOR_TOKEN_FIELDS: { key: keyof ThemeColorTokens; label: MessageKey }[] = [
+  { key: 'bgPrimary', label: 'br.c.bgPrimary' },
+  { key: 'bgSecondary', label: 'br.c.bgSecondary' },
+  { key: 'textPrimary', label: 'br.c.textPrimary' },
+  { key: 'textSecondary', label: 'br.c.textSecondary' },
+  { key: 'borderPrimary', label: 'br.c.borderPrimary' },
+  { key: 'accent', label: 'br.c.accent' },
+  { key: 'accentForeground', label: 'br.c.accentForeground' },
+  { key: 'navBg', label: 'br.c.navBg' },
+  { key: 'navText', label: 'br.c.navText' },
 ]
 
 function ThemeColorEditor({
@@ -144,6 +148,7 @@ function ThemeColorEditor({
   onChange: (key: keyof ThemeColorTokens, value: string) => void
   onReset: () => void
 }) {
+  const t = useT()
   const isCustom = overrides !== null && Object.keys(overrides).length > 0
   const values: ThemeColorTokens = { ...defaults, ...overrides }
 
@@ -159,14 +164,14 @@ function ThemeColorEditor({
             onClick={onReset}
             className="text-2xs text-text-tertiary hover:text-status-error transition-colors"
           >
-            Reset
+            {t('br.reset')}
           </button>
         )}
       </div>
       <div className="space-y-2">
         {COLOR_TOKEN_FIELDS.map(({ key, label: fieldLabel }) => (
           <div key={key} className="flex items-center justify-between gap-2">
-            <span className="text-xs text-text-secondary">{fieldLabel}</span>
+            <span className="text-xs text-text-secondary">{t(fieldLabel)}</span>
             <div className="flex items-center gap-1.5">
               <input
                 type="color"
@@ -232,6 +237,7 @@ function colorsKey(c: DraftColors): string {
 }
 
 export default function BrandingPage() {
+  const t = useT()
   const { user, isSuperAdmin } = useAuthStore()
   const router = useRouter()
   const {
@@ -457,7 +463,7 @@ export default function BrandingPage() {
       setDraftFavicon((prev) => { revoke(prev); return KEEP })
     } catch (err) {
       savingRef.current = false
-      setSaveError(err instanceof Error ? err.message : 'Could not save those changes.')
+      setSaveError(err instanceof Error ? err.message : t('br.saveFailed'))
     } finally {
       setUploadingSide(null)
       setSaving(false)
@@ -497,49 +503,48 @@ export default function BrandingPage() {
           <Palette className="h-5 w-5 text-accent" />
         </div>
         <div>
-          <h1 className="text-lg font-semibold text-text-primary">Branding</h1>
-          <p className="text-sm text-text-secondary">Customize your workspace name, logo, and colors</p>
+          <h1 className="text-lg font-semibold text-text-primary">{t('settings.nav.branding')}</h1>
+          <p className="text-sm text-text-secondary">{t('br.subtitle')}</p>
         </div>
       </div>
 
       {/* Workspace name */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-text-primary">Workspace name</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('br.name.title')}</h2>
         <div className="p-4 rounded-lg border border-border bg-bg-secondary space-y-3">
           <Input
             value={draftName}
             onChange={(e) => setDraftName(e.target.value)}
-            placeholder="e.g. Acme Studio"
+            placeholder={t('br.name.placeholder')}
             className="max-w-xs"
             disabled={saving}
           />
           <p className="text-xs text-text-tertiary">
-            Shown in the sidebar for everyone in this workspace. Defaults to &ldquo;FilmBill&rdquo;.
+            {t('br.name.hint')}
           </p>
         </div>
       </section>
 
       {/* Logo — per theme */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-text-primary">Logo</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('br.logo.title')}</h2>
         <p className="text-xs text-text-tertiary -mt-1">
-          Upload separate logos for dark and light themes. If only one is set, it will be used for both.
+          {t('br.logo.intro')}
         </p>
         {/* stated, not left to be discovered by a Remove button that
             silently did nothing. */}
         <p className="text-xs text-text-tertiary -mt-1">
-          Once a logo is set it can be replaced, but not removed — uploading a new file is the only
-          way to change what everyone sees.
+          {t('br.logo.noRemove')}
         </p>
 
         <div className="space-y-3">
           <div className="flex items-center gap-2 mb-1">
             <Moon className="h-3.5 w-3.5 text-text-tertiary" />
-            <span className="text-xs font-medium text-text-secondary uppercase tracking-wider">Dark theme</span>
+            <span className="text-xs font-medium text-text-secondary uppercase tracking-wider">{t('br.dark')}</span>
           </div>
           <LogoUploadSlot
-            label="Dark theme logo"
-            description="Shown when the app is in dark mode. Use a light-colored logo."
+            label={t('br.dark.logo')}
+            description={t('br.dark.desc')}
             logoUrl={effectiveLogo('dark')}
             pending={draftLogos.dark.kind === 'file'}
             uploading={uploadingSide === 'dark'}
@@ -550,11 +555,11 @@ export default function BrandingPage() {
 
           <div className="flex items-center gap-2 mt-4 mb-1">
             <Sun className="h-3.5 w-3.5 text-text-tertiary" />
-            <span className="text-xs font-medium text-text-secondary uppercase tracking-wider">Light theme</span>
+            <span className="text-xs font-medium text-text-secondary uppercase tracking-wider">{t('br.light')}</span>
           </div>
           <LogoUploadSlot
-            label="Light theme logo"
-            description="Shown when the app is in light mode. Use a dark-colored logo."
+            label={t('br.light.logo')}
+            description={t('br.light.desc')}
             logoUrl={effectiveLogo('light')}
             pending={draftLogos.light.kind === 'file'}
             uploading={uploadingSide === 'light'}
@@ -569,15 +574,14 @@ export default function BrandingPage() {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <LogIn className="h-3.5 w-3.5 text-text-tertiary" />
-          <h2 className="text-sm font-semibold text-text-primary">Login page logo</h2>
+          <h2 className="text-sm font-semibold text-text-primary">{t('br.login.title')}</h2>
         </div>
         <p className="text-xs text-text-tertiary -mt-1">
-          Shown above the sign-in form, before anyone is logged in. Falls back to the default FilmBill logo
-          until one is set.
+          {t('br.login.intro')}
         </p>
         <LogoUploadSlot
-          label="Login page logo"
-          description="Shown on the sign-in and password-setup screens."
+          label={t('br.login.title')}
+          description={t('br.login.desc')}
           logoUrl={effectiveLogo('login')}
           pending={draftLogos.login.kind === 'file'}
           uploading={uploadingSide === 'login'}
@@ -589,14 +593,13 @@ export default function BrandingPage() {
 
       {/* Favicon */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-text-primary">Favicon</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('br.fav.title')}</h2>
         <p className="text-xs text-text-tertiary -mt-1">
-          Shown in the browser tab. Use a square image — it&apos;s scaled down automatically. Like the
-          logo, it can be replaced but not removed.
+          {t('br.fav.intro')}
         </p>
         <LogoUploadSlot
-          label="Favicon"
-          description="Shown in the browser tab for everyone in this workspace."
+          label={t('br.fav.title')}
+          description={t('br.fav.desc')}
           logoUrl={effectiveFavicon}
           pending={draftFavicon.kind === 'file'}
           uploading={uploadingSide === 'favicon'}
@@ -604,20 +607,19 @@ export default function BrandingPage() {
           onUndo={undoFavicon}
           previewBg="bg-bg-tertiary"
           accept="image/png"
-          hint="PNG only · Max 2 MB"
+          hint={t('br.hintPng')}
         />
       </section>
 
       {/* Theme colors — light + dark side by side on desktop, stacked on mobile */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-text-primary">Theme colors</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('br.colors.title')}</h2>
         <p className="text-xs text-text-tertiary -mt-1">
-          Customize the background, text, accent, and nav colors for each theme independently. A theme with no
-          custom colors keeps FilmBill&apos;s original palette.
+          {t('br.colors.intro')}
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <ThemeColorEditor
-            label="Light theme"
+            label={t('br.light')}
             icon={Sun}
             defaults={DEFAULT_LIGHT_TOKENS}
             overrides={draftColors.light}
@@ -625,7 +627,7 @@ export default function BrandingPage() {
             onReset={() => resetThemeDraft('light')}
           />
           <ThemeColorEditor
-            label="Dark theme"
+            label={t('br.dark')}
             icon={Moon}
             defaults={DEFAULT_DARK_TOKENS}
             overrides={draftColors.dark}
@@ -637,10 +639,13 @@ export default function BrandingPage() {
 
       {/* Live preview — of the DRAFT */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-text-primary">Preview</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('br.preview.title')}</h2>
         <p className="text-xs text-text-tertiary -mt-1">
-          Currently showing the <strong>{resolvedTheme === 'light' ? 'light' : 'dark'}</strong> theme logo.
-          {isDirty && <span className="text-status-warning"> Includes unsaved changes.</span>}
+          <SlotText
+            text={t('br.preview.showing', { theme: SLOT })}
+            slot={<strong>{resolvedTheme === 'light' ? t('br.preview.lightWord') : t('br.preview.darkWord')}</strong>}
+          />
+          {isDirty && <span className="text-status-warning"> {t('br.preview.unsaved')}</span>}
         </p>
         <div className="rounded-lg border border-border bg-bg-secondary p-4 flex items-center gap-2.5">
           <div className="h-7 w-7 rounded-md overflow-hidden flex items-center justify-center bg-bg-tertiary shrink-0">
@@ -671,11 +676,10 @@ export default function BrandingPage() {
             disabled={saving}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset name and colors
+            {t('br.resetAll')}
           </Button>
           <p className="text-2xs text-text-tertiary mt-1.5">
-            Staged like any other change — nothing is reset until you save. Logos and the favicon are
-            not affected; they can only be replaced.
+            {t('br.resetNote')}
           </p>
         </section>
       )}
@@ -684,19 +688,19 @@ export default function BrandingPage() {
       {isDirty && (
         <div className="sticky bottom-0 -mx-6 px-6 py-3 border-t border-border bg-bg-primary/95 backdrop-blur flex items-center gap-2">
           <span className="text-xs text-text-secondary flex-1">
-            {saveError ? <span className="text-status-error">{saveError}</span> : 'Unsaved changes'}
+            {saveError ? <span className="text-status-error">{saveError}</span> : t('br.unsavedBar')}
           </span>
           <Button variant="ghost" size="sm" onClick={handleDiscard} disabled={saving}>
-            Discard
+            {t('br.discard')}
           </Button>
           <Button size="sm" onClick={handleSave} disabled={saving}>
-            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save changes'}
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t('settings.saveChanges')}
           </Button>
         </div>
       )}
       {saved && !isDirty && (
         <p className="text-xs text-status-success flex items-center gap-1.5">
-          <Check className="h-3.5 w-3.5" /> Branding saved.
+          <Check className="h-3.5 w-3.5" /> {t('br.savedMsg')}
         </p>
       )}
     </div>
