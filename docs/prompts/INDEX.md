@@ -2175,4 +2175,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 19 — admin, branding and design in German** (web only, no migration): Admin (users, two-factor, services, mail settings and log), Branding and the Design screen (themes, layouts, editor, blocks). Shared `SlotText`; API-sent names translated web-side in `components/design/words.ts`. Open: API messages in the request's language, then date/number formats.
 
+**Slice 20 — the API's own sentences in German** (API only, no migration): `Accept-Language` read by `core/i18n.py`; German catalogue `core/messages/de.json` (118 sentences: the quote, invoice, Zahlungsplan, recurring and call-sheet refusals and the quote/invoice errors, written without Sie/du); every HTTP error detail and every `*_refusal` goes through it. Everything not in the catalogue stays English. Open: the rest of the API's messages, date/number formats.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

@@ -1,7 +1,9 @@
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from .config import settings
 from .routers import (
     admin,
@@ -47,6 +49,7 @@ from .middleware.global_rate_limit import GlobalRateLimitMiddleware
 from .middleware.setup_guard import SetupGuardMiddleware
 from .middleware.account_gate import AccountGateMiddleware
 from .middleware.no_cache_errors import NoCacheErrorsMiddleware
+from .core.i18n import LanguageMiddleware, translate
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -97,6 +100,19 @@ app.add_middleware(SetupGuardMiddleware)
 # returns and anything the setup guard short-circuits before a route is ever
 # reached. Added earlier in this list, it would miss exactly those.
 app.add_middleware(NoCacheErrorsMiddleware)
+# Outermost of all: the language is read from Accept-Language before anything
+# else runs, so every sentence below it, middleware answers included, can be
+# in the language of the person who asked (core/i18n.py).
+app.add_middleware(LanguageMiddleware)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _localised_http_exception(request, exc: StarletteHTTPException):
+    """Every HTTP error's sentence in the request's language, when the catalogue
+    has it; unchanged otherwise."""
+    if isinstance(exc.detail, str):
+        exc.detail = translate(exc.detail)
+    return await http_exception_handler(request, exc)
 
 # Registered here and nowhere else. tests/test_openapi_surface.py pins the
 # resulting tag set and the full path list against a committed snapshot, so

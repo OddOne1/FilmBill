@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from ..core.i18n import tr
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.document import Document, DocumentText
@@ -389,7 +390,7 @@ def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
         linked_budget=_linked(db, membership, doc),
         invoices=_invoices_of(db, doc),
         invoice_refusal=(
-            (invoice_service.source_refusal(doc) if membership.can("invoices.edit") else "Creating invoices needs the invoice editing permission (owner, admin or producer).")
+            (invoice_service.source_refusal(doc) if membership.can("invoices.edit") else tr("Creating invoices needs the invoice editing permission (owner, admin or producer)."))
             if doc.type == "quote"
             else None
         ),

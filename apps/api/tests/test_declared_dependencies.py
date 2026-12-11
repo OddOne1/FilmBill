@@ -30,7 +30,7 @@ ROOTS = (API,)
 # make this check silently pass everything on an older interpreter.
 STDLIB = {
     "abc", "argparse", "ast", "asyncio", "base64", "binascii", "calendar",
-    "collections", "contextlib", "copy", "csv", "dataclasses", "datetime",
+    "collections", "contextlib", "contextvars", "copy", "csv", "dataclasses", "datetime",
     "errno", "fnmatch", "importlib", "sysconfig", "weakref",
     "decimal", "difflib", "email", "enum", "functools", "glob", "gzip",
     "hashlib",

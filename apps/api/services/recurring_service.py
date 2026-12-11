@@ -26,6 +26,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from ..core.i18n import localised
 from ..models.activity import Notification, NotificationType
 from ..models.document import Document
 from ..models.recurring import RecurringInvoice
@@ -58,6 +59,7 @@ def _source(db: Session, membership, doc_id: uuid.UUID) -> Document:
     return row
 
 
+@localised
 def refusal(doc: Document) -> Optional[str]:
     """Why this invoice cannot repeat, or None."""
     if doc.type != inv.INVOICE:
