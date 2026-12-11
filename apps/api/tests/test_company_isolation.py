@@ -227,6 +227,7 @@ def _document_cases(prefix: str) -> dict:
         f"POST {item}/groups": {"body": {"title": "Stolen"}},
         f"POST {item}/groups/{{group_id}}/remove": {"body": {"lines": "with_lines"}},
         f"POST {item}/move": {"body": {"kind": "line", "id": "00000000-0000-4000-8000-000000000001", "index": 0}},
+        f"POST {item}/discard": {"body": {}},
     }
 
 
@@ -435,6 +436,8 @@ CASES: dict[str, object] = {
     "GET /projects/{project_id}": {"body": None},
     "PATCH /projects/{project_id}": {"body": {"name": "Stolen"}},
     "POST /projects/{project_id}/status": {"body": {"status": "archived"}},
+    "GET /projects/{project_id}/delete-check": {"body": None},
+    "POST /projects/{project_id}/discard": {"body": {}},
     "GET /projects/{project_id}/days": {"body": None},
     "POST /projects/{project_id}/days": {
         "body": {"date": "2026-07-01", "type": "shoot"}
@@ -853,6 +856,7 @@ CASES: dict[str, object] = {
     "PUT /call-sheets/{sheet_id}/rows": {"body": {"rows": []}},
     "POST /call-sheets/{sheet_id}/duplicate": {"body": {}},
     "POST /call-sheets/{sheet_id}/archive": {"body": None},
+    "POST /call-sheets/{sheet_id}/discard": {"body": None},
     "POST /call-sheets/{sheet_id}/restore": {"body": None},
     "POST /call-sheets/{sheet_id}/overrides": {"body": {"block_id": "crew", "key": "x", "field": "call", "value": "08:00"}},
     "POST /call-sheets/{sheet_id}/overrides/reset": {"body": {"block_id": "crew", "key": "x"}},
@@ -900,6 +904,7 @@ CASES: dict[str, object] = {
     "POST /quotes/{quote_id}/withdraw": {"body": {"reason": "Stolen"}},
     "POST /quotes/{quote_id}/new-version": {"body": {}},
     "POST /quotes/{quote_id}/revise": {"body": {"reason": "Stolen"}},
+    "POST /quotes/{quote_id}/discard": {"body": {}},
     # Q2: groups, removing, moving, picking, a budget from a quote; and the
     # New quote dialog's options when there is no project.
     "GET /quote-options": {"body": None},
@@ -920,7 +925,6 @@ CASES: dict[str, object] = {
     **_document_cases("/credit-notes"),
     "POST /invoices": {"body": {}, "body_rows": {"party_id": "party_in_b"}},
     "POST /invoices/{doc_id}/copy": {"body": {}},
-    "POST /invoices/{doc_id}/discard": {"body": {}},
     # P3b: Section B of a final invoice.
     "POST /invoices/{doc_id}/additions": {"body": {}},
     # D276: payment reminders. The two settings routes and the list name no row; the

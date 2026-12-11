@@ -1980,6 +1980,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/call-sheets/{sheet_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Call Sheet
+         * @description Delete a call sheet that was never released. A released one is a 409:
+         *     the crew may hold a copy, so it is archived instead.
+         */
+        post: operations["discard_call_sheet_call_sheets__sheet_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/call-sheets/{sheet_id}/duplicate": {
         parameters: {
             query?: never;
@@ -3666,6 +3687,30 @@ export interface paths {
         put?: never;
         /** Remove Adjustment Credit Note */
         post: operations["remove_adjustment_credit_note_credit_notes__doc_id__adjustments__adjustment_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/credit-notes/{doc_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Credit Note
+         * @description Delete a draft invoice or credit note. It leaves every list and has
+         *     no number to leave a gap; a plan invoice's milestone is free again.
+         *     The audit log keeps what was deleted. A finalized one is a 409: an
+         *     invoice is cancelled with a credit note. The answer is the document's
+         *     own shape, one last time.
+         */
+        post: operations["discard_credit_note_credit_notes__doc_id__discard_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5452,9 +5497,11 @@ export interface paths {
         put?: never;
         /**
          * Discard Invoice
-         * @description A draft invoice of a billing plan, made by mistake: it is set aside
-         *     and its milestone is free again. The answer is the quote's plan page
-         *     data in the invoice's shape, one last time.
+         * @description Delete a draft invoice or credit note. It leaves every list and has
+         *     no number to leave a gap; a plan invoice's milestone is free again.
+         *     The audit log keeps what was deleted. A finalized one is a 409: an
+         *     invoice is cancelled with a credit note. The answer is the document's
+         *     own shape, one last time.
          */
         post: operations["discard_invoice_invoices__doc_id__discard_post"];
         delete?: never;
@@ -7405,6 +7452,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/delete-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delete Check
+         * @description Whether this project can be deleted and what would go with it: the
+         *     Delete dialog's text. Reads only.
+         */
+        get: operations["delete_check_projects__project_id__delete_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Project
+         * @description Delete a project and its working material, while nothing in it has to
+         *     be kept (no finalized document, no released call sheet, no booked cost).
+         *     Otherwise a 409 that says what stands in the way; the answer is to archive
+         *     it. Its project number is not given out again.
+         */
+        post: operations["discard_project_projects__project_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/gear": {
         parameters: {
             query?: never;
@@ -8008,6 +8099,29 @@ export interface paths {
         put?: never;
         /** Decline */
         post: operations["decline_quotes__quote_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard
+         * @description Delete a draft quote. A draft has no number, so nothing is left a gap;
+         *     the audit log keeps what was deleted. A finalized quote is a 409: it is
+         *     withdrawn instead (`/withdraw`). Deleting a draft revision of a finalized
+         *     quote brings that quote back as the current version.
+         */
+        post: operations["discard_quotes__quote_id__discard_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11767,6 +11881,19 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** CallSheetDeleted */
+        CallSheetDeleted: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+        };
         /** CallSheetDuplicate */
         CallSheetDuplicate: {
             /** Name */
@@ -15490,7 +15617,7 @@ export interface components {
          */
         InvoiceCreate: {
             /** Language */
-            language?: ("en" | "de") | null;
+            language?: ("de" | "en") | null;
             /**
              * Party Id
              * Format: uuid
@@ -15749,7 +15876,7 @@ export interface components {
         /** InvoiceFromQuote */
         InvoiceFromQuote: {
             /** Language */
-            language?: ("en" | "de") | null;
+            language?: ("de" | "en") | null;
         };
         /** InvoiceList */
         InvoiceList: {
@@ -15832,7 +15959,7 @@ export interface components {
             /** Intro Text */
             intro_text?: string | null;
             /** Language */
-            language?: ("en" | "de") | null;
+            language?: ("de" | "en") | null;
             /** Party Id */
             party_id?: string | null;
             /** Payment Terms Choice */
@@ -19026,6 +19153,28 @@ export interface components {
             /** Wrap Time */
             wrap_time?: string | null;
         };
+        /**
+         * ProjectDeleteCheck
+         * @description What the Delete dialog says before anyone confirms.
+         */
+        ProjectDeleteCheck: {
+            /** Blockers */
+            blockers: string[];
+            /** Can Delete */
+            can_delete: boolean;
+            /** Removes */
+            removes: string[];
+        };
+        /** ProjectDeleted */
+        ProjectDeleted: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** ProjectGearResponse */
         ProjectGearResponse: {
             counts: components["schemas"]["GearStripCounts"];
@@ -19218,6 +19367,19 @@ export interface components {
             title?: string | null;
             /** View Mode */
             view_mode?: ("lines" | "groups") | null;
+        };
+        /**
+         * QuoteDeleted
+         * @description What is left to say about a deleted draft: where to go next.
+         */
+        QuoteDeleted: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Project Id */
+            project_id?: string | null;
         };
         /** QuoteDetail */
         QuoteDetail: {
@@ -24522,6 +24684,39 @@ export interface operations {
             };
         };
     };
+    discard_call_sheet_call_sheets__sheet_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetDeleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     duplicate_call_sheet_call_sheets__sheet_id__duplicate_post: {
         parameters: {
             query?: never;
@@ -27565,6 +27760,39 @@ export interface operations {
             path: {
                 doc_id: string;
                 adjustment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_credit_note_credit_notes__doc_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
             };
             cookie?: never;
         };
@@ -34839,6 +35067,72 @@ export interface operations {
             };
         };
     };
+    delete_check_projects__project_id__delete_check_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDeleteCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_project_projects__project_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDeleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     project_gear_projects__project_id__gear_get: {
         parameters: {
             query?: {
@@ -36051,6 +36345,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DecisionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_quotes__quote_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDeleted"];
                 };
             };
             /** @description Validation Error */

@@ -150,3 +150,26 @@ def test_another_company_and_staff_cannot_delete_a_project(pg_client, world):
         assert pg_client.post(f"/projects/{world['project'].id}/discard", headers=headers, json={}).status_code == 404, who
         assert pg_client.get(f"/projects/{world['project'].id}/delete-check", headers=headers).status_code == 404, who
     assert pg_client.get(f"/projects/{world['project'].id}", headers=_h(world)).status_code == 200
+
+
+def test_the_database_still_refuses_to_delete_history_once_a_sheet_was_released(pg_db, pg_client, world, s3, gotenberg_stub):
+    from sqlalchemy.exc import DBAPIError
+
+    unreleased = _create(pg_client, world)
+    released = _create(pg_client, world)
+    _release(pg_client, world, released["id"])
+    # The one door that opened: events of a sheet nobody ever received.
+    pg_db.execute(text("DELETE FROM call_sheet_events WHERE call_sheet_id = :id"), {"id": unreleased["id"]})
+    pg_db.flush()
+    # Everything else stayed shut: the released sheet's events, its revision, and any update.
+    for statement in (
+        f"DELETE FROM call_sheet_events WHERE call_sheet_id = '{released['id']}'",
+        "DELETE FROM call_sheet_revisions",
+        f"UPDATE call_sheet_events SET kind = 'created' WHERE call_sheet_id = '{released['id']}'",
+        f"UPDATE call_sheet_events SET kind = 'created' WHERE call_sheet_id = '{unreleased['id']}'",
+    ):
+        with pytest.raises(DBAPIError) as caught:
+            pg_db.execute(text(statement))
+            pg_db.flush()
+        pg_db.rollback()
+        assert "is append-only" in str(caught.value), statement

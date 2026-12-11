@@ -237,3 +237,33 @@ describe('the quote screen', () => {
     expect((screen.getByTestId('finalize') as HTMLButtonElement).disabled).toBe(true)
   })
 })
+
+describe('deleting a draft quote', () => {
+  it('asks first, then deletes through the server and goes back to the project\'s quotes', async () => {
+    serve(makeQuote())
+    vi.mocked(api.post).mockResolvedValue({ id: 'q1', project_id: 'p1' } as never)
+    render(<QuoteDetailScreen quoteId="q1" />)
+    fireEvent.click(await screen.findByTestId('delete-draft'))
+    expect(api.post).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByTestId('confirm-delete'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/quotes/q1/discard', {}))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/projects/p1?tab=quotes'))
+  })
+
+  it('a finalized quote has no Delete, only Withdraw', async () => {
+    serve(finalizedQuote())
+    render(<QuoteDetailScreen quoteId="q1" />)
+    await screen.findByTestId('quote-title')
+    expect(screen.queryByTestId('delete-draft')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Withdraw' })).toBeTruthy()
+  })
+
+  it('says why Delete is off for a person who may not edit quotes', async () => {
+    seed(ACCOUNTANT)
+    serve(makeQuote())
+    render(<QuoteDetailScreen quoteId="q1" />)
+    const button = (await screen.findByTestId('delete-draft')) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(button.title).toBe(EDIT_REASON)
+  })
+})

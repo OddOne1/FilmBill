@@ -37,7 +37,7 @@ from .test_invoices_api import (  # noqa: F401 — fixtures are used by name
     world,
 )
 from .test_quote_revise import _revise
-from .test_quotes_api import _budget, _create
+from .test_quotes_api import _budget, _create, _section
 
 
 def _actions(db, entity_id):
@@ -143,3 +143,93 @@ def test_another_company_and_a_role_without_edit_get_a_404(pg_client, world, s3)
     assert pg_client.post(f"/quotes/{quote['id']}/discard", headers=_h(world, "stranger"), json={}).status_code == 404
     assert pg_client.post(f"/quotes/{quote['id']}/discard", headers=_h(world, "staff"), json={}).status_code == 404
     assert pg_client.get(f"/quotes/{quote['id']}", headers=_h(world)).status_code == 200
+
+
+# ─── A project with budgets and documents ───────────────────────────────────
+
+
+def _project_world(client, world):
+    return world["project"]["id"]
+
+
+def _delete_check(client, world, project_id=None):
+    response = client.get(f"/projects/{project_id or world['project']['id']}/delete-check", headers=_h(world))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_a_project_with_budgets_and_draft_documents_is_deleted_with_all_of_them(pg_client, world, s3):
+    from sqlalchemy import text
+
+    from apps.api.database import Base
+    from apps.api.services import project_service
+
+    quote = _create(pg_client, world, BUILDERS["factors"](pg_client, world))
+    invoice = pg_client.post(
+        "/invoices", headers=_h(world),
+        json={"party_id": str(world["orf"].id), "project_id": world["project"]["id"]},
+    )
+    assert invoice.status_code == 201, invoice.text
+    db = world["db"]
+    counts = lambda: {t.name: db.execute(text(f'select count(*) from "{t.name}"')).scalar() for t in Base.metadata.sorted_tables}  # noqa: E731
+    before = counts()
+    assert before["budgets"] >= 1 and before["document_lines"] >= 1 and before["documents"] == 2
+
+    check = _delete_check(pg_client, world)
+    assert check["can_delete"] is True and "2 draft documents" in check["removes"] and "1 budget" in check["removes"]
+    _discard(pg_client, world, f"/projects/{world['project']['id']}/discard")
+
+    db.expire_all()
+    after = counts()
+    for table in ("projects", "documents", "document_lines", "document_groups", "budgets", "budget_sections", "budget_lines"):
+        assert after[table] == 0, table
+    assert {t for t in before if before[t] != after[t]} - {"audit_events"} <= set(project_service.KNOWN_PROJECT_TABLES)
+    # What belongs to the company and not to the project stays: the customer, the number series, the company.
+    for table in ("parties", "companies", "number_series"):
+        assert after[table] == before[table], table
+    assert pg_client.get(f"/quotes/{quote['id']}", headers=_h(world)).status_code == 404
+    assert pg_client.get(f"/invoices/{invoice.json()['id']}", headers=_h(world)).status_code == 404
+
+
+def test_a_finalized_quote_stops_the_delete_and_the_answer_says_archive(pg_client, world, s3, gotenberg_stub):
+    quote = _finalized_quote(pg_client, world, BUILDERS["factors"](pg_client, world))
+    check = _delete_check(pg_client, world)
+    assert check["can_delete"] is False
+    assert any(f"Quote {quote['number']}" in b and "finalized" in b for b in check["blockers"])
+    refused = pg_client.post(f"/projects/{world['project']['id']}/discard", headers=_h(world), json={})
+    assert refused.status_code == 409 and "Archive it instead" in refused.json()["detail"]
+    # Nothing was touched, and archive — the way out the message names — works.
+    assert pg_client.get(f"/projects/{world['project']['id']}", headers=_h(world)).status_code == 200
+    assert world["db"].query(Document).filter(Document.project_id == uuid.UUID(world["project"]["id"])).count() >= 1
+    archived = pg_client.post(f"/projects/{world['project']['id']}/status", headers=_h(world), json={"status": "archived"})
+    assert archived.status_code == 200
+
+
+def test_a_finalized_invoice_stops_the_delete_too(pg_client, world, s3, gotenberg_stub):
+    invoice = _final_invoice(pg_client, world)
+    check = _delete_check(pg_client, world)
+    assert check["can_delete"] is False
+    assert any("finalized documents" in b and invoice["number"] in b for b in check["blockers"])
+
+
+def test_a_booked_cost_stops_the_delete(pg_client, world, s3):
+    budget = _budget(pg_client, world, "Costs")
+    section = _section(pg_client, world, budget["id"], "Crew")
+    response = pg_client.post(
+        f"/budgets/{budget['id']}/actuals", headers=_h(world),
+        json={"section_id": section["id"], "incurred_on": "2026-06-02", "amount": "100.00", "description": "Gaffer tape", "party_id": str(world["supplier"].id)},
+    )
+    assert response.status_code == 201, response.text
+    check = _delete_check(pg_client, world)
+    assert check["can_delete"] is False and any("cost" in b and "booked" in b for b in check["blockers"])
+
+
+def test_a_draft_of_another_project_built_on_this_projects_budget_stops_the_delete(pg_client, world, s3):
+    quote = _create(pg_client, world, BUILDERS["factors"](pg_client, world))
+    # A quote with no project of its own, standing on this project's budget (a rough quote made first).
+    world["db"].query(Document).filter(Document.id == uuid.UUID(quote["id"])).update({"project_id": None})
+    world["db"].commit()
+    check = _delete_check(pg_client, world)
+    assert check["can_delete"] is False and any("built on this project's budget" in b for b in check["blockers"])
+    assert pg_client.post(f"/projects/{world['project']['id']}/discard", headers=_h(world), json={}).status_code == 409
+    assert world["db"].query(Document).filter(Document.id == uuid.UUID(quote["id"])).count() == 1

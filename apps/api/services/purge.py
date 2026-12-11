@@ -76,18 +76,19 @@ def plan(db: Session, root: Table, ids: Iterable[Any]) -> Plan:
 
 
 def execute(db: Session, found: Plan) -> dict[str, int]:
-    """Delete what `plan` found. Children first, in the order the foreign keys
-    allow; links between doomed rows that can be empty are cleared first so
-    that a table pointing at itself, or two tables pointing at each other,
-    cannot block the delete. Returns the count per table."""
-    tables = {name: Base.metadata.tables[name] for name in found}
-    for name, table in tables.items():
+    """Delete what `plan` found, children first (the order `sorted_tables`
+    gives from the foreign keys). Two kinds of link cannot be ordered and are
+    emptied first, where they can be empty: a table pointing at itself (a
+    group inside a group) and a key declared `use_alter`, which is how the
+    models mark the one real cycle (a document and its billing-plan item).
+    Any other link is left alone: setting it to NULL could collide with a
+    unique index of its own. Returns the count per table."""
+    for name in found:
+        table = Base.metadata.tables[name]
         for fk in table.foreign_keys:
-            target = fk.column.table.name
-            if target in found and fk.parent.nullable:
-                db.execute(
-                    update(table).where(_pk(table).in_(list(found[name]))).values({fk.parent.name: None})
-                )
+            circular = fk.column.table is table or bool(fk.use_alter)
+            if circular and fk.parent.nullable and fk.column.table.name in found:
+                db.execute(update(table).where(_pk(table).in_(list(found[name]))).values({fk.parent.name: None}))
     counts: dict[str, int] = {}
     for table in reversed(Base.metadata.sorted_tables):
         if table.name in found:

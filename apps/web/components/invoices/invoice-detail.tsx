@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, ArrowLeft, Download, Loader2, Mail } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DeleteDialog } from '@/components/ui/delete-dialog'
 import { FormGrid, FullRow } from '@/components/ui/form-grid'
 import { Field, fieldClass } from '@/components/design/fields'
 import { errorText } from '@/components/design/design-api'
@@ -66,7 +67,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
   const [preview, setPreview] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
-  const [dialog, setDialog] = React.useState<null | 'finalize' | 'sent' | 'pay' | 'credit' | 'email'>(null)
+  const [dialog, setDialog] = React.useState<null | 'finalize' | 'sent' | 'pay' | 'credit' | 'email' | 'delete'>(null)
   const [voiding, setVoiding] = React.useState<Payment | null>(null)
   const [sentNote, setSentNote] = React.useState('')
 
@@ -249,6 +250,17 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
               Finalize…
             </Button>
             {!canFinalize && <span className="text-xs text-text-tertiary">{INVOICE_FINALIZE_REASON}</span>}
+            <Button
+              size="sm"
+              variant="secondary"
+              className="ml-auto text-status-error"
+              disabled={!canEdit}
+              title={!canEdit ? INVOICE_EDIT_REASON : `Delete this draft ${noun}. It has no number yet, so nothing is left out of the series.`}
+              onClick={() => setDialog('delete')}
+              data-testid="discard-draft"
+            >
+              Delete draft…
+            </Button>
           </>
         ) : (
           <>
@@ -348,31 +360,6 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
               The service now differs from the quote (quote: {formatMoney(doc.plan_quote_net, doc.currency)} net).
             </span>
           ) : null}
-          {doc.can_discard && (
-            <Button
-              size="sm"
-              variant="secondary"
-              className="ml-2"
-              disabled={!canEdit || busy}
-              title={!canEdit ? INVOICE_EDIT_REASON : undefined}
-              data-testid="discard-draft"
-              onClick={() =>
-                void (async () => {
-                  setBusy(true)
-                  setError(null)
-                  try {
-                    await invoiceApi.discard(doc.id)
-                    router.push(`/quotes/${doc.plan_quote?.id ?? ''}`)
-                  } catch (e) {
-                    setError(errorText(e, 'The draft could not be discarded. Try again.'))
-                    setBusy(false)
-                  }
-                })()
-              }
-            >
-              Discard this draft
-            </Button>
-          )}
         </p>
       )}
 
@@ -428,6 +415,22 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
         </section>
       </div>
 
+      {dialog === 'delete' && (
+        <DeleteDialog
+          open
+          onOpenChange={(o) => !o && setDialog(null)}
+          title={`Delete this draft ${noun}?`}
+          description={
+            credit
+              ? 'The draft credit note is deleted. The invoice it corrects stays as it is, and you can start a new credit note for it. The deletion is recorded in the audit log.'
+              : `The draft and its lines are deleted. It has no number yet, so nothing is left out of the invoice numbers.${doc.plan_item_label ? ' Its milestone of the billing plan can be invoiced again.' : ''} The deletion is recorded in the audit log.`
+          }
+          onConfirm={async () => {
+            await docApi.discard(doc.id)
+            router.push(doc.plan_quote ? `/quotes/${doc.plan_quote.id}` : doc.source ? `/${doc.source.type === 'quote' ? 'quotes' : 'invoices'}/${doc.source.id}` : doc.project_id ? `/projects/${doc.project_id}?tab=invoices` : '/invoices')
+          }}
+        />
+      )}
       {dialog === 'finalize' && (
         <FinalizeInvoiceDialog
           doc={doc}

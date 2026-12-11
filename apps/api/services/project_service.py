@@ -418,6 +418,8 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     "budget_commitments", "budget_actuals",
     "documents", "document_groups", "document_lines", "document_adjustments", "document_versions",
     "document_dispatches", "document_payments", "billing_plans", "billing_plan_items",
+    # Reminders hang off a finalized invoice, and a finalized document blocks the delete first.
+    "dunning_notices",
 })
 
 

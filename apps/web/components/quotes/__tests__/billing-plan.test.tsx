@@ -243,6 +243,9 @@ describe('an invoice of a plan', () => {
     expect(banner.textContent).toContain('Anzahlung 50 %')
     expect(screen.getByTestId('plan-quote-link').getAttribute('href')).toBe('/quotes/q9')
     fireEvent.click(screen.getByTestId('discard-draft'))
+    // Nothing is deleted by the first click: the window asks first.
+    expect(api.post).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByTestId('confirm-delete'))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/invoices/i1/discard', {}))
     await waitFor(() => expect(push).toHaveBeenCalledWith('/quotes/q9'))
   })
