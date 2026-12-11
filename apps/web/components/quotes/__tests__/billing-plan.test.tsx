@@ -1,10 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { SWRConfig } from 'swr'
+import de from '@/lib/i18n/messages/de.json'
+import type { Messages } from '@/lib/i18n'
+import { I18nProvider } from '@/components/shared/i18n-provider'
 
 vi.mock('@/lib/api', () => ({
   api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn(), upload: vi.fn(), download: vi.fn() },
   setActiveCompanyId: vi.fn(),
+  setActiveLanguage: vi.fn(),
   ApiError: class ApiError extends Error {
     status = 0
     detail = ''
@@ -257,5 +261,35 @@ describe('an invoice of a plan', () => {
     expect(screen.queryByTestId('plan-banner')).toBeNull()
     expect(screen.queryByTestId('discard-draft')).toBeNull()
     expect(typeof invoiceApi.discard).toBe('function')
+  })
+})
+
+describe('the billing plan panel, in German', () => {
+  it('names the rows, fields and buttons in German and still saves exactly what was typed', async () => {
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/quotes/q1/billing-plan') return NO_PLAN as never
+      throw new Error(`unexpected GET ${path}`)
+    })
+    render(
+      <I18nProvider locale="de" messages={de as Messages} formality="sie">
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+          <BillingPlanPanel quoteId="q1" currency="EUR" canEdit />
+        </SWRConfig>
+      </I18nProvider>,
+    )
+    fireEvent.click(await screen.findByTestId('plan-start'))
+    const rows = screen.getAllByTestId('plan-row')
+    expect(within(rows[0]).getByText('Anzahlung')).toBeTruthy()
+    expect(within(rows[1]).getByText('Schluss')).toBeTruthy()
+    expect(within(rows[1]).getByText('der Rest')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Anteil der Rechnung 1 in Prozent'), { target: { value: '30' } })
+    vi.mocked(api.put).mockResolvedValue(WITH_PLAN as never)
+    fireEvent.click(screen.getByTestId('plan-save'))
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
+    const [, body] = vi.mocked(api.put).mock.calls[0] as [string, { items: Array<{ kind: string; percent: string | null }> }]
+    expect(body.items.map((i) => [i.kind, i.percent])).toEqual([
+      ['advance', '30'],
+      ['final', null],
+    ])
   })
 })

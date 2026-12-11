@@ -28,6 +28,19 @@ export interface Target {
   index: number
 }
 
+/** Says one of the screen's sentences in the person's language (`t` from `useT`). */
+export type Say = (key: TreeWord, params?: { name: string }) => string
+export type TreeWord =
+  | 'ql.tree.gone'
+  | 'ql.tree.top'
+  | 'ql.tree.end'
+  | 'ql.tree.inside'
+  | 'ql.tree.hasGroups'
+  | 'ql.tree.nested'
+  | 'ql.tree.itself'
+  | 'ql.tree.endOfQuote'
+  | 'ql.tree.endOfGroup'
+
 export type Outcome = { ok: true; target: Target } | { ok: false; reason: string }
 
 /** The minimum a caller tells us about the quote, so tests need no fixture. */
@@ -82,18 +95,18 @@ function rowOf(rows: Row[], kind: Kind, id: string): Row | undefined {
  * Why `item` cannot go into `container`, or null when it can — the server's
  * three refusals (quote_service.move), word for word.
  */
-export function refusal(quote: TreeSource, rows: Row[], kind: Kind, id: string, container: string | null): string | null {
+export function refusal(quote: TreeSource, rows: Row[], kind: Kind, id: string, container: string | null, say: Say): string | null {
   if (kind !== 'group' || container === null) return null
   const title = nameOf(quote, 'group', id)
   if (groupSubtree(rows, id).has(container)) {
-    return `“${title}” cannot go inside itself or inside one of its own groups.`
+    return say('ql.tree.inside', { name: title })
   }
   if (childrenOf(rows, id).some((r) => r.kind === 'group')) {
-    return `“${title}” has groups inside it, so it stays at the top level. Groups go two levels deep at most.`
+    return say('ql.tree.hasGroups', { name: title })
   }
   const target = rowOf(rows, 'group', container)
   if (target && target.parent !== null) {
-    return `“${nameOf(quote, 'group', container)}” is already inside a group, so no group can go into it. Groups go two levels deep at most.`
+    return say('ql.tree.nested', { name: nameOf(quote, 'group', container) })
   }
   return null
 }
@@ -116,23 +129,23 @@ function same(a: Target | null, b: Target): boolean {
  * just before or just after it. At the very top or bottom of the quote there
  * is nowhere to go, and the answer says so (the button is not dead: 17c).
  */
-export function step(quote: TreeSource, rows: Row[], kind: Kind, id: string, direction: -1 | 1): Outcome {
+export function step(quote: TreeSource, rows: Row[], kind: Kind, id: string, direction: -1 | 1, say: Say): Outcome {
   const row = rowOf(rows, kind, id)
-  if (!row) return { ok: false, reason: 'This row is no longer on the quote. Reload the page.' }
+  if (!row) return { ok: false, reason: say('ql.tree.gone') }
   const siblings = childrenOf(rows, row.parent)
   const at = siblings.findIndex((r) => r.kind === kind && r.id === id)
   const name = nameOf(quote, kind, id)
   const next = at + direction
   if (next >= 0 && next < siblings.length) return { ok: true, target: { group_id: row.parent, index: next } }
   if (row.parent === null) {
-    return { ok: false, reason: direction < 0 ? `“${name}” is already at the top of the quote.` : `“${name}” is already at the end of the quote.` }
+    return { ok: false, reason: say(direction < 0 ? 'ql.tree.top' : 'ql.tree.end', { name }) }
   }
   const parent = rowOf(rows, 'group', row.parent)
-  if (!parent) return { ok: false, reason: 'This row is no longer on the quote. Reload the page.' }
+  if (!parent) return { ok: false, reason: say('ql.tree.gone') }
   const outer = childrenOf(rows, parent.parent)
   const parentAt = outer.findIndex((r) => r.kind === 'group' && r.id === parent.id)
   const target = { group_id: parent.parent, index: direction < 0 ? parentAt : parentAt + 1 }
-  const why = refusal(quote, rows, kind, id, target.group_id)
+  const why = refusal(quote, rows, kind, id, target.group_id, say)
   return why ? { ok: false, reason: why } : { ok: true, target }
 }
 
@@ -147,14 +160,14 @@ export interface Destination {
  * item may go into. A group it may not go into is left out of the list; the
  * same group is refused with its reason when it is the drop point of a drag.
  */
-export function destinations(quote: TreeSource, rows: Row[], kind: Kind, id: string): Destination[] {
+export function destinations(quote: TreeSource, rows: Row[], kind: Kind, id: string, say: Say): Destination[] {
   const row = rowOf(rows, kind, id)
   const out: Destination[] = []
-  if (row?.parent !== null) out.push({ group_id: null, label: 'End of the quote' })
+  if (row?.parent !== null) out.push({ group_id: null, label: say('ql.tree.endOfQuote') })
   for (const r of rows) {
     if (r.kind !== 'group' || r.id === row?.parent) continue
-    if (refusal(quote, rows, kind, id, r.id)) continue
-    out.push({ group_id: r.id, label: `End of “${nameOf(quote, 'group', r.id)}”` })
+    if (refusal(quote, rows, kind, id, r.id, say)) continue
+    out.push({ group_id: r.id, label: say('ql.tree.endOfGroup', { name: nameOf(quote, 'group', r.id) }) })
   }
   return out
 }
@@ -189,7 +202,7 @@ export interface Drop {
  * there is "into itself", refused with the server's sentence. Dropping where
  * the item already is changes nothing (`target: null`) and sends nothing.
  */
-export function dropAt(quote: TreeSource, rows: Row[], boxes: Box[], kind: Kind, id: string, y: number): Drop {
+export function dropAt(quote: TreeSource, rows: Row[], boxes: Box[], kind: Kind, id: string, y: number, say: Say): Drop {
   const inside = kind === 'group' ? groupSubtree(rows, id) : new Set<string>()
   const moving = (r: Row) => (r.kind === kind && r.id === id) || (r.parent !== null && inside.has(r.parent))
   const visible = boxes.filter((b) => b.bottom > b.top)
@@ -209,7 +222,7 @@ export function dropAt(quote: TreeSource, rows: Row[], boxes: Box[], kind: Kind,
     if (moving(row)) {
       if (row.kind === kind && row.id === id) return { outcome: { ok: true, target: null }, line: null }
       return {
-        outcome: { ok: false, reason: refusal(quote, rows, kind, id, row.kind === 'group' ? row.id : row.parent) ?? `“${nameOf(quote, kind, id)}” cannot go inside itself.` },
+        outcome: { ok: false, reason: refusal(quote, rows, kind, id, row.kind === 'group' ? row.id : row.parent, say) ?? say('ql.tree.itself', { name: nameOf(quote, kind, id) }) },
         line: { y: upper ? over.top : over.bottom, depth: row.depth },
       }
     }
@@ -218,7 +231,7 @@ export function dropAt(quote: TreeSource, rows: Row[], boxes: Box[], kind: Kind,
     else place = { container: row.parent, before: null, after: row, y: over.bottom, depth: row.depth }
   }
 
-  const why = refusal(quote, rows, kind, id, place.container)
+  const why = refusal(quote, rows, kind, id, place.container, say)
   const line = { y: place.y, depth: place.depth }
   if (why) return { outcome: { ok: false, reason: why }, line }
 

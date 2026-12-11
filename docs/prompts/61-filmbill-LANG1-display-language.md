@@ -40,3 +40,7 @@ Pages, lists, filters, create dialogs, status and reason words. Keys `quotes.*`,
 ## Slice 7: the quote dialogs
 
 `quote-dialogs.tsx`. Keys `qd.*`; the refresh list uses `qd.lostEdits_one/_other`.
+
+## Slice 7b: billing plan, email window, line editor
+
+`billing-plan.tsx` (`bp.*`), `quote-email.tsx` (`qe.*`, noun mapped, gender-neutral German), `quote-lines.tsx` (`ql.*`). `quote-tree.ts` takes a `say` function for its refusal sentences instead of writing English itself.
