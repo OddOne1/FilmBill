@@ -52,3 +52,7 @@ Pages, lists, filters, create dialogs, status and reason words. Keys `quotes.*`,
 ## Slice 9: contacts
 
 The contacts list, the new-contact panel, quick add, crew tab and import, the hierarchy view and the contact page (all tabs) in German. Keys `ct.*` and `cd.*`. Test: `app/(dashboard)/contacts/__tests__/contacts-german.test.tsx`. Not yet German: `crew-availability.tsx` (needs the calendar's day-type words).
+
+## Slice 10: project calendar, Crew and Gear
+
+The calendar tab (month grid, new-strip form, booked days, strip panel with location section), the Crew and Gear sections of a strip and the Crew and Gear tabs, the shared `InheritedTime` field and the crew planner in German. Keys `dt.*`, `cal.*`, `sp.*`, `sl.*`, `sc.*`, `sg.*`, `pc.*`, `pg.*`, `it.*`, `ca.*`. `useCalendarWords()` gives the day-type words, strip names, counts line and locale-aware dates. "Strip" = "Abschnitt". Test: `projects/__tests__/calendar-german.test.tsx`.

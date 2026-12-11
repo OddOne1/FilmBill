@@ -144,8 +144,11 @@ export function dayLabel(date: IsoDate, withYear = false, locale = 'en-GB'): str
   })
 }
 
-export function weekdayLetter(date: IsoDate): string {
-  return ['M', 'T', 'W', 'T', 'F', 'S', 'S'][weekday(date)]
+export function weekdayLetter(date: IsoDate, locale = 'en-GB'): string {
+  const letters = locale.startsWith('de')
+    ? ['M', 'D', 'M', 'D', 'F', 'S', 'S']
+    : ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+  return letters[weekday(date)]
 }
 
 export function todayIso(): IsoDate {

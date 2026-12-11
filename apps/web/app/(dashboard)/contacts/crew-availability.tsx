@@ -5,12 +5,14 @@ import Link from 'next/link'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { addDays, dayLabel, todayIso, type IsoDate } from '@/lib/calendar-dates'
+import { addDays, todayIso, type IsoDate } from '@/lib/calendar-dates'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
 import { useUrlParam } from '@/lib/use-url-state'
 import { PlannerGrid } from '@/components/shared/planner-grid'
 import type { CrewAvailability, CrewAvailabilityDay, CrewAvailabilityPerson, ProjectPage } from '@/types'
 import { DAY_TYPES } from '../projects/projects-chrome'
-import { SCHEDULED_HATCH, typeColour, typeLabel } from '../projects/[id]/calendar/shared'
+import { SCHEDULED_HATCH, typeColour, useCalendarWords } from '../projects/[id]/calendar/shared'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * The crew planner (B2c-1; Contacts → Crew → Availability and Catalog →
@@ -33,7 +35,10 @@ import { SCHEDULED_HATCH, typeColour, typeLabel } from '../projects/[id]/calenda
  * out here: states, types and roles are the API's (`GET /crew/availability`).
  */
 
-const STATUS_WORD: Record<string, string> = { booked: 'booked', scheduled: 'scheduled' }
+/** A booking status in the reader's language. */
+function statusWord(t: TranslateFn, status: string | null | undefined): string | null | undefined {
+  return status === 'booked' || status === 'scheduled' ? t(`sc.status.${status}` as MessageKey) : status
+}
 const SPANS = [7, 14, 31]
 
 type Entry = CrewAvailabilityDay['entries'][number]
@@ -45,9 +50,9 @@ export function roleSummary(roles: string[]): string {
 }
 
 /** One hover line per booking: "1000m · Shoot · DoP · booked". */
-export function bookingLine(entry: Entry): string {
-  if (entry.kind === 'unavailable') return `Not available${entry.reason ? ` · ${entry.reason}` : ''}`
-  return [entry.project_name, entry.day_type ? typeLabel(entry.day_type) : null, entry.role_name, STATUS_WORD[entry.status ?? ''] ?? entry.status]
+export function bookingLine(entry: Entry, t: TranslateFn, typeLabel: (type: string) => string): string {
+  if (entry.kind === 'unavailable') return entry.reason ? t('ca.notAvailableReason', { reason: entry.reason }) : t('ca.notAvailable')
+  return [entry.project_name, entry.day_type ? typeLabel(entry.day_type) : null, entry.role_name, statusWord(t, entry.status)]
     .filter(Boolean)
     .join(' · ')
 }
@@ -77,6 +82,7 @@ export function CrewAvailabilityView({
    *  whose crew list has a `role` of its own. */
   roleKey?: string
 }) {
+  const t = useT()
   const [from, setFrom] = React.useState<IsoDate>(() => todayIso())
   const [span, setSpan] = React.useState(7)
   const [roleParam, setRoleParam] = useUrlParam<string>(roleKey, '')
@@ -111,52 +117,52 @@ export function CrewAvailabilityView({
           setData(loaded)
           setError(null)
         })
-        .catch((err) => setError(err instanceof ApiError ? err.detail : 'The availability could not be loaded. Try again.'))
+        .catch((err) => setError(err instanceof ApiError ? err.detail : t('ca.loadFailed')))
     }, 150)
     return () => clearTimeout(handle)
-  }, [from, to, role, maxRate, projectId, canSeeRates, partyId, who])
+  }, [from, to, role, maxRate, projectId, canSeeRates, partyId, who, t])
 
   return (
     <div data-testid="crew-availability" className="mt-4">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <button type="button" aria-label="Earlier" onClick={() => setFrom(addDays(from, -span))} className="rounded border border-border p-1">
+        <button type="button" aria-label={t('ca.earlier')} onClick={() => setFrom(addDays(from, -span))} className="rounded border border-border p-1">
           <ChevronLeft className="h-3.5 w-3.5" />
         </button>
         <input
           type="date"
-          aria-label="From"
+          aria-label={t('ca.from')}
           data-testid="crew-availability-from"
           value={from}
           onChange={(event) => event.target.value && setFrom(event.target.value)}
           className="h-8 rounded-md border border-border bg-bg-secondary px-2"
         />
-        <button type="button" aria-label="Later" onClick={() => setFrom(addDays(from, span))} className="rounded border border-border p-1">
+        <button type="button" aria-label={t('ca.later')} onClick={() => setFrom(addDays(from, span))} className="rounded border border-border p-1">
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
-        <select aria-label="Days shown" value={span} onChange={(event) => setSpan(Number(event.target.value))} className="h-8 rounded-md border border-border bg-bg-secondary px-1">
+        <select aria-label={t('ca.daysShown')} value={span} onChange={(event) => setSpan(Number(event.target.value))} className="h-8 rounded-md border border-border bg-bg-secondary px-1">
           {SPANS.map((n) => (
             <option key={n} value={n}>
-              {n} days
+              {t('ca.nDays', { count: n })}
             </option>
           ))}
         </select>
         <input
           type="search"
-          aria-label="Name"
+          aria-label={t('ca.name')}
           data-testid="crew-availability-search"
           value={who}
           onChange={(event) => setWho(event.target.value)}
-          placeholder="Name or role"
+          placeholder={t('ca.nameOrRole')}
           className="h-8 w-36 rounded-md border border-border bg-bg-secondary px-2"
         />
         <select
-          aria-label="Role"
+          aria-label={t('ca.role')}
           data-testid="crew-availability-role"
           value={role}
           onChange={(event) => setRoleParam(event.target.value)}
           className="h-8 rounded-md border border-border bg-bg-secondary px-1"
         >
-          <option value="">All roles</option>
+          <option value="">{t('ca.allRoles')}</option>
           {laborItems.map((item) => (
             <option key={item.item_id} value={item.item_id}>
               {item.name}
@@ -165,23 +171,23 @@ export function CrewAvailabilityView({
         </select>
         {canSeeRates && (
           <input
-            aria-label="Maximum day rate"
+            aria-label={t('ca.maxRateAria')}
             data-testid="crew-availability-max-rate"
             inputMode="decimal"
             value={maxRate}
             onChange={(event) => setMaxRate(event.target.value)}
-            placeholder="Max day rate"
+            placeholder={t('ca.maxRate')}
             className="h-8 w-24 rounded-md border border-border bg-bg-secondary px-2"
           />
         )}
         <select
-          aria-label="Project"
+          aria-label={t('ca.project')}
           data-testid="crew-availability-project"
           value={projectId}
           onChange={(event) => setProjectId(event.target.value)}
           className="h-8 rounded-md border border-border bg-bg-secondary px-1"
         >
-          <option value="">All projects</option>
+          <option value="">{t('ca.allProjects')}</option>
           {projects.map((project) => (
             <option key={project.id} value={project.id}>
               {project.name}
@@ -195,7 +201,7 @@ export function CrewAvailabilityView({
             onClick={() => onClearPerson?.()}
             className="rounded-full border border-border px-2 py-0.5 text-text-secondary hover:text-text-primary"
           >
-            One person · show everyone
+            {t('ca.onePerson')}
           </button>
         )}
       </div>
@@ -209,7 +215,7 @@ export function CrewAvailabilityView({
       )}
       {data && data.people.length === 0 && (
         <p data-testid="crew-availability-empty" className="mt-4 text-sm text-text-secondary">
-          Nobody in the crew list matches these filters. Clear the name, role, rate or project to see everyone.
+          {t('ca.empty')}
         </p>
       )}
       {data && data.people.length > 0 && (
@@ -217,7 +223,7 @@ export function CrewAvailabilityView({
           dates={(data.people[0]?.days ?? []).map((day) => day.date)}
           rows={data.people}
           rowKey={(person) => person.party_id}
-          rowLabel="Person"
+          rowLabel={t('ca.person')}
           rowTestId="crew-availability-row"
           rowHeader={(person) => (
             <span title={person.roles.join(', ') || undefined}>
@@ -246,21 +252,23 @@ export function CrewAvailabilityView({
 }
 
 function Legend() {
+  const t = useT()
+  const { typeLabel } = useCalendarWords()
   return (
     <div data-testid="crew-availability-legend" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-tertiary">
       <span className="inline-flex items-center gap-1">
-        <span className="h-2.5 w-3 rounded-sm bg-accent" /> booked
+        <span className="h-2.5 w-3 rounded-sm bg-accent" /> {t('ca.legendBooked')}
       </span>
       <span className="inline-flex items-center gap-1">
-        <span className={cn('h-2.5 w-3 rounded-sm bg-accent', SCHEDULED_HATCH)} /> scheduled
+        <span className={cn('h-2.5 w-3 rounded-sm bg-accent', SCHEDULED_HATCH)} /> {t('ca.legendScheduled')}
       </span>
       <span className="inline-flex items-center gap-1">
-        <span className="flex h-2.5 w-3 items-center justify-center rounded-sm bg-text-tertiary/40 text-[8px] leading-none">×</span> not available
+        <span className="flex h-2.5 w-3 items-center justify-center rounded-sm bg-text-tertiary/40 text-[8px] leading-none">×</span> {t('ca.legendNotAvailable')}
       </span>
       <span className="inline-flex items-center gap-1">
-        <span className="h-2.5 w-3 rounded-sm border border-border" /> free
+        <span className="h-2.5 w-3 rounded-sm border border-border" /> {t('ca.legendFree')}
       </span>
-      <span className="ml-2">Colour = the day’s type:</span>
+      <span className="ml-2">{t('ca.legendColour')}</span>
       {DAY_TYPES.filter((type) => type !== 'off').map((type) => (
         <span key={type} className="inline-flex items-center gap-1">
           <span className={cn('h-2 w-2 rounded-full', typeColour(type))} />
@@ -280,7 +288,9 @@ function CrewCell({
   day: CrewAvailabilityDay
   onOpen: (x: number, y: number) => void
 }) {
-  const lines = day.entries.map(bookingLine)
+  const t = useT()
+  const { typeLabel, dayLabel } = useCalendarWords()
+  const lines = day.entries.map((entry) => bookingLine(entry, t, typeLabel))
   const many = day.entries.length > 1
   return (
     <button
@@ -288,8 +298,8 @@ function CrewCell({
       data-testid="crew-availability-cell"
       data-state={day.state}
       data-clash={day.clash ? 'true' : undefined}
-      title={lines.length ? lines.join('\n') : 'free'}
-      aria-label={`${person.name}, ${dayLabel(day.date, true)}: ${lines.length ? lines.join('; ') : 'free'}`}
+      title={lines.length ? lines.join('\n') : t('ca.free')}
+      aria-label={t('ca.cellAria', { name: person.name, day: dayLabel(day.date, true), lines: lines.length ? lines.join('; ') : t('ca.free') })}
       onClick={(event) => {
         const rect = event.currentTarget.getBoundingClientRect()
         onOpen(rect.left, rect.bottom)
@@ -337,6 +347,8 @@ function DayPopup({
   y: number
   onClose: () => void
 }) {
+  const t = useT()
+  const { typeLabel, dayLabel } = useCalendarWords()
   const panel = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
     panel.current?.focus()
@@ -357,7 +369,7 @@ function DayPopup({
       ref={panel}
       tabIndex={-1}
       role="dialog"
-      aria-label={`${person.name}, ${dayLabel(day.date, true)}`}
+      aria-label={t('ca.dialogAria', { name: person.name, day: dayLabel(day.date, true) })}
       data-testid="crew-day-popup"
       style={{ left: Math.max(8, left), top: y + 4 }}
       className="fixed z-50 w-80 rounded-md border border-border bg-bg-primary p-3 text-xs shadow-lg outline-none"
@@ -366,26 +378,26 @@ function DayPopup({
         <p className="font-medium text-text-primary">
           {person.name} · {dayLabel(day.date, true)}
         </p>
-        <button type="button" aria-label="Close" onClick={onClose} className="text-text-tertiary hover:text-text-primary">
+        <button type="button" aria-label={t('ca.close')} onClick={onClose} className="text-text-tertiary hover:text-text-primary">
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
       {day.entries.length === 0 ? (
-        <p className="mt-2 text-text-secondary">Free: nothing booked on this day.</p>
+        <p className="mt-2 text-text-secondary">{t('ca.nothing')}</p>
       ) : (
         <ul className="mt-2 divide-y divide-border">
           {day.entries.map((entry, index) => (
             <li key={index} data-testid="crew-popup-entry" className="flex items-start gap-2 py-1.5">
               <span className={cn('mt-0.5 h-3 w-3 shrink-0 rounded-sm', partClass(entry))} />
               {entry.kind === 'unavailable' ? (
-                <span className="text-text-secondary">Not available{entry.reason ? `: ${entry.reason}` : ''}</span>
+                <span className="text-text-secondary">{entry.reason ? t('ca.notAvailableColon', { reason: entry.reason }) : t('ca.notAvailable')}</span>
               ) : (
                 <span className="min-w-0 flex-1">
                   <span className="block text-text-primary">
                     {entry.project_name} · {entry.strip_name}
                   </span>
                   <span className="block text-text-secondary">
-                    {[entry.day_type ? typeLabel(entry.day_type) : null, entry.role_name ?? 'no role given', STATUS_WORD[entry.status ?? ''] ?? entry.status]
+                    {[entry.day_type ? typeLabel(entry.day_type) : null, entry.role_name ?? t('ca.noRoleGiven'), statusWord(t, entry.status)]
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
@@ -395,7 +407,7 @@ function DayPopup({
                       href={`/projects/${entry.project_id}?tab=calendar&strip=${entry.block_id}`}
                       className="text-accent hover:underline"
                     >
-                      Open the strip →
+                      {t('ca.openStrip')}
                     </Link>
                   )}
                 </span>
@@ -405,7 +417,7 @@ function DayPopup({
         </ul>
       )}
       {day.clash && (
-        <p className="mt-2 text-status-warning">{person.name} has more than one thing on this day. Check with them which one holds.</p>
+        <p className="mt-2 text-status-warning">{t('ca.clash', { name: person.name })}</p>
       )}
     </div>
   )
