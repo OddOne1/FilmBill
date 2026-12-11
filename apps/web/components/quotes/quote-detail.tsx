@@ -411,7 +411,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
       </div>
       {quote.status !== 'draft' && (
         <div className="mt-3">
-          <BillingPlanPanel quoteId={quote.id} currency={quote.currency} canEdit={can('invoices.edit')} />
+          <BillingPlanPanel quoteId={quote.id} currency={quote.currency} canEdit={can('invoices.edit')} projectId={quote.project_id} />
         </div>
       )}
 

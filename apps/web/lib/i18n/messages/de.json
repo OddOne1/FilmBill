@@ -2375,5 +2375,8 @@
   "stops.duplicateNameFirst": "Zuerst einen Namen für den neuen Eintrag ({word}) eingeben.",
   "stops.duplicateDateFirst": "Zuerst den Tag wählen, an dem der erste Streifen beginnen soll; die anderen Streifen behalten ihren Abstand dazu.",
   "stops.duplicateGo": "Duplizieren",
-  "stops.duplicated": "{name} wurde angelegt. Streifen kopiert: {strips}, Budgets kopiert: {budgets}."
+  "stops.duplicated": "{name} wurde angelegt. Streifen kopiert: {strips}, Budgets kopiert: {budgets}.",
+  "bp.stopOf": "Zuordnung ({word}) der Rechnung {n}",
+  "bp.stopSame": "Wo das Angebot liegt",
+  "bp.stopIn": "in {name}"
 }
