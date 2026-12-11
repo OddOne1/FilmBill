@@ -114,6 +114,8 @@ export function useInvoiceWords() {
     finalizedReason: t('invoices.finalizedReason'),
     paymentReason: t('invoices.paymentReason'),
     finalizeReason: t('invoices.finalizeReason'),
+    method: (method: string) =>
+      method in PAYMENT_METHOD_LABELS ? t(`inv.method.${method}` as MessageKey) : method,
   }
 }
 

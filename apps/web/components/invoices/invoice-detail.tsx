@@ -24,23 +24,19 @@ import { InvoiceStatusBadge } from './invoices-list'
 import { RepeatPanel } from './recurring'
 import { CreditNoteDialog, FinalizeInvoiceDialog, PaymentDialog, VoidPaymentDialog } from './invoice-dialogs'
 import { cn } from '@/lib/utils'
+import { useT, useIntlLocale } from '@/components/shared/i18n-provider'
 import {
-  documentNumber,
-  INVOICE_EDIT_REASON,
-  INVOICE_FINALIZE_REASON,
-  INVOICE_FINALIZED_REASON,
   invoiceApi,
   invoiceApiFor,
-  PAYMENT_METHOD_LABELS,
-  PAYMENT_REASON,
   shortDate,
+  useInvoiceWords,
   type DocKind,
   type InvoiceDetail,
   type Payment,
 } from './invoice-api'
 
-function when(iso: string): string {
-  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+function when(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 /**
@@ -54,8 +50,16 @@ function when(iso: string): string {
  */
 export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; documentId: string }) {
   const router = useRouter()
+  const t = useT()
+  const words = useInvoiceWords()
+  const INVOICE_EDIT_REASON = words.editReason
+  const INVOICE_FINALIZED_REASON = words.finalizedReason
+  const INVOICE_FINALIZE_REASON = words.finalizeReason
+  const PAYMENT_REASON = words.paymentReason
   const credit = kind === 'credit_note'
   const noun = credit ? 'credit note' : 'invoice'
+  const nounLabel = t(credit ? 'qe.noun.credit_note' : 'qe.noun.invoice')
+  const draftWord = t(credit ? 'inv.draftWord.credit' : 'inv.draftWord.invoice')
   const base = credit ? '/credit-notes' : '/invoices'
   const docApi = React.useMemo(() => invoiceApiFor(kind), [kind])
   const activeCompanyId = useCompanyStore((s) => s.activeCompanyId)
@@ -118,11 +122,11 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
         show(d)
         setError(null)
       })
-      .catch((e) => live && setError(errorText(e, `The ${noun} could not be loaded. Reload the page.`)))
+      .catch((e) => live && setError(errorText(e, t('inv.loadFailed', { noun: nounLabel }))))
     return () => {
       live = false
     }
-  }, [docApi, documentId, canView, activeCompanyId, show, noun])
+  }, [docApi, documentId, canView, activeCompanyId, show, t, nounLabel])
 
   // The editor's calls answer with the whole document; here it is always an
   // invoice or credit note, which is a quote's shape plus its own fields.
@@ -145,7 +149,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
       saveBlob(await (draft ? docApi.draftPdf(doc.id) : docApi.pdf(doc.id)), draft ? `${noun.replace(' ', '-')}-draft.pdf` : `${doc.number}.pdf`)
       if (!draft) show(await docApi.get(doc.id))
     } catch (e) {
-      setError(errorText(e, 'The PDF could not be made. Try again in a minute.'))
+      setError(errorText(e, t('quote.pdfFailed')))
     }
   }
 
@@ -158,16 +162,16 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
         `${doc.number}-${which === 'xrechnung' ? 'xrechnung' : 'factur-x'}.xml`,
       )
     } catch (e) {
-      setError(errorText(e, 'The XML file could not be loaded. Try again in a minute.'))
+      setError(errorText(e, t('inv.xmlFailed')))
     }
   }
 
-  const title = credit ? 'Credit note' : 'Invoice'
+  const title = t(credit ? 'inv.titleCredit' : 'inv.titleInvoice')
   if (loaded && !canView) {
     return (
       <div className="p-8">
         <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
-        <p className="mt-2 text-sm text-text-secondary">Invoices are for owners, admins, accountants and producers.</p>
+        <p className="mt-2 text-sm text-text-secondary">{t('inv.noAccess')}</p>
       </div>
     )
   }
@@ -182,7 +186,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
           </p>
         ) : (
           <div className="mt-8 flex items-center gap-2 text-sm text-text-secondary">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading the {noun}…
+            <Loader2 className="h-4 w-4 animate-spin" /> {t('inv.loading', { noun: nounLabel })}
           </div>
         )}
       </div>
@@ -203,11 +207,11 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
   const payWhy = !canPay
     ? PAYMENT_REASON
     : draft
-      ? 'Finalize the invoice first; a payment is recorded on a numbered invoice.'
+      ? t('inv.payFirst')
       : cancelled
-        ? 'This invoice is credited in full, so nothing is open.'
+        ? t('inv.creditedInFull')
         : Number(doc.open ?? 0) <= 0
-          ? 'This invoice is paid in full.'
+          ? t('inv.paidInFull')
           : null
   const creditWhy = !canEdit ? INVOICE_EDIT_REASON : (doc.credit_refusal ?? null)
 
@@ -216,7 +220,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
       <BackLink />
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-semibold text-text-primary" data-testid="invoice-title">
-          {title} {documentNumber(doc, kind)}
+          {title} {doc.number ?? t('docs.draft')}
         </h1>
         <InvoiceStatusBadge status={doc.display_status} />
         <span className="text-sm text-text-secondary">
@@ -234,13 +238,13 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
             <>
               {' '}
               ·{' '}
-              {credit ? 'Credit for ' : 'From '}
+              {t(credit ? 'inv.creditFor' : 'inv.from')}
               <Link
                 href={`${doc.source.type === 'quote' ? '/quotes' : '/invoices'}/${doc.source.id}`}
                 className="text-accent hover:underline"
                 data-testid="source-link"
               >
-                {doc.source.type === 'quote' ? 'quote' : 'invoice'} {doc.source.number ?? 'draft'}
+                {t(doc.source.type === 'quote' ? 'inv.srcQuote' : 'inv.srcInvoice')} {doc.source.number ?? t('inv.draftLower')}
               </Link>
             </>
           )}
@@ -252,7 +256,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
         {draft ? (
           <>
             <Button size="sm" variant="secondary" onClick={() => void download(true)}>
-              <Download className="h-3.5 w-3.5" /> Draft PDF
+              <Download className="h-3.5 w-3.5" /> {t('quote.draftPdf')}
             </Button>
             <Button
               size="sm"
@@ -261,7 +265,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
               onClick={() => setDialog('finalize')}
               data-testid="finalize"
             >
-              Finalize…
+              {t('quote.finalize')}
             </Button>
             {!canFinalize && <span className="text-xs text-text-tertiary">{INVOICE_FINALIZE_REASON}</span>}
             <Button
@@ -269,47 +273,47 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
               variant="secondary"
               className="ml-auto text-status-error"
               disabled={!canEdit}
-              title={!canEdit ? INVOICE_EDIT_REASON : `Delete this draft ${noun}. It has no number yet, so nothing is left out of the series.`}
+              title={!canEdit ? INVOICE_EDIT_REASON : t('inv.deleteTip', { draft: draftWord })}
               onClick={() => setDialog('delete')}
               data-testid="discard-draft"
             >
-              Delete draft…
+              {t('quote.deleteDraft')}
             </Button>
           </>
         ) : (
           <>
             <Button size="sm" variant="secondary" onClick={() => void download(false)} data-testid="download-pdf">
-              <Download className="h-3.5 w-3.5" /> Download PDF
+              <Download className="h-3.5 w-3.5" /> {t('quote.downloadPdf')}
             </Button>
             {doc.e_invoice?.embedded && (
               <Button
                 size="sm"
                 variant="secondary"
                 onClick={() => void downloadXml('embedded')}
-                title="The structured data inside the PDF (Factur-X, EN 16931), as its own file"
+                title={t('inv.eInvoiceTip')}
                 data-testid="download-einvoice-xml"
               >
-                <Download className="h-3.5 w-3.5" /> E-invoice XML
+                <Download className="h-3.5 w-3.5" /> {t('inv.eInvoiceXml')}
               </Button>
             )}
             {doc.e_invoice?.xrechnung && (
               <Button size="sm" variant="secondary" onClick={() => void downloadXml('xrechnung')} data-testid="download-xrechnung-xml">
-                <Download className="h-3.5 w-3.5" /> XRechnung XML
+                <Download className="h-3.5 w-3.5" /> {t('inv.xrechnungXml')}
               </Button>
             )}
             <Button size="sm" variant="secondary" disabled={!canEdit} title={editWhy ?? undefined} onClick={() => setDialog('email')} data-testid="send-email">
-              <Mail className="h-3.5 w-3.5" /> Review and send…
+              <Mail className="h-3.5 w-3.5" /> {t('quote.reviewSend')}
             </Button>
             <Button size="sm" variant="secondary" disabled={!canEdit} title={editWhy ?? undefined} onClick={() => setDialog('sent')} data-testid="mark-sent">
-              Mark as sent
+              {t('quote.markSent')}
             </Button>
             {!credit && (
               <>
                 <Button size="sm" disabled={!!payWhy} title={payWhy ?? undefined} onClick={() => setDialog('pay')} data-testid="record-payment">
-                  Record payment
+                  {t('inv.recordPayment')}
                 </Button>
                 <Button size="sm" variant="secondary" disabled={!!creditWhy} title={creditWhy ?? undefined} onClick={() => setDialog('credit')} data-testid="create-credit-note">
-                  Create credit note
+                  {t('inv.createCredit')}
                 </Button>
                 <Button
                   size="sm"
@@ -325,14 +329,14 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
                         const next = await invoiceApi.copy(doc.id)
                         router.push(`/invoices/${next.id}`)
                       } catch (e) {
-                        setError(errorText(e, 'The copy could not be made. Try again.'))
+                        setError(errorText(e, t('inv.copyFailed')))
                       } finally {
                         setBusy(false)
                       }
                     })()
                   }
                 >
-                  Copy as new draft
+                  {t('inv.copyDraft')}
                 </Button>
               </>
             )}
@@ -342,7 +346,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
           value={doc.language}
           editable={editable}
           reason={draft ? editWhy : INVOICE_FINALIZED_REASON}
-          onChange={(language) => act(() => docApi.update(doc.id, { language }), 'The change was not saved. Try again.')}
+          onChange={(language) => act(() => docApi.update(doc.id, { language }), t('quote.saveFailed'))}
         />
       </div>
       {!draft && !credit && !doc.plan_kind && <RepeatPanel invoiceId={doc.id} canEdit={canEdit} />}
@@ -377,19 +381,19 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
 
       {doc.plan_item_label && doc.plan_quote && (
         <p className="mt-3 rounded-md border border-border-subtle bg-bg-secondary px-3 py-2 text-sm text-text-primary" data-testid="plan-banner">
-          Invoice of a billing plan: {doc.plan_item_label}, from quote{' '}
+          {t('inv.planBanner', { label: doc.plan_item_label })}
           <Link href={`/quotes/${doc.plan_quote.id}`} className="text-accent hover:underline" data-testid="plan-quote-link">
-            {doc.plan_quote.number ?? 'draft'}
+            {doc.plan_quote.number ?? t('inv.draftLower')}
           </Link>
           .{' '}
           {draft && doc.lines_locked_reason ? doc.lines_locked_reason : null}
           {draft && !doc.lines_locked_reason && doc.plan_position === 1
-            ? 'This is the first invoice: you can still change its lines. Finalizing it locks them, and the later invoices are made from them.'
+            ? t('inv.planFirst')
             : null}
           {draft && doc.plan_baseline_changed && doc.plan_quote_net ? (
             <span data-testid="baseline-changed">
               {' '}
-              The service now differs from the quote (quote: {formatMoney(doc.plan_quote_net, doc.currency)} net).
+              {t('inv.planChanged', { net: formatMoney(doc.plan_quote_net, doc.currency) })}
             </span>
           ) : null}
         </p>
@@ -397,21 +401,20 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
 
       {!credit && draft && doc.service_date_assumed && (
         <p className="mt-3 rounded-md border border-status-warning/40 bg-status-warning/10 px-3 py-2 text-sm text-text-primary" data-testid="service-date-note">
-          <AlertTriangle className="mr-1 inline h-3 w-3" /> No service date was entered, so FilmBill used today&rsquo;s date,{' '}
-          {shortDate(doc.service_period_start)}. Change it under Service from, or confirm it when you finalize.
+          <AlertTriangle className="mr-1 inline h-3 w-3" /> {t('inv.serviceDateNote', { date: shortDate(doc.service_period_start) })}
         </p>
       )}
       {!credit && !draft && <Amounts doc={doc} />}
       {doc.credit_notes.length > 0 && (
         <p className="mt-3 text-sm" data-testid="credit-notes-of">
-          <span className="text-text-secondary">Credit notes: </span>
+          <span className="text-text-secondary">{t('inv.creditNotesOf')}</span>
           {doc.credit_notes.map((n, i) => (
             <React.Fragment key={n.id}>
               {i > 0 && ', '}
               <Link href={`/credit-notes/${n.id}`} className="text-accent hover:underline">
-                {n.number ?? 'Draft'}
+                {n.number ?? t('docs.draft')}
               </Link>{' '}
-              <span className="text-text-tertiary">({n.status === 'draft' ? 'draft' : formatMoney(n.gross, doc.currency)})</span>
+              <span className="text-text-tertiary">({n.status === 'draft' ? t('inv.draftLower') : formatMoney(n.gross, doc.currency)})</span>
             </React.Fragment>
           ))}
         </p>
@@ -424,7 +427,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
             credit={credit}
             editable={editable}
             reason={draft ? editWhy : INVOICE_FINALIZED_REASON}
-            onSave={(body) => act(() => docApi.update(doc.id, body), 'The change was not saved. Try again.')}
+            onSave={(body) => act(() => docApi.update(doc.id, body), t('quote.saveFailed'))}
           />
           <DocumentApiContext.Provider value={docApi as unknown as DocumentApi}>
             <LinesEditor quote={editorDoc} editable={linesEditable} lockedReason={lockedReason} busy={busy} act={act} />
@@ -437,11 +440,11 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
           <EmailsPanel quote={doc} />
           <History doc={doc} />
         </div>
-        <section aria-label="Preview" className="min-w-0 space-y-2">
-          <h2 className="text-sm font-semibold text-text-primary">Preview</h2>
+        <section aria-label={t('quote.previewTitle')} className="min-w-0 space-y-2">
+          <h2 className="text-sm font-semibold text-text-primary">{t('quote.previewTitle')}</h2>
           <p className="text-xs text-text-tertiary">
-            {draft ? 'The page the PDF is made from. A draft carries the ENTWURF / DRAFT mark and no number.' : 'The page as stored at finalize. Download PDF gives the stored file itself.'}{' '}
-            The editor writes numbers the way your interface does; the preview and the PDF write them in the {noun}&rsquo;s language.
+            {t(draft ? 'quote.previewDraft' : 'quote.previewFinal')}{' '}
+            {t(credit ? 'inv.previewNote.credit' : 'inv.previewNote.invoice')}
           </p>
           <ScaledPreview html={preview} />
         </section>
@@ -451,11 +454,11 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
         <DeleteDialog
           open
           onOpenChange={(o) => !o && setDialog(null)}
-          title={`Delete this draft ${noun}?`}
+          title={t('inv.deleteTitle', { draft: draftWord })}
           description={
             credit
-              ? 'The draft credit note is deleted. The invoice it corrects stays as it is, and you can start a new credit note for it. The deletion is recorded in the audit log.'
-              : `The draft and its lines are deleted. It has no number yet, so nothing is left out of the invoice numbers.${doc.plan_item_label ? ' Its milestone of the billing plan can be invoiced again.' : ''} The deletion is recorded in the audit log.`
+              ? t('inv.deleteCredit')
+              : `${t('inv.deleteInvoice')}${doc.plan_item_label ? t('inv.deletePlan') : ''}${t('inv.deleteAudit')}`
           }
           onConfirm={async () => {
             await docApi.discard(doc.id)
@@ -500,10 +503,10 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
         <ActionDialog
           open
           onOpenChange={(o) => !o && setDialog(null)}
-          title="Mark as sent"
-          description={`Record that you sent the stored PDF yourself — by email, post or hand. The ${noun} stays unchanged.`}
-          action="Mark sent"
-          busyLabel="Saving…"
+          title={t('quote.markSent')}
+          description={t('inv.sentText', { noun: nounLabel })}
+          action={t('quote.sentAction')}
+          busyLabel={t('quote.saving')}
           busy={busy}
           onConfirm={() =>
             void act(async () => {
@@ -511,11 +514,11 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
               setDialog(null)
               setSentNote('')
               return done
-            }, 'That did not work. Try again.')
+            }, t('common.retry'))
           }
         >
-          <Field label="Note" hint="To whom and how, for whoever reads the history next.">
-            <textarea aria-label="Note" className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={sentNote} onChange={(e) => setSentNote(e.target.value)} />
+          <Field label={t('quote.note')} hint={t('quote.noteHint')}>
+            <textarea aria-label={t('quote.note')} className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={sentNote} onChange={(e) => setSentNote(e.target.value)} />
           </Field>
         </ActionDialog>
       )}
@@ -525,31 +528,33 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
 }
 
 function BackLink() {
+  const t = useT()
   return (
     <Link href="/invoices" className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary">
-      <ArrowLeft className="h-3 w-3" /> Invoices
+      <ArrowLeft className="h-3 w-3" /> {t('invoices.title')}
     </Link>
   )
 }
 
 /** Gross, paid, credited and open, as the server worked them out. */
 function Amounts({ doc }: { doc: InvoiceDetail }) {
+  const t = useT()
   const money = (v: string | null | undefined) => formatMoney(v, doc.currency)
   return (
     <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-sm" data-testid="invoice-amounts">
       {(
         [
-          ['Gross', doc.totals?.gross, 'amount-gross'],
-          ['Paid', doc.paid, 'amount-paid'],
-          ['Credited', doc.credited, 'amount-credited'],
-          ['Open', doc.open, 'amount-open'],
+          ['inv.gross', doc.totals?.gross, 'amount-gross'],
+          ['inv.paid', doc.paid, 'amount-paid'],
+          ['inv.credited', doc.credited, 'amount-credited'],
+          ['inv.open', doc.open, 'amount-open'],
         ] as const
       ).map(([label, value, id]) => {
         // The server sends a negative "open" when more was paid than was billed; say so in words.
         const overpaid = id === 'amount-open' && typeof value === 'string' && value.startsWith('-')
         return (
           <div key={label}>
-            <dt className="text-xs text-text-tertiary">{overpaid ? 'Overpaid' : label}</dt>
+            <dt className="text-xs text-text-tertiary">{overpaid ? t('inv.overpaid') : t(label)}</dt>
             <dd className="tabular-nums text-text-primary" data-testid={id}>
               {money(overpaid ? value.slice(1) : value)}
             </dd>
@@ -558,7 +563,7 @@ function Amounts({ doc }: { doc: InvoiceDetail }) {
       })}
       {doc.due_date && (
         <div>
-          <dt className="text-xs text-text-tertiary">Due</dt>
+          <dt className="text-xs text-text-tertiary">{t('inv.due')}</dt>
           <dd className="text-text-primary" data-testid="amount-due">
             {shortDate(doc.due_date)}
           </dd>
@@ -581,64 +586,65 @@ function HeaderForm({
   reason: string | null
   onSave: (body: Record<string, unknown>) => void
 }) {
+  const t = useT()
   const text = (key: string) => (next: string) => onSave({ [key]: next.trim() === '' ? null : next })
   const noun = credit ? 'credit note' : 'invoice'
   return (
-    <section aria-label="Details" className="space-y-3">
+    <section aria-label={t('quote.details')} className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-semibold text-text-primary">Details</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('quote.details')}</h2>
         {!editable && reason && <span className="text-xs text-text-tertiary">{reason}</span>}
       </div>
       <FormGrid data-testid="details-grid">
-        <Field label="Customer" hint={credit ? 'A credit note keeps the invoice’s customer.' : undefined}>
+        <Field label={t('docs.customer')} hint={credit ? t('inv.creditCustomerHint') : undefined}>
           <div className="break-words text-sm text-text-primary" data-testid="invoice-recipient">
             {doc.recipient.lines.map((line) => (
               <div key={line}>{line}</div>
             ))}
-            {doc.recipient.vat_id && <div className="text-xs text-text-secondary">VAT ID {doc.recipient.vat_id}</div>}
+            {doc.recipient.vat_id && <div className="text-xs text-text-secondary">{t('inv.vatId', { id: doc.recipient.vat_id })}</div>}
           </div>
         </Field>
-        <Field label="Project">
+        <Field label={t('docs.project')}>
           <div className="break-words text-sm text-text-primary" data-testid="invoice-project">
             {doc.project_id ? (
               <Link href={`/projects/${doc.project_id}`} className="text-accent hover:underline">
                 {doc.project_name}
               </Link>
             ) : (
-              'No project'
+              t('docs.noProject')
             )}
           </div>
         </Field>
-        <Field label="Show">
-          <select aria-label="Show" className={fieldClass} value={doc.view_mode} disabled={!editable} onChange={(e) => onSave({ view_mode: e.target.value })}>
-            <option value="lines">Lines</option>
-            <option value="groups">Groups only</option>
+        <Field label={t('quotes.show')}>
+          <select aria-label={t('quotes.show')} className={fieldClass} value={doc.view_mode} disabled={!editable} onChange={(e) => onSave({ view_mode: e.target.value })}>
+            <option value="lines">{t('quotes.showLines')}</option>
+            <option value="groups">{t('quotes.showGroups')}</option>
           </select>
         </Field>
-        <Field label="Subject">
-          <BlurInput label="Subject" value={doc.title ?? ''} disabled={!editable} onSave={text('title')} />
+        <Field label={t('docs.subject')}>
+          <BlurInput label={t('docs.subject')} value={doc.title ?? ''} disabled={!editable} onSave={text('title')} />
         </Field>
         {!credit && (
-          <Field label="Due date" hint="Empty: from the payment terms when you finalize.">
-            <BlurInput label="Due date" type="date" value={doc.due_date ?? ''} disabled={!editable} onSave={text('due_date')} />
+          <Field label={t('inv.dueDate')} hint={t('inv.dueHint')}>
+            <BlurInput label={t('inv.dueDate')} type="date" value={doc.due_date ?? ''} disabled={!editable} onSave={text('due_date')} />
           </Field>
         )}
-        <Field label="Your reference">
-          <BlurInput label="Your reference" value={doc.reference ?? ''} disabled={!editable} onSave={text('reference')} />
+        <Field label={t('quote.reference')}>
+          <BlurInput label={t('quote.reference')} value={doc.reference ?? ''} disabled={!editable} onSave={text('reference')} />
         </Field>
-        <Field label="Service from" hint={credit ? undefined : 'An invoice needs the date or period of the service.'}>
-          <BlurInput label="Service from" type="date" value={doc.service_period_start ?? ''} disabled={!editable} onSave={text('service_period_start')} />
+        <Field label={t('quote.serviceFrom')} hint={credit ? undefined : t('inv.serviceHint')}>
+          <BlurInput label={t('quote.serviceFrom')} type="date" value={doc.service_period_start ?? ''} disabled={!editable} onSave={text('service_period_start')} />
         </Field>
-        <Field label="Service until">
-          <BlurInput label="Service until" type="date" value={doc.service_period_end ?? ''} disabled={!editable} onSave={text('service_period_end')} />
+        <Field label={t('quote.serviceUntil')}>
+          <BlurInput label={t('quote.serviceUntil')} type="date" value={doc.service_period_end ?? ''} disabled={!editable} onSave={text('service_period_end')} />
         </Field>
-        <Field label="Contact" hint={doc.contact_text ? undefined : `Empty: ${doc.contact_name ?? 'nobody'}`}>
-          <BlurInput label="Contact" value={doc.contact_text ?? ''} disabled={!editable} onSave={text('contact_text')} />
+        <Field label={t('quote.contact')} hint={doc.contact_text ? undefined : t('quote.contactEmpty', { name: doc.contact_name ?? t('quote.nobody') })}>
+          <BlurInput label={t('quote.contact')} value={doc.contact_text ?? ''} disabled={!editable} onSave={text('contact_text')} />
         </Field>
         {credit && (
           <FullRow>
-            <Field label="Reason" hint="Printed on the credit note and kept in the audit log.">
-              <BlurInput label="Reason" multiline value={doc.credit_reason ?? ''} disabled={!editable} onSave={(next) => onSave({ credit_reason: next })} />
+            <Field label={t('inv.reason')} hint={t('inv.reasonHint')}>
+              <BlurInput label={t('inv.reason')} multiline value={doc.credit_reason ?? ''} disabled={!editable} onSave={(next) => onSave({ credit_reason: next })} />
             </Field>
           </FullRow>
         )}
@@ -648,13 +654,13 @@ function HeaderForm({
           </FullRow>
         )}
         <FullRow>
-          <Field label="Intro text">
-            <BlurInput label="Intro text" multiline value={doc.intro_text ?? ''} disabled={!editable} onSave={text('intro_text')} />
+          <Field label={t('quote.introText')}>
+            <BlurInput label={t('quote.introText')} multiline value={doc.intro_text ?? ''} disabled={!editable} onSave={text('intro_text')} />
           </Field>
         </FullRow>
         <FullRow>
-          <Field label="Closing text">
-            <BlurInput label="Closing text" multiline value={doc.closing_text ?? ''} disabled={!editable} onSave={text('closing_text')} />
+          <Field label={t('quote.closingText')}>
+            <BlurInput label={t('quote.closingText')} multiline value={doc.closing_text ?? ''} disabled={!editable} onSave={text('closing_text')} />
           </Field>
         </FullRow>
       </FormGrid>
@@ -665,21 +671,23 @@ function HeaderForm({
 
 /** The payments recorded by hand; a voided one stays, struck through. */
 function Payments({ doc, canPay, onVoid }: { doc: InvoiceDetail; canPay: boolean; onVoid: (p: Payment) => void }) {
+  const t = useT()
+  const words = useInvoiceWords()
   return (
-    <section aria-label="Payments" className="space-y-2">
-      <h2 className="text-sm font-semibold text-text-primary">Payments</h2>
+    <section aria-label={t('inv.payments')} className="space-y-2">
+      <h2 className="text-sm font-semibold text-text-primary">{t('inv.payments')}</h2>
       {doc.payments.length === 0 ? (
         <p className="text-xs text-text-secondary" data-testid="no-payments">
-          No payment recorded yet.
+          {t('inv.noPayments')}
         </p>
       ) : (
         <table className="w-full text-xs" data-testid="payments">
           <thead>
             <tr className="border-b border-border text-left text-text-tertiary">
-              <th className="py-1">Paid on</th>
-              <th className="text-right">Amount</th>
-              <th className="pl-4">Method</th>
-              <th>Note</th>
+              <th className="py-1">{t('inv.colPaidOn')}</th>
+              <th className="text-right">{t('inv.colAmount')}</th>
+              <th className="pl-4">{t('inv.colMethod')}</th>
+              <th>{t('inv.colNote')}</th>
               <th />
             </tr>
           </thead>
@@ -688,10 +696,10 @@ function Payments({ doc, canPay, onVoid }: { doc: InvoiceDetail; canPay: boolean
               <tr key={p.id} className={`border-b border-border ${p.voided ? 'text-text-tertiary line-through' : ''}`} data-testid="payment-row">
                 <td className="py-1">{shortDate(p.paid_on)}</td>
                 <td className="text-right tabular-nums">{formatMoney(p.amount, doc.currency)}</td>
-                <td className="pl-4">{PAYMENT_METHOD_LABELS[p.method as keyof typeof PAYMENT_METHOD_LABELS] ?? p.method}</td>
+                <td className="pl-4">{words.method(p.method)}</td>
                 <td>
                   {p.note ?? ''}
-                  {p.voided && p.void_reason ? ` (cancelled: ${p.void_reason})` : ''}
+                  {p.voided && p.void_reason ? ` ${t('inv.cancelled', { reason: p.void_reason })}` : ''}
                 </td>
                 <td className="text-right">
                   {!p.voided && (
@@ -699,10 +707,10 @@ function Payments({ doc, canPay, onVoid }: { doc: InvoiceDetail; canPay: boolean
                       type="button"
                       className="text-accent hover:underline disabled:cursor-not-allowed disabled:text-text-tertiary disabled:no-underline"
                       disabled={!canPay}
-                      title={!canPay ? PAYMENT_REASON : undefined}
+                      title={!canPay ? words.paymentReason : undefined}
                       onClick={() => onVoid(p)}
                     >
-                      Cancel payment
+                      {t('inv.cancelPayment')}
                     </button>
                   )}
                 </td>
@@ -716,15 +724,17 @@ function Payments({ doc, canPay, onVoid }: { doc: InvoiceDetail; canPay: boolean
 }
 
 function History({ doc }: { doc: InvoiceDetail }) {
+  const t = useT()
+  const intl = useIntlLocale()
   const own = doc.versions.find((v) => v.id === doc.id)
   return (
-    <section aria-label="History" className="space-y-2">
-      <h2 className="text-sm font-semibold text-text-primary">History</h2>
+    <section aria-label={t('quote.history')} className="space-y-2">
+      <h2 className="text-sm font-semibold text-text-primary">{t('quote.history')}</h2>
       {!doc.number ? (
-        <p className="text-xs text-text-secondary">Nothing finalized yet. Finalize it to number it and store its PDF.</p>
+        <p className="text-xs text-text-secondary">{t('inv.nothingFinalized')}</p>
       ) : (
         <p className="text-xs text-text-secondary" data-testid="finalized-line">
-          Finalized {own?.finalized_at ? when(own.finalized_at) : ''}
+          {t('inv.finalizedLine', { when: own?.finalized_at ? when(own.finalized_at, intl) : '' })}
           {own?.finalized_by_name ? ` · ${own.finalized_by_name}` : ''}
           {own?.pdf_sha256 ? ` · PDF ${own.pdf_sha256.slice(0, 8)}` : ''}
         </p>
@@ -733,8 +743,8 @@ function History({ doc }: { doc: InvoiceDetail }) {
         <ul className="space-y-0.5 text-xs text-text-secondary" data-testid="invoice-dispatches">
           {doc.dispatches.map((d, index) => (
             <li key={`${d.at}-${index}`}>
-              {when(d.at)} · {d.method === 'marked_sent' ? 'marked as sent' : d.method === 'downloaded' ? 'downloaded' : d.method}
-              {d.user_name ? ` by ${d.user_name}` : ''}
+              {when(d.at, intl)} · {d.method === 'marked_sent' ? t('quote.dMarked') : d.method === 'downloaded' ? t('quote.dDownloaded') : d.method}
+              {d.user_name ? t('quote.dBy', { user: d.user_name }) : ''}
               {d.note ? ` — ${d.note}` : ''}
             </li>
           ))}

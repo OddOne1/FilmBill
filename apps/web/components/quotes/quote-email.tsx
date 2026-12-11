@@ -173,7 +173,7 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
 }) {
   const t = useT()
   const intl = useIntlLocale()
-  const nounLabel = ['quote', 'invoice', 'credit note', 'call sheet'].includes(noun)
+  const nounLabel = ['quote', 'invoice', 'credit note', 'call sheet', 'reminder'].includes(noun)
     ? t(`qe.noun.${noun.replace(' ', '_')}` as MessageKey)
     : noun
   const hint = toHint ?? t('qe.toHint')
