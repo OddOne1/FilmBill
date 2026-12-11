@@ -36,3 +36,7 @@ Pages, lists, filters, create dialogs, status and reason words. Keys `quotes.*`,
 ## Slice 6: the quote screen
 
 `quote-detail.tsx` in full except what it embeds from other files (lines, dialogs, email, billing plan). Keys `quote.*`. The history's dates use the interface locale.
+
+## Slice 7: the quote dialogs
+
+`quote-dialogs.tsx`. Keys `qd.*`; the refresh list uses `qd.lostEdits_one/_other`.

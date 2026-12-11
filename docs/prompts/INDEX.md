@@ -2137,4 +2137,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 6 — the quote screen** (2026-12-11). `quote-detail.tsx`: header, action buttons and their reasons, details form, payment terms, project field, budget/invoice links, totals, history, preview frame; the shared `LanguageSelect`, `Totals` and `ScaledPreview`. Dates in the history follow the interface language (`useIntlLocale`). Keys `quote.*`. **Not yet German:** the quote's line editor (`quote-lines.tsx`), its dialogs (finalize, revise, withdraw, decision), the email composer and mail panel, the billing-plan panel, and the whole invoice screen.
 
+**Slice 7 — the quote dialogs** (2026-12-11). `quote-dialogs.tsx`: Finalize (checklist, number line, earlier-date confirmation), Accept/Decline, Refresh from the budget (what it throws away, with a plural form), Another invoice, Revise, Withdraw, and the shared `ActionDialog` close button. Keys `qd.*`. **Not yet German:** `quote-lines.tsx`, `quote-email.tsx`, `billing-plan.tsx`, `quote-inputs.tsx`, the invoice screen.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

@@ -95,3 +95,38 @@ describe('a finalized quote, in German', () => {
     expect(await screen.findByTestId('after-send-reason')).toHaveTextContent('Angebote zu ändern braucht das Recht')
   })
 })
+
+describe('the quote dialogs, in German', () => {
+  it('finalize: title, number line, the blocking note and the reason the button waits', async () => {
+    const { api } = await import('@/lib/api')
+    const check = {
+      number: 'AN-2026-0014',
+      document_date: '2026-12-04',
+      valid_until: '2027-01-03',
+      out_of_order: { message: 'x', latest_number: 'AN-2026-0013', latest_date: '2026-12-10' },
+      checks: [{ code: 'c', message: 'Die Prüfung ist rot.', blocking: true }],
+      totals: makeQuote().totals,
+    }
+    serve(makeQuote(), { '/quotes/q1/finalize-check?document_date=' : check })
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path.startsWith('/quotes/q1/finalize-check')) return check as never
+      if (path === '/quotes/q1') return makeQuote() as never
+      return { html: '', warnings: [] } as never
+    })
+    render(german(<QuoteDetailScreen quoteId="q1" />))
+    ;(await screen.findByTestId('finalize')).click()
+    expect(await screen.findByText('Angebot finalisieren')).toBeInTheDocument()
+    expect(await screen.findByTestId('finalize-number')).toHaveTextContent('Nummer: AN-2026-0014')
+    expect(screen.getByText('Blockierend:')).toBeInTheDocument()
+    expect(screen.getByTestId('dialog-why')).toHaveTextContent('Zuerst die als blockierend markierten Punkte beheben.')
+    expect(screen.getByRole('button', { name: 'Als AN-2026-0014 finalisieren' })).toBeDisabled()
+  })
+
+  it('withdraw: German title, and the reason it waits for', async () => {
+    serve(finalizedQuote())
+    render(german(<QuoteDetailScreen quoteId="q1" />))
+    ;(await screen.findByRole('button', { name: 'Zurückziehen' })).click()
+    expect(await screen.findByText('Angebot zurückziehen')).toBeInTheDocument()
+    expect(screen.getByTestId('dialog-why')).toHaveTextContent('Angeben, warum das Angebot zurückgezogen wird.')
+  })
+})
