@@ -14,6 +14,7 @@ celery_app = Celery(
     include=[
         "apps.api.tasks.email_tasks",
         "apps.api.tasks.tax_id_tasks",
+        "apps.api.tasks.recurring_tasks",
     ],
 )
 
@@ -108,6 +109,8 @@ celery_app.conf.update(
         # would otherwise never see it — and it must not sit on email_low
         # in front of a login code anyway.
         "mail_log.prune": {"queue": "maintenance"},
+        # D277: makes drafts, sends nothing; the maintenance worker is enough.
+        "recurring_invoices.run_due": {"queue": "maintenance"},
     },
     # Rate limiting for email queues (SES limits)
     task_annotations={
@@ -139,6 +142,12 @@ celery_app.conf.beat_schedule = {
         "task": "mail_log.prune",
         "schedule": 86400.0,
         "options": {"expires": 82800},
+    },
+    # Recurring invoices (D277): makes drafts for the schedules that are due.
+    "recurring-invoices-run-due": {
+        "task": "recurring_invoices.run_due",
+        "schedule": 3600.0,
+        "options": {"expires": 3000},
     },
 }
 

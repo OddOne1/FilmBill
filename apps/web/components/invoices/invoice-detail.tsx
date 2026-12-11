@@ -21,6 +21,7 @@ import { LanguageSelect, PaymentTerms, ScaledPreview, Totals } from '../quotes/q
 import type { DocumentApi, QuoteDetail } from '../quotes/quote-api'
 import { EmailComposer, EmailsPanel } from '../quotes/quote-email'
 import { InvoiceStatusBadge } from './invoices-list'
+import { RepeatPanel } from './recurring'
 import { CreditNoteDialog, FinalizeInvoiceDialog, PaymentDialog, VoidPaymentDialog } from './invoice-dialogs'
 import { cn } from '@/lib/utils'
 import {
@@ -315,6 +316,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
           onChange={(language) => act(() => docApi.update(doc.id, { language }), 'The change was not saved. Try again.')}
         />
       </div>
+      {!draft && !credit && !doc.plan_kind && <RepeatPanel invoiceId={doc.id} canEdit={canEdit} />}
       {!draft && (
         <div className="mt-2 space-y-0.5 text-xs text-text-tertiary">
           {editWhy && <p data-testid="email-reason">{editWhy}</p>}

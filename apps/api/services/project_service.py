@@ -420,6 +420,8 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     "document_dispatches", "document_payments", "billing_plans", "billing_plan_items",
     # Reminders hang off a finalized invoice, and a finalized document blocks the delete first.
     "dunning_notices",
+    # A schedule repeats a finalized invoice (recurring_service refuses a draft), which blocks first.
+    "recurring_invoices",
 })
 
 

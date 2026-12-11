@@ -196,16 +196,24 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 - [ ] 19.4 Open **Reminder times and interest**, type a yearly interest (for example 9,2), save. Open reminder 2 for a late invoice. *Expect* the text names the interest on what is open; reminder 1 never does. With the interest field empty, no reminder names interest. **Please check the German wording and whether you want the 7-day deadline in it.**
 - [ ] 19.5 As a producer: the times are visible but cannot be changed, and the button says why. As staff: no Overdue list.
 
+## 20. Recurring invoices (new, 2026-12-11)
+- [ ] 20.1 Open a finalized invoice. *Expect* a line under the buttons with **Repeat…**. Click it, choose "Every month", a first date of today and no end date, Save. *Expect* the line now reads "Every month, next draft on …".
+- [ ] 20.2 Open Invoices → **Repeating**. *Expect* the schedule with the invoice number, customer, "Every month", the next date and "Drafts made 0". **Pause** it: the date shows "Paused". **Resume** it.
+- [ ] 20.3 Wait for the next full hour (the task runs hourly), or ask me to run it. *Expect* a new **draft** invoice (no number, not sent) with the same lines and the service period moved on by one month; a notification "Draft invoice made from …"; the schedule's next date one month later. Nothing was emailed.
+- [ ] 20.4 Finalize that draft the usual way. *Expect* it gets the next number like any invoice.
+- [ ] 20.5 An invoice of a billing plan and a draft invoice have no Repeat… button.
 
-## 20. Deleting drafts and projects (new, D277)
-- [ ] 20.1 Open a **draft** quote. *Expect* a red **Delete draft…** at the right of the buttons. Click it. *Expect* a window asking "Delete this draft quote?" and nothing is deleted yet. Press Cancel. *Expect* the quote is still there. Click it again and press **Delete**. *Expect* you land on the project's Quotes tab (or Quotes) and the draft is gone from every list.
-- [ ] 20.2 Finalize a quote, then create the next quote and finalize it. *Expect* the numbers follow each other with no gap, even though you deleted a draft in between.
-- [ ] 20.3 Open a **finalized** quote. *Expect* no Delete button; **Withdraw** is there. Same for a finalized invoice: no Delete, **Create credit note** is there.
-- [ ] 20.4 Open a **draft invoice** and delete it. *Expect* the same window and you land on the project's Invoices tab. Create an invoice from the same quote again. *Expect* no "already has an invoice" warning.
-- [ ] 20.5 Start a credit note on a finalized invoice and delete the draft credit note. *Expect* you land on the invoice and can start a new credit note.
-- [ ] 20.6 **Revise…** a finalized quote, then **Delete draft…** on the revision. *Expect* the window says "Delete revision 2?", and afterwards the finalized quote is the current one and **Revise…** works again and makes version 2.
-- [ ] 20.7 Open a call sheet that was **never released**. *Expect* **Delete call sheet…** next to Release. Delete it. *Expect* you land on the project's Call sheets tab and it is gone.
-- [ ] 20.8 Open a **released** call sheet. *Expect* no Delete, but **Archive**. Click it. *Expect* it is marked archived and Restore appears; Restore brings it back.
-- [ ] 20.9 Make a throw-away project with a day, a budget and a draft quote. Overview → **Delete project…**. *Expect* a window listing what goes with it. Delete it. *Expect* you land on Projects and it is gone, together with its draft quote. The customer is still in Contacts.
-- [ ] 20.10 On a project with a **finalized** quote or invoice: **Delete project…**. *Expect* a window that names the finalized document, has no Delete button, and offers **Archive instead**. Press it. *Expect* the project is archived.
-- [ ] 20.11 Settings → Audit log. *Expect* entries for what you deleted (`quote.discarded`, `invoice.discarded`, `call_sheet.discarded`, `project.deleted`).
+
+
+## 21. Deleting drafts and projects (new, D278)
+- [ ] 21.1 Open a **draft** quote. *Expect* a red **Delete draft…** at the right of the buttons. Click it. *Expect* a window asking "Delete this draft quote?" and nothing is deleted yet. Press Cancel. *Expect* the quote is still there. Click it again and press **Delete**. *Expect* you land on the project's Quotes tab (or Quotes) and the draft is gone from every list.
+- [ ] 21.2 Finalize a quote, then create the next quote and finalize it. *Expect* the numbers follow each other with no gap, even though you deleted a draft in between.
+- [ ] 21.3 Open a **finalized** quote. *Expect* no Delete button; **Withdraw** is there. Same for a finalized invoice: no Delete, **Create credit note** is there.
+- [ ] 21.4 Open a **draft invoice** and delete it. *Expect* the same window and you land on the project's Invoices tab. Create an invoice from the same quote again. *Expect* no "already has an invoice" warning.
+- [ ] 21.5 Start a credit note on a finalized invoice and delete the draft credit note. *Expect* you land on the invoice and can start a new credit note.
+- [ ] 21.6 **Revise…** a finalized quote, then **Delete draft…** on the revision. *Expect* the window says "Delete revision 2?", and afterwards the finalized quote is the current one and **Revise…** works again and makes version 2.
+- [ ] 21.7 Open a call sheet that was **never released**. *Expect* **Delete call sheet…** next to Release. Delete it. *Expect* you land on the project's Call sheets tab and it is gone.
+- [ ] 21.8 Open a **released** call sheet. *Expect* no Delete, but **Archive**. Click it. *Expect* it is marked archived and Restore appears; Restore brings it back.
+- [ ] 21.9 Make a throw-away project with a day, a budget and a draft quote. Overview → **Delete project…**. *Expect* a window listing what goes with it. Delete it. *Expect* you land on Projects and it is gone, together with its draft quote. The customer is still in Contacts.
+- [ ] 21.10 On a project with a **finalized** quote or invoice: **Delete project…**. *Expect* a window that names the finalized document, has no Delete button, and offers **Archive instead**. Press it. *Expect* the project is archived.
+- [ ] 21.11 Settings → Audit log. *Expect* entries for what you deleted (`quote.discarded`, `invoice.discarded`, `call_sheet.discarded`, `project.deleted`).

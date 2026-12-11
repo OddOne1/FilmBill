@@ -144,3 +144,13 @@ export function reminderEmailApi(level: number): EmailApi<ReminderTarget> {
     viewPdf: (id) => invoiceApi.viewPdf(id),
   }
 }
+
+// ─── Recurring invoices (D277) ──────────────────────────────────────────────
+
+export type RecurringSchedule = S['RecurringOut']
+
+export const recurringApi = {
+  list: (sourceId?: string) => api.get<S['RecurringList']>(`/recurring-invoices${sourceId ? `?source_id=${sourceId}` : ''}`),
+  create: (invoiceId: string, body: S['RecurringCreate']) => api.post<RecurringSchedule>(`/invoices/${invoiceId}/recurring`, body),
+  update: (id: string, body: S['RecurringUpdate']) => api.patch<RecurringSchedule>(`/recurring-invoices/${id}`, body),
+}
