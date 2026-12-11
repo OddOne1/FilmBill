@@ -72,7 +72,7 @@ def _types(body):
 def test_a_person_who_never_customized_gets_the_default_of_their_role(pg_client, world):
     owner = _get(pg_client, world)
     assert owner["is_default"] is True
-    assert _types(owner) == ["my_schedule", "notifications", "shortcuts"]
+    assert _types(owner) == ["todos", "my_schedule", "notifications", "shortcuts"]
 
     advisor = _get(pg_client, world, user=_member(world, CompanyRole.tax_advisor))
     assert advisor["is_default"] is True
@@ -87,7 +87,11 @@ def test_the_catalogue_lists_every_widget_the_person_may_add_with_its_options(pg
     assert set(catalogue) == set(dashboard_service.REGISTRY)
     notifications = catalogue["notifications"]
     assert notifications["sizes"] == ["S", "M", "L"]
-    assert notifications["settings"] == [{"key": "rows", "choices": [3, 5, 10], "default": 5}]
+    assert notifications["settings"] == [{"key": "rows", "kind": "choice", "choices": [3, 5, 10], "default": 5}]
+    assert catalogue["todos"]["settings"] == [
+        {"key": "rows", "kind": "choice", "choices": [3, 5, 10, 20], "default": 5},
+        {"key": "project", "kind": "project", "choices": [], "default": "all"},
+    ]
     assert catalogue["shortcuts"]["settings"] == []
 
 
@@ -124,7 +128,7 @@ def test_reset_returns_to_the_default_and_removes_the_row(pg_client, world):
     response = pg_client.delete("/dashboard", headers=_h(world))
     assert response.status_code == 200, response.text
     assert response.json()["is_default"] is True
-    assert _types(response.json()) == ["my_schedule", "notifications", "shortcuts"]
+    assert _types(response.json()) == ["todos", "my_schedule", "notifications", "shortcuts"]
     assert world["db"].query(UserDashboard).count() == 0
 
 

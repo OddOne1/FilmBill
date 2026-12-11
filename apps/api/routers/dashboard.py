@@ -11,13 +11,27 @@ Everybody who is a member of the company may have a dashboard
 widget's own endpoint.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import uuid
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..middleware.company import Membership, require
-from ..schemas.dashboard import CatalogueEntry, CatalogueSetting, DashboardResponse, DashboardSave
+from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
+from ..schemas.dashboard import (
+    CatalogueEntry,
+    CatalogueSetting,
+    DashboardResponse,
+    DashboardSave,
+    TodoHide,
+    TodoItem,
+    TodoList,
+)
 from ..services import dashboard_service as service
+from ..services import dashboard_todos as todo_service
+from ..services.permissions import scoped
+from ..models.project import Project
 
 router = APIRouter(tags=["dashboard"])
 
@@ -29,7 +43,9 @@ def _response(db: Session, membership: Membership) -> DashboardResponse:
             type=w.type,
             sizes=list(service.SIZES),
             default_size=w.default_size,
-            settings=[CatalogueSetting(key=s.key, choices=list(s.choices), default=s.default) for s in w.settings],
+            settings=[
+                CatalogueSetting(key=s.key, kind=s.kind, choices=list(s.choices), default=s.default) for s in w.settings
+            ],
         )
         for w in service.available(membership)
     ]
@@ -61,3 +77,52 @@ def reset_dashboard(db: Session = Depends(get_db), membership: Membership = Depe
     service.reset_layout(db, membership)
     db.commit()
     return _response(db, membership)
+
+
+# ─── To-dos ("Needs attention") ─────────────────────────────────────────────
+
+
+@router.get("/dashboard/todos", response_model=TodoList, operation_id="get_dashboard_todos")
+def get_todos(
+    project_id: Optional[uuid.UUID] = Query(default=None),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("company.view")),
+):
+    """What needs this person, most urgent first, worked out from the
+    documents and bookings they may see. `project_id` limits it to one
+    project; a project this person may not see answers 404 like any other."""
+    if project_id is not None:
+        visible = membership.can("projects.view") and (
+            scoped(db.query(Project.id), membership).filter(Project.id == project_id).first() is not None
+        )
+        if not visible:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+    result = todo_service.todos(db, membership, project_id=project_id)
+    return TodoList(
+        items=[
+            TodoItem(
+                key=i.key, kind=i.kind, link=i.link, subject=i.subject, detail=i.detail, days=i.days,
+                project_id=i.project_id, project_name=i.project_name, doc_type=i.doc_type,
+            )
+            for i in result.items
+        ],
+        hidden=result.hidden,
+    )
+
+
+@router.post("/dashboard/todos/hide", status_code=status.HTTP_204_NO_CONTENT, operation_id="hide_dashboard_todo")
+def hide_todo(
+    body: TodoHide,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("company.view")),
+):
+    """Hide one item for a week. It comes back by itself."""
+    todo_service.hide(db, membership, body.key)
+    db.commit()
+
+
+@router.post("/dashboard/todos/show-hidden", status_code=status.HTTP_204_NO_CONTENT, operation_id="show_hidden_dashboard_todos")
+def show_hidden_todos(db: Session = Depends(get_db), membership: Membership = Depends(require("company.view"))):
+    """Bring every hidden item back at once."""
+    todo_service.show_hidden_again(db, membership)
+    db.commit()

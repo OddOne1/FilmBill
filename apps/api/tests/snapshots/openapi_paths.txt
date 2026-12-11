@@ -64,6 +64,7 @@ GET /crew/availability
 GET /crew/export.csv
 GET /crew/roles
 GET /dashboard
+GET /dashboard/todos
 GET /devices
 GET /devices/export.csv
 GET /devices/{device_id}
@@ -321,6 +322,8 @@ POST /credit-notes/{doc_id}/send-email
 POST /crew
 POST /crew/import
 POST /crew/import/preview
+POST /dashboard/todos/hide
+POST /dashboard/todos/show-hidden
 POST /deliverables/{deliverable_id}/delivered
 POST /deliverables/{deliverable_id}/rounds
 POST /deliverables/{deliverable_id}/rounds/{number}/close

@@ -43,7 +43,7 @@ describe('editing a dashboard layout', () => {
       type: 'notifications',
       sizes: ['S', 'M', 'L'],
       default_size: 'S',
-      settings: [{ key: 'rows', choices: [3, 5, 10], default: 5 }],
+      settings: [{ key: 'rows', kind: 'choice', choices: [3, 5, 10], default: 5 }],
     }
     const next = add([w('w2'), w('w3')], entry)
     expect(next[2]).toEqual({ id: 'w4', type: 'notifications', size: 'S', settings: { rows: 5 } })

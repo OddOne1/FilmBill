@@ -2,14 +2,17 @@
 
 import * as React from 'react'
 import { ArrowLeft, ArrowRight, GripVertical, Trash2 } from 'lucide-react'
+import useSWR from 'swr'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { useCompanyStore } from '@/stores/company-store'
 import { useT } from '@/components/shared/i18n-provider'
 import { SETTING_LABELS, WIDGET_VIEWS } from '@/lib/dashboard/registry'
 import { SIZES, SPAN } from '@/lib/dashboard/layout'
 import type { MessageKey } from '@/lib/i18n/keys'
-import type { DashboardCatalogueEntry, DashboardSize, DashboardWidgetEntry } from '@/types'
+import type { DashboardCatalogueEntry, DashboardSize, DashboardWidgetEntry, ProjectPage } from '@/types'
 
 const SIZE_LABEL: Record<DashboardSize, MessageKey> = {
   S: 'dashboard.sizeS',
@@ -33,6 +36,40 @@ const control =
   'h-7 rounded border border-border bg-bg-primary px-1.5 text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50'
 const iconButton =
   'flex h-7 w-7 items-center justify-center rounded text-text-secondary hover:bg-bg-hover hover:text-text-primary disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50'
+
+/** The project option of a widget: all projects, or one. Only drawn while
+ *  customizing, so the project list is only fetched then. */
+function ProjectSetting({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  const t = useT()
+  const companyId = useCompanyStore((s) => s.activeCompanyId)
+  const { data } = useSWR<ProjectPage>(companyId ? ['/projects?limit=200', companyId] : null, ([path]: [string]) =>
+    api.get<ProjectPage>(path),
+  )
+  const projects = data?.projects ?? []
+  const known = value === 'all' || projects.some((p) => p.id === value)
+  return (
+    <label className="flex items-center gap-1 text-xs text-text-secondary">
+      {label}
+      <select className={cn(control, 'max-w-[12rem]')} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
+        <option value="all">{t('dashboard.allProjects')}</option>
+        {projects.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+        {!known && <option value={value}>{t('dashboard.projectUnknown')}</option>}
+      </select>
+    </label>
+  )
+}
 
 /** One widget: its title, its content, and — while customizing — its controls. */
 export function WidgetFrame({ widget, catalogue, editing, isFirst, isLast, onMove, onResize, onSetting, onRemove }: Props) {
@@ -115,6 +152,16 @@ export function WidgetFrame({ widget, catalogue, editing, isFirst, isLast, onMov
           </label>
           {catalogue?.settings.map((setting) => {
             const label = SETTING_LABELS[setting.key]
+            if (setting.kind === 'project') {
+              return (
+                <ProjectSetting
+                  key={setting.key}
+                  label={`${label ? t(label) : setting.key}: ${title}`}
+                  value={String(widget.settings[setting.key] ?? setting.default)}
+                  onChange={(value) => onSetting(setting.key, value)}
+                />
+              )
+            }
             return (
               <label key={setting.key} className="flex items-center gap-1 text-xs text-text-secondary">
                 {label ? t(label) : setting.key}
