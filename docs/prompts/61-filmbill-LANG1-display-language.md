@@ -84,3 +84,7 @@ Mathias chose "Zeitraum" (2026-12-11) for the calendar's strip. A budget section
 ## Slice 16: catalog list and shared helpers
 
 The five catalog tabs and their list, the new-item form, the item name fields, the gear no-access/read-only notices, the owned-device counts sentence, the gear planner (traffic-light words via `lightWord(light, t)`; the English `LIGHT_WORD` map stays) and the shared catalogue picker window. German for item kinds reuses `ik.*`. `AMBIGUOUS_AMOUNT` stays for the files not yet translated; new code uses `ambiguousAmountText(t)`. Tests: `catalog/__tests__/catalog-german.test.tsx`, `lib/__tests__/device-counts.test.ts`.
+
+## Slice 17: catalog item page, gear tabs and Settings pages
+
+The item page and every tab under it (`cit.*`, `cpp.*`, `cip.*`, `og.*`, `ut.*`, `dp.*`, `alt.*`, `bkg.*`, `dpk.*`) and the Settings pages (`cgp.*` categories, `cun.*` units, `crf.*` rental factors, `cim.*`/`gim.*` import and export, `calc.*` the engine page). Period units reuse `ql.unit.*`, item kinds reuse `ik.*` through `kindLabel`. `CodeText` (`components/shared/code-text.tsx`) turns backtick spans in a translated sentence into `<code>`, so the CSV column lists stay translatable. Vocabulary: Exemplar (a serial-numbered unit of a device), Abhängigkeiten, Alternativen, Zeitbasis (a rate's period; "Zeitraum" is only the calendar strip), Mietfaktoren. Tests: `catalog/__tests__/catalog-settings-german.test.tsx`, `components/shared/__tests__/code-text.test.tsx`.

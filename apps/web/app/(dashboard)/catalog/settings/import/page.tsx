@@ -5,6 +5,9 @@ import Link from 'next/link'
 import { api, ApiError } from '@/lib/api'
 import { saveBlob } from '@/lib/save-file'
 import { usePermissions } from '@/hooks/use-permissions'
+import { CodeText } from '@/components/shared/code-text'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { ImportApplyResult, ImportPreview, ImportRow } from '@/types'
 import {
   CatalogNoAccess,
@@ -28,11 +31,7 @@ import { GearImport } from './gear-import'
  * not decide what a row would do.
  */
 
-const ACTION_LABELS: Record<string, string> = {
-  create: 'New item',
-  update: 'Updates an existing item',
-  error: 'Refused',
-}
+const ACTIONS = ['create', 'update', 'error']
 
 function actionClass(action: string): string {
   if (action === 'error') return 'text-danger'
@@ -47,23 +46,24 @@ function actionClass(action: string): string {
  * import lives with the crew list in Contacts).
  */
 export default function ImportExportPage() {
+  const t = useT()
   const { loaded, canEdit, refused } = useCatalogAccess()
   const { can } = usePermissions()
   const [error, setError] = React.useState<string | null>(null)
-  if (refused) return <CatalogNoAccess title="Import / Export" />
+  if (refused) return <CatalogNoAccess title={t('cim.title')} />
 
   const download = async (path: string, name: string) => {
     setError(null)
     try {
       saveBlob(await api.download(path), name)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The export failed. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('cim.exportFailed'))
     }
   }
 
   return (
     <div className="max-w-5xl py-6">
-      <h2 className="text-base font-semibold text-text-primary">Import / Export</h2>
+      <h2 className="text-base font-semibold text-text-primary">{t('cim.title')}</h2>
       {loaded && !canEdit && <CatalogReadOnlyNotice />}
       {error && (
         <p role="alert" data-testid="export-error" className="mt-3 text-sm text-danger">
@@ -73,14 +73,14 @@ export default function ImportExportPage() {
 
       <section data-testid="import-section-items" className="mt-6">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-text-primary">Items</h3>
+          <h3 className="text-sm font-semibold text-text-primary">{t('cim.items')}</h3>
           <button
             type="button"
             data-testid="items-export"
             onClick={() => void download('/catalog/items/export.csv', 'catalog.csv')}
             className="rounded-md border border-border px-3 py-1.5 text-xs text-text-primary"
           >
-            Export items (CSV)
+            {t('cim.exportItems')}
           </button>
         </div>
         <ItemsImport />
@@ -88,7 +88,7 @@ export default function ImportExportPage() {
 
       <section data-testid="import-section-gear" className="mt-10">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-text-primary">Equipment you own</h3>
+          <h3 className="text-sm font-semibold text-text-primary">{t('cim.own')}</h3>
           {can('devices.view') && (
             <button
               type="button"
@@ -96,7 +96,7 @@ export default function ImportExportPage() {
               onClick={() => void download('/devices/export.csv', 'gear.csv')}
               className="rounded-md border border-border px-3 py-1.5 text-xs text-text-primary"
             >
-              Export what you own (CSV)
+              {t('cim.exportOwn')}
             </button>
           )}
         </div>
@@ -104,18 +104,17 @@ export default function ImportExportPage() {
           <GearImport onApplied={() => undefined} />
         ) : (
           <p data-testid="gear-import-not-allowed" className="mt-2 text-xs text-text-tertiary">
-            Importing what you own needs the gear edit permission. An owner or administrator can grant it under
-            Settings → Company → Members.
+            {t('cim.ownNotAllowed')}
           </p>
         )}
       </section>
 
       <section data-testid="import-section-crew" className="mt-10">
-        <h3 className="text-sm font-semibold text-text-primary">Crew</h3>
+        <h3 className="text-sm font-semibold text-text-primary">{t('cim.crew')}</h3>
         <p className="mt-1 text-sm text-text-secondary">
-          The crew list is imported and exported with the crew themselves:{' '}
+          {t('cim.crewText')}{' '}
           <Link href="/contacts?tab=crew" data-testid="crew-import-link" className="text-accent hover:underline">
-            Contacts → Crew → Import CSV
+            {t('cim.crewLink')}
           </Link>
           .
         </p>
@@ -125,6 +124,7 @@ export default function ImportExportPage() {
 }
 
 function ItemsImport() {
+  const t = useT()
   const { canEdit } = useCatalogAccess()
   const [file, setFile] = React.useState<File | null>(null)
   const [preview, setPreview] = React.useState<ImportPreview | null>(null)
@@ -146,7 +146,7 @@ function ItemsImport() {
         await api.upload<ImportPreview>('/catalog/items/import/preview', form),
       )
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not read that file')
+      setError(err instanceof ApiError ? err.detail : t('cim.readFailed'))
     } finally {
       setBusy(false)
     }
@@ -166,7 +166,7 @@ function ItemsImport() {
         await api.upload<ImportApplyResult>('/catalog/items/import', form),
       )
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The import was refused')
+      setError(err instanceof ApiError ? err.detail : t('cim.refused'))
     } finally {
       setBusy(false)
     }
@@ -175,16 +175,13 @@ function ItemsImport() {
   return (
     <div>
       <p className="mt-1 text-sm text-text-secondary">
-        A price list as a CSV file. Existing SKUs are updated, new ones
-        created; nothing is ever deleted or retired by an import. The export
-        has the same columns, so it can be edited and imported back (an item
-        without an SKU needs one first).
+        {t('cim.intro')}
       </p>
 
       {canEdit ? (
         <div className="mt-5 rounded-md border border-border bg-bg-secondary p-4">
           <label className="block text-xs text-text-secondary">
-            Choose a file
+            {t('cim.choose')}
             <input
               type="file"
               accept=".csv,text/csv,text/plain"
@@ -198,19 +195,13 @@ function ItemsImport() {
             />
           </label>
           <p className="mt-3 text-xs text-text-tertiary">
-            Columns: <code>sku</code>, <code>name</code>, <code>kind</code>,{' '}
-            <code>category</code>, <code>unit</code>,{' '}
-            <code>bill_rate_day</code>, <code>cost_rate_day</code>,{' '}
-            <code>tax_class</code>, <code>active</code>. German headers
-            (&ldquo;Bezeichnung&rdquo;, &ldquo;Tagessatz&rdquo;) are
-            understood too, as are semicolons, tabs and Windows encodings — a
-            file exported from Excel in Vienna works as it is.
+            <CodeText text={t('cim.columns')} />
           </p>
         </div>
       ) : null}
 
       {busy && (
-        <p className="mt-4 text-sm text-text-secondary">Working&hellip;</p>
+        <p className="mt-4 text-sm text-text-secondary">{t('cim.working')}</p>
       )}
 
       {error && (
@@ -224,22 +215,23 @@ function ItemsImport() {
           <div className="mt-6 flex flex-wrap items-center gap-4 text-sm">
             <span data-testid="import-counts" className="text-text-primary">
               {applied
-                ? `${applied.applied} row${applied.applied === 1 ? '' : 's'} imported`
-                : `${result.created + result.updated} row${
-                    result.created + result.updated === 1 ? '' : 's'
-                  } would be imported`}
+                ? t('cim.imported', { count: applied.applied })
+                : t('cim.would', { count: result.created + result.updated })}
               {' — '}
-              {result.created} new, {result.updated} updated,{' '}
-              {result.errors} refused
+              {t('cim.tally', {
+                created: result.created,
+                updated: result.updated,
+                errors: result.errors,
+              })}
             </span>
             <span className="text-xs text-text-tertiary">
-              separator &ldquo;{result.delimiter}&rdquo;
+              {t('cim.separator', { delimiter: result.delimiter })}
             </span>
             {/* `?? []` because the generated type makes a field with a
                 server-side default optional; the API always sends it. */}
             {(result.ignored_columns ?? []).length > 0 && (
               <span className="text-xs text-text-tertiary">
-                ignored columns: {(result.ignored_columns ?? []).join(', ')}
+                {t('cim.ignored', { list: (result.ignored_columns ?? []).join(', ') })}
               </span>
             )}
           </div>
@@ -258,20 +250,17 @@ function ItemsImport() {
                 onClick={() => void apply()}
                 className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
               >
-                Import these rows
+                {t('cim.apply')}
               </button>
               {result.created + result.updated === 0 && (
                 // 17c: the button is dead and here is why.
                 <p className="mt-2 text-xs text-text-tertiary">
-                  Nothing in this file can be imported — every row was
-                  refused. Fix the rows below and choose the file again.
+                  {t('cim.nothing')}
                 </p>
               )}
               {result.errors > 0 && result.created + result.updated > 0 && (
                 <p className="mt-2 text-xs text-text-tertiary">
-                  The {result.errors} refused row
-                  {result.errors === 1 ? '' : 's'} will be skipped; the rest
-                  will be imported.
+                  {t('cim.skipped', { count: result.errors })}
                 </p>
               )}
             </div>
@@ -279,9 +268,9 @@ function ItemsImport() {
 
           {applied && (
             <p role="status" className="mt-4 text-sm text-success">
-              Done.{' '}
+              {t('cim.done')}{' '}
               <Link href="/catalog" className="underline">
-                Back to the item list
+                {t('cim.back')}
               </Link>
               .
             </p>
@@ -290,14 +279,14 @@ function ItemsImport() {
           <table className="mt-5 w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
-                <th className="py-2 pr-3 font-medium">Line</th>
-                <th className="py-2 pr-3 font-medium">SKU</th>
-                <th className="py-2 pr-3 font-medium">Name</th>
-                <th className="py-2 pr-3 font-medium">Kind</th>
-                <th className="py-2 pr-3 font-medium">Category</th>
-                <th className="py-2 pr-3 text-right font-medium">Rate / day</th>
-                <th className="py-2 pr-3 text-right font-medium">Cost / day</th>
-                <th className="py-2 pr-3 font-medium">What happens</th>
+                <th className="py-2 pr-3 font-medium">{t('cim.h.line')}</th>
+                <th className="py-2 pr-3 font-medium">{t('cim.h.sku')}</th>
+                <th className="py-2 pr-3 font-medium">{t('cim.h.name')}</th>
+                <th className="py-2 pr-3 font-medium">{t('cim.h.kind')}</th>
+                <th className="py-2 pr-3 font-medium">{t('cim.h.category')}</th>
+                <th className="py-2 pr-3 text-right font-medium">{t('cim.h.rate')}</th>
+                <th className="py-2 pr-3 text-right font-medium">{t('cim.h.cost')}</th>
+                <th className="py-2 pr-3 font-medium">{t('cim.h.what')}</th>
               </tr>
             </thead>
             <tbody>
@@ -334,7 +323,7 @@ function ItemsImport() {
                   </td>
                   <td className={`py-2 pr-3 text-xs ${actionClass(row.action)}`}>
                     <span className="font-medium">
-                      {ACTION_LABELS[row.action] ?? row.action}
+                      {ACTIONS.includes(row.action) ? t(`cim.action.${row.action}` as MessageKey) : row.action}
                     </span>
                     {row.message ? (
                       <span className="block text-text-secondary">

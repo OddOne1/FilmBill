@@ -4,6 +4,8 @@ import * as React from 'react'
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type {
   CalcChildResult,
   CalcGroupResult,
@@ -63,7 +65,13 @@ const ITEM_KINDS = [
   'other',
 ]
 
+/** The period unit's word in the reader's language; the value stays what the engine reads. */
+function unitWord(unit: string, t: (key: MessageKey) => string): string {
+  return PERIOD_UNITS.includes(unit) ? t(`ql.unit.${unit}` as MessageKey) : unit
+}
+
 export default function CalculatorPage() {
+  const t = useT()
   const { refused } = useCatalogAccess()
   const [draft, setDraft] = React.useState<DocumentDraft>(() => ({
     id: 'document',
@@ -116,7 +124,7 @@ export default function CalculatorPage() {
             setError(
               err instanceof ApiError
                 ? err.detail
-                : 'The engine could not calculate that',
+                : t('calc.cantCalc'),
             )
           }
         } finally {
@@ -131,7 +139,7 @@ export default function CalculatorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(documentPayload(draft)), ratesKey])
 
-  if (refused) return <CatalogNoAccess title="Try the engine" />
+  if (refused) return <CatalogNoAccess title={t('calc.title')} />
 
   const update = (children: ChildDraft[]) =>
     setDraft({ ...draft, children })
@@ -141,11 +149,10 @@ export default function CalculatorPage() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-base font-semibold text-text-primary">
-            Try the engine
+            {t('calc.title')}
           </h2>
           <p className="mt-1 text-sm text-text-secondary">
-            Build a document and watch the numbers. Every figure below comes
-            from the API — this screen does no arithmetic of its own.
+            {t('calc.intro')}
           </p>
         </div>
         <button
@@ -157,14 +164,14 @@ export default function CalculatorPage() {
           }}
           className="rounded-md border border-border px-3 py-1.5 text-sm text-text-secondary"
         >
-          Load S1 example
+          {t('calc.loadS1')}
         </button>
       </div>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section>
           <label className="text-xs text-text-secondary">
-            Document title
+            {t('calc.docTitle')}
             <Input
               value={draft.title}
               onChange={(event) =>
@@ -197,7 +204,7 @@ export default function CalculatorPage() {
               onClick={() => update([...draft.children, emptyLine()])}
               className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs text-text-secondary"
             >
-              <Plus className="h-3 w-3" /> Line
+              <Plus className="h-3 w-3" /> {t('calc.line')}
             </button>
             <button
               type="button"
@@ -205,19 +212,19 @@ export default function CalculatorPage() {
               onClick={() => update([...draft.children, emptyGroup()])}
               className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs text-text-secondary"
             >
-              <Plus className="h-3 w-3" /> Group
+              <Plus className="h-3 w-3" /> {t('calc.group')}
             </button>
           </div>
 
           <AdjustmentEditor
-            title="Document adjustments"
+            title={t('calc.docAdj')}
             adjustments={draft.adjustments}
             onChange={(adjustments) => setDraft({ ...draft, adjustments })}
           />
         </section>
 
         <aside>
-          <h2 className="text-sm font-semibold text-text-primary">Result</h2>
+          <h2 className="text-sm font-semibold text-text-primary">{t('calc.result')}</h2>
 
           {error && (
             <p
@@ -232,20 +239,20 @@ export default function CalculatorPage() {
           {result ? (
             <>
               <dl className="mt-3 space-y-1 text-sm">
-                <Figure label="Subtotal" value={result.subtotal} />
+                <Figure label={t('calc.subtotal')} value={result.subtotal} />
                 {result.adjustments.map((adjustment, index) => (
                   <Figure
                     key={index}
-                    label={`${adjustment.label} (on ${adjustment.base_amount})`}
+                    label={t('calc.adjOn', { label: adjustment.label, base: adjustment.base_amount })}
                     value={adjustment.amount}
                     muted
                   />
                 ))}
-                <Figure label="Net" value={result.net} testId="calc-net" strong />
-                <Figure label="Cost" value={result.cost} muted />
-                <Figure label="Margin" value={result.margin} muted />
+                <Figure label={t('calc.net')} value={result.net} testId="calc-net" strong />
+                <Figure label={t('calc.cost')} value={result.cost} muted />
+                <Figure label={t('calc.margin')} value={result.margin} muted />
                 <Figure
-                  label="Margin %"
+                  label={t('calc.marginPct')}
                   value={result.margin_percent ?? '—'}
                   muted
                 />
@@ -253,10 +260,10 @@ export default function CalculatorPage() {
 
               {result.vat && (
                 <dl className="mt-3 border-t border-border pt-3 space-y-1 text-sm">
-                  <Figure label="Net" value={result.vat.net} muted />
-                  <Figure label="VAT" value={result.vat.vat} testId="calc-vat" />
+                  <Figure label={t('calc.net')} value={result.vat.net} muted />
+                  <Figure label={t('calc.vat')} value={result.vat.vat} testId="calc-vat" />
                   <Figure
-                    label="Gross"
+                    label={t('calc.gross')}
                     value={result.vat.gross}
                     testId="calc-gross"
                     strong
@@ -279,12 +286,12 @@ export default function CalculatorPage() {
 
               <div className="mt-3 border-t border-border pt-3">
                 <h3 className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
-                  Net per tax ref
+                  {t('calc.netPerRef')}
                 </h3>
                 <dl data-testid="calc-by-tax-ref" className="mt-1 space-y-1 text-xs">
                   {Object.entries(result.net_by_tax_ref).map(([ref, net]) => (
                     <div key={ref} className="flex justify-between">
-                      <span className="text-text-secondary">{ref || '(none)'}</span>
+                      <span className="text-text-secondary">{ref || t('calc.noRef')}</span>
                       <span className="font-mono text-text-primary">{net}</span>
                     </div>
                   ))}
@@ -293,11 +300,11 @@ export default function CalculatorPage() {
 
               <div className="mt-3 border-t border-border pt-3">
                 <h3 className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
-                  VAT rates to apply
+                  {t('calc.ratesTitle')}
                 </h3>
                 {refs.length === 0 ? (
                   <p className="mt-1 text-xs text-text-tertiary">
-                    No line carries a tax ref yet.
+                    {t('calc.noRefs')}
                   </p>
                 ) : (
                   refs.map((ref) => (
@@ -307,7 +314,7 @@ export default function CalculatorPage() {
                     >
                       {ref}
                       <Input
-                        aria-label={`VAT rate for ${ref}`}
+                        aria-label={t('calc.rateFor', { ref })}
                         value={rates[ref] ?? ''}
                         onChange={(event) =>
                           setRates({ ...rates, [ref]: event.target.value })
@@ -321,9 +328,7 @@ export default function CalculatorPage() {
                   // 17c, applied to a figure rather than a button: the VAT
                   // block is missing and the screen says what is missing.
                   <p className="mt-2 text-xs text-text-tertiary">
-                    VAT is left out until every tax ref above has a rate —
-                    the engine refuses a document that asks for VAT without
-                    saying what VAT.
+                    {t('calc.rateMissing')}
                   </p>
                 )}
               </div>
@@ -350,7 +355,7 @@ export default function CalculatorPage() {
 
               <div className="mt-4 border-t border-border pt-3">
                 <h3 className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
-                  Line by line
+                  {t('calc.lineByLine')}
                 </h3>
                 <div className="mt-2 space-y-1">
                   {result.children.map((row) => (
@@ -361,7 +366,7 @@ export default function CalculatorPage() {
             </>
           ) : (
             <p className="mt-3 text-sm text-text-secondary">
-              {pending ? 'Calculating…' : 'Nothing to calculate yet.'}
+              {pending ? t('calc.calculating') : t('calc.nothing')}
             </p>
           )}
         </aside>
@@ -409,6 +414,7 @@ function Figure({
 }
 
 function ResultRow({ row, depth }: { row: CalcChildResult; depth: number }) {
+  const t = useT()
   if (isCalcGroupResult(row)) {
     const group = row as CalcGroupResult
     return (
@@ -456,7 +462,7 @@ function ResultRow({ row, depth }: { row: CalcChildResult; depth: number }) {
       <span className="shrink-0 font-mono text-text-primary">
         <span data-testid={`line-net-${line.id}`}>{line.net}</span>
         <span className="ml-2 text-text-tertiary">
-          cost {line.cost_net} · margin {line.margin}
+          {t('calc.costMargin', { cost: line.cost_net, margin: line.margin })}
         </span>
       </span>
     </div>
@@ -498,6 +504,7 @@ function GroupEditor({
   onChange: (next: GroupDraft) => void
   onRemove: () => void
 }) {
+  const t = useT()
   return (
     <section
       data-testid="group-editor"
@@ -505,7 +512,7 @@ function GroupEditor({
     >
       <div className="flex items-center gap-2">
         <Input
-          aria-label="Group title"
+          aria-label={t('calc.groupTitle')}
           value={group.title}
           onChange={(event) => onChange({ ...group, title: event.target.value })}
           className="h-8 w-56"
@@ -513,7 +520,7 @@ function GroupEditor({
         <span className="font-mono text-xs text-text-tertiary">{group.id}</span>
         <button
           type="button"
-          aria-label="Remove group"
+          aria-label={t('calc.removeGroup')}
           onClick={onRemove}
           className="ml-auto text-text-tertiary hover:text-danger"
         >
@@ -553,7 +560,7 @@ function GroupEditor({
           }
           className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-text-secondary"
         >
-          <Plus className="h-3 w-3" /> Line
+          <Plus className="h-3 w-3" /> {t('calc.line')}
         </button>
         {/* Offered at every level, even the one the engine refuses: the
             depth rule is the engine's and its refusal names the group. A
@@ -566,12 +573,12 @@ function GroupEditor({
           }
           className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-text-secondary"
         >
-          <Plus className="h-3 w-3" /> Group inside
+          <Plus className="h-3 w-3" /> {t('calc.groupInside')}
         </button>
       </div>
 
       <AdjustmentEditor
-        title="Group adjustments"
+        title={t('calc.groupAdj')}
         adjustments={group.adjustments}
         onChange={(adjustments) => onChange({ ...group, adjustments })}
       />
@@ -588,6 +595,7 @@ function LineEditor({
   onChange: (next: LineDraft) => void
   onRemove: () => void
 }) {
+  const t = useT()
   const field = (
     key: keyof LineDraft,
     label: string,
@@ -596,7 +604,7 @@ function LineEditor({
     <label className="text-xs text-text-secondary">
       {label}
       <Input
-        aria-label={`${label} for ${line.id}`}
+        aria-label={t('calc.for', { label, id: line.id })}
         value={String(line[key] ?? '')}
         onChange={(event) => onChange({ ...line, [key]: event.target.value })}
         className={`mt-1 h-8 ${width} font-mono`}
@@ -611,7 +619,7 @@ function LineEditor({
     >
       <div className="flex items-center gap-2">
         <Input
-          aria-label="Line label"
+          aria-label={t('calc.lineLabel')}
           value={line.label}
           onChange={(event) => onChange({ ...line, label: event.target.value })}
           placeholder="DoP"
@@ -620,7 +628,7 @@ function LineEditor({
         <span className="font-mono text-xs text-text-tertiary">{line.id}</span>
         <button
           type="button"
-          aria-label="Remove line"
+          aria-label={t('calc.removeLine')}
           onClick={onRemove}
           className="text-text-tertiary hover:text-danger"
         >
@@ -629,12 +637,12 @@ function LineEditor({
       </div>
 
       <div className="mt-2 flex flex-wrap items-end gap-3">
-        {field('quantity', 'Qty')}
-        {field('period_value', 'Periods')}
+        {field('quantity', t('calc.f.qty'))}
+        {field('period_value', t('calc.f.periods'))}
         <label className="text-xs text-text-secondary">
-          Unit
+          {t('calc.unit')}
           <select
-            aria-label={`Period unit for ${line.id}`}
+            aria-label={t('calc.periodFor', { id: line.id })}
             value={line.period_unit}
             onChange={(event) =>
               onChange({ ...line, period_unit: event.target.value })
@@ -643,18 +651,18 @@ function LineEditor({
           >
             {PERIOD_UNITS.map((unit) => (
               <option key={unit} value={unit}>
-                {unit}
+                {unitWord(unit, t)}
               </option>
             ))}
           </select>
         </label>
-        {field('factor', 'Factor')}
-        {field('unit_price', 'Price', 'w-24')}
-        {field('unit_cost', 'Cost', 'w-24')}
+        {field('factor', t('calc.f.factor'))}
+        {field('unit_price', t('calc.f.price'), 'w-24')}
+        {field('unit_cost', t('calc.f.cost'), 'w-24')}
         <label className="text-xs text-text-secondary">
-          Kind
+          {t('calc.kind')}
           <select
-            aria-label={`Item kind for ${line.id}`}
+            aria-label={t('calc.kindFor', { id: line.id })}
             value={line.itemKind}
             onChange={(event) =>
               onChange({ ...line, itemKind: event.target.value })
@@ -663,17 +671,17 @@ function LineEditor({
           >
             {ITEM_KINDS.map((kind) => (
               <option key={kind} value={kind}>
-                {kind || '(none)'}
+                {kind || t('calc.noRef')}
               </option>
             ))}
           </select>
         </label>
-        {field('tax_ref', 'Tax ref', 'w-24')}
+        {field('tax_ref', t('calc.f.taxRef'), 'w-24')}
         <label className="text-xs text-text-secondary">
-          Line discount
+          {t('calc.lineDiscount')}
           <span className="mt-1 flex gap-1">
             <select
-              aria-label={`Discount mode for ${line.id}`}
+              aria-label={t('calc.discModeFor', { id: line.id })}
               value={line.discountMode}
               onChange={(event) =>
                 onChange({
@@ -683,13 +691,13 @@ function LineEditor({
               }
               className="h-8 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
             >
-              <option value="">none</option>
+              <option value="">{t('calc.discNone')}</option>
               <option value="percent">%</option>
-              <option value="amount">amount</option>
+              <option value="amount">{t('calc.amount')}</option>
             </select>
             {line.discountMode && (
               <Input
-                aria-label={`Discount value for ${line.id}`}
+                aria-label={t('calc.discValueFor', { id: line.id })}
                 value={line.discountValue}
                 onChange={(event) =>
                   onChange({ ...line, discountValue: event.target.value })
@@ -713,6 +721,7 @@ function AdjustmentEditor({
   adjustments: AdjustmentDraft[]
   onChange: (next: AdjustmentDraft[]) => void
 }) {
+  const t = useT()
   return (
     <div className="mt-4">
       <h3 className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
@@ -726,7 +735,7 @@ function AdjustmentEditor({
             className="flex flex-wrap items-end gap-2 rounded-md border border-border/70 p-2"
           >
             <Input
-              aria-label="Adjustment label"
+              aria-label={t('calc.adjLabel')}
               value={adjustment.label}
               onChange={(event) =>
                 onChange(
@@ -740,7 +749,7 @@ function AdjustmentEditor({
               className="h-8 w-40"
             />
             <select
-              aria-label="Adjustment type"
+              aria-label={t('calc.adjType')}
               value={adjustment.type}
               onChange={(event) =>
                 onChange(
@@ -756,11 +765,11 @@ function AdjustmentEditor({
               }
               className="h-8 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
             >
-              <option value="discount">discount</option>
-              <option value="surcharge">surcharge</option>
+              <option value="discount">{t('calc.discount')}</option>
+              <option value="surcharge">{t('calc.surcharge')}</option>
             </select>
             <select
-              aria-label="Adjustment mode"
+              aria-label={t('calc.adjMode')}
               value={adjustment.mode}
               onChange={(event) =>
                 onChange(
@@ -776,11 +785,11 @@ function AdjustmentEditor({
               }
               className="h-8 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
             >
-              <option value="percent">percent</option>
-              <option value="amount">amount</option>
+              <option value="percent">{t('calc.percent')}</option>
+              <option value="amount">{t('calc.amount')}</option>
             </select>
             <Input
-              aria-label="Adjustment value"
+              aria-label={t('calc.adjValue')}
               value={adjustment.value}
               onChange={(event) =>
                 onChange(
@@ -794,7 +803,7 @@ function AdjustmentEditor({
               className="h-8 w-20 font-mono"
             />
             <select
-              aria-label="Adjustment base"
+              aria-label={t('calc.adjBase')}
               value={adjustment.base}
               onChange={(event) =>
                 onChange(
@@ -810,13 +819,13 @@ function AdjustmentEditor({
               }
               className="h-8 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
             >
-              <option value="subtotal">on the subtotal</option>
+              <option value="subtotal">{t('calc.onSubtotal')}</option>
               <option value="subtotal_incl_previous">
-                on the subtotal including previous
+                {t('calc.onSubtotalPrev')}
               </option>
             </select>
             <Input
-              aria-label="Adjustment kinds"
+              aria-label={t('calc.adjKinds')}
               value={adjustment.kinds}
               placeholder="labor, equipment_rental"
               onChange={(event) =>
@@ -832,7 +841,7 @@ function AdjustmentEditor({
             />
             <button
               type="button"
-              aria-label="Remove adjustment"
+              aria-label={t('calc.removeAdj')}
               onClick={() =>
                 onChange(adjustments.filter((_, i) => i !== index))
               }
@@ -849,7 +858,7 @@ function AdjustmentEditor({
         onClick={() => onChange([...adjustments, emptyAdjustment()])}
         className="mt-2 inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-text-secondary"
       >
-        <Plus className="h-3 w-3" /> Adjustment
+        <Plus className="h-3 w-3" /> {t('calc.adjustment')}
       </button>
     </div>
   )
