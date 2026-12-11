@@ -9,25 +9,16 @@ import { errorText } from '@/components/design/design-api'
 import { ActionDialog } from '../quotes/quote-dialogs'
 import { formatMoney, NO_VALUE } from '@/lib/money'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
-import { INVOICE_EDIT_REASON, recurringApi, shortDate, type RecurringSchedule } from './invoice-api'
+import { useT } from '@/components/shared/i18n-provider'
+import type { TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
+import { recurringApi, shortDate, useInvoiceWords, type RecurringSchedule } from './invoice-api'
 
-/** The words of these screens, in one place so they can be translated together. */
-const WORDS = {
-  explain:
-    'The system makes a DRAFT copy of this invoice on each date, with the service period moved on. It never finalizes or sends one: you review the draft, finalize it and send it yourself.',
-  empty: 'No invoice repeats yet. Open a finalized invoice and choose Repeat…',
-}
+export const EVERY_CHOICES = [1, 2, 3, 6, 12] as const
 
-export const EVERY_CHOICES: { months: number; label: string }[] = [
-  { months: 1, label: 'Every month' },
-  { months: 2, label: 'Every 2 months' },
-  { months: 3, label: 'Every 3 months (quarterly)' },
-  { months: 6, label: 'Every 6 months' },
-  { months: 12, label: 'Every 12 months (yearly)' },
-]
-
-export function everyLabel(months: number): string {
-  return EVERY_CHOICES.find((c) => c.months === months)?.label ?? `Every ${months} months`
+/** "Every month", "Every 3 months (quarterly)" … in the language of `t`. */
+export function everyLabel(months: number, t: TranslateFn): string {
+  return (EVERY_CHOICES as readonly number[]).includes(months) ? t(`rec.every.${months}` as MessageKey) : t('rec.everyN', { n: months })
 }
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -50,6 +41,7 @@ export function RecurringDialog({
   schedule?: RecurringSchedule
   onDone: (schedule: RecurringSchedule) => void
 }) {
+  const t = useT()
   const [every, setEvery] = React.useState(schedule?.every_months ?? 1)
   const [first, setFirst] = React.useState(schedule?.next_run ?? '')
   const [until, setUntil] = React.useState(schedule?.end_date ?? '')
@@ -57,7 +49,7 @@ export function RecurringDialog({
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
 
-  const why = !first ? (schedule ? 'Choose the date of the next draft.' : 'Choose the date of the first draft.') : null
+  const why = !first ? t(schedule ? 'rec.whyNext' : 'rec.whyFirst') : null
 
   const save = async () => {
     setBusy(true)
@@ -69,7 +61,7 @@ export function RecurringDialog({
       onDone(done)
       onOpenChange(false)
     } catch (e) {
-      setError(errorText(e, 'The schedule could not be saved. Try again.'))
+      setError(errorText(e, t('rec.saveFailed')))
     } finally {
       setBusy(false)
     }
@@ -79,36 +71,36 @@ export function RecurringDialog({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={schedule ? 'Change the repeating invoice' : 'Repeat this invoice'}
-      description={WORDS.explain}
-      action="Save"
-      busyLabel="Saving…"
+      title={t(schedule ? 'rec.titleChange' : 'rec.titleNew')}
+      description={t('rec.explain')}
+      action={t('common.save')}
+      busyLabel={t('quote.saving')}
       why={why}
       busy={busy}
       error={error}
       onConfirm={() => void save()}
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Field label="How often">
-          <select aria-label="How often" className={fieldClass} value={every} onChange={(e) => setEvery(Number(e.target.value))}>
-            {EVERY_CHOICES.map((c) => (
-              <option key={c.months} value={c.months}>
-                {c.label}
+        <Field label={t('rec.howOften')}>
+          <select aria-label={t('rec.howOften')} className={fieldClass} value={every} onChange={(e) => setEvery(Number(e.target.value))}>
+            {EVERY_CHOICES.map((months) => (
+              <option key={months} value={months}>
+                {everyLabel(months, t)}
               </option>
             ))}
           </select>
         </Field>
-        <Field label={schedule ? 'Next draft on' : 'First draft on'}>
-          <input aria-label={schedule ? 'Next draft on' : 'First draft on'} type="date" min={today()} className={fieldClass} value={first} onChange={(e) => setFirst(e.target.value)} />
+        <Field label={t(schedule ? 'rec.nextOn' : 'rec.firstOn')}>
+          <input aria-label={t(schedule ? 'rec.nextOn' : 'rec.firstOn')} type="date" min={today()} className={fieldClass} value={first} onChange={(e) => setFirst(e.target.value)} />
         </Field>
-        <Field label="Until" hint="Optional.">
-          <input aria-label="Until" type="date" className={fieldClass} value={until} onChange={(e) => setUntil(e.target.value)} />
+        <Field label={t('rec.until')} hint={t('docs.optional')}>
+          <input aria-label={t('rec.until')} type="date" className={fieldClass} value={until} onChange={(e) => setUntil(e.target.value)} />
         </Field>
       </div>
       {schedule && (
         <label className="flex items-center gap-1.5 text-xs text-text-primary">
-          <input type="checkbox" aria-label="Active" checked={active} onChange={(e) => setActive(e.target.checked)} />
-          Active (untick to pause)
+          <input type="checkbox" aria-label={t('rec.activeAria')} checked={active} onChange={(e) => setActive(e.target.checked)} />
+          {t('rec.active')}
         </label>
       )}
     </ActionDialog>
@@ -117,6 +109,8 @@ export function RecurringDialog({
 
 /** On a finalized invoice: the Repeat button, or what is already set. */
 export function RepeatPanel({ invoiceId, canEdit }: { invoiceId: string; canEdit: boolean }) {
+  const t = useT()
+  const INVOICE_EDIT_REASON = useInvoiceWords().editReason
   const [schedule, setSchedule] = React.useState<RecurringSchedule | null | undefined>(undefined)
   const [open, setOpen] = React.useState(false)
   React.useEffect(() => {
@@ -136,17 +130,17 @@ export function RepeatPanel({ invoiceId, canEdit }: { invoiceId: string; canEdit
         <>
           <Repeat className="h-3.5 w-3.5" />
           <span data-testid="repeat-summary">
-            {everyLabel(schedule.every_months)}
-            {schedule.is_active ? `, next draft on ${shortDate(schedule.next_run)}` : ', paused'}
-            {schedule.end_date ? `, until ${shortDate(schedule.end_date)}` : ''}.
+            {everyLabel(schedule.every_months, t)}
+            {schedule.is_active ? t('rec.summaryNext', { date: shortDate(schedule.next_run) }) : t('rec.summaryPaused')}
+            {schedule.end_date ? t('rec.summaryUntil', { date: shortDate(schedule.end_date) }) : ''}.
           </span>
           <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" disabled={!canEdit} title={canEdit ? undefined : INVOICE_EDIT_REASON} onClick={() => setOpen(true)} data-testid="repeat-change">
-            Change…
+            {t('rec.change')}
           </Button>
         </>
       ) : (
         <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" disabled={!canEdit} title={canEdit ? undefined : INVOICE_EDIT_REASON} onClick={() => setOpen(true)} data-testid="repeat">
-          <Repeat className="h-3.5 w-3.5" /> Repeat…
+          <Repeat className="h-3.5 w-3.5" /> {t('rec.repeat')}
         </Button>
       )}
       {!canEdit && !schedule && <span data-testid="repeat-reason">{INVOICE_EDIT_REASON}</span>}
@@ -159,6 +153,8 @@ export function RepeatPanel({ invoiceId, canEdit }: { invoiceId: string; canEdit
 
 /** Invoices → Repeating: every schedule of the company. */
 export function RecurringTab({ canEdit }: { canEdit: boolean }) {
+  const t = useT()
+  const INVOICE_EDIT_REASON = useInvoiceWords().editReason
   const [rows, setRows] = React.useState<RecurringSchedule[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [editing, setEditing] = React.useState<RecurringSchedule | null>(null)
@@ -169,8 +165,8 @@ export function RecurringTab({ canEdit }: { canEdit: boolean }) {
         setRows(r.schedules)
         setError(null)
       })
-      .catch((e) => setError(errorText(e, 'The repeating invoices could not be loaded. Reload the page.')))
-  }, [])
+      .catch((e) => setError(errorText(e, t('rec.loadFailed'))))
+  }, [t])
   React.useEffect(load, [load])
 
   const toggle = async (row: RecurringSchedule) => {
@@ -178,13 +174,13 @@ export function RecurringTab({ canEdit }: { canEdit: boolean }) {
       await recurringApi.update(row.id, { every_months: row.every_months, next_run: row.next_run, end_date: row.end_date ?? null, is_active: !row.is_active })
       load()
     } catch (e) {
-      setError(errorText(e, 'The schedule could not be changed. Open it with Change… to see why.'))
+      setError(errorText(e, t('rec.toggleFailed')))
     }
   }
 
   return (
     <div className="space-y-3" data-testid="recurring-tab">
-      <p className="text-xs text-text-secondary">{WORDS.explain}</p>
+      <p className="text-xs text-text-secondary">{t('rec.explain')}</p>
       {error && (
         <p role="alert" className="text-sm text-status-error">
           {error}
@@ -192,7 +188,7 @@ export function RecurringTab({ canEdit }: { canEdit: boolean }) {
       )}
       {rows && rows.length === 0 && (
         <p className="text-sm text-text-secondary" data-testid="recurring-empty">
-          {WORDS.empty}
+          {t('rec.empty')}
         </p>
       )}
       {rows && rows.length > 0 && (
@@ -200,13 +196,13 @@ export function RecurringTab({ canEdit }: { canEdit: boolean }) {
           <table className="w-full text-sm" data-testid="recurring-list">
             <thead>
               <tr className="border-b border-border text-left text-xs text-text-tertiary">
-                <th className="py-1.5">Invoice</th>
-                <th>Customer</th>
-                <th className="text-right">Gross</th>
-                <th className="pl-4">Repeats</th>
-                <th>Next draft</th>
-                <th>Until</th>
-                <th className="text-right">Drafts made</th>
+                <th className="py-1.5">{t('rec.colInvoice')}</th>
+                <th>{t('docs.colCustomer')}</th>
+                <th className="text-right">{t('docs.colGross')}</th>
+                <th className="pl-4">{t('rec.colRepeats')}</th>
+                <th>{t('rec.colNext')}</th>
+                <th>{t('rec.colUntil')}</th>
+                <th className="text-right">{t('rec.colRuns')}</th>
                 <th />
               </tr>
             </thead>
@@ -215,17 +211,17 @@ export function RecurringTab({ canEdit }: { canEdit: boolean }) {
                 <tr key={r.id} className={`border-b border-border ${ROW}`} data-testid="recurring-row">
                   <td className="py-1.5">
                     <Link href={`/invoices/${r.source_id}`} className={`text-accent hover:underline ${ROW_LINK}`}>
-                      {r.source_number ?? 'Invoice'}
+                      {r.source_number ?? t('inv.titleInvoice')}
                     </Link>
                   </td>
                   <td>{r.customer_name ?? NO_VALUE}</td>
                   <td className="text-right tabular-nums">{formatMoney(r.gross, r.currency)}</td>
-                  <td className="pl-4">{everyLabel(r.every_months)}</td>
-                  <td>{r.is_active ? shortDate(r.next_run) : <span data-testid="paused">Paused</span>}</td>
+                  <td className="pl-4">{everyLabel(r.every_months, t)}</td>
+                  <td>{r.is_active ? shortDate(r.next_run) : <span data-testid="paused">{t('rec.paused')}</span>}</td>
                   <td>{r.end_date ? shortDate(r.end_date) : NO_VALUE}</td>
                   <td className="text-right tabular-nums">
                     {r.last_document_id ? (
-                      <Link href={`/invoices/${r.last_document_id}`} className="text-accent hover:underline" title="The latest draft">
+                      <Link href={`/invoices/${r.last_document_id}`} className="text-accent hover:underline" title={t('rec.latest')}>
                         {r.runs}
                       </Link>
                     ) : (
@@ -234,10 +230,10 @@ export function RecurringTab({ canEdit }: { canEdit: boolean }) {
                   </td>
                   <td className="space-x-1 text-right">
                     <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" disabled={!canEdit} title={canEdit ? undefined : INVOICE_EDIT_REASON} onClick={() => setEditing(r)} data-testid="recurring-change">
-                      Change…
+                      {t('rec.change')}
                     </Button>
                     <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" disabled={!canEdit} title={canEdit ? undefined : INVOICE_EDIT_REASON} onClick={() => void toggle(r)} data-testid="recurring-toggle">
-                      {r.is_active ? 'Pause' : 'Resume'}
+                      {r.is_active ? t('rec.pause') : t('rec.resume')}
                     </Button>
                     {r.last_error && (
                       <span className="block text-left text-xs text-status-error" data-testid="recurring-error">

@@ -85,7 +85,7 @@ describe('message catalogues', () => {
       'crumb.design', 'settings.nav.design', 'crumb.budgets', 'crumb.equipment',
       'crumb.import', 'crumb.members', 'settings.nav.team', 'appearance.themeSystem',
       'nav.collapseShort', 'palette.groupNavigation', 'palette.title', 'setup.optional',
-      'qe.cc', 'ql.colName', 'ql.unit.km', 'projects.colName', 'projects.colStatus', 'projects.colBudgets', 'projects.fName',
+      'qe.cc', 'inv.xrechnungXml', 'ql.colName', 'ql.unit.km', 'projects.colName', 'projects.colStatus', 'projects.colBudgets', 'projects.fName',
       'projects.fStatus', 'projects.tab.crew', 'projects.tab.budgets',
       'docs.colBudget', 'docs.colStatus', 'docs.colVersion', 'docs.optional',
       'quote.details', 'quote.versionLabel', 'qd.versionPart',
