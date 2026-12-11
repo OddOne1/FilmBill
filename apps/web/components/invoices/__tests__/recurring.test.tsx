@@ -17,6 +17,9 @@ vi.mock('next/navigation', () => ({
 
 import { api } from '@/lib/api'
 import { RecurringTab, RepeatPanel, everyLabel } from '../recurring'
+import { translate, type Messages } from '@/lib/i18n'
+import en from '@/lib/i18n/messages/en.json'
+import de from '@/lib/i18n/messages/de.json'
 import { BILLER, READER, seed } from './invoice-fixtures'
 
 /**
@@ -141,8 +144,14 @@ describe('Repeat… on an invoice', () => {
   })
 
   it('names the interval in words', () => {
-    expect(everyLabel(1)).toBe('Every month')
-    expect(everyLabel(12)).toBe('Every 12 months (yearly)')
-    expect(everyLabel(5)).toBe('Every 5 months')
+    const say = (locale: 'en' | 'de', messages: Messages) => (key: Parameters<typeof translate>[2], params?: Parameters<typeof translate>[3]) =>
+      translate(locale, messages, key, params)
+    const english = say('en', en as Messages)
+    expect(everyLabel(1, english)).toBe('Every month')
+    expect(everyLabel(12, english)).toBe('Every 12 months (yearly)')
+    expect(everyLabel(5, english)).toBe('Every 5 months')
+    const german = say('de', de as Messages)
+    expect(everyLabel(3, german)).toBe('Alle 3 Monate (vierteljährlich)')
+    expect(everyLabel(5, german)).toBe('Alle 5 Monate')
   })
 })

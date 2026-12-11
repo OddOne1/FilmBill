@@ -7,11 +7,13 @@ import { errorText } from '@/components/design/design-api'
 import { formatMoney } from '@/lib/money'
 import { ActionDialog } from '../quotes/quote-dialogs'
 import { cn } from '@/lib/utils'
+import { useT } from '@/components/shared/i18n-provider'
 import {
   invoiceApi,
   invoiceApiFor,
   PAYMENT_METHOD_LABELS,
   today,
+  useInvoiceWords,
   type DocKind,
   type InvoiceDetail,
   type InvoiceFinalizeCheck,
@@ -37,8 +39,9 @@ export function FinalizeInvoiceDialog({
   onOpenChange: (open: boolean) => void
   onDone: (doc: InvoiceDetail) => void
 }) {
+  const t = useT()
   const credit = kind === 'credit_note'
-  const noun = credit ? 'credit note' : 'invoice'
+  const nounLabel = t(credit ? 'qe.noun.credit_note' : 'qe.noun.invoice')
   const [documentDate, setDocumentDate] = React.useState(today())
   const [dueDate, setDueDate] = React.useState(doc.due_date ?? '')
   const [dueTouched, setDueTouched] = React.useState(false)
@@ -60,23 +63,23 @@ export function FinalizeInvoiceDialog({
         // The date the payment terms give, until somebody types another.
         if (!credit && !dueTouched) setDueDate(c.due_date ?? doc.due_date ?? '')
       })
-      .catch((e) => live && setError(errorText(e, 'The checklist could not be loaded. Close this and try again.')))
+      .catch((e) => live && setError(errorText(e, t('ivd.checklistFailed'))))
     return () => {
       live = false
     }
-  }, [open, kind, credit, doc.id, doc.due_date, documentDate, dueTouched])
+  }, [open, kind, credit, doc.id, doc.due_date, documentDate, dueTouched, t])
 
   const blocking = check?.checks.filter((c) => c.blocking) ?? []
   const why = !check
-    ? 'Loading the checklist…'
+    ? t('ivd.whyLoading')
     : blocking.length > 0
-      ? 'Fix the items marked as blocking first.'
+      ? t('ivd.whyBlocking')
       : check.out_of_order && !backdated
-        ? 'Confirm the earlier date first.'
+        ? t('ivd.whyEarlier')
         : check.service_date_assumed && !dateConfirmed
-          ? 'Confirm the service date first.'
+          ? t('ivd.whyService')
           : !credit && dueDate && dueDate < documentDate
-          ? 'The due date cannot be before the invoice date.'
+          ? t('ivd.whyDue')
           : null
 
   const finalize = async () => {
@@ -92,7 +95,7 @@ export function FinalizeInvoiceDialog({
       onOpenChange(false)
       onDone(done)
     } catch (e) {
-      setError(errorText(e, `The ${noun} could not be finalized. Nothing was numbered; try again.`))
+      setError(errorText(e, t('ivd.finalizeFailed', { noun: nounLabel })))
     } finally {
       setBusy(false)
     }
@@ -102,34 +105,34 @@ export function FinalizeInvoiceDialog({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Finalize ${noun}`}
+      title={t('ivd.finalizeTitle', { noun: nounLabel })}
       description={
         credit
-          ? 'Finalizing numbers the credit note and stores its PDF. After that it cannot be changed.'
-          : 'Finalizing numbers the invoice and stores its PDF. After that it cannot be changed; a mistake is corrected with a credit note.'
+          ? t('ivd.finalizeCredit')
+          : t('ivd.finalizeInvoice')
       }
-      action={check?.number ? `Finalize as ${check.number}` : 'Finalize'}
-      busyLabel="Finalizing…"
+      action={check?.number ? t('ivd.finalizeAs', { number: check.number }) : t('ivd.finalize')}
+      busyLabel={t('ivd.finalizing')}
       why={why}
       onConfirm={() => void finalize()}
       error={error}
       busy={busy}
     >
       <div className="grid grid-cols-2 gap-3">
-        <Field label={credit ? 'Credit note date' : 'Invoice date'}>
+        <Field label={t(credit ? 'ivd.creditDate' : 'ivd.invoiceDate')}>
           <input
             type="date"
-            aria-label={credit ? 'Credit note date' : 'Invoice date'}
+            aria-label={t(credit ? 'ivd.creditDate' : 'ivd.invoiceDate')}
             className={fieldClass}
             value={documentDate}
             onChange={(e) => setDocumentDate(e.target.value)}
           />
         </Field>
         {!credit && (
-          <Field label="Due date" hint="Empty: from the payment terms.">
+          <Field label={t('inv.dueDate')} hint={t('ivd.dueHint')}>
             <input
               type="date"
-              aria-label="Due date"
+              aria-label={t('inv.dueDate')}
               className={fieldClass}
               value={dueDate}
               onChange={(e) => {
@@ -142,8 +145,8 @@ export function FinalizeInvoiceDialog({
       </div>
       {check && (
         <p className="text-xs text-text-secondary" data-testid="finalize-number">
-          Number: <span className="font-mono text-text-primary">{check.number ?? '—'}</span>
-          {check.totals?.gross && ` · Total gross ${formatMoney(check.totals.gross, doc.currency)}`}
+          {t('ivd.number')}<span className="font-mono text-text-primary">{check.number ?? '—'}</span>
+          {check.totals?.gross && t('ivd.totalGross', { amount: formatMoney(check.totals.gross, doc.currency) })}
         </p>
       )}
       {check && check.checks.length > 0 && (
@@ -158,29 +161,29 @@ export function FinalizeInvoiceDialog({
               }
             >
               <AlertTriangle className="mr-1 inline h-3 w-3" />
-              {c.blocking && <strong>Blocking: </strong>}
+              {c.blocking && <strong>{t('ivd.blocking')}</strong>}
               {c.message}
             </li>
           ))}
         </ul>
       )}
-      {check && check.checks.length === 0 && <p className="text-xs text-text-secondary">Nothing to look at: no warnings.</p>}
+      {check && check.checks.length === 0 && <p className="text-xs text-text-secondary">{t('ivd.nothingToSee')}</p>}
       {check?.service_date_assumed && (
         <label
           className="flex items-start gap-1.5 rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary"
           data-testid="service-date-assumed"
         >
-          <input type="checkbox" aria-label="Confirm the service date" checked={dateConfirmed} onChange={(e) => setDateConfirmed(e.target.checked)} />
+          <input type="checkbox" aria-label={t('ivd.confirmService')} checked={dateConfirmed} onChange={(e) => setDateConfirmed(e.target.checked)} />
           <span>
-            {check.service_date_assumed.message} I confirm that this is the day of the service. To use another day, close this and change Service from.
+            {t('ivd.confirmServiceText', { message: check.service_date_assumed.message })}
           </span>
         </label>
       )}
       {check?.out_of_order && (
         <label className="flex items-start gap-1.5 rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary">
-          <input type="checkbox" aria-label="Confirm the earlier date" checked={backdated} onChange={(e) => setBackdated(e.target.checked)} />
+          <input type="checkbox" aria-label={t('ivd.confirmEarlier')} checked={backdated} onChange={(e) => setBackdated(e.target.checked)} />
           <span>
-            {check.out_of_order.message} I confirm this {noun} is meant to carry the earlier date. This is kept in the audit log.
+            {t('ivd.confirmEarlierText', { message: check.out_of_order.message, noun: nounLabel })}
           </span>
         </label>
       )}
@@ -200,6 +203,8 @@ export function PaymentDialog({
   onOpenChange: (open: boolean) => void
   onDone: (doc: InvoiceDetail) => void
 }) {
+  const t = useT()
+  const words = useInvoiceWords()
   const [paidOn, setPaidOn] = React.useState(today())
   const [amount, setAmount] = React.useState(invoice.open ?? '')
   const [method, setMethod] = React.useState<PaymentMethod>('bank_transfer')
@@ -213,11 +218,11 @@ export function PaymentDialog({
   // Only decides whether to ask for the reason; the server works out what is really open.
   const paysMore = validAmount && invoice.open != null && Number(typed) > Number(invoice.open)
   const why = !paidOn
-    ? 'Choose the day the money arrived.'
+    ? t('ivd.payDay')
     : !validAmount
-      ? 'Type the amount received, for example 1200.50.'
+      ? t('ivd.payAmount')
       : paysMore && !overReason.trim()
-        ? 'This is more than is open. Say why under “Reason for paying more”, for example “Rounding between currencies”.'
+        ? t('ivd.payMore')
         : null
 
   const record = async () => {
@@ -235,7 +240,7 @@ export function PaymentDialog({
       onOpenChange(false)
       onDone(done)
     } catch (e) {
-      setError(errorText(e, 'The payment was not recorded. Check the amount and try again.'))
+      setError(errorText(e, t('ivd.payFailed')))
     } finally {
       setBusy(false)
     }
@@ -245,40 +250,40 @@ export function PaymentDialog({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Record a payment"
-      description={`Record money you received for this invoice. Open now: ${formatMoney(invoice.open, invoice.currency)}. If the customer paid more, say why and it is recorded as an overpayment.`}
-      action="Record payment"
-      busyLabel="Saving…"
+      title={t('ivd.payTitle')}
+      description={t('ivd.payText', { open: formatMoney(invoice.open, invoice.currency) })}
+      action={t('inv.recordPayment')}
+      busyLabel={t('quote.saving')}
       why={why}
       onConfirm={() => void record()}
       error={error}
       busy={busy}
     >
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Paid on">
-          <input type="date" aria-label="Paid on" className={fieldClass} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+        <Field label={t('ivd.paidOn')}>
+          <input type="date" aria-label={t('ivd.paidOn')} className={fieldClass} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
         </Field>
-        <Field label="Amount">
-          <input aria-label="Amount" inputMode="decimal" className={fieldClass} value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Field label={t('ivd.amount')}>
+          <input aria-label={t('ivd.amount')} inputMode="decimal" className={fieldClass} value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <Field label="Method">
-          <select aria-label="Method" className={fieldClass} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+        <Field label={t('ivd.method')}>
+          <select aria-label={t('ivd.method')} className={fieldClass} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
             {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => (
               <option key={m} value={m}>
-                {PAYMENT_METHOD_LABELS[m]}
+                {words.method(m)}
               </option>
             ))}
           </select>
         </Field>
-        <Field label="Note" hint="Optional, for example the bank reference.">
-          <input aria-label="Note" className={fieldClass} value={note} onChange={(e) => setNote(e.target.value)} />
+        <Field label={t('ivd.note')} hint={t('ivd.noteHint')}>
+          <input aria-label={t('ivd.note')} className={fieldClass} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
       {paysMore && (
         <div className="mt-3">
-          <Field label="Reason for paying more" hint="Kept with the payment and in the audit log.">
+          <Field label={t('ivd.overReason')} hint={t('ivd.overReasonHint')}>
             <input
-              aria-label="Reason for paying more"
+              aria-label={t('ivd.overReason')}
               className={fieldClass}
               value={overReason}
               onChange={(e) => setOverReason(e.target.value)}
@@ -304,10 +309,11 @@ export function VoidPaymentDialog({
   onOpenChange: (open: boolean) => void
   onDone: (doc: InvoiceDetail) => void
 }) {
+  const t = useT()
   const [reason, setReason] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
-  const why = reason.trim() ? null : 'Say why the payment is cancelled, for example “Booked on the wrong invoice”.'
+  const why = reason.trim() ? null : t('ivd.voidWhy')
   const go = async () => {
     if (why) return
     setBusy(true)
@@ -317,7 +323,7 @@ export function VoidPaymentDialog({
       onOpenChange(false)
       onDone(done)
     } catch (e) {
-      setError(errorText(e, 'The payment was not cancelled. Try again.'))
+      setError(errorText(e, t('ivd.voidFailed')))
     } finally {
       setBusy(false)
     }
@@ -326,17 +332,17 @@ export function VoidPaymentDialog({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Cancel this payment"
-      description={`The payment of ${formatMoney(payment.amount, invoice.currency)} stays on record, struck through, and no longer counts. It is kept in the audit log.`}
-      action="Cancel payment"
-      busyLabel="Saving…"
+      title={t('ivd.voidTitle')}
+      description={t('ivd.voidText', { amount: formatMoney(payment.amount, invoice.currency) })}
+      action={t('inv.cancelPayment')}
+      busyLabel={t('quote.saving')}
       why={why}
       onConfirm={() => void go()}
       error={error}
       busy={busy}
     >
-      <Field label="Reason">
-        <input aria-label="Reason" className={fieldClass} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Field label={t('inv.reason')}>
+        <input aria-label={t('inv.reason')} className={fieldClass} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </ActionDialog>
   )
@@ -354,10 +360,11 @@ export function CreditNoteDialog({
   onOpenChange: (open: boolean) => void
   onDone: (doc: InvoiceDetail) => void
 }) {
+  const t = useT()
   const [reason, setReason] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
-  const why = reason.trim() ? null : 'Say why the invoice is credited. The reason is printed on the credit note.'
+  const why = reason.trim() ? null : t('ivd.creditWhy')
   const go = async () => {
     if (why) return
     setBusy(true)
@@ -367,7 +374,7 @@ export function CreditNoteDialog({
       onOpenChange(false)
       onDone(done)
     } catch (e) {
-      setError(errorText(e, 'The credit note could not be made. Try again.'))
+      setError(errorText(e, t('ivd.creditFailed')))
     } finally {
       setBusy(false)
     }
@@ -376,17 +383,17 @@ export function CreditNoteDialog({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Create credit note"
-      description={`The credit note starts as a draft that repeats every line of this invoice with a minus sign, so it credits the whole invoice (${formatMoney(invoice.creditable, invoice.currency)} can still be credited). To credit less, remove lines or lower quantities on the draft before you finalize it.`}
-      action="Create credit note"
-      busyLabel="Making it…"
+      title={t('ivd.creditTitle')}
+      description={t('ivd.creditText', { amount: formatMoney(invoice.creditable, invoice.currency) })}
+      action={t('ivd.creditTitle')}
+      busyLabel={t('ivd.making')}
       why={why}
       onConfirm={() => void go()}
       error={error}
       busy={busy}
     >
-      <Field label="Reason" hint="Printed on the credit note.">
-        <textarea aria-label="Reason" className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Field label={t('inv.reason')} hint={t('ivd.creditReasonHint')}>
+        <textarea aria-label={t('inv.reason')} className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </ActionDialog>
   )
