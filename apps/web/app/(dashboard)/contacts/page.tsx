@@ -7,6 +7,8 @@ import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { PartyPage } from '@/types'
 import {
   ColumnPicker,
@@ -40,25 +42,25 @@ import { CrewTab } from './crew-tab'
 
 const TABS: {
   key: string
-  label: string
   role?: string
   type?: string
   needsAttention?: boolean
 }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'customers', label: 'Customers', role: 'customer' },
-  { key: 'suppliers', label: 'Suppliers', role: 'supplier' },
-  { key: 'partners', label: 'Partners', role: 'partner' },
-  { key: 'crew', label: 'Crew', role: 'crew' },
-  { key: 'people', label: 'People', type: 'person' },
+  { key: 'all' },
+  { key: 'customers', role: 'customer' },
+  { key: 'suppliers', role: 'supplier' },
+  { key: 'partners', role: 'partner' },
+  { key: 'crew', role: 'crew' },
+  { key: 'people', type: 'person' },
   // Last, and its own tab rather than a filter inside the others: it is a
   // worklist, not a view of the customer base. Somebody opens it to find
   // out what changed, and leaves it empty.
-  { key: 'attention', label: 'Needs attention', needsAttention: true },
+  { key: 'attention', needsAttention: true },
 ]
 
 /** The tab named by `?tab=` (an old `/crew` bookmark lands on `crew`). */
 export default function ContactsPage() {
+  const t = useT()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   const { can, loaded } = usePermissions()
   const canEdit = can('parties.edit')
@@ -99,13 +101,13 @@ export default function ContactsPage() {
         setError(null)
       } catch (err) {
         setError(
-          err instanceof ApiError ? err.detail : 'The contacts could not be loaded. Try again.',
+          err instanceof ApiError ? err.detail : t('ct.loadFailed'),
         )
       } finally {
         setLoading(false)
       }
     },
-    [tab, search, includeInactive],
+    [tab, search, includeInactive, t],
   )
 
   React.useEffect(() => {
@@ -122,12 +124,8 @@ export default function ContactsPage() {
     // makes a permission problem look like a broken link.
     return (
       <div className="p-8">
-        <h1 className="text-lg font-semibold text-text-primary">Contacts</h1>
-        <p className="mt-2 text-sm text-text-secondary">
-          You do not have access to this company&rsquo;s customers and
-          suppliers. An owner or administrator can change that under Settings
-          → Company → Members.
-        </p>
+        <h1 className="text-lg font-semibold text-text-primary">{t('ct.title')}</h1>
+        <p className="mt-2 text-sm text-text-secondary">{t('ct.noAccess')}</p>
       </div>
     )
   }
@@ -136,11 +134,8 @@ export default function ContactsPage() {
     <div className="w-full p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-text-primary">Contacts</h1>
-          <p className="mt-1 text-sm text-text-secondary">
-            Customers, suppliers, partners — and the departments and people
-            inside them.
-          </p>
+          <h1 className="text-lg font-semibold text-text-primary">{t('ct.title')}</h1>
+          <p className="mt-1 text-sm text-text-secondary">{t('ct.intro')}</p>
         </div>
         {canEdit && (
           <button
@@ -149,20 +144,18 @@ export default function ContactsPage() {
             onClick={() => setAdding(true)}
             className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
           >
-            <Plus className="h-3.5 w-3.5" /> New
+            <Plus className="h-3.5 w-3.5" /> {t('ct.new')}
           </button>
         )}
       </div>
 
       {!canEdit && loaded && (
         <p className="mt-4 rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary">
-          You can read these but not change them — adding or editing a contact
-          needs permission to edit contacts. An owner or administrator can
-          grant it under Settings → Company → Members.
+          {t('ct.readOnly')}
         </p>
       )}
 
-      <div role="tablist" aria-label="Contacts" className="mt-5 flex gap-1 border-b border-border">
+      <div role="tablist" aria-label={t('ct.title')} className="mt-5 flex gap-1 border-b border-border">
         {TABS.map((entry) => (
           <button
             key={entry.key}
@@ -176,7 +169,7 @@ export default function ContactsPage() {
                 : 'border-b-2 border-transparent px-3 py-2 text-sm text-text-secondary hover:text-text-primary'
             }
           >
-            {entry.label}
+            {t(`ct.tab.${entry.key}` as MessageKey)}
           </button>
         ))}
       </div>
@@ -185,9 +178,9 @@ export default function ContactsPage() {
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-text-tertiary" />
           <Input
-            aria-label="Search contacts"
+            aria-label={t('ct.search')}
             value={search}
-            placeholder={crewTab ? 'Name, role or email' : 'Name, number, VAT ID or email'}
+            placeholder={crewTab ? t('ct.searchCrewHint') : t('ct.searchHint')}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-8"
           />
@@ -198,7 +191,7 @@ export default function ContactsPage() {
             checked={includeInactive}
             onChange={(event) => setIncludeInactive(event.target.checked)}
           />
-          Show archived
+          {t('ct.showArchived')}
         </label>
         {!crewTab && <ColumnPicker columns={allowed} hidden={hidden} onChange={setHidden} />}
       </div>
@@ -227,7 +220,7 @@ export default function ContactsPage() {
       ) : loading ? (
         <div className="mt-6 flex items-center gap-2 p-4 text-sm text-text-tertiary">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading…
+          {t('common.loading')}
         </div>
       ) : page && page.parties.length === 0 ? (
         <p
@@ -235,16 +228,16 @@ export default function ContactsPage() {
           className="mt-6 rounded-md border border-border px-3 py-4 text-sm text-text-secondary"
         >
           {search.trim()
-            ? `Nothing matches “${search.trim()}”.`
+            ? t('ct.noMatch', { search: search.trim() })
             : tab === 'attention'
-              ? 'Nothing needs attention. Every name is split and every registry answer still says what it said last time.'
-              : 'No contacts yet. Add the first one with the New button.'}
+              ? t('ct.emptyAttention')
+              : t('ct.empty')}
         </p>
       ) : (
         <div className="mt-4">
           <ContactsTable parties={page?.parties ?? []} columns={columns} />
           <p className="pt-2 text-xs text-text-tertiary">
-            {page?.total} in total
+            {t('ct.total', { count: page?.total ?? 0 })}
           </p>
         </div>
       )}

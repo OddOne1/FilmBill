@@ -10,6 +10,8 @@ import { formatMoney } from '@/lib/money'
 import { usePermissions } from '@/hooks/use-permissions'
 import { TeamChip } from '@/components/shared/team-chip'
 import { useCompanyStore } from '@/stores/company-store'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { CrewMember, CrewPage, CrewRoleSuggestions } from '@/types'
 import { QuickAdd } from './quick-add'
 import { CrewImport } from './crew-import'
@@ -36,21 +38,13 @@ import { ROW, ROW_ABOVE, ROW_LINK } from '@/components/shared/row-link'
  * API — and a Day rate column; without it none of the three is drawn.
  */
 
-const SORTS: { value: string; label: string }[] = [
-  { value: 'name', label: 'Name A–Z' },
-  { value: '-name', label: 'Name Z–A' },
-  { value: 'role', label: 'Role' },
-  { value: '-created', label: 'Newest first' },
-  { value: 'created', label: 'Oldest first' },
-]
-const RATE_SORTS: { value: string; label: string }[] = [
-  { value: 'rate', label: 'Day rate, lowest first' },
-  { value: '-rate', label: 'Day rate, highest first' },
-]
+const SORTS = ['name', '-name', 'role', '-created', 'created']
+const RATE_SORTS = ['rate', '-rate']
 /** A role-filter value naming a labor item rather than a tag. */
 const ITEM = 'item:'
 
 export function CrewTab({ search, includeInactive }: { search: string; includeInactive: boolean }) {
+  const t = useT()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   const { can, loaded, active } = usePermissions()
   const canView = can('parties.view')
@@ -91,9 +85,9 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
       setPage(await api.get<CrewPage>(`/crew${query ? `?${query}` : ''}`))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The crew list could not be loaded. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('ct.crew.loadFailed'))
     }
-  }, [search, role, kind, sort, includeInactive, minRate, maxRate, canSeeRates])
+  }, [search, role, kind, sort, includeInactive, minRate, maxRate, canSeeRates, t])
 
   const refreshRoles = React.useCallback(async () => {
     try {
@@ -120,7 +114,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
       const query = includeInactive ? '?include_inactive=true' : ''
       saveBlob(await api.download(`/crew/export.csv${query}`), 'crew.csv')
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The export failed. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('ct.crew.exportFailed'))
     }
   }
 
@@ -134,7 +128,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
   return (
     <div data-testid="crew-tab">
       {canSeeAvailability && (
-        <div role="tablist" aria-label="Crew view" className="mt-4 inline-flex rounded-md border border-border p-0.5 text-xs">
+        <div role="tablist" aria-label={t('ct.crew.viewAria')} className="mt-4 inline-flex rounded-md border border-border p-0.5 text-xs">
           {(['people', 'availability'] as const).map((entry) => (
             <button
               key={entry}
@@ -145,7 +139,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
               onClick={() => setView(entry)}
               className={view === entry ? 'rounded bg-bg-tertiary px-2 py-1 text-text-primary' : 'px-2 py-1 text-text-secondary'}
             >
-              {entry === 'people' ? 'People' : 'Availability'}
+              {entry === 'people' ? t('ct.crew.viewPeople') : t('ct.crew.viewAvailability')}
             </button>
           ))}
         </div>
@@ -155,7 +149,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
         <CrewAvailabilityView laborItems={roles.labor_items ?? []} canSeeRates={canSeeRates} currency={currency} />
       ) : (
       <>
-      <div role="toolbar" aria-label="Crew" className="mt-4 flex flex-wrap items-center gap-2">
+      <div role="toolbar" aria-label={t('ct.crew.toolbar')} className="mt-4 flex flex-wrap items-center gap-2">
         {canEdit && (
           <>
             <button
@@ -165,7 +159,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
               onClick={() => setPanel(panel === 'add' ? null : 'add')}
               className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
             >
-              <Plus className="h-3.5 w-3.5" /> Quick add crew
+              <Plus className="h-3.5 w-3.5" /> {t('ct.crew.quickAdd')}
             </button>
             <button
               type="button"
@@ -174,7 +168,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
               onClick={() => setPanel(panel === 'import' ? null : 'import')}
               className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm text-text-primary"
             >
-              <Upload className="h-3.5 w-3.5" /> Import CSV
+              <Upload className="h-3.5 w-3.5" /> {t('ct.crew.import')}
             </button>
           </>
         )}
@@ -184,33 +178,33 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
           onClick={() => void exportCsv()}
           className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm text-text-primary"
         >
-          <Download className="h-3.5 w-3.5" /> Export CSV
+          <Download className="h-3.5 w-3.5" /> {t('ct.crew.export')}
         </button>
         <span className="flex-1" />
         <label className="text-xs text-text-secondary">
-          Show{' '}
+          {t('ct.crew.show')}{' '}
           <select
             data-testid="crew-kind-filter"
             value={kind}
             onChange={(event) => setKind(event.target.value as '' | 'team' | 'freelance')}
             className="ml-1 h-8 rounded-md border border-border bg-bg-secondary px-2 text-sm text-text-primary"
           >
-            <option value="">Team and freelance</option>
-            <option value="team">Team</option>
-            <option value="freelance">Freelance</option>
+            <option value="">{t('ct.crew.kindAll')}</option>
+            <option value="team">{t('ct.crew.kindTeam')}</option>
+            <option value="freelance">{t('ct.crew.kindFreelance')}</option>
           </select>
         </label>
         <label className="text-xs text-text-secondary">
-          Role{' '}
+          {t('ct.crew.role')}{' '}
           <select
             data-testid="crew-role-filter"
             value={role}
             onChange={(event) => setRole(event.target.value)}
             className="ml-1 h-8 rounded-md border border-border bg-bg-secondary px-2 text-sm text-text-primary"
           >
-            <option value="">All roles</option>
+            <option value="">{t('ct.crew.allRoles')}</option>
             {(roles.labor_items ?? []).length > 0 && (
-              <optgroup label="Roles (catalog)">
+              <optgroup label={t('ct.crew.rolesCatalog')}>
                 {(roles.labor_items ?? []).map((entry) => (
                   <option key={entry.item_id} value={`${ITEM}${entry.item_id}`}>
                     {entry.name}
@@ -219,7 +213,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
               </optgroup>
             )}
             {roles.used.length > 0 && (
-              <optgroup label="Tags">
+              <optgroup label={t('ct.crew.tags')}>
                 {roles.used.map((entry) => (
                   <option key={entry} value={entry}>
                     {entry}
@@ -232,7 +226,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
         {canSeeRates && (
           <>
             <label className="text-xs text-text-secondary">
-              Day rate from{' '}
+              {t('ct.crew.rateFrom')}{' '}
               <input
                 data-testid="crew-rate-min"
                 inputMode="decimal"
@@ -242,7 +236,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
               />
             </label>
             <label className="text-xs text-text-secondary">
-              to{' '}
+              {t('ct.crew.rateTo')}{' '}
               <input
                 data-testid="crew-rate-max"
                 inputMode="decimal"
@@ -254,7 +248,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
           </>
         )}
         <label className="text-xs text-text-secondary">
-          Sort{' '}
+          {t('ct.crew.sort')}{' '}
           <select
             data-testid="crew-sort"
             value={sort}
@@ -262,8 +256,8 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
             className="ml-1 h-8 rounded-md border border-border bg-bg-secondary px-2 text-sm text-text-primary"
           >
             {[...SORTS, ...(canSeeRates ? RATE_SORTS : [])].map((entry) => (
-              <option key={entry.value} value={entry.value}>
-                {entry.label}
+              <option key={entry} value={entry}>
+                {t(`ct.crew.sort.${entry}` as MessageKey)}
               </option>
             ))}
           </select>
@@ -272,9 +266,9 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
 
       {canEdit && (
         <p className="mt-2 text-xs text-text-tertiary">
-          Roles are the catalog&apos;s labor items, and their cost per day is the typical rate.{' '}
+          {t('ct.crew.rolesHint')}{' '}
           <Link href="/catalog/crew" data-testid="crew-typical-rates-link" className="text-accent hover:underline">
-            Edit typical rates
+            {t('ct.crew.editRates')}
           </Link>
         </p>
       )}
@@ -291,26 +285,26 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
       )}
 
       {page === null ? (
-        !error && <p className="mt-6 text-sm text-text-secondary">Loading the crew list…</p>
+        !error && <p className="mt-6 text-sm text-text-secondary">{t('ct.crew.loading')}</p>
       ) : page.members.length === 0 ? (
         <p data-testid="crew-empty" className="mt-6 rounded-md border border-border px-3 py-4 text-sm text-text-secondary">
           {search.trim() || role || kind || minRate.trim() || maxRate.trim()
-            ? 'Nobody in the crew list matches that. Clear the search, the team filter, the role or the rate filter to see everyone.'
+            ? t('ct.crew.noMatch')
             : canEdit
-              ? 'Nobody is in the crew list yet. Add the first person with Quick add crew, or import a CSV file.'
-              : 'Nobody is in the crew list yet.'}
+              ? t('ct.crew.emptyEdit')
+              : t('ct.crew.empty')}
         </p>
       ) : (
         <>
           <table className="mt-4 w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
-                <th className="py-2 pr-3 font-medium">Name</th>
-                <th className="py-2 pr-3 font-medium">Roles</th>
-                {canSeeRates && <th className="py-2 pr-3 font-medium">Day rate</th>}
-                <th className="py-2 pr-3 font-medium">Phone</th>
-                <th className="py-2 pr-3 font-medium">Email</th>
-                <th className="py-2 pr-3 font-medium">Notes</th>
+                <th className="py-2 pr-3 font-medium">{t('ct.crew.colName')}</th>
+                <th className="py-2 pr-3 font-medium">{t('ct.crew.colRoles')}</th>
+                {canSeeRates && <th className="py-2 pr-3 font-medium">{t('ct.crew.colRate')}</th>}
+                <th className="py-2 pr-3 font-medium">{t('ct.crew.colPhone')}</th>
+                <th className="py-2 pr-3 font-medium">{t('ct.crew.colEmail')}</th>
+                <th className="py-2 pr-3 font-medium">{t('ct.crew.colNotes')}</th>
               </tr>
             </thead>
             <tbody>
@@ -326,7 +320,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
             </tbody>
           </table>
           <p className="pt-2 text-xs text-text-tertiary" data-testid="crew-total">
-            {page.total} {page.total === 1 ? 'person' : 'people'}
+            {t('ct.crew.total', { count: page.total })}
           </p>
         </>
       )}
@@ -338,7 +332,7 @@ export function CrewTab({ search, includeInactive }: { search: string; includeIn
 
 /** The rate cell: the API's effective rate for the selected role with a
  *  marker for own/typical, or the person's lowest to highest. */
-function rateCell(member: CrewMember, roleSelected: boolean, currency: string): React.ReactNode {
+function rateCell(member: CrewMember, roleSelected: boolean, currency: string, t: TranslateFn): React.ReactNode {
   if (!member.rate_low) return '—'
   if (roleSelected) {
     return (
@@ -346,7 +340,7 @@ function rateCell(member: CrewMember, roleSelected: boolean, currency: string): 
         {formatMoney(member.rate_low, currency)}
         {member.rate_source && member.rate_source !== 'none' && (
           <span data-testid="crew-rate-source" className="ml-1 rounded bg-bg-tertiary px-1 text-2xs text-text-secondary">
-            {member.rate_source}
+            {member.rate_source === 'own' ? t('ct.crew.rateOwn') : member.rate_source === 'typical' ? t('ct.crew.rateTypical') : member.rate_source}
           </span>
         )}
       </>
@@ -368,6 +362,7 @@ function CrewRow({
   roleSelected: boolean
   currency: string
 }) {
+  const t = useT()
   return (
     <tr data-testid="crew-row" className={`border-b border-border/60 align-top ${ROW}`}>
       <td className="py-2 pr-3">
@@ -377,12 +372,12 @@ function CrewRow({
         {member.is_team_member && <TeamChip />}
         {!member.is_active && (
           <span className="ml-2 rounded bg-bg-tertiary px-1.5 py-0.5 text-2xs text-text-secondary">
-            archived
+            {t('ct.crew.archived')}
           </span>
         )}
         {member.is_supplier && (
           <span className="ml-2 rounded bg-bg-tertiary px-1.5 py-0.5 text-2xs text-text-secondary">
-            also a supplier
+            {t('ct.crew.alsoSupplier')}
           </span>
         )}
       </td>
@@ -402,7 +397,7 @@ function CrewRow({
       </td>
       {showRate && (
         <td data-testid="crew-row-rate" className="whitespace-nowrap py-2 pr-3 text-text-primary">
-          {rateCell(member, roleSelected, currency)}
+          {rateCell(member, roleSelected, currency, t)}
         </td>
       )}
       <td className="py-2 pr-3 text-text-secondary">

@@ -126,17 +126,17 @@ export function shiftMonth(month: string, by: number): string {
   return iso(date).slice(0, 7)
 }
 
-export function monthLabel(month: string, style: 'long' | 'short' = 'long'): string {
-  return toUtc(`${month}-01`).toLocaleDateString('en-GB', {
+export function monthLabel(month: string, style: 'long' | 'short' = 'long', locale = 'en-GB'): string {
+  return toUtc(`${month}-01`).toLocaleDateString(locale, {
     month: style,
     year: 'numeric',
     timeZone: 'UTC',
   })
 }
 
-/** `4 Mar` / `4 March 2027`. */
-export function dayLabel(date: IsoDate, withYear = false): string {
-  return toUtc(date).toLocaleDateString('en-GB', {
+/** `4 Mar` / `4 March 2027` (`4. März 2027` with `de-AT`): the locale is the person's language. */
+export function dayLabel(date: IsoDate, withYear = false, locale = 'en-GB'): string {
+  return toUtc(date).toLocaleDateString(locale, {
     day: 'numeric',
     month: withYear ? 'long' : 'short',
     ...(withYear ? { year: 'numeric' } : {}),
@@ -144,8 +144,11 @@ export function dayLabel(date: IsoDate, withYear = false): string {
   })
 }
 
-export function weekdayLetter(date: IsoDate): string {
-  return ['M', 'T', 'W', 'T', 'F', 'S', 'S'][weekday(date)]
+export function weekdayLetter(date: IsoDate, locale = 'en-GB'): string {
+  const letters = locale.startsWith('de')
+    ? ['M', 'D', 'M', 'D', 'F', 'S', 'S']
+    : ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+  return letters[weekday(date)]
 }
 
 export function todayIso(): IsoDate {

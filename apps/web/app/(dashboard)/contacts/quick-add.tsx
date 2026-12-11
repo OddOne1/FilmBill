@@ -13,6 +13,7 @@ import {
   type PersonName,
 } from '@/components/shared/person-name-fields'
 import type { CrewCreateResult } from '@/types'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * Quick add: a first and last name, and whatever else is known. No address, no tax data,
@@ -30,6 +31,7 @@ export function QuickAdd({
   onAdded: () => void
   onClose: () => void
 }) {
+  const t = useT()
   const [name, setName] = React.useState<PersonName>(EMPTY_PERSON_NAME)
   const [roles, setRoles] = React.useState<string[]>([])
   const [phone, setPhone] = React.useState('')
@@ -68,7 +70,7 @@ export function QuickAdd({
       onAdded()
       formRef.current?.querySelector<HTMLInputElement>('input')?.focus()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'This person could not be saved. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('ct.qa.failed'))
     } finally {
       setBusy(false)
     }
@@ -93,13 +95,13 @@ export function QuickAdd({
       />
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div className="text-xs text-text-secondary">
-          <label htmlFor="crew-roles">Roles</label>
+          <label htmlFor="crew-roles">{t('ct.qa.roles')}</label>
           <div className="mt-1">
             <RolePicker value={roles} onChange={setRoles} suggestions={suggestions} />
           </div>
         </div>
         <label className="text-xs text-text-secondary">
-          Phone
+          {t('ct.qa.phone')}
           <input
             data-testid="crew-add-phone"
             value={phone}
@@ -108,7 +110,7 @@ export function QuickAdd({
           />
         </label>
         <label className="text-xs text-text-secondary">
-          Email
+          {t('ct.qa.email')}
           <input
             type="email"
             data-testid="crew-add-email"
@@ -119,22 +121,22 @@ export function QuickAdd({
         </label>
         {canSeeRates && (
           <label className="text-xs text-text-secondary">
-            Own day rate (net, optional)
+            {t('ct.qa.dayRate')}
             <input
               data-testid="crew-add-day-rate"
               inputMode="decimal"
               value={dayRate}
               onChange={(event) => setDayRate(event.target.value)}
-              placeholder="Empty = the catalog's typical rate"
+              placeholder={t('ct.qa.dayRateHint')}
               className={field}
             />
             <span className="mt-0.5 block text-2xs text-text-tertiary">
-              Applies to the first role that is in the catalog.
+              {t('ct.qa.dayRateNote')}
             </span>
           </label>
         )}
         <label className="text-xs text-text-secondary sm:col-span-2">
-          Notes
+          {t('ct.qa.notes')}
           <input
             data-testid="crew-add-notes"
             value={notes}
@@ -151,15 +153,15 @@ export function QuickAdd({
           disabled={busy || !hasPersonName(name)}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          Add to crew
+          {t('ct.qa.add')}
         </button>
         <button type="button" onClick={onClose} className="text-sm text-text-secondary hover:text-text-primary">
-          Close
+          {t('common.close')}
         </button>
         {!hasPersonName(name) && !busy && (
           // 17c: the button is disabled and this says why.
           <span data-testid="crew-add-why" className="text-xs text-text-tertiary">
-            Type a first or last name to add this person. Everything else is optional.
+            {t('ct.qa.why')}
           </span>
         )}
       </div>
@@ -171,9 +173,9 @@ export function QuickAdd({
       )}
       {last && (
         <div role="status" data-testid="crew-add-done" className="mt-3 text-sm text-text-secondary">
-          <span className="text-success">{last.member.name} was added.</span>{' '}
+          <span className="text-success">{t('ct.qa.added', { name: last.member.name })}</span>{' '}
           <Link href={`/contacts/${last.member.id}`} className="underline">
-            Open the full record
+            {t('ct.qa.openRecord')}
           </Link>
           {(last.notes ?? []).length > 0 && (
             <ul data-testid="crew-add-role-notes" className="mt-1 list-disc pl-5 text-xs text-text-secondary">
@@ -188,9 +190,9 @@ export function QuickAdd({
                 <li key={entry.party_id}>
                   {entry.detail}{' '}
                   <Link href={`/contacts/${entry.party_id}`} className="underline">
-                    Check {entry.name}
+                    {t('ct.qa.check', { name: entry.name })}
                   </Link>{' '}
-                  — if it is the same person, archive one of the two records.
+                  {t('ct.qa.dupTail')}
                 </li>
               ))}
             </ul>

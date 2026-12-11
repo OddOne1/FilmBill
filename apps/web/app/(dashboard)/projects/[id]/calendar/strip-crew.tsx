@@ -1,6 +1,7 @@
 'use client'
 
 import { TeamChip } from '@/components/shared/team-chip'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
 import { InheritedTime } from '@/components/shared/inherited-time'
 import * as React from 'react'
 import Link from 'next/link'
@@ -8,7 +9,9 @@ import { AlertTriangle, Check, ChevronDown, ChevronRight, UserPlus, X } from 'lu
 import { api, ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
-import { datesBetween, dayLabel, weekdayLetter, type IsoDate } from '@/lib/calendar-dates'
+import { datesBetween, dayLabel as dayLabelIn, type IsoDate } from '@/lib/calendar-dates'
+import type { MessageKey } from '@/lib/i18n/keys'
+import { useCalendarWords } from './shared'
 import type {
   CalendarStrip,
   CrewAssignment,
@@ -43,11 +46,11 @@ import type {
  * no rate is drawn and the picker offers no rate sort or filter.
  */
 
-export function crewCountsText(counts: CrewStripCounts | null | undefined): string {
+export function crewCountsText(counts: CrewStripCounts | null | undefined, t: TranslateFn): string {
   if (!counts) return ''
   const parts: string[] = []
-  if (counts.booked) parts.push(`${counts.booked} booked`)
-  if (counts.scheduled) parts.push(`${counts.scheduled} scheduled`)
+  if (counts.booked) parts.push(t('cal.nBooked', { count: counts.booked }))
+  if (counts.scheduled) parts.push(t('cal.nScheduled', { count: counts.scheduled }))
   return parts.join(' · ')
 }
 
@@ -59,8 +62,9 @@ const STATUS_CHIP: Record<string, string> = {
 }
 
 /** "12–14 Mar", "30 Mar – 2 Apr", "12 Mar" — the days a person works. */
-export function daysRangeText(dates: IsoDate[]): string {
-  if (dates.length === 0) return 'no days'
+export function daysRangeText(dates: IsoDate[], t: TranslateFn, locale = 'en-GB'): string {
+  const dayLabel = (date: IsoDate) => dayLabelIn(date, false, locale)
+  if (dates.length === 0) return t('cal.noDays')
   const sorted = [...dates].sort()
   const first = sorted[0]
   const last = sorted[sorted.length - 1]
@@ -71,6 +75,13 @@ export function daysRangeText(dates: IsoDate[]): string {
 }
 
 const OPEN = new Set(['scheduled', 'booked'])
+
+/** A status in the reader's language. */
+function statusWord(t: TranslateFn, status: string): string {
+  return ['scheduled', 'booked', 'declined', 'cancelled'].includes(status)
+    ? t(`sc.status.${status}` as MessageKey)
+    : status
+}
 
 export function StripCrew({
   projectId,
@@ -95,6 +106,7 @@ export function StripCrew({
    *  above it and no "Crew" heading of its own. */
   embedded?: boolean
 }) {
+  const t = useT()
   const [warnings, setWarnings] = React.useState<CrewClash[]>([])
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
@@ -135,18 +147,18 @@ export function StripCrew({
   return (
     <section
       data-testid="strip-crew"
-      aria-label={embedded ? `Crew on ${strip.label ?? strip.type}` : 'Crew'}
+      aria-label={embedded ? t('sc.crewOn', { name: strip.label ?? strip.type }) : t('sc.title')}
       className={embedded ? 'mt-2' : 'mt-5 border-t border-border pt-4'}
     >
       <div className="flex items-center gap-2">
-        {!embedded && <h3 className="text-sm font-medium text-text-primary">Crew</h3>}
+        {!embedded && <h3 className="text-sm font-medium text-text-primary">{t('sc.title')}</h3>}
         <span data-testid="strip-crew-counts" className="text-xs text-text-tertiary">
-          {crewCountsText(crew?.counts) || (crew ? 'Nobody yet' : '')}
+          {crewCountsText(crew?.counts, t) || (crew ? t('sc.nobodyYet') : '')}
         </span>
       </div>
       {!canEdit && (
         <p data-testid="strip-crew-read-only" className="mt-1 text-xs text-text-tertiary">
-          You can see who is on this strip but not change it — that needs the project edit permission.
+          {t('sc.readOnly')}
         </p>
       )}
 
@@ -176,7 +188,7 @@ export function StripCrew({
 
       {crew && onStrip.length === 0 && (
         <p className="mt-2 text-xs text-text-secondary">
-          {canEdit ? 'Nobody is on this strip yet. Add a person to plan who works on these days.' : 'Nobody is on this strip yet.'}
+          {canEdit ? t('sc.nobodyEdit') : t('sc.nobody')}
         </p>
       )}
 
@@ -200,7 +212,7 @@ export function StripCrew({
 
       {gone.length > 0 && (
         <details data-testid="strip-crew-gone" className="mt-2 text-xs">
-          <summary className="cursor-pointer text-text-secondary">Not on this strip ({gone.length})</summary>
+          <summary className="cursor-pointer text-text-secondary">{t('sc.gone', { count: gone.length })}</summary>
           <ul className="mt-1 space-y-1">
             {gone.map((assignment) => (
               <li
@@ -212,7 +224,7 @@ export function StripCrew({
                 <span className="text-text-primary">{assignment.party_name}</span>
                 {assignment.role_name && <span className="text-text-secondary">{assignment.role_name}</span>}
                 <span data-testid="strip-crew-status" className={cn('rounded px-1.5 py-0.5 text-2xs', STATUS_CHIP[assignment.status])}>
-                  {assignment.status}
+                  {statusWord(t, assignment.status)}
                 </span>
                 {assignment.status_note && <span className="text-text-tertiary">{assignment.status_note}</span>}
                 {canEdit && (
@@ -223,12 +235,12 @@ export function StripCrew({
                     onClick={() =>
                       void act(
                         () => api.post<CrewAssignment>(`/projects/${projectId}/crew/${assignment.id}/status`, { status: 'scheduled', note: null }),
-                        'This person could not be restored. Try again.',
+                        t('sc.restoreFailed'),
                       )
                     }
                     className="ml-auto rounded border border-border px-2 py-0.5 text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                   >
-                    Restore
+                    {t('sc.restore')}
                   </button>
                 )}
               </li>
@@ -265,6 +277,8 @@ function CrewRow({
   act: <T>(call: () => Promise<T>, failure: string) => Promise<T | null>
   focusNote: boolean
 }) {
+  const t = useT()
+  const { typeLabel, intl } = useCalendarWords()
   const [open, setOpen] = React.useState(false)
   const [note, setNote] = React.useState('')
   const [confirming, setConfirming] = React.useState(false)
@@ -284,7 +298,7 @@ function CrewRow({
           status: wanted,
           note: note.trim() || null,
         }),
-      'The status could not be changed. Try again.',
+      t('sc.statusFailed'),
     ).then((result) => {
       if (result) {
         setNote('')
@@ -309,8 +323,8 @@ function CrewRow({
         <span className="truncate text-xs text-text-secondary">
           {assignment.role_name ? `${assignment.role_name} · ` : ''}
           <span data-testid="strip-crew-days-summary">
-            {daysRangeText(dates)}
-            {dates.length > 1 ? ` · ${dates.length} days` : ''}
+            {daysRangeText(dates, t, intl)}
+            {dates.length > 1 ? t('sc.nDays', { count: dates.length }) : ''}
           </span>
         </span>
         {assignment.clashes.length > 0 && (
@@ -319,33 +333,33 @@ function CrewRow({
             title={assignment.clashes.map((c) => c.message).join('\n')}
             className="inline-flex items-center gap-0.5 rounded bg-status-warning/15 px-1 text-2xs text-status-warning"
           >
-            <AlertTriangle className="h-3 w-3" aria-hidden="true" /> clash
+            <AlertTriangle className="h-3 w-3" aria-hidden="true" /> {t('sc.clash')}
           </span>
         )}
         <span data-testid="strip-crew-status" className={cn('rounded px-1.5 py-0.5 text-2xs', STATUS_CHIP[assignment.status])}>
-          {assignment.status}
+          {statusWord(t, assignment.status)}
         </span>
         {canEdit && (
           <div className="ml-auto flex items-center gap-1">
             <input
               ref={noteRef}
               data-testid="strip-crew-note"
-              aria-label={`Note for ${name}`}
+              aria-label={t('sc.noteFor', { name })}
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder={booked ? 'Reason (optional)' : 'Confirmed how? e.g. by phone'}
+              placeholder={booked ? t('sc.reasonPh') : t('sc.confirmedPh')}
               className="h-7 w-44 rounded-md border border-border bg-bg-secondary px-2 text-xs"
             />
             {booked ? (
               <span data-testid="strip-crew-booked-mark" className="inline-flex h-7 items-center px-1 text-2xs text-text-tertiary">
-                booked
+                {t('sc.status.booked')}
               </span>
             ) : (
               <button
                 type="button"
                 data-testid="strip-crew-book"
-                aria-label="Mark booked"
-                title="Mark booked"
+                aria-label={t('sc.markBooked')}
+                title={t('sc.markBooked')}
                 disabled={busy}
                 onClick={() => void send('booked')}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-status-success/40 text-status-success hover:bg-status-success/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
@@ -356,8 +370,8 @@ function CrewRow({
             <button
               type="button"
               data-testid="strip-crew-cross"
-              aria-label="Cancel"
-              title={booked ? 'Cancel the booking' : 'They said no'}
+              aria-label={t('sc.cancel')}
+              title={booked ? t('sc.cancelBooking') : t('sc.saidNo')}
               disabled={busy}
               onClick={() => (booked ? setConfirming(true) : void send('declined'))}
               className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-status-error/40 text-status-error hover:bg-status-error/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
@@ -368,9 +382,9 @@ function CrewRow({
         )}
       </div>
       {confirming && (
-        <div role="alertdialog" aria-label={`Cancel ${name}`} data-testid="strip-crew-confirm" className="mt-2 flex flex-wrap items-center gap-2 rounded bg-status-error/10 px-2 py-1.5 text-xs">
+        <div role="alertdialog" aria-label={t('sc.cancelName', { name })} data-testid="strip-crew-confirm" className="mt-2 flex flex-wrap items-center gap-2 rounded bg-status-error/10 px-2 py-1.5 text-xs">
           <span className="text-text-primary">
-            Cancel {name} on {daysRangeText(dates)}? They stay in the history.
+            {t('sc.cancelText', { name, days: daysRangeText(dates, t, intl) })}
           </span>
           <button
             type="button"
@@ -379,10 +393,10 @@ function CrewRow({
             onClick={() => void send('cancelled')}
             className="rounded bg-status-error px-2 py-1 font-medium text-white disabled:opacity-50"
           >
-            Cancel booking
+            {t('sc.cancelBtn')}
           </button>
           <button type="button" data-testid="strip-crew-confirm-keep" onClick={() => setConfirming(false)} className="rounded border border-border px-2 py-1">
-            Keep
+            {t('sc.keep')}
           </button>
         </div>
       )}
@@ -421,15 +435,17 @@ function CrewHotels({
   busy: boolean
   act: <T>(call: () => Promise<T>, failure: string) => Promise<T | null>
 }) {
+  const t = useT()
+  const { dayLabel } = useCalendarWords()
   const stays = assignment.hotel_stays ?? []
   const save = (stayId: string, body: Record<string, string>) =>
-    act(() => api.patch(`/projects/${projectId}/stays/${stayId}`, body), 'The stay could not be saved. Try again.')
+    act(() => api.patch(`/projects/${projectId}/stays/${stayId}`, body), t('sc.stayFailed'))
   return (
     <div data-testid="strip-crew-hotel" className="space-y-1 text-xs text-text-secondary">
-      <span>Hotel</span>
+      <span>{t('sc.hotel')}</span>
       {stays.length === 0 && (
         <span data-testid="strip-crew-hotel-none" className="ml-2 text-text-tertiary">
-          None yet — add guests to a hotel on the project&rsquo;s Locations tab.
+          {t('sc.hotelNone')}
         </span>
       )}
       {stays.map((stay) => (
@@ -443,16 +459,16 @@ function CrewHotels({
           </Link>
           {!stay.hotel.is_active && (
             <span data-testid="strip-crew-hotel-archived" className="rounded bg-bg-tertiary px-1 text-2xs text-text-tertiary">
-              archived
+              {t('sc.archived')}
             </span>
           )}
           {canEdit ? (
             <>
               <label className="inline-flex items-center gap-1">
-                in
+                {t('sc.in')}
                 <input
                   type="date"
-                  aria-label={`Check-in at ${stay.hotel.name}`}
+                  aria-label={t('sc.checkIn', { hotel: stay.hotel.name })}
                   defaultValue={stay.check_in}
                   key={`in-${stay.check_in}`}
                   disabled={busy}
@@ -461,10 +477,10 @@ function CrewHotels({
                 />
               </label>
               <label className="inline-flex items-center gap-1">
-                out
+                {t('sc.out')}
                 <input
                   type="date"
-                  aria-label={`Check-out at ${stay.hotel.name}`}
+                  aria-label={t('sc.checkOut', { hotel: stay.hotel.name })}
                   defaultValue={stay.check_out}
                   key={`out-${stay.check_out}`}
                   disabled={busy}
@@ -479,7 +495,7 @@ function CrewHotels({
             </span>
           )}
           <span className="text-text-tertiary">
-            {stay.nights} {stay.nights === 1 ? 'night' : 'nights'}
+            {t('sc.nights', { count: stay.nights })}
           </span>
           <StayRoutes routeTo={stay.route_link} routeBack={stay.route_back_link} missing={stay.route_missing} testId="strip-crew" />
         </div>
@@ -501,6 +517,7 @@ export function StayRoutes({
   missing?: string | null
   testId: string
 }) {
+  const t = useT()
   if (!routeTo && !routeBack) {
     return missing ? (
       <span data-testid={`${testId}-route-missing`} className="text-2xs text-text-tertiary">
@@ -512,12 +529,12 @@ export function StayRoutes({
     <span className="inline-flex gap-2">
       {routeTo && (
         <a data-testid={`${testId}-route`} href={routeTo} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-          Hotel → location
+          {t('sc.routeTo')}
         </a>
       )}
       {routeBack && (
         <a data-testid={`${testId}-route-back`} href={routeBack} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-          Location → hotel
+          {t('sc.routeBack')}
         </a>
       )}
     </span>
@@ -563,6 +580,8 @@ function AssignmentEditor({
   busy: boolean
   act: <T>(call: () => Promise<T>, failure: string) => Promise<T | null>
 }) {
+  const t = useT()
+  const { typeLabel, dayLabel, weekdayLetter } = useCalendarWords()
   const base = `/projects/${projectId}/crew/${assignment.id}`
   const dates = datesBetween(strip.start_date, strip.end_date)
   const stripDays = new Map(strip.days.map((day) => [day.date, day]))
@@ -611,7 +630,7 @@ function AssignmentEditor({
             .sort(([a], [b]) => (a < b ? -1 : 1))
             .map(([date, t]) => ({ date, call_time: t.call || null, wrap_time: t.wrap || null })),
         }),
-      'The days could not be saved. Try again.',
+      t('sc.daysFailed'),
     )
 
   const editable = canEdit
@@ -621,18 +640,18 @@ function AssignmentEditor({
       {assignment.clashes.length > 0 && <ClashList clashes={assignment.clashes} testId="strip-crew-row-clashes" />}
       {assignment.status_note && (
         <p className="text-text-secondary">
-          {assignment.status === 'booked' ? 'Confirmed: ' : 'Note: '}
+          {assignment.status === 'booked' ? t('sc.confirmed') : t('sc.note')}
           {assignment.status_note}
           {assignment.booked_by_name ? ` (${assignment.booked_by_name})` : ''}
         </p>
       )}
       {canSeeRates && assignment.day_rate && (
         <p data-testid="strip-crew-rate" className="text-text-secondary">
-          Day rate {formatMoney(assignment.day_rate, currency)}
+          {t('sc.dayRate', { amount: formatMoney(assignment.day_rate, currency) })}
         </p>
       )}
       <label className="block text-text-secondary">
-        Role{' '}
+        {t('sc.role')}{' '}
         <select
           data-testid="strip-crew-role"
           disabled={!editable || busy}
@@ -640,12 +659,12 @@ function AssignmentEditor({
           onChange={(event) =>
             void act(
               () => api.patch<CrewAssignment>(base, { role_item_id: event.target.value || null }),
-              'The role could not be changed. Try again.',
+              t('sc.roleFailed'),
             )
           }
           className="ml-1 h-7 rounded-md border border-border bg-bg-secondary px-1"
         >
-          <option value="">No role</option>
+          <option value="">{t('sc.noRole')}</option>
           {laborItems.map((item) => (
             <option key={item.item_id} value={item.item_id}>
               {item.name}
@@ -655,7 +674,7 @@ function AssignmentEditor({
       </label>
 
       <fieldset data-testid="strip-crew-days">
-        <legend className="text-text-secondary">Days</legend>
+        <legend className="text-text-secondary">{t('sc.days')}</legend>
         <ul className="mt-1 space-y-0.5">
           {dates.map((date) => {
             const day = stripDays.get(date)
@@ -664,7 +683,7 @@ function AssignmentEditor({
               <li key={date} className="flex items-center gap-1.5">
                 <input
                   type="checkbox"
-                  aria-label={`Works on ${dayLabel(date, true)}`}
+                  aria-label={t('sc.worksOn', { date: dayLabel(date, true) })}
                   data-testid="strip-crew-day"
                   data-date={date}
                   disabled={!editable}
@@ -674,14 +693,14 @@ function AssignmentEditor({
                 <span className="w-20 text-text-primary">
                   {weekdayLetter(date)} {dayLabel(date)}
                 </span>
-                <span className="w-12 text-text-tertiary">{day ? day.type : 'no day'}</span>
+                <span className="w-12 text-text-tertiary">{day ? typeLabel(day.type) : t('sc.noDay')}</span>
                 {on &&
                   (['call', 'wrap'] as const).map((key) => {
                     const from = inheritedOf(date, key)
                     return (
                       <InheritedTime
                         key={key}
-                        label={`${key === 'call' ? 'Call' : 'Wrap'} on ${dayLabel(date, true)}`}
+                        label={t(key === 'call' ? 'sc.callOn' : 'sc.wrapOn', { date: dayLabel(date, true) })}
                         testId={`strip-crew-${key}`}
                         own={days.get(date)?.[key] || null}
                         inherited={from.time}
@@ -703,7 +722,7 @@ function AssignmentEditor({
             onClick={() => void saveDays()}
             className="mt-1 rounded border border-border px-2 py-0.5"
           >
-            Save days
+            {t('sc.saveDays')}
           </button>
         )}
       </fieldset>
@@ -715,8 +734,8 @@ function AssignmentEditor({
 
 /** What the strip's dates look like for one person, in the picker's words:
  *  free / booked here / clash with <project> / unavailable. */
-export function pickerAvailability(person: CrewAvailabilityPerson, onThisStrip: boolean): { text: string; state: string } {
-  if (onThisStrip) return { text: 'booked here', state: 'here' }
+export function pickerAvailability(person: CrewAvailabilityPerson, onThisStrip: boolean, t: TranslateFn): { text: string; state: string } {
+  if (onThisStrip) return { text: t('sc.here'), state: 'here' }
   const projects = new Set<string>()
   let unavailable = 0
   for (const day of person.days) {
@@ -726,9 +745,9 @@ export function pickerAvailability(person: CrewAvailabilityPerson, onThisStrip: 
     }
   }
   const parts: string[] = []
-  if (projects.size) parts.push(`clash with ${Array.from(projects).join(', ')}`)
-  if (unavailable) parts.push(`unavailable ${unavailable} ${unavailable === 1 ? 'day' : 'days'}`)
-  if (parts.length === 0) return { text: 'free', state: 'free' }
+  if (projects.size) parts.push(t('sc.clashWith', { projects: Array.from(projects).join(', ') }))
+  if (unavailable) parts.push(t('sc.unavailable', { count: unavailable }))
+  if (parts.length === 0) return { text: t('sc.free'), state: 'free' }
   return { text: parts.join(' · '), state: projects.size ? 'clash' : 'unavailable' }
 }
 
@@ -738,11 +757,11 @@ export const PICKER_ROWS = 8
 /** How many a typed search may bring back (the dropdown scrolls). */
 const PICKER_SEARCH_LIMIT = 50
 
-const SORTS: { key: string; label: string; needsRates?: boolean }[] = [
-  { key: 'free_first', label: 'Free first' },
-  { key: 'name', label: 'A–Z' },
-  { key: 'rate', label: 'Day rate', needsRates: true },
-  { key: 'booked_first', label: 'Booked first' },
+const SORTS: { key: string; needsRates?: boolean }[] = [
+  { key: 'free_first' },
+  { key: 'name' },
+  { key: 'rate', needsRates: true },
+  { key: 'booked_first' },
 ]
 
 function CrewPicker({
@@ -765,6 +784,7 @@ function CrewPicker({
   currency: string
   onAdded: (created: CrewAssignmentsCreated) => Promise<void> | void
 }) {
+  const t = useT()
   const [search, setSearch] = React.useState('')
   const [role, setRole] = React.useState('')
   const [maxRate, setMaxRate] = React.useState('')
@@ -790,9 +810,9 @@ function CrewPicker({
       setData(await api.get<CrewAvailability>(`/crew/availability?${params.toString()}`))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The crew list could not be loaded. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('sc.loadFailed'))
     }
-  }, [strip.start_date, strip.end_date, role, maxRate, search, availableOnly, canSeeRates, sort])
+  }, [strip.start_date, strip.end_date, role, maxRate, search, availableOnly, canSeeRates, sort, t])
 
   React.useEffect(() => {
     if (!open) return
@@ -827,7 +847,7 @@ function CrewPicker({
       setSearch('')
       await onAdded(created)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'This person could not be added. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('sc.addFailed'))
     } finally {
       setBusy(false)
     }
@@ -849,7 +869,7 @@ function CrewPicker({
       setOthers((current) => (current ?? []).filter((party) => party.id !== partyId))
       await load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'This contact could not be marked as crew. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('sc.markCrewFailed'))
     }
   }
 
@@ -879,7 +899,7 @@ function CrewPicker({
       <input
         data-testid="crew-picker-search"
         role="combobox"
-        aria-label="Add person"
+        aria-label={t('sc.addPerson')}
         aria-expanded={open}
         aria-controls={listId}
         aria-activedescendant={open && people[active] ? `${listId}-${people[active].party_id}` : undefined}
@@ -890,12 +910,12 @@ function CrewPicker({
           setOpen(true)
         }}
         onKeyDown={onKey}
-        placeholder="Add person — type a name, role or tag"
+        placeholder={t('sc.addPersonPh')}
         className="h-8 w-full rounded-md border border-border bg-bg-primary px-2 text-sm"
       />
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <label className="inline-flex items-center gap-1 text-text-secondary">
-          Sort
+          {t('sc.sort')}
           <select
             data-testid="crew-picker-sort"
             value={sort}
@@ -904,19 +924,19 @@ function CrewPicker({
           >
             {SORTS.filter((entry) => !entry.needsRates || canSeeRates).map((entry) => (
               <option key={entry.key} value={entry.key}>
-                {entry.label}
+                {t(`sc.sort.${entry.key}` as MessageKey)}
               </option>
             ))}
           </select>
         </label>
         <select
           data-testid="crew-picker-role"
-          aria-label="Role"
+          aria-label={t('sc.role')}
           value={role}
           onChange={(event) => setRole(event.target.value)}
           className="h-6 rounded-md border border-border bg-bg-primary px-1"
         >
-          <option value="">Any role</option>
+          <option value="">{t('sc.anyRole')}</option>
           {laborItems.map((item) => (
             <option key={item.item_id} value={item.item_id}>
               {item.name}
@@ -926,11 +946,11 @@ function CrewPicker({
         {canSeeRates && (
           <input
             data-testid="crew-picker-max-rate"
-            aria-label="Max day rate"
+            aria-label={t('sc.maxRate')}
             inputMode="decimal"
             value={maxRate}
             onChange={(event) => setMaxRate(event.target.value)}
-            placeholder="Max day rate"
+            placeholder={t('sc.maxRate')}
             className="h-6 w-24 rounded-md border border-border bg-bg-primary px-2"
           />
         )}
@@ -944,7 +964,7 @@ function CrewPicker({
             availableOnly ? 'border-accent bg-accent/10 text-text-primary' : 'border-border text-text-secondary',
           )}
         >
-          Available only
+          {t('sc.availableOnly')}
         </button>
       </div>
 
@@ -956,19 +976,19 @@ function CrewPicker({
             </p>
           )}
           {data === null ? (
-            !error && <p className="p-2 text-text-secondary">Loading the crew…</p>
+            !error && <p className="p-2 text-text-secondary">{t('sc.loading')}</p>
           ) : people.length === 0 ? (
             <p data-testid="crew-picker-empty" className="p-2 text-text-secondary">
-              Nobody in the crew list matches. Change the filters, or look for the person among all contacts below.
+              {t('sc.empty')}
             </p>
           ) : (
-            <ul id={listId} role="listbox" aria-label="Crew people" className="max-h-[22rem] overflow-y-auto">
+            <ul id={listId} role="listbox" aria-label={t('sc.crewPeople')} className="max-h-[22rem] overflow-y-auto">
               {people.map((person, index) => {
                 const saidNo = declined.has(person.party_id)
                 const here = taken.has(person.party_id) || saidNo
                 const state = saidNo
-                  ? { text: 'said no here — Restore them below', state: 'declined' }
-                  : pickerAvailability(person, here)
+                  ? { text: t('sc.saidNoHere'), state: 'declined' }
+                  : pickerAvailability(person, here, t)
                 return (
                   <li
                     key={person.party_id}
@@ -993,7 +1013,7 @@ function CrewPicker({
                       {person.is_team_member && <TeamChip />}
                     </span>
                     <span className="flex flex-wrap gap-x-2 text-text-tertiary">
-                      <span>{person.roles.join(', ') || 'no role'}</span>
+                      <span>{person.roles.join(', ') || t('sc.noRoleShort')}</span>
                       {data.rates_visible && (
                         <span data-testid="crew-picker-rate">{person.rate ? formatMoney(person.rate, currency) : '—'}</span>
                       )}
@@ -1012,7 +1032,7 @@ function CrewPicker({
           )}
           {data && data.total > people.length && (
             <p data-testid="crew-picker-more" className="px-2 pt-1 text-text-tertiary">
-              Showing {people.length} of {data.total}. Type to narrow it down.
+              {t('sc.showing', { shown: people.length, total: data.total })}
             </p>
           )}
           <div className="mt-1 border-t border-border px-2 pt-1">
@@ -1022,16 +1042,16 @@ function CrewPicker({
               disabled={!search.trim()}
               onClick={() => void findOthers()}
               className="inline-flex items-center gap-1 text-text-secondary hover:text-text-primary disabled:opacity-50"
-              title={search.trim() ? undefined : 'Type a name first'}
+              title={search.trim() ? undefined : t('sc.typeFirstTitle')}
             >
-              <UserPlus className="h-3.5 w-3.5" /> Not in the crew list?
+              <UserPlus className="h-3.5 w-3.5" /> {t('sc.notInCrew')}
             </button>
-            {!search.trim() && <span className="ml-2 text-text-tertiary">Type a name first.</span>}
+            {!search.trim() && <span className="ml-2 text-text-tertiary">{t('sc.typeFirst')}</span>}
           </div>
           {others !== null && (
             <div data-testid="crew-picker-not-crew" className="mt-1 border-t border-border px-2 pt-1">
               {others.length === 0 ? (
-                <p className="text-text-secondary">No other contact by that name.</p>
+                <p className="text-text-secondary">{t('sc.noOther')}</p>
               ) : (
                 <ul className="space-y-0.5">
                   {others.map((party) => (
@@ -1039,9 +1059,9 @@ function CrewPicker({
                       <Link href={`/contacts/${party.id}`} className="text-text-primary hover:underline">
                         {party.name}
                       </Link>
-                      <span className="text-text-tertiary">is not marked as crew.</span>
+                      <span className="text-text-tertiary">{t('sc.notMarked')}</span>
                       <button type="button" onClick={() => void markCrew(party.id)} className="rounded border border-border px-1.5 py-0.5">
-                        Mark as crew
+                        {t('sc.markCrew')}
                       </button>
                     </li>
                   ))}

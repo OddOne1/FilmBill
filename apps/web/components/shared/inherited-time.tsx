@@ -2,6 +2,8 @@
 
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * E-fixes 5a. One call or wrap field, as the calendar's day panel and the
@@ -23,7 +25,7 @@ import { cn } from '@/lib/utils'
 
 export type TimeSource = 'day' | 'strip' | null | undefined
 
-const SOURCE_LABEL: Record<'day' | 'strip', string> = { day: 'from the day', strip: 'from the strip' }
+const SOURCE_LABEL: Record<'day' | 'strip', MessageKey> = { day: 'it.fromDay', strip: 'it.fromStrip' }
 
 function hhmm(value?: string | null) {
   return value ? value.slice(0, 5) : ''
@@ -50,6 +52,7 @@ export function InheritedTime({
   testId?: string
   className?: string
 }) {
+  const t = useT()
   const mine = hhmm(own)
   const fallback = inherited ? hhmm(inherited) : ''
   const shown = mine || fallback
@@ -71,7 +74,7 @@ export function InheritedTime({
   }
 
   const tag =
-    state === 'own' ? 'own' : state === 'none' ? 'not set' : SOURCE_LABEL[state]
+    state === 'own' ? t('it.own') : state === 'none' ? t('it.notSet') : t(SOURCE_LABEL[state])
 
   return (
     <span data-testid={testId} data-state={state} className={cn('inline-flex items-center gap-1', className)}>
@@ -108,11 +111,11 @@ export function InheritedTime({
         <button
           type="button"
           data-testid={`${testId}-reset`}
-          aria-label={`Reset ${label}`}
+          aria-label={t('it.resetAria', { label })}
           onClick={() => void onChange(null)}
           className="text-2xs text-accent hover:underline"
         >
-          Reset
+          {t('it.reset')}
         </button>
       )}
     </span>

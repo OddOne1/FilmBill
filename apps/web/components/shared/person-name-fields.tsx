@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useT } from '@/components/shared/i18n-provider'
 
 /** A person's name in parts (P1b-4). The display name is built from these by
  *  the API ("First Middle Last"); the web never assembles it for saving. */
@@ -52,10 +53,11 @@ export function PersonNameFields({
   autoFocus?: boolean
   inputClassName?: string
 }) {
+  const t = useT()
   const fields: [keyof PersonName, string][] = [
-    ['first_name', 'First name'],
-    ['middle_name', 'Middle name (optional)'],
-    ['last_name', 'Last name'],
+    ['first_name', t('ct.pn.first')],
+    ['middle_name', t('ct.pn.middle')],
+    ['last_name', t('ct.pn.last')],
   ]
   return (
     <div className="grid gap-3 sm:grid-cols-3">

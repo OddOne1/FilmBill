@@ -3,7 +3,8 @@
 import * as React from 'react'
 import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
-import { dayLabel } from '@/lib/calendar-dates'
+import { useT } from '@/components/shared/i18n-provider'
+import { useCalendarWords } from './calendar/shared'
 import { usePermissions } from '@/hooks/use-permissions'
 import type { Project, ProjectCalendar, ProjectCrew } from '@/types'
 import { StripCrew } from './calendar/strip-crew'
@@ -30,6 +31,8 @@ export function CrewTab({
   canEdit: boolean
   onOpenStrip: (stripId: string) => void
 }) {
+  const t = useT()
+  const { dayLabel } = useCalendarWords()
   const { can, active } = usePermissions()
   const [crew, setCrew] = React.useState<ProjectCrew | null>(null)
   const [calendar, setCalendar] = React.useState<ProjectCalendar | null>(null)
@@ -40,17 +43,17 @@ export function CrewTab({
       setCrew(await api.get<ProjectCrew>(`/projects/${project.id}/crew?include_cancelled=true`))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The crew could not be loaded. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('pc.loadFailed'))
     }
-  }, [project.id])
+  }, [project.id, t])
 
   React.useEffect(() => {
     void loadCrew()
     api
       .get<ProjectCalendar>(`/projects/${project.id}/calendar`)
       .then(setCalendar)
-      .catch((err) => setError(err instanceof ApiError ? err.detail : 'The strips could not be loaded. Try again.'))
-  }, [project.id, loadCrew])
+      .catch((err) => setError(err instanceof ApiError ? err.detail : t('pc.stripsFailed')))
+  }, [project.id, loadCrew, t])
 
   if (error) {
     return (
@@ -62,14 +65,14 @@ export function CrewTab({
   if (!crew || !calendar) {
     return (
       <p className="mt-6 flex items-center gap-2 text-sm text-text-secondary">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading the crew…
+        <Loader2 className="h-4 w-4 animate-spin" /> {t('pc.loading')}
       </p>
     )
   }
   if (crew.strips.length === 0) {
     return (
       <p data-testid="project-crew-empty" className="mt-6 text-sm text-text-secondary">
-        This project has no strips yet. Add a strip on the Calendar tab, then add crew to it here.
+        {t('pc.empty')}
       </p>
     )
   }
@@ -91,7 +94,7 @@ export function CrewTab({
                 onClick={() => onOpenStrip(entry.block_id)}
                 className="ml-auto text-xs text-accent hover:underline"
               >
-                Open on the calendar
+                {t('pc.open')}
               </button>
             </div>
             {strip ? (
@@ -106,7 +109,7 @@ export function CrewTab({
                 onChanged={loadCrew}
               />
             ) : (
-              <p className="mt-2 text-xs text-text-secondary">This strip could not be loaded. Reload the page.</p>
+              <p className="mt-2 text-xs text-text-secondary">{t('pc.stripFailed')}</p>
             )}
           </section>
         )

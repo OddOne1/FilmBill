@@ -4,6 +4,7 @@ import * as React from 'react'
 import { ExternalLink, Plus, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { Input } from '@/components/ui/input'
+import { useT } from '@/components/shared/i18n-provider'
 import type { Location, LocationList, LocationRef, PlaceUse } from '@/types'
 import { LocationForm, usesText } from './location-form'
 
@@ -26,7 +27,7 @@ export function LocationPicker({
   createName,
   onCreateNameUsed,
   testId = 'location-picker',
-  clearLabel = 'Clear',
+  clearLabel,
 }: {
   label: string
   value: LocationRef | null | undefined
@@ -44,6 +45,8 @@ export function LocationPicker({
   testId?: string
   clearLabel?: string
 }) {
+  const t = useT()
+  const clear = clearLabel ?? t('lp.clear')
   const [query, setQuery] = React.useState('')
   const [open, setOpen] = React.useState(false)
   const [results, setResults] = React.useState<Location[]>([])
@@ -78,7 +81,7 @@ export function LocationPicker({
           <span className="text-sm text-text-primary">{value.name}</span>
           {!value.is_active && (
             <span data-testid={`${testId}-archived`} className="rounded bg-bg-tertiary px-1 text-2xs text-text-tertiary">
-              archived
+              {t('lp.archived')}
             </span>
           )}
           {value.map_link && (
@@ -89,17 +92,17 @@ export function LocationPicker({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-0.5 text-accent hover:underline"
             >
-              Open in maps <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              {t('lp.openMaps')} <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
           )}
           {canEdit && (
             <button
               type="button"
-              aria-label={`${clearLabel} ${label.toLowerCase()}`}
+              aria-label={`${clear} ${label.toLowerCase()}`}
               onClick={() => void onChange(null)}
               className="inline-flex items-center gap-0.5 text-text-tertiary hover:text-text-primary"
             >
-              <X className="h-3 w-3" /> {clearLabel}
+              <X className="h-3 w-3" /> {clear}
             </button>
           )}
         </div>
@@ -110,7 +113,7 @@ export function LocationPicker({
         <div className="relative mt-1">
           <Input
             aria-label={label}
-            placeholder={value ? 'Pick another' : 'Search locations'}
+            placeholder={value ? t('lp.pickAnother') : t('lp.search')}
             value={query}
             onFocus={() => setOpen(true)}
             onChange={(e) => {
@@ -135,7 +138,7 @@ export function LocationPicker({
                   >
                     <span className="flex-1 truncate">{location.name}</span>
                     <span className="text-2xs text-text-tertiary">
-                      {usesText(location.uses)}
+                      {usesText(location.uses, t)}
                       {location.city ? ` · ${location.city}` : ''}
                     </span>
                   </button>
@@ -143,7 +146,7 @@ export function LocationPicker({
               ))}
               {results.length === 0 && (
                 <li className="px-2 py-1 text-text-tertiary">
-                  {query.trim() ? `No location matches “${query.trim()}”.` : 'No locations yet.'}
+                  {query.trim() ? t('lp.noMatch', { query: query.trim() }) : t('lp.none')}
                 </li>
               )}
               <li className="border-t border-border">
@@ -156,7 +159,7 @@ export function LocationPicker({
                   }}
                   className="flex w-full items-center gap-1 px-2 py-1 text-left text-accent hover:bg-bg-hover"
                 >
-                  <Plus className="h-3 w-3" /> New location…
+                  <Plus className="h-3 w-3" /> {t('lp.new')}
                 </button>
               </li>
             </ul>

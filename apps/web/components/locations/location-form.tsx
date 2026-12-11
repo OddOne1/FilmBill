@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input'
 import { CountrySelect } from '@/components/ui/country-select'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { cn } from '@/lib/utils'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import { countryLabel } from '@/lib/countries'
 import { compareWithLink, LinkMergeDialog, type LinkComparison, type LinkValues } from './link-merge-dialog'
 import type {
@@ -42,8 +44,13 @@ export const USE_LABEL: Record<PlaceUse, string> = {
 
 export const ALL_USES: PlaceUse[] = ['shoot', 'hotel', 'hospital', 'restaurant', 'other']
 
-export function usesText(uses: PlaceUse[]): string {
-  return uses.map((use) => USE_LABEL[use]).join(' · ')
+/** A use in the reader's language. */
+export function placeUseWord(use: PlaceUse, t: TranslateFn): string {
+  return t(`lf.use.${use}` as MessageKey)
+}
+
+export function usesText(uses: PlaceUse[], t: TranslateFn): string {
+  return uses.map((use) => placeUseWord(use, t)).join(' · ')
 }
 
 interface Draft {
@@ -140,6 +147,7 @@ export function LocationForm({
   onClose: () => void
   onSaved: (location: Location, message: string | null) => void | Promise<void>
 }) {
+  const t = useT()
   const [draft, setDraft] = React.useState<Draft>(() => draftFrom(location, initialName, initialUses))
   const [linkReading, setLinkReading] = React.useState<MapLinkResolved | null>(null)
   const [reading, setReading] = React.useState(false)
@@ -250,7 +258,7 @@ export function LocationForm({
       setNotice(change.message ?? null)
       await onSaved(change.location, change.message ?? null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The location could not be saved. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('lf.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -268,13 +276,13 @@ export function LocationForm({
   }
 
   const nameMissing = !draft.name.trim()
-  const title = current ? current.name : 'New location'
+  const title = current ? current.name : t('lf.new')
   const isHospital = draft.uses.includes('hospital')
 
   return (
     <div
       role="dialog"
-      aria-label={current ? `Location ${current.name}` : 'New location'}
+      aria-label={current ? t('lf.dialogAria', { name: current.name }) : t('lf.new')}
       data-testid="location-form"
       className="mt-3 rounded-md border border-accent/40 bg-bg-secondary p-3 text-sm"
     >
@@ -283,7 +291,7 @@ export function LocationForm({
         <h2 className="min-w-0 flex-1 truncate font-semibold text-text-primary">{title}</h2>
         {current && !current.is_active && (
           <span data-testid="location-archived" className="rounded bg-bg-tertiary px-1.5 py-0.5 text-2xs text-text-tertiary">
-            archived
+            {t('lf.archived')}
           </span>
         )}
         {current?.map_link && (
@@ -294,7 +302,7 @@ export function LocationForm({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
           >
-            Open in maps <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            {t('lf.openMaps')} <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </a>
         )}
         <button
@@ -302,23 +310,23 @@ export function LocationForm({
           onClick={onClose}
           className="rounded-md border border-border px-2 py-1 text-xs text-text-secondary hover:bg-bg-hover"
         >
-          {canEdit ? 'Cancel' : 'Close'}
+          {canEdit ? t('common.cancel') : t('lf.close')}
         </button>
       </div>
       {!canEdit && (
         <p data-testid="location-read-only" className="mt-1 text-xs text-text-tertiary">
-          You can see this location but not change it — that needs the location edit permission.
+          {t('lf.readOnly')}
         </p>
       )}
 
       <fieldset disabled={!canEdit} className="mt-3 grid grid-cols-2 gap-2">
         <label className="col-span-2 text-xs text-text-secondary">
-          Name
-          <Input aria-label="Location name" value={draft.name} onChange={(e) => set('name', e.target.value)} />
+          {t('lf.name')}
+          <Input aria-label={t('lf.nameAria')} value={draft.name} onChange={(e) => set('name', e.target.value)} />
         </label>
         <div className="col-span-2 text-xs text-text-secondary">
-          Used as
-          <div role="group" aria-label="Used as" className="mt-1 flex flex-wrap gap-1">
+          {t('lf.usedAs')}
+          <div role="group" aria-label={t('lf.usedAs')} className="mt-1 flex flex-wrap gap-1">
             {uses.map((use) => {
               const on = draft.uses.includes(use)
               return (
@@ -335,20 +343,20 @@ export function LocationForm({
                     on ? 'border-accent bg-accent/10 text-text-primary' : 'border-border text-text-secondary',
                   )}
                 >
-                  {USE_LABEL[use]}
+                  {placeUseWord(use, t)}
                 </button>
               )
             })}
           </div>
           <span className="mt-0.5 block text-2xs text-text-tertiary">
-            A hotel or hospital is a shooting location only when “Shooting location” is ticked too.
+            {t('lf.usedHelp')}
           </span>
         </div>
         <label className="col-span-2 text-xs text-text-secondary">
-          Map link
+          {t('lf.mapLink')}
           <Input
-            aria-label="Map link"
-            placeholder="Paste a link from Google Maps or Apple Maps"
+            aria-label={t('lf.mapLink')}
+            placeholder={t('lf.mapLinkPh')}
             value={draft.source_link}
             onChange={(e) => {
               set('source_link', e.target.value)
@@ -369,7 +377,7 @@ export function LocationForm({
               if (e.target.value.trim() !== lastRead.current) void readLink(e.target.value)
             }}
           />
-          {reading && <span className="mt-0.5 block text-2xs text-text-tertiary">Reading the link…</span>}
+          {reading && <span className="mt-0.5 block text-2xs text-text-tertiary">{t('lf.reading')}</span>}
           {linkReading && (
             <span
               data-testid="location-link-answer"
@@ -377,13 +385,13 @@ export function LocationForm({
               className={cn('mt-0.5 block text-2xs', linkReading.ok ? 'text-text-secondary' : 'text-status-error')}
             >
               {linkReading.ok
-                ? [linkReading.name, linkReading.address, linkReading.display].filter(Boolean).join(' · ') || 'Read.'
+                ? [linkReading.name, linkReading.address, linkReading.display].filter(Boolean).join(' · ') || t('lf.read')
                 : linkReading.refusal}
             </span>
           )}
           {linkReading?.ok && (linkReading.looked_up ?? []).length > 0 && (
             <span data-testid="location-link-looked-up" className="mt-0.5 block text-2xs text-text-tertiary">
-              Address from OpenStreetMap: only the position was sent.
+              {t('lf.looked')}
             </span>
           )}
           {linkReading?.ok && linkReading.lookup_note && (
@@ -405,30 +413,30 @@ export function LocationForm({
           )}
         </label>
         <label className="col-span-2 text-xs text-text-secondary">
-          Street
-          <Input aria-label="Street" value={draft.street} onChange={(e) => set('street', e.target.value)} />
+          {t('lf.street')}
+          <Input aria-label={t('lf.street')} value={draft.street} onChange={(e) => set('street', e.target.value)} />
         </label>
         <label className="col-span-2 text-xs text-text-secondary">
-          Second line
-          <Input aria-label="Second address line" value={draft.street2} onChange={(e) => set('street2', e.target.value)} />
+          {t('lf.street2')}
+          <Input aria-label={t('lf.street2Aria')} value={draft.street2} onChange={(e) => set('street2', e.target.value)} />
         </label>
         <label className="text-xs text-text-secondary">
-          Postcode
-          <Input aria-label="Postcode" value={draft.zip} onChange={(e) => set('zip', e.target.value)} />
+          {t('lf.zip')}
+          <Input aria-label={t('lf.zip')} value={draft.zip} onChange={(e) => set('zip', e.target.value)} />
         </label>
         <label className="text-xs text-text-secondary">
-          City
-          <Input aria-label="City" value={draft.city} onChange={(e) => set('city', e.target.value)} />
+          {t('lf.city')}
+          <Input aria-label={t('lf.city')} value={draft.city} onChange={(e) => set('city', e.target.value)} />
         </label>
         <div className="col-span-2 text-xs text-text-secondary">
-          Country
-          <CountrySelect aria-label="Country" allowEmpty value={draft.country} onChange={(code) => set('country', code)} disabled={!canEdit} />
+          {t('lf.country')}
+          <CountrySelect aria-label={t('lf.country')} allowEmpty value={draft.country} onChange={(code) => set('country', code)} disabled={!canEdit} />
         </div>
         <label className="col-span-2 text-xs text-text-secondary">
-          Coordinates
+          {t('lf.coordinates')}
           <Input
-            aria-label="Coordinates"
-            placeholder="Paste a pair, e.g. 48.2082, 16.3738"
+            aria-label={t('lf.coordinates')}
+            placeholder={t('lf.coordinatesPh')}
             value={draft.coordinates}
             onChange={(e) => {
               set('coordinates', e.target.value)
@@ -450,23 +458,23 @@ export function LocationForm({
           )}
         </label>
         <label className="text-xs text-text-secondary">
-          Phone
-          <Input aria-label="Phone" value={draft.phone} onChange={(e) => set('phone', e.target.value)} />
+          {t('lf.phone')}
+          <Input aria-label={t('lf.phone')} value={draft.phone} onChange={(e) => set('phone', e.target.value)} />
         </label>
         <label className="text-xs text-text-secondary">
-          Email
-          <Input aria-label="Email" value={draft.email} onChange={(e) => set('email', e.target.value)} />
+          {t('lf.email')}
+          <Input aria-label={t('lf.email')} value={draft.email} onChange={(e) => set('email', e.target.value)} />
         </label>
         <label className="text-xs text-text-secondary">
-          Website
-          <Input aria-label="Website" value={draft.website} onChange={(e) => set('website', e.target.value)} />
+          {t('lf.website')}
+          <Input aria-label={t('lf.website')} value={draft.website} onChange={(e) => set('website', e.target.value)} />
         </label>
         <label className="text-xs text-text-secondary">
-          Emergency phone
-          <Input aria-label="Emergency phone" value={draft.emergency_phone} onChange={(e) => set('emergency_phone', e.target.value)} />
+          {t('lf.emergencyPhone')}
+          <Input aria-label={t('lf.emergencyPhone')} value={draft.emergency_phone} onChange={(e) => set('emergency_phone', e.target.value)} />
         </label>
         <div className="col-span-2 text-xs text-text-secondary">
-          On-site contact
+          {t('lf.contact')}
           {canSeeContacts && (
             <ContactPicker
               value={draft.contact_party_id ? { id: draft.contact_party_id, name: draft.contact_party_name ?? '' } : null}
@@ -475,42 +483,42 @@ export function LocationForm({
             />
           )}
           <Input
-            aria-label="On-site contact text"
-            placeholder="Or type it: Frau Berger, Hausmeister, 0664 …"
+            aria-label={t('lf.contactTextAria')}
+            placeholder={t('lf.contactTextPh')}
             value={draft.contact_text}
             onChange={(e) => set('contact_text', e.target.value)}
             className="mt-1"
           />
         </div>
         <label className="col-span-2 text-xs text-text-secondary">
-          Access
+          {t('lf.access')}
           <textarea
-            aria-label="Access notes"
+            aria-label={t('lf.accessAria')}
             value={draft.access_notes}
             onChange={(e) => set('access_notes', e.target.value)}
-            placeholder="Parking, entrances, which door"
+            placeholder={t('lf.accessPh')}
             className="mt-0.5 block w-full rounded-md border border-border bg-bg-primary px-2 py-1 text-sm"
             rows={2}
           />
         </label>
         <label className="col-span-2 text-xs text-text-secondary">
-          Notes
+          {t('lf.notes')}
           <textarea
-            aria-label="Notes"
+            aria-label={t('lf.notes')}
             value={draft.notes}
             onChange={(e) => set('notes', e.target.value)}
             className="mt-0.5 block w-full rounded-md border border-border bg-bg-primary px-2 py-1 text-sm"
             rows={2}
           />
           <span data-testid="location-notes-help" className="mt-0.5 block text-2xs text-text-tertiary">
-            Do not store gate codes or passwords here.
+            {t('lf.notesHelp')}
           </span>
         </label>
       </fieldset>
 
       {(linkReading?.embed_link || current?.embed_link) && (
         <iframe
-          title={`Map of ${draft.name || 'the location'}`}
+          title={t('lf.mapOf', { name: draft.name || t('lf.theLocation') })}
           data-testid="location-map-view"
           src={(linkReading?.embed_link ?? current?.embed_link) as string}
           className="mt-3 h-48 w-full rounded-md border border-border"
@@ -522,19 +530,19 @@ export function LocationForm({
         <div data-testid="location-verified" className="mt-3 rounded-md border border-border p-2 text-xs">
           <p className="font-medium text-text-primary">
             {current.verified
-              ? `Verified by ${current.verified_by_name ?? 'a former member'} on ${current.verified_on}`
-              : 'Not verified'}
+              ? t('lf.verified', { name: current.verified_by_name ?? t('lf.formerMember'), date: current.verified_on ?? '' })
+              : t('lf.notVerified')}
           </p>
           {current.verified && current.verification_note && (
             <p className="text-text-secondary">{current.verification_note}</p>
           )}
-          <p className="text-text-tertiary">Changing the address or phone clears this.</p>
-          <p className="text-text-tertiary">Verified means a person checked this entry, not that it is the nearest hospital.</p>
+          <p className="text-text-tertiary">{t('lf.clears')}</p>
+          <p className="text-text-tertiary">{t('lf.verifiedMeans')}</p>
           {canEdit && current.is_active && (
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <Input
-                aria-label="Verification note"
-                placeholder="How was it checked? e.g. called the switchboard"
+                aria-label={t('lf.verifyNote')}
+                placeholder={t('lf.verifyNotePh')}
                 value={verifyNote}
                 onChange={(e) => setVerifyNote(e.target.value)}
                 className="h-8 flex-1"
@@ -542,17 +550,17 @@ export function LocationForm({
               <button
                 type="button"
                 data-testid="location-verify"
-                onClick={() => void act(`/locations/${current.id}/verify`, { note: verifyNote.trim() || null }, 'The hospital could not be marked verified. Try again.')}
+                onClick={() => void act(`/locations/${current.id}/verify`, { note: verifyNote.trim() || null }, t('lf.verifyFailed'))}
                 className="rounded-md border border-border px-2 py-1 text-xs text-text-primary hover:bg-bg-hover"
               >
-                Mark as verified
+                {t('lf.verify')}
               </button>
             </div>
           )}
         </div>
       )}
       {isHospital && !current && (
-        <p className="mt-2 text-2xs text-text-tertiary">Save the hospital first; then it can be marked verified.</p>
+        <p className="mt-2 text-2xs text-text-tertiary">{t('lf.saveFirst')}</p>
       )}
 
       {notice && (
@@ -575,9 +583,9 @@ export function LocationForm({
             onClick={() => void save()}
             className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
           >
-            {saving ? 'Saving…' : current ? 'Save' : 'Create location'}
+            {saving ? t('lf.saving') : current ? t('lf.save') : t('lf.create')}
           </button>
-          {nameMissing && <span className="text-2xs text-text-tertiary">Give the location a name to save it.</span>}
+          {nameMissing && <span className="text-2xs text-text-tertiary">{t('lf.needName')}</span>}
           {current && current.is_active && (
             <button
               type="button"
@@ -585,17 +593,17 @@ export function LocationForm({
               onClick={() => setConfirmArchive(true)}
               className="ml-auto text-xs text-status-error hover:underline"
             >
-              Archive
+              {t('lf.archive')}
             </button>
           )}
           {current && !current.is_active && (
             <button
               type="button"
               data-testid="location-restore"
-              onClick={() => void act(`/locations/${current.id}/restore`, undefined, 'The location could not be restored. Try again.')}
+              onClick={() => void act(`/locations/${current.id}/restore`, undefined, t('lf.restoreFailed'))}
               className="ml-auto text-xs text-accent hover:underline"
             >
-              Restore
+              {t('lf.restore')}
             </button>
           )}
         </div>
@@ -604,12 +612,12 @@ export function LocationForm({
       {current && usage && (
         <div data-testid="location-usage" className="mt-3 border-t border-border pt-2 text-xs">
           <p className="font-medium text-text-secondary">
-            {usage.count === 0 ? 'Not used anywhere yet.' : `Used in ${usage.count} ${usage.count === 1 ? 'place' : 'places'}`}
+            {usage.count === 0 ? t('lf.notUsed') : t('lf.usedIn', { count: usage.count })}
           </p>
           <ul className="mt-1 space-y-0.5">
             {usage.uses.map((use, index) => (
               <li key={index} data-testid="location-use" className="text-text-secondary">
-                {usageText(use)}
+                {usageText(use, t)}
               </li>
             ))}
           </ul>
@@ -620,32 +628,32 @@ export function LocationForm({
         <ConfirmDialog
           open={confirmArchive}
           onOpenChange={setConfirmArchive}
-          title={`Archive ${current.name}?`}
+          title={t('lf.archiveTitle', { name: current.name })}
           description={
             usage && usage.count > 0
-              ? `It is used in ${usage.count} ${usage.count === 1 ? 'place' : 'places'}: ${usage.uses.map(usageText).join('; ')}. They keep showing it, marked archived. It can no longer be picked for anything new.`
-              : 'It is not used anywhere. It can be restored later.'
+              ? t('lf.archiveUsed', { count: usage.count, list: usage.uses.map((use) => usageText(use, t)).join('; ') })
+              : t('lf.archiveUnused')
           }
-          confirmLabel="Archive"
+          confirmLabel={t('lf.archive')}
           variant="danger"
-          onConfirm={() => act(`/locations/${current.id}/archive`, undefined, 'The location could not be archived. Try again.')}
+          onConfirm={() => act(`/locations/${current.id}/archive`, undefined, t('lf.archiveFailed'))}
         />
       )}
     </div>
   )
 }
 
-export function usageText(use: LocationUsage['uses'][number]): string {
+export function usageText(use: LocationUsage['uses'][number], t: TranslateFn): string {
   const where = [use.project_name, use.strip_name].filter(Boolean).join(' · ')
   switch (use.kind) {
     case 'strip':
-      return `${where}: the strip's location`
+      return t('lf.u.strip', { where })
     case 'day':
       return `${where}: ${use.date}`
     case 'project':
-      return `${where}: on the project's list`
+      return t('lf.u.project', { where })
     case 'hotel_stay':
-      return `${where}: ${use.party_name ?? 'a crew member'} from ${use.date}`
+      return t('lf.u.stay', { where, name: use.party_name ?? t('lf.crewMember'), date: use.date ?? '' })
   }
 }
 
@@ -659,6 +667,7 @@ function ContactPicker({
   disabled?: boolean
   onChange: (party: { id: string; name: string } | null) => void
 }) {
+  const t = useT()
   const [query, setQuery] = React.useState('')
   const [results, setResults] = React.useState<Party[]>([])
 
@@ -682,7 +691,7 @@ function ContactPicker({
         <span className="text-sm text-text-primary">{value.name}</span>
         {!disabled && (
           <button type="button" onClick={() => onChange(null)} className="text-2xs text-text-tertiary hover:underline">
-            Remove
+            {t('lf.removeContact')}
           </button>
         )}
       </div>
@@ -690,7 +699,7 @@ function ContactPicker({
   }
   return (
     <div className="mt-1">
-      <Input aria-label="Find a contact" placeholder="Pick from Contacts" value={query} onChange={(e) => setQuery(e.target.value)} disabled={disabled} />
+      <Input aria-label={t('lf.findContact')} placeholder={t('lf.pickContact')} value={query} onChange={(e) => setQuery(e.target.value)} disabled={disabled} />
       {results.length > 0 && (
         <ul className="mt-1 rounded-md border border-border bg-bg-primary">
           {results.map((party) => (

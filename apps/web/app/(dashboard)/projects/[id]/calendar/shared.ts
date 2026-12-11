@@ -1,5 +1,7 @@
 import type { CalendarDay, CalendarStrip } from '@/types'
-import { DAY_TYPE_LABELS } from '../../projects-chrome'
+import { useIntlLocale } from '@/components/shared/i18n-provider'
+import { dayLabel, monthLabel, weekdayLetter, type IsoDate } from '@/lib/calendar-dates'
+import { DAY_TYPE_LABELS, useProjectLabels } from '../../projects-chrome'
 
 /** One colour per day type, the same family the Calendar tab has always used. */
 export const TYPE_COLOURS: Record<string, string> = {
@@ -46,6 +48,28 @@ export function countsSentence(counts: Record<string, number>, order: string[]):
     .filter((type) => counts[type])
     .map((type) => `${counts[type]} ${typeLabel(type).toLowerCase()}`)
     .join(' · ')
+}
+
+/** The calendar's words in the reader's language: day types, strip names,
+ *  the counts line and the dates. The plain functions above stay for code
+ *  that has no screen; screens call this. */
+export function useCalendarWords() {
+  const labels = useProjectLabels()
+  const intl = useIntlLocale()
+  const typeLabel = (type: string) => labels.dayType(type)
+  return {
+    intl,
+    typeLabel,
+    stripName: (strip: CalendarStrip) => strip.label || typeLabel(strip.type),
+    countsSentence: (counts: Record<string, number>, order: string[]) =>
+      order
+        .filter((type) => counts[type])
+        .map((type) => `${counts[type]} ${labels.dayTypeInline(type)}`)
+        .join(' · '),
+    dayLabel: (date: IsoDate, withYear = false) => dayLabel(date, withYear, intl),
+    monthLabel: (month: string, style: 'long' | 'short' = 'long') => monthLabel(month, style, intl),
+    weekdayLetter: (date: IsoDate) => weekdayLetter(date, intl),
+  }
 }
 
 export function dayByDate(strip: CalendarStrip): Map<string, CalendarDay> {

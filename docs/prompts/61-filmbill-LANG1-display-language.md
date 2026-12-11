@@ -48,3 +48,15 @@ Pages, lists, filters, create dialogs, status and reason words. Keys `quotes.*`,
 ## Slice 8: the invoice screen
 
 `invoice-detail.tsx` (`inv.*`), `invoice-dialogs.tsx` (`ivd.*`), `invoice-additions.tsx` (`iva.*`), `overdue-tab.tsx` (`ov.*`), `recurring.tsx` (`rec.*`). Reminder = "Mahnung". `everyLabel(months, t)`.
+
+## Slice 9: contacts
+
+The contacts list, the new-contact panel, quick add, crew tab and import, the hierarchy view and the contact page (all tabs) in German. Keys `ct.*` and `cd.*`. Test: `app/(dashboard)/contacts/__tests__/contacts-german.test.tsx`. Not yet German: `crew-availability.tsx` (needs the calendar's day-type words).
+
+## Slice 10: project calendar, Crew and Gear
+
+The calendar tab (month grid, new-strip form, booked days, strip panel with location section), the Crew and Gear sections of a strip and the Crew and Gear tabs, the shared `InheritedTime` field and the crew planner in German. Keys `dt.*`, `cal.*`, `sp.*`, `sl.*`, `sc.*`, `sg.*`, `pc.*`, `pg.*`, `it.*`, `ca.*`. `useCalendarWords()` gives the day-type words, strip names, counts line and locale-aware dates. "Strip" = "Abschnitt". Test: `projects/__tests__/calendar-german.test.tsx`.
+
+## Slice 11: Locations
+
+The project's Locations tab (sections, guests with nights, restaurant bookings, booking confirmations, the hospital finder), the location form, the location picker and the map-link merge dialog in German. Keys `pl.*` (tab), `lf.*` (form), `lp.*` (picker), `lm.*` (merge dialog). `usesText(uses, t)`, `usageText(use, t)` and `placeUseWord(use, t)` take the translate function. Test: `projects/__tests__/locations-german.test.tsx`.

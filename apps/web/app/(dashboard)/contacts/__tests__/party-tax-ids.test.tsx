@@ -364,7 +364,7 @@ describe('the name comparison', () => {
       'registry says: Berlin Produktion Gesellschaft m.b.H.',
     )
     expect(screen.getByTestId('tax-id-party-name-t1')).toHaveTextContent(
-      'party says: Berlin Produktion GmbH',
+      'contact says: Berlin Produktion GmbH',
     )
   })
 

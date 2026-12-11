@@ -1,12 +1,15 @@
 'use client'
 
 import * as React from 'react'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
 import * as Dialog from '@radix-ui/react-dialog'
 import { AlertTriangle, Check, ChevronDown, ChevronRight, X } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { writeUrlParams } from '@/lib/use-url-state'
 import { cn } from '@/lib/utils'
-import { datesBetween, dayLabel, weekdayLetter, type IsoDate } from '@/lib/calendar-dates'
+import { datesBetween, dayLabel as dayLabelIn, weekdayLetter as weekdayLetterIn, type IsoDate } from '@/lib/calendar-dates'
+import type { MessageKey } from '@/lib/i18n/keys'
+import { useCalendarWords } from './shared'
 import type {
   CalendarStrip,
   DeviceAvailability,
@@ -50,25 +53,29 @@ import { daysRangeText } from './strip-crew'
  * `projects.edit` it is read-only and says why (17c).
  */
 
-export function gearCountsText(counts: GearStripCounts | null | undefined): string {
+export function gearCountsText(counts: GearStripCounts | null | undefined, t: TranslateFn): string {
   if (!counts) return ''
   const parts: string[] = []
-  if (counts.booked) parts.push(`${counts.booked} booked`)
-  if (counts.scheduled) parts.push(`${counts.scheduled} scheduled`)
+  if (counts.booked) parts.push(t('cal.nBooked', { count: counts.booked }))
+  if (counts.scheduled) parts.push(t('cal.nScheduled', { count: counts.scheduled }))
   return parts.join(' · ')
 }
 
 /** SCOPE §4.4.7's words, the API's numbers: the lowest day governs. */
-export function availabilityLine(device: DeviceAvailability): string {
-  return `${device.owned} owned · ${device.min_available} available · ${device.booked} booked · ${device.scheduled} scheduled`
+export function availabilityLine(device: DeviceAvailability, t: TranslateFn): string {
+  return t('sg.availability', { owned: device.owned, available: device.min_available, booked: device.booked, scheduled: device.scheduled })
 }
 
 /** The hover: one line per day, as the API counted it. */
-export function dayBreakdown(device: DeviceAvailability): string {
+export function dayBreakdown(device: DeviceAvailability, t: TranslateFn, locale = 'en-GB'): string {
   return device.days
-    .map(
-      (day) =>
-        `${weekdayLetter(day.date)} ${dayLabel(day.date)}: ${day.available} available (${day.booked} booked, ${day.scheduled} scheduled)`,
+    .map((day) =>
+      t('sg.dayLine', {
+        day: `${weekdayLetterIn(day.date, locale)} ${dayLabelIn(day.date, false, locale)}`,
+        available: day.available,
+        booked: day.booked,
+        scheduled: day.scheduled,
+      }),
     )
     .join('\n')
 }
@@ -86,6 +93,13 @@ const STATUS_CHIP: Record<string, string> = {
   scheduled: 'bg-status-warning/15 text-status-warning',
   booked: 'bg-status-success/15 text-status-success',
   cancelled: 'bg-bg-tertiary text-text-tertiary',
+}
+
+/** A status in the reader's language. */
+function statusWord(t: TranslateFn, status: string): string {
+  return ['scheduled', 'booked', 'declined', 'cancelled'].includes(status)
+    ? t(`sc.status.${status}` as MessageKey)
+    : status
 }
 
 type Act = <T>(call: () => Promise<T>, failure: string) => Promise<T | null>
@@ -112,6 +126,7 @@ export function StripGear({
    *  ready to type into. */
   focusPicker?: boolean
 }) {
+  const t = useT()
   const [warnings, setWarnings] = React.useState<GearWarning[]>([])
   const [notice, setNotice] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -146,7 +161,7 @@ export function StripGear({
   const restore = async (booking: GearBooking) => {
     const result = await act(
       () => api.post<GearBooking>(`/projects/${projectId}/gear/${booking.id}/status`, { status: 'scheduled', note: null }),
-      'The booking could not be restored. Try again.',
+      t('sg.restoreFailed'),
     )
     // Back on the strip, it may be short now: the same popup as an add.
     if (result?.warning) setWarnings([result.warning])
@@ -155,18 +170,18 @@ export function StripGear({
   return (
     <section
       data-testid="strip-gear"
-      aria-label={embedded ? `Gear on ${strip.label ?? strip.type}` : 'Gear'}
+      aria-label={embedded ? t('sg.gearOn', { name: strip.label ?? strip.type }) : t('sg.title')}
       className={embedded ? 'mt-2' : 'mt-5 border-t border-border pt-4'}
     >
       <div className="flex items-center gap-2">
-        {!embedded && <h3 className="text-sm font-medium text-text-primary">Gear</h3>}
+        {!embedded && <h3 className="text-sm font-medium text-text-primary">{t('sg.title')}</h3>}
         <span data-testid="strip-gear-counts" className="text-xs text-text-tertiary">
-          {gearCountsText(gear?.counts) || (gear ? 'Nothing yet' : '')}
+          {gearCountsText(gear?.counts, t) || (gear ? t('sg.nothingYet') : '')}
         </span>
       </div>
       {!canEdit && (
         <p data-testid="strip-gear-read-only" className="mt-1 text-xs text-text-tertiary">
-          You can see the gear on this strip but not change it — that needs the project edit permission.
+          {t('sg.readOnly')}
         </p>
       )}
 
@@ -181,7 +196,7 @@ export function StripGear({
             setWarnings(created.warnings)
             const [first, ...rest] = created.bookings
             // Only what came WITH it is worth a line; the row itself shows the rest.
-            setNotice(first && rest.length ? `${first.device_name} came with ${rest.map((b) => `${b.quantity} × ${b.device_name}`).join(', ')}.` : null)
+            setNotice(first && rest.length ? t('sg.cameWith', { first: first.device_name, rest: rest.map((b) => `${b.quantity} × ${b.device_name}`).join(', ') }) : null)
             setFocusId(first?.id ?? null)
           }}
         />
@@ -200,7 +215,7 @@ export function StripGear({
 
       {gear && onStrip.length === 0 && (
         <p className="mt-2 text-xs text-text-secondary">
-          {canEdit ? 'No gear on this strip yet. Add gear to plan what goes out on these days.' : 'No gear on this strip yet.'}
+          {canEdit ? t('sg.noneEdit') : t('sg.none')}
         </p>
       )}
 
@@ -223,7 +238,7 @@ export function StripGear({
 
       {gone.length > 0 && (
         <details data-testid="strip-gear-gone" className="mt-2 text-xs">
-          <summary className="cursor-pointer text-text-secondary">Not on this strip ({gone.length})</summary>
+          <summary className="cursor-pointer text-text-secondary">{t('sc.gone', { count: gone.length })}</summary>
           <ul className="mt-1 space-y-1">
             {gone.map((booking) => (
               <li
@@ -236,7 +251,7 @@ export function StripGear({
                 <span className="text-text-primary">
                   {booking.quantity} × {booking.device_name}
                 </span>
-                <span className={cn('rounded px-1.5 py-0.5 text-2xs', STATUS_CHIP.cancelled)}>cancelled</span>
+                <span className={cn('rounded px-1.5 py-0.5 text-2xs', STATUS_CHIP.cancelled)}>{t('sc.status.cancelled')}</span>
                 {booking.removal_note && <span className="text-text-tertiary">{booking.removal_note}</span>}
                 {canEdit && (
                   <button
@@ -246,7 +261,7 @@ export function StripGear({
                     onClick={() => void restore(booking)}
                     className="ml-auto rounded border border-border px-2 py-0.5 text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                   >
-                    Restore
+                    {t('sc.restore')}
                   </button>
                 )}
               </li>
@@ -287,20 +302,21 @@ export function StripGearSummary({
   strip: CalendarStrip
   gear: ProjectGearStrip | null
 }) {
-  const counts = gearCountsText(gear?.counts)
+  const t = useT()
+  const counts = gearCountsText(gear?.counts, t)
   const overbooked = (gear?.counts?.overbooked ?? 0) > 0
   const href = `/projects/${projectId}?tab=gear&strip=${strip.id}`
   return (
-    <section data-testid="strip-gear-summary" aria-label="Gear" className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-      <h3 className="text-sm font-medium text-text-primary">Gear:</h3>
+    <section data-testid="strip-gear-summary" aria-label={t('sg.title')} className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+      <h3 className="text-sm font-medium text-text-primary">{t('sg.summaryTitle')}</h3>
       <span data-testid="strip-gear-counts" className="text-xs text-text-secondary">
-        {counts || (gear ? 'nothing yet' : '')}
+        {counts || (gear ? t('sg.nothingYetLc') : '')}
       </span>
       {overbooked && (
         <span
           data-testid="strip-gear-overbooked-dot"
-          title="Something on this strip is overbooked"
-          aria-label="Something on this strip is overbooked"
+          title={t('sg.overbookedAria')}
+          aria-label={t('sg.overbookedAria')}
           className={cn('h-2.5 w-2.5 rounded-full', LIGHT_CLASS.red)}
         />
       )}
@@ -316,7 +332,7 @@ export function StripGearSummary({
         }}
         className="ml-auto text-xs font-medium text-accent hover:underline"
       >
-        Book gear →
+        {t('sg.bookGear')}
       </a>
     </section>
   )
@@ -345,6 +361,8 @@ function GearRow({
   onWarnings: (warnings: GearWarning[]) => void
   onNotice: (message: string | null) => void
 }) {
+  const t = useT()
+  const { intl } = useCalendarWords()
   const [open, setOpen] = React.useState(false)
   const [note, setNote] = React.useState('')
   const [confirming, setConfirming] = React.useState(false)
@@ -361,7 +379,7 @@ function GearRow({
   const markBooked = async () => {
     const result = await act(
       () => api.post<GearBooking>(`${base}/status`, { status: 'booked', note: note.trim() || null }),
-      'The status could not be changed. Try again.',
+      t('sc.statusFailed'),
     )
     if (result) setNote('')
   }
@@ -371,7 +389,7 @@ function GearRow({
   const remove = async (dependents?: 'cancel' | 'keep') => {
     const result = await act(
       () => api.post<GearRemoveResult>(`${base}/remove`, { note: note.trim() || null, ...(dependents ? { dependents } : {}) }),
-      'The booking could not be removed. Try again.',
+      t('sg.removeFailed'),
     )
     setConfirming(false)
     if (result && !result.removed) setAsking(result)
@@ -399,11 +417,11 @@ function GearRow({
           {open ? <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />}
           <span className="truncate">
             <span data-testid="strip-gear-quantity">{booking.quantity}</span> × {booking.device_name}
-            {booking.added_via_device_name && <span className="text-text-tertiary"> · with {booking.added_via_device_name}</span>}
+            {booking.added_via_device_name && <span className="text-text-tertiary">{t('sg.with', { name: booking.added_via_device_name })}</span>}
           </span>
         </button>
         <span data-testid="strip-gear-days-summary" className="text-xs text-text-secondary">
-          {daysRangeText(booking.dates)}
+          {daysRangeText(booking.dates, t, intl)}
         </span>
         {booking.warning && (
           <span
@@ -411,33 +429,33 @@ function GearRow({
             title={booking.warning.message}
             className="inline-flex items-center gap-0.5 rounded bg-status-error/15 px-1 text-2xs text-status-error"
           >
-            <AlertTriangle className="h-3 w-3" aria-hidden="true" /> overbooked
+            <AlertTriangle className="h-3 w-3" aria-hidden="true" /> {t('sg.overbooked')}
           </span>
         )}
         <span data-testid="strip-gear-status" className={cn('rounded px-1.5 py-0.5 text-2xs', STATUS_CHIP[booking.status])}>
-          {booking.status}
+          {statusWord(t, booking.status)}
         </span>
         {canEdit && (
           <div className="ml-auto flex items-center gap-1">
             <input
               ref={noteRef}
               data-testid="strip-gear-note"
-              aria-label={`Note for ${booking.device_name}`}
+              aria-label={t('sc.noteFor', { name: booking.device_name })}
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder={booked ? 'Reason (optional)' : 'Confirmed how? e.g. by phone'}
+              placeholder={booked ? t('sc.reasonPh') : t('sc.confirmedPh')}
               className="h-7 w-44 rounded-md border border-border bg-bg-secondary px-2 text-xs"
             />
             {booked ? (
               <span data-testid="strip-gear-booked-mark" className="inline-flex h-7 items-center px-1 text-2xs text-text-tertiary">
-                booked
+                {t('sc.status.booked')}
               </span>
             ) : (
               <button
                 type="button"
                 data-testid="strip-gear-book"
-                aria-label="Mark booked"
-                title="Mark booked"
+                aria-label={t('sc.markBooked')}
+                title={t('sc.markBooked')}
                 disabled={busy}
                 onClick={() => void markBooked()}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-status-success/40 text-status-success hover:bg-status-success/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
@@ -448,8 +466,8 @@ function GearRow({
             <button
               type="button"
               data-testid="strip-gear-cross"
-              aria-label="Cancel"
-              title={booked ? 'Cancel the booking' : 'Take it off the strip'}
+              aria-label={t('sc.cancel')}
+              title={booked ? t('sc.cancelBooking') : t('sg.takeOff')}
               disabled={busy}
               onClick={() => (booked ? setConfirming(true) : void remove())}
               className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-status-error/40 text-status-error hover:bg-status-error/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
@@ -460,9 +478,9 @@ function GearRow({
         )}
       </div>
       {confirming && (
-        <div role="alertdialog" aria-label={`Cancel ${label}`} data-testid="strip-gear-confirm" className="mt-2 flex flex-wrap items-center gap-2 rounded bg-status-error/10 px-2 py-1.5 text-xs">
+        <div role="alertdialog" aria-label={t('sc.cancelName', { name: label })} data-testid="strip-gear-confirm" className="mt-2 flex flex-wrap items-center gap-2 rounded bg-status-error/10 px-2 py-1.5 text-xs">
           <span className="text-text-primary">
-            Cancel {label} on {daysRangeText(booking.dates)}? It stays in the history.
+            {t('sg.cancelText', { label, days: daysRangeText(booking.dates, t, intl) })}
           </span>
           <button
             type="button"
@@ -471,10 +489,10 @@ function GearRow({
             onClick={() => void remove()}
             className="rounded bg-status-error px-2 py-1 font-medium text-white disabled:opacity-50"
           >
-            Cancel booking
+            {t('sc.cancelBtn')}
           </button>
           <button type="button" data-testid="strip-gear-confirm-keep" onClick={() => setConfirming(false)} className="rounded border border-border px-2 py-1">
-            Keep
+            {t('sc.keep')}
           </button>
         </div>
       )}
@@ -483,13 +501,13 @@ function GearRow({
           <p className="text-text-primary">{asking.question}</p>
           <div className="mt-1.5 flex gap-2">
             <button type="button" data-testid="strip-gear-dependents-cancel" disabled={busy} onClick={() => void remove('cancel')} className="rounded bg-accent px-2 py-1 font-medium text-white">
-              Cancel them too
+              {t('sg.cancelThem')}
             </button>
             <button type="button" data-testid="strip-gear-dependents-keep" disabled={busy} onClick={() => void remove('keep')} className="rounded border border-border px-2 py-1">
-              Keep them
+              {t('sg.keepThem')}
             </button>
             <button type="button" onClick={() => setAsking(null)} className="ml-auto text-text-tertiary">
-              Don’t remove
+              {t('sg.dontRemove')}
             </button>
           </div>
         </div>
@@ -531,6 +549,8 @@ function BookingEditor({
   onWarnings: (warnings: GearWarning[]) => void
   onNotice: (message: string | null) => void
 }) {
+  const t = useT()
+  const { typeLabel, dayLabel, weekdayLetter } = useCalendarWords()
   const base = `/projects/${projectId}/gear/${booking.id}`
   const dates = datesBetween(strip.start_date, strip.end_date)
   const stripDays = new Map(strip.days.map((day) => [day.date, day]))
@@ -550,7 +570,7 @@ function BookingEditor({
       onNotice(
         result.message ??
           (result.recalculated.length
-            ? `Also changed: ${result.recalculated.map((b) => `${b.quantity} × ${b.device_name}`).join(', ')}.`
+            ? t('sg.alsoChanged', { list: result.recalculated.map((b) => `${b.quantity} × ${b.device_name}`).join(', ') })
             : null),
       )
     }
@@ -564,23 +584,23 @@ function BookingEditor({
           <span>{booking.warning.message}</span>
         </p>
       )}
-      {booking.overbooking_note && <p className="text-text-secondary">Booked anyway: {booking.overbooking_note}</p>}
+      {booking.overbooking_note && <p className="text-text-secondary">{t('sg.bookedAnyway', { note: booking.overbooking_note })}</p>}
       {booking.status_note && (
         <p className="text-text-secondary">
-          {booking.status === 'booked' ? 'Confirmed: ' : 'Note: '}
+          {booking.status === 'booked' ? t('sc.confirmed') : t('sc.note')}
           {booking.status_note}
           {booking.booked_by_name ? ` (${booking.booked_by_name})` : ''}
         </p>
       )}
       {booking.added_via_device_name && (
         <p className="text-text-tertiary">
-          Added with {booking.added_via_device_name}
-          {booking.follows_parent ? ` — ${booking.quantity_per_parent} per ${booking.added_via_device_name}, follows its quantity.` : ' — set by hand.'}
+          {t('sg.addedWith', { name: booking.added_via_device_name })}
+          {booking.follows_parent ? t('sg.follows', { per: String(booking.quantity_per_parent ?? ''), name: booking.added_via_device_name }) : t('sg.byHand')}
         </p>
       )}
 
       <label className="flex items-center gap-1.5 text-text-secondary">
-        Quantity
+        {t('sg.quantity')}
         <input
           data-testid="strip-gear-quantity-input"
           inputMode="numeric"
@@ -594,20 +614,20 @@ function BookingEditor({
             type="button"
             data-testid="strip-gear-save-quantity"
             disabled={busy || !wholeQuantity || Number(quantity) === booking.quantity}
-            onClick={() => void patch({ quantity: Number(quantity) }, 'The quantity could not be saved. Try again.')}
+            onClick={() => void patch({ quantity: Number(quantity) }, t('sg.quantityFailed'))}
             className="rounded border border-border px-2 py-0.5 disabled:opacity-50"
           >
-            Save quantity
+            {t('sg.saveQuantity')}
           </button>
         )}
-        {editable && !wholeQuantity && <span className="text-2xs text-text-tertiary">Type a whole number of at least 1.</span>}
+        {editable && !wholeQuantity && <span className="text-2xs text-text-tertiary">{t('sg.wholeNumber')}</span>}
         {editable && wholeQuantity && Number(quantity) === booking.quantity && (
-          <span className="text-2xs text-text-tertiary">Change the number to save it.</span>
+          <span className="text-2xs text-text-tertiary">{t('sg.changeNumber')}</span>
         )}
       </label>
 
       <fieldset data-testid="strip-gear-days">
-        <legend className="text-text-secondary">Days</legend>
+        <legend className="text-text-secondary">{t('sc.days')}</legend>
         <ul className="mt-1 space-y-0.5">
           {dates.map((date) => {
             const day = stripDays.get(date)
@@ -615,7 +635,7 @@ function BookingEditor({
               <li key={date} className="flex items-center gap-1.5">
                 <input
                   type="checkbox"
-                  aria-label={`Needed on ${dayLabel(date, true)}`}
+                  aria-label={t('sg.neededOn', { date: dayLabel(date, true) })}
                   data-testid="strip-gear-day"
                   data-date={date}
                   disabled={!editable}
@@ -630,7 +650,7 @@ function BookingEditor({
                 <span className="w-20 text-text-primary">
                   {weekdayLetter(date)} {dayLabel(date)}
                 </span>
-                <span className="text-text-tertiary">{day ? day.type : 'no day'}</span>
+                <span className="text-text-tertiary">{day ? typeLabel(day.type) : t('sc.noDay')}</span>
               </li>
             )
           })}
@@ -644,12 +664,12 @@ function BookingEditor({
               void patch(
                 // Only days inside the strip (a shortened strip drops the rest).
                 { dates: Array.from(days).filter((d) => d >= strip.start_date && d <= strip.end_date).sort() },
-                'The days could not be saved. Try again.',
+                t('sc.daysFailed'),
               )
             }
             className="mt-1 rounded border border-border px-2 py-0.5"
           >
-            Save days
+            {t('sc.saveDays')}
           </button>
         )}
       </fieldset>
@@ -664,11 +684,7 @@ function BookingEditor({
 export const GEAR_PICKER_ROWS = 8
 const GEAR_SEARCH_LIMIT = 50
 
-const GEAR_SORTS = [
-  { key: 'available_first', label: 'Available first' },
-  { key: 'name', label: 'A–Z' },
-  { key: 'booked_first', label: 'Booked first' },
-]
+const GEAR_SORTS = [{ key: 'available_first' }, { key: 'name' }, { key: 'booked_first' }]
 
 function GearPicker({
   projectId,
@@ -685,6 +701,8 @@ function GearPicker({
   onAdded: (created: GearBookingsCreated) => Promise<void> | void
   autoFocus?: boolean
 }) {
+  const t = useT()
+  const { dayLabel, intl } = useCalendarWords()
   const [search, setSearch] = React.useState('')
   const [category, setCategory] = React.useState('')
   const [sort, setSort] = React.useState('available_first')
@@ -713,10 +731,10 @@ function GearPicker({
           setData(loaded)
           setError(null)
         })
-        .catch((err) => setError(err instanceof ApiError ? err.detail : 'The gear could not be loaded. Try again.'))
+        .catch((err) => setError(err instanceof ApiError ? err.detail : t('sg.gearLoadFailed')))
     }, 150)
     return () => clearTimeout(handle)
-  }, [open, strip.start_date, strip.end_date, search, category, sort])
+  }, [open, strip.start_date, strip.end_date, search, category, sort, t])
 
   React.useEffect(() => {
     if (!open) return
@@ -751,7 +769,7 @@ function GearPicker({
       setOpen(false)
       await onAdded(created)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The gear could not be added. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('sg.addFailed'))
     } finally {
       setBusy(false)
     }
@@ -772,7 +790,7 @@ function GearPicker({
         return
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The gear could not be added. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('sg.addFailed'))
       setBusy(false)
       return
     }
@@ -807,7 +825,7 @@ function GearPicker({
         data-testid="gear-picker-search"
         autoFocus={autoFocus}
         role="combobox"
-        aria-label="Add gear"
+        aria-label={t('sg.addGear')}
         aria-expanded={open}
         aria-controls={listId}
         aria-activedescendant={open && devices[active] ? `${listId}-${devices[active].device_id}` : undefined}
@@ -817,12 +835,12 @@ function GearPicker({
           setOpen(true)
         }}
         onKeyDown={onKey}
-        placeholder="Add gear — type a name or category"
+        placeholder={t('sg.addGearPh')}
         className="h-8 w-full rounded-md border border-border bg-bg-primary px-2 text-sm"
       />
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <label className="inline-flex items-center gap-1 text-text-secondary">
-          Sort
+          {t('sc.sort')}
           <select
             data-testid="gear-picker-sort"
             value={sort}
@@ -831,19 +849,19 @@ function GearPicker({
           >
             {GEAR_SORTS.map((entry) => (
               <option key={entry.key} value={entry.key}>
-                {entry.label}
+                {t(`sg.sort.${entry.key}` as MessageKey)}
               </option>
             ))}
           </select>
         </label>
         <select
           data-testid="gear-picker-category"
-          aria-label="Category"
+          aria-label={t('sg.category')}
           value={category}
           onChange={(event) => setCategory(event.target.value)}
           className="h-6 rounded-md border border-border bg-bg-primary px-1"
         >
-          <option value="">Any category</option>
+          <option value="">{t('sg.anyCategory')}</option>
           {(data?.categories ?? []).map((name) => (
             <option key={name} value={name}>
               {name}
@@ -851,7 +869,7 @@ function GearPicker({
           ))}
         </select>
         <label className="inline-flex items-center gap-1 text-text-secondary">
-          Quantity
+          {t('sg.quantity')}
           <input
             data-testid="gear-picker-quantity"
             inputMode="numeric"
@@ -860,13 +878,13 @@ function GearPicker({
             className="h-6 w-12 rounded-md border border-border bg-bg-primary px-2"
           />
         </label>
-        {!wholeQuantity && <span data-testid="gear-picker-quantity-hint" className="text-text-tertiary">Type a whole number of at least 1 before choosing.</span>}
+        {!wholeQuantity && <span data-testid="gear-picker-quantity-hint" className="text-text-tertiary">{t('sg.wholeBefore')}</span>}
       </div>
 
       {open && (
         <div data-testid="gear-picker-dropdown" className="absolute left-0 right-0 z-20 mt-1 rounded-md border border-border bg-bg-primary p-1 shadow-lg">
           <p className="px-2 pb-1 text-2xs text-text-tertiary">
-            For {dayLabel(strip.start_date, true)} – {dayLabel(strip.end_date, true)}; the lowest day counts. Hover a line for each day.
+            {t('sg.forDays', { from: dayLabel(strip.start_date, true), to: dayLabel(strip.end_date, true) })}
           </p>
           {error && (
             <p role="alert" className="p-2 text-status-error">
@@ -874,13 +892,13 @@ function GearPicker({
             </p>
           )}
           {data === null ? (
-            !error && <p className="p-2 text-text-secondary">Loading the gear…</p>
+            !error && <p className="p-2 text-text-secondary">{t('sg.loading')}</p>
           ) : devices.length === 0 ? (
             <p data-testid="gear-picker-empty" className="p-2 text-text-secondary">
-              No gear matches. Change the search or the category, or add the item under Catalog → Equipment first.
+              {t('sg.empty')}
             </p>
           ) : (
-            <ul id={listId} role="listbox" aria-label="Gear" className="max-h-[22rem] overflow-y-auto">
+            <ul id={listId} role="listbox" aria-label={t('sg.listAria')} className="max-h-[22rem] overflow-y-auto">
               {devices.map((device, index) => {
                 const here = direct.has(device.device_id)
                 return (
@@ -911,12 +929,12 @@ function GearPicker({
                         <span
                           data-testid="gear-picker-availability"
                           data-overbooked={device.overbooked ? 'true' : undefined}
-                          title={dayBreakdown(device)}
+                          title={dayBreakdown(device, t, intl)}
                           className={cn(device.min_available > 0 ? 'text-status-success' : 'text-status-error')}
                         >
-                          {availabilityLine(device)}
+                          {availabilityLine(device, t)}
                         </span>
-                        {here && <span data-testid="gear-picker-here">on this strip — change the quantity there</span>}
+                        {here && <span data-testid="gear-picker-here">{t('sg.onStrip')}</span>}
                       </span>
                     </span>
                   </li>
@@ -926,7 +944,7 @@ function GearPicker({
           )}
           {data && data.total > devices.length && (
             <p data-testid="gear-picker-more" className="px-2 pt-1 text-text-tertiary">
-              Showing {devices.length} of {data.total}. Type to narrow it down.
+              {t('sc.showing', { shown: devices.length, total: data.total })}
             </p>
           )}
         </div>
@@ -958,6 +976,7 @@ function DependencyDialog({
   onCancel: () => void
   onConfirm: (chosen: { association_id: string; quantity: number | null }[]) => void
 }) {
+  const t = useT()
   const [ticked, setTicked] = React.useState<Map<string, string>>(new Map())
   React.useEffect(() => setTicked(new Map()), [preview])
   const parent = preview?.bookings.find((b) => b.via === 'direct')
@@ -974,10 +993,10 @@ function DependencyDialog({
           className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-full max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-bg-secondary p-5 text-xs shadow-xl"
         >
           <Dialog.Title className="text-sm font-semibold text-text-primary">
-            {parent ? `${parent.quantity} × ${parent.device_name}: also book?` : 'Also book?'}
+            {parent ? t('sg.alsoBookTitle', { qty: parent.quantity, name: parent.device_name }) : t('sg.alsoBook')}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-text-tertiary">
-            Tick what goes out with it. The quantities are worked out per {parent?.device_name ?? 'device'}; change them if you need more or fewer.
+            {t('sg.alsoBookDesc', { name: parent?.device_name ?? t('sg.device') })}
           </Dialog.Description>
           <ul className="mt-3 space-y-1">
             {suggestions.map((suggestion) => {
@@ -986,7 +1005,7 @@ function DependencyDialog({
                 <li key={suggestion.association_id} data-testid="gear-dependency-ask" className="flex items-center gap-2">
                   <input
                     type="checkbox"
-                    aria-label={`Also book ${suggestion.device_name}`}
+                    aria-label={t('sg.alsoBookAria', { name: suggestion.device_name })}
                     checked={on}
                     onChange={(event) => {
                       const next = new Map(ticked)
@@ -997,7 +1016,7 @@ function DependencyDialog({
                   />
                   <span className="flex-1 text-text-primary">{suggestion.device_name}</span>
                   <input
-                    aria-label={`Quantity of ${suggestion.device_name}`}
+                    aria-label={t('sg.quantityOf', { name: suggestion.device_name })}
                     data-testid="gear-dependency-quantity"
                     inputMode="numeric"
                     disabled={!on}
@@ -1011,12 +1030,12 @@ function DependencyDialog({
           </ul>
           {always.length > 0 && (
             <div data-testid="gear-dependency-always" className="mt-3 text-text-secondary">
-              Added automatically: {always.map((b) => `${b.quantity} × ${b.device_name}`).join(', ')}.
+              {t('sg.auto', { list: always.map((b) => `${b.quantity} × ${b.device_name}`).join(', ') })}
             </div>
           )}
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" onClick={onCancel} className="rounded border border-border px-3 py-1">
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="button"
@@ -1032,10 +1051,10 @@ function DependencyDialog({
               }
               className="rounded bg-accent px-3 py-1 font-medium text-white disabled:opacity-50"
             >
-              Add to strip
+              {t('sg.addToStrip')}
             </button>
           </div>
-          {invalid && <p className="mt-1 text-right text-2xs text-text-tertiary">Each ticked quantity must be a whole number of at least 1.</p>}
+          {invalid && <p className="mt-1 text-right text-2xs text-text-tertiary">{t('sg.invalid')}</p>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -1057,6 +1076,8 @@ export function OverbookingDialog({
   act: Act
   onDone: (message: string | null) => void
 }) {
+  const t = useT()
+  const { dayLabel } = useCalendarWords()
   const [notes, setNotes] = React.useState<Record<string, string>>({})
   React.useEffect(() => setNotes({}), [warnings])
   const [handled, setHandled] = React.useState<Set<string>>(new Set())
@@ -1072,20 +1093,20 @@ export function OverbookingDialog({
   const swap = async (warning: GearWarning, deviceId: string, name: string) => {
     const result = await act(
       () => api.patch<GearBookingUpdated>(`/projects/${projectId}/gear/${warning.booking_id}`, { device_id: deviceId }),
-      'The device could not be swapped. Try again.',
+      t('sg.swapFailed'),
     )
-    if (result) settle(warning.booking_id, `Swapped ${warning.device_name} for ${name}.`)
+    if (result) settle(warning.booking_id, t('sg.swapped', { from: warning.device_name, to: name }))
   }
   const bookAnyway = async (warning: GearWarning) => {
     const note = (notes[warning.booking_id] ?? '').trim()
     if (note) {
       const result = await act(
         () => api.patch<GearBookingUpdated>(`/projects/${projectId}/gear/${warning.booking_id}`, { overbooking_note: note }),
-        'The note could not be saved. Try again.',
+        t('sg.noteFailed'),
       )
       if (!result) return
     }
-    settle(warning.booking_id, `${warning.device_name} is booked although it is short by ${warning.shortage}.`)
+    settle(warning.booking_id, t('sg.bookedShort', { name: warning.device_name, n: warning.shortage }))
   }
   const cancel = async (warning: GearWarning) => {
     const result = await act(
@@ -1094,9 +1115,9 @@ export function OverbookingDialog({
           note: 'Not booked: overbooked',
           dependents: 'cancel',
         }),
-      'The booking could not be cancelled. Try again.',
+      t('sg.cancelFailed'),
     )
-    if (result) settle(warning.booking_id, `${warning.device_name} was not booked.`)
+    if (result) settle(warning.booking_id, t('sg.notBooked', { name: warning.device_name }))
   }
 
   return (
@@ -1107,9 +1128,9 @@ export function OverbookingDialog({
           data-testid="gear-overbooking-dialog"
           className="fixed left-1/2 top-1/2 z-50 max-h-[88vh] w-full max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-bg-secondary p-6 text-xs shadow-xl"
         >
-          <Dialog.Title className="text-sm font-semibold text-text-primary">Not enough free</Dialog.Title>
+          <Dialog.Title className="text-sm font-semibold text-text-primary">{t('sg.notEnough')}</Dialog.Title>
           <Dialog.Description className="mt-1 text-text-tertiary">
-            The booking is saved and marked overbooked. Swap to an alternative, book anyway, or cancel it.
+            {t('sg.overDesc')}
           </Dialog.Description>
           {warnings
             .filter((warning) => !handled.has(warning.booking_id))
@@ -1119,26 +1140,26 @@ export function OverbookingDialog({
               <section key={warning.booking_id} data-testid="gear-overbooking" className="mt-5 divide-y divide-border border-t border-border">
                 <div data-testid="gear-overbooking-part" data-part="shortage" className="py-4">
                   <p data-testid="gear-overbooking-shortage" className="text-sm font-medium text-status-error">
-                    You own {warning.owned} {warning.device_name}. {warning.needed} are needed on these days.
+                    {t('sg.youOwn', { owned: warning.owned, name: warning.device_name, needed: warning.needed })}
                   </p>
                   <p className="mt-1 text-text-secondary">
-                    Short by {warning.shortage} on {warning.dates.map((d) => dayLabel(d)).join(', ')}.
+                    {t('sg.short', { n: warning.shortage, dates: warning.dates.map((d) => dayLabel(d)).join(', ') })}
                   </p>
                 </div>
                 {warning.held_by.length > 0 && (
                   <div data-testid="gear-overbooking-part" data-part="held-by" className="py-4">
-                    <p className="font-medium text-text-secondary">Who has it on those days</p>
+                    <p className="font-medium text-text-secondary">{t('sg.whoHas')}</p>
                     <ul data-testid="gear-overbooking-held-by" className="mt-2 space-y-1 text-text-secondary">
                       {warning.held_by.map((holder) => (
                         <li key={holder.booking_id}>
-                          {holder.project_name} · strip “{holder.strip_name}” · {holder.dates.map((d) => dayLabel(d)).join(', ')} · {holder.status} {holder.quantity}
+                          {t('sg.holder', { project: holder.project_name, strip: holder.strip_name, dates: holder.dates.map((d) => dayLabel(d)).join(', '), status: statusWord(t, holder.status), qty: holder.quantity })}
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
                 <div data-testid="gear-overbooking-part" data-part="alternatives" className="py-4">
-                  <p className="font-medium text-text-secondary">Alternatives on these days</p>
+                  <p className="font-medium text-text-secondary">{t('sg.alternatives')}</p>
                   {warning.alternatives.length > 0 ? (
                     <ul className="mt-2 divide-y divide-border/60">
                       {warning.alternatives.map((alt) => {
@@ -1154,7 +1175,7 @@ export function OverbookingDialog({
                             <span className="min-w-0 flex-1">
                               <span className="text-text-primary">{alt.name}</span>
                               <span data-testid="gear-overbooking-alternative-availability" className="ml-1 text-text-secondary">
-                                {alt.owned} owned · {alt.min_available} available on these days
+                                {t('sg.altAvail', { owned: alt.owned, available: alt.min_available })}
                               </span>
                               {(alt.note || alt.price_hint) && (
                                 <span className="block text-text-tertiary">{[alt.note, alt.price_hint].filter(Boolean).join(' · ')}</span>
@@ -1166,23 +1187,23 @@ export function OverbookingDialog({
                               onClick={() => void swap(warning, alt.device_id, alt.name)}
                               className="rounded border border-border px-2 py-1"
                             >
-                              Swap
+                              {t('sg.swap')}
                             </button>
                           </li>
                         )
                       })}
                     </ul>
                   ) : (
-                    <p className="mt-2 text-text-tertiary">{warning.device_name} has no alternatives set up. Add them on its Alternatives tab.</p>
+                    <p className="mt-2 text-text-tertiary">{t('sg.noAlt', { name: warning.device_name })}</p>
                   )}
                 </div>
                 <div data-testid="gear-overbooking-part" data-part="actions" className="flex flex-wrap items-center gap-2 pt-4">
                   <input
-                    aria-label={`Why book ${warning.device_name} anyway`}
+                    aria-label={t('sg.whyAnyway', { name: warning.device_name })}
                     data-testid="gear-overbooking-note"
                     value={notes[warning.booking_id] ?? ''}
                     onChange={(event) => setNotes({ ...notes, [warning.booking_id]: event.target.value })}
-                    placeholder="Why? e.g. renting in (optional)"
+                    placeholder={t('sg.whyPh')}
                     className="h-8 flex-1 rounded-md border border-border bg-bg-primary px-2"
                   />
                   <button
@@ -1191,7 +1212,7 @@ export function OverbookingDialog({
                     onClick={() => void bookAnyway(warning)}
                     className="rounded bg-accent px-2.5 py-1.5 font-medium text-white"
                   >
-                    Book anyway
+                    {t('sg.bookAnyway')}
                   </button>
                   <button
                     type="button"
@@ -1199,7 +1220,7 @@ export function OverbookingDialog({
                     onClick={() => void cancel(warning)}
                     className="rounded border border-border px-2.5 py-1.5"
                   >
-                    Cancel booking
+                    {t('sc.cancelBtn')}
                   </button>
                 </div>
               </section>

@@ -6,6 +6,7 @@ import { api, ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { usePermissions } from '@/hooks/use-permissions'
 import type { CrewRole, Item, ItemPage, PartyCrewRoles } from '@/types'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
 
 /**
  * Roles & rates on a crew person's page (R1).
@@ -32,6 +33,7 @@ export function CrewRolesSection({
   /** The party's tags may change (a tag became a role). */
   onChanged: () => void
 }) {
+  const t = useT()
   const { active } = usePermissions()
   const currency = active?.default_currency ?? 'EUR'
   const [data, setData] = React.useState<PartyCrewRoles | null>(null)
@@ -47,9 +49,9 @@ export function CrewRolesSection({
       setData(await api.get<PartyCrewRoles>(`/parties/${partyId}/crew-roles`))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The roles could not be loaded. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('ct.cr.loadFailed'))
     }
-  }, [partyId])
+  }, [partyId, t])
 
   React.useEffect(() => {
     void load()
@@ -101,7 +103,7 @@ export function CrewRolesSection({
           item_id: itemId,
           ...(visible && ownRate.trim() ? { own_day_rate: ownRate.trim().replace(',', '.') } : {}),
         }),
-      'The role could not be added. Try again.',
+      t('ct.cr.addFailed'),
     )
     if (ok) {
       setItemId('')
@@ -111,32 +113,31 @@ export function CrewRolesSection({
   }
 
   return (
-    <section data-testid="crew-roles" aria-label="Roles & rates" className="mt-8 border-t border-border pt-5">
+    <section data-testid="crew-roles" aria-label={t('ct.cr.title')} className="mt-8 border-t border-border pt-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-medium text-text-primary">Roles &amp; rates</h2>
+        <h2 className="text-sm font-medium text-text-primary">{t('ct.cr.title')}</h2>
         <Link href="/catalog/crew" data-testid="crew-roles-typical-link" className="text-xs text-accent hover:underline">
-          Edit typical rates
+          {t('ct.cr.editRates')}
         </Link>
       </div>
       <p className="mt-1 text-xs text-text-tertiary">
-        A role is a labor item in the catalog; its cost per day there is the typical rate.
-        {visible ? ' An own rate here is what this person costs per day in that role.' : ''}
+        {t('ct.cr.help')}
+        {visible ? t('ct.cr.helpOwn') : ''}
       </p>
       {!visible && (
         <p data-testid="crew-roles-no-rates" className="mt-2 text-xs text-text-secondary">
-          Rates are hidden: seeing what people cost needs access to budgets. An owner or
-          administrator can grant it under Settings → Company → Members.
+          {t('ct.cr.hidden')}
         </p>
       )}
       {!canEdit && (
         <p className="mt-2 text-xs text-text-secondary">
-          You can read these roles but not change them — that needs permission to edit contacts.
+          {t('ct.cr.readOnly')}
         </p>
       )}
 
       {data.roles.length === 0 ? (
         <p data-testid="crew-roles-empty" className="mt-3 text-sm text-text-secondary">
-          {partyName} has no roles from the catalog yet.
+          {t('ct.cr.empty', { name: partyName })}
         </p>
       ) : (
         <ul className="mt-3 divide-y divide-border/60">
@@ -154,13 +155,13 @@ export function CrewRolesSection({
                     api.patch<PartyCrewRoles>(`/parties/${partyId}/crew-roles/${role.id}`, {
                       own_day_rate: value === '' ? null : value.replace(',', '.'),
                     }),
-                  'The rate could not be saved. Try again.',
+                  t('ct.cr.rateFailed'),
                 )
               }
               onRemove={() =>
                 act(
                   () => api.post<PartyCrewRoles>(`/parties/${partyId}/crew-roles/${role.id}/remove`, {}),
-                  'The role could not be removed. Try again.',
+                  t('ct.cr.removeFailed'),
                 )
               }
             />
@@ -178,13 +179,13 @@ export function CrewRolesSection({
               onClick={() =>
                 void act(
                   () => api.post<PartyCrewRoles>(`/parties/${partyId}/crew-roles/from-tag`, { tag: entry.tag }),
-                  'The tag could not be turned into a role. Try again.',
+                  t('ct.cr.tagFailed'),
                   true,
                 )
               }
               className="rounded-md border border-border px-2 py-1 text-xs text-text-primary hover:bg-bg-secondary"
             >
-              Use ‘{entry.tag}’ as a role
+              {t('ct.cr.useTag', { tag: entry.tag })}
             </button>
           ))}
         </div>
@@ -193,24 +194,24 @@ export function CrewRolesSection({
       {canEdit && (
         <div className="mt-4 flex flex-wrap items-end gap-2">
           <label className="text-xs text-text-secondary">
-            Find a role
+            {t('ct.cr.find')}
             <input
               data-testid="crew-roles-search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="DoP, Gaffer, Sound…"
+              placeholder={t('ct.cr.findHint')}
               className="mt-1 block h-8 w-40 rounded-md border border-border bg-bg-secondary px-2 text-sm text-text-primary"
             />
           </label>
           <label className="text-xs text-text-secondary">
-            Role
+            {t('ct.cr.role')}
             <select
               data-testid="crew-roles-item"
               value={itemId}
               onChange={(event) => setItemId(event.target.value)}
               className="mt-1 block h-8 w-48 rounded-md border border-border bg-bg-secondary px-2 text-sm text-text-primary"
             >
-              <option value="">Choose a labor item…</option>
+              <option value="">{t('ct.cr.chooseItem')}</option>
               {choices.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.display_name}
@@ -220,7 +221,7 @@ export function CrewRolesSection({
           </label>
           {visible && (
             <label className="text-xs text-text-secondary">
-              Own day rate (optional)
+              {t('ct.cr.ownRate')}
               <input
                 data-testid="crew-roles-own-rate"
                 inputMode="decimal"
@@ -237,14 +238,14 @@ export function CrewRolesSection({
             onClick={() => void add()}
             className="h-8 rounded-md bg-accent px-3 text-sm font-medium text-white disabled:opacity-50"
           >
-            Add role
+            {t('ct.cr.add')}
           </button>
           {!itemId && (
             // 17c: why the button is dead.
             <span className="text-xs text-text-tertiary">
               {items.length === 0
-                ? 'The catalog has no labor items yet. Add one under Catalog, then choose it here.'
-                : 'Choose a role to add it.'}
+                ? t('ct.cr.noItems')
+                : t('ct.cr.choose')}
             </span>
           )}
         </div>
@@ -260,16 +261,16 @@ export function CrewRolesSection({
 }
 
 /** "own, +50.00 above typical" — the words for the API's numbers. */
-export function rateSourceText(role: CrewRole, currency: string): string {
+export function rateSourceText(role: CrewRole, currency: string, t: TranslateFn): string {
   if (role.rate_source === 'own') {
     const diff = role.difference_to_typical
-    if (diff === null || diff === undefined) return 'own rate (no typical rate in the catalog)'
-    if (diff.startsWith('-')) return `own, ${formatMoney(diff.slice(1), currency)} below typical`
-    if (/^0+(\.0+)?$/.test(diff)) return 'own, same as typical'
-    return `own, +${formatMoney(diff, currency)} above typical`
+    if (diff === null || diff === undefined) return t('ct.cr.srcNoTypical')
+    if (diff.startsWith('-')) return t('ct.cr.srcBelow', { amount: formatMoney(diff.slice(1), currency) })
+    if (/^0+(\.0+)?$/.test(diff)) return t('ct.cr.srcSame')
+    return t('ct.cr.srcAbove', { amount: formatMoney(diff, currency) })
   }
-  if (role.rate_source === 'typical') return 'typical rate'
-  if (role.rate_source === 'none') return 'no rate: the catalog item has no cost per day'
+  if (role.rate_source === 'typical') return t('ct.cr.srcTypical')
+  if (role.rate_source === 'none') return t('ct.cr.srcNone')
   return ''
 }
 
@@ -290,6 +291,7 @@ function RoleRow({
   onRate: (value: string) => Promise<boolean>
   onRemove: () => void
 }) {
+  const t = useT()
   const [draft, setDraft] = React.useState(role.own_day_rate ?? '')
   React.useEffect(() => setDraft(role.own_day_rate ?? ''), [role.own_day_rate])
   const dirty = draft.trim() !== (role.own_day_rate ?? '')
@@ -300,24 +302,24 @@ function RoleRow({
       {visible && (
         <>
           <span data-testid="crew-role-effective" className="text-text-primary">
-            {role.effective_day_rate ? `${formatMoney(role.effective_day_rate, currency)} / day` : '—'}
+            {role.effective_day_rate ? t('ct.cr.perDay', { amount: formatMoney(role.effective_day_rate, currency) }) : '—'}
           </span>
           <span data-testid="crew-role-source" className="text-xs text-text-secondary">
-            {rateSourceText(role, currency)}
+            {rateSourceText(role, currency, t)}
           </span>
           {canEdit && (
             <span className="flex items-center gap-1">
               <input
-                aria-label={`Own day rate for ${role.name}`}
+                aria-label={t('ct.cr.ownAria', { name: role.name })}
                 data-testid="crew-role-own-rate"
                 inputMode="decimal"
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
-                placeholder="own rate"
+                placeholder={t('ct.cr.ownPlaceholder')}
                 className="h-7 w-24 rounded-md border border-border bg-bg-secondary px-2 text-sm"
               />
               <span data-testid="crew-role-typical" className="text-xs text-text-tertiary">
-                typical: {role.typical_day_rate ? formatMoney(role.typical_day_rate, currency) : 'none'}
+                {t('ct.cr.typical', { amount: role.typical_day_rate ? formatMoney(role.typical_day_rate, currency) : t('ct.cr.none') })}
               </span>
               {dirty && (
                 <button
@@ -326,7 +328,7 @@ function RoleRow({
                   onClick={() => void onRate(draft.trim())}
                   className="rounded border border-border px-2 py-0.5 text-xs"
                 >
-                  Save
+                  {t('common.save')}
                 </button>
               )}
             </span>
@@ -340,7 +342,7 @@ function RoleRow({
           onClick={onRemove}
           className="ml-auto text-xs text-text-tertiary hover:text-status-error"
         >
-          Remove
+          {t('ct.un.remove')}
         </button>
       )}
     </li>

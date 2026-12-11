@@ -7,6 +7,8 @@ import { Columns3 } from 'lucide-react'
 import { countryLabel } from '@/lib/countries'
 import type { Party } from '@/types'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
+import { useT, useIntlLocale, type TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * The Contacts list as a table that uses the whole window (P1b-4 part 4).
@@ -137,18 +139,19 @@ export function Chip({
   )
 }
 
-function roleNames(party: Party): string[] {
+function roleNames(party: Party, t: TranslateFn): string[] {
   return [
-    party.is_customer && 'Customer',
-    party.is_supplier && 'Supplier',
-    party.is_partner && 'Partner',
-    party.is_crew && 'Crew',
+    party.is_customer && t('ct.role.customer'),
+    party.is_supplier && t('ct.role.supplier'),
+    party.is_partner && t('ct.role.partner'),
+    party.is_crew && t('ct.role.crew'),
   ].filter(Boolean) as string[]
 }
 
 /** The role chips: at most `MAX_CHIPS`, then "+N" with the full list. */
 export function RoleChips({ party }: { party: Party }) {
-  const roles = roleNames(party)
+  const t = useT()
+  const roles = roleNames(party, t)
   const shown = roles.slice(0, MAX_CHIPS)
   const rest = roles.length - shown.length
   return (
@@ -168,26 +171,19 @@ export function RoleChips({ party }: { party: Party }) {
   )
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  organisation: 'Organisation',
-  department: 'Department',
-  person: 'Person',
+const TYPES = ['organisation', 'department', 'person']
+
+const CHECK_TONES: Record<string, keyof typeof TONES> = {
+  valid: 'success',
+  invalid: 'error',
+  unavailable: 'warning',
+  not_configured: 'neutral',
+  not_checkable: 'neutral',
 }
 
-const CHECK_LABELS: Record<string, [string, keyof typeof TONES]> = {
-  valid: ['Confirmed', 'success'],
-  invalid: ['Not valid', 'error'],
-  unavailable: ['No answer', 'warning'],
-  not_configured: ['Not set up', 'neutral'],
-  not_checkable: ['Not checkable', 'neutral'],
-}
+const TAX_STATUSES = ['business', 'private']
 
-const TAX_STATUS: Record<string, string> = {
-  business: 'Business',
-  private: 'Private',
-}
-
-function cell(party: Party, key: ColumnKey): React.ReactNode {
+function cell(party: Party, key: ColumnKey, t: TranslateFn, intl: string): React.ReactNode {
   switch (key) {
     case 'number':
       return <span className="font-mono text-xs text-text-tertiary">{party.party_number ?? '—'}</span>
@@ -208,7 +204,7 @@ function cell(party: Party, key: ColumnKey): React.ReactNode {
             )}
             {!party.is_active && (
               <Chip tone="warning" testId={`party-chip-archived-${party.id}`}>
-                Archived
+                {t('ct.archived')}
               </Chip>
             )}
             {/* A reason somebody should look — a registry's answer changed,
@@ -217,8 +213,8 @@ function cell(party: Party, key: ColumnKey): React.ReactNode {
             {(party.needs_attention_reasons ?? []).length > 0 && (
               <Chip tone="warning" testId={`party-chip-attention-${party.id}`}>
                 {party.name_not_split && (party.needs_attention_reasons ?? []).length === 1
-                  ? 'Name not split'
-                  : 'Needs attention'}
+                  ? t('ct.nameNotSplit')
+                  : t('ct.needsAttention')}
               </Chip>
             )}
           </div>
@@ -233,7 +229,7 @@ function cell(party: Party, key: ColumnKey): React.ReactNode {
         </div>
       )
     case 'type':
-      return <span className="whitespace-nowrap text-xs text-text-tertiary">{TYPE_LABELS[party.type] ?? party.type}</span>
+      return <span className="whitespace-nowrap text-xs text-text-tertiary">{TYPES.includes(party.type) ? t(`ct.type.${party.type}` as MessageKey) : party.type}</span>
     case 'roles':
       return <RoleChips party={party} />
     case 'country':
@@ -254,27 +250,27 @@ function cell(party: Party, key: ColumnKey): React.ReactNode {
       if (party.vat_verified) {
         return (
           <Chip tone="success" testId={`party-chip-verified-${party.id}`}>
-            VAT checked
+            {t('ct.vatChecked')}
           </Chip>
         )
       }
       const status = party.latest_vat_check?.status
       if (!status) return <span className="text-xs text-text-tertiary">—</span>
-      const [label, tone] = CHECK_LABELS[status] ?? [status, 'neutral']
-      return <Chip tone={tone}>{label}</Chip>
+      const label = status in CHECK_TONES ? t(`ct.check.${status}` as MessageKey) : status
+      return <Chip tone={CHECK_TONES[status] ?? 'neutral'}>{label}</Chip>
     }
     case 'payment':
       return (
         <span className="whitespace-nowrap text-xs">
-          {party.payment_terms_days != null ? `${party.payment_terms_days} days` : '—'}
+          {party.payment_terms_days != null ? t('ct.days', { count: party.payment_terms_days }) : '—'}
         </span>
       )
     case 'tax_status':
-      return <span className="text-xs">{TAX_STATUS[party.buyer_type ?? ''] ?? '—'}</span>
+      return <span className="text-xs">{TAX_STATUSES.includes(party.buyer_type ?? '') ? t(`ct.taxStatus.${party.buyer_type}` as MessageKey) : '—'}</span>
     case 'last_check':
       return (
         <span className="whitespace-nowrap text-xs">
-          {party.last_check_at ? new Date(party.last_check_at).toLocaleDateString() : '—'}
+          {party.last_check_at ? new Date(party.last_check_at).toLocaleDateString(intl) : '—'}
         </span>
       )
   }
@@ -294,6 +290,7 @@ export function ColumnPicker({
   hidden: ColumnKey[]
   onChange: (hidden: ColumnKey[]) => void
 }) {
+  const t = useT()
   const [open, setOpen] = React.useState(false)
   return (
     <div className="relative">
@@ -304,17 +301,17 @@ export function ColumnPicker({
         onClick={() => setOpen((value) => !value)}
         className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs text-text-secondary hover:bg-bg-hover"
       >
-        <Columns3 className="h-3.5 w-3.5" /> Columns
+        <Columns3 className="h-3.5 w-3.5" /> {t('ct.columns')}
       </button>
       {open && (
         <div
           role="dialog"
-          aria-label="Columns"
+          aria-label={t('ct.columns')}
           data-testid="contacts-columns-panel"
           className="absolute right-0 z-20 mt-1 w-56 rounded-md border border-border bg-bg-primary p-2 shadow-lg"
         >
           <p className="px-1 pb-1 text-[11px] text-text-tertiary">
-            Remembered in this browser. Name, type and roles always show.
+            {t('ct.columnsHint')}
           </p>
           {columns
             .filter((column) => !column.fixed)
@@ -335,7 +332,7 @@ export function ColumnPicker({
                     onChange(next)
                   }}
                 />
-                {column.label}
+                {t(`ct.col.${column.key}` as MessageKey)}
               </label>
             ))}
         </div>
@@ -351,6 +348,8 @@ export function ContactsTable({
   parties: Party[]
   columns: Column[]
 }) {
+  const t = useT()
+  const intl = useIntlLocale()
   return (
     <div className="overflow-x-auto rounded-md border border-border">
       <table data-testid="contacts-table" className="w-full table-auto text-left text-sm">
@@ -363,7 +362,7 @@ export function ContactsTable({
                 data-testid={`contacts-th-${column.key}`}
                 className={`whitespace-nowrap px-3 py-2 font-medium ${DROP[column.key]}`}
               >
-                {column.label}
+                {t(`ct.col.${column.key}` as MessageKey)}
               </th>
             ))}
           </tr>
@@ -381,7 +380,7 @@ export function ContactsTable({
                   data-testid={`contacts-td-${column.key}-${party.id}`}
                   className={`px-3 py-2 ${column.key === 'name' ? 'max-w-[28rem]' : ''} ${DROP[column.key]}`}
                 >
-                  {cell(party, column.key)}
+                  {cell(party, column.key, t, intl)}
                 </td>
               ))}
             </tr>

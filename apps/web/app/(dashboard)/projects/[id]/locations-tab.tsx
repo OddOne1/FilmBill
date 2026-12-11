@@ -5,7 +5,9 @@ import { ExternalLink, Loader2, Map as MapIcon, Plus, X } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
 import { usePermissions } from '@/hooks/use-permissions'
-import { dayLabel } from '@/lib/calendar-dates'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
+import { useCalendarWords } from './calendar/shared'
 import { resolveApiMediaUrl } from '@/lib/utils'
 import type {
   HospitalOffer,
@@ -17,7 +19,7 @@ import type {
   ProjectLocationEntry,
   ProjectLocations,
 } from '@/types'
-import { ALL_USES, LocationForm, USE_LABEL, usesText } from '@/components/locations/location-form'
+import { ALL_USES, LocationForm, usesText } from '@/components/locations/location-form'
 import { LocationPicker } from '@/components/locations/location-picker'
 import { StayRoutes } from './calendar/strip-crew'
 
@@ -34,15 +36,10 @@ import { StayRoutes } from './calendar/strip-crew'
 
 type AttachmentDownload_ = { url: string }
 
-const SECTIONS: { use: PlaceUse; title: string; empty: string }[] = [
-  { use: 'shoot', title: 'Shooting locations', empty: 'No shooting location yet. Add one here, or pick one for a strip on the calendar.' },
-  { use: 'hotel', title: 'Hotels', empty: 'No hotel yet. Add the hotels the crew stay at, then add each guest with their dates.' },
-  { use: 'hospital', title: 'Hospitals', empty: 'No hospital yet. Add one of the suggestions below, or your own.' },
-  { use: 'restaurant', title: 'Restaurants', empty: 'No restaurant yet.' },
-  { use: 'other', title: 'Other', empty: 'Nothing else yet — parking, base camp, a station.' },
-]
+const SECTION_USES: PlaceUse[] = ['shoot', 'hotel', 'hospital', 'restaurant', 'other']
 
 export function LocationsTab({ project, canEdit }: { project: Project; canEdit: boolean }) {
+  const t = useT()
   const { can } = usePermissions()
   const canEditLocations = can('locations.edit')
   const base = `/projects/${project.id}`
@@ -56,9 +53,9 @@ export function LocationsTab({ project, canEdit }: { project: Project; canEdit: 
       setData(await api.get<ProjectLocations>(`${base}/locations`))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The locations could not be loaded. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('pl.loadFailed'))
     }
-  }, [base])
+  }, [base, t])
 
   React.useEffect(() => {
     void load()
@@ -91,7 +88,7 @@ export function LocationsTab({ project, canEdit }: { project: Project; canEdit: 
       <p role="alert" className="mt-6 text-sm text-status-error">{error}</p>
     ) : (
       <p className="mt-6 flex items-center gap-2 text-sm text-text-secondary">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading the locations…
+        <Loader2 className="h-4 w-4 animate-spin" /> {t('pl.loading')}
       </p>
     )
   }
@@ -105,7 +102,7 @@ export function LocationsTab({ project, canEdit }: { project: Project; canEdit: 
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-[16rem] flex-1">
             <LocationPicker
-              label="Add a location"
+              label={t('pl.add')}
               testId="project-location-add"
               value={null}
               use={null}
@@ -113,12 +110,12 @@ export function LocationsTab({ project, canEdit }: { project: Project; canEdit: 
               canEdit
               onChange={(id) =>
                 id
-                  ? run(() => api.post<ProjectLocations>(`${base}/locations`, { location_id: id }), 'The location could not be added. Try again.')
+                  ? run(() => api.post<ProjectLocations>(`${base}/locations`, { location_id: id }), t('pl.addFailed'))
                   : undefined
               }
             />
             <p className="mt-0.5 text-2xs text-text-tertiary">
-              Places from earlier projects are found here too — pick one instead of typing it again.
+              {t('pl.addHint')}
             </p>
           </div>
           {canEditLocations && (
@@ -128,13 +125,13 @@ export function LocationsTab({ project, canEdit }: { project: Project; canEdit: 
               onClick={() => setCreating(true)}
               className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white"
             >
-              <Plus className="h-3.5 w-3.5" /> New location
+              <Plus className="h-3.5 w-3.5" /> {t('pl.new')}
             </button>
           )}
         </div>
       ) : (
         <p data-testid="project-locations-read-only" className="text-xs text-text-tertiary">
-          You can see this project&rsquo;s locations but not change them — that needs the project edit permission.
+          {t('pl.readOnly')}
         </p>
       )}
 
@@ -172,7 +169,8 @@ export function LocationsTab({ project, canEdit }: { project: Project; canEdit: 
         </p>
       )}
 
-      {SECTIONS.filter((section) => uses.includes(section.use)).map((section) => {
+      {SECTION_USES.filter((use) => uses.includes(use)).map((use) => {
+        const section = { use, title: t(`pl.sec.${use}` as MessageKey), empty: t(`pl.empty.${use}` as MessageKey) }
         const entries = data.locations.filter((e) => e.location.uses.includes(section.use))
         return (
           <section key={section.use} data-testid={`project-locations-${section.use}`} aria-label={section.title}>
@@ -203,6 +201,8 @@ export function LocationsTab({ project, canEdit }: { project: Project; canEdit: 
   )
 }
 
+const BOLD_MARK = '\u0001'
+
 type Run = (call: () => Promise<ProjectLocations>, failure: string) => Promise<boolean>
 
 function addressLine(location: Location): string {
@@ -230,6 +230,8 @@ function LocationCard({
   run: Run
   onEdit: () => void
 }) {
+  const t = useT()
+  const { dayLabel } = useCalendarWords()
   const { location } = entry
   const stripNames = entry.strip_names ?? []
   const dayDates = entry.day_dates ?? []
@@ -240,35 +242,35 @@ function LocationCard({
   const firstSection = ALL_USES.find((u) => location.uses.includes(u) && (u !== 'hotel' || hotelsVisible))
   const showsAttachments = location.uses.includes('hotel') && hotelsVisible ? isHotelSection : section === firstSection
   const where = [
-    stripNames.length ? `Strip ${stripNames.join(', ')}` : null,
-    dayDates.length ? `${dayDates.length === 1 ? 'Day' : 'Days'} ${dayDates.map((d) => dayLabel(d, false)).join(', ')}` : null,
+    stripNames.length ? t('pl.strip', { names: stripNames.join(', ') }) : null,
+    dayDates.length ? t('pl.day', { count: dayDates.length, dates: dayDates.map((d) => dayLabel(d, false)).join(', ') }) : null,
   ].filter(Boolean)
   return (
     <article id={`location-${location.id}-${section}`} data-testid="project-location" data-name={location.name} className="scroll-mt-24 rounded-md border border-border p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="font-medium text-text-primary">{location.name}</h4>
-        {!location.is_active && <span className="rounded bg-bg-tertiary px-1 text-2xs text-text-tertiary">archived</span>}
-        <span className="text-2xs text-text-tertiary">{usesText(location.uses)}</span>
-        {location.from_openstreetmap && <span className="text-2xs text-text-tertiary">· from OpenStreetMap</span>}
+        {!location.is_active && <span className="rounded bg-bg-tertiary px-1 text-2xs text-text-tertiary">{t('pl.archived')}</span>}
+        <span className="text-2xs text-text-tertiary">{usesText(location.uses, t)}</span>
+        {location.from_openstreetmap && <span className="text-2xs text-text-tertiary">{t('pl.fromOsm')}</span>}
         <div className="ml-auto flex items-center gap-3 text-xs">
           {location.map_link && (
             <a data-testid="project-location-map-link" href={location.map_link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-accent hover:underline">
-              Open in maps <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              {t('pl.openMaps')} <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
           )}
           {location.embed_link && (
             <button type="button" onClick={() => setShowMap(!showMap)} aria-expanded={showMap} className="inline-flex items-center gap-0.5 text-text-secondary hover:text-text-primary">
-              <MapIcon className="h-3 w-3" /> {showMap ? 'Hide map' : 'Map'}
+              <MapIcon className="h-3 w-3" /> {showMap ? t('pl.hideMap') : t('pl.map')}
             </button>
           )}
           <button type="button" onClick={onEdit} className="text-text-secondary hover:text-text-primary">
-            {canEdit ? 'Edit' : 'Details'}
+            {canEdit ? t('pl.edit') : t('pl.details')}
           </button>
           {canEdit && (
             <button
               type="button"
-              aria-label={`Remove ${location.name} from this project`}
-              onClick={() => void run(() => api.post<ProjectLocations>(`${base}/locations/${location.id}/remove`), 'The location could not be removed. Try again.')}
+              aria-label={t('pl.removeAria', { name: location.name })}
+              onClick={() => void run(() => api.post<ProjectLocations>(`${base}/locations/${location.id}/remove`), t('pl.removeFailed'))}
               className="text-text-tertiary hover:text-status-error"
             >
               <X className="h-3.5 w-3.5" />
@@ -277,16 +279,16 @@ function LocationCard({
         </div>
       </div>
       <p className="text-xs text-text-secondary">
-        {[addressLine(location), location.phone, location.emergency_phone ? `Emergency ${location.emergency_phone}` : null].filter(Boolean).join(' · ') || 'No address yet.'}
+        {[addressLine(location), location.phone, location.emergency_phone ? t('pl.emergency', { phone: location.emergency_phone }) : null].filter(Boolean).join(' · ') || t('pl.noAddress')}
       </p>
       {where.length > 0 && <p className="text-2xs text-text-tertiary">{where.join(' · ')}</p>}
       {section === 'hospital' && (
         <p className="text-2xs text-text-tertiary">
-          {location.verified ? `Verified by ${location.verified_by_name ?? 'a former member'} on ${location.verified_on}` : 'Not verified'}
+          {location.verified ? t('pl.verified', { name: location.verified_by_name ?? t('pl.formerMember'), date: location.verified_on ?? '' }) : t('pl.notVerified')}
         </p>
       )}
       {showMap && location.embed_link && (
-        <iframe title={`Map of ${location.name}`} data-testid="project-location-map-view" src={location.embed_link} className="mt-2 h-56 w-full rounded-md border border-border" loading="lazy" />
+        <iframe title={t('pl.mapOf', { name: location.name })} data-testid="project-location-map-view" src={location.embed_link} className="mt-2 h-56 w-full rounded-md border border-border" loading="lazy" />
       )}
       {isHotelSection && hotelsVisible && <Guests entry={entry} base={base} canEdit={canEdit} crew={crew} run={run} />}
       {section === 'restaurant' && hotelsVisible && <Bookings entry={entry} base={base} canEdit={canEdit} run={run} />}
@@ -308,11 +310,13 @@ function Guests({
   crew: GuestSuggestion[]
   run: Run
 }) {
+  const t = useT()
+  const { dayLabel } = useCalendarWords()
   const [person, setPerson] = React.useState('')
   const [dates, setDates] = React.useState({ check_in: '', check_out: '' })
   const stays = entry.stays ?? []
   const patch = (stayId: string, body: Record<string, string>) =>
-    run(() => api.patch<ProjectLocations>(`${base}/stays/${stayId}`, body), 'The stay could not be saved. Try again.')
+    run(() => api.patch<ProjectLocations>(`${base}/stays/${stayId}`, body), t('pl.g.stayFailed'))
   /** Picking a person fills in the dates the API suggests, so a new guest
    *  never starts with empty dates; they can be changed before adding. */
   const pick = (partyId: string) => {
@@ -322,15 +326,15 @@ function Guests({
   }
   const missing = !person
     ? crew.length === 0
-      ? 'Nobody is on this project’s crew yet. Add crew to a strip first.'
-      : 'Pick a crew member to add.'
+      ? t('pl.g.noCrew')
+      : t('pl.g.pick')
     : !dates.check_in || !dates.check_out
-      ? 'This person has no days on the project yet. Enter the check-in and check-out.'
+      ? t('pl.g.noDays')
       : null
   return (
     <div data-testid="hotel-guests" className="mt-2 border-t border-border/60 pt-2">
-      <p className="text-xs font-medium text-text-secondary">Guests</p>
-      {stays.length === 0 && <p className="text-2xs text-text-tertiary">Nobody stays here yet.</p>}
+      <p className="text-xs font-medium text-text-secondary">{t('pl.g.title')}</p>
+      {stays.length === 0 && <p className="text-2xs text-text-tertiary">{t('pl.g.none')}</p>}
       <table className="mt-1 w-full text-xs">
         <tbody>
           {stays.map((stay) => (
@@ -338,7 +342,7 @@ function Guests({
               <td className="py-0.5 text-text-primary">{stay.party_name}</td>
               <td className="py-0.5">
                 {canEdit ? (
-                  <input type="date" aria-label={`Check-in of ${stay.party_name}`} defaultValue={stay.check_in} key={stay.check_in}
+                  <input type="date" aria-label={t('pl.g.checkInOf', { name: stay.party_name })} defaultValue={stay.check_in} key={stay.check_in}
                     onBlur={(e) => e.target.value && e.target.value !== stay.check_in && void patch(stay.id, { check_in: e.target.value })}
                     className="h-7 rounded border border-border bg-bg-primary px-1" />
                 ) : (
@@ -347,7 +351,7 @@ function Guests({
               </td>
               <td className="py-0.5">
                 {canEdit ? (
-                  <input type="date" aria-label={`Check-out of ${stay.party_name}`} defaultValue={stay.check_out} key={stay.check_out}
+                  <input type="date" aria-label={t('pl.g.checkOutOf', { name: stay.party_name })} defaultValue={stay.check_out} key={stay.check_out}
                     onBlur={(e) => e.target.value && e.target.value !== stay.check_out && void patch(stay.id, { check_out: e.target.value })}
                     className="h-7 rounded border border-border bg-bg-primary px-1" />
                 ) : (
@@ -355,15 +359,15 @@ function Guests({
                 )}
               </td>
               <td className="py-0.5 text-text-tertiary" data-testid="hotel-guest-nights">
-                {stay.nights} {stay.nights === 1 ? 'night' : 'nights'}
+                {t('sc.nights', { count: stay.nights })}
               </td>
               <td className="py-0.5" data-testid="hotel-guest-routes">
                 <StayRoutes routeTo={stay.route_link} routeBack={stay.route_back_link} missing={stay.route_missing} testId="hotel-guest" />
               </td>
               <td className="py-0.5 text-right">
                 {canEdit && (
-                  <button type="button" aria-label={`Remove ${stay.party_name} from ${entry.location.name}`}
-                    onClick={() => void run(() => api.post<ProjectLocations>(`${base}/stays/${stay.id}/remove`), 'The guest could not be removed. Try again.')}
+                  <button type="button" aria-label={t('pl.g.removeAria', { name: stay.party_name, place: entry.location.name })}
+                    onClick={() => void run(() => api.post<ProjectLocations>(`${base}/stays/${stay.id}/remove`), t('pl.g.removeFailed'))}
                     className="text-text-tertiary hover:text-status-error">
                     <X className="h-3 w-3" />
                   </button>
@@ -375,18 +379,18 @@ function Guests({
       </table>
       {canEdit && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-          <select aria-label={`Add a guest to ${entry.location.name}`} value={person} onChange={(e) => pick(e.target.value)}
+          <select aria-label={t('pl.g.addTo', { place: entry.location.name })} value={person} onChange={(e) => pick(e.target.value)}
             className="h-7 rounded-md border border-border bg-bg-primary px-1.5">
-            <option value="">Add a crew member…</option>
+            <option value="">{t('pl.g.addCrew')}</option>
             {crew.map((c) => (
               <option key={c.party_id} value={c.party_id}>{c.party_name}</option>
             ))}
           </select>
           {person && (
             <>
-              <input type="date" aria-label={`New guest check-in at ${entry.location.name}`} value={dates.check_in}
+              <input type="date" aria-label={t('pl.g.newIn', { place: entry.location.name })} value={dates.check_in}
                 onChange={(e) => setDates({ ...dates, check_in: e.target.value })} className="h-7 rounded border border-border bg-bg-primary px-1" />
-              <input type="date" aria-label={`New guest check-out at ${entry.location.name}`} value={dates.check_out}
+              <input type="date" aria-label={t('pl.g.newOut', { place: entry.location.name })} value={dates.check_out}
                 onChange={(e) => setDates({ ...dates, check_out: e.target.value })} className="h-7 rounded border border-border bg-bg-primary px-1" />
             </>
           )}
@@ -394,7 +398,7 @@ function Guests({
             onClick={async () => {
               const ok = await run(
                 () => api.post<ProjectLocations>(`${base}/locations/${entry.location.id}/stays`, { party_id: person, ...dates }),
-                'The guest could not be added. Try again.',
+                t('pl.g.addFailed'),
               )
               if (ok) {
                 setPerson('')
@@ -402,10 +406,10 @@ function Guests({
               }
             }}
             className="rounded-md border border-border px-2 py-1 disabled:opacity-50">
-            Add guest
+            {t('pl.g.add')}
           </button>
           <span data-testid="hotel-guest-hint" className="text-2xs text-text-tertiary">
-            {missing ?? 'Dates start as their first day on this project and the morning after their last.'}
+            {missing ?? t('pl.g.hint')}
           </span>
         </div>
       )}
@@ -417,51 +421,53 @@ function Guests({
  *  people, reference, note — one row each, edited in place (saved when a
  *  field is left), removed with ×. Seen only by who may see hotels. */
 function Bookings({ entry, base, canEdit, run }: { entry: ProjectLocationEntry; base: string; canEdit: boolean; run: Run }) {
+  const t = useT()
+  const { dayLabel } = useCalendarWords()
   const bookings = entry.bookings ?? []
   const [draft, setDraft] = React.useState({ date: '', time: '', booked_under: '', people: '', reference: '', note: '' })
   const patch = (id: string, body: Record<string, unknown>) =>
-    run(() => api.patch<ProjectLocations>(`${base}/bookings/${id}`, body), 'The booking could not be saved. Try again.')
-  const missing = !draft.date ? 'Pick a date to add the booking.' : !draft.booked_under.trim() ? 'Enter the name the table is booked under.' : null
+    run(() => api.patch<ProjectLocations>(`${base}/bookings/${id}`, body), t('pl.b.saveFailed'))
+  const missing = !draft.date ? t('pl.b.missingDate') : !draft.booked_under.trim() ? t('pl.b.missingName') : null
   const cell = 'h-7 rounded border border-border bg-bg-primary px-1'
   return (
     <div data-testid="restaurant-bookings" className="mt-2 border-t border-border/60 pt-2 text-xs">
-      <p className="font-medium text-text-secondary">Bookings</p>
-      {bookings.length === 0 && <p className="text-2xs text-text-tertiary">No table booked yet.</p>}
+      <p className="font-medium text-text-secondary">{t('pl.b.title')}</p>
+      {bookings.length === 0 && <p className="text-2xs text-text-tertiary">{t('pl.b.none')}</p>}
       {bookings.length > 0 && (
         <table className="mt-1 w-full">
           <thead>
             <tr className="text-left text-2xs text-text-tertiary">
-              <th className="font-normal">Date</th>
-              <th className="font-normal">Time</th>
-              <th className="font-normal">Booked under</th>
-              <th className="font-normal">People</th>
-              <th className="font-normal">Reference</th>
-              <th className="font-normal">Note</th>
+              <th className="font-normal">{t('pl.b.date')}</th>
+              <th className="font-normal">{t('pl.b.time')}</th>
+              <th className="font-normal">{t('pl.b.under')}</th>
+              <th className="font-normal">{t('pl.b.people')}</th>
+              <th className="font-normal">{t('pl.b.reference')}</th>
+              <th className="font-normal">{t('pl.b.note')}</th>
               <th />
             </tr>
           </thead>
           <tbody>
             {bookings.map((b) => {
-              const label = `${b.booked_under} on ${dayLabel(b.date, false)}`
+              const label = t('pl.b.label', { name: b.booked_under, day: dayLabel(b.date, false) })
               return (
                 <tr key={b.id} data-testid="restaurant-booking">
                   {canEdit ? (
                     <>
-                      <td><input type="date" aria-label={`Date of ${label}`} defaultValue={b.date} key={`d${b.date}`} className={cell}
+                      <td><input type="date" aria-label={t('pl.b.dateOf', { label })} defaultValue={b.date} key={`d${b.date}`} className={cell}
                         onBlur={(e) => e.target.value && e.target.value !== b.date && void patch(b.id, { date: e.target.value })} /></td>
-                      <td><input type="time" aria-label={`Time of ${label}`} defaultValue={b.time?.slice(0, 5) ?? ''} key={`t${b.time}`} className={cell}
+                      <td><input type="time" aria-label={t('pl.b.timeOf', { label })} defaultValue={b.time?.slice(0, 5) ?? ''} key={`t${b.time}`} className={cell}
                         onBlur={(e) => e.target.value !== (b.time?.slice(0, 5) ?? '') && void patch(b.id, { time: e.target.value || null })} /></td>
-                      <td><input aria-label={`Booked under, ${label}`} defaultValue={b.booked_under} key={`u${b.booked_under}`} className={cell}
+                      <td><input aria-label={t('pl.b.underOf', { label })} defaultValue={b.booked_under} key={`u${b.booked_under}`} className={cell}
                         onBlur={(e) => e.target.value.trim() !== b.booked_under && void patch(b.id, { booked_under: e.target.value })} /></td>
-                      <td><input type="number" min={1} aria-label={`People, ${label}`} defaultValue={b.people ?? ''} key={`p${b.people}`} className={`${cell} w-14`}
+                      <td><input type="number" min={1} aria-label={t('pl.b.peopleOf', { label })} defaultValue={b.people ?? ''} key={`p${b.people}`} className={`${cell} w-14`}
                         onBlur={(e) => e.target.value !== String(b.people ?? '') && void patch(b.id, { people: e.target.value ? Number(e.target.value) : null })} /></td>
-                      <td><input aria-label={`Reference, ${label}`} defaultValue={b.reference ?? ''} key={`r${b.reference}`} className={cell}
+                      <td><input aria-label={t('pl.b.referenceOf', { label })} defaultValue={b.reference ?? ''} key={`r${b.reference}`} className={cell}
                         onBlur={(e) => e.target.value !== (b.reference ?? '') && void patch(b.id, { reference: e.target.value || null })} /></td>
-                      <td><input aria-label={`Note, ${label}`} defaultValue={b.note ?? ''} key={`n${b.note}`} className={cell}
+                      <td><input aria-label={t('pl.b.noteOf', { label })} defaultValue={b.note ?? ''} key={`n${b.note}`} className={cell}
                         onBlur={(e) => e.target.value !== (b.note ?? '') && void patch(b.id, { note: e.target.value || null })} /></td>
                       <td className="text-right">
-                        <button type="button" aria-label={`Remove the booking ${label}`}
-                          onClick={() => void run(() => api.post<ProjectLocations>(`${base}/bookings/${b.id}/remove`), 'The booking could not be removed. Try again.')}
+                        <button type="button" aria-label={t('pl.b.removeAria', { label })}
+                          onClick={() => void run(() => api.post<ProjectLocations>(`${base}/bookings/${b.id}/remove`), t('pl.b.removeFailed'))}
                           className="text-text-tertiary hover:text-status-error">
                           <X className="h-3 w-3" />
                         </button>
@@ -486,12 +492,12 @@ function Bookings({ entry, base, canEdit, run }: { entry: ProjectLocationEntry; 
       )}
       {canEdit && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <input type="date" aria-label={`New booking date at ${entry.location.name}`} value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} className={cell} />
-          <input type="time" aria-label={`New booking time at ${entry.location.name}`} value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} className={cell} />
-          <input aria-label={`New booking: booked under, ${entry.location.name}`} placeholder="Booked under" value={draft.booked_under} onChange={(e) => setDraft({ ...draft, booked_under: e.target.value })} className={cell} />
-          <input type="number" min={1} aria-label={`New booking: people, ${entry.location.name}`} placeholder="People" value={draft.people} onChange={(e) => setDraft({ ...draft, people: e.target.value })} className={`${cell} w-16`} />
-          <input aria-label={`New booking: reference, ${entry.location.name}`} placeholder="Reference" value={draft.reference} onChange={(e) => setDraft({ ...draft, reference: e.target.value })} className={cell} />
-          <input aria-label={`New booking: note, ${entry.location.name}`} placeholder="Note" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} className={cell} />
+          <input type="date" aria-label={t('pl.b.newDate', { place: entry.location.name })} value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} className={cell} />
+          <input type="time" aria-label={t('pl.b.newTime', { place: entry.location.name })} value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} className={cell} />
+          <input aria-label={t('pl.b.newUnder', { place: entry.location.name })} placeholder={t('pl.b.under')} value={draft.booked_under} onChange={(e) => setDraft({ ...draft, booked_under: e.target.value })} className={cell} />
+          <input type="number" min={1} aria-label={t('pl.b.newPeople', { place: entry.location.name })} placeholder={t('pl.b.people')} value={draft.people} onChange={(e) => setDraft({ ...draft, people: e.target.value })} className={`${cell} w-16`} />
+          <input aria-label={t('pl.b.newReference', { place: entry.location.name })} placeholder={t('pl.b.reference')} value={draft.reference} onChange={(e) => setDraft({ ...draft, reference: e.target.value })} className={cell} />
+          <input aria-label={t('pl.b.newNote', { place: entry.location.name })} placeholder={t('pl.b.note')} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} className={cell} />
           <button type="button" data-testid="restaurant-booking-add" disabled={missing !== null}
             onClick={async () => {
               const ok = await run(
@@ -504,12 +510,12 @@ function Bookings({ entry, base, canEdit, run }: { entry: ProjectLocationEntry; 
                     reference: draft.reference.trim() || null,
                     note: draft.note.trim() || null,
                   }),
-                'The booking could not be added. Try again.',
+                t('pl.b.addFailed'),
               )
               if (ok) setDraft({ date: '', time: '', booked_under: '', people: '', reference: '', note: '' })
             }}
             className="rounded-md border border-border px-2 py-1 disabled:opacity-50">
-            Add booking
+            {t('pl.b.add')}
           </button>
           {missing && <span data-testid="restaurant-booking-missing" className="text-2xs text-text-tertiary">{missing}</span>}
         </div>
@@ -519,6 +525,7 @@ function Bookings({ entry, base, canEdit, run }: { entry: ProjectLocationEntry; 
 }
 
 function Confirmations({ entry, base, canEdit, run }: { entry: ProjectLocationEntry; base: string; canEdit: boolean; run: Run }) {
+  const t = useT()
   const [title, setTitle] = React.useState('')
   const [text, setText] = React.useState('')
   const [open, setOpen] = React.useState<string | null>(null)
@@ -529,7 +536,7 @@ function Confirmations({ entry, base, canEdit, run }: { entry: ProjectLocationEn
     const form = new FormData()
     form.append('file', file)
     if (title.trim()) form.append('title', title.trim())
-    const ok = await run(() => api.upload<ProjectLocations>(`${base}/locations/${location.id}/attachments`, form), 'The file could not be added. Try again.')
+    const ok = await run(() => api.upload<ProjectLocations>(`${base}/locations/${location.id}/attachments`, form), t('pl.c.fileFailed'))
     if (ok) setTitle('')
     if (fileRef.current) fileRef.current.value = ''
   }
@@ -545,27 +552,27 @@ function Confirmations({ entry, base, canEdit, run }: { entry: ProjectLocationEn
   }
   return (
     <div data-testid="location-confirmations" className="mt-2 border-t border-border/60 pt-2 text-xs">
-      <p className="font-medium text-text-secondary">Booking confirmations</p>
-      {attachments.length === 0 && <p className="text-2xs text-text-tertiary">None yet.</p>}
+      <p className="font-medium text-text-secondary">{t('pl.c.title')}</p>
+      {attachments.length === 0 && <p className="text-2xs text-text-tertiary">{t('pl.c.none')}</p>}
       <ul className="mt-1 space-y-1">
         {attachments.map((a) => (
           <li key={a.id} data-testid="location-confirmation" className="rounded border border-border/60 px-2 py-1">
             <div className="flex items-center gap-2">
               <span className="text-text-primary">{a.title}</span>
               <span className="text-2xs text-text-tertiary">
-                {a.kind === 'file' ? a.file_name : 'text'}
+                {a.kind === 'file' ? a.file_name : t('pl.c.text')}
                 {a.created_by_name ? ` · ${a.created_by_name}` : ''}
               </span>
               {a.kind === 'file' ? (
-                <button type="button" onClick={() => void download(a.id)} className="ml-auto text-accent hover:underline">Open</button>
+                <button type="button" onClick={() => void download(a.id)} className="ml-auto text-accent hover:underline">{t('pl.c.open')}</button>
               ) : (
                 <button type="button" onClick={() => setOpen(open === a.id ? null : a.id)} className="ml-auto text-accent hover:underline">
-                  {open === a.id ? 'Hide' : 'Show'}
+                  {open === a.id ? t('pl.c.hide') : t('pl.c.show')}
                 </button>
               )}
               {canEdit && (
-                <button type="button" aria-label={`Remove ${a.title}`}
-                  onClick={() => void run(() => api.post<ProjectLocations>(`${base}/attachments/${a.id}/remove`), 'The confirmation could not be removed. Try again.')}
+                <button type="button" aria-label={t('pl.c.removeAria', { title: a.title })}
+                  onClick={() => void run(() => api.post<ProjectLocations>(`${base}/attachments/${a.id}/remove`), t('pl.c.removeFailed'))}
                   className="text-text-tertiary hover:text-status-error">
                   <X className="h-3 w-3" />
                 </button>
@@ -579,28 +586,28 @@ function Confirmations({ entry, base, canEdit, run }: { entry: ProjectLocationEn
       </ul>
       {canEdit && (
         <div className="mt-2 space-y-1">
-          <Input aria-label={`Confirmation title for ${location.name}`} placeholder="Title, e.g. Booking.com 4711" value={title} onChange={(e) => setTitle(e.target.value)} className="h-8" />
+          <Input aria-label={t('pl.c.titleAria', { place: location.name })} placeholder={t('pl.c.titlePh')} value={title} onChange={(e) => setTitle(e.target.value)} className="h-8" />
           <div className="flex flex-wrap items-center gap-2">
-            <input ref={fileRef} type="file" aria-label={`Attach a confirmation file to ${location.name}`}
+            <input ref={fileRef} type="file" aria-label={t('pl.c.attachAria', { place: location.name })}
               accept=".pdf,.eml,.msg,.txt,image/*"
               onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} className="text-2xs" />
-            <span className="text-2xs text-text-tertiary">PDF, email (.eml), picture or text, up to 15 MB.</span>
+            <span className="text-2xs text-text-tertiary">{t('pl.c.fileHint')}</span>
           </div>
-          <textarea aria-label={`Paste a confirmation for ${location.name}`} value={text} onChange={(e) => setText(e.target.value)}
-            placeholder="Or paste the email or message here" rows={3}
+          <textarea aria-label={t('pl.c.pasteAria', { place: location.name })} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder={t('pl.c.pastePh')} rows={3}
             className="block w-full rounded-md border border-border bg-bg-primary px-2 py-1 text-xs" />
           <button type="button" data-testid="location-confirmation-save-text" disabled={!text.trim()}
             onClick={async () => {
-              const ok = await run(() => api.post<ProjectLocations>(`${base}/locations/${location.id}/attachments/text`, { title: title.trim() || null, text }), 'The text could not be saved. Try again.')
+              const ok = await run(() => api.post<ProjectLocations>(`${base}/locations/${location.id}/attachments/text`, { title: title.trim() || null, text }), t('pl.c.textFailed'))
               if (ok) {
                 setText('')
                 setTitle('')
               }
             }}
             className="rounded-md border border-border px-2 py-1 disabled:opacity-50">
-            Save pasted text
+            {t('pl.c.saveText')}
           </button>
-          {!text.trim() && <span className="ml-2 text-2xs text-text-tertiary">Paste a text to save it.</span>}
+          {!text.trim() && <span className="ml-2 text-2xs text-text-tertiary">{t('pl.c.pasteFirst')}</span>}
         </div>
       )}
     </div>
@@ -608,6 +615,7 @@ function Confirmations({ entry, base, canEdit, run }: { entry: ProjectLocationEn
 }
 
 function HospitalFinder({ base, canAdd, hasShootWithPin, run }: { base: string; canAdd: boolean; hasShootWithPin: boolean; run: Run }) {
+  const t = useT()
   const [answer, setAnswer] = React.useState<HospitalSuggestions | null>(null)
   const [loading, setLoading] = React.useState(false)
 
@@ -616,11 +624,11 @@ function HospitalFinder({ base, canAdd, hasShootWithPin, run }: { base: string; 
     try {
       setAnswer(await api.get<HospitalSuggestions>(`${base}/hospital-suggestions`))
     } catch (err) {
-      setAnswer({ groups: [], missing_coordinates: [], error: err instanceof ApiError ? err.detail : 'The hospital search did not answer. Try again.', error_kind: null, source: 'OpenStreetMap' })
+      setAnswer({ groups: [], missing_coordinates: [], error: err instanceof ApiError ? err.detail : t('pl.h.failed'), error_kind: null, source: 'OpenStreetMap' })
     } finally {
       setLoading(false)
     }
-  }, [base])
+  }, [base, t])
 
   // Found automatically: as soon as a shooting location has a position.
   React.useEffect(() => {
@@ -634,7 +642,7 @@ function HospitalFinder({ base, canAdd, hasShootWithPin, run }: { base: string; 
           osm_ref: offer.osm_ref, name: offer.name, latitude: offer.latitude, longitude: offer.longitude,
           phone: offer.phone, street: offer.street, zip: offer.zip, city: offer.city, country: offer.country, website: offer.website,
         }),
-      'The hospital could not be added. Try again.',
+      t('pl.h.addFailed'),
     )
     if (ok) await find()
   }
@@ -642,14 +650,14 @@ function HospitalFinder({ base, canAdd, hasShootWithPin, run }: { base: string; 
   return (
     <div data-testid="hospital-suggestions" className="mt-3 rounded-md border border-dashed border-border p-3 text-xs">
       <div className="flex items-center gap-2">
-        <p className="font-medium text-text-secondary">Nearest hospitals (OpenStreetMap)</p>
+        <p className="font-medium text-text-secondary">{t('pl.h.title')}</p>
         <button type="button" onClick={() => void find()} disabled={loading || !hasShootWithPin} className="ml-auto text-accent hover:underline disabled:opacity-50">
-          {loading ? 'Searching…' : 'Search again'}
+          {loading ? t('pl.h.searching') : t('pl.h.again')}
         </button>
       </div>
       {!hasShootWithPin && (
         <p className="text-2xs text-text-tertiary">
-          Give a shooting location coordinates or a map link; the nearest hospitals are then found by themselves.
+          {t('pl.h.needPin')}
         </p>
       )}
       {answer?.error &&
@@ -658,10 +666,10 @@ function HospitalFinder({ base, canAdd, hasShootWithPin, run }: { base: string; 
           <div data-testid="hospital-search-offline" className="mt-1 rounded border border-border bg-bg-tertiary px-2 py-1.5 text-text-secondary">
             <p className="font-medium text-text-primary">{answer.error}</p>
             <p className="mt-0.5 text-2xs">
-              Use <span className="font-medium">New location</span> above with the use Hospital, or pick one you added before.
-              {answer.error_kind === 'blocked'
-                ? 'The free map service refuses requests from this server, so searching again will not help. An administrator can set up a map server of their own (see the server guide).'
-                : 'An administrator can check the server\u2019s internet access under Settings → Admin → Services.'}
+              {t('pl.h.useNew', { bold: BOLD_MARK })
+                .split(BOLD_MARK)
+                .flatMap((part, i) => (i === 0 ? [part] : [<span key={i} className="font-medium">{t('pl.new')}</span>, part]))}{' '}
+              {answer.error_kind === 'blocked' ? t('pl.h.blocked') : t('pl.h.offline')}
             </p>
           </div>
         ) : (
@@ -671,30 +679,30 @@ function HospitalFinder({ base, canAdd, hasShootWithPin, run }: { base: string; 
         ))}
       {answer && (answer.missing_coordinates ?? []).length > 0 && (
         <p className="mt-1 text-2xs text-text-tertiary">
-          No position for {(answer.missing_coordinates ?? []).join(', ')}: add coordinates or a map link to search near {(answer.missing_coordinates ?? []).length === 1 ? 'it' : 'them'} too.
+          {t('pl.h.noPosition', { names: (answer.missing_coordinates ?? []).join(', '), it: t('pl.h.it', { count: (answer.missing_coordinates ?? []).length }) })}
         </p>
       )}
       {answer?.groups.map((group) => (
         <div key={group.shooting_locations.join('|')} data-testid="hospital-group" className="mt-2">
-          <p className="text-text-secondary">Near {group.shooting_locations.join(', ')}</p>
-          {group.offers.length === 0 && <p className="text-2xs text-text-tertiary">OpenStreetMap knows no hospital within reach. Add one by hand.</p>}
+          <p className="text-text-secondary">{t('pl.h.near', { names: group.shooting_locations.join(', ') })}</p>
+          {group.offers.length === 0 && <p className="text-2xs text-text-tertiary">{t('pl.h.noneKnown')}</p>}
           <ul className="mt-1 space-y-1">
             {group.offers.map((offer) => (
               <li key={offer.osm_ref} data-testid="hospital-offer" className="flex flex-wrap items-center gap-2">
                 <span className="text-text-primary">{offer.name}</span>
                 <span className="text-2xs text-text-tertiary">
-                  {offer.distance_km} km from {offer.nearest_to} ·{' '}
-                  {offer.emergency ? 'emergency department' : 'emergency department not confirmed'}
+                  {t('pl.h.distance', { km: offer.distance_km, place: offer.nearest_to })}{' '}
+                  {offer.emergency ? t('pl.h.emergency') : t('pl.h.emergencyUnconfirmed')}
                   {offer.phone ? ` · ${offer.phone}` : ''}
                 </span>
                 {offer.map_link && (
-                  <a href={offer.map_link} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">map</a>
+                  <a href={offer.map_link} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">{t('pl.h.mapLink')}</a>
                 )}
                 {offer.in_project ? (
-                  <span data-testid="hospital-offer-added" className="ml-auto text-2xs text-text-tertiary">On this project</span>
+                  <span data-testid="hospital-offer-added" className="ml-auto text-2xs text-text-tertiary">{t('pl.h.onProject')}</span>
                 ) : canAdd ? (
                   <button type="button" data-testid="hospital-offer-add" onClick={() => void add(offer)} className="ml-auto rounded-md border border-border px-2 py-0.5 hover:bg-bg-hover">
-                    Add
+                    {t('pl.h.add')}
                   </button>
                 ) : null}
               </li>
@@ -703,7 +711,7 @@ function HospitalFinder({ base, canAdd, hasShootWithPin, run }: { base: string; 
         </div>
       ))}
       <p className="mt-2 text-2xs text-text-tertiary">
-        Suggestions from OpenStreetMap; check the emergency department before the shoot and mark the hospital verified.
+        {t('pl.h.footer')}
       </p>
     </div>
   )

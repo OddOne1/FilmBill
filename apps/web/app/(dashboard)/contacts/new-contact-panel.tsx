@@ -11,6 +11,8 @@ import {
   type PersonName,
 } from '@/components/shared/person-name-fields'
 import type { Party, PartyPage, PartyType } from '@/types'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * The New-contact dialog: the fields that match the chosen type — a person's
@@ -29,23 +31,13 @@ interface PersonRow {
 
 const EMPTY_ROW: PersonRow = { first_name: '', last_name: '', email: '', phone: '', position: '' }
 
-const TYPE_CHOICES: { value: PartyType; label: string; help: string }[] = [
-  {
-    value: 'organisation',
-    label: 'Organisation',
-    help: 'A company or institution. The top of the tree — it has no parent.',
-  },
-  {
-    value: 'department',
-    label: 'Department',
-    help: 'A part of an organisation, which it needs as its parent.',
-  },
-  {
-    value: 'person',
-    label: 'Person',
-    help: 'A contact inside an organisation or a department, or somebody on their own.',
-  },
+const TYPE_CHOICES: { value: PartyType; label: MessageKey; help: MessageKey }[] = [
+  { value: 'organisation', label: 'ct.type.organisation', help: 'ct.new.orgHelp' },
+  { value: 'department', label: 'ct.type.department', help: 'ct.new.deptHelp' },
+  { value: 'person', label: 'ct.type.person', help: 'ct.new.personHelp' },
 ]
+
+const ROW_FIELDS = ['first_name', 'last_name', 'email', 'phone', 'position'] as const
 
 export function NewPartyPanel({
   onClose,
@@ -54,6 +46,7 @@ export function NewPartyPanel({
   onClose: () => void
   onCreated: () => Promise<void>
 }) {
+  const t = useT()
   const [type, setType] = React.useState<PartyType>('organisation')
   const [name, setName] = React.useState('')
   const [nameAddition, setNameAddition] = React.useState('')
@@ -120,7 +113,7 @@ export function NewPartyPanel({
       await onCreated()
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.detail : 'This contact could not be added. Try again.',
+        err instanceof ApiError ? err.detail : t('ct.new.failed'),
       )
     } finally {
       setSaving(false)
@@ -130,49 +123,49 @@ export function NewPartyPanel({
   return (
     <div
       role="dialog"
-      aria-label="New contact"
+      aria-label={t('ct.new.title')}
       data-testid="parties-new-panel"
       className="mt-4 rounded-md border border-accent/40 bg-bg-secondary p-4"
     >
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-text-primary">New contact</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('ct.new.title')}</h2>
         <button
           type="button"
           onClick={onClose}
           className="rounded-md border border-border px-2 py-1 text-xs text-text-secondary hover:bg-bg-hover"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
 
       <div className="mt-4 space-y-3">
         <label className="block text-xs font-medium text-text-secondary">
-          What kind
+          {t('ct.new.kind')}
           <select
-            aria-label="What kind"
+            aria-label={t('ct.new.kind')}
             value={type}
             onChange={(event) => setType(event.target.value as PartyType)}
             className="mt-1 w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm text-text-primary"
           >
             {TYPE_CHOICES.map((entry) => (
               <option key={entry.value} value={entry.value}>
-                {entry.label}
+                {t(entry.label)}
               </option>
             ))}
           </select>
         </label>
         {choice && (
-          <p className="text-xs text-text-tertiary">{choice.help}</p>
+          <p className="text-xs text-text-tertiary">{t(choice.help)}</p>
         )}
 
         {isPerson ? (
           <>
             <label className="block text-xs font-medium text-text-secondary">
-              Title (optional)
+              {t('ct.new.titleField')}
               <Input
-                aria-label="Title"
+                aria-label={t('ct.new.titleAria')}
                 value={title}
-                placeholder="Dr., Mag."
+                placeholder={t('ct.new.titleHint')}
                 onChange={(event) => setTitle(event.target.value)}
                 className="mt-1"
               />
@@ -183,9 +176,9 @@ export function NewPartyPanel({
               testIdPrefix="parties-new"
             />
             <label className="block text-xs font-medium text-text-secondary">
-              Position (optional)
+              {t('ct.new.position')}
               <Input
-                aria-label="Position"
+                aria-label={t('ct.new.positionAria')}
                 value={position}
                 onChange={(event) => setPosition(event.target.value)}
                 className="mt-1"
@@ -195,20 +188,20 @@ export function NewPartyPanel({
         ) : (
           <>
             <label className="block text-xs font-medium text-text-secondary">
-              Name
+              {t('ct.new.name')}
               <Input
-                aria-label="Name"
+                aria-label={t('ct.new.name')}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 className="mt-1"
               />
             </label>
             <label className="block text-xs font-medium text-text-secondary">
-              Additional line (optional)
+              {t('ct.new.addition')}
               <Input
-                aria-label="Additional line"
+                aria-label={t('ct.new.additionAria')}
                 value={nameAddition}
-                placeholder="Marketing department, Studio Vienna, c/o …"
+                placeholder={t('ct.new.additionHint')}
                 onChange={(event) => setNameAddition(event.target.value)}
                 className="mt-1"
               />
@@ -224,19 +217,11 @@ export function NewPartyPanel({
                 data-testid={`parties-new-person-${index}`}
                 className="grid gap-2 rounded-md border border-border p-2 sm:grid-cols-[repeat(5,minmax(0,1fr))_auto]"
               >
-                {(
-                  [
-                    ['first_name', 'First name'],
-                    ['last_name', 'Last name'],
-                    ['email', 'Email'],
-                    ['phone', 'Phone'],
-                    ['position', 'Position'],
-                  ] as const
-                ).map(([key, label]) => (
+                {ROW_FIELDS.map((key) => (
                   <Input
                     key={key}
-                    aria-label={`Person ${index + 1} ${label.toLowerCase()}`}
-                    placeholder={label}
+                    aria-label={t(`ct.new.rowAria.${key}` as MessageKey, { n: index + 1 })}
+                    placeholder={t(`ct.new.row.${key}` as MessageKey)}
                     value={row[key]}
                     onChange={(event) =>
                       setPeople(
@@ -249,11 +234,11 @@ export function NewPartyPanel({
                 ))}
                 <button
                   type="button"
-                  aria-label={`Remove person ${index + 1}`}
+                  aria-label={t('ct.new.removePerson', { n: index + 1 })}
                   onClick={() => setPeople(people.filter((_, at) => at !== index))}
                   className="rounded-md border border-border px-2 text-xs text-text-secondary hover:bg-bg-hover"
                 >
-                  Remove
+                  {t('ct.new.remove')}
                 </button>
               </div>
             ))}
@@ -263,12 +248,11 @@ export function NewPartyPanel({
               onClick={() => setPeople([...people, EMPTY_ROW])}
               className="rounded-md border border-border px-2.5 py-1.5 text-xs text-text-primary hover:bg-bg-hover"
             >
-              {people.length === 0 ? 'Add people now' : 'Add another person'}
+              {people.length === 0 ? t('ct.new.addPeople') : t('ct.new.addAnother')}
             </button>
             {people.length > 0 && (
               <p className="text-[11px] text-text-tertiary">
-                Created together with the organisation. If one of them cannot be
-                saved, nothing is — the message says which.
+                {t('ct.new.peopleHint')}
               </p>
             )}
           </div>
@@ -276,15 +260,15 @@ export function NewPartyPanel({
 
         {type !== 'organisation' && (
           <label className="block text-xs font-medium text-text-secondary">
-            {needsParent ? 'Organisation (required)' : 'Organisation (optional)'}
+            {needsParent ? t('ct.new.orgRequired') : t('ct.new.orgOptional')}
             <select
-              aria-label="Organisation"
+              aria-label={t('ct.new.orgAria')}
               value={parentId}
               onChange={(event) => setParentId(event.target.value)}
               className="mt-1 w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm text-text-primary"
             >
               <option value="">
-                {needsParent ? 'Choose an organisation…' : 'None'}
+                {needsParent ? t('ct.new.chooseOrg') : t('ct.new.none')}
               </option>
               {organisations.map((entry) => (
                 <option key={entry.id} value={entry.id}>
@@ -313,14 +297,14 @@ export function NewPartyPanel({
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
         >
           {saving
-            ? 'Adding…'
+            ? t('ct.new.adding')
             : !hasName
               ? isPerson
-                ? 'Enter a first or last name first'
-                : 'Enter a name first'
+                ? t('ct.new.needPersonName')
+                : t('ct.new.needName')
               : needsParent && !parentId
-                ? 'Choose an organisation first'
-                : 'Add contact'}
+                ? t('ct.new.needOrg')
+                : t('ct.new.add')}
         </button>
       </div>
     </div>

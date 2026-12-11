@@ -5,10 +5,11 @@ import { fillFrom } from '@/lib/date-fields'
 import { X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { dayLabel, monthLabel, type IsoDate } from '@/lib/calendar-dates'
+import type { IsoDate } from '@/lib/calendar-dates'
+import { useT } from '@/components/shared/i18n-provider'
 import type { BlockCreate, CalendarStrip } from '@/types'
 import { DAY_TYPES } from '../../projects-chrome'
-import { stripName, typeColour, typeLabel } from './shared'
+import { typeColour, useCalendarWords } from './shared'
 
 // ─── Create a strip ─────────────────────────────────────────────────────────
 
@@ -28,6 +29,8 @@ export function CreateStripForm({
   onCreate: (body: BlockCreate) => void
   onCancel: () => void
 }) {
+  const t = useT()
+  const { typeLabel } = useCalendarWords()
   const [from, setFrom] = React.useState(initial?.from ?? '')
   const [to, setTo] = React.useState(initial?.to ?? '')
   const [type, setType] = React.useState<BlockCreate['type']>('shoot')
@@ -46,17 +49,17 @@ export function CreateStripForm({
   }, [])
 
   const missing = !from
-    ? 'Pick the first day.'
+    ? t('cal.new.pickFirst')
     : !to
-      ? 'Pick the last day — the same date for one day.'
+      ? t('cal.new.pickLast')
       : to < from
-        ? 'The last day is before the first.'
+        ? t('cal.new.before')
         : null
 
   return (
     <form
       data-testid="create-strip-form"
-      aria-label="New strip"
+      aria-label={t('cal.new.aria')}
       onSubmit={(event) => {
         event.preventDefault()
         if (missing) return
@@ -75,10 +78,10 @@ export function CreateStripForm({
       className="flex flex-wrap items-end gap-3 rounded-md border border-accent bg-bg-secondary p-3 shadow-sm"
     >
       <label className="text-xs text-text-secondary">
-        Type
+        {t('cal.new.type')}
         <select
           ref={first}
-          aria-label="New strip type"
+          aria-label={t('cal.new.typeAria')}
           value={type}
           onChange={(event) => setType(event.target.value as BlockCreate['type'])}
           className="mt-1 block h-9 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
@@ -91,17 +94,17 @@ export function CreateStripForm({
         </select>
       </label>
       <label className="text-xs text-text-secondary">
-        Label
-        <Input aria-label="New strip label" placeholder="e.g. BTS shoot" value={label} onChange={(event) => setLabel(event.target.value)} className="h-9 w-44" />
+        {t('cal.new.label')}
+        <Input aria-label={t('cal.new.labelAria')} placeholder={t('cal.new.labelPlaceholder')} value={label} onChange={(event) => setLabel(event.target.value)} className="h-9 w-44" />
       </label>
       <label className="text-xs text-text-secondary">
-        Location
-        <Input aria-label="New strip location" value={location} onChange={(event) => setLocation(event.target.value)} className="h-9 w-40" />
+        {t('cal.new.location')}
+        <Input aria-label={t('cal.new.locationAria')} value={location} onChange={(event) => setLocation(event.target.value)} className="h-9 w-40" />
       </label>
       <label className="text-xs text-text-secondary">
-        From
+        {t('cal.new.from')}
         <Input
-          aria-label="New strip from"
+          aria-label={t('cal.new.fromAria')}
           type="date"
           value={from}
           onChange={(event) => {
@@ -114,22 +117,22 @@ export function CreateStripForm({
         />
       </label>
       <label className="text-xs text-text-secondary">
-        To
-        <Input aria-label="New strip to" type="date" value={to} min={from || undefined} onFocus={fillFrom(to, from, setTo)} onChange={(event) => setTo(event.target.value)} className="h-9" />
+        {t('cal.new.to')}
+        <Input aria-label={t('cal.new.toAria')} type="date" value={to} min={from || undefined} onFocus={fillFrom(to, from, setTo)} onChange={(event) => setTo(event.target.value)} className="h-9" />
       </label>
       <label className="flex items-center gap-1.5 pb-2 text-sm text-text-secondary">
         <input type="checkbox" checked={weekendsOff} onChange={(event) => setWeekendsOff(event.target.checked)} />
-        Weekends off
+        {t('cal.new.weekendsOff')}
       </label>
       <button
         type="submit"
         disabled={busy || missing !== null}
         className="h-9 rounded-md bg-accent px-3 text-sm font-medium text-white disabled:opacity-50"
       >
-        Create
+        {t('cal.new.create')}
       </button>
       <button type="button" onClick={onCancel} className="h-9 rounded-md px-2 text-sm text-text-secondary hover:text-text-primary">
-        Cancel
+        {t('common.cancel')}
       </button>
       {missing && <span className="basis-full text-xs text-text-tertiary">{missing}</span>}
     </form>
@@ -157,6 +160,8 @@ export function BookedDays({
   currentMonth: string
   onPick: (date: IsoDate) => void
 }) {
+  const t = useT()
+  const { typeLabel, dayLabel, monthLabel } = useCalendarWords()
   const dates = Array.from(typesByDate.keys()).sort()
   if (dates.length === 0) return null
   const months: { month: string; dates: IsoDate[] }[] = []
@@ -171,8 +176,8 @@ export function BookedDays({
     // onto further lines, and so do a month's days when there are many; the
     // horizontal scroll is only a guard for a single very narrow column.
     // UI-3 part 5: the heading sits on the strip's first line, not above it.
-    <nav data-testid="booked-days" aria-label="Booked days" className="flex w-full max-w-full items-end gap-x-5 overflow-x-auto rounded-md border border-border px-3 py-2">
-      <p className="shrink-0 pb-0.5 text-xs font-medium text-text-secondary">Booked days</p>
+    <nav data-testid="booked-days" aria-label={t('cal.booked.title')} className="flex w-full max-w-full items-end gap-x-5 overflow-x-auto rounded-md border border-border px-3 py-2">
+      <p className="shrink-0 pb-0.5 text-xs font-medium text-text-secondary">{t('cal.booked.title')}</p>
       <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
         {months.map(({ month, dates: inMonth }) => (
           // The month's name on its days' line, not above them (UI-3 part 5).
@@ -189,7 +194,7 @@ export function BookedDays({
                     type="button"
                     data-testid="booked-day"
                     data-date={date}
-                    aria-label={`${dayLabel(date, true)}: ${types.map(typeLabel).join(', ')}. Show in the calendar`}
+                    aria-label={t('cal.booked.show', { day: dayLabel(date, true), types: types.map(typeLabel).join(', ') })}
                     title={`${dayLabel(date, true)} · ${types.map(typeLabel).join(', ')}`}
                     onClick={() => onPick(date)}
                     className="group flex w-8 flex-col items-center gap-0.5 rounded px-0.5 pb-0.5 pt-1 hover:bg-bg-secondary"
@@ -226,11 +231,13 @@ export function DayStripsList({
   onOpen: (strip: CalendarStrip) => void
   onClose: () => void
 }) {
+  const t = useT()
+  const { typeLabel, stripName, dayLabel } = useCalendarWords()
   return (
-    <div data-testid="day-strips" role="dialog" aria-label={`Strips on ${dayLabel(date, true)}`} className="rounded-md border border-border bg-bg-primary p-3 shadow-lg">
+    <div data-testid="day-strips" role="dialog" aria-label={t('cal.dayStrips', { date: dayLabel(date, true) })} className="rounded-md border border-border bg-bg-primary p-3 shadow-lg">
       <div className="flex items-center justify-between">
         <p className="text-xs font-medium text-text-secondary">{dayLabel(date, true)}</p>
-        <button type="button" aria-label="Close list" onClick={onClose} className="text-text-tertiary hover:text-text-primary">
+        <button type="button" aria-label={t('cal.closeList')} onClick={onClose} className="text-text-tertiary hover:text-text-primary">
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
