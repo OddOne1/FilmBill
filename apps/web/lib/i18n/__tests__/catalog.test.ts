@@ -81,6 +81,7 @@ describe('message catalogues', () => {
     // word) are listed; anything else equal to its English original is a
     // translation somebody forgot.
     const sameOnPurpose = new Set([
+      
       'bx.col.status', 'qc.optional', 
       'bt.f.code', 'bt.l.status', 'bt.phase', 
       

@@ -4,7 +4,8 @@ import * as React from 'react'
 import { Trash2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { formatAmount } from '@/lib/money'
-import { ITEM_KIND_LABELS, ITEM_KINDS, kindShort } from '@/lib/item-kinds'
+import { ITEM_KINDS, kindLabel, kindShort, kindShortLabel } from '@/lib/item-kinds'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
 import type {
   BudgetAdjustment,
   BudgetAdjustmentCreate,
@@ -55,6 +56,7 @@ async function run(
 }
 
 export function GlobalsPanel({ sheet, editable, onChange, onError }: PanelProps) {
+  const t = useT()
   const [key, setKey] = React.useState('')
   const [label, setLabel] = React.useState('')
   const [value, setValue] = React.useState('')
@@ -78,13 +80,13 @@ export function GlobalsPanel({ sheet, editable, onChange, onError }: PanelProps)
       live = false
     }
   }, [hasCounted, editable, projectId])
-  const missing = !key.trim() ? 'A key, e.g. crew_size.' : !label.trim() ? 'A label.' : !value.trim() ? 'A value.' : null
+  const missing = !key.trim() ? t('gp.needKey') : !label.trim() ? t('gp.needLabel') : !value.trim() ? t('gp.needValue') : null
 
   return (
     <section data-testid="globals-panel" className="rounded-md border border-border p-3">
-      <h2 className="text-sm font-medium text-text-primary">Globals</h2>
+      <h2 className="text-sm font-medium text-text-primary">{t('gp.title')}</h2>
       <p className="mt-1 text-xs text-text-tertiary">
-        Type <code>=key</code> into a line&rsquo;s quantity or period to use one.
+        {t('gp.use1')}<code>=key</code>{t('gp.use2')}
       </p>
       <ul className="mt-2 space-y-1.5">
         {sheet.globals.map((row) => (
@@ -94,20 +96,20 @@ export function GlobalsPanel({ sheet, editable, onChange, onError }: PanelProps)
             {row.is_computed || !editable ? (
               <span
                 className="w-16 text-right tabular-nums"
-                title={row.is_computed ? `Counted from the project's ${row.source.split(':')[1]} days — change them on the Calendar tab.` : undefined}
+                title={row.is_computed ? t('gp.counted', { type: row.source.split(':')[1] }) : undefined}
               >
                 {trimZeros(row.value)}
               </span>
             ) : (
               <input
-                aria-label={`Value of ${row.key}`}
+                aria-label={t('gp.valueAria', { key: row.key })}
                 defaultValue={trimZeros(row.value)}
                 key={`${row.id}-${row.value}`}
                 onBlur={(event) => {
                   if (event.target.value === trimZeros(row.value)) return
                   void run(
                     () => api.patch(`/budgets/${budgetId}/globals/${row.id}`, { value: toApiDecimal(event.target.value) }),
-                    'The global could not be saved',
+                    t('gp.saveFailed'),
                     onChange,
                     onError,
                   )
@@ -116,25 +118,25 @@ export function GlobalsPanel({ sheet, editable, onChange, onError }: PanelProps)
               />
             )}
             {row.is_computed && !editable && (
-              <span className="text-[10px] text-text-tertiary">{row.block_label ? `from ${row.block_label}` : 'from Days'}</span>
+              <span className="text-[10px] text-text-tertiary">{row.block_label ? t('gp.from', { name: row.block_label }) : t('gp.fromDays')}</span>
             )}
             {row.is_computed && editable && (
               <select
-                aria-label={`Strips counted by ${row.key}`}
+                aria-label={t('gp.stripsAria', { key: row.key })}
                 value={row.block_id ?? ''}
                 onChange={(event) => {
                   const dayType = row.source.split(':')[1]
                   const source = event.target.value ? `days:${dayType}:${event.target.value}` : `days:${dayType}`
                   void run(
                     () => api.patch(`/budgets/${budgetId}/globals/${row.id}`, { source }),
-                    'The global could not be changed',
+                    t('gp.changeFailed'),
                     onChange,
                     onError,
                   )
                 }}
                 className="max-w-[7rem] rounded border border-border bg-bg-primary px-1 text-[10px] text-text-secondary"
               >
-                <option value="">All strips</option>
+                <option value="">{t('gp.allStrips')}</option>
                 {strips
                   .filter((strip) => strip.days.some((day) => day.type === row.source.split(':')[1]))
                   .map((strip) => (
@@ -143,7 +145,7 @@ export function GlobalsPanel({ sheet, editable, onChange, onError }: PanelProps)
                     </option>
                   ))}
                 {row.block_id && !strips.some((strip) => strip.id === row.block_id) && (
-                  <option value={row.block_id}>{row.block_label ?? 'This strip'}</option>
+                  <option value={row.block_id}>{row.block_label ?? t('gp.thisStrip')}</option>
                 )}
               </select>
             )}
@@ -151,16 +153,16 @@ export function GlobalsPanel({ sheet, editable, onChange, onError }: PanelProps)
               (row.referenced_by > 0 ? (
                 // Not a dead button: the reason, where the button would be (17c).
                 <span data-testid="global-in-use" className="text-[10px] text-text-tertiary">
-                  used by {row.referenced_by} line{row.referenced_by === 1 ? '' : 's'}
+                  {t('gp.usedBy', { count: row.referenced_by })}
                 </span>
               ) : (
                 <button
                   type="button"
-                  aria-label={`Remove ${row.key}`}
+                  aria-label={t('gp.removeAria', { key: row.key })}
                   onClick={() =>
                     void run(
                       () => api.post(`/budgets/${budgetId}/globals/${row.id}/remove`),
-                      'The global could not be removed',
+                      t('gp.removeFailed'),
                       onChange,
                       onError,
                     )
@@ -179,7 +181,7 @@ export function GlobalsPanel({ sheet, editable, onChange, onError }: PanelProps)
               {row.key}: {row.warning}
             </li>
           ))}
-        {sheet.globals.length === 0 && <li className="text-xs text-text-tertiary">None yet.</li>}
+        {sheet.globals.length === 0 && <li className="text-xs text-text-tertiary">{t('gp.none')}</li>}
       </ul>
       {editable && (
         <form
@@ -194,7 +196,7 @@ export function GlobalsPanel({ sheet, editable, onChange, onError }: PanelProps)
                   value: toApiDecimal(value),
                   source: 'manual',
                 }),
-              'The global could not be added',
+              t('gp.addFailed'),
               onChange,
               onError,
             ).then((ok) => {
@@ -207,11 +209,11 @@ export function GlobalsPanel({ sheet, editable, onChange, onError }: PanelProps)
           }}
           className="mt-3 flex flex-wrap items-center gap-1.5"
         >
-          <input aria-label="New global key" placeholder="key" value={key} onChange={(e) => setKey(e.target.value)} className="w-24 rounded border border-border bg-bg-primary px-1 text-xs" />
-          <input aria-label="New global label" placeholder="Label" value={label} onChange={(e) => setLabel(e.target.value)} className="w-28 rounded border border-border bg-bg-primary px-1 text-xs" />
-          <input aria-label="New global value" placeholder="0" value={value} onChange={(e) => setValue(e.target.value)} className="w-14 rounded border border-border bg-bg-primary px-1 text-right text-xs" />
+          <input aria-label={t('gp.newKey')} placeholder={t('gp.keyPh')} value={key} onChange={(e) => setKey(e.target.value)} className="w-24 rounded border border-border bg-bg-primary px-1 text-xs" />
+          <input aria-label={t('gp.newLabel')} placeholder={t('gp.labelPh')} value={label} onChange={(e) => setLabel(e.target.value)} className="w-28 rounded border border-border bg-bg-primary px-1 text-xs" />
+          <input aria-label={t('gp.newValue')} placeholder="0" value={value} onChange={(e) => setValue(e.target.value)} className="w-14 rounded border border-border bg-bg-primary px-1 text-right text-xs" />
           <button type="submit" disabled={missing !== null} className="rounded bg-accent px-2 py-0.5 text-xs text-white disabled:opacity-50">
-            Add
+            {t('gp.add')}
           </button>
           {missing && <span className="text-[10px] text-text-tertiary">{missing}</span>}
         </form>
@@ -243,10 +245,16 @@ export function sectionOptions(sheet: BudgetSheet): { id: string; name: string; 
 
 /** "5 % off · equipment · whole budget". The value is shown as stored, not
  *  computed — the amount the engine applied sits beside it. */
-export function adjustmentScope(row: BudgetAdjustment, sectionName: string, currency: string): string {
+export function adjustmentScope(row: BudgetAdjustment, sectionName: string, currency: string, t?: TranslateFn): string {
   const value = row.mode === 'percent' ? `${trimZeros(row.value)} %` : `${formatAmount(row.value)} ${currency}`
-  const what = row.type === 'discount' ? `${value} off` : `${value} on top`
-  const kinds = row.base === 'kinds' && (row.kinds ?? []).length > 0 ? (row.kinds ?? []).map(kindShort).join(', ') : 'all kinds'
+  const what = t ? t(row.type === 'discount' ? 'ap.scopeOff' : 'ap.scopeOn', { value }) : row.type === 'discount' ? `${value} off` : `${value} on top`
+  const named = (kind: string) => (t ? kindShortLabel(kind, t) : kindShort(kind))
+  const kinds =
+    row.base === 'kinds' && (row.kinds ?? []).length > 0
+      ? (row.kinds ?? []).map(named).join(', ')
+      : t
+        ? t('ap.allKinds')
+        : 'all kinds'
   return `${what} · ${kinds} · ${sectionName}`
 }
 
@@ -262,12 +270,13 @@ function findGroup(children: BudgetCalculated['result']['children'], id: string)
   return undefined
 }
 
-const QUICK_ADDS: { label: string; kind: ItemKind }[] = [
-  { label: 'Equipment discount', kind: 'equipment_rental' },
-  { label: 'Crew discount', kind: 'labor' },
+const QUICK_ADDS: { key: 'ap.quick.equipment' | 'ap.quick.crew'; kind: ItemKind }[] = [
+  { key: 'ap.quick.equipment', kind: 'equipment_rental' },
+  { key: 'ap.quick.crew', kind: 'labor' },
 ]
 
 export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: PanelProps) {
+  const t = useT()
   const budgetId = sheet.budget.id
   const [label, setLabel] = React.useState('')
   const [type, setType] = React.useState<BudgetAdjustmentCreate['type']>('discount')
@@ -279,13 +288,13 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
   const valueInput = React.useRef<HTMLInputElement>(null)
   const options = sectionOptions(sheet)
   const sectionName = (id: string | null | undefined) =>
-    id ? (sheet.sections.find((section) => section.id === id)?.name ?? '—') : 'whole budget'
+    id ? (sheet.sections.find((section) => section.id === id)?.name ?? '—') : t('ap.wholeBudget')
   const missing = !label.trim()
-    ? 'A label.'
+    ? t('ap.needLabel')
     : !value.trim()
-      ? 'A value.'
+      ? t('ap.needValue')
       : onlyKinds && kinds.length === 0
-        ? 'At least one kind, or “everything”.'
+        ? t('ap.needKind')
         : null
   // The production fee has its own control at the top of the sheet (B1.2).
   const rows = sheet.adjustments.filter((row) => row.role !== 'production_fee')
@@ -308,7 +317,7 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
     )
 
   const quickAdd = (quick: (typeof QUICK_ADDS)[number]) => {
-    setLabel(quick.label)
+    setLabel(t(quick.key))
     setType('discount')
     setMode('percent')
     setSectionId('')
@@ -323,11 +332,9 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
 
   return (
     <section data-testid="adjustments-panel" className="rounded-md border border-border p-3">
-      <h2 className="text-sm font-medium text-text-primary">Adjustments</h2>
+      <h2 className="text-sm font-medium text-text-primary">{t('ap.title')}</h2>
       <p className="mt-1 text-xs text-text-tertiary">
-        Discounts and surcharges move the price, never the cost: margin changes, cost stays. A
-        contingency or fee that is a real cost belongs in the sheet as a line of kind &ldquo;fee&rdquo;.
-        They apply in the order listed.
+        {t('ap.intro1')}
       </p>
       <ul className="mt-2 space-y-1.5">
         {rows.map((row) => {
@@ -340,14 +347,14 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
                 <span className="text-xs text-text-secondary">{row.type === 'discount' ? '−' : '+'}</span>
                 {editable ? (
                   <input
-                    aria-label={`Value of ${row.label}`}
+                    aria-label={t('ap.valueAria', { label: row.label })}
                     defaultValue={trimZeros(row.value)}
                     key={`${row.id}-${row.value}`}
                     onBlur={(event) => {
                       if (event.target.value === trimZeros(row.value)) return
                       void run(
                         () => api.patch(`/budgets/${budgetId}/adjustments/${row.id}`, { value: toApiDecimal(event.target.value) }),
-                        'The adjustment could not be saved',
+                        t('ap.saveFailed'),
                         onChange,
                         onError,
                       )
@@ -366,11 +373,11 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
                 {editable && (
                   <button
                     type="button"
-                    aria-label={`Remove ${row.label}`}
+                    aria-label={t('ap.removeAria', { label: row.label })}
                     onClick={() =>
                       void run(
                         () => api.post(`/budgets/${budgetId}/adjustments/${row.id}/remove`),
-                        'The adjustment could not be removed',
+                        t('ap.removeFailed'),
                         onChange,
                         onError,
                       )
@@ -382,17 +389,17 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
                 )}
               </div>
               <p data-testid="adjustment-scope" className="text-xs text-text-tertiary">
-                {adjustmentScope(row, sectionName(row.section_id), sheet.budget.currency)}
+                {adjustmentScope(row, sectionName(row.section_id), sheet.budget.currency, t)}
               </p>
               {warning && (
                 <p data-testid="adjustment-warning" className="text-xs text-status-warning">
-                  ⚠ No line of {(row.kinds ?? []).map(kindShort).join(', ')} here, so this takes nothing off.
+                  {t('ap.warn', { kinds: (row.kinds ?? []).map((kind) => kindShortLabel(kind, t)).join(', ') })}
                 </p>
               )}
             </li>
           )
         })}
-        {rows.length === 0 && <li className="text-xs text-text-tertiary">None.</li>}
+        {rows.length === 0 && <li className="text-xs text-text-tertiary">{t('ap.none')}</li>}
       </ul>
       {editable && (
         <>
@@ -404,7 +411,7 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
                 onClick={() => quickAdd(quick)}
                 className="rounded border border-border px-2 py-0.5 text-xs text-text-secondary hover:text-text-primary"
               >
-                {quick.label}
+                {t(quick.key)}
               </button>
             ))}
           </div>
@@ -422,7 +429,7 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
                 kinds: filtered ? kinds : [],
                 section_id: sectionId || null,
               }
-              void run(() => api.post(`/budgets/${budgetId}/adjustments`, body), 'The adjustment could not be added', onChange, onError).then(
+              void run(() => api.post(`/budgets/${budgetId}/adjustments`, body), t('ap.addFailed'), onChange, onError).then(
                 (ok) => {
                   if (ok) {
                     setLabel('')
@@ -436,21 +443,21 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
             className="mt-2 space-y-1.5"
           >
             <div className="flex flex-wrap items-center gap-1.5">
-              <input aria-label="New adjustment label" placeholder="Label" value={label} onChange={(e) => setLabel(e.target.value)} className="w-28 rounded border border-border bg-bg-primary px-1 text-xs" />
-              <select aria-label="New adjustment type" value={type} onChange={(e) => setType(e.target.value as BudgetAdjustmentCreate['type'])} className="rounded border border-border bg-bg-primary text-xs">
-                <option value="discount">Discount</option>
-                <option value="surcharge">Surcharge</option>
+              <input aria-label={t('ap.newLabel')} placeholder={t('gp.labelPh')} value={label} onChange={(e) => setLabel(e.target.value)} className="w-28 rounded border border-border bg-bg-primary px-1 text-xs" />
+              <select aria-label={t('ap.newType')} value={type} onChange={(e) => setType(e.target.value as BudgetAdjustmentCreate['type'])} className="rounded border border-border bg-bg-primary text-xs">
+                <option value="discount">{t('ap.discount')}</option>
+                <option value="surcharge">{t('ap.surcharge')}</option>
               </select>
-              <input ref={valueInput} aria-label="New adjustment value" placeholder="0" value={value} onChange={(e) => setValue(e.target.value)} className="w-12 rounded border border-border bg-bg-primary px-1 text-right text-xs" />
-              <select aria-label="New adjustment mode" value={mode} onChange={(e) => setMode(e.target.value as BudgetAdjustmentCreate['mode'])} className="rounded border border-border bg-bg-primary text-xs">
+              <input ref={valueInput} aria-label={t('ap.newValue')} placeholder="0" value={value} onChange={(e) => setValue(e.target.value)} className="w-12 rounded border border-border bg-bg-primary px-1 text-right text-xs" />
+              <select aria-label={t('ap.newMode')} value={mode} onChange={(e) => setMode(e.target.value as BudgetAdjustmentCreate['mode'])} className="rounded border border-border bg-bg-primary text-xs">
                 <option value="percent">%</option>
                 <option value="amount">{sheet.budget.currency}</option>
               </select>
             </div>
             <label className="flex items-center gap-1.5 text-xs text-text-secondary">
-              Applies to
-              <select aria-label="New adjustment applies to" value={sectionId} onChange={(e) => setSectionId(e.target.value)} className="rounded border border-border bg-bg-primary text-xs">
-                <option value="">Whole budget</option>
+              {t('ap.appliesTo')}
+              <select aria-label={t('ap.newApplies')} value={sectionId} onChange={(e) => setSectionId(e.target.value)} className="rounded border border-border bg-bg-primary text-xs">
+                <option value="">{t('ap.whole')}</option>
                 {options.map((option) => (
                   <option key={option.id} value={option.id}>
                     {`${'  '.repeat(option.depth)}${option.depth > 0 ? '└ ' : ''}${option.name}`}
@@ -459,16 +466,16 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
               </select>
             </label>
             <fieldset className="text-xs text-text-secondary">
-              <legend className="sr-only">On</legend>
+              <legend className="sr-only">{t('ap.on')}</legend>
               <div className="flex items-center gap-3">
-                <span>On</span>
+                <span>{t('ap.on')}</span>
                 <label className="flex items-center gap-1">
                   <input type="radio" name="adjustment-on" checked={!onlyKinds} onChange={() => setOnlyKinds(false)} />
-                  everything
+                  {t('ap.everything')}
                 </label>
                 <label className="flex items-center gap-1">
                   <input type="radio" name="adjustment-on" checked={onlyKinds} onChange={() => setOnlyKinds(true)} />
-                  only certain kinds
+                  {t('ap.onlyKinds')}
                 </label>
               </div>
               {onlyKinds && (
@@ -476,7 +483,7 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
                   {ITEM_KINDS.map((kind) => (
                     <label key={kind} className="flex items-center gap-1">
                       <input type="checkbox" checked={kinds.includes(kind)} onChange={() => toggleKind(kind)} />
-                      {ITEM_KIND_LABELS[kind]}
+                      {kindLabel(kind, t)}
                     </label>
                   ))}
                 </div>
@@ -484,7 +491,7 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
             </fieldset>
             <div className="flex items-center gap-1.5">
               <button type="submit" disabled={missing !== null} className="rounded bg-accent px-2 py-0.5 text-xs text-white disabled:opacity-50">
-                Add
+                {t('ap.add')}
               </button>
               {missing && <span className="text-[10px] text-text-tertiary">{missing}</span>}
             </div>
