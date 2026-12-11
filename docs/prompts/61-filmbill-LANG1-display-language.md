@@ -56,3 +56,7 @@ The contacts list, the new-contact panel, quick add, crew tab and import, the hi
 ## Slice 10: project calendar, Crew and Gear
 
 The calendar tab (month grid, new-strip form, booked days, strip panel with location section), the Crew and Gear sections of a strip and the Crew and Gear tabs, the shared `InheritedTime` field and the crew planner in German. Keys `dt.*`, `cal.*`, `sp.*`, `sl.*`, `sc.*`, `sg.*`, `pc.*`, `pg.*`, `it.*`, `ca.*`. `useCalendarWords()` gives the day-type words, strip names, counts line and locale-aware dates. "Strip" = "Abschnitt". Test: `projects/__tests__/calendar-german.test.tsx`.
+
+## Slice 11: Locations
+
+The project's Locations tab (sections, guests with nights, restaurant bookings, booking confirmations, the hospital finder), the location form, the location picker and the map-link merge dialog in German. Keys `pl.*` (tab), `lf.*` (form), `lp.*` (picker), `lm.*` (merge dialog). `usesText(uses, t)`, `usageText(use, t)` and `placeUseWord(use, t)` take the translate function. Test: `projects/__tests__/locations-german.test.tsx`.
