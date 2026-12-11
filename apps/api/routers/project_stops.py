@@ -31,6 +31,8 @@ from ..models.party import Party
 from ..models.project import Budget, Project, ProjectBlock, ProjectStop
 from ..schemas.project_stop import (
     ProjectFigures,
+    StopDuplicate,
+    StopDuplicateResponse,
     StopMoveItem,
     StopMoveRequest,
     StopMoveResponse,
@@ -393,3 +395,38 @@ def project_figures(
     for everything together. A part the caller has no right to see is null."""
     project = _project_or_404(db, membership, project_id)
     return figures.project_figures(db, membership, project)
+@router.post(
+    "/projects/{project_id}/stops/{stop_id}/duplicate",
+    response_model=StopDuplicateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def duplicate_stop(
+    project_id: uuid.UUID,
+    stop_id: uuid.UUID,
+    body: StopDuplicate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("projects.edit")),
+):
+    """A new stop that starts from this one: its strips shifted to the new
+    start date and a copy of its newest budget (only when the caller may edit
+    budgets). Crew, gear, hotel stays, call sheets and documents stay behind."""
+    project = _project_or_404(db, membership, project_id)
+    source = _stop_or_404(db, membership, project, stop_id)
+    actor = audit.actor_from(request, membership=membership)
+    try:
+        result = stops.duplicate_stop(
+            db, membership, project, source, name=body.name, start_date=body.start_date,
+            actor=actor, copy_budget=membership.can("budgets.edit"),
+        )
+    except stops.StopError as error:
+        db.rollback()
+        _refuse(error)
+    db.commit()
+    db.refresh(result.stop)
+    return StopDuplicateResponse(
+        stop=_responses(db, membership, [result.stop])[0],
+        strips=result.strips,
+        budgets=result.budgets,
+        notes=result.notes,
+    )

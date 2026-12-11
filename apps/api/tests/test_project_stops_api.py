@@ -648,3 +648,204 @@ def test_figures_only_contain_what_the_role_may_see(pg_client, world, role, sees
     assert (part["budget"] is not None) == sees_budget
     assert (part["quotes"] is not None) == sees_quotes
     assert (part["invoices"] is not None) == sees_invoices
+
+
+# ─── Duplicate a stop ───────────────────────────────────────────────────────
+
+
+def _duplicate(client, world, stop_id, name="Stop 2", start="2026-08-03", expect=201, role="owner"):
+    body = {"name": name}
+    if start is not None:
+        body["start_date"] = start
+    response = client.post(f"/projects/{_project(world)}/stops/{stop_id}/duplicate", headers=_h(world, role), json=body)
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _dec(value):
+    return Decimal(value)
+
+
+def test_figures_of_a_project_without_stops_are_all_at_project_level(pg_client, world):
+    figures = _figures(pg_client, world)
+    assert figures["stops"] == []
+    # Nothing exists yet: a missing budget is null, never 0.
+    assert figures["project_level"]["budget"] is None
+    assert figures["total"]["budget"] is None
+    assert figures["project_level"]["invoices"]["count"] == 0
+
+
+def test_a_stop_with_no_budget_says_so_instead_of_showing_zero(pg_client, world):
+    _stop(pg_client, world, "Stop 1")
+    figures = _figures(pg_client, world)
+    assert figures["stops"][0]["budget"] is None
+    assert figures["stops"][0]["quotes"]["count"] == 0
+
+
+def test_invoice_figures_follow_the_invoice_into_its_stop_and_add_up(pg_client, world, s3, gotenberg_stub):
+    one = _stop(pg_client, world, "Stop 1")
+    inside = _final_invoice(pg_client, world)
+    outside = _final_invoice(pg_client, world)
+    _move(pg_client, world, "document", [inside["id"]], to=one["id"])
+    _pay(pg_client, world, inside["id"], "100.00")
+
+    figures = _figures(pg_client, world)
+    stop, level, total = figures["stops"][0]["invoices"], figures["project_level"]["invoices"], figures["total"]["invoices"]
+    gross = _dec(inside["totals"]["gross"])
+    assert stop["count"] == 1 and level["count"] == 1 and total["count"] == 2
+    assert _dec(stop["invoiced_net"]) == _dec(inside["totals"]["net"])
+    assert _dec(stop["invoiced_gross"]) == gross
+    assert _dec(stop["paid"]) == Decimal("100.00")
+    assert _dec(stop["open"]) == gross - Decimal("100.00")
+    # The other invoice is untouched by a payment on this one.
+    assert _dec(level["paid"]) == 0
+    assert _dec(level["open"]) == _dec(outside["totals"]["gross"])
+    assert _dec(total["open"]) == _dec(stop["open"]) + _dec(level["open"])
+    assert _dec(total["invoiced_net"]) == _dec(inside["totals"]["net"]) + _dec(outside["totals"]["net"])
+
+
+def test_a_credit_note_is_counted_with_the_stop_of_its_invoice(pg_client, world, s3, gotenberg_stub):
+    one = _stop(pg_client, world, "Stop 1")
+    invoice = _final_invoice(pg_client, world)
+    draft = _credit(pg_client, world, invoice["id"])
+    credit = _fin(pg_client, world, draft["id"], kind="credit-notes")
+    _move(pg_client, world, "document", [invoice["id"]], to=one["id"])
+
+    figures = _figures(pg_client, world)
+    assert _dec(figures["project_level"]["invoices"]["credited_net"]) == 0
+    stop = figures["stops"][0]["invoices"]
+    assert _dec(stop["credited_net"]) == -_dec(credit["totals"]["net"]) != 0
+    # A full credit note leaves nothing open on the invoice.
+    assert _dec(stop["open"]) == 0
+
+
+def test_overall_quote_is_shown_beside_the_stop_quotes_with_the_difference(pg_client, world, s3, gotenberg_stub):
+    one = _stop(pg_client, world, "Stop 1")
+    overall = _finalized_quote(pg_client, world)
+    in_stop = _finalized_quote(pg_client, world)
+    _move(pg_client, world, "document", [in_stop["id"]], to=one["id"])
+
+    figures = _figures(pg_client, world)
+    assert _dec(figures["overall_quoted_net"]) == _dec(overall["totals"]["net"])
+    assert _dec(figures["stops_quoted_net"]) == _dec(in_stop["totals"]["net"])
+    assert _dec(figures["difference_net"]) == _dec(overall["totals"]["net"]) - _dec(in_stop["totals"]["net"])
+    assert _dec(figures["total"]["quotes"]["quoted_net"]) == _dec(overall["totals"]["net"]) + _dec(in_stop["totals"]["net"])
+
+
+def test_a_draft_quote_is_not_quoted(pg_client, world, s3, gotenberg_stub):
+    _create(pg_client, world, _factors_budget(pg_client, world))
+    assert _figures(pg_client, world)["project_level"]["quotes"]["count"] == 0
+
+
+def test_budget_figures_are_the_budgets_own_numbers_and_follow_it_into_its_stop(pg_client, world):
+    one = _stop(pg_client, world, "Stop 1")
+    budget = _factors_budget(pg_client, world)
+    _move(pg_client, world, "budget", [budget["id"]], to=one["id"])
+    calculated = pg_client.get(f"/budgets/{budget['id']}/calculated", headers=_h(world, "owner")).json()
+
+    figures = _figures(pg_client, world)
+    mine = figures["stops"][0]["budget"]
+    assert mine["budget_id"] == budget["id"] and mine["budget_count"] == 1
+    assert _dec(mine["baseline_net"]) == _dec(calculated["totals"]["baseline"]["net"])
+    assert _dec(mine["net_with_extras"]) == _dec(calculated["totals"]["with_extras"]["net"])
+    assert figures["project_level"]["budget"] is None
+    assert _dec(figures["total"]["budget"]["baseline_net"]) == _dec(mine["baseline_net"])
+
+
+@pytest.mark.parametrize("role,sees_budget,sees_quotes,sees_invoices", [
+    ("owner", True, True, True),
+    ("accountant", True, True, True),
+    ("staff", False, False, False),
+])
+def test_figures_only_contain_what_the_role_may_see(pg_client, world, role, sees_budget, sees_quotes, sees_invoices):
+    _stop(pg_client, world, "Stop 1")
+    _factors_budget(pg_client, world)
+    figures = _figures(pg_client, world, role=role)
+    part = figures["project_level"]
+    assert (part["budget"] is not None) == sees_budget
+    assert (part["quotes"] is not None) == sees_quotes
+    assert (part["invoices"] is not None) == sees_invoices
+def _stop_with_strips_and_budget(pg_client, world):
+    from datetime import date
+
+    from apps.api.models.project import Project
+
+    project = _row(world["db"], Project, _project(world))
+    one = _stop(pg_client, world, "Stop 1 – Hamburg")
+    first = make_project_block(world["db"], world["company"], project, start_date=date(2026, 7, 6), end_date=date(2026, 7, 9))
+    second = make_project_block(world["db"], world["company"], project, start_date=date(2026, 7, 13), end_date=date(2026, 7, 14), type="post")
+    world["db"].commit()
+    _move(pg_client, world, "strip", [str(first.id), str(second.id)], to=one["id"])
+    budget = _factors_budget(pg_client, world)
+    _move(pg_client, world, "budget", [budget["id"]], to=one["id"])
+    return one, budget
+
+
+def test_duplicating_a_stop_shifts_its_strips_keeps_their_distance_and_copies_the_budget(pg_client, world):
+    one, budget = _stop_with_strips_and_budget(pg_client, world)
+    result = _duplicate(pg_client, world, one["id"], start="2026-08-03")
+
+    assert result["strips"] == 2 and result["budgets"] == 1
+    new = result["stop"]
+    assert new["id"] != one["id"] and new["name"] == "Stop 2"
+    # July 6 → August 3 is 28 days; both strips move by the same 28 days.
+    assert (new["start_date"], new["end_date"]) == ("2026-08-03", "2026-08-11")
+    assert new["counts"]["strips"] == 2 and new["counts"]["budgets"] == 1
+    # The original is untouched.
+    stops = {s["id"]: s for s in _stops(pg_client, world)["stops"]}
+    assert (stops[one["id"]]["start_date"], stops[one["id"]]["end_date"]) == ("2026-07-06", "2026-07-14")
+    assert stops[one["id"]]["counts"]["budgets"] == 1
+
+    # The copy of the budget is its own budget with the same numbers, unlocked and not primary.
+    copies = [b for b in pg_client.get(f"/projects/{_project(world)}/budgets", headers=_h(world)).json() if b["stop_id"] == new["id"]]
+    assert len(copies) == 1 and copies[0]["id"] != budget["id"] and copies[0]["is_primary"] is False
+    original = pg_client.get(f"/budgets/{budget['id']}/calculated", headers=_h(world)).json()["totals"]["baseline"]["net"]
+    copied = pg_client.get(f"/budgets/{copies[0]['id']}/calculated", headers=_h(world)).json()["totals"]["baseline"]["net"]
+    assert copied == original
+
+
+def test_duplicating_says_what_it_did_not_copy(pg_client, world):
+    one, _ = _stop_with_strips_and_budget(pg_client, world)
+    result = _duplicate(pg_client, world, one["id"])
+    assert any("Crew, gear, hotel stays and call sheets were not copied" in note for note in result["notes"])
+
+
+def test_a_stop_with_strips_needs_a_start_date_for_its_copy(pg_client, world):
+    one, _ = _stop_with_strips_and_budget(pg_client, world)
+    refused = _duplicate(pg_client, world, one["id"], start=None, expect=409)
+    assert "start date" in refused["detail"]
+    assert len(_stops(pg_client, world)["stops"]) == 1  # nothing was left behind
+
+
+def test_an_empty_stop_can_be_duplicated_without_a_date(pg_client, world):
+    one = _stop(pg_client, world, "Stop 1")
+    result = _duplicate(pg_client, world, one["id"], start=None)
+    assert result["strips"] == 0 and result["budgets"] == 0 and result["stop"]["name"] == "Stop 2"
+
+
+def test_duplicating_is_audited_on_the_new_stop(pg_client, world):
+    one, _ = _stop_with_strips_and_budget(pg_client, world)
+    result = _duplicate(pg_client, world, one["id"])
+    db = world["db"]
+    db.expire_all()
+    events = db.query(AuditEvent).filter(AuditEvent.entity_id == uuid.UUID(result["stop"]["id"])).all()
+    duplicated = [e for e in events if e.action == "project_stop.duplicated"]
+    assert len(duplicated) == 1
+    assert duplicated[0].changes["copied_from"][1] == one["id"] and duplicated[0].changes["strips"][1] == 2
+
+
+@pytest.mark.parametrize("role", ["accountant", "staff"])
+def test_readers_cannot_duplicate_a_stop(pg_client, world, role):
+    one = _stop(pg_client, world, "Stop 1")
+    _duplicate(pg_client, world, one["id"], start=None, expect=404, role=role)
+
+
+def test_a_producer_without_budget_rights_still_gets_the_strips_and_is_told_the_budget_stayed(pg_client, world, monkeypatch):
+    one, _ = _stop_with_strips_and_budget(pg_client, world)
+    from apps.api.middleware.company import Membership
+
+    real = Membership.can
+    monkeypatch.setattr(Membership, "can", lambda self, permission: False if permission == "budgets.edit" else real(self, permission))
+    result = _duplicate(pg_client, world, one["id"])
+    assert result["strips"] == 2 and result["budgets"] == 0
+    assert any("budget was not copied" in note for note in result["notes"])

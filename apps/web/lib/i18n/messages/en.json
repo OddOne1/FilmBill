@@ -1076,5 +1076,14 @@
   "stops.figures.projectLevel": "Project level",
   "stops.figures.total": "Whole project",
   "stops.figures.overall": "Overall quote {overall}, quotes of the {words} {stops}, difference {difference}.",
-  "stops.figures.net": "All amounts are net of VAT."
+  "stops.figures.net": "All amounts are net of VAT.",
+  "stops.duplicate": "Duplicate…",
+  "stops.duplicateTitle": "Start a new {word} from {name}",
+  "stops.duplicateHint": "The strips move to the new start date and keep their distance. The newest budget is copied, without extras. Crew, gear, hotel stays and call sheets are not copied.",
+  "stops.duplicateName": "Name of the new {word}",
+  "stops.duplicateStart": "First strip starts on",
+  "stops.duplicateNameFirst": "Give the new {word} a name first.",
+  "stops.duplicateDateFirst": "Choose the day the first strip should start; the other strips keep their distance to it.",
+  "stops.duplicateGo": "Duplicate",
+  "stops.duplicated": "{name} was created. Strips copied: {strips}, budgets copied: {budgets}."
 }

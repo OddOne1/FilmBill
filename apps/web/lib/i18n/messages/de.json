@@ -1099,5 +1099,14 @@
   "stops.figures.projectLevel": "Projektebene",
   "stops.figures.total": "Ganzes Projekt",
   "stops.figures.overall": "Gesamtangebot {overall}, Angebote der {words} {stops}, Unterschied {difference}.",
-  "stops.figures.net": "Alle Beträge netto, ohne Umsatzsteuer."
+  "stops.figures.net": "Alle Beträge netto, ohne Umsatzsteuer.",
+  "stops.duplicate": "Duplizieren …",
+  "stops.duplicateTitle": "Neuen Eintrag ({word}) aus {name} anlegen",
+  "stops.duplicateHint": "Die Streifen wandern auf das neue Startdatum und behalten ihren Abstand. Das neueste Budget wird ohne Extras kopiert. Crew, Equipment, Hotels und Callsheets werden nicht kopiert.",
+  "stops.duplicateName": "Name des neuen Eintrags ({word})",
+  "stops.duplicateStart": "Erster Streifen beginnt am",
+  "stops.duplicateNameFirst": "Zuerst einen Namen für den neuen Eintrag ({word}) eingeben.",
+  "stops.duplicateDateFirst": "Zuerst den Tag wählen, an dem der erste Streifen beginnen soll; die anderen Streifen behalten ihren Abstand dazu.",
+  "stops.duplicateGo": "Duplizieren",
+  "stops.duplicated": "{name} wurde angelegt. Streifen kopiert: {strips}, Budgets kopiert: {budgets}."
 }

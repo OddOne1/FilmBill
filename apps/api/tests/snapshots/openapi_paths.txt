@@ -444,6 +444,7 @@ POST /projects/{project_id}/status
 POST /projects/{project_id}/stays/{stay_id}/remove
 POST /projects/{project_id}/stops
 POST /projects/{project_id}/stops/move
+POST /projects/{project_id}/stops/{stop_id}/duplicate
 POST /projects/{project_id}/stops/{stop_id}/restore
 POST /projects/{project_id}/stops/{stop_id}/retire
 POST /quotes
