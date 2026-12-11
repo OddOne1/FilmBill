@@ -2124,4 +2124,6 @@ browser, migration 0045 on the server's data.
 
 Sie by default; each person can switch to du (joke question in Appearance, German only), D275.
 
+**Slice 2 — sign-in and first contact** (2026-12-11). Login (all steps incl. two-factor and forced enrolment), setup wizard, invitation, the account-security gate with the reset-address form, the password meter and its rules, backup codes, code boxes; language links under the sign-in card (signed out the cookie is the whole choice). `passwordSubmitBlock` now takes the translator. **Not yet German:** messages the API sends (they show as the server wrote them until the API-messages slice); the zxcvbn finding under the strength bar.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

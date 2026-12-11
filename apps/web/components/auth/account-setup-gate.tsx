@@ -33,6 +33,7 @@ import { PasswordField } from '@/components/auth/password-field'
 import { BackupEmailForm } from '@/components/auth/backup-email-form'
 import { PasswordSubmitNote } from '@/components/auth/password-submit-note'
 import { passwordSubmitBlock, usePasswordPolicy } from '@/lib/password-policy'
+import { useT } from '@/components/shared/i18n-provider'
 import type { PasswordStrength, SetPasswordResponse, User } from '@/types'
 
 /** Whether this user is still blocked, from what /auth/me reports.
@@ -65,6 +66,7 @@ export function accountSetupOutstanding(user: User | null): boolean {
 }
 
 export function AccountSetupGate({ user }: { user: User }) {
+  const t = useT()
   const { fetchUser, logout } = useAuthStore()
 
   const [password, setPassword] = React.useState('')
@@ -78,18 +80,21 @@ export function AccountSetupGate({ user }: { user: User }) {
   // see lib/password-policy.passwordSubmitBlock. Shared with the three
   // other password forms so a fix in one is a fix in all, which is precisely
   // what four copies of `!strength?.meetsPolicy` did not give us.
-  const submitBlock = passwordSubmitBlock({
-    password,
-    confirmPassword: confirm,
-    strength,
-    policy,
-  })
+  const submitBlock = passwordSubmitBlock(
+    {
+      password,
+      confirmPassword: confirm,
+      strength,
+      policy,
+    },
+    t,
+  )
 
   async function submitPassword(e: React.FormEvent) {
     e.preventDefault()
     setError('')
     if (password !== confirm) {
-      setError('The two passwords do not match')
+      setError(t('auth.passwordMismatch'))
       return
     }
     setBusy(true)
@@ -110,7 +115,7 @@ export function AccountSetupGate({ user }: { user: User }) {
       // The server decides whether the gate lifts, not this component.
       await fetchUser()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not set that password')
+      setError(err instanceof ApiError ? err.detail : t('gate.setFailed'))
     } finally {
       setBusy(false)
     }
@@ -125,16 +130,13 @@ export function AccountSetupGate({ user }: { user: User }) {
           </div>
           <div>
             <h1 className="text-lg font-semibold text-text-primary">
-              Finish securing your account
+              {t('gate.title')}
             </h1>
             {/* One sentence, as the spec asked — the reason, not a policy
                 lecture. Somebody who is blocked wants to know why and what to
                 do, in that order. */}
             <p className="mt-1 text-sm leading-relaxed text-text-secondary">
-              Until now a single mailbox could both receive your sign-in codes
-              and reset your password, which made it the whole account — so
-              every account now needs a password and a separate address for
-              password resets.
+              {t('gate.intro')}
             </p>
           </div>
         </div>
@@ -152,10 +154,10 @@ export function AccountSetupGate({ user }: { user: User }) {
               }
             />
             <h2 className="text-sm font-semibold text-text-primary">
-              1. Set a password
+              {t('gate.step1')}
             </h2>
             {!needsPassword && (
-              <span className="text-xs text-status-success">Done</span>
+              <span className="text-xs text-status-success">{t('gate.done')}</span>
             )}
           </div>
 
@@ -163,7 +165,7 @@ export function AccountSetupGate({ user }: { user: User }) {
             <form onSubmit={submitPassword} className="mt-4 space-y-4">
               <PasswordField
                 id="gate-password"
-                label="New password"
+                label={t('gate.newPassword')}
                 value={password}
                 onChange={(v) => {
                   setPassword(v)
@@ -182,7 +184,7 @@ export function AccountSetupGate({ user }: { user: User }) {
                   htmlFor="gate-password-confirm"
                   className="text-sm font-medium text-text-secondary"
                 >
-                  Confirm password
+                  {t('auth.confirmPassword')}
                 </label>
                 <input
                   id="gate-password-confirm"
@@ -207,13 +209,12 @@ export function AccountSetupGate({ user }: { user: User }) {
                 loading={busy}
                 disabled={!!submitBlock}
               >
-                Set password
+                {t('gate.setPassword')}
               </Button>
             </form>
           ) : (
             <p className="mt-2 text-xs text-text-tertiary">
-              Your password is set. You can change it later in Settings →
-              Profile.
+              {t('gate.passwordIsSet')}
             </p>
           )}
         </section>
@@ -232,13 +233,13 @@ export function AccountSetupGate({ user }: { user: User }) {
           <div className="flex items-center gap-2">
             <Mail className="h-4 w-4 text-accent" />
             <h2 className="text-sm font-semibold text-text-primary">
-              2. Add a password-reset address
+              {t('gate.step2')}
             </h2>
           </div>
 
           {needsPassword ? (
             <p className="mt-2 text-xs text-text-tertiary">
-              Set your password first.
+              {t('gate.setFirst')}
             </p>
           ) : (
             <div className="mt-4">
@@ -249,11 +250,11 @@ export function AccountSetupGate({ user }: { user: User }) {
 
         <div className="flex items-center justify-between border-t border-border pt-4">
           <p className="text-2xs text-text-tertiary">
-            Stuck? An administrator can unblock your account.
+            {t('gate.stuck')}
           </p>
           <Button variant="ghost" size="sm" onClick={logout}>
             <LogOut className="h-4 w-4" />
-            Sign out
+            {t('gate.signOut')}
           </Button>
         </div>
       </div>

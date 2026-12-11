@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * The one-time view of a set of backup codes, with the acknowledgement that
@@ -22,14 +23,15 @@ import { Button } from '@/components/ui/button'
 export function BackupCodes({
   codes,
   onAcknowledge,
-  title = 'Save your backup codes',
-  acknowledgeLabel = "I've saved these codes",
+  title,
+  acknowledgeLabel,
 }: {
   codes: string[]
   onAcknowledge: () => void
   title?: string
   acknowledgeLabel?: string
 }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
 
   async function handleCopy() {
@@ -46,10 +48,9 @@ export function BackupCodes({
   return (
     <div>
       <div className="mb-4">
-        <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{title ?? t('backup.title')}</h2>
         <p className="mt-1 text-xs text-text-secondary">
-          Each code works once, if you ever lose access to your second factor.
-          This is the only time they are shown.
+          {t('backup.text')}
         </p>
       </div>
 
@@ -61,10 +62,10 @@ export function BackupCodes({
 
       <div className="mt-4 flex flex-col gap-3">
         <Button type="button" variant="secondary" onClick={handleCopy} className="w-full">
-          {copied ? 'Copied' : 'Copy codes'}
+          {copied ? t('backup.copied') : t('backup.copy')}
         </Button>
         <Button type="button" size="lg" onClick={onAcknowledge} className="w-full">
-          {acknowledgeLabel}
+          {acknowledgeLabel ?? t('backup.saved')}
         </Button>
       </div>
     </div>

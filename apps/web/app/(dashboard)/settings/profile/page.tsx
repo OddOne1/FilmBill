@@ -16,6 +16,7 @@ import { PasswordField } from '@/components/auth/password-field'
 import { BackupEmailForm } from '@/components/auth/backup-email-form'
 import { PasswordSubmitNote } from '@/components/auth/password-submit-note'
 import { passwordSubmitBlock, usePasswordPolicy } from '@/lib/password-policy'
+import { useT } from '@/components/shared/i18n-provider'
 import { Mail } from 'lucide-react'
 import type {
   LoginResponse,
@@ -25,6 +26,7 @@ import type {
 } from '@/types'
 
 export default function ProfilePage() {
+  const t = useT()
   const { user, fetchUser, logout } = useAuthStore()
 
   const [firstName, setFirstName] = React.useState(user?.first_name ?? '')
@@ -282,12 +284,15 @@ async function handleAvatarCropped(blob: Blob) {
   }
 
   // the same shared rule the other three password forms use.
-  const passwordBlock = passwordSubmitBlock({
-    password: newPassword,
-    confirmPassword,
-    strength: passwordStrength,
-    policy: passwordPolicy,
-  })
+  const passwordBlock = passwordSubmitBlock(
+    {
+      password: newPassword,
+      confirmPassword,
+      strength: passwordStrength,
+      policy: passwordPolicy,
+    },
+    t,
+  )
 
   return (
     <div className="p-6 max-w-xl space-y-8">

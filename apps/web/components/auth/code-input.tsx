@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, KeyboardEvent, ClipboardEvent } from 'react'
 import { cn } from '@/lib/utils'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * The six-digit code boxes — auto-advance, backspace-to-previous, paste-fill,
@@ -41,6 +42,7 @@ export function CodeInput({
   invalid?: boolean
   autoFocus?: boolean
 }) {
+  const t = useT()
   const refs = useRef<(HTMLInputElement | null)[]>([])
 
   useEffect(() => {
@@ -95,7 +97,7 @@ export function CodeInput({
           type="text"
           inputMode="numeric"
           maxLength={1}
-          aria-label={`Digit ${i + 1}`}
+          aria-label={t('auth.digit', { n: i + 1 })}
           value={digit}
           onChange={(e) => handleChange(i, e.target.value)}
           onKeyDown={(e) => handleKeyDown(i, e)}

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import { SiteSettingsProvider } from '@/components/layout/site-settings-provider'
+import { AuthFooter } from '@/components/auth/auth-footer'
 import { fetchSiteSettingsServer, toPublicMediaUrl } from '@/lib/site-settings-server'
 
 export const metadata: Metadata = {
@@ -60,10 +61,8 @@ export default async function AuthLayout({
         {children}
       </div>
 
-      {/* Footer */}
-      <p className="relative mt-8 text-2xs text-text-tertiary">
-        Invoicing and production resources
-      </p>
+      {/* Footer: the language links and the tagline. */}
+      <AuthFooter />
     </div>
     </SiteSettingsProvider>
   )
