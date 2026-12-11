@@ -76,6 +76,7 @@ export function StopCell({
   words,
   canMove,
   onMoved,
+  prominent = false,
 }: {
   projectId: string
   kind: 'strip' | 'budget' | 'document'
@@ -87,6 +88,8 @@ export function StopCell({
   words: StopWords
   canMove: boolean
   onMoved: () => void | Promise<void>
+  /** A bordered button instead of a link: for panels where the move is the point. */
+  prominent?: boolean
 }) {
   const t = useT()
   const [open, setOpen] = React.useState(false)
@@ -102,7 +105,11 @@ export function StopCell({
           data-testid="stop-move-open"
           aria-label={`${t('stops.moveButton')} ${title}`}
           onClick={() => setOpen(true)}
-          className="text-xs text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
+          className={
+            prominent
+              ? 'rounded-md border border-border px-2 py-1 text-xs text-text-primary hover:bg-bg-secondary'
+              : 'text-xs text-text-secondary underline-offset-2 hover:text-text-primary hover:underline'
+          }
         >
           {t('stops.moveButton')}
         </button>

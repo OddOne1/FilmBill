@@ -422,15 +422,15 @@ describe('the strip panel', () => {
     expect(within(within(panel).getByTestId('day-type-control')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Apply'])
   })
 
-  it('moves and resizes through its fields', async () => {
+  it('resizes through its fields, and no longer offers Move/Duplicate to start on (drag covers it)', async () => {
     vi.mocked(api.post).mockResolvedValue(change() as never)
     await openDays()
     fireEvent.click(bar('b-main'))
     const panel = await screen.findByTestId('strip-panel')
 
-    fireEvent.change(within(panel).getByLabelText('Move to start on'), { target: { value: '2026-03-16' } })
-    fireEvent.click(within(panel).getByText('Move'))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/blocks/b-main/move', { start_date: '2026-03-16' }))
+    expect(within(panel).queryByLabelText('Move to start on')).toBeNull()
+    expect(within(panel).queryByLabelText('Duplicate to start on')).toBeNull()
+    expect(within(panel).queryByRole('button', { name: 'Duplicate' })).toBeNull()
 
     const end = within(panel).getByLabelText('Strip end')
     fireEvent.change(end, { target: { value: '2026-03-06' } })
@@ -438,6 +438,83 @@ describe('the strip panel', () => {
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith('/projects/p1/blocks/b-main/resize', { start_date: '2026-03-02', end_date: '2026-03-06', confirm: false }),
     )
+  })
+
+  it('Remove strip is the last thing in the panel, below the stop and everything else', async () => {
+    await openDays()
+    fireEvent.click(bar('b-main'))
+    const panel = await screen.findByTestId('strip-panel')
+    const remove = within(panel).getByRole('button', { name: 'Remove strip' })
+    // Nothing that is a control follows it inside the panel.
+    const following = Array.from(panel.querySelectorAll('button, input, select, textarea, a')).filter(
+      (el) => remove.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(following).toEqual([])
+  })
+
+  describe('multi-stop projects', () => {
+    const STOPS = ['s1', 's2'].map((id, index) => ({
+      id,
+      project_id: 'p1',
+      name: `Stop ${index + 1}`,
+      position: index + 1,
+      status: 'planning',
+      client_party_id: null,
+      client_name: null,
+      notes: null,
+      is_active: true,
+      start_date: null,
+      end_date: null,
+      counts: { strips: 0, budgets: 0, quotes: 0, invoices: 0, call_sheets: 0 },
+      created_at: '2026-12-10T00:00:00Z',
+      updated_at: '2026-12-10T00:00:00Z',
+    }))
+
+    function withStops(strip: CalendarStrip) {
+      current = calendar([strip])
+      const base = vi.mocked(api.get).getMockImplementation()!
+      vi.mocked(api.get).mockImplementation(async (path: string) => {
+        if (path === '/projects/p1/stops/figures') return { currency: 'EUR', stops: [] } as never
+        if (path.startsWith('/projects/p1/stops?') || path === '/projects/p1/stops')
+          return { stops: STOPS, stop_label: null, stop_label_plural: null, project_level: { strips: 1, budgets: 0, quotes: 0, invoices: 0, call_sheets: 0 } } as never
+        return base(path)
+      })
+    }
+
+    it('a strip made under All stops can be moved into a stop, with a preview first', async () => {
+      withStops({ ...MAIN, stop_id: null } as CalendarStrip)
+      vi.mocked(api.post).mockResolvedValue({ moved: false, to_stop_id: 's2', to_stop_name: 'Stop 2', items: [{ kind: 'strip', id: 'b-main', label: 'Main', from_stop_id: null, to_stop_id: 's2', finalized: false, follows: false, unchanged: false }], notes: [], changed: 1 } as never)
+      await openDays()
+      fireEvent.click(bar('b-main'))
+      const panel = await screen.findByTestId('strip-panel')
+      const row = await within(panel).findByTestId('strip-stop')
+      expect(within(row).getByTestId('stop-name')).toHaveTextContent('Project level')
+      fireEvent.click(within(row).getByTestId('stop-move-open'))
+      const select = await screen.findByLabelText('Move to')
+      fireEvent.change(select, { target: { value: 's2' } })
+      await waitFor(() =>
+        expect(api.post).toHaveBeenCalledWith('/projects/p1/stops/move', { kind: 'strip', ids: ['b-main'], to_stop_id: 's2', confirm: false }),
+      )
+      fireEvent.click(await screen.findByRole('button', { name: 'Move' }))
+      await waitFor(() =>
+        expect(api.post).toHaveBeenCalledWith('/projects/p1/stops/move', { kind: 'strip', ids: ['b-main'], to_stop_id: 's2', confirm: true }),
+      )
+    })
+
+    it('a strip that is already in a stop can move to another stop or back to project level', async () => {
+      withStops({ ...MAIN, stop_id: 's1' } as CalendarStrip)
+      await openDays()
+      fireEvent.click(bar('b-main'))
+      const panel = await screen.findByTestId('strip-panel')
+      const row = await within(panel).findByTestId('strip-stop')
+      expect(within(row).getByTestId('stop-name')).toHaveTextContent('Stop 1')
+      fireEvent.click(within(row).getByTestId('stop-move-open'))
+      const select = (await screen.findByLabelText('Move to')) as HTMLSelectElement
+      const options = Array.from(select.options).map((o) => o.textContent)
+      expect(options).toContain('Stop 2')
+      expect(options).not.toContain('Stop 1')
+      expect(options).toContain('Project level')
+    })
   })
 
   it('shows the strip’s old location text read-only, and a day’s location is a pick, not text (L1)', async () => {

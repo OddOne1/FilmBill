@@ -1,8 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { fillFrom } from '@/lib/date-fields'
-import { ChevronDown, ChevronRight, Copy, Plane, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Plane, Trash2, X } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
 import { InheritedTime } from '@/components/shared/inherited-time'
@@ -61,8 +60,6 @@ export function StripPanel({
   const [selected, setSelected] = React.useState<Set<IsoDate>>(new Set())
   const [anchor, setAnchor] = React.useState<IsoDate | null>(null)
   const [dayType, setDayType] = React.useState('')
-  const [moveTo, setMoveTo] = React.useState('')
-  const [duplicateTo, setDuplicateTo] = React.useState('')
   const [confirmRemove, setConfirmRemove] = React.useState(false)
   const days = dayByDate(strip)
   const dates = datesBetween(strip.start_date, strip.end_date)
@@ -364,46 +361,12 @@ export function StripPanel({
         )}
       </div>
 
+      {children}
+      {/* Last on purpose: Remove strip is the one action nobody reaches for by
+          accident, so it sits below everything else in the panel. Moving and
+          duplicating by date is done by dragging on the calendar. */}
       {canEdit && isStrip && (
-        <div className="mt-5 space-y-2 border-t border-border pt-4">
-          <form
-            className="flex flex-wrap items-end gap-1.5"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (!moveTo) return
-              void actions.run(() => api.post<BlockChange>(`${base}/move`, { start_date: moveTo }), t('sp.moveFailed'))
-            }}
-          >
-            <label className="text-xs text-text-secondary">
-              {t('sp.moveTo')}
-              <Input aria-label={t('sp.moveTo')} type="date" value={moveTo} onFocus={fillFrom(moveTo, strip.start_date, setMoveTo)} onChange={(event) => setMoveTo(event.target.value)} className="h-8" />
-            </label>
-            <ActionButton type="submit" disabled={!moveTo}>
-              {t('sp.move')}
-            </ActionButton>
-          </form>
-          <form
-            className="flex flex-wrap items-end gap-1.5"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (!duplicateTo) return
-              void actions.run(
-                () => api.post<BlockChange>(`${base}/duplicate`, { start_date: duplicateTo }),
-                t('sp.dupFailed'),
-              )
-            }}
-          >
-            <label className="text-xs text-text-secondary">
-              {t('sp.dupTo')}
-              <Input aria-label={t('sp.dupTo')} type="date" value={duplicateTo} onFocus={fillFrom(duplicateTo, strip.end_date, setDuplicateTo)} onChange={(event) => setDuplicateTo(event.target.value)} className="h-8" />
-            </label>
-            <ActionButton type="submit" disabled={!duplicateTo}>
-              <Copy className="h-3 w-3" /> {t('sp.dup')}
-            </ActionButton>
-          </form>
-          {(!moveTo || !duplicateTo) && (
-            <p className="text-[11px] text-text-tertiary">{t('sp.pickDate')}</p>
-          )}
+        <div className="mt-5 border-t border-border pt-4">
           <button
             type="button"
             onClick={() => setConfirmRemove(true)}
@@ -428,7 +391,6 @@ export function StripPanel({
           />
         </div>
       )}
-      {children}
     </aside>
   )
 }
