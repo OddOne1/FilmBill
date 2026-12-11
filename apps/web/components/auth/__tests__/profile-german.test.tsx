@@ -76,6 +76,13 @@ describe('profile, in German', () => {
     )
   })
 
+  it('carries the Appearance section on the same page, with the du/Sie question', () => {
+    render(german(<ProfilePage />))
+    expect(screen.getByRole('heading', { name: 'Darstellung' })).toBeInTheDocument()
+    expect(screen.getByTestId('formality-setting')).toHaveTextContent('Catering-Schlange')
+    expect(screen.getByRole('radio', { name: /Aber ich bitte Sie/ })).toHaveAttribute('aria-checked', 'true')
+  })
+
   it('uses du wording when the person chose du', () => {
     render(german(<ProfilePage />, 'du'))
     expect(screen.getByTestId('reset-code-destination')).toHaveTextContent(

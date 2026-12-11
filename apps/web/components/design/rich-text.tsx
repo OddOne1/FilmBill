@@ -3,6 +3,8 @@
 import * as React from 'react'
 import { Bold, Heading1, Heading2, Heading3, ImageIcon, Italic, Link2, List, ListOrdered, Pilcrow, Underline } from 'lucide-react'
 import { cn, resolveApiMediaUrl } from '@/lib/utils'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { AssetResponse } from './design-api'
 
 /**
@@ -119,6 +121,7 @@ export function RichTextEditor({
   disabled?: boolean
   label: string
 }) {
+  const t = useT()
   const ref = React.useRef<HTMLDivElement>(null)
   const last = React.useRef<string>('')
   const [linkOpen, setLinkOpen] = React.useState(false)
@@ -182,27 +185,27 @@ export function RichTextEditor({
     insertHtml(`<img data-asset-id="${asset.id}" data-size="m" src="${url}" alt="">`)
   }
 
-  const tools: { label: string; icon: React.ElementType; run: () => void }[] = [
-    { label: 'Bold', icon: Bold, run: () => exec('bold') },
-    { label: 'Italic', icon: Italic, run: () => exec('italic') },
-    { label: 'Underline', icon: Underline, run: () => exec('underline') },
-    { label: 'Bulleted list', icon: List, run: () => exec('insertUnorderedList') },
-    { label: 'Numbered list', icon: ListOrdered, run: () => exec('insertOrderedList') },
-    { label: 'Heading 1', icon: Heading1, run: () => exec('formatBlock', 'H1') },
-    { label: 'Heading 2', icon: Heading2, run: () => exec('formatBlock', 'H2') },
-    { label: 'Heading 3', icon: Heading3, run: () => exec('formatBlock', 'H3') },
-    { label: 'Paragraph', icon: Pilcrow, run: () => exec('formatBlock', 'P') },
+  const tools: { id: string; label: MessageKey; icon: React.ElementType; run: () => void }[] = [
+    { id: 'bold', label: 'dz.r.bold', icon: Bold, run: () => exec('bold') },
+    { id: 'italic', label: 'dz.r.italic', icon: Italic, run: () => exec('italic') },
+    { id: 'underline', label: 'dz.r.underline', icon: Underline, run: () => exec('underline') },
+    { id: 'bullets', label: 'dz.r.bullets', icon: List, run: () => exec('insertUnorderedList') },
+    { id: 'numbers', label: 'dz.r.numbers', icon: ListOrdered, run: () => exec('insertOrderedList') },
+    { id: 'h1', label: 'dz.r.h1', icon: Heading1, run: () => exec('formatBlock', 'H1') },
+    { id: 'h2', label: 'dz.r.h2', icon: Heading2, run: () => exec('formatBlock', 'H2') },
+    { id: 'h3', label: 'dz.r.h3', icon: Heading3, run: () => exec('formatBlock', 'H3') },
+    { id: 'p', label: 'dz.r.paragraph', icon: Pilcrow, run: () => exec('formatBlock', 'P') },
   ]
 
   return (
     <div className="space-y-1">
-      <div className="flex flex-wrap gap-0.5" role="toolbar" aria-label={`${label} formatting`}>
+      <div className="flex flex-wrap gap-0.5" role="toolbar" aria-label={t('dz.r.formatting', { label })}>
         {tools.map((tool) => (
           <button
-            key={tool.label}
+            key={tool.id}
             type="button"
-            title={tool.label}
-            aria-label={tool.label}
+            title={t(tool.label)}
+            aria-label={t(tool.label)}
             disabled={disabled}
             onMouseDown={(e) => e.preventDefault()}
             onClick={tool.run}
@@ -213,8 +216,8 @@ export function RichTextEditor({
         ))}
         <button
           type="button"
-          title="Link"
-          aria-label="Link"
+          title={t('dz.r.link')}
+          aria-label={t('dz.r.link')}
           disabled={disabled}
           onMouseDown={(e) => {
             e.preventDefault()
@@ -230,8 +233,8 @@ export function RichTextEditor({
         </button>
         <button
           type="button"
-          title="Image from the library"
-          aria-label="Image from the library"
+          title={t('dz.r.image')}
+          aria-label={t('dz.r.image')}
           disabled={disabled}
           onMouseDown={(e) => e.preventDefault()}
           onClick={addImage}
@@ -243,7 +246,7 @@ export function RichTextEditor({
       {linkOpen && (
         <div className="flex items-center gap-1">
           <input
-            aria-label="Link address"
+            aria-label={t('dz.r.linkAddress')}
             value={linkText}
             onChange={(e) => setLinkText(e.target.value)}
             className="h-7 flex-1 rounded border border-border bg-bg-primary px-2 text-xs"
@@ -254,7 +257,7 @@ export function RichTextEditor({
             onClick={() => {
               const href = safeHref(linkText)
               if (!href) {
-                setLinkError('A link must start with http://, https:// or mailto:.')
+                setLinkError(t('dz.r.linkError'))
                 return
               }
               ref.current?.focus()
@@ -263,7 +266,7 @@ export function RichTextEditor({
               setLinkOpen(false)
             }}
           >
-            Add link
+            {t('dz.r.addLink')}
           </button>
           {linkError && <span role="alert" className="text-[11px] text-status-error">{linkError}</span>}
         </div>
@@ -300,7 +303,7 @@ export function RichTextEditor({
         )}
       />
       <p className="text-[11px] text-text-tertiary">
-        Bold, italic, underline, lists, H1–H3, links and small images from the library. Anything else is removed when the sheet is saved.
+        {t('dz.r.note')}
       </p>
     </div>
   )

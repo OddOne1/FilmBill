@@ -29,6 +29,14 @@ vi.mock('@/lib/api', async () => {
   return { ...actual, api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }
 })
 
+// The Appearance section on this page changes the language and refreshes.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/settings/profile',
+  useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({}),
+}))
+
 const setTokens = vi.fn()
 vi.mock('@/lib/auth', () => ({ setTokens: (...a: unknown[]) => setTokens(...a) }))
 

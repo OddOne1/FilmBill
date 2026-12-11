@@ -2169,4 +2169,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 18 — company settings** (2026-12-11). General (`cg.*`), bank accounts (`ba.*`), accounting (`ac.*`), number series (`ns.*`), document texts (`dtx.*`), team and crew cell (`mb.*`, `tc.*`; `stopSentence(name, result, t)`), audit log (`al.*`), new company (`nc.*`), tax (`tx.*`, three tabs), the country picker's own words (`csel.*`) and `SaveRow` (`settings.saving`, `settings.saved`, `settings.saveChanges`). Country names themselves stay English (the list is shared with the API). Austrian bookkeeping terms (Einnahmen-Ausgaben-Rechnung, Soll-/Ist-Versteuerung) keep their names in both languages. The no-tax kind labels come from the API in both languages and the screen picks the reader's. Still English: Admin, Branding, Design.
 
+**Slice 19 — admin, branding and design in German** (web only, no migration): Admin (users, two-factor, services, mail settings and log), Branding and the Design screen (themes, layouts, editor, blocks). Shared `SlotText`; API-sent names translated web-side in `components/design/words.ts`. Open: API messages in the request's language, then date/number formats.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

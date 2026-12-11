@@ -2,10 +2,11 @@
  * Settings nav order, grouping and dividers.
  *
  * The order is a P0a decision that outlives P0a (see the comment on
- * settingsNavGroups): Profile · Appearance · Notifications | Branding ·
- * Design | Admin, with Design present from day one so the navigation never
- * reshuffles under people. Since D1 Design is gated on the company's
- * `design.view`, Branding and Admin on the installation role.
+ * settingsNavGroups): Profile · Notifications | Design | the company group |
+ * Admin, with Design present from day one so the navigation never
+ * reshuffles under people. Appearance is a part of the Profile page and
+ * Branding a tab of Admin (2026-12-11). Since D1 Design is gated on the
+ * company's `design.view`, Admin on the installation role.
  *
  * The interesting rule is the divider: the admin-only groups are
  * conditionally visible, so a separator placed by index would leave a stray
@@ -79,14 +80,17 @@ function dividerCount() {
 }
 
 describe('settings nav order', () => {
-  it('puts Branding and Design between Notifications and Admin, for a superadmin in a company', () => {
+  it('puts Design between Notifications and Admin, for a superadmin in a company', () => {
     isSuperAdmin = true
     seedCompany(['company.view', 'design.view'])
     renderNav()
 
-    expect(order().slice(0, 5)).toEqual(['Profile', 'Appearance', 'Notifications', 'Branding', 'Design'])
+    expect(order().slice(0, 3)).toEqual(['Profile', 'Notifications', 'Design'])
+    // Neither has an entry of its own any more.
+    expect(order()).not.toContain('Appearance')
+    expect(order()).not.toContain('Branding')
     expect(order().at(-1)).toBe('Admin')
-    // Three dividers: before Branding, before the company group, before Admin.
+    // Three dividers: before Design, before the company group, before Admin.
     expect(groups()).toHaveLength(4)
     expect(dividerCount()).toBe(3)
   })
@@ -100,14 +104,13 @@ describe('settings nav order', () => {
   })
 })
 
-describe('Design follows the company permission, Branding the installation role (D1)', () => {
-  it('shows Design to a member who may see designs, without Branding', () => {
+describe('Design follows the company permission (D1)', () => {
+  it('shows Design to a member who may see designs', () => {
     // Staff hold design.view: a crew member planning a shoot may look.
     seedCompany(['company.view', 'design.view'])
     renderNav()
     expect(order()).toContain('Design')
-    expect(order()).not.toContain('Branding')
-    // Design sits alone in the Branding group, which still gets its divider.
+    // Design sits in a group of its own, which still gets its divider.
     expect(groups()[1].textContent).toBe('Design')
   })
 
@@ -121,7 +124,7 @@ describe('Design follows the company permission, Branding the installation role 
     isSuperAdmin = true
     seedCompany(['company.view', 'audit.view'])
     renderNav()
-    expect(order()).toContain('Branding')
+    expect(order()).toContain('Admin')
     expect(order()).not.toContain('Design')
   })
 })
@@ -131,18 +134,17 @@ describe('dividers follow visibility', () => {
     isSuperAdmin = false
     renderNav()
 
-    expect(order()).toEqual(['Profile', 'Appearance', 'Notifications'])
+    expect(order()).toEqual(['Profile', 'Notifications'])
     // Both admin groups collapse away entirely rather than leaving a line
     // with nothing under it.
     expect(groups()).toHaveLength(1)
     expect(dividerCount()).toBe(0)
   })
 
-  it('hides Branding, Design and Admin together before the companies have loaded', () => {
+  it('hides Design and Admin together before the companies have loaded', () => {
     isSuperAdmin = false
     renderNav()
     expect(order()).not.toContain('Admin')
-    expect(order()).not.toContain('Branding')
     expect(order()).not.toContain('Design')
   })
 })

@@ -29,14 +29,19 @@ import { PlainTh, SortableTh, useSort } from "@/components/shared/sortable";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 import { EmailSettingsSection } from "@/components/settings/email-settings-section";
+import { BrandingSection } from "@/components/settings/branding-section";
 import { NoResetByEmailNote } from "@/components/settings/mail-visibility";
 import { useRouter } from "next/navigation";
 import { useUrlParam } from "@/lib/use-url-state";
 import { usePermissions } from "@/hooks/use-permissions";
 import { CompanySecurityPanel } from "@/components/settings/company-security-panel";
+import { useT, useIntlLocale, type TranslateFn } from "@/components/shared/i18n-provider";
+import { SlotText, SLOT } from "@/components/shared/slot-text";
+import type { MessageKey } from "@/lib/i18n/keys";
 import type { UserStatus, AdminUser } from "@/types";
 
 function BulkInviteDialog() {
+  const t = useT();
   const [open, setOpen] = React.useState(false);
   const [emails, setEmails] = React.useState("");
   const [loading, setLoading] = React.useState(false);
@@ -72,10 +77,10 @@ function BulkInviteDialog() {
         }
       }
       const parts: string[] = [];
-      if (sent > 0) parts.push(`${sent} invite(s) sent`);
+      if (sent > 0) parts.push(t("adm.bulk.sent", { count: sent }));
       if (skipped.length > 0)
-        parts.push(`${skipped.length} already registered`);
-      if (failed.length > 0) parts.push(`${failed.length} failed`);
+        parts.push(t("adm.bulk.already", { count: skipped.length }));
+      if (failed.length > 0) parts.push(t("adm.bulk.failedCount", { count: failed.length }));
       if (sent > 0 || skipped.length > 0) {
         setSuccess(parts.join(", "));
         if (failed.length === 0) {
@@ -84,10 +89,10 @@ function BulkInviteDialog() {
         }
       }
       if (failed.length > 0) {
-        setError(`Failed to invite: ${failed.join(", ")}`);
+        setError(t("adm.bulk.failedList", { emails: failed.join(", ") }));
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to send invites");
+      setError(err instanceof Error ? err.message : t("adm.bulk.failedSend"));
     } finally {
       setLoading(false);
     }
@@ -98,7 +103,7 @@ function BulkInviteDialog() {
       <Dialog.Trigger asChild>
         <Button variant="secondary" size="sm">
           <Users className="h-4 w-4" />
-          Bulk Invite
+          {t("adm.bulk.button")}
         </Button>
       </Dialog.Trigger>
 
@@ -110,16 +115,16 @@ function BulkInviteDialog() {
           </Dialog.Close>
 
           <Dialog.Title className="text-base font-semibold text-text-primary">
-            Bulk Invite Users
+            {t("adm.bulk.title")}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-text-secondary">
-            Enter email addresses separated by commas or newlines.
+            {t("adm.bulk.desc")}
           </Dialog.Description>
 
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium text-text-secondary">
-                Email addresses
+                {t("adm.bulk.emails")}
               </label>
               <textarea
                 value={emails}
@@ -140,10 +145,10 @@ function BulkInviteDialog() {
                 size="sm"
                 onClick={() => setOpen(false)}
               >
-                Close
+                {t("common.close")}
               </Button>
               <Button type="submit" size="sm" loading={loading}>
-                Send Invites
+                {t("adm.bulk.send")}
               </Button>
             </div>
           </form>
@@ -179,6 +184,7 @@ function useTimeZones(current: string): string[] {
 }
 
 function TimezoneSection() {
+  const t = useT();
   const { timezone, updateTimezone } = useSiteSettings();
   const [value, setValue] = React.useState(timezone);
   const [saving, setSaving] = React.useState(false);
@@ -210,7 +216,7 @@ function TimezoneSection() {
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to update timezone");
+      setError(err instanceof Error ? err.message : t("adm.tz.failed"));
     } finally {
       setSaving(false);
     }
@@ -220,20 +226,23 @@ function TimezoneSection() {
     <section className="rounded-lg border border-border bg-bg-secondary p-4 space-y-3">
       <div className="flex items-center gap-2">
         <Clock className="h-4 w-4 text-text-tertiary" />
-        <h2 className="text-sm font-semibold text-text-primary">Timezone</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t("adm.tz.title")}</h2>
       </div>
       <p className="text-xs text-text-secondary">
-        Scheduled maintenance runs overnight in this timezone — the Recently Deleted purge at
-        3:00 AM and the storage reconciliation sweep at 3:45 AM. Takes effect within 15 minutes;
-        no restart needed.
-        {nowThere && <> It&apos;s currently <strong>{nowThere}</strong> there.</>}
+        {t("adm.tz.desc")}
+        {nowThere && (
+          <>
+            {" "}
+            <SlotText text={t("adm.tz.now", { time: SLOT })} slot={<strong>{nowThere}</strong>} />
+          </>
+        )}
       </p>
       <div className="flex items-center gap-2">
         <label
           htmlFor="platform-timezone"
           className="text-xs font-medium text-text-tertiary whitespace-nowrap"
         >
-          Platform Timezone
+          {t("adm.tz.label")}
         </label>
         <select
           id="platform-timezone"
@@ -256,9 +265,9 @@ function TimezoneSection() {
           disabled={value === timezone}
           className="h-8 px-3 text-xs"
         >
-          Save
+          {t("common.save")}
         </Button>
-        {saved && <span className="text-xs text-status-success">Saved</span>}
+        {saved && <span className="text-xs text-status-success">{t("adm.saved")}</span>}
       </div>
       {error && <p className="text-xs text-status-error">{error}</p>}
     </section>
@@ -268,22 +277,22 @@ function TimezoneSection() {
 
 // ─── Delete confirmation dialog (task 1, 2026-07-23) ───────────────────────
 // Permanent, irreversible -- gated behind typing the literal text "DELETE".
-function userStatusBadge(status: UserStatus) {
+function userStatusBadge(status: UserStatus, t: TranslateFn) {
   const map: Record<UserStatus, { label: string; className: string }> = {
     active: {
-      label: "Active",
+      label: t("adm.status.active"),
       className: "bg-status-success/15 text-status-success",
     },
     deactivated: {
-      label: "Deactivated",
+      label: t("adm.status.deactivated"),
       className: "bg-status-error/15 text-status-error",
     },
     pending_invite: {
-      label: "Pending",
+      label: t("adm.status.pending_invite"),
       className: "bg-status-warning/15 text-status-warning",
     },
     pending_verification: {
-      label: "Unverified",
+      label: t("adm.status.pending_verification"),
       className: "bg-bg-tertiary text-text-secondary",
     },
   };
@@ -326,6 +335,7 @@ function UserGroupBlock({
   defaultCollapsed?: boolean;
   renderRow: (u: AdminUser) => React.ReactNode;
 }) {
+  const t = useT();
   // One sort per block, so sorting Admins leaves Members alone.
   const { sorted, sort } = useSort(users, USER_SORT, { key: "user" });
 
@@ -342,11 +352,11 @@ function UserGroupBlock({
       <table className="w-full text-sm min-w-[640px]">
         <thead>
           <tr className="border-b border-t border-border bg-bg-tertiary">
-            <SortableTh label="User" sortKey="user" sort={sort} />
-            <SortableTh label="Role" sortKey="role" sort={sort} />
-            <SortableTh label="Status" sortKey="status" sort={sort} />
-            <SortableTh label="Joined" sortKey="joined" sort={sort} />
-            <PlainTh label="Actions" align="right" />
+            <SortableTh label={t("adm.col.user")} sortKey="user" sort={sort} />
+            <SortableTh label={t("adm.col.role")} sortKey="role" sort={sort} />
+            <SortableTh label={t("adm.col.status")} sortKey="status" sort={sort} />
+            <SortableTh label={t("adm.col.joined")} sortKey="joined" sort={sort} />
+            <PlainTh label={t("adm.col.actions")} align="right" />
           </tr>
         </thead>
         <tbody>{sorted.map(renderRow)}</tbody>
@@ -377,6 +387,7 @@ function UserGroupBlock({
 const SINGLE_SUPERADMIN_DISMISSED_KEY = "fb_single_superadmin_dismissed";
 
 function SingleSuperadminBanner({ superadminCount }: { superadminCount: number }) {
+  const t = useT();
   const [dismissed, setDismissed] = React.useState(true);
 
   React.useEffect(() => {
@@ -400,15 +411,10 @@ function SingleSuperadminBanner({ superadminCount }: { superadminCount: number }
       <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-text-primary">
-          This instance has only one administrator
+          {t("adm.single.title")}
         </p>
         <p className="mt-1 text-xs leading-relaxed text-text-secondary">
-          Administrators are what unblock a locked-out account — clearing
-          someone&apos;s account-setup requirement, or resetting their
-          two-factor authentication. Neither of those works on yourself, so
-          with one administrator there is no in-app way back if it is your own
-          account that gets stuck. Make a second person an administrator
-          below.
+          {t("adm.single.body")}
         </p>
       </div>
       <button
@@ -423,7 +429,7 @@ function SingleSuperadminBanner({ superadminCount }: { superadminCount: number }
           }
         }}
         className="shrink-0 text-text-tertiary transition-colors hover:text-text-secondary"
-        aria-label="Dismiss"
+        aria-label={t("adm.dismiss")}
       >
         <X className="h-4 w-4" />
       </button>
@@ -433,6 +439,8 @@ function SingleSuperadminBanner({ superadminCount }: { superadminCount: number }
 
 
 function UsersTab() {
+  const t = useT();
+  const intlLocale = useIntlLocale();
   const { user, isSuperAdmin } = useAuthStore();
 
   const { data: usersResp, isLoading: loadingUsers } = useSWR<AdminUser[]>(
@@ -446,7 +454,7 @@ function UsersTab() {
       mutate("/admin/users");
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : "Failed to deactivate user";
+        err instanceof Error ? err.message : t("adm.err.deactivate");
       alert(message);
     }
   };
@@ -457,7 +465,7 @@ function UsersTab() {
       mutate("/admin/users");
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : "Failed to reactivate user";
+        err instanceof Error ? err.message : t("adm.err.reactivate");
       alert(message);
     }
   };
@@ -496,12 +504,7 @@ function UsersTab() {
     // Confirmed first: this waives a security requirement for a named
     // person, and it is one click away from the Deactivate button.
     if (
-      !window.confirm(
-        `Let ${u.email} back into the app without finishing account setup?\n\n` +
-          `They will still be asked to set a password and confirm a ` +
-          `password-reset address in Settings → Profile. This is recorded in ` +
-          `the activity log.`,
-      )
+      !window.confirm(t("adm.gate.confirm", { email: u.email }))
     ) {
       return;
     }
@@ -510,7 +513,7 @@ function UsersTab() {
       mutate("/admin/users");
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : "Failed to clear the account gate";
+        err instanceof Error ? err.message : t("adm.err.gate");
       alert(message);
     }
   };
@@ -526,7 +529,7 @@ function UsersTab() {
       mutate("/admin/users");
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : "Failed to update user role";
+        err instanceof Error ? err.message : t("adm.err.role");
       alert(message);
     }
   };
@@ -590,15 +593,15 @@ function UsersTab() {
         {u.role === "superadmin" ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">
             <Shield className="h-3 w-3" />
-            Admin
+            {t("adm.role.admin")}
           </span>
         ) : (
-          <span className="text-xs text-text-tertiary">User</span>
+          <span className="text-xs text-text-tertiary">{t("adm.role.user")}</span>
         )}
       </td>
-      <td className="px-4 py-3">{userStatusBadge(u.status)}</td>
+      <td className="px-4 py-3">{userStatusBadge(u.status, t)}</td>
       <td className="px-4 py-3 text-xs text-text-tertiary">
-        {u.created_at ? new Date(u.created_at).toLocaleDateString() : "—"}
+        {u.created_at ? new Date(u.created_at).toLocaleDateString(intlLocale) : "—"}
       </td>
       <td className="px-4 py-3">
         <div className="flex items-center justify-end gap-2">
@@ -612,11 +615,11 @@ function UsersTab() {
               {copiedId === u.id ? (
                 <>
                   <Check className="h-3.5 w-3.5 text-status-success" />{" "}
-                  Copied
+                  {t("adm.copied")}
                 </>
               ) : (
                 <>
-                  <Link2 className="h-3.5 w-3.5" /> Copy Invite Link
+                  <Link2 className="h-3.5 w-3.5" /> {t("adm.copyLink")}
                 </>
               )}
             </Button>
@@ -626,7 +629,7 @@ function UsersTab() {
               rather than the button failing in silence. */}
           {copyFailed && copyFailed.endsWith(u.invite_token ?? "\u0000") && (
             <span className="max-w-[22rem] break-all text-xs text-text-tertiary">
-              Could not reach the clipboard — copy this link:{" "}
+              {t("adm.clipboard")}{" "}
               <code className="text-text-secondary">{copyFailed}</code>
             </span>
           )}
@@ -644,11 +647,13 @@ function UsersTab() {
               className="gap-1"
               title={
                 u.must_set_password
-                  ? "No password set, and no confirmed password-reset address"
-                  : `Password-reset address: ${u.backup_email_state}`
+                  ? t("adm.gate.noPassword")
+                  : t("adm.gate.resetAddress", {
+                      state: t(`adm.gate.state.${u.backup_email_state}` as MessageKey),
+                    })
               }
             >
-              <UserCheck className="h-3.5 w-3.5" /> Clear Setup Block
+              <UserCheck className="h-3.5 w-3.5" /> {t("adm.gate.clear")}
             </Button>
           )}
           {u.id !== user?.id && (
@@ -657,7 +662,7 @@ function UsersTab() {
               size="sm"
               onClick={() => handleToggleAdmin(u.id, u.role === "superadmin")}
             >
-              {u.role === "superadmin" ? "Remove Admin" : "Make Admin"}
+              {u.role === "superadmin" ? t("adm.removeAdmin") : t("adm.makeAdmin")}
             </Button>
           )}
           {u.id !== user?.id && u.two_factor_enabled && (
@@ -670,7 +675,7 @@ function UsersTab() {
               onClick={() => handleDeactivate(u.id)}
               className="text-status-error hover:text-status-error"
             >
-              Deactivate
+              {t("adm.deactivate")}
             </Button>
           ) : u.id !== user?.id && u.status === "deactivated" ? (
             <Button
@@ -678,10 +683,10 @@ function UsersTab() {
               size="sm"
               onClick={() => handleReactivate(u.id)}
             >
-              Reactivate
+              {t("adm.reactivate")}
             </Button>
           ) : u.id === user?.id ? (
-            <span className="text-xs text-text-tertiary italic">You</span>
+            <span className="text-xs text-text-tertiary italic">{t("adm.you")}</span>
           ) : null}
         </div>
       </td>
@@ -705,12 +710,12 @@ function UsersTab() {
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <h2 className="text-sm font-semibold text-text-primary">
-            Platform Users
+            {t("adm.users.title")}
           </h2>
           <div className="flex items-center gap-2">
             <Input
               icon={<Search className="h-3.5 w-3.5" />}
-              placeholder="Search by name or email"
+              placeholder={t("adm.users.search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-8 w-56 text-xs"
@@ -732,34 +737,34 @@ function UsersTab() {
           <div className="rounded-lg border border-border bg-bg-secondary">
             <EmptyState
               icon={Users}
-              title="No users"
-              description="Users will appear here once they register or are invited."
+              title={t("adm.users.none")}
+              description={t("adm.users.noneDesc")}
             />
           </div>
         ) : admins.length === 0 && members.length === 0 && deactivated.length === 0 ? (
           <div className="rounded-lg border border-border bg-bg-secondary">
             <EmptyState
               icon={Search}
-              title="No matching users"
-              description="Try a different name or email."
+              title={t("adm.users.noMatch")}
+              description={t("adm.users.noMatchDesc")}
             />
           </div>
         ) : (
           <div className="space-y-4">
             <UserGroupBlock
-              title="Admins"
+              title={t("adm.group.admins")}
               users={admins}
               storageKey="admin-admins"
               renderRow={renderRow}
             />
             <UserGroupBlock
-              title="Members"
+              title={t("adm.group.members")}
               users={members}
               storageKey="admin-members"
               renderRow={renderRow}
             />
             <UserGroupBlock
-              title="Deactivated"
+              title={t("adm.group.deactivated")}
               users={deactivated}
               storageKey="admin-deactivated"
               // Unchanged: this one has always started closed.
@@ -775,13 +780,14 @@ function UsersTab() {
 
 // ─── The page: tabs instead of one long list ────────────────────────────────
 
-type AdminTab = "users" | "security" | "email" | "system";
+type AdminTab = "users" | "security" | "email" | "branding" | "system";
 
-const ADMIN_TABS: { value: AdminTab; label: string; installation: boolean }[] = [
-  { value: "users", label: "Users", installation: true },
-  { value: "security", label: "Security", installation: false },
-  { value: "email", label: "Email", installation: true },
-  { value: "system", label: "System", installation: true },
+const ADMIN_TABS: { value: AdminTab; label: MessageKey; installation: boolean }[] = [
+  { value: "users", label: "adm.tab.users", installation: true },
+  { value: "security", label: "adm.tab.security", installation: false },
+  { value: "email", label: "adm.tab.email", installation: true },
+  { value: "branding", label: "settings.nav.branding", installation: true },
+  { value: "system", label: "adm.tab.system", installation: true },
 ];
 
 /**
@@ -793,19 +799,20 @@ const ADMIN_TABS: { value: AdminTab; label: string; installation: boolean }[] = 
  * two-factor and password stay in Settings → Profile.
  */
 export default function AdminPage() {
+  const t = useT();
   const { user, isSuperAdmin } = useAuthStore();
   const { can, loaded } = usePermissions();
   const router = useRouter();
   const canCompanySecurity = loaded && can("company.settings.edit");
 
-  const tabs = ADMIN_TABS.filter((t) =>
-    t.installation ? isSuperAdmin : isSuperAdmin || canCompanySecurity,
+  const tabs = ADMIN_TABS.filter((tab) =>
+    tab.installation ? isSuperAdmin : isSuperAdmin || canCompanySecurity,
   );
   const [wanted, setTab] = useUrlParam<AdminTab>("tab", "users", {
-    allowed: ["users", "security", "email", "system"],
+    allowed: ["users", "security", "email", "branding", "system"],
   });
   // A tab the person may not use falls back to the first one they may.
-  const tab = tabs.some((t) => t.value === wanted) ? wanted : tabs[0]?.value;
+  const tab = tabs.some((x) => x.value === wanted) ? wanted : tabs[0]?.value;
 
   React.useEffect(() => {
     if (user && loaded && !isSuperAdmin && !canCompanySecurity) {
@@ -822,18 +829,18 @@ export default function AdminPage() {
           <Shield className="h-5 w-5 text-accent" />
         </div>
         <div>
-          <h1 className="text-xl font-semibold text-text-primary">Admin</h1>
+          <h1 className="text-xl font-semibold text-text-primary">{t("settings.nav.admin")}</h1>
           <p className="text-sm text-text-secondary">
             {isSuperAdmin
-              ? "Manage platform users, security, email and system settings."
-              : "Security rules for your company."}
+              ? t("adm.sub.super")
+              : t("adm.sub.company")}
           </p>
         </div>
       </div>
 
       <div
         role="tablist"
-        aria-label="Admin"
+        aria-label={t("settings.nav.admin")}
         className="flex gap-1 border-b border-border"
       >
         {tabs.map(({ value, label }) => (
@@ -850,7 +857,7 @@ export default function AdminPage() {
                 : "border-transparent text-text-secondary hover:text-text-primary",
             )}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
@@ -863,6 +870,7 @@ export default function AdminPage() {
         </div>
       )}
       {tab === "email" && isSuperAdmin && <EmailSettingsSection />}
+      {tab === "branding" && isSuperAdmin && <BrandingSection />}
       {tab === "system" && isSuperAdmin && (
         <div className="space-y-6">
           <TimezoneSection />

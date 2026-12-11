@@ -8,6 +8,7 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { designApi, errorText, type Catalog } from '@/components/design/design-api'
 import { ThemesTab } from '@/components/design/themes-tab'
 import { LayoutsTab } from '@/components/design/layouts-tab'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * Settings → Branding → Design (D1): the company's document themes and
@@ -19,6 +20,7 @@ import { LayoutsTab } from '@/components/design/layouts-tab'
  * look at and the page says why nothing can be changed (rule 17c).
  */
 export default function DesignPage() {
+  const t = useT()
   const { can, loaded } = usePermissions()
   const canView = loaded && can('design.view')
   const canEdit = loaded && can('design.edit')
@@ -33,12 +35,12 @@ export default function DesignPage() {
     designApi
       .catalog()
       .then(setCatalog)
-      .catch((e) => setError(errorText(e, 'The design settings could not be loaded. Reload the page.')))
-  }, [canView])
+      .catch((e) => setError(errorText(e, t('dz.loadFailed'))))
+  }, [canView, t])
 
   const switchTo = (next: 'themes' | 'layouts') => {
     if (next === tab) return
-    if (dirty.current && !window.confirm('You have unsaved changes. Leave without saving them?')) return
+    if (dirty.current && !window.confirm(t('dz.leavePage'))) return
     dirty.current = false
     setTab(next)
   }
@@ -50,22 +52,21 @@ export default function DesignPage() {
           <LayoutTemplate className="h-5 w-5 text-accent" />
         </div>
         <div className="flex-1">
-          <h1 className="text-lg font-semibold text-text-primary">Design</h1>
+          <h1 className="text-lg font-semibold text-text-primary">{t('settings.nav.design')}</h1>
           <p className="text-sm text-text-secondary">
-            How your sheets look: themes (colours, fonts, text styles) and sheet layouts (blocks on the page).
+            {t('dz.subtitle')}
           </p>
         </div>
       </div>
 
       {loaded && !canView && (
         <p className="rounded border border-border bg-bg-secondary px-3 py-2 text-sm text-text-secondary">
-          Your role in this company does not include the document designs.
+          {t('dz.noView')}
         </p>
       )}
       {canView && !canEdit && (
         <p className="rounded border border-border bg-bg-secondary px-3 py-2 text-sm text-text-secondary" data-testid="read-only-note">
-          You can look at the designs but not change them: changing designs needs the design editing permission, which
-          owners, admins and producers have.
+          {t('dz.readOnly')}
         </p>
       )}
       {error && (
@@ -76,11 +77,11 @@ export default function DesignPage() {
 
       {canView && (
         <>
-          <div role="tablist" aria-label="Design" className="flex gap-1 border-b border-border">
+          <div role="tablist" aria-label={t('settings.nav.design')} className="flex gap-1 border-b border-border">
             {(
               [
-                ['themes', 'Themes'],
-                ['layouts', 'Sheet layouts'],
+                ['themes', t('dz.tab.themes')],
+                ['layouts', t('dz.tab.layouts')],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -105,7 +106,7 @@ export default function DesignPage() {
               <LayoutsTab catalog={catalog} canEdit={canEdit} onDirtyChange={(d) => (dirty.current = d)} />
             )
           ) : (
-            !error && <p className="text-sm text-text-tertiary">Loading…</p>
+            !error && <p className="text-sm text-text-tertiary">{t('common.loading')}</p>
           )}
         </>
       )}

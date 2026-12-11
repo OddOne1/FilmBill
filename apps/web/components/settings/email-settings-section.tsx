@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailSettings, MAIL_STATUS_KEY } from "@/hooks/use-email-settings";
 import { MailInEffectBox, MailStatusPanel, RecentMail } from "@/components/settings/mail-visibility";
+import { useT } from "@/components/shared/i18n-provider";
+import type { MessageKey } from "@/lib/i18n/keys";
 
 // ─── Email / SMTP settings (2026-07-30) ─────────────────────────────────────
 // Deliberately backed by its own superadmin-only endpoint, NOT /site-settings
@@ -20,25 +22,26 @@ type SmtpSecurity = "starttls" | "implicit_tls" | "none";
  *  rather than the way the column spells them. The port each one
  *  usually goes with is in the hint, because that is the thing people
  *  actually get wrong. */
-const SMTP_SECURITY_OPTIONS: { value: SmtpSecurity; label: string; hint: string }[] = [
+const SMTP_SECURITY_OPTIONS: { value: SmtpSecurity; label: MessageKey; hint: MessageKey }[] = [
   {
     value: "starttls",
-    label: "STARTTLS",
-    hint: "Connects in the clear, then upgrades to TLS. Usually port 587. Correct for Microsoft 365, Gmail and most hosted relays.",
+    label: "es.sec.starttls.label",
+    hint: "es.sec.starttls.hint",
   },
   {
     value: "implicit_tls",
-    label: "SSL/TLS (implicit)",
-    hint: "Encrypted from the first byte. Usually port 465.",
+    label: "es.sec.implicit.label",
+    hint: "es.sec.implicit.hint",
   },
   {
     value: "none",
-    label: "None",
-    hint: "No encryption at all. Only for a relay on a network you trust — credentials and message bodies travel in the clear.",
+    label: "es.sec.none.label",
+    hint: "es.sec.none.hint",
   },
 ];
 
 export function EmailSettingsSection() {
+  const t = useT();
   const {
     settings,
     isLoading,
@@ -146,7 +149,7 @@ export function EmailSettingsSection() {
       setAwsSecret("");
       setSaved(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to save email settings");
+      setError(err instanceof Error ? err.message : t("es.failed"));
     } finally {
       setSaving(false);
     }
@@ -161,7 +164,7 @@ export function EmailSettingsSection() {
     } catch (err: unknown) {
       setTestResult({
         ok: false,
-        detail: err instanceof Error ? err.message : "Could not send test email",
+        detail: err instanceof Error ? err.message : t("es.testFailed"),
       });
     } finally {
       setTesting(false);
@@ -176,17 +179,17 @@ export function EmailSettingsSection() {
     <section className="rounded-lg border border-border bg-bg-secondary p-4 space-y-4">
       <div className="flex items-center gap-2">
         <Mail className="h-4 w-4 text-text-tertiary" />
-        <h2 className="text-sm font-semibold text-text-primary">Email &amp; SMTP</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t("es.title")}</h2>
       </div>
 
       <p className="text-xs text-text-secondary">
         {isLoading
-          ? "Loading…"
+          ? t("common.loading")
           : settings?.using_env_fallback
-            ? `Currently using the server environment configuration${
-                settings?.effective_smtp_host ? ` (${settings.effective_smtp_host})` : ""
-              }. Anything you set here overrides it.`
-            : "Using the settings saved here. Any field you leave empty falls back to the server environment."}
+            ? settings?.effective_smtp_host
+              ? t("es.envHost", { host: settings.effective_smtp_host })
+              : t("es.env")
+            : t("es.savedHere")}
       </p>
 
       {/* M1: the sentence above in concrete terms — every field a send uses
@@ -203,7 +206,7 @@ export function EmailSettingsSection() {
       <MailStatusPanel />
 
       <div className="flex items-center gap-2">
-        <label className="text-xs font-medium text-text-tertiary w-28 shrink-0">Provider</label>
+        <label className="text-xs font-medium text-text-tertiary w-28 shrink-0">{t("es.provider")}</label>
         <select
           value={provider}
           onChange={(e) => setProvider(e.target.value)}
@@ -216,11 +219,11 @@ export function EmailSettingsSection() {
 
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-text-tertiary">From address</label>
+          <label className="text-xs font-medium text-text-tertiary">{t("es.fromAddress")}</label>
           <input className={inputClass} value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} placeholder="noreply@example.com" />
         </div>
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-text-tertiary">From name</label>
+          <label className="text-xs font-medium text-text-tertiary">{t("es.fromName")}</label>
           <input className={inputClass} value={fromName} onChange={(e) => setFromName(e.target.value)} placeholder="FilmBill" />
         </div>
       </div>
@@ -228,33 +231,33 @@ export function EmailSettingsSection() {
       {provider === "smtp" ? (
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-text-tertiary">SMTP host</label>
+            <label className="text-xs font-medium text-text-tertiary">{t("es.host")}</label>
             <input className={inputClass} value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.office365.com" />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-text-tertiary">Port</label>
+            <label className="text-xs font-medium text-text-tertiary">{t("es.port")}</label>
             <input className={inputClass} type="number" value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} placeholder="587" />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-text-tertiary">Username</label>
+            <label className="text-xs font-medium text-text-tertiary">{t("es.user")}</label>
             <input className={inputClass} value={smtpUser} onChange={(e) => setSmtpUser(e.target.value)} autoComplete="off" />
           </div>
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-text-tertiary">
-              Password {settings?.smtp_password_set && <span className="text-text-tertiary">(saved)</span>}
+              {t("es.password")} {settings?.smtp_password_set && <span className="text-text-tertiary">{t("es.savedTag")}</span>}
             </label>
             <input
               className={inputClass}
               type="password"
               value={smtpPassword}
               onChange={(e) => setSmtpPassword(e.target.value)}
-              placeholder={settings?.smtp_password_set ? "Leave blank to keep current" : "Not set"}
+              placeholder={settings?.smtp_password_set ? t("es.keep") : t("es.notSet")}
               autoComplete="new-password"
             />
           </div>
           <div className="col-span-2 space-y-1.5">
             <label className="text-xs font-medium text-text-tertiary" htmlFor="smtp-security">
-              Encryption
+              {t("es.encryption")}
             </label>
             <select
               id="smtp-security"
@@ -264,36 +267,36 @@ export function EmailSettingsSection() {
             >
               {SMTP_SECURITY_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {t(opt.label)}
                 </option>
               ))}
             </select>
             <p className="text-xs text-text-tertiary">
-              {SMTP_SECURITY_OPTIONS.find((o) => o.value === smtpSecurity)?.hint}
+              {t(SMTP_SECURITY_OPTIONS.find((o) => o.value === smtpSecurity)?.hint ?? "es.sec.starttls.hint")}
             </p>
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-text-tertiary">Access key ID</label>
+            <label className="text-xs font-medium text-text-tertiary">{t("es.accessKey")}</label>
             <input className={inputClass} value={awsKeyId} onChange={(e) => setAwsKeyId(e.target.value)} autoComplete="off" />
           </div>
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-text-tertiary">
-              Secret access key {settings?.aws_mail_secret_access_key_set && <span className="text-text-tertiary">(saved)</span>}
+              {t("es.secretKey")} {settings?.aws_mail_secret_access_key_set && <span className="text-text-tertiary">{t("es.savedTag")}</span>}
             </label>
             <input
               className={inputClass}
               type="password"
               value={awsSecret}
               onChange={(e) => setAwsSecret(e.target.value)}
-              placeholder={settings?.aws_mail_secret_access_key_set ? "Leave blank to keep current" : "Not set"}
+              placeholder={settings?.aws_mail_secret_access_key_set ? t("es.keep") : t("es.notSet")}
               autoComplete="new-password"
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-text-tertiary">Region</label>
+            <label className="text-xs font-medium text-text-tertiary">{t("es.region")}</label>
             <input className={inputClass} value={awsRegion} onChange={(e) => setAwsRegion(e.target.value)} placeholder="ap-south-1" />
           </div>
         </div>
@@ -301,21 +304,21 @@ export function EmailSettingsSection() {
 
       <div className="flex items-center gap-2">
         <Button variant="secondary" size="sm" onClick={handleSave} loading={saving} className="h-8 px-3 text-xs">
-          Save
+          {t("common.save")}
         </Button>
-        {saved && <span className="text-xs text-status-success">Saved.</span>}
+        {saved && <span className="text-xs text-status-success">{t("settings.saved")}</span>}
         {error && <span className="text-xs text-status-error">{error}</span>}
       </div>
 
       <div className="border-t border-border pt-3 space-y-2">
         <label className="text-xs font-medium text-text-tertiary">
-          Send a test email using the saved settings
+          {t("es.testLabel")}
         </label>
         <div className="flex items-center gap-2">
           <input
             className={inputClass + " max-w-xs"}
             type="email"
-            aria-label="Send the test to"
+            aria-label={t("es.testTo")}
             value={testTo}
             onChange={(e) => {
               testToTouched.current = true;
@@ -332,12 +335,12 @@ export function EmailSettingsSection() {
             className="h-8 px-3 text-xs"
           >
             <Send className="h-3.5 w-3.5" />
-            Send test
+            {t("es.sendTest")}
           </Button>
         </div>
         {/* 17c: the button is disabled only for an empty box, and says so. */}
         {!testTo.trim() && (
-          <p className="text-xs text-text-tertiary">Enter an address to send the test to.</p>
+          <p className="text-xs text-text-tertiary">{t("es.enterAddress")}</p>
         )}
         {testResult && (
           <p

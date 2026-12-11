@@ -17,6 +17,7 @@ import { BackupEmailForm } from '@/components/auth/backup-email-form'
 import { PasswordSubmitNote } from '@/components/auth/password-submit-note'
 import { passwordSubmitBlock, usePasswordPolicy } from '@/lib/password-policy'
 import { useT } from '@/components/shared/i18n-provider'
+import { AppearanceSection } from '@/components/settings/appearance-section'
 import { Mail } from 'lucide-react'
 import type {
   LoginResponse,
@@ -295,7 +296,7 @@ async function handleAvatarCropped(blob: Blob) {
   )
 
   return (
-    <div className="p-6 max-w-xl space-y-8">
+    <div className="p-6 space-y-8">
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-muted">
           <User className="h-5 w-5 text-accent" />
@@ -308,6 +309,10 @@ async function handleAvatarCropped(blob: Blob) {
         </div>
       </div>
 
+      {/* Side by side on a wide window, one under the other on a narrow one:
+          the person's own details first, then how the app looks for them. */}
+      <div className="grid items-start gap-10 xl:grid-cols-2">
+      <div className="max-w-xl space-y-8">
       {/* Profile section */}
       <section className="space-y-4">
         <h2 className="text-sm font-semibold text-text-primary border-b border-border pb-2">
@@ -491,6 +496,12 @@ async function handleAvatarCropped(blob: Blob) {
           {t('profile.logout')}
         </Button>
       </section>
+      </div>
+
+      <div className="max-w-xl">
+        <AppearanceSection />
+      </div>
+      </div>
 
       <Dialog.Root open={pwCodeDialogOpen} onOpenChange={setPwCodeDialogOpen}>
         <Dialog.Portal>

@@ -2,6 +2,8 @@
 
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { useT } from '@/components/shared/i18n-provider'
+import { blockLabel } from './words'
 import {
   containerMode,
   freeInner,
@@ -129,6 +131,7 @@ function RowsView({
   innerMm: number
   props: Inner
 }) {
+  const t = useT()
   return (
     <div className="flex flex-col">
       {rows.map((row, r) => (
@@ -136,7 +139,7 @@ function RowsView({
           <DropZone
             target={{ kind: 'newRow', parentId, rowIndex: r }}
             props={props}
-            label={`New row before row ${r + 1}`}
+            label={t('dz.c.newRowBefore', { n: r + 1 })}
             className="h-3 rounded"
           />
           <div className="flex items-stretch" data-testid="canvas-row" data-row-id={row.id}>
@@ -145,7 +148,7 @@ function RowsView({
                 <DropZone
                   target={{ kind: 'inRow', parentId, rowIndex: r, index: i }}
                   props={props}
-                  label={`Into row ${r + 1}, position ${i + 1}`}
+                  label={t('dz.c.intoRow', { row: r + 1, position: i + 1 })}
                   className="w-1.5 shrink-0 rounded"
                 />
                 <BlockCard
@@ -159,7 +162,7 @@ function RowsView({
             <DropZone
               target={{ kind: 'inRow', parentId, rowIndex: r, index: row.blocks.length }}
               props={props}
-              label={`Into row ${r + 1}, at the end`}
+              label={t('dz.c.intoRowEnd', { row: r + 1 })}
               className="w-1.5 shrink-0 rounded"
             />
           </div>
@@ -168,10 +171,10 @@ function RowsView({
       <DropZone
         target={{ kind: 'newRow', parentId, rowIndex: rows.length }}
         props={props}
-        label={rows.length ? 'New row at the end' : 'Drop a block here'}
+        label={rows.length ? t('dz.c.newRowEnd') : t('dz.c.dropHere')}
         className={cn('rounded', rows.length ? 'h-5' : 'flex h-14 items-center justify-center border border-dashed border-border text-[11px] text-text-tertiary')}
       >
-        {!rows.length && (props.readOnly ? 'Empty' : 'Drop a block here')}
+        {!rows.length && (props.readOnly ? t('dz.c.empty') : t('dz.c.dropHere'))}
       </DropZone>
     </div>
   )
@@ -189,6 +192,7 @@ function BlockCard({
   /** Where this card sits, so a drop ON it means beside it. */
   slot: { parentId: string | null; rowIndex: number; index: number }
 }) {
+  const t = useT()
   const [side, setSide] = React.useState<'before' | 'after' | null>(null)
   const sideOf = (e: React.DragEvent) => {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
@@ -200,7 +204,8 @@ function BlockCard({
   const problem = props.check?.problems?.find((p) => p.block_id === block.id)
   const width = flowing ? undefined : widthPx(props, block, fallbackMm)
   const free = isContainer(block) && containerMode(block) === 'free'
-  const label = block.title?.text?.trim() || info?.label || block.type
+  const typeLabel = blockLabel(block.type, info?.label ?? block.type, t)
+  const label = block.title?.text?.trim() || typeLabel
   return (
     <div
       data-testid="canvas-block"
@@ -208,7 +213,7 @@ function BlockCard({
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      aria-label={`${info?.label ?? block.type}: ${label}`}
+      aria-label={`${typeLabel}: ${label}`}
       draggable={!props.readOnly}
       onDragStart={(e) => {
         e.stopPropagation()
@@ -272,10 +277,10 @@ function BlockCard({
           </span>
         )}
         <span className="ml-auto shrink-0 rounded bg-bg-tertiary px-1 text-[10px] text-text-tertiary">
-          {flowing ? 'grows' : 'fixed'} · {free ? `${block.width.value} × ${block.settings.height_mm} mm` : widthLabel(block.width)}
+          {flowing ? t('dz.c.grows') : t('dz.c.fixed')} · {free ? `${block.width.value} × ${block.settings.height_mm} mm` : widthLabel(block.width, t)}
         </span>
       </div>
-      <div className="text-[10px] text-text-tertiary">{info?.label ?? block.type}</div>
+      <div className="text-[10px] text-text-tertiary">{typeLabel}</div>
       {isContainer(block) && !free && (
         <div className="mt-1 rounded border border-dashed border-border p-1" onClick={(e) => e.stopPropagation()}>
           <RowsView
@@ -293,6 +298,7 @@ function BlockCard({
 
 /** A free container: children at exact mm positions, dragged and resized. */
 function FreeFrame({ block, props }: { block: Block; props: Inner }) {
+  const t = useT()
   const widthMm = Number(props.check?.widths_mm?.[block.id] ?? block.width.value ?? 80)
   const inner = freeInner(block, widthMm)
   const ref = React.useRef<HTMLDivElement>(null)
@@ -345,7 +351,7 @@ function FreeFrame({ block, props }: { block: Block; props: Inner }) {
             data-block-id={child.id}
             role="button"
             tabIndex={0}
-            aria-label={`${child.title?.text || child.type} at ${frame.x}, ${frame.y} mm`}
+            aria-label={t('dz.c.frameAt', { name: child.title?.text || child.type, x: frame.x, y: frame.y })}
             onPointerDown={(e) => begin(e, child, 'move')}
             onClick={(e) => {
               e.stopPropagation()
@@ -358,7 +364,7 @@ function FreeFrame({ block, props }: { block: Block; props: Inner }) {
             )}
             style={{ left: frame.x * props.scale, top: frame.y * props.scale, width: frame.w * props.scale, height: frame.h * props.scale }}
           >
-            <span className="truncate">{child.title?.text || props.catalog.blocks.find((b) => b.type === child.type)?.label}</span>
+            <span className="truncate">{child.title?.text || blockLabel(child.type, props.catalog.blocks.find((b) => b.type === child.type)?.label ?? child.type, t)}</span>
             {!props.readOnly && (
               <span
                 aria-hidden
