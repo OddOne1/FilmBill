@@ -331,7 +331,7 @@ describe('a credit note', () => {
     seed(BILLER)
     serve(makeCreditNote())
     render(<InvoiceDetailScreen kind="credit_note" documentId="k1" />)
-    expect((await screen.findByTestId('invoice-title')).textContent).toBe('Credit note Draft credit note')
+    expect((await screen.findByTestId('invoice-title')).textContent).toBe('Credit note Draft')
     expect(screen.getByTestId('source-link')).toHaveAttribute('href', '/invoices/i1')
     expect(screen.getByTestId('source-link').textContent).toBe('invoice AR-2026-0001')
     expect((screen.getByRole('textbox', { name: 'Reason' }) as HTMLTextAreaElement).value).toBe('Shoot cancelled')

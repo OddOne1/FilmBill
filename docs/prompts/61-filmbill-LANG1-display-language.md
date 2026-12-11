@@ -44,3 +44,7 @@ Pages, lists, filters, create dialogs, status and reason words. Keys `quotes.*`,
 ## Slice 7b: billing plan, email window, line editor
 
 `billing-plan.tsx` (`bp.*`), `quote-email.tsx` (`qe.*`, noun mapped, gender-neutral German), `quote-lines.tsx` (`ql.*`). `quote-tree.ts` takes a `say` function for its refusal sentences instead of writing English itself.
+
+## Slice 8: the invoice screen
+
+`invoice-detail.tsx` (`inv.*`), `invoice-dialogs.tsx` (`ivd.*`), `invoice-additions.tsx` (`iva.*`), `overdue-tab.tsx` (`ov.*`), `recurring.tsx` (`rec.*`). Reminder = "Mahnung". `everyLabel(months, t)`.
