@@ -35,6 +35,7 @@ from ..schemas.quote import (
     DecisionRequest,
     DecisionResponse,
     DispatchOut,
+    QuoteDeleted,
     DocumentTextIn,
     DocumentTextList,
     DocumentTextOut,
@@ -965,6 +966,23 @@ def withdraw(
     doc = _quote(db, membership, quote_id)
     _run(db, lambda: service.withdraw(db, doc, body.reason, actor=_actor(request, membership)))
     return _detail(db, membership, doc)
+
+
+@router.post("/quotes/{quote_id}/discard", response_model=QuoteDeleted)
+def discard(
+    quote_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """Delete a draft quote. A draft has no number, so nothing is left a gap;
+    the audit log keeps what was deleted. A finalized quote is a 409: it is
+    withdrawn instead (`/withdraw`). Deleting a draft revision of a finalized
+    quote brings that quote back as the current version."""
+    doc = _quote(db, membership, quote_id)
+    gone = QuoteDeleted(id=doc.id, project_id=doc.project_id)
+    _run(db, lambda: service.discard_draft(db, doc, actor=_actor(request, membership)))
+    return gone
 
 
 @router.post("/quotes/{quote_id}/new-version", response_model=QuoteDetail, status_code=status.HTTP_201_CREATED)

@@ -16,6 +16,7 @@ move.
 """
 
 import uuid
+from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Iterable, Optional, Sequence
 
@@ -392,3 +393,140 @@ def register_referrers() -> None:
 
 
 register_referrers()
+
+
+# ─── Deleting a project that never issued anything ──────────────────────────
+#
+# Archive is the normal way out of a project and always works. Delete exists
+# for the project that was a mistake or a test: it is allowed only while
+# nothing in it is a record the company has to keep, and it takes the whole
+# project with it. What blocks it is data, not a rule per country: a
+# finalized quote, invoice or credit note (BAO §132 keeps the invoices; a
+# finalized quote is withdrawn), a released call sheet (the crew may hold a
+# copy), and booked costs. Everything else — drafts, budgets, days, strips,
+# crew, gear, locations, bookings — is the project's own working material
+# and goes with it.
+
+#: Every table `purge.plan` may reach from a project. A test fails when the
+#: walk finds a table that is not named here, so a new table that hangs off a
+#: project has to be looked at by a person before delete will remove it.
+KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
+    "projects", "project_blocks", "project_days", "project_locations", "location_attachments",
+    "hotel_stays", "restaurant_bookings", "crew_assignments", "crew_assignment_days",
+    "gear_bookings", "gear_booking_days", "call_sheets", "call_sheet_revisions", "call_sheet_events",
+    "budgets", "budget_sections", "budget_lines", "budget_globals", "budget_adjustments",
+    "budget_commitments", "budget_actuals",
+    "documents", "document_groups", "document_lines", "document_adjustments", "document_versions",
+    "document_dispatches", "document_payments", "billing_plans", "billing_plan_items",
+})
+
+
+@dataclass
+class DeleteCheck:
+    #: Why the project cannot be deleted; empty when it can.
+    blockers: list[str]
+    #: What deleting it would remove, one short line each.
+    removes: list[str]
+    #: Stored files that go with it (deleted after the commit).
+    file_keys: list[str]
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def delete_check(db: Session, project: Project) -> DeleteCheck:
+    from ..models.call_sheet import CallSheet, CallSheetRevision
+    from ..models.document import Document
+    from ..models.location import LocationAttachment
+    from ..models.project import Budget, BudgetActual
+    from . import purge
+
+    blockers: list[str] = []
+    docs = db.query(Document).filter(Document.project_id == project.id).all()
+    done = [d for d in docs if d.status != "draft"]
+    if done:
+        names = ", ".join(sorted({f"{_DOC_WORDS.get(d.type, 'Document')} {d.number}" for d in done})[:4])
+        blockers.append(
+            f"It has finalized documents ({names}{' …' if len({d.number for d in done}) > 4 else ''}). "
+            "Those have to be kept: invoices and credit notes by law, quotes as the offer the customer received."
+        )
+    released = (
+        db.query(CallSheetRevision.id)
+        .join(CallSheet, CallSheet.id == CallSheetRevision.call_sheet_id)
+        .filter(CallSheet.project_id == project.id)
+        .count()
+    )
+    if released:
+        blockers.append("A call sheet of this project was released, and the crew may hold a copy.")
+    actuals = (
+        db.query(BudgetActual.id)
+        .join(Budget, Budget.id == BudgetActual.budget_id)
+        .filter(Budget.project_id == project.id, BudgetActual.voided_at.is_(None))
+        .count()
+    )
+    if actuals:
+        blockers.append(f"{_plural(actuals, 'cost is', 'costs are')} booked on its budgets.")
+
+    found = purge.plan(db, Project.__table__, [project.id])
+    unknown = sorted(set(found) - KNOWN_PROJECT_TABLES)
+    if unknown:  # pragma: no cover - the test above names it first
+        blockers.append("This project holds data the delete does not know yet. Archive it instead.")
+    own = set(found.get("documents", set()))
+    stray = [
+        d for d in db.query(Document).filter(Document.id.in_(own - {d.id for d in docs})).all()
+    ] if own else []
+    if stray:
+        blockers.append(
+            f"{_DOC_WORDS.get(stray[0].type, 'A document')} {stray[0].number or '(draft)'} of another project is built on this project's budget. "
+            "Delete or move that one first."
+        )
+
+    def n(table: str) -> int:
+        return len(found.get(table, ()))
+
+    removes = []
+    for label, one, many, count in (
+        ("drafts", "draft document", "draft documents", len([d for d in docs if d.status == "draft"])),
+        ("budgets", "budget", "budgets", n("budgets")),
+        ("call sheets", "unreleased call sheet", "unreleased call sheets", n("call_sheets")),
+        ("days", "calendar day", "calendar days", n("project_days")),
+        ("crew", "crew booking", "crew bookings", n("crew_assignments")),
+        ("gear", "gear booking", "gear bookings", n("gear_bookings")),
+    ):
+        if count:
+            removes.append(_plural(count, one, many))
+    keys = [
+        k for (k,) in db.query(LocationAttachment.s3_key).filter(
+            LocationAttachment.project_id == project.id, LocationAttachment.s3_key.isnot(None)
+        )
+    ]
+    return DeleteCheck(blockers=blockers, removes=removes, file_keys=keys)
+
+
+_DOC_WORDS = {"quote": "Quote", "invoice": "Invoice", "credit_note": "Credit note"}
+
+PROJECT_DELETED = "project.deleted"
+
+
+def delete_project(db: Session, project: Project, *, actor: audit.Actor) -> DeleteCheck:
+    """Delete the project and everything in it, or raise `ProjectError` with
+    what stands in the way. Rows are removed in the caller's transaction; the
+    stored files are the caller's to delete after the commit."""
+    from . import purge
+
+    db.query(Project).filter(Project.id == project.id).with_for_update().one()
+    check = delete_check(db, project)
+    if check.blockers:
+        raise ProjectError(
+            f"“{project.name}” cannot be deleted. {' '.join(check.blockers)} Archive it instead: it leaves the lists and keeps its records."
+        )
+    before = audit.snapshot(project, PROJECT_AUDITED)
+    audit.record(
+        db, actor, project, PROJECT_DELETED, before, None,
+        reason="Deleted with " + (", ".join(check.removes) if check.removes else "nothing else in it"),
+        fields=PROJECT_AUDITED,
+    )
+    purge.execute(db, purge.plan(db, Project.__table__, [project.id]))
+    db.expunge(project)
+    return check
