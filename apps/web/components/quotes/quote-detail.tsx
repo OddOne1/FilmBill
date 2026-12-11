@@ -13,11 +13,13 @@ import { api } from '@/lib/api'
 import { formatMoney, formatQuantity } from '@/lib/money'
 import { saveBlob } from '@/lib/save-file'
 import { cn } from '@/lib/utils'
+import { useT, useIntlLocale } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
 import type { ProjectPage } from '@/types'
 import { InvoiceStatusBadge } from '../invoices/invoices-list'
-import { INVOICE_EDIT_REASON, invoiceApi } from '../invoices/invoice-api'
+import { invoiceApi, useInvoiceWords } from '../invoices/invoice-api'
 import { StatusBadge } from './quotes-list'
 import { ActionDialog, AnotherInvoiceDialog, DecisionDialog, FinalizeDialog, RefreshDialog, ReviseDialog, WithdrawDialog } from './quote-dialogs'
 import { BillingPlanPanel } from './billing-plan'
@@ -25,18 +27,14 @@ import { EmailComposer, EmailsPanel } from './quote-email'
 import { BlurInput } from './quote-inputs'
 import { LinesEditor } from './quote-lines'
 import {
-  EDIT_REASON,
-  EMAIL_CLOSED_REASON,
-  FINALIZED_REASON,
   PAYMENT_TERMS_LABELS,
   quoteApi,
   quoteNumber,
+  useQuoteWords,
   type PaymentTermsChoice,
   type QuoteDetail,
   type QuoteUpdate,
 } from './quote-api'
-
-const FINALIZE_REASON = 'Finalizing needs the permission to finalize documents (owner, admin or producer).'
 
 function shortDate(iso: string | null | undefined): string {
   if (!iso) return '—'
@@ -44,8 +42,8 @@ function shortDate(iso: string | null | undefined): string {
   return `${d}.${m}.${y}`
 }
 
-function when(iso: string): string {
-  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+function when(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 /**
@@ -57,6 +55,9 @@ function when(iso: string): string {
  * sandboxed iframe, fetched again after every change.
  */
 export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
+  const t = useT()
+  const words = useQuoteWords()
+  const invoiceWords = useInvoiceWords()
   const router = useRouter()
   const activeCompanyId = useCompanyStore((s) => s.activeCompanyId)
   const { can, loaded } = usePermissions()
@@ -86,7 +87,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
       const made = await invoiceApi.fromQuote(quote.id)
       router.push(`/invoices/${made.id}`)
     } catch (e) {
-      setError(errorText(e, 'The invoice could not be made. Try again.'))
+      setError(errorText(e, t('invoices.makeFailed')))
       setDialog(null)
     } finally {
       setBusy(false)
@@ -111,11 +112,11 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
         show(q)
         setError(null)
       })
-      .catch((e) => live && setError(errorText(e, 'The quote could not be loaded. Reload the page.')))
+      .catch((e) => live && setError(errorText(e, t('quote.loadFailed'))))
     return () => {
       live = false
     }
-  }, [quoteId, canView, activeCompanyId, show])
+  }, [quoteId, canView, activeCompanyId, show, t])
 
   // While a mail is waiting for the worker, ask again every few seconds
   // until it is sent or failed. The preview does not change, so only the
@@ -153,15 +154,15 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
       saveBlob(await (draft ? quoteApi.draftPdf(id) : quoteApi.pdf(id)), name)
       if (!draft) show(await quoteApi.get(quote?.id ?? id))
     } catch (e) {
-      setError(errorText(e, 'The PDF could not be made. Try again in a minute.'))
+      setError(errorText(e, t('quote.pdfFailed')))
     }
   }
 
   if (loaded && !canView) {
     return (
       <div className="p-8">
-        <h1 className="text-lg font-semibold text-text-primary">Quote</h1>
-        <p className="mt-2 text-sm text-text-secondary">Quotes are for the people who see budget prices: owners, admins, accountants and producers.</p>
+        <h1 className="text-lg font-semibold text-text-primary">{t('quote.titleOne')}</h1>
+        <p className="mt-2 text-sm text-text-secondary">{t('quote.noAccess')}</p>
       </div>
     )
   }
@@ -176,7 +177,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
           </p>
         ) : (
           <div className="mt-8 flex items-center gap-2 text-sm text-text-secondary">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading the quote…
+            <Loader2 className="h-4 w-4 animate-spin" /> {t('quote.loading')}
           </div>
         )}
       </div>
@@ -188,17 +189,17 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
   const open = !draft && !quote.withdrawn && quote.display_status !== 'superseded'
   const decided = quote.status === 'accepted' || quote.status === 'declined'
   const newest = Math.max(...quote.versions.map((v) => v.version))
-  const editWhy = !canEdit ? EDIT_REASON : null
+  const editWhy = !canEdit ? words.editReason : null
   // Why "Send via email" is off, if it is (17c).
-  const emailWhy = !canEdit ? EDIT_REASON : !open ? EMAIL_CLOSED_REASON : null
+  const emailWhy = !canEdit ? words.editReason : !open ? words.emailClosedReason : null
   // Why the lines cannot be changed, said beside every control (17c).
   const lockedReason = editable
     ? null
     : !canEdit
-      ? EDIT_REASON
+      ? words.editReason
       : quote.withdrawn
-        ? 'This quote was withdrawn; nothing more can be changed on it.'
-        : FINALIZED_REASON
+        ? t('quote.withdrawnLocked')
+        : words.finalizedReason
   const fileName = (q: { number?: string | null; version: number }) =>
     q.number ? `${q.number}${q.version > 1 ? `-v${q.version}` : ''}.pdf` : 'quote-draft.pdf'
 
@@ -207,8 +208,8 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
       <BackLink />
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-semibold text-text-primary" data-testid="quote-title">
-          Quote {quoteNumber(quote)}
-          {quote.version > 1 && <span className="ml-2 text-sm font-normal text-text-secondary">version {quote.version}</span>}
+          {t('quote.heading', { number: quote.number ? quoteNumber(quote) : t('docs.draft') })}
+          {quote.version > 1 && <span className="ml-2 text-sm font-normal text-text-secondary">{t('quote.versionN', { version: quote.version })}</span>}
         </h1>
         <StatusBadge status={quote.display_status} withdrawn={quote.withdrawn} />
         <span className="text-sm text-text-secondary">
@@ -228,7 +229,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
               {quote.budget_name}
             </Link>
           ) : (
-            <span data-testid="no-budget">No budget</span>
+            <span data-testid="no-budget">{t('quotes.noBudget')}</span>
           )}
         </span>
       </div>
@@ -238,39 +239,39 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
         {draft ? (
           <>
             <Button size="sm" variant="secondary" onClick={() => void download(true, quote.id, 'quote-draft.pdf')}>
-              <Download className="h-3.5 w-3.5" /> Draft PDF
+              <Download className="h-3.5 w-3.5" /> {t('quote.draftPdf')}
             </Button>
             {quote.budget_id && (
               <Button size="sm" variant="secondary" disabled={!editable} title={editWhy ?? undefined} onClick={() => setDialog('refresh')}>
-                <RefreshCw className="h-3.5 w-3.5" /> Refresh from budget
+                <RefreshCw className="h-3.5 w-3.5" /> {t('quote.refresh')}
               </Button>
             )}
             <Button
               size="sm"
               disabled={!canFinalize || quote.withdrawn}
-              title={!canFinalize ? FINALIZE_REASON : undefined}
+              title={!canFinalize ? invoiceWords.finalizeReason : undefined}
               onClick={() => setDialog('finalize')}
               data-testid="finalize"
             >
-              Finalize…
+              {t('quote.finalize')}
             </Button>
-            {!canFinalize && <span className="text-xs text-text-tertiary">{FINALIZE_REASON}</span>}
+            {!canFinalize && <span className="text-xs text-text-tertiary">{invoiceWords.finalizeReason}</span>}
             <Button
               size="sm"
               variant="secondary"
               className="ml-auto text-status-error"
               disabled={!canEdit}
-              title={!canEdit ? EDIT_REASON : quote.version > 1 ? 'Delete this revision. The finalized quote stays as it is.' : 'Delete this draft. It has no number yet, so nothing is left out of the series.'}
+              title={!canEdit ? words.editReason : quote.version > 1 ? t('quote.deleteRevisionTip') : t('quote.deleteDraftTip')}
               onClick={() => setDialog('delete')}
               data-testid="delete-draft"
             >
-              Delete draft…
+              {t('quote.deleteDraft')}
             </Button>
           </>
         ) : (
           <>
             <Button size="sm" variant="secondary" onClick={() => void download(false, quote.id, fileName(quote))} data-testid="download-pdf">
-              <Download className="h-3.5 w-3.5" /> Download PDF
+              <Download className="h-3.5 w-3.5" /> {t('quote.downloadPdf')}
             </Button>
             <Button
               size="sm"
@@ -280,7 +281,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
               onClick={() => setDialog('email')}
               data-testid="send-email"
             >
-              <Mail className="h-3.5 w-3.5" /> Review and send…
+              <Mail className="h-3.5 w-3.5" /> {t('quote.reviewSend')}
             </Button>
             {emailWhy && (
               <span className="text-xs text-text-tertiary" data-testid="send-email-reason">
@@ -292,39 +293,39 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
         <LanguageSelect
           value={quote.language}
           editable={editable}
-          reason={draft ? editWhy : FINALIZED_REASON}
-          onChange={(language) => act(() => quoteApi.update(quote.id, { language }), 'The change was not saved. Try again.')}
+          reason={draft ? editWhy : words.finalizedReason}
+          onChange={(language) => act(() => quoteApi.update(quote.id, { language }), t('quote.saveFailed'))}
         />
       </div>
       {!draft && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" disabled={!canEdit || !open || decided} onClick={() => setDialog('sent')} data-testid="mark-sent">
-            Mark as sent
+            {t('quote.markSent')}
           </Button>
           <Button size="sm" variant="secondary" disabled={!canEdit || !open || decided} onClick={() => setDialog('accept')} data-testid="accept">
-            Mark accepted
+            {t('quote.markAccepted')}
           </Button>
           <Button size="sm" variant="secondary" disabled={!canEdit || !open || decided} onClick={() => setDialog('decline')}>
-            Mark declined
+            {t('quote.markDeclined')}
           </Button>
           <Button size="sm" variant="secondary" disabled={!canEdit || quote.withdrawn} onClick={() => setDialog('withdraw')}>
-            Withdraw
+            {t('quote.withdraw')}
           </Button>
           <Button
             size="sm"
             variant="secondary"
             disabled={!canEdit || !!quote.revise_refusal}
-            title={!canEdit ? EDIT_REASON : (quote.revise_refusal ?? 'Change this quote and keep its number. The earlier version stays in the history.')}
+            title={!canEdit ? words.editReason : (quote.revise_refusal ?? t('quote.reviseTip'))}
             onClick={() => setDialog('revise')}
             data-testid="revise"
           >
-            Revise…
+            {t('quote.revise')}
           </Button>
           <Button
             size="sm"
             variant="secondary"
             disabled={!canEdit}
-            title={!canEdit ? EDIT_REASON : 'Makes a complete copy as a new draft quote with its own number, with V2, V3 … after the subject.'}
+            title={!canEdit ? words.editReason : t('quote.newVersionTip')}
             onClick={() =>
               void (async () => {
                 setBusy(true)
@@ -333,7 +334,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
                   const next = await quoteApi.newVersion(quote.id)
                   router.push(`/quotes/${next.id}`)
                 } catch (e) {
-                  setError(errorText(e, 'The new version could not be made. Try again.'))
+                  setError(errorText(e, t('quote.newVersionFailed')))
                 } finally {
                   setBusy(false)
                 }
@@ -341,24 +342,24 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
             }
             data-testid="new-version"
           >
-            New version
+            {t('quote.newVersion')}
           </Button>
           {canEdit && quote.revise_refusal && (
             <span className="basis-full text-xs text-text-tertiary" data-testid="revise-reason">
-              Revise is off: {quote.revise_refusal}
+              {t('quote.reviseOff', { reason: quote.revise_refusal })}
             </span>
           )}
           <span className="text-xs text-text-tertiary" data-testid="after-send-reason">
             {!canEdit
-              ? EDIT_REASON
+              ? words.editReason
               : quote.withdrawn
-                ? 'This quote was withdrawn; nothing more can be recorded on it. New version makes a copy you can send instead.'
+                ? t('quote.afterWithdrawn')
                 : quote.display_status === 'superseded'
-                  ? `A later version exists. Open version ${newest} to record what happens next.`
+                  ? t('quote.afterSuperseded', { version: newest })
                   : decided
-                    ? `The customer’s answer is recorded (${quote.status}). To change the quote, make a new version.`
+                    ? t('quote.afterDecided', { status: words.status(quote.status).toLowerCase() })
                     : quote.version !== newest
-                      ? `A later version exists: version ${newest}.`
+                      ? t('quote.afterNotNewest', { version: newest })
                       : null}
           </span>
         </div>
@@ -366,8 +367,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
 
       {draft && quote.version > 1 && (
         <p className="mt-3 rounded-md border border-border-subtle bg-bg-secondary px-3 py-2 text-sm text-text-primary" data-testid="revision-banner">
-          This is a revision: version {quote.version} of {quote.number}. Until you finalize it, version {quote.version - 1} is still the quote the customer has.
-          Finalizing keeps the number; version {quote.version - 1} stays in the history with its PDF.
+          {t('quote.revisionBanner', { version: quote.version, number: quote.number ?? '', previous: quote.version - 1 })}
         </p>
       )}
 
@@ -378,7 +378,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
       )}
       {quote.withdrawn && (
         <p className="mt-3 rounded-md border border-status-warning/40 bg-status-warning/10 px-3 py-2 text-sm text-text-primary">
-          Withdrawn: {quote.withdrawn_reason}
+          {t('quote.withdrawnBanner', { reason: quote.withdrawn_reason ?? '' })}
         </p>
       )}
       {(quote.problems.length > 0 || quote.warnings.length > 0) && (
@@ -419,16 +419,15 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
           the totals. Either way it scales to its own width (Part 6). */}
       <div className="mt-5 grid gap-6 min-[1700px]:grid-cols-[minmax(0,1fr)_minmax(0,36rem)]">
         <div className="min-w-0 space-y-6">
-          <HeaderForm quote={quote} editable={editable} reason={draft ? editWhy : FINALIZED_REASON} onSave={(body) => act(() => quoteApi.update(quote.id, body), 'The change was not saved. Try again.')} />
+          <HeaderForm quote={quote} editable={editable} reason={draft ? editWhy : words.finalizedReason} onSave={(body) => act(() => quoteApi.update(quote.id, body), t('quote.saveFailed'))} />
           <LinesEditor quote={quote} editable={editable} lockedReason={lockedReason} busy={busy} act={act} />
           <Totals quote={quote} />
           <History quote={quote} onDownload={(id, name) => void download(false, id, name)} />
         </div>
-        <section aria-label="Preview" className="min-w-0 space-y-2 min-[1700px]:order-none">
-          <h2 className="text-sm font-semibold text-text-primary">Preview</h2>
+        <section aria-label={t('quote.previewTitle')} className="min-w-0 space-y-2 min-[1700px]:order-none">
+          <h2 className="text-sm font-semibold text-text-primary">{t('quote.previewTitle')}</h2>
           <p className="text-xs text-text-tertiary">
-            {draft ? 'The page the PDF is made from. A draft carries the ENTWURF / DRAFT mark and no number.' : 'The page as stored at finalize. Download PDF gives the stored file itself.'}{' '}
-            The editor writes numbers the way your interface does; the preview and the PDF write them in the quote&rsquo;s language.
+            {draft ? t('quote.previewDraft') : t('quote.previewFinal')} {t('quote.previewNote')}
           </p>
           <ScaledPreview html={preview} />
         </section>
@@ -460,11 +459,11 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
         <DeleteDialog
           open
           onOpenChange={(o) => !o && setDialog(null)}
-          title={quote.version > 1 ? `Delete revision ${quote.version}?` : 'Delete this draft quote?'}
+          title={quote.version > 1 ? t('quote.deleteRevisionTitle', { version: quote.version }) : t('quote.deleteDraftTitle')}
           description={
             quote.version > 1
-              ? `Revision ${quote.version} of quote ${quote.number} and its changes are deleted for good. The finalized quote stays as it is, and you can revise it again.`
-              : 'The draft and its lines are deleted. It has no number yet, so nothing is left out of the quote numbers. The deletion is recorded in the audit log.'
+              ? t('quote.deleteRevisionText', { version: quote.version, number: quote.number ?? '' })
+              : t('quote.deleteDraftText')
           }
           onConfirm={async () => {
             await quoteApi.discard(quote.id)
@@ -488,17 +487,17 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
         <ActionDialog
           open
           onOpenChange={(o) => !o && setDialog(null)}
-          title="Create budget from this quote"
-          description="The budget gets this quote's groups as sections and its lines with their prices. Costs stay empty, each marked “Cost not planned yet.” The quote itself does not change, now or later."
-          action="Create budget"
-          busyLabel="Creating…"
+          title={t('quote.budgetTitle')}
+          description={t('quote.budgetText')}
+          action={t('quote.budgetAction')}
+          busyLabel={t('quote.creating')}
           busy={busy}
           onConfirm={() =>
             void act(async () => {
               const done = await quoteApi.createBudget(quote.id)
               setDialog(null)
               return done
-            }, 'The budget was not created. Try again.')
+            }, t('quote.budgetFailed'))
           }
         />
       )}
@@ -506,10 +505,10 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
         <ActionDialog
           open
           onOpenChange={(o) => !o && setDialog(null)}
-          title="Mark as sent"
-          description="Record that you sent the stored PDF yourself — by email, post or hand."
-          action="Mark sent"
-          busyLabel="Saving…"
+          title={t('quote.markSent')}
+          description={t('quote.sentText')}
+          action={t('quote.sentAction')}
+          busyLabel={t('quote.saving')}
           busy={busy}
           onConfirm={() =>
             void act(async () => {
@@ -517,11 +516,11 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
               setDialog(null)
               setSentNote('')
               return done
-            }, 'That did not work. Try again.')
+            }, t('common.retry'))
           }
         >
-          <Field label="Note" hint="To whom and how, for whoever reads the history next.">
-            <textarea aria-label="Note" className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={sentNote} onChange={(e) => setSentNote(e.target.value)} />
+          <Field label={t('quote.note')} hint={t('quote.noteHint')}>
+            <textarea aria-label={t('quote.note')} className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={sentNote} onChange={(e) => setSentNote(e.target.value)} />
           </Field>
         </ActionDialog>
       )}
@@ -530,9 +529,10 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
 }
 
 function BackLink() {
+  const t = useT()
   return (
     <Link href="/quotes" className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary">
-      <ArrowLeft className="h-3 w-3" /> Quotes
+      <ArrowLeft className="h-3 w-3" /> {t('quotes.title')}
     </Link>
   )
 }
@@ -554,6 +554,7 @@ export function previewScale(width: number): number {
 
 /** The preview iframe, scaled to its container's width as that width changes. */
 export function ScaledPreview({ html }: { html: string | null }) {
+  const t = useT()
   const host = React.useRef<HTMLDivElement | null>(null)
   const [width, setWidth] = React.useState(0)
   React.useLayoutEffect(() => {
@@ -574,7 +575,7 @@ export function ScaledPreview({ html }: { html: string | null }) {
       >
         {html !== null ? (
           <iframe
-            title="Quote preview"
+            title={t('quote.previewFrame')}
             sandbox=""
             srcDoc={html}
             className="absolute left-0 top-0 border-0 bg-white"
@@ -582,7 +583,7 @@ export function ScaledPreview({ html }: { html: string | null }) {
             style={{ width: A4_WIDTH_PX, height: A4_HEIGHT_PX, transform: `scale(${scale})`, transformOrigin: 'top left' }}
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-text-tertiary">Rendering the preview…</div>
+          <div className="flex h-full items-center justify-center text-xs text-text-tertiary">{t('quote.rendering')}</div>
         )}
       </div>
     </div>
@@ -606,18 +607,19 @@ export function LanguageSelect({
   reason: string | null
   onChange: (language: 'de' | 'en') => void
 }) {
+  const t = useT()
   return (
     <label className="ml-auto flex items-center gap-2 text-xs font-medium text-text-secondary" title={!editable && reason ? reason : undefined}>
-      Language
+      {t('docs.language')}
       <select
-        aria-label="Language"
+        aria-label={t('docs.language')}
         className={cn(fieldClass, 'w-auto min-w-[8rem]')}
         value={value}
         disabled={!editable}
         onChange={(e) => onChange(e.target.value as 'de' | 'en')}
       >
-        <option value="de">German</option>
-        <option value="en">English</option>
+        <option value="de">{t('docs.german')}</option>
+        <option value="en">{t('docs.english')}</option>
       </select>
     </label>
   )
@@ -634,62 +636,63 @@ function HeaderForm({
   reason: string | null
   onSave: (body: QuoteUpdate) => void
 }) {
+  const t = useT()
   const text = (key: keyof QuoteUpdate) => (next: string) => onSave({ [key]: next.trim() === '' ? null : next } as QuoteUpdate)
   return (
-    <section aria-label="Quote details" className="space-y-3">
+    <section aria-label={t('quote.detailsLabel')} className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-semibold text-text-primary">Details</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('quote.details')}</h2>
         {!editable && reason && <span className="text-xs text-text-tertiary">{reason}</span>}
       </div>
       <FormGrid data-testid="details-grid">
-        <Field label="Customer">
+        <Field label={t('docs.customer')}>
           <div className="break-words text-sm text-text-primary" data-testid="quote-recipient">
             {quote.recipient.lines.map((line) => (
               <div key={line}>{line}</div>
             ))}
             {quote.recipient.vat_id && (
               <div className="text-xs text-text-secondary">
-                VAT ID {quote.recipient.vat_id} {quote.recipient.vat_verified ? '(verified)' : '(not verified)'}
+                {t('quote.vatId', { id: quote.recipient.vat_id, state: quote.recipient.vat_verified ? t('quote.vatVerified') : t('quote.vatNotVerified') })}
               </div>
             )}
           </div>
         </Field>
         <ProjectField quote={quote} editable={editable} onSave={onSave} />
-        <Field label="Show">
-          <select aria-label="Show" className={fieldClass} value={quote.view_mode} disabled={!editable} onChange={(e) => onSave({ view_mode: e.target.value as 'lines' | 'groups' })}>
-            <option value="lines">Lines</option>
-            <option value="groups">Groups only</option>
+        <Field label={t('quotes.show')}>
+          <select aria-label={t('quotes.show')} className={fieldClass} value={quote.view_mode} disabled={!editable} onChange={(e) => onSave({ view_mode: e.target.value as 'lines' | 'groups' })}>
+            <option value="lines">{t('quotes.showLines')}</option>
+            <option value="groups">{t('quotes.showGroups')}</option>
           </select>
         </Field>
-        <Field label="Subject">
-          <BlurInput label="Subject" value={quote.title ?? ''} disabled={!editable} onSave={text('title')} />
+        <Field label={t('docs.subject')}>
+          <BlurInput label={t('docs.subject')} value={quote.title ?? ''} disabled={!editable} onSave={text('title')} />
         </Field>
-        <Field label="Valid until" hint="After this date the quote shows as expired.">
-          <BlurInput label="Valid until" type="date" value={quote.valid_until ?? ''} disabled={!editable} onSave={text('valid_until')} />
+        <Field label={t('docs.colValidUntil')} hint={t('quote.validHint')}>
+          <BlurInput label={t('docs.colValidUntil')} type="date" value={quote.valid_until ?? ''} disabled={!editable} onSave={text('valid_until')} />
         </Field>
-        <Field label="Your reference">
-          <BlurInput label="Your reference" value={quote.reference ?? ''} disabled={!editable} onSave={text('reference')} />
+        <Field label={t('quote.reference')}>
+          <BlurInput label={t('quote.reference')} value={quote.reference ?? ''} disabled={!editable} onSave={text('reference')} />
         </Field>
-        <Field label="Service from" hint="The date or period of the service. Optional on a quote.">
-          <BlurInput label="Service from" type="date" value={quote.service_period_start ?? ''} disabled={!editable} onSave={text('service_period_start')} />
+        <Field label={t('quote.serviceFrom')} hint={t('quote.serviceHint')}>
+          <BlurInput label={t('quote.serviceFrom')} type="date" value={quote.service_period_start ?? ''} disabled={!editable} onSave={text('service_period_start')} />
         </Field>
-        <Field label="Service until">
-          <BlurInput label="Service until" type="date" value={quote.service_period_end ?? ''} disabled={!editable} onSave={text('service_period_end')} />
+        <Field label={t('quote.serviceUntil')}>
+          <BlurInput label={t('quote.serviceUntil')} type="date" value={quote.service_period_end ?? ''} disabled={!editable} onSave={text('service_period_end')} />
         </Field>
-        <Field label="Contact" hint={quote.contact_text ? undefined : `Empty: ${quote.contact_name ?? 'nobody'}`}>
-          <BlurInput label="Contact" value={quote.contact_text ?? ''} disabled={!editable} onSave={text('contact_text')} />
+        <Field label={t('quote.contact')} hint={quote.contact_text ? undefined : t('quote.contactEmpty', { name: quote.contact_name ?? t('quote.nobody') })}>
+          <BlurInput label={t('quote.contact')} value={quote.contact_text ?? ''} disabled={!editable} onSave={text('contact_text')} />
         </Field>
         <FullRow>
           <PaymentTerms quote={quote} editable={editable} onSave={onSave} />
         </FullRow>
         <FullRow>
-          <Field label="Intro text">
-            <BlurInput label="Intro text" multiline value={quote.intro_text ?? ''} disabled={!editable} onSave={text('intro_text')} />
+          <Field label={t('quote.introText')}>
+            <BlurInput label={t('quote.introText')} multiline value={quote.intro_text ?? ''} disabled={!editable} onSave={text('intro_text')} />
           </Field>
         </FullRow>
         <FullRow>
-          <Field label="Closing text">
-            <BlurInput label="Closing text" multiline value={quote.closing_text ?? ''} disabled={!editable} onSave={text('closing_text')} />
+          <Field label={t('quote.closingText')}>
+            <BlurInput label={t('quote.closingText')} multiline value={quote.closing_text ?? ''} disabled={!editable} onSave={text('closing_text')} />
           </Field>
         </FullRow>
       </FormGrid>
@@ -703,11 +706,12 @@ function HeaderForm({
  * what it will print is shown underneath, as the server composed it.
  */
 export function PaymentTerms({ quote, editable, onSave }: { quote: QuoteDetail; editable: boolean; onSave: (body: QuoteUpdate) => void }) {
+  const t = useT()
   return (
-    <div className="space-y-1.5" role="group" aria-label="Payment terms">
-      <Field label="Payment terms">
+    <div className="space-y-1.5" role="group" aria-label={t('quote.paymentTerms')}>
+      <Field label={t('quote.paymentTerms')}>
         <select
-          aria-label="Payment terms"
+          aria-label={t('quote.paymentTerms')}
           className={cn(fieldClass, 'max-w-[16rem]')}
           value={quote.payment_terms_choice}
           disabled={!editable}
@@ -715,24 +719,24 @@ export function PaymentTerms({ quote, editable, onSave }: { quote: QuoteDetail; 
         >
           {(Object.keys(PAYMENT_TERMS_LABELS) as PaymentTermsChoice[]).map((choice) => (
             <option key={choice} value={choice}>
-              {PAYMENT_TERMS_LABELS[choice]}
+              {t(`quote.${choice}` as MessageKey)}
             </option>
           ))}
         </select>
       </Field>
       <Field
-        label="Payment terms text"
-        hint={quote.payment_terms_choice === 'blank' ? 'The whole wording, or leave it empty for no payment terms line.' : 'Extra detail, for example “2 % discount within 7 days”.'}
+        label={t('quote.paymentTermsText')}
+        hint={quote.payment_terms_choice === 'blank' ? t('quote.ptHintBlank') : t('quote.ptHintExtra')}
       >
         <BlurInput
-          label="Payment terms text"
+          label={t('quote.paymentTermsText')}
           value={quote.payment_terms_text ?? ''}
           disabled={!editable}
           onSave={(next) => onSave({ payment_terms_text: next.trim() === '' ? null : next })}
         />
       </Field>
       <p className="whitespace-pre-line text-xs text-text-tertiary" data-testid="payment-terms-printed">
-        {quote.payment_terms_printed ? `The PDF prints: ${quote.payment_terms_printed}` : 'The PDF prints no payment terms.'}
+        {quote.payment_terms_printed ? t('quote.pdfPrints', { text: quote.payment_terms_printed }) : t('quote.pdfPrintsNone')}
       </p>
     </div>
   )
@@ -743,6 +747,7 @@ export function PaymentTerms({ quote, editable, onSave }: { quote: QuoteDetail; 
  * quote without a budget may be moved to a project, or out of one.
  */
 function ProjectField({ quote, editable, onSave }: { quote: QuoteDetail; editable: boolean; onSave: (body: QuoteUpdate) => void }) {
+  const t = useT()
   const [projects, setProjects] = React.useState<{ id: string; name: string }[] | null>(null)
   const free = !quote.budget_id
   React.useEffect(() => {
@@ -758,14 +763,14 @@ function ProjectField({ quote, editable, onSave }: { quote: QuoteDetail; editabl
   }, [free, editable])
   if (!free || !editable) {
     return (
-      <Field label="Project" hint={quote.budget_id ? 'The budget’s project. A quote made from a budget stays in it.' : undefined}>
+      <Field label={t('docs.project')} hint={quote.budget_id ? t('quote.projectHintBudget') : undefined}>
         <div className="break-words text-sm text-text-primary" data-testid="quote-project">
           {quote.project_id ? (
             <Link href={`/projects/${quote.project_id}?tab=quotes`} className="text-accent hover:underline">
               {quote.project_name}
             </Link>
           ) : (
-            'No project'
+            t('docs.noProject')
           )}
         </div>
       </Field>
@@ -774,15 +779,15 @@ function ProjectField({ quote, editable, onSave }: { quote: QuoteDetail; editabl
   const options = projects ?? []
   const known = !quote.project_id || options.some((p) => p.id === quote.project_id)
   return (
-    <Field label="Project" hint="Optional. A budget can only be made from this quote once it is in a project.">
+    <Field label={t('docs.project')} hint={t('quote.projectHintFree')}>
       <select
-        aria-label="Project"
+        aria-label={t('docs.project')}
         className={fieldClass}
         value={quote.project_id ?? ''}
         disabled={projects === null}
         onChange={(e) => onSave({ project_id: e.target.value || null })}
       >
-        <option value="">No project</option>
+        <option value="">{t('docs.noProject')}</option>
         {!known && quote.project_id && <option value={quote.project_id}>{quote.project_name}</option>}
         {options.map((p) => (
           <option key={p.id} value={p.id}>
@@ -800,16 +805,17 @@ function ProjectField({ quote, editable, onSave }: { quote: QuoteDetail; editabl
  * total, and a note when the budget has moved on from the quote.
  */
 function BudgetFromQuote({ quote, onCreate }: { quote: QuoteDetail; onCreate: () => void }) {
+  const t = useT()
   if (quote.budget_id) return null
   const linked = quote.linked_budget
   if (linked) {
     return (
       <div className="rounded-md border border-border px-3 py-2 text-sm" data-testid="linked-budget">
-        <span className="text-text-secondary">Budget made from this quote: </span>
+        <span className="text-text-secondary">{t('quote.linkedBudget')}</span>
         <Link href={`/projects/${linked.project_id}/budgets/${linked.id}`} className="text-accent hover:underline">
           {linked.name}
         </Link>
-        <span className="text-text-secondary"> · totals </span>
+        <span className="text-text-secondary">{t('quote.linkedTotals')}</span>
         <span className="tabular-nums text-text-primary">{formatMoney(linked.net, quote.currency)}</span>
         {linked.note && (
           <p className="mt-1 text-xs text-text-secondary" data-testid="linked-budget-note">
@@ -823,7 +829,7 @@ function BudgetFromQuote({ quote, onCreate }: { quote: QuoteDetail; onCreate: ()
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button size="sm" variant="secondary" disabled={!!why} title={why ?? undefined} onClick={onCreate} data-testid="create-budget">
-        Create budget from this quote
+        {t('quote.budgetTitle')}
       </Button>
       {why && (
         <span className="text-xs text-text-tertiary" data-testid="create-budget-reason">
@@ -850,12 +856,14 @@ function InvoicesFromQuote({
   busy: boolean
   onCreate: () => void
 }) {
-  const why = !canInvoice ? INVOICE_EDIT_REASON : (quote.invoice_refusal ?? null)
+  const t = useT()
+  const invoiceWords = useInvoiceWords()
+  const why = !canInvoice ? invoiceWords.editReason : (quote.invoice_refusal ?? null)
   return (
     <div className="space-y-1.5" data-testid="quote-invoices">
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="secondary" disabled={busy || !!why} title={why ?? undefined} onClick={onCreate} data-testid="create-invoice">
-          Create invoice
+          {t('quote.createInvoice')}
         </Button>
         {why && (
           <span className="text-xs text-text-tertiary" data-testid="create-invoice-reason">
@@ -865,12 +873,12 @@ function InvoicesFromQuote({
       </div>
       {quote.invoices.length > 0 && (
         <p className="text-sm" data-testid="invoices-of-quote">
-          <span className="text-text-secondary">Invoices from this quote: </span>
+          <span className="text-text-secondary">{t('quote.invoicesFrom')}</span>
           {quote.invoices.map((inv, i) => (
             <React.Fragment key={inv.id}>
               {i > 0 && ', '}
               <Link href={`/invoices/${inv.id}`} className="text-accent hover:underline">
-                {inv.number ?? 'Draft'}
+                {inv.number ?? t('docs.draft')}
               </Link>{' '}
               <InvoiceStatusBadge status={inv.display_status} />
             </React.Fragment>
@@ -882,46 +890,47 @@ function InvoicesFromQuote({
 }
 
 export function Totals({ quote }: { quote: QuoteDetail }) {
+  const tr = useT()
   const t = quote.totals
   const money = (v: string | null | undefined) => formatMoney(v, quote.currency)
-  if (!t) return <p className="text-sm text-text-secondary">The totals appear once every line can be priced.</p>
+  if (!t) return <p className="text-sm text-text-secondary">{tr('quote.totalsNone')}</p>
   const billing = t.billing
   // An invoice of a billing plan bills part of the quote's service (P3): show the
   // whole service, what the earlier invoices took, and then what is billed now.
   const partOfService = !!billing && billing.kind !== 'credit' && !!t.service_total
   return (
-    <section aria-label="Totals" className="ml-auto max-w-sm space-y-1 text-sm" data-testid="quote-totals">
+    <section aria-label={tr('quote.totalsLabel')} className="ml-auto max-w-sm space-y-1 text-sm" data-testid="quote-totals">
       {partOfService && t.service_total && (
         <div className="mb-2 space-y-1 border-b border-border-subtle pb-2" data-testid="billing-service">
-          <Row label="Whole service, net" value={money(t.service_total.net)} />
-          <Row label="Whole service, gross" value={money(t.service_total.gross)} testId="service-gross" />
+          <Row label={tr('quote.wholeNet')} value={money(t.service_total.net)} />
+          <Row label={tr('quote.wholeGross')} value={money(t.service_total.gross)} testId="service-gross" />
           {billing.deductions.map((d) => (
             <Row
               key={d.number ?? d.label ?? ''}
-              label={`Less ${d.number ?? 'invoice'}${d.label ? ` (${d.label})` : ''}`}
+              label={tr('quote.less', { name: `${d.number ?? tr('quote.invoiceWord')}${d.label ? ` (${d.label})` : ''}` })}
               value={money(d.gross)}
               testId="billing-deduction"
             />
           ))}
           <p className="pt-1 text-xs text-text-secondary" data-testid="billing-caption">
             {billing.kind === 'final'
-              ? 'This invoice bills what is left of the service.'
+              ? tr('quote.billFinal')
               : billing.amount
-                ? `This invoice bills ${money(billing.amount)} net of the service.`
-                : `This invoice bills ${billing.share ? formatQuantity(billing.share) : '?'} % of the service.`}
+                ? tr('quote.billAmount', { amount: money(billing.amount) })
+                : tr('quote.billShare', { share: billing.share ? formatQuantity(billing.share) : '?' })}
           </p>
         </div>
       )}
       {billing?.kind === 'credit' && (
         <p className="pb-1 text-xs text-text-secondary" data-testid="billing-caption">
-          This credit note cancels invoice {billing.label} in full.
+          {tr('quote.creditCancels', { label: billing.label ?? '' })}
         </p>
       )}
-      {!billing && <Row label="Sum of positions" value={money(t.sum_positions)} />}
+      {!billing && <Row label={tr('quote.sumPositions')} value={money(t.sum_positions)} />}
       {!billing && t.adjustments?.map((a) => <Row key={a.label} label={a.label} value={money(a.amount)} />)}
-      <Row label="Total net" value={money(t.net)} strong testId="total-net" />
-      {t.vat?.map((v) => <Row key={v.code} label={`VAT ${v.rate ? formatQuantity(v.rate) : '?'} % on ${money(v.net)}`} value={money(v.vat)} />)}
-      <Row label="Total gross" value={money(t.gross)} strong testId="total-gross" />
+      <Row label={tr('quote.totalNet')} value={money(t.net)} strong testId="total-net" />
+      {t.vat?.map((v) => <Row key={v.code} label={tr('quote.vatOn', { rate: v.rate ? formatQuantity(v.rate) : '?', net: money(v.net) })} value={money(v.vat)} />)}
+      <Row label={tr('quote.totalGross')} value={money(t.gross)} strong testId="total-gross" />
     </section>
   )
 }
@@ -938,32 +947,35 @@ function Row({ label, value, strong, testId }: { label: string; value: string; s
 }
 
 function History({ quote, onDownload }: { quote: QuoteDetail; onDownload: (id: string, name: string) => void }) {
+  const t = useT()
+  const words = useQuoteWords()
+  const intl = useIntlLocale()
   const finalized = quote.versions.filter((v) => v.number)
   return (
-    <section aria-label="History" className="space-y-2">
-      <h2 className="text-sm font-semibold text-text-primary">History</h2>
+    <section aria-label={t('quote.history')} className="space-y-2">
+      <h2 className="text-sm font-semibold text-text-primary">{t('quote.history')}</h2>
       {finalized.length === 0 ? (
-        <p className="text-xs text-text-secondary">Nothing finalized yet. Finalize the quote to number it and store its PDF.</p>
+        <p className="text-xs text-text-secondary">{t('quote.nothingFinalized')}</p>
       ) : (
         <table className="w-full text-xs" data-testid="quote-versions">
           <thead>
             <tr className="border-b border-border text-left text-text-tertiary">
-              <th className="py-1">Version</th>
-              <th>Status</th>
-              <th>Finalized</th>
-              <th>File</th>
+              <th className="py-1">{t('docs.colVersion')}</th>
+              <th>{t('docs.colStatus')}</th>
+              <th>{t('quote.colFinalized')}</th>
+              <th>{t('quote.colFile')}</th>
             </tr>
           </thead>
           <tbody>
             {quote.versions.map((v) => (
               <tr key={v.id} className="border-b border-border">
                 <td className="py-1">
-                  {v.id === quote.id ? `Version ${v.version}` : <Link href={`/quotes/${v.id}`} className="text-accent hover:underline">Version {v.version}</Link>}
+                  {v.id === quote.id ? t('quote.versionLabel', { version: v.version }) : <Link href={`/quotes/${v.id}`} className="text-accent hover:underline">{t('quote.versionLabel', { version: v.version })}</Link>}
                 </td>
                 <td>
                   <StatusBadge status={v.display_status} />
                 </td>
-                <td>{v.finalized_at ? `${when(v.finalized_at)}${v.finalized_by_name ? ` · ${v.finalized_by_name}` : ''}` : 'Draft'}</td>
+                <td>{v.finalized_at ? `${when(v.finalized_at, intl)}${v.finalized_by_name ? ` · ${v.finalized_by_name}` : ''}` : t('docs.draft')}</td>
                 <td>
                   {v.pdf_sha256 ? (
                     <button
@@ -987,8 +999,19 @@ function History({ quote, onDownload }: { quote: QuoteDetail; onDownload: (id: s
         <ul className="space-y-0.5 text-xs text-text-secondary" data-testid="quote-dispatches">
           {quote.dispatches.map((d, index) => (
             <li key={`${d.at}-${index}`}>
-              {when(d.at)} · version {d.version} · {d.method === 'marked_sent' ? 'marked as sent' : d.method === 'downloaded' ? 'downloaded' : d.method === 'emailed' ? `emailed to ${[...d.to, ...d.cc].join(', ')}` : d.method}
-              {d.user_name ? ` by ${d.user_name}` : ''}
+              {t('quote.dLine', {
+                when: when(d.at, intl),
+                version: d.version,
+                what:
+                  d.method === 'marked_sent'
+                    ? t('quote.dMarked')
+                    : d.method === 'downloaded'
+                      ? t('quote.dDownloaded')
+                      : d.method === 'emailed'
+                        ? t('quote.dEmailed', { to: [...d.to, ...d.cc].join(', ') })
+                        : d.method,
+              })}
+              {d.user_name ? t('quote.dBy', { user: d.user_name }) : ''}
               {d.note ? ` — ${d.note}` : ''}
             </li>
           ))}
@@ -996,7 +1019,7 @@ function History({ quote, onDownload }: { quote: QuoteDetail; onDownload: (id: s
       )}
       {quote.decided_on && (
         <p className="text-xs text-text-secondary">
-          {quote.status === 'accepted' ? 'Accepted' : 'Declined'} on {shortDate(quote.decided_on)}
+          {t('quote.decidedOn', { status: words.status(quote.status), date: shortDate(quote.decided_on) })}
           {quote.decision_note ? ` — ${quote.decision_note}` : ''}
         </p>
       )}
