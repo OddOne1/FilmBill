@@ -271,6 +271,9 @@ CASES: dict[str, object] = {
         }
     },
     "PATCH /company/number-series/{series_id}": {"body": {"name": "Stolen"}},
+    # D292. Another company's series is a 404 on the reset, dry run or not;
+    # `test_number_reset.py` also proves the owner's own reset works.
+    "POST /company/number-series/{series_id}/reset": {"body": {"dry_run": True}},
     # The preview carries a `series_id` in its BODY rather than its path, so
     # the placeholder substitution below cannot reach it. Its own case lives
     # in test_number_series.py

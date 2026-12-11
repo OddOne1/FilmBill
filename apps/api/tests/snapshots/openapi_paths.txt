@@ -305,6 +305,7 @@ POST /company/document-texts/preview
 POST /company/members
 POST /company/number-series
 POST /company/number-series/preview
+POST /company/number-series/{series_id}/reset
 POST /company/tax/country-change
 POST /company/tax/country-change/preview
 POST /company/tax/no-tax-cases
