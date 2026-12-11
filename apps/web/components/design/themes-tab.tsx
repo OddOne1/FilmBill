@@ -4,6 +4,8 @@ import * as React from 'react'
 import { Archive, Copy, Plus, RotateCcw, Star } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useT } from '@/components/shared/i18n-provider'
+import { paletteLabel, styleLabel } from './words'
 import { ColourChoice, Field, HexInput, NumberInput, fieldClass } from './fields'
 import { PreviewPane } from './preview-pane'
 import {
@@ -44,6 +46,7 @@ export function themeSampleRows(catalog: Catalog): Row[] {
 }
 
 export function ThemesTab({ catalog, canEdit }: { catalog: Catalog; canEdit: boolean }) {
+  const t = useT()
   const [themes, setThemes] = React.useState<ThemeResponse[] | null>(null)
   const [showArchived, setShowArchived] = React.useState(false)
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
@@ -55,12 +58,12 @@ export function ThemesTab({ catalog, canEdit }: { catalog: Catalog; canEdit: boo
         const { themes: list } = await designApi.themes(showArchived)
         setThemes(list)
         setLoadError(null)
-        setSelectedId((current) => select ?? (current && list.some((t) => t.id === current) ? current : list[0]?.id ?? null))
+        setSelectedId((current) => select ?? (current && list.some((x) => x.id === current) ? current : list[0]?.id ?? null))
       } catch (e) {
-        setLoadError(errorText(e, 'The themes could not be loaded. Reload the page.'))
+        setLoadError(errorText(e, t('dz.t.loadFailed')))
       }
     },
-    [showArchived],
+    [showArchived, t],
   )
   React.useEffect(() => {
     void load()
@@ -73,19 +76,20 @@ export function ThemesTab({ catalog, canEdit }: { catalog: Catalog; canEdit: boo
     setCreateError(null)
     try {
       const base = catalog.default_theme
-      const taken = new Set((themes ?? []).map((t) => t.name.toLowerCase()))
-      let name = 'New theme'
-      for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = `New theme ${n}`
+      const taken = new Set((themes ?? []).map((x) => x.name.toLowerCase()))
+      const baseName = t('dz.t.newName')
+      let name = baseName
+      for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = `${baseName} ${n}`
       const created = await designApi.createTheme({ ...base, name })
       await load(created.id)
     } catch (e) {
-      setCreateError(errorText(e, 'The theme could not be created. Try again.'))
+      setCreateError(errorText(e, t('dz.t.createFailed')))
     } finally {
       setCreating(false)
     }
   }
 
-  const selected = themes?.find((t) => t.id === selectedId) ?? null
+  const selected = themes?.find((x) => x.id === selectedId) ?? null
   // Kept here, not in the editor: a save reloads the theme and remounts it.
   const [notice, setNotice] = React.useState<string | null>(null)
 
@@ -93,43 +97,43 @@ export function ThemesTab({ catalog, canEdit }: { catalog: Catalog; canEdit: boo
     <div className="flex min-h-0 gap-4">
       <aside className="w-56 shrink-0 space-y-2">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-text-primary">Themes</h2>
+          <h2 className="text-sm font-semibold text-text-primary">{t('dz.t.title')}</h2>
           {canEdit && (
             <Button size="sm" variant="secondary" onClick={create} disabled={creating}>
-              <Plus className="h-3.5 w-3.5" /> New
+              <Plus className="h-3.5 w-3.5" /> {t('dz.t.new')}
             </Button>
           )}
         </div>
         {createError && <p role="alert" className="text-xs text-status-error">{createError}</p>}
         {loadError && <p role="alert" className="text-xs text-status-error">{loadError}</p>}
         <ul className="space-y-0.5">
-          {(themes ?? []).map((t) => (
-            <li key={t.id}>
+          {(themes ?? []).map((item) => (
+            <li key={item.id}>
               <button
                 type="button"
-                onClick={() => setSelectedId(t.id)}
-                aria-current={t.id === selectedId}
+                onClick={() => setSelectedId(item.id)}
+                aria-current={item.id === selectedId}
                 className={cn(
                   'flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-left text-sm',
-                  t.id === selectedId ? 'bg-bg-hover text-text-primary' : 'text-text-secondary hover:bg-bg-hover/70',
-                  !t.is_active && 'italic opacity-70',
+                  item.id === selectedId ? 'bg-bg-hover text-text-primary' : 'text-text-secondary hover:bg-bg-hover/70',
+                  !item.is_active && 'italic opacity-70',
                 )}
               >
-                <span className="truncate">{t.name}</span>
-                {t.is_default && <Star className="h-3 w-3 shrink-0 text-accent" aria-label="Default theme" />}
-                {!t.is_active && <span className="text-[11px]">(archived)</span>}
+                <span className="truncate">{item.name}</span>
+                {item.is_default && <Star className="h-3 w-3 shrink-0 text-accent" aria-label={t('dz.t.default')} />}
+                {!item.is_active && <span className="text-[11px]">({t('dz.archived')})</span>}
               </button>
             </li>
           ))}
         </ul>
         {themes && themes.length === 0 && (
           <p className="text-xs text-text-tertiary">
-            No theme yet. Sheets use the built-in look until you make one{canEdit ? '.' : '; someone who can edit designs can add one.'}
+            {canEdit ? t('dz.t.emptyEdit') : t('dz.t.emptyView')}
           </p>
         )}
         <label className="flex items-center gap-1.5 text-xs text-text-secondary">
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-          Show archived
+          {t('dz.showArchived')}
         </label>
       </aside>
       <div className="min-w-0 flex-1">
@@ -169,6 +173,7 @@ function ThemeEditor({
   onSaved: (id?: string, notice?: string) => void
   onChange: () => void
 }) {
+  const t = useT()
   const [name, setName] = React.useState(theme.name)
   const [draft, setDraft] = React.useState<ThemeContent>(() => contentOf(theme))
   const [busy, setBusy] = React.useState(false)
@@ -206,8 +211,8 @@ function ThemeEditor({
   const save = () =>
     act(
       () => designApi.updateTheme(theme.id, { name: name.trim(), ...draft }),
-      'Theme saved.',
-      'The theme could not be saved. Try again.',
+      t('dz.t.saved'),
+      t('dz.t.saveFailed'),
     )
 
   const fontCategory = (role: string) =>
@@ -225,28 +230,28 @@ function ThemeEditor({
         {!canEdit && (
           <p className="rounded border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary">
             {theme.is_active
-              ? 'You can look at this theme but not change it: changing designs needs the design editing permission (owner, admin or producer).'
-              : 'This theme is archived. Restore it to change it.'}
+              ? t('dz.t.readOnly')
+              : t('dz.t.archivedNote')}
           </p>
         )}
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="Name" className="min-w-[14rem] flex-1">
+          <Field label={t('dz.name')} className="min-w-[14rem] flex-1">
             <input className={fieldClass} value={name} disabled={!canEdit} onChange={(e) => setName(e.target.value)} />
           </Field>
           {theme.is_default ? (
             <span className="flex items-center gap-1 text-xs text-accent">
-              <Star className="h-3.5 w-3.5" /> Default theme
+              <Star className="h-3.5 w-3.5" /> {t('dz.t.default')}
             </span>
           ) : null}
         </div>
 
         <section className="space-y-2">
-          <h3 className="text-sm font-semibold text-text-primary">Colours</h3>
+          <h3 className="text-sm font-semibold text-text-primary">{t('dz.t.colours')}</h3>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {catalog.palette_tokens.map((token) => (
-              <Field key={token.name} label={token.label} group>
+              <Field key={token.name} label={paletteLabel(token.name, token.label, t)} group>
                 <HexInput
-                  label={token.label}
+                  label={paletteLabel(token.name, token.label, t)}
                   value={(draft.palette ?? {})[token.name] ?? '#000000'}
                   disabled={!canEdit}
                   onChange={(hex) => setPalette(token.name, hex)}
@@ -257,10 +262,10 @@ function ThemeEditor({
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-sm font-semibold text-text-primary">Fonts</h3>
+          <h3 className="text-sm font-semibold text-text-primary">{t('dz.t.fonts')}</h3>
           <div className="flex flex-wrap gap-3">
             {(['heading', 'body'] as const).map((role) => (
-              <Field key={role} label={role === 'heading' ? 'Heading font' : 'Body font'}>
+              <Field key={role} label={role === 'heading' ? t('dz.t.headingFont') : t('dz.t.bodyFont')}>
                 <select
                   className={cn(fieldClass, 'w-52')}
                   value={(draft.fonts ?? {})[role] ?? ''}
@@ -277,28 +282,29 @@ function ThemeEditor({
             ))}
           </div>
           <p className="text-[11px] text-text-tertiary">
-            Only the bundled fonts for now; uploading your own comes later.
+            {t('dz.t.fontsNote')}
           </p>
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-sm font-semibold text-text-primary">Text styles</h3>
+          <h3 className="text-sm font-semibold text-text-primary">{t('dz.t.styles')}</h3>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="text-left text-text-tertiary">
                 <tr>
-                  <th className="py-1 pr-2 font-medium">Style</th>
-                  <th className="py-1 pr-2 font-medium">Font</th>
-                  <th className="py-1 pr-2 font-medium">Size pt</th>
-                  <th className="py-1 pr-2 font-medium">Weight</th>
-                  <th className="py-1 pr-2 font-medium">Line height</th>
-                  <th className="py-1 pr-2 font-medium">Colour</th>
-                  <th className="py-1 pr-2 font-medium">Caps</th>
-                  <th className="py-1 font-medium">Sample</th>
+                  <th className="py-1 pr-2 font-medium">{t('dz.t.col.style')}</th>
+                  <th className="py-1 pr-2 font-medium">{t('dz.t.col.font')}</th>
+                  <th className="py-1 pr-2 font-medium">{t('dz.t.col.size')}</th>
+                  <th className="py-1 pr-2 font-medium">{t('dz.t.col.weight')}</th>
+                  <th className="py-1 pr-2 font-medium">{t('dz.t.col.lineHeight')}</th>
+                  <th className="py-1 pr-2 font-medium">{t('dz.t.col.colour')}</th>
+                  <th className="py-1 pr-2 font-medium">{t('dz.t.col.caps')}</th>
+                  <th className="py-1 font-medium">{t('dz.t.col.sample')}</th>
                 </tr>
               </thead>
               <tbody>
-                {catalog.text_styles.map(({ name: style, label }) => {
+                {catalog.text_styles.map(({ name: style, label: apiLabel }) => {
+                  const label = styleLabel(style, apiLabel, t)
                   const s = (draft.text_styles ?? {})[style] as TextStyle | undefined
                   if (!s) return null
                   return (
@@ -306,19 +312,19 @@ function ThemeEditor({
                       <td className="py-1.5 pr-2 font-medium text-text-primary">{label}</td>
                       <td className="py-1.5 pr-2">
                         <select
-                          aria-label={`${label} font`}
+                          aria-label={t('dz.t.ariaFont', { label })}
                           className={cn(fieldClass, 'w-24')}
                           value={s.font ?? 'body'}
                           disabled={!canEdit}
                           onChange={(e) => setStyle(style, { font: e.target.value as TextStyle['font'] })}
                         >
-                          <option value="heading">Heading</option>
-                          <option value="body">Body</option>
+                          <option value="heading">{t('dz.t.fontHeading')}</option>
+                          <option value="body">{t('dz.t.fontBody')}</option>
                         </select>
                       </td>
                       <td className="py-1.5 pr-2">
                         <NumberInput
-                          label={`${label} size`}
+                          label={t('dz.t.ariaSize', { label })}
                           value={s.size_pt}
                           min={5}
                           max={72}
@@ -330,7 +336,7 @@ function ThemeEditor({
                       </td>
                       <td className="py-1.5 pr-2">
                         <select
-                          aria-label={`${label} weight`}
+                          aria-label={t('dz.t.ariaWeight', { label })}
                           className={cn(fieldClass, 'w-20')}
                           value={s.weight ?? 400}
                           disabled={!canEdit}
@@ -345,7 +351,7 @@ function ThemeEditor({
                       </td>
                       <td className="py-1.5 pr-2">
                         <NumberInput
-                          label={`${label} line height`}
+                          label={t('dz.t.ariaLineHeight', { label })}
                           value={s.line_height}
                           min={0.8}
                           max={3}
@@ -357,7 +363,7 @@ function ThemeEditor({
                       </td>
                       <td className="py-1.5 pr-2">
                         <ColourChoice
-                          label={`${label} colour`}
+                          label={t('dz.t.ariaColour', { label })}
                           value={s.color ?? 'text'}
                           tokens={catalog.palette_tokens}
                           disabled={!canEdit}
@@ -367,7 +373,7 @@ function ThemeEditor({
                       <td className="py-1.5 pr-2">
                         <input
                           type="checkbox"
-                          aria-label={`${label} uppercase`}
+                          aria-label={t('dz.t.ariaUppercase', { label })}
                           checked={!!s.uppercase}
                           disabled={!canEdit}
                           onChange={(e) => setStyle(style, { uppercase: e.target.checked })}
@@ -387,7 +393,7 @@ function ThemeEditor({
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {label} sample
+                          {t('dz.t.sample', { label })}
                         </span>
                       </td>
                     </tr>
@@ -408,7 +414,7 @@ function ThemeEditor({
           {canEdit && (
             <>
               <Button size="sm" onClick={save} disabled={busy || !dirty || !name.trim()}>
-                Save theme
+                {t('dz.t.save')}
               </Button>
               <Button
                 size="sm"
@@ -419,11 +425,11 @@ function ThemeEditor({
                   setDraft(contentOf(theme))
                 }}
               >
-                Discard changes
+                {t('dz.discard')}
               </Button>
-              {dirty && <span className="text-xs text-status-warning">Unsaved changes</span>}
-              {!dirty && <span className="text-xs text-text-tertiary">Nothing to save</span>}
-              {!name.trim() && <span className="text-xs text-status-error">The theme needs a name.</span>}
+              {dirty && <span className="text-xs text-status-warning">{t('dz.unsavedTag')}</span>}
+              {!dirty && <span className="text-xs text-text-tertiary">{t('dz.nothingToSave')}</span>}
+              {!name.trim() && <span className="text-xs text-status-error">{t('dz.t.needsName')}</span>}
             </>
           )}
           <div className="ml-auto flex flex-wrap gap-2">
@@ -432,9 +438,9 @@ function ThemeEditor({
                 size="sm"
                 variant="secondary"
                 disabled={busy}
-                onClick={() => act(() => designApi.defaultTheme(theme.id), 'This is now the default theme.', 'The default could not be changed.')}
+                onClick={() => act(() => designApi.defaultTheme(theme.id), t('dz.t.nowDefault'), t('dz.t.defaultFailed'))}
               >
-                <Star className="h-3.5 w-3.5" /> Make default
+                <Star className="h-3.5 w-3.5" /> {t('dz.t.makeDefault')}
               </Button>
             )}
             {canEdit && (
@@ -442,9 +448,9 @@ function ThemeEditor({
                 size="sm"
                 variant="secondary"
                 disabled={busy}
-                onClick={() => act(() => designApi.duplicateTheme(theme.id), 'Theme duplicated.', 'The theme could not be duplicated.', true)}
+                onClick={() => act(() => designApi.duplicateTheme(theme.id), t('dz.t.duplicated'), t('dz.t.duplicateFailed'), true)}
               >
-                <Copy className="h-3.5 w-3.5" /> Duplicate
+                <Copy className="h-3.5 w-3.5" /> {t('dz.duplicate')}
               </Button>
             )}
             {canEdit && (
@@ -452,9 +458,9 @@ function ThemeEditor({
                 size="sm"
                 variant="secondary"
                 disabled={busy}
-                onClick={() => act(() => designApi.archiveTheme(theme.id), 'Theme archived.', 'The theme could not be archived.')}
+                onClick={() => act(() => designApi.archiveTheme(theme.id), t('dz.t.archived'), t('dz.t.archiveFailed'))}
               >
-                <Archive className="h-3.5 w-3.5" /> Archive
+                <Archive className="h-3.5 w-3.5" /> {t('dz.archive')}
               </Button>
             )}
           </div>
@@ -469,6 +475,7 @@ function ThemeEditor({
 }
 
 function RestoreButton({ id, kind, onDone }: { id: string; kind: 'theme' | 'layout'; onDone: () => void }) {
+  const t = useT()
   const [error, setError] = React.useState<string | null>(null)
   return (
     <span className="flex items-center gap-2">
@@ -480,11 +487,11 @@ function RestoreButton({ id, kind, onDone }: { id: string; kind: 'theme' | 'layo
             await (kind === 'theme' ? designApi.restoreTheme(id) : designApi.restoreLayout(id))
             onDone()
           } catch (e) {
-            setError(errorText(e, 'It could not be restored. Try again.'))
+            setError(errorText(e, t('dz.restoreFailed')))
           }
         }}
       >
-        <RotateCcw className="h-3.5 w-3.5" /> Restore
+        <RotateCcw className="h-3.5 w-3.5" /> {t('dz.restore')}
       </Button>
       {error && <span role="alert" className="text-xs text-status-error">{error}</span>}
     </span>
@@ -500,6 +507,7 @@ export { RestoreButton }
  * listens for the click itself, in the capture phase, before Next.js does.
  */
 export function useUnsavedGuard(dirty: boolean) {
+  const t = useT()
   React.useEffect(() => {
     if (!dirty) return
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -509,7 +517,7 @@ export function useUnsavedGuard(dirty: boolean) {
     const click = (event: MouseEvent) => {
       const anchor = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
       if (!anchor || anchor.target === '_blank') return
-      if (!window.confirm('You have unsaved changes. Leave without saving them?')) {
+      if (!window.confirm(t('dz.leavePage'))) {
         event.preventDefault()
         event.stopPropagation()
       }
@@ -520,5 +528,5 @@ export function useUnsavedGuard(dirty: boolean) {
       window.removeEventListener('beforeunload', beforeUnload)
       document.removeEventListener('click', click, true)
     }
-  }, [dirty])
+  }, [dirty, t])
 }

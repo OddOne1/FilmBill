@@ -11,6 +11,8 @@
  * Every function returns a NEW layout and leaves its argument untouched.
  */
 
+import type { TranslateFn } from '@/components/shared/i18n-provider'
+
 export interface BlockWidth {
   unit: 'cols' | 'mm' | 'percent' | 'fill'
   value: number | null
@@ -363,21 +365,21 @@ function outTarget(layout: Layout, containerId: string): Target | null {
 }
 
 /** Why a keyboard button does nothing (rule 17c). */
-export function keyboardBlocked(layout: Layout, id: string, move: KeyboardMove): string | null {
+export function keyboardBlocked(layout: Layout, id: string, move: KeyboardMove, t: TranslateFn): string | null {
   if (keyboardTarget(layout, id, move)) return null
   switch (move) {
     case 'left':
-      return 'This block is already first in its row.'
+      return t('dz.o.first')
     case 'right':
-      return 'This block is already last in its row.'
+      return t('dz.o.last')
     case 'up':
-      return 'This block is already at the top.'
+      return t('dz.o.top')
     case 'down':
-      return 'This block is already at the bottom.'
+      return t('dz.o.bottom')
     case 'join_above':
-      return 'There is no row above this one.'
+      return t('dz.o.noRowAbove')
     case 'out':
-      return 'This block is not inside a container.'
+      return t('dz.o.notInside')
   }
   return null
 }
@@ -411,10 +413,10 @@ export function stepWidth(width: BlockWidth, direction: 1 | -1): BlockWidth | nu
   return { unit: width.unit, value: next }
 }
 
-export function widthBlocked(width: BlockWidth, direction: 1 | -1): string | null {
-  if (width.unit === 'fill') return 'This block fills the rest of its row; choose columns, mm or percent to set a width.'
+export function widthBlocked(width: BlockWidth, direction: 1 | -1, t: TranslateFn): string | null {
+  if (width.unit === 'fill') return t('dz.o.fillsRow')
   if (stepWidth(width, direction)) return null
-  return direction === 1 ? 'This block is already as wide as its unit allows.' : 'This block is already as narrow as its unit allows.'
+  return direction === 1 ? t('dz.o.asWide') : t('dz.o.asNarrow')
 }
 
 /** The width in a new unit, converted from mm where the engine told us the width. */
@@ -427,7 +429,7 @@ export function convertWidth(unit: BlockWidth['unit'], currentMm: number | undef
 }
 
 /** How a width reads in the editor. */
-export function widthLabel(width: BlockWidth): string {
+export function widthLabel(width: BlockWidth, t: TranslateFn): string {
   switch (width.unit) {
     case 'cols':
       return `${width.value}/12`
@@ -436,6 +438,6 @@ export function widthLabel(width: BlockWidth): string {
     case 'percent':
       return `${width.value} %`
     case 'fill':
-      return 'Fill'
+      return t('dz.o.fill')
   }
 }

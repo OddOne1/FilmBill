@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Trash2, Upload, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useT } from '@/components/shared/i18n-provider'
 import { resolveApiMediaUrl } from '@/lib/utils'
 import { designApi, errorText, type AssetResponse } from './design-api'
 
@@ -28,6 +29,7 @@ export function AssetLibrary({
   onChoose?: (asset: AssetResponse) => void
   canEdit: boolean
 }) {
+  const t = useT()
   const input = React.useRef<HTMLInputElement>(null)
   const [busy, setBusy] = React.useState(false)
   const [message, setMessage] = React.useState<string | null>(null)
@@ -39,7 +41,7 @@ export function AssetLibrary({
       await designApi.uploadAsset(file)
       await onAssetsChanged()
     } catch (e) {
-      setMessage(errorText(e, 'The image could not be uploaded. Use a PNG, JPEG or WebP file of at most 2 MB.'))
+      setMessage(errorText(e, t('dz.a.uploadFailed')))
     } finally {
       setBusy(false)
       if (input.current) input.current.value = ''
@@ -52,7 +54,7 @@ export function AssetLibrary({
       await designApi.removeAsset(asset.id)
       await onAssetsChanged()
     } catch (e) {
-      setMessage(errorText(e, 'The image could not be removed. Try again.'))
+      setMessage(errorText(e, t('dz.a.removeFailed')))
     }
   }
 
@@ -62,13 +64,13 @@ export function AssetLibrary({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(42rem,94vw)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-bg-primary p-4 shadow-xl">
           <div className="mb-3 flex items-center gap-2">
-            <Dialog.Title className="text-sm font-semibold text-text-primary">Images for sheets</Dialog.Title>
-            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label="Close">
+            <Dialog.Title className="text-sm font-semibold text-text-primary">{t('dz.a.title')}</Dialog.Title>
+            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label={t('common.close')}>
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>
           <Dialog.Description className="mb-3 text-xs text-text-secondary">
-            PNG, JPEG or WebP, at most 2 MB. SVG files are refused, because an SVG can load things from other websites.
+            {t('dz.a.desc')}
           </Dialog.Description>
           {canEdit ? (
             <div className="mb-3">
@@ -76,7 +78,7 @@ export function AssetLibrary({
                 ref={input}
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
-                aria-label="Upload an image"
+                aria-label={t('dz.a.upload')}
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0]
@@ -84,11 +86,11 @@ export function AssetLibrary({
                 }}
               />
               <Button size="sm" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
-                <Upload className="h-3.5 w-3.5" /> {busy ? 'Uploading…' : 'Upload an image'}
+                <Upload className="h-3.5 w-3.5" /> {busy ? t('dz.a.uploading') : t('dz.a.upload')}
               </Button>
             </div>
           ) : (
-            <p className="mb-3 text-xs text-text-tertiary">Uploading needs the design editing permission.</p>
+            <p className="mb-3 text-xs text-text-tertiary">{t('dz.a.needsPermission')}</p>
           )}
           {message && (
             <p role="alert" className="mb-3 rounded border border-status-error/40 bg-status-error/10 px-2 py-1 text-xs text-status-error">
@@ -96,7 +98,7 @@ export function AssetLibrary({
             </p>
           )}
           {assets.length === 0 ? (
-            <p className="text-xs text-text-tertiary">No images yet.</p>
+            <p className="text-xs text-text-tertiary">{t('dz.a.none')}</p>
           ) : (
             <ul className="grid max-h-[50vh] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
               {assets.map((asset) => (
@@ -112,7 +114,7 @@ export function AssetLibrary({
                   </span>
                   {asset.used_by.length > 0 && (
                     <span className="truncate text-[11px] text-text-tertiary" title={asset.used_by.join(', ')}>
-                      Used by {asset.used_by.join(', ')}
+                      {t('dz.a.usedBy', { names: asset.used_by.join(', ') })}
                     </span>
                   )}
                   <div className="flex gap-1">
@@ -125,7 +127,7 @@ export function AssetLibrary({
                           onOpenChange(false)
                         }}
                       >
-                        Choose
+                        {t('dz.a.choose')}
                       </Button>
                     )}
                     {canEdit && (
@@ -133,7 +135,7 @@ export function AssetLibrary({
                         size="sm"
                         variant="ghost"
                         className="h-6 px-1.5"
-                        aria-label={`Remove ${asset.original_name || 'image'}`}
+                        aria-label={t('dz.a.remove', { name: asset.original_name || t('dz.a.image') })}
                         onClick={() => remove(asset)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />

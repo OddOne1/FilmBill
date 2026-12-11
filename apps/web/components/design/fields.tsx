@@ -2,6 +2,8 @@
 
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { useT } from '@/components/shared/i18n-provider'
+import { paletteLabel } from './words'
 
 export const HEX = /^#[0-9a-fA-F]{6}$/
 
@@ -45,13 +47,14 @@ export function HexInput({
   label: string
   disabled?: boolean
 }) {
+  const t = useT()
   const [text, setText] = React.useState(value)
   React.useEffect(() => setText(value), [value])
   return (
     <div className="flex items-center gap-1.5">
       <input
         type="color"
-        aria-label={`${label} picker`}
+        aria-label={t('dz.f.picker', { label })}
         value={HEX.test(value) ? value : '#000000'}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value.toUpperCase())}
@@ -93,7 +96,8 @@ export function ColourChoice({
   allowNone?: boolean
   disabled?: boolean
 }) {
-  const isToken = value !== null && tokens.some((t) => t.name === value)
+  const t = useT()
+  const isToken = value !== null && tokens.some((token) => token.name === value)
   const mode = value === null ? 'none' : isToken ? value : 'custom'
   return (
     <div className="flex items-center gap-1.5">
@@ -109,16 +113,16 @@ export function ColourChoice({
         }}
         className={cn(fieldClass, 'w-auto min-w-[8rem]')}
       >
-        {allowNone && <option value="none">Theme default</option>}
-        {tokens.map((t) => (
-          <option key={t.name} value={t.name}>
-            {t.label}
+        {allowNone && <option value="none">{t('dz.f.themeDefault')}</option>}
+        {tokens.map((token) => (
+          <option key={token.name} value={token.name}>
+            {paletteLabel(token.name, token.label, t)}
           </option>
         ))}
-        <option value="custom">Custom colour</option>
+        <option value="custom">{t('dz.f.custom')}</option>
       </select>
       {mode === 'custom' && (
-        <HexInput value={value ?? '#000000'} onChange={onChange} label={`${label} hex`} disabled={disabled} />
+        <HexInput value={value ?? '#000000'} onChange={onChange} label={t('dz.f.hex', { label })} disabled={disabled} />
       )}
     </div>
   )
