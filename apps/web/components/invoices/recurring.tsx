@@ -90,7 +90,7 @@ export function RecurringDialog({
             ))}
           </select>
         </Field>
-        <Field label={t(schedule ? 'rec.nextOn' : 'rec.firstOn')}>
+        <Field label={t(schedule ? 'rec.nextOn' : 'rec.firstOn')} hint={t('rec.firstHint')}>
           <input aria-label={t(schedule ? 'rec.nextOn' : 'rec.firstOn')} type="date" min={today()} className={fieldClass} value={first} onChange={(e) => setFirst(e.target.value)} />
         </Field>
         <Field label={t('rec.until')} hint={t('docs.optional')}>

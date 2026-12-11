@@ -30,6 +30,8 @@ from ..database import get_db
 from ..middleware.company import Membership, require
 from ..models.number_series import NumberAllocation, NumberSeries
 from ..schemas.number_series import (
+    NumberResetRequest,
+    NumberResetResponse,
     NumberPreviewRequest,
     NumberPreviewResponse,
     NumberSeriesCreate,
@@ -37,6 +39,7 @@ from ..schemas.number_series import (
     NumberSeriesUpdate,
 )
 from ..services import audit
+from ..services import number_reset
 from ..services import number_series as engine
 from ..services.permissions import scoped
 
@@ -473,3 +476,49 @@ def preview_number(
         ) from None
 
     return _plan_response(plan)
+
+
+@router.post(
+    "/company/number-series/{series_id}/reset", response_model=NumberResetResponse
+)
+def reset_number_series(
+    series_id: uuid.UUID,
+    body: NumberResetRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("number_series.manage")),
+):
+    """Release the numbers of deleted quotes or invoices and move the counter
+    back, for going live after a test period (D286). Owner and admin only.
+
+    `dry_run` shows what would happen and writes nothing. The real call needs
+    `confirm`. A number that a kept document carries is never released and the
+    counter is never put at or below one (409 naming it)."""
+    series = _series_or_404(db, membership, series_id)
+    try:
+        plan = number_reset.plan(db, series, company=membership.company, next_value=body.next_value)
+    except number_reset.ResetRefused as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from None
+    released = sorted(a.number for a in plan.release)
+    answer = NumberResetResponse(
+        released=released, released_count=len(released), kept_count=plan.kept, next_value=plan.next_value,
+        next_number=plan.next_number, lowest_next_value=plan.floor, done=False,
+    )
+    if body.dry_run:
+        return answer
+    if not body.confirm:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Confirm the reset first. It releases the numbers of deleted documents and cannot be undone.",
+        )
+    before = audit.snapshot(series, SERIES_AUDITED)
+    number_reset.apply(db, series, plan)
+    audit.record(
+        db, audit.actor_from(request, membership=membership), series, "number_series.reset",
+        before, audit.snapshot(series, SERIES_AUDITED),
+        reason=f"Numbering reset. Released {len(released)} number(s)" + (f": {', '.join(released[:30])}" if released else "") + f". Next: {plan.next_number}",
+        fields=SERIES_AUDITED,
+    )
+    db.commit()
+    answer.done = True
+    return answer

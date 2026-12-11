@@ -442,6 +442,17 @@ describe('deleting a draft invoice or credit note', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/projects/p1?tab=invoices'))
   })
 
+  it('an invoice made from a quote goes back to the invoices, never to the quote', async () => {
+    serve(makeInvoice({ project_id: null, source: { id: 'q9', type: 'quote', number: 'AN-2026-0001', title: null } as never }))
+    vi.mocked(api.post).mockResolvedValue(makeInvoice() as never)
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    fireEvent.click(await screen.findByTestId('discard-draft'))
+    fireEvent.click(await screen.findByTestId('confirm-delete'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/invoices/i1/discard', {}))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/invoices'))
+    expect(push).not.toHaveBeenCalledWith(expect.stringContaining('/quotes/'))
+  })
+
   it('a draft credit note is deleted through the credit-note route and the person goes back to its invoice', async () => {
     serve(makeCreditNote())
     vi.mocked(api.post).mockResolvedValue(makeCreditNote() as never)
@@ -458,6 +469,25 @@ describe('deleting a draft invoice or credit note', () => {
     await screen.findByTestId('invoice-title')
     expect(screen.queryByTestId('discard-draft')).toBeNull()
     expect(screen.getByRole('button', { name: /credit note/i })).toBeTruthy()
+  })
+
+  it('an owner or admin sees Delete on a never-sent finalized invoice, asks first, and lands on the invoices', async () => {
+    serve(finalizedInvoice({ can_discard: true, discard_finalized: true, project_id: null }))
+    vi.mocked(api.post).mockResolvedValue(finalizedInvoice() as never)
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    fireEvent.click(await screen.findByTestId('delete-numbered'))
+    expect(api.post).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByTestId('confirm-delete'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/invoices/i1/discard', {}))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/invoices'))
+  })
+
+  it('a sent invoice shows Delete off and the reason beside it', async () => {
+    serve(finalizedInvoice({ can_discard: false, discard_finalized: true, discard_refusal: 'Invoice AR-2026-0001 was sent to the customer.' }))
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    const button = (await screen.findByTestId('delete-numbered')) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(screen.getByTestId('delete-numbered-reason').textContent).toContain('was sent to the customer')
   })
 
   it('says why Delete is off for a person who may not edit invoices', async () => {

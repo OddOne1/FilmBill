@@ -181,7 +181,6 @@ def _detail(db: Session, membership: Membership, doc: Document) -> InvoiceDetail
         plan_quote=_ref(db, source) if item is not None and source is not None else None,
         plan_item_label=item.label if item is not None else None,
         plan_kind=item.kind if item is not None else None,
-        can_discard=doc.status == "draft",
         **plans.lines_state(db, doc),
     )
 
@@ -428,11 +427,14 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
     def discard_invoice(doc_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
         """Delete a draft invoice or credit note. It leaves every list and has
         no number to leave a gap; a plan invoice's milestone is free again.
-        The audit log keeps what was deleted. A finalized one is a 409: an
-        invoice is cancelled with a credit note. The answer is the document's
-        own shape, one last time."""
+        The audit log keeps what was deleted. A finalized one is a 409 unless
+        the caller is an owner or admin and an invoice was never sent (D286);
+        otherwise it is cancelled with a credit note. The answer is the
+        document's own shape, one last time."""
         doc = _doc(db, membership, doc_id, doc_type)
-        base._run(db, lambda: plans.discard_draft(db, doc, actor=base._actor(request, membership)))
+        base._run(db, lambda: plans.discard_draft(
+            db, doc, actor=base._actor(request, membership), allow_finalized=membership.can("documents.delete_finalized"),
+        ))
         db.refresh(doc)
         return _detail(db, membership, doc)
 

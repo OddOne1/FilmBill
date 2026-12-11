@@ -146,6 +146,7 @@ export type NumberPreviewRequest = Schemas['NumberPreviewRequest']
 export type NumberWarning = Schemas['NumberWarningResponse']
 /** How a series treats the turn of the year. `yearly` | `never`. */
 export type ResetMode = NumberSeries['reset']
+export type NumberResetResponse = Schemas['NumberResetResponse']
 
 // ─── Audit log ──────────────────────────────────────────────────────────────
 

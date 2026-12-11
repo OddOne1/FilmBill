@@ -8,6 +8,7 @@ import { CompanySection, Field } from '@/components/settings/company-section'
 import { useCompanyStore } from '@/stores/company-store'
 import { useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
+import { ResetNumbering } from './reset-numbering'
 import type {
   NumberPreview,
   NumberSeries,
@@ -404,6 +405,9 @@ function SeriesCard({
               </span>
             )}
           </div>
+          {(series.document_type === 'quote' || series.document_type === 'invoice') && (
+            <ResetNumbering series={series} onDone={onSaved} />
+          )}
         </form>
       )}
     </div>

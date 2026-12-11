@@ -2560,31 +2560,102 @@ def decide(
 
 
 def discard_refusal(doc: Document) -> Optional[str]:
-    """Why this document cannot be deleted, or `None`. Only a draft can: it has
-    no number yet, so deleting it leaves no gap in a series. A finalized
-    invoice or credit note stays for good (BAO §132) and is cancelled with a
-    credit note; a finalized quote is withdrawn."""
+    """Why this document cannot be deleted by anybody, or `None` for a draft.
+    A draft has no number, so deleting it leaves no gap. A finalized document
+    is only deleted under `finalized_refusal`'s conditions, by an owner or
+    admin: a withdrawn quote, or an invoice that was never sent."""
     if doc.status == "draft":
         return None
     if doc.type == QUOTE:
-        return "This quote is finalized and cannot be deleted. Withdraw it instead: it stays in the list, marked withdrawn."
+        return "This quote is finalized and cannot be deleted. Withdraw it first; an owner or admin can then delete the withdrawn quote."
     if doc.type == INVOICE:
         return (
-            f"Invoice {doc.number} is finalized and cannot be deleted, because it has to be kept as a record. "
+            f"Invoice {doc.number} is finalized. Only an owner or admin can delete it, and only while it was never sent. "
             "Cancel it with a credit note instead."
         )
     return f"Credit note {doc.number} is finalized and cannot be deleted, because it has to be kept as a record."
 
 
-def discard_draft(db: Session, doc: Document, *, actor: audit.Actor) -> Document:
-    """Delete a draft quote, invoice or credit note.
+def finalized_refusal(db: Session, doc: Document) -> Optional[str]:
+    """Why a document that already has a number cannot be deleted even by an
+    owner or admin, or `None` when it can (D286).
+
+    A withdrawn quote can: it never became a tax record. A finalized invoice
+    can while it was never sent to anybody: no email, not marked as sent, no
+    payment, no credit note, no reminder, nothing built on it. Once it was
+    sent it is part of the books (§11 UStG) and is cancelled with a credit
+    note. A credit note is never deleted."""
+    if doc.status == "draft" or not doc.is_active:
+        return None
+    if doc.type == CREDIT_NOTE:
+        return f"Credit note {doc.number} is kept as a record and cannot be deleted."
+    if doc.type == QUOTE:
+        if doc.withdrawn_at is None:
+            return "This quote is finalized. Withdraw it first; then an owner or admin can delete it."
+        from ..models.document import BillingPlan
+
+        if db.query(BillingPlan.id).filter(BillingPlan.quote_id == doc.id, BillingPlan.is_active.is_(True)).first():
+            return "This quote has a billing plan. Take the plan away first, then delete the quote."
+        other = (
+            db.query(Document.number)
+            .filter(Document.chain_id == doc.chain_id, Document.id != doc.id, Document.is_active.is_(True))
+            .first()
+        )
+        if other is not None:
+            return "This quote has another version (a revision). Delete that one first."
+        return None
+    # An invoice.
+    from ..models.document import DocumentPayment
+    from ..models.dunning import DunningNotice
+    from ..models.recurring import RecurringInvoice
+
+    sent = (
+        db.query(DocumentDispatch.id)
+        .filter(DocumentDispatch.document_id == doc.id, DocumentDispatch.method.in_(("emailed", "marked_sent")))
+        .first()
+    )
+    if sent is not None:
+        return (
+            f"Invoice {doc.number} was sent to the customer. A sent invoice is part of your records "
+            "(§11 UStG) and cannot be deleted. Cancel it with a credit note instead."
+        )
+    if db.query(DocumentPayment.id).filter(DocumentPayment.document_id == doc.id).first() is not None:
+        return f"Invoice {doc.number} has a payment recorded and cannot be deleted. Cancel it with a credit note instead."
+    if db.query(DunningNotice.id).filter(DunningNotice.document_id == doc.id).first() is not None:
+        return f"Invoice {doc.number} has a payment reminder and cannot be deleted. Cancel it with a credit note instead."
+    if db.query(RecurringInvoice.id).filter(RecurringInvoice.source_document_id == doc.id, RecurringInvoice.is_active.is_(True)).first():
+        return f"Invoice {doc.number} is the template of a repeating invoice. Stop the repeat first, then delete it."
+    if doc.billing_item_id is not None:
+        from . import billing_plan_service as plans
+
+        later = plans.later_invoice_standing(db, doc)
+        if later is not None:
+            which = f"Invoice {later.number}" if later.number else "A draft invoice"
+            return f"{which} of the same billing plan builds on this invoice. Delete that one first."
+    return None
+
+
+def delete_refusal(db: Session, doc: Document, *, allow_finalized: bool) -> Optional[str]:
+    """The one answer for the screen and for the route: can this person delete
+    this document now, and if not, why."""
+    if doc.status == "draft":
+        return None
+    if not allow_finalized:
+        return discard_refusal(doc)
+    return finalized_refusal(db, doc)
+
+
+def discard_draft(db: Session, doc: Document, *, actor: audit.Actor, allow_finalized: bool = False) -> Document:
+    """Delete a draft quote, invoice or credit note, or, for an owner or admin
+    (`allow_finalized`), a withdrawn quote or a never-sent invoice.
 
     Soft, like every other removal in the documents: the row is switched off
     (`is_active`) and drops out of every list, so the audit log can still name
     what was deleted. The one exception is a draft revision (version 2 and up). A draft invoice's milestone and a credit note's invoice
-    are free again, because both look only at active documents."""
+    are free again, because both look only at active documents. A finalized
+    document's number stays used until numbering is reset (D286)."""
     doc = _lock(db, doc)
-    refusal = discard_refusal(doc)
+    refusal = delete_refusal(db, doc, allow_finalized=allow_finalized)
     if refusal:
         raise QuoteConflict(refusal)
     if not doc.is_active:
@@ -2597,6 +2668,15 @@ def discard_draft(db: Session, doc: Document, *, actor: audit.Actor) -> Document
     if standing is not None:
         raise QuoteConflict(f"Another document was made from this {noun(doc)}. Delete that one first.")
     before = {"status": doc.status, "title": doc.title, "customer": (doc.recipient or {}).get("name"), "version": doc.version}
+    if doc.status != "draft":
+        before.update({"number": doc.number, "document_date": doc.document_date, "withdrawn": doc.withdrawn_at is not None})
+        doc.is_active = False
+        db.flush()
+        audit.record(
+            db, actor, doc, act(doc, "deleted_after_finalize"), before, None,
+            reason=f"{noun(doc).capitalize()} {doc.number} deleted by an owner or admin; its number stays used until numbering is reset",
+        )
+        return doc
     if doc.version > 1:
         # A draft revision of a finalized quote (same chain, same number). It
         # really goes, lines and all, so that Revise can use its version

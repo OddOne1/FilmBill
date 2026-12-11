@@ -416,10 +416,11 @@ def create_invoice(db: Session, membership, quote_row: Document, item_id: uuid.U
     return doc
 
 
-def discard_draft(db: Session, doc: Document, *, actor: audit.Actor) -> None:
+def discard_draft(db: Session, doc: Document, *, actor: audit.Actor, allow_finalized: bool = False) -> None:
     """A draft invoice or credit note, deleted. A draft of a plan frees its
-    milestone again. Never a finalized one (that is a credit note)."""
-    q.discard_draft(db, doc, actor=actor)
+    milestone again. A finalized one only for an owner or admin, and only when
+    it was never sent (`quote_service.finalized_refusal`)."""
+    q.discard_draft(db, doc, actor=actor, allow_finalized=allow_finalized)
 
 
 def percent_text(value: Any) -> Optional[str]:

@@ -3248,6 +3248,31 @@ export interface paths {
         patch: operations["update_number_series_company_number_series__series_id__patch"];
         trace?: never;
     };
+    "/company/number-series/{series_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Number Series
+         * @description Release the numbers of deleted quotes or invoices and move the counter
+         *     back, for going live after a test period (D286). Owner and admin only.
+         *
+         *     `dry_run` shows what would happen and writes nothing. The real call needs
+         *     `confirm`. A number that a kept document carries is never released and the
+         *     counter is never put at or below one (409 naming it).
+         */
+        post: operations["reset_number_series_company_number_series__series_id__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/company/production-fee": {
         parameters: {
             query?: never;
@@ -3706,9 +3731,10 @@ export interface paths {
          * Discard Credit Note
          * @description Delete a draft invoice or credit note. It leaves every list and has
          *     no number to leave a gap; a plan invoice's milestone is free again.
-         *     The audit log keeps what was deleted. A finalized one is a 409: an
-         *     invoice is cancelled with a credit note. The answer is the document's
-         *     own shape, one last time.
+         *     The audit log keeps what was deleted. A finalized one is a 409 unless
+         *     the caller is an owner or admin and an invoice was never sent (D286);
+         *     otherwise it is cancelled with a credit note. The answer is the
+         *     document's own shape, one last time.
          */
         post: operations["discard_credit_note_credit_notes__doc_id__discard_post"];
         delete?: never;
@@ -5732,9 +5758,10 @@ export interface paths {
          * Discard Invoice
          * @description Delete a draft invoice or credit note. It leaves every list and has
          *     no number to leave a gap; a plan invoice's milestone is free again.
-         *     The audit log keeps what was deleted. A finalized one is a 409: an
-         *     invoice is cancelled with a credit note. The answer is the document's
-         *     own shape, one last time.
+         *     The audit log keeps what was deleted. A finalized one is a 409 unless
+         *     the caller is an owner or admin and an invoice was never sent (D286);
+         *     otherwise it is cancelled with a credit note. The answer is the
+         *     document's own shape, one last time.
          */
         post: operations["discard_invoice_invoices__doc_id__discard_post"];
         delete?: never;
@@ -8567,7 +8594,8 @@ export interface paths {
          * Discard
          * @description Delete a draft quote. A draft has no number, so nothing is left a gap;
          *     the audit log keeps what was deleted. A finalized quote is a 409: it is
-         *     withdrawn instead (`/withdraw`). Deleting a draft revision of a finalized
+         *     withdrawn instead (`/withdraw`); an owner or admin can then delete the
+         *     withdrawn quote (D286). Deleting a draft revision of a finalized
          *     quote brings that quote back as the current version.
          */
         post: operations["discard_quotes__quote_id__discard_post"];
@@ -16616,6 +16644,13 @@ export interface components {
             decided_on?: string | null;
             /** Decision Note */
             decision_note?: string | null;
+            /**
+             * Discard Finalized
+             * @default false
+             */
+            discard_finalized: boolean;
+            /** Discard Refusal */
+            discard_refusal?: string | null;
             /** Dispatches */
             dispatches: components["schemas"]["DispatchOut"][];
             /** Display Status */
@@ -18594,6 +18629,42 @@ export interface components {
              */
             warnings: components["schemas"]["NumberWarningResponse"][];
         };
+        /**
+         * NumberResetRequest
+         * @description Reset a quote or invoice series. `dry_run` answers what would happen;
+         *     the real one needs `confirm` (the screen asks the person to type a word).
+         */
+        NumberResetRequest: {
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /** Next Value */
+            next_value?: number | null;
+        };
+        /** NumberResetResponse */
+        NumberResetResponse: {
+            /** Done */
+            done: boolean;
+            /** Kept Count */
+            kept_count: number;
+            /** Lowest Next Value */
+            lowest_next_value: number;
+            /** Next Number */
+            next_number: string;
+            /** Next Value */
+            next_value: number;
+            /** Released */
+            released: string[];
+            /** Released Count */
+            released_count: number;
+        };
         /** NumberSeriesCreate */
         NumberSeriesCreate: {
             /** Document Type */
@@ -20384,6 +20455,11 @@ export interface components {
             /** Budget Name */
             budget_name?: string | null;
             /**
+             * Can Discard
+             * @default false
+             */
+            can_discard: boolean;
+            /**
              * Chain Id
              * Format: uuid
              */
@@ -20409,6 +20485,13 @@ export interface components {
             decided_on?: string | null;
             /** Decision Note */
             decision_note?: string | null;
+            /**
+             * Discard Finalized
+             * @default false
+             */
+            discard_finalized: boolean;
+            /** Discard Refusal */
+            discard_refusal?: string | null;
             /** Dispatches */
             dispatches: components["schemas"]["DispatchOut"][];
             /** Display Status */
@@ -28421,6 +28504,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NumberSeriesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_number_series_company_number_series__series_id__reset_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                series_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberResetResponse"];
                 };
             };
             /** @description Validation Error */

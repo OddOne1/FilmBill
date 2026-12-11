@@ -311,6 +311,26 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
           <Button size="sm" variant="secondary" disabled={!canEdit || quote.withdrawn} onClick={() => setDialog('withdraw')}>
             {t('quote.withdraw')}
           </Button>
+          {quote.discard_finalized && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="text-status-error"
+                disabled={!quote.can_discard}
+                title={quote.discard_refusal ?? undefined}
+                onClick={() => setDialog('delete')}
+                data-testid="delete-numbered"
+              >
+                {t('doc.deleteNumbered')}
+              </Button>
+              {quote.discard_refusal && (
+                <span className="basis-full text-xs text-text-tertiary" data-testid="delete-numbered-reason">
+                  {quote.discard_refusal}
+                </span>
+              )}
+            </>
+          )}
           <Button
             size="sm"
             variant="secondary"
@@ -459,11 +479,19 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
         <DeleteDialog
           open
           onOpenChange={(o) => !o && setDialog(null)}
-          title={quote.version > 1 ? t('quote.deleteRevisionTitle', { version: quote.version }) : t('quote.deleteDraftTitle')}
+          title={
+            !draft
+              ? t('quote.deleteWithdrawnTitle', { number: quote.number ?? '' })
+              : quote.version > 1
+                ? t('quote.deleteRevisionTitle', { version: quote.version })
+                : t('quote.deleteDraftTitle')
+          }
           description={
-            quote.version > 1
-              ? t('quote.deleteRevisionText', { version: quote.version, number: quote.number ?? '' })
-              : t('quote.deleteDraftText')
+            !draft
+              ? t('quote.deleteWithdrawnText', { number: quote.number ?? '' })
+              : quote.version > 1
+                ? t('quote.deleteRevisionText', { version: quote.version, number: quote.number ?? '' })
+                : t('quote.deleteDraftText')
           }
           onConfirm={async () => {
             await quoteApi.discard(quote.id)

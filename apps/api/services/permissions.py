@@ -126,6 +126,10 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     #: a number series is the thing CLAUDE.md rule 5 makes gap-free, and
     #: re-pointing one is not an accounting task, it is a structural one.
     "number_series.manage": _OWNER_ADMIN,
+    #: Deleting a document that already has a number: a withdrawn quote, or a
+    #: finalized invoice that was never sent (D286). Owner and admin only, and
+    #: every use is audited. A sent invoice is never deleted (§11 UStG).
+    "documents.delete_finalized": _OWNER_ADMIN,
     #: The audit trail. **Owner, Admin and the tax advisor, read-only**
     #: (Mathias, 2026-10-20). There is no write permission for it and there
     #: cannot be: the table refuses UPDATE and DELETE at the database level
