@@ -137,6 +137,7 @@ GET /quotes/{quote_id}/pdf
 GET /quotes/{quote_id}/pick-options
 GET /quotes/{quote_id}/preview
 GET /quotes/{quote_id}/refresh-check
+GET /recurring-invoices
 GET /setup/status
 GET /site-settings
 GET /site-settings/logo-image
@@ -203,6 +204,7 @@ PATCH /quotes/{quote_id}/adjustments/{adjustment_id}
 PATCH /quotes/{quote_id}/billing-plan/items/{item_id}
 PATCH /quotes/{quote_id}/groups/{group_id}
 PATCH /quotes/{quote_id}/lines/{line_id}
+PATCH /recurring-invoices/{schedule_id}
 PATCH /site-settings
 PATCH /users/{user_id}
 PATCH /users/{user_id}/deactivate
@@ -359,6 +361,7 @@ POST /invoices/{doc_id}/mark-sent
 POST /invoices/{doc_id}/move
 POST /invoices/{doc_id}/payments
 POST /invoices/{doc_id}/payments/{payment_id}/void
+POST /invoices/{doc_id}/recurring
 POST /invoices/{doc_id}/send-email
 POST /invoices/{doc_id}/send-reminder
 POST /locations

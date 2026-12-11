@@ -150,6 +150,8 @@ _SCOPED_PREFIXES = (
     "/credit-notes",
     # D276. Payment reminders: `/dunning` is a new top-level path.
     "/dunning",
+    # D277. Recurring invoices: another top-level path.
+    "/recurring-invoices",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
@@ -938,6 +940,10 @@ CASES: dict[str, object] = {
     # D276: payment reminders. The two settings routes and the list name no row; the
     # draft and the send name B's invoice.
     "GET /dunning/overdue": {"body": None},
+    # D277: recurring invoices. The list names no row; a schedule and an invoice are B's.
+    "GET /recurring-invoices": {"body": None},
+    "POST /invoices/{doc_id}/recurring": {"body": {"every_months": 1, "first_run": "2030-01-01"}},
+    "PATCH /recurring-invoices/{schedule_id}": {"body": {"every_months": 1, "next_run": "2030-01-01", "end_date": None, "is_active": True}},
     "GET /dunning/settings": {"body": None},
     "PUT /dunning/settings": {"body": {"level1_days": 1, "level2_days": 2, "level3_days": 3, "interest_rate": None}},
     "GET /invoices/{doc_id}/reminder-draft": {"body": None, "query": {"level": 1}},
@@ -1016,6 +1022,7 @@ OTHER_COMPANY_ROWS = {
     # swaps it in) and a payment recorded on B's invoice.
     "{doc_id}": "invoice_in_b",
     "{payment_id}": "payment_in_b",
+    "{schedule_id}": "recurring_in_b",
     # Not a row id: a revision NUMBER. B's sheet has a revision 1, so the
     # number names a real revision — of a sheet A must not reach.
     "{number}": "revision_number_in_b",
@@ -1257,8 +1264,16 @@ def two_companies(pg_db):
         company_id=company_b.id, document_id=invoice_in_b.id, paid_on=date(2026, 12, 1), amount=Decimal("1.00"),
     )
     pg_db.add(payment_in_b)
+    # D277: B's invoice repeats; A must not reach the schedule.
+    from apps.api.models.recurring import RecurringInvoice
+
+    recurring_in_b = RecurringInvoice(
+        company_id=company_b.id, source_document_id=invoice_in_b.id, every_months=1, next_run=date(2030, 1, 1),
+    )
+    pg_db.add(recurring_in_b)
     pg_db.commit()
     return {
+        "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,
         "invoice_in_b": invoice_in_b,
         "credit_note_in_b": credit_note_in_b,

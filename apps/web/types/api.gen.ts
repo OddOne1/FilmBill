@@ -5799,6 +5799,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invoices/{doc_id}/recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Schedule */
+        post: operations["create_schedule_invoices__doc_id__recurring_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{doc_id}/reminder-draft": {
         parameters: {
             query?: never;
@@ -8561,6 +8578,40 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/recurring-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Schedules */
+        get: operations["list_schedules_recurring_invoices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring-invoices/{schedule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Schedule */
+        patch: operations["change_schedule_recurring_invoices__schedule_id__patch"];
         trace?: never;
     };
     "/setup/create-superadmin": {
@@ -19748,6 +19799,84 @@ export interface components {
              * @default false
              */
             vat_verified: boolean;
+        };
+        /** RecurringCreate */
+        RecurringCreate: {
+            /** End Date */
+            end_date?: string | null;
+            /** Every Months */
+            every_months: number;
+            /**
+             * First Run
+             * Format: date
+             */
+            first_run: string;
+        };
+        /** RecurringList */
+        RecurringList: {
+            /** Schedules */
+            schedules: components["schemas"]["RecurringOut"][];
+        };
+        /** RecurringOut */
+        RecurringOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Customer Name */
+            customer_name?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Every Months */
+            every_months: number;
+            /** Gross */
+            gross: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Last Document Id */
+            last_document_id?: string | null;
+            /** Last Error */
+            last_error?: string | null;
+            /** Last Run On */
+            last_run_on?: string | null;
+            /**
+             * Next Run
+             * Format: date
+             */
+            next_run: string;
+            /** Project Name */
+            project_name?: string | null;
+            /** Runs */
+            runs: number;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Number */
+            source_number?: string | null;
+        };
+        /** RecurringUpdate */
+        RecurringUpdate: {
+            /** End Date */
+            end_date?: string | null;
+            /** Every Months */
+            every_months: number;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Next Run
+             * Format: date
+             */
+            next_run: string;
         };
         /** RefreshCheck */
         RefreshCheck: {
@@ -32241,6 +32370,43 @@ export interface operations {
             };
         };
     };
+    create_schedule_invoices__doc_id__recurring_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reminder_draft_invoices__doc_id__reminder_draft_get: {
         parameters: {
             query: {
@@ -37615,6 +37781,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_schedules_recurring_invoices_get: {
+        parameters: {
+            query?: {
+                source_id?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_schedule_recurring_invoices__schedule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOut"];
                 };
             };
             /** @description Validation Error */

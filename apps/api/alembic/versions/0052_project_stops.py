@@ -9,19 +9,20 @@
 * `projects.stop_label` and `stop_label_plural`: the word a project uses for
   its stops ("Stop", "Episode", "Drehblock" ...). NULL means the app default.
 
-This revision also merges the two heads main had after the dunning and dashboard
-slices both took number 0050 (both branch from 0049).
+This revision also merges the heads main had after the dunning and dashboard
+slices both took number 0050 and recurring invoices followed dunning (all three
+branch from 0049 or 0050_dunning).
 
-Revision ID: 0051_project_stops
-Revises: 0050_dunning, 0050_user_dashboards
+Revision ID: 0052_project_stops
+Revises: 0051_recurring_invoices, 0050_user_dashboards
 """
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0051_project_stops"
-down_revision: Union[str, Sequence[str], None] = ("0050_dunning", "0050_user_dashboards")
+revision: str = "0052_project_stops"
+down_revision: Union[str, Sequence[str], None] = ("0051_recurring_invoices", "0050_user_dashboards")
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

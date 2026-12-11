@@ -46,6 +46,7 @@ from .location import HotelStay, Location, LocationAttachment, ProjectLocation, 
 from .document_design import DocumentAsset, DocumentLayout, DocumentTheme
 from .call_sheet import CallSheet, CallSheetEvent, CallSheetRevision
 from .dunning import DunningNotice, DunningSettings
+from .recurring import RecurringInvoice
 from .document import (
     BillingPlan,
     BillingPlanItem,
@@ -139,4 +140,5 @@ __all__ = [
     "CallSheetEvent",
     "DunningNotice",
     "DunningSettings",
+    "RecurringInvoice",
 ]
