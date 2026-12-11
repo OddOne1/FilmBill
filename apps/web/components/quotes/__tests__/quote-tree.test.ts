@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest'
-import { destinations, dropAt, lineCount, refusal, rowsOf, step, type Box, type TreeSource } from '../quote-tree'
+import * as tree from '../quote-tree'
+import { lineCount, rowsOf, type Box, type Kind, type Row, type Say, type TreeSource } from '../quote-tree'
+import { translate, type Messages } from '@/lib/i18n'
+import en from '@/lib/i18n/messages/en.json'
+import de from '@/lib/i18n/messages/de.json'
+
+// The sentences come from the real catalogues, so these tests read the words a person reads.
+const sayIn = (locale: 'en' | 'de', messages: Messages): Say => (key, params) => translate(locale, messages, key, params)
+const say = sayIn('en', en as Messages)
+const step = (q: TreeSource, r: Row[], kind: Kind, id: string, d: -1 | 1) => tree.step(q, r, kind, id, d, say)
+const refusal = (q: TreeSource, r: Row[], kind: Kind, id: string, c: string | null) => tree.refusal(q, r, kind, id, c, say)
+const destinations = (q: TreeSource, r: Row[], kind: Kind, id: string) => tree.destinations(q, r, kind, id, say)
+const dropAt = (q: TreeSource, r: Row[], b: Box[], kind: Kind, id: string, y: number) => tree.dropAt(q, r, b, kind, id, y, say)
 
 /**
  * Where a move goes (Q2 Part 2), without a browser. The server checks every
@@ -146,5 +158,14 @@ describe('counting a group’s lines for the delete question', () => {
     expect(lineCount(ROWS, 'g2')).toBe(2)
     expect(lineCount(ROWS, 'g3')).toBe(1)
     expect(lineCount(ROWS, 'g1')).toBe(2)
+  })
+})
+
+describe('the same refusals in German', () => {
+  const sagen = sayIn('de', de as Messages)
+  it('say who and why in German, with the group named', () => {
+    expect(tree.refusal(QUOTE, ROWS, 'group', 'g2', 'g2', sagen)).toBe('„Camera“ kann nicht in sich selbst oder in eine ihrer eigenen Gruppen verschoben werden.')
+    expect(tree.step(QUOTE, ROWS, 'group', 'g1', -1, sagen)).toEqual({ ok: false, reason: '„Crew“ steht schon ganz oben im Angebot.' })
+    expect(tree.destinations(QUOTE, ROWS, 'line', 'l1', sagen).map((d) => d.label)).toEqual(['Ende des Angebots', 'Ende von „Camera“', 'Ende von „Lenses“'])
   })
 })

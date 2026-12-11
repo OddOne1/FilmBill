@@ -11,6 +11,7 @@ import { quoteApi, type DecisionResponse, type FinalizeCheck, type QuoteDetail, 
 import { cn } from '@/lib/utils'
 import Link from 'next/link'
 import { InvoiceStatusBadge } from '../invoices/invoices-list'
+import { useT } from '@/components/shared/i18n-provider'
 
 function today(): string {
   const d = new Date()
@@ -50,6 +51,7 @@ export function ActionDialog({
   /** Buttons that sit left of the main one, for example Download and Print. */
   extraActions?: React.ReactNode
 }) {
+  const t = useT()
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -57,7 +59,7 @@ export function ActionDialog({
         <Dialog.Content className={cn('fixed left-1/2 top-1/2 z-50 max-h-[90vh] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-lg border border-border bg-bg-primary p-4 shadow-xl', wide === 'xl' ? 'w-[min(66rem,96vw)]' : wide ? 'w-[min(44rem,94vw)]' : 'w-[min(34rem,94vw)]')}>
           <div className="flex items-center gap-2">
             <Dialog.Title className="text-sm font-semibold text-text-primary">{title}</Dialog.Title>
-            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label="Close">
+            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label={t('common.close')}>
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>
@@ -93,6 +95,7 @@ export function FinalizeDialog({
   onOpenChange: (open: boolean) => void
   onDone: (quote: QuoteDetail) => void
 }) {
+  const t = useT()
   const [documentDate, setDocumentDate] = React.useState(today())
   const [validUntil, setValidUntil] = React.useState(quote.valid_until ?? '')
   const [check, setCheck] = React.useState<FinalizeCheck | null>(null)
@@ -107,19 +110,19 @@ export function FinalizeDialog({
     quoteApi
       .finalizeCheck(quote.id, documentDate)
       .then((c) => live && setCheck(c))
-      .catch((e) => live && setError(errorText(e, 'The checklist could not be loaded. Close this and try again.')))
+      .catch((e) => live && setError(errorText(e, t('qd.checklistFailed'))))
     return () => {
       live = false
     }
-  }, [open, quote.id, documentDate])
+  }, [open, quote.id, documentDate, t])
 
   const blocking = check?.checks.filter((c) => c.blocking) ?? []
   const why = !check
-    ? 'Loading the checklist…'
+    ? t('qd.loadingChecklist')
     : blocking.length > 0
-      ? 'Fix the items marked as blocking first.'
+      ? t('qd.fixBlocking')
       : check.out_of_order && !backdated
-        ? 'Confirm the earlier date first.'
+        ? t('qd.confirmEarlier')
         : null
 
   const finalize = async () => {
@@ -134,7 +137,7 @@ export function FinalizeDialog({
       onOpenChange(false)
       onDone(done)
     } catch (e) {
-      setError(errorText(e, 'The quote could not be finalized. Nothing was numbered; try again.'))
+      setError(errorText(e, t('qd.finalizeFailed')))
     } finally {
       setBusy(false)
     }
@@ -144,28 +147,28 @@ export function FinalizeDialog({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Finalize quote"
-      description="Finalizing numbers the quote and stores its PDF. After that it cannot be changed; a change needs a revision or a new version. Next you can look at the PDF, download or print it, and send it."
-      action={check?.number ? `Finalize as ${check.number}` : 'Finalize'}
-      busyLabel="Finalizing…"
+      title={t('qd.finalizeTitle')}
+      description={t('qd.finalizeText')}
+      action={check?.number ? t('qd.finalizeAs', { number: check.number }) : t('qd.finalize')}
+      busyLabel={t('qd.finalizing')}
       why={why}
       onConfirm={() => void finalize()}
       error={error}
       busy={busy}
     >
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Quote date">
-          <input type="date" aria-label="Quote date" className={fieldClass} value={documentDate} onChange={(e) => setDocumentDate(e.target.value)} />
+        <Field label={t('qd.quoteDate')}>
+          <input type="date" aria-label={t('qd.quoteDate')} className={fieldClass} value={documentDate} onChange={(e) => setDocumentDate(e.target.value)} />
         </Field>
-        <Field label="Valid until">
-          <input type="date" aria-label="Valid until" className={fieldClass} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+        <Field label={t('docs.colValidUntil')}>
+          <input type="date" aria-label={t('docs.colValidUntil')} className={fieldClass} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
         </Field>
       </div>
       {check && (
         <p className="text-xs text-text-secondary" data-testid="finalize-number">
-          Number: <span className="font-mono text-text-primary">{check.number ?? '—'}</span>
-          {quote.version > 1 && ` · Version ${quote.version}`}
-          {check.totals?.gross && ` · Total gross ${formatMoney(check.totals.gross, quote.currency)}`}
+          {t('qd.numberLine')}<span className="font-mono text-text-primary">{check.number ?? '—'}</span>
+          {quote.version > 1 && t('qd.versionPart', { version: quote.version })}
+          {check.totals?.gross && t('qd.grossPart', { amount: formatMoney(check.totals.gross, quote.currency) })}
         </p>
       )}
       {check && check.checks.length > 0 && (
@@ -180,18 +183,18 @@ export function FinalizeDialog({
               }
             >
               <AlertTriangle className="mr-1 inline h-3 w-3" />
-              {c.blocking && <strong>Blocking: </strong>}
+              {c.blocking && <strong>{t('qd.blocking')}</strong>}
               {c.message}
             </li>
           ))}
         </ul>
       )}
-      {check && check.checks.length === 0 && <p className="text-xs text-text-secondary">Nothing to look at: no warnings.</p>}
+      {check && check.checks.length === 0 && <p className="text-xs text-text-secondary">{t('qd.noWarnings')}</p>}
       {check?.out_of_order && (
         <label className="flex items-start gap-1.5 rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary">
-          <input type="checkbox" aria-label="Confirm the earlier date" checked={backdated} onChange={(e) => setBackdated(e.target.checked)} />
+          <input type="checkbox" aria-label={t('qd.confirmEarlierLabel')} checked={backdated} onChange={(e) => setBackdated(e.target.checked)} />
           <span>
-            {check.out_of_order.message} I confirm this quote is meant to carry the earlier date. This is kept in the audit log.
+            {check.out_of_order.message} {t('qd.confirmEarlierText')}
           </span>
         </label>
       )}
@@ -217,6 +220,7 @@ export function DecisionDialog({
   budgetName: string | null
   canLockBudget: boolean
 }) {
+  const t = useT()
   const [decidedOn, setDecidedOn] = React.useState(today())
   const [note, setNote] = React.useState('')
   const [lock, setLock] = React.useState(false)
@@ -234,7 +238,7 @@ export function DecisionDialog({
       onOpenChange(false)
       onDone(outcome)
     } catch (e) {
-      setError(errorText(e, 'That did not work. Try again.'))
+      setError(errorText(e, t('common.retry')))
     } finally {
       setBusy(false)
     }
@@ -244,37 +248,37 @@ export function DecisionDialog({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={accepted ? 'Mark as accepted' : 'Mark as declined'}
-      description={accepted ? 'Record that the customer said yes, and when.' : 'Record that the customer said no, and when.'}
-      action={accepted ? 'Mark accepted' : 'Mark declined'}
-      busyLabel="Saving…"
+      title={accepted ? t('qd.markAccepted') : t('qd.markDeclined')}
+      description={accepted ? t('qd.acceptedText') : t('qd.declinedText')}
+      action={accepted ? t('quote.markAccepted') : t('quote.markDeclined')}
+      busyLabel={t('quote.saving')}
       onConfirm={() => void decide()}
       error={error}
       busy={busy}
     >
       {accepted && expired && (
         <p className="rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1 text-xs text-text-primary" data-testid="expired-warning">
-          This quote&rsquo;s validity ended on {quote.valid_until}. You can still mark it accepted; say in the note what was agreed.
+          {t('qd.expiredWarning', { date: quote.valid_until ?? '' })}
         </p>
       )}
-      <Field label={accepted ? 'Accepted on' : 'Declined on'}>
-        <input type="date" aria-label="Decided on" className={fieldClass} value={decidedOn} onChange={(e) => setDecidedOn(e.target.value)} />
+      <Field label={accepted ? t('qd.acceptedOn') : t('qd.declinedOn')}>
+        <input type="date" aria-label={t('qd.decidedOn')} className={fieldClass} value={decidedOn} onChange={(e) => setDecidedOn(e.target.value)} />
       </Field>
-      <Field label="Note">
-        <textarea aria-label="Note" className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={note} onChange={(e) => setNote(e.target.value)} />
+      <Field label={t('quote.note')}>
+        <textarea aria-label={t('quote.note')} className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       {offerLock && (
         <label className="flex items-start gap-1.5 text-xs text-text-primary">
           <input
             type="checkbox"
-            aria-label={`Lock budget ${budgetName} now`}
+            aria-label={t('qd.lockLabel', { name: budgetName ?? '' })}
             checked={lock}
             disabled={!canLockBudget}
             onChange={(e) => setLock(e.target.checked)}
           />
           <span>
-            Lock budget {budgetName} now, so the plan and the accepted quote agree.
-            {!canLockBudget && ' Locking a budget needs the budget editing permission.'}
+            {t('qd.lockText', { name: budgetName ?? '' })}
+            {!canLockBudget && t('qd.lockNeedsPermission')}
           </span>
         </label>
       )}
@@ -294,6 +298,7 @@ export function RefreshDialog({
   onOpenChange: (open: boolean) => void
   onDone: (quote: QuoteDetail) => void
 }) {
+  const t = useT()
   const [check, setCheck] = React.useState<RefreshCheck | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -303,28 +308,28 @@ export function RefreshDialog({
     quoteApi
       .refreshCheck(quote.id)
       .then((c) => live && setCheck(c))
-      .catch((e) => live && setError(errorText(e, 'The budget could not be read. Close this and try again.')))
+      .catch((e) => live && setError(errorText(e, t('qd.budgetReadFailed'))))
     return () => {
       live = false
     }
-  }, [open, quote.id])
+  }, [open, quote.id, t])
   const lost = check
     ? [
-        ...check.added_lines.map((n) => `the line “${n}” you added`),
-        ...check.removed_lines.map((n) => `“${n}”, which you removed, comes back`),
-        ...check.tax_overrides.map((n) => `the tax code you chose on “${n}”`),
-        ...(check.edits > 0 ? [`${check.edits} ${check.edits === 1 ? 'change' : 'changes'} to lines, groups or discounts`] : []),
+        ...check.added_lines.map((n) => t('qd.lostAdded', { name: n })),
+        ...check.removed_lines.map((n) => t('qd.lostRemoved', { name: n })),
+        ...check.tax_overrides.map((n) => t('qd.lostTax', { name: n })),
+        ...(check.edits > 0 ? [t('qd.lostEdits', { count: check.edits })] : []),
       ]
     : []
   return (
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Refresh from the budget"
-      description={check ? `Replace every line with a fresh copy of ${check.budget_name} (net ${formatMoney(check.budget_net, quote.currency)}).` : 'Reading the budget…'}
-      action="Replace the lines"
-      busyLabel="Refreshing…"
-      why={check ? null : 'Reading the budget…'}
+      title={t('qd.refreshTitle')}
+      description={check ? t('qd.refreshText', { name: check.budget_name, net: formatMoney(check.budget_net, quote.currency) }) : t('qd.readingBudget')}
+      action={t('qd.replaceLines')}
+      busyLabel={t('qd.refreshing')}
+      why={check ? null : t('qd.readingBudget')}
       onConfirm={() =>
         void (async () => {
           setBusy(true)
@@ -334,7 +339,7 @@ export function RefreshDialog({
             onOpenChange(false)
             onDone(done)
           } catch (e) {
-            setError(errorText(e, 'The refresh did not work. Nothing was changed.'))
+            setError(errorText(e, t('qd.refreshFailed')))
           } finally {
             setBusy(false)
           }
@@ -345,7 +350,7 @@ export function RefreshDialog({
     >
       {check && lost.length > 0 && (
         <div className="text-xs text-text-primary" data-testid="refresh-losses">
-          <p className="font-medium">This throws away:</p>
+          <p className="font-medium">{t('qd.throwsAway')}</p>
           <ul className="ml-4 list-disc">
             {lost.map((l) => (
               <li key={l}>{l}</li>
@@ -353,7 +358,7 @@ export function RefreshDialog({
           </ul>
         </div>
       )}
-      {check && lost.length === 0 && <p className="text-xs text-text-secondary">No changes of yours are lost.</p>}
+      {check && lost.length === 0 && <p className="text-xs text-text-secondary">{t('qd.noLoss')}</p>}
     </ActionDialog>
   )
 }
@@ -377,16 +382,17 @@ export function AnotherInvoiceDialog({
   busy: boolean
   error: string | null
 }) {
+  const t = useT()
   const many = quote.invoices.length > 1
   return (
     <ActionDialog
       wide
       open={open}
       onOpenChange={onOpenChange}
-      title="This quote already has an invoice"
-      description={`${many ? 'These invoices were' : 'This invoice was'} already made from quote ${quote.number ?? ''}. Open ${many ? 'one of them' : 'it'} if that is the one you need. Make another only if you really bill this quote twice, for example a part of it that was not invoiced yet.`}
-      action="Create another invoice"
-      busyLabel="Creating…"
+      title={t('qd.anotherTitle')}
+      description={many ? t('qd.anotherTextMany', { number: quote.number ?? '' }) : t('qd.anotherTextOne', { number: quote.number ?? '' })}
+      action={t('qd.anotherAction')}
+      busyLabel={t('quote.creating')}
       onConfirm={onCreate}
       error={error}
       busy={busy}
@@ -395,7 +401,7 @@ export function AnotherInvoiceDialog({
         {quote.invoices.map((inv) => (
           <li key={inv.id} className="flex items-center gap-2">
             <Link href={`/invoices/${inv.id}`} className="text-accent hover:underline">
-              Open {inv.number ?? 'the draft invoice'}
+              {t('qd.openInvoice', { name: inv.number ?? t('qd.theDraftInvoice') })}
             </Link>
             <InvoiceStatusBadge status={inv.display_status} />
           </li>
@@ -403,7 +409,7 @@ export function AnotherInvoiceDialog({
       </ul>
       <div className="flex justify-start">
         <Button size="sm" variant="secondary" onClick={() => onOpenChange(false)}>
-          Cancel, do not create one
+          {t('qd.cancelNoCreate')}
         </Button>
       </div>
     </ActionDialog>
@@ -423,6 +429,7 @@ export function ReviseDialog({
   onOpenChange: (open: boolean) => void
   onDone: (revision: QuoteDetail) => void
 }) {
+  const t = useT()
   const [reason, setReason] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -430,11 +437,11 @@ export function ReviseDialog({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Revise quote ${quote.number ?? ''}`.trim()}
-      description={`This makes a draft revision with the same number. You can change everything in it. Until you finalize it, version ${quote.version} stays the quote the customer has; when you finalize it, version ${quote.version + 1} replaces it and version ${quote.version} stays in the history with its PDF.`}
-      action="Start revision"
-      busyLabel="Starting…"
-      why={reason.trim() ? null : 'Say why the quote is revised.'}
+      title={t('qd.reviseTitle', { number: quote.number ?? '' }).trim()}
+      description={t('qd.reviseText', { version: quote.version, next: quote.version + 1 })}
+      action={t('qd.startRevision')}
+      busyLabel={t('qd.starting')}
+      why={reason.trim() ? null : t('qd.needReviseReason')}
       onConfirm={() =>
         void (async () => {
           setBusy(true)
@@ -444,7 +451,7 @@ export function ReviseDialog({
             onOpenChange(false)
             onDone(revision)
           } catch (e) {
-            setError(errorText(e, 'The revision could not be started. Try again.'))
+            setError(errorText(e, t('qd.reviseFailed')))
           } finally {
             setBusy(false)
           }
@@ -453,8 +460,8 @@ export function ReviseDialog({
       error={error}
       busy={busy}
     >
-      <Field label="Reason" hint="Shown in the quote's history, for example: wrong day rate on the camera.">
-        <textarea aria-label="Reason" className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Field label={t('qd.reason')} hint={t('qd.reviseReasonHint')}>
+        <textarea aria-label={t('qd.reason')} className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </ActionDialog>
   )
@@ -471,6 +478,7 @@ export function WithdrawDialog({
   onOpenChange: (open: boolean) => void
   onDone: (quote: QuoteDetail) => void
 }) {
+  const t = useT()
   const [reason, setReason] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -478,11 +486,11 @@ export function WithdrawDialog({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Withdraw quote"
-      description="The quote stays in the list and its PDF stays stored; it is marked withdrawn, with your reason in the audit log."
-      action="Withdraw"
-      busyLabel="Withdrawing…"
-      why={reason.trim() ? null : 'Say why the quote is withdrawn.'}
+      title={t('qd.withdrawTitle')}
+      description={t('qd.withdrawText')}
+      action={t('quote.withdraw')}
+      busyLabel={t('qd.withdrawing')}
+      why={reason.trim() ? null : t('qd.needWithdrawReason')}
       onConfirm={() =>
         void (async () => {
           setBusy(true)
@@ -492,7 +500,7 @@ export function WithdrawDialog({
             onOpenChange(false)
             onDone(done)
           } catch (e) {
-            setError(errorText(e, 'That did not work. Try again.'))
+            setError(errorText(e, t('common.retry')))
           } finally {
             setBusy(false)
           }
@@ -501,8 +509,8 @@ export function WithdrawDialog({
       error={error}
       busy={busy}
     >
-      <Field label="Reason">
-        <textarea aria-label="Reason" className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Field label={t('qd.reason')}>
+        <textarea aria-label={t('qd.reason')} className={cn(fieldClass, 'h-auto min-h-[5rem] resize-y py-1')} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </ActionDialog>
   )

@@ -9,7 +9,9 @@ import { Download, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { saveBlob } from '@/lib/save-file'
 import { ActionDialog } from './quote-dialogs'
-import { EMAIL_ACCEPTED_NOTE, quoteApi, type EmailDraft, type EmailOut, type QuoteDetail } from './quote-api'
+import { quoteApi, useQuoteWords, type EmailDraft, type EmailOut, type QuoteDetail } from './quote-api'
+import { useT, useIntlLocale } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /** What the window needs of a document: which one it is and what to call it. A quote, an invoice or a call sheet's revision. */
 export type Sendable = { id: string; number?: string | null }
@@ -46,6 +48,7 @@ export function AddressChips({
   text: string
   onText: (next: string) => void
 }) {
+  const t = useT()
   const commit = (raw: string) => {
     const parts = parseAddresses(raw)
     if (parts.length === 0) return onText('')
@@ -67,7 +70,7 @@ export function AddressChips({
   return (
     <div
       role="group"
-      aria-label={`${label} addresses`}
+      aria-label={t('qe.addressesLabel', { label })}
       className="flex min-h-9 flex-wrap items-center gap-1 rounded border border-border bg-bg-primary px-1.5 py-1"
     >
       {value.map((address) => (
@@ -79,7 +82,7 @@ export function AddressChips({
           {address}
           <button
             type="button"
-            aria-label={`Remove ${address}`}
+            aria-label={t('qe.removeAddress', { address })}
             className="rounded-full px-1 text-text-tertiary hover:bg-bg-hover hover:text-text-primary"
             onClick={() => onChange(value.filter((a) => a !== address))}
           >
@@ -113,8 +116,8 @@ function size(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
-function when(iso: string): string {
-  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+function when(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 /** The two calls a document type answers to be emailed: the quote's, an invoice's and a credit note's. */
@@ -150,7 +153,7 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
   emailApi = quoteApi as unknown as EmailApi<T>,
   withCc = true,
   addAll = false,
-  toHint = "The contact's address is already here. Type another and press Enter to add it; click × to remove one.",
+  toHint,
   description,
 }: {
   quote: T
@@ -168,6 +171,12 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
   /** What the window says under its title; the default describes a finalized document. */
   description?: string
 }) {
+  const t = useT()
+  const intl = useIntlLocale()
+  const nounLabel = ['quote', 'invoice', 'credit note', 'call sheet'].includes(noun)
+    ? t(`qe.noun.${noun.replace(' ', '_')}` as MessageKey)
+    : noun
+  const hint = toHint ?? t('qe.toHint')
   const [draft, setDraft] = React.useState<EmailDraft | null>(null)
   const [to, setTo] = React.useState<string[]>([])
   const [toText, setToText] = React.useState('')
@@ -209,7 +218,7 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
     try {
       saveBlob(await emailApi.pdf(quote.id), draft?.attachment_name ?? `${quote.number ?? noun}.pdf`)
     } catch (e) {
-      setError(errorText(e, 'The PDF could not be downloaded. Try again in a minute.'))
+      setError(errorText(e, t('qe.pdfDownloadFailed')))
     }
   }
 
@@ -222,7 +231,7 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
       win.print()
     } catch {
       if (pdfUrl) window.open(pdfUrl, '_blank')
-      else setError('The PDF is not loaded yet. Wait a moment, or use Download.')
+      else setError(t('qe.pdfNotLoaded'))
     }
   }
 
@@ -239,11 +248,11 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
         setSubject(d.subject)
         setBody(d.body)
       })
-      .catch((e) => live && setError(errorText(e, 'The email could not be prepared. Close this and try again.')))
+      .catch((e) => live && setError(errorText(e, t('qe.prepareFailed'))))
     return () => {
       live = false
     }
-  }, [open, quote.id, emailApi])
+  }, [open, quote.id, emailApi, t])
 
   // What is still typed counts as well as the bubbles.
   const recipients = [...to, ...parseAddresses(toText)]
@@ -251,16 +260,16 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
   const earlier = draft?.earlier ?? []
   const why = !draft
     ? error
-      ? 'The email could not be prepared.'
-      : 'Loading the email…'
+      ? t('qe.whyPrepare')
+      : t('qe.whyLoading')
     : recipients.length === 0
-      ? 'Add at least one address in To.'
+      ? t('qe.whyTo')
       : !subject.trim()
-        ? 'Add a subject.'
+        ? t('qe.whySubject')
         : !body.trim()
-          ? 'Write a short message.'
+          ? t('qe.whyBody')
           : earlier.length > 0 && !again
-            ? `This ${noun} was already emailed. Tick “Send again” to send it once more.`
+            ? t('qe.whyAgain', { noun: nounLabel })
             : null
 
   const addable = (draft?.suggestions ?? []).filter((s) => !recipients.some((r) => r.toLowerCase() === s.address.toLowerCase()))
@@ -280,7 +289,7 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
       onOpenChange(false)
       onQueued(queued)
     } catch (e) {
-      setError(errorText(e, 'The email was not queued. Nothing was sent; try again.'))
+      setError(errorText(e, t('qe.sendFailed')))
     } finally {
       setBusy(false)
     }
@@ -291,23 +300,23 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
       open={open}
       onOpenChange={onOpenChange}
       wide="xl"
-      title={`Review and send ${noun} ${quote.number ?? ''}`.trim()}
+      title={t('qe.title', { noun: nounLabel, number: quote.number ?? '' }).trim()}
       description={
         description ??
-        `This is the stored PDF of the ${noun}, exactly as it was finalized, and it goes with the message. Download or print it, or check the message and send it. Closing this window sends nothing.`
+        t('qe.description', { noun: nounLabel })
       }
       extraActions={
         <>
           <Button size="sm" variant="secondary" onClick={() => void download()} data-testid="review-download">
-            <Download className="h-3.5 w-3.5" /> Download
+            <Download className="h-3.5 w-3.5" /> {t('qe.download')}
           </Button>
           <Button size="sm" variant="secondary" onClick={print} data-testid="review-print">
-            <Printer className="h-3.5 w-3.5" /> Print
+            <Printer className="h-3.5 w-3.5" /> {t('qe.print')}
           </Button>
         </>
       }
-      action="Send"
-      busyLabel="Queueing…"
+      action={t('qe.send')}
+      busyLabel={t('qe.queueing')}
       why={why}
       onConfirm={() => void send()}
       error={error}
@@ -316,10 +325,10 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <div className="min-w-0" data-testid="review-pdf">
           {pdfUrl ? (
-            <iframe ref={frame} title={`${noun} PDF`} src={pdfUrl} className="h-[60vh] w-full rounded border border-border bg-bg-secondary" />
+            <iframe ref={frame} title={t('qe.pdfFrame', { noun: nounLabel })} src={pdfUrl} className="h-[60vh] w-full rounded border border-border bg-bg-secondary" />
           ) : (
             <p className="flex h-40 items-center justify-center rounded border border-dashed border-border px-3 text-center text-xs text-text-tertiary">
-              {pdfMissing ? 'The PDF could not be shown here. Download still works.' : 'Loading the PDF…'}
+              {pdfMissing ? t('qe.pdfMissing') : t('qe.pdfLoading')}
             </p>
           )}
         </div>
@@ -329,8 +338,8 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
             {w}
           </p>
         ))}
-        <Field label="To" hint={toHint}>
-          <AddressChips label="To" value={to} onChange={setTo} text={toText} onText={setToText} />
+        <Field label={t('qe.to')} hint={hint}>
+          <AddressChips label={t('qe.to')} value={to} onChange={setTo} text={toText} onText={setToText} />
         </Field>
         {addable.length > 0 && (
           <div className="flex flex-wrap gap-1.5" data-testid="email-suggestions">
@@ -338,9 +347,9 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
               <button
                 type="button"
                 className="rounded border border-accent px-1.5 py-0.5 text-xs text-accent hover:bg-bg-hover"
-                onClick={() => setTo((t) => [...t, ...addable.map((s) => s.address)])}
+                onClick={() => setTo((cur) => [...cur, ...addable.map((s) => s.address)])}
               >
-                Add all {addable.length}
+                {t('qe.addAll', { count: addable.length })}
               </button>
             )}
             {addable.map((s) => (
@@ -348,47 +357,47 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
                 key={s.address}
                 type="button"
                 className="rounded border border-border px-1.5 py-0.5 text-xs text-accent hover:bg-bg-hover"
-                onClick={() => setTo((t) => [...t, s.address])}
+                onClick={() => setTo((cur) => [...cur, s.address])}
               >
-                Add {s.address} <span className="text-text-tertiary">({s.label})</span>
+                {t('qe.addOne', { address: s.address })} <span className="text-text-tertiary">({s.label})</span>
               </button>
             ))}
           </div>
         )}
         {withCc && (
-          <Field label="Cc">
-            <AddressChips label="Cc" value={cc} onChange={setCc} text={ccText} onText={setCcText} />
+          <Field label={t('qe.cc')}>
+            <AddressChips label={t('qe.cc')} value={cc} onChange={setCc} text={ccText} onText={setCcText} />
           </Field>
         )}
-        <Field label="Email subject">
-          <input aria-label="Email subject" className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} />
+        <Field label={t('qe.subject')}>
+          <input aria-label={t('qe.subject')} className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} />
         </Field>
-        <Field label="Message">
+        <Field label={t('qe.message')}>
           {/* Tall from the start (about ten lines) and growing with the text; `cn` so the field's own h-8 does not win. */}
-          <AutoGrowTextarea aria-label="Email message" className={cn(fieldClass, 'h-auto min-h-[15rem] resize-y py-2 leading-relaxed')} value={body} onChange={(e) => setBody(e.target.value)} />
+          <AutoGrowTextarea aria-label={t('qe.messageLabel')} className={cn(fieldClass, 'h-auto min-h-[15rem] resize-y py-2 leading-relaxed')} value={body} onChange={(e) => setBody(e.target.value)} />
         </Field>
         {draft && (
           <p className="text-xs text-text-secondary" data-testid="email-attachment">
-            Attached: <span className="font-mono text-text-primary">{draft.attachment_name}</span> · {size(draft.attachment_bytes)}
+            {t('qe.attached')}<span className="font-mono text-text-primary">{draft.attachment_name}</span> · {size(draft.attachment_bytes)}
             <br />
-            Sent as {draft.from_name}; replies go to {draft.reply_to}.
+            {t('qe.sentAs', { name: draft.from_name, replyTo: draft.reply_to })}
           </p>
         )}
         <label className="flex items-center gap-1.5 text-xs text-text-primary">
-          <input type="checkbox" aria-label="Send me a copy" checked={copy} onChange={(e) => setCopy(e.target.checked)} />
-          Send me a copy{draft ? ` (${draft.reply_to})` : ''}
+          <input type="checkbox" aria-label={t('qe.copyMe')} checked={copy} onChange={(e) => setCopy(e.target.checked)} />
+          {draft ? t('qe.copyMeAddr', { address: draft.reply_to }) : t('qe.copyMe')}
         </label>
         {earlier.length > 0 && (
           <div className="rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary" data-testid="email-earlier">
             {earlier.map((e) => (
               <p key={e.at}>
-                Already emailed to {e.to.join(', ')} on {when(e.at)}
-                {e.user_name ? ` by ${e.user_name}` : ''}.
+                {t('qe.already', { to: e.to.join(', '), when: when(e.at, intl) })}
+                {e.user_name ? t('qe.alreadyBy', { user: e.user_name }) : ''}.
               </p>
             ))}
             <label className="mt-1 flex items-center gap-1.5">
-              <input type="checkbox" aria-label="Send again" checked={again} onChange={(e) => setAgain(e.target.checked)} />
-              Send again
+              <input type="checkbox" aria-label={t('qe.sendAgain')} checked={again} onChange={(e) => setAgain(e.target.checked)} />
+              {t('qe.sendAgain')}
             </label>
           </div>
         )}
@@ -398,38 +407,41 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
   )
 }
 
-const STATUS_TEXT: Record<EmailOut['status'], string> = {
-  queued: 'Waiting to send…',
-  sent: 'Accepted by the mail server',
-  failed: 'Not sent',
+const STATUS_KEY: Record<EmailOut['status'], MessageKey> = {
+  queued: 'qe.stQueued',
+  sent: 'qe.stSent',
+  failed: 'qe.stFailed',
 }
 
 /** The document's emails, newest first, and what became of each. */
 export function EmailsPanel({ quote }: { quote: Pick<QuoteDetail, 'emails'> }) {
+  const t = useT()
+  const words = useQuoteWords()
+  const intl = useIntlLocale()
   if (quote.emails.length === 0) return null
   const stuck = quote.emails.some((e) => e.status === 'queued' && Date.now() - new Date(e.at).getTime() > 2 * 60 * 1000)
   return (
-    <section className="mt-4 rounded border border-border p-3" aria-label="Emails" data-testid="quote-emails">
-      <h2 className="text-sm font-medium text-text-primary">Emails</h2>
+    <section className="mt-4 rounded border border-border p-3" aria-label={t('qe.panel')} data-testid="quote-emails">
+      <h2 className="text-sm font-medium text-text-primary">{t('qe.panel')}</h2>
       <table className="mt-2 w-full text-xs">
         <thead className="text-left text-text-tertiary">
           <tr>
-            <th className="pr-3 font-normal">When</th>
-            <th className="pr-3 font-normal">By</th>
-            <th className="pr-3 font-normal">To</th>
-            <th className="font-normal">Status</th>
+            <th className="pr-3 font-normal">{t('qe.colWhen')}</th>
+            <th className="pr-3 font-normal">{t('qe.colBy')}</th>
+            <th className="pr-3 font-normal">{t('qe.colTo')}</th>
+            <th className="font-normal">{t('docs.colStatus')}</th>
           </tr>
         </thead>
         <tbody>
           {quote.emails.map((e) => (
             <tr key={e.id} className="align-top" data-testid="email-row">
-              <td className="pr-3 py-0.5 text-text-secondary">{when(e.at)}</td>
+              <td className="pr-3 py-0.5 text-text-secondary">{when(e.at, intl)}</td>
               <td className="pr-3 py-0.5 text-text-secondary">{e.user_name ?? '—'}</td>
               <td className="pr-3 py-0.5 text-text-primary">{e.to ?? '—'}</td>
               <td className={e.status === 'failed' ? 'py-0.5 text-status-error' : 'py-0.5 text-text-primary'}>
-                {STATUS_TEXT[e.status]}
+                {t(STATUS_KEY[e.status])}
                 {e.status === 'failed' && e.detail ? `: ${e.detail}` : ''}
-                {e.status === 'queued' && e.attempts > 1 ? ` (attempt ${e.attempts})` : ''}
+                {e.status === 'queued' && e.attempts > 1 ? t('qe.attempt', { n: e.attempts }) : ''}
               </td>
             </tr>
           ))}
@@ -437,10 +449,10 @@ export function EmailsPanel({ quote }: { quote: Pick<QuoteDetail, 'emails'> }) {
       </table>
       {stuck && (
         <p className="mt-2 text-xs text-status-warning" data-testid="email-stuck">
-          This email has been waiting for a while. If it stays, ask your administrator whether the mail worker is running.
+          {t('qe.stuck')}
         </p>
       )}
-      <p className="mt-2 text-xs text-text-tertiary">{EMAIL_ACCEPTED_NOTE}</p>
+      <p className="mt-2 text-xs text-text-tertiary">{words.emailAcceptedNote}</p>
     </section>
   )
 }
