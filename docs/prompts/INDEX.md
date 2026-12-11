@@ -2159,4 +2159,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 14 — budget screens** (2026-12-11). All of `projects/[id]/budgets/[budgetId]/*` (`bg`, `bf`, `bi`, `bc`, `gl`, `ik`, `iks`, `bt`, `qc`, `bx`, `gp`, `ap`, `bs`, `cost`). Not yet German: the call-sheet layout designer (`components/design/*`), the catalogue picker, company settings, admin.
 
+**Slice 15 — my schedule and my crew profile** (2026-12-11). `my/schedule/page.tsx` (`mys.*`), `my/crew-profile/page.tsx` (`myc.*`); day types via `useProjectLabels()`, dates via the person's locale (English keeps the browser format).
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

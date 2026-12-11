@@ -72,3 +72,7 @@ The project's Deliverables tab (card, rounds, the four windows) and the Budgets 
 ## Slice 14: the budget screens
 
 Everything under `projects/[id]/budgets/[budgetId]/`: the page and top sheet (`bg.*`), fee (`bf.*`), CSV import (`bi.*`), close (`bc.*`), glossary (`gl.*`, `lib/budget-glossary.ts`), item kinds (`ik.*`, `iks.*`, `lib/item-kinds.ts`), cost tracking (`bt.*`), quick cost (`qc.*`), extras (`bx.*`), globals (`gp.*`), adjustments (`ap.*`), the sheet editor (`bs.*`) and the Costs tab (`cost.*`). Exported English constants stay (`STATE_SENTENCE`, `PHASE_LABELS`, `IMPORT_LABELS` now maps to keys); helpers that build text take `t` (`adjustmentScope(row, section, currency, t?)`, `phaseText`, `kindLabel`, `kindShortLabel`). A new section, sub-section or line made while the screen is German is stored with its German name. Vocabulary: Position (line), Abschnitt (section), Einzelkosten (unit cost), Bestellung / Eingangsrechnung (commitment / actual). Tests: `budget-sheet-german.test.tsx` and the earlier slice tests.
+
+## Slice 15: my schedule and my crew profile
+
+`/my/schedule` (`mys.*`) and `/my/crew-profile` (`myc.*`). Day-type words come from `useProjectLabels()`, dates from `useIntlLocale()`; English keeps the browser's own date format on the day lines. Test: `my/__tests__/my-german.test.tsx`.
