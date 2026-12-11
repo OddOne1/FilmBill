@@ -117,6 +117,19 @@ class InvoiceList(BaseModel):
     documents: list[InvoiceSummary]
 
 
+class EInvoiceInfo(_Strict):
+    """What a finalized invoice or credit note carries as structured data."""
+
+    #: `PDF/A-3b` when the stored PDF is an archival PDF; None before this existed.
+    pdf_conformance: Optional[str] = None
+    #: The structured XML is inside the PDF (Factur-X / ZUGFeRD, EN 16931).
+    embedded: bool = False
+    #: A separate XRechnung file exists (the customer has a Leitweg-ID).
+    xrechnung: bool = False
+    #: Why there is no XML inside the PDF, when there is not.
+    note: Optional[str] = None
+
+
 class InvoiceDetail(QuoteDetail):
     type: DocKind
     due_date: Optional[date] = None
@@ -149,6 +162,8 @@ class InvoiceDetail(QuoteDetail):
     #: The first invoice's service differs from the quote's (SCOPE §8.1, baseline n+1).
     plan_baseline_changed: bool = False
     plan_quote_net: Optional[str] = None
+    #: E-invoice output of a finalized document; None while it is a draft.
+    e_invoice: Optional[EInvoiceInfo] = None
 
 
 class BillingItemIn(_Strict):

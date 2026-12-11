@@ -3734,6 +3734,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/credit-notes/{doc_id}/e-invoice.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * E Invoice Xml Credit Note
+         * @description The structured data inside the stored PDF (Factur-X / ZUGFeRD, EN 16931), as its own file.
+         */
+        get: operations["e_invoice_xml_credit_note_credit_notes__doc_id__e_invoice_xml_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/credit-notes/{doc_id}/email-draft": {
         parameters: {
             query?: never;
@@ -4015,6 +4035,26 @@ export interface paths {
          *     sends it, and the document's `emails` list says what happened.
          */
         post: operations["send_email_credit_note_credit_notes__doc_id__send_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/credit-notes/{doc_id}/xrechnung.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xrechnung Xml Credit Note
+         * @description The XRechnung file made for a customer with a Leitweg-ID.
+         */
+        get: operations["xrechnung_xml_credit_note_credit_notes__doc_id__xrechnung_xml_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5614,6 +5654,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invoices/{doc_id}/e-invoice.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * E Invoice Xml Invoice
+         * @description The structured data inside the stored PDF (Factur-X / ZUGFeRD, EN 16931), as its own file.
+         */
+        get: operations["e_invoice_xml_invoice_invoices__doc_id__e_invoice_xml_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{doc_id}/email-draft": {
         parameters: {
             query?: never;
@@ -5987,6 +6047,26 @@ export interface paths {
          *     invoice's Emails list and reminder level say what happened.
          */
         post: operations["send_reminder_invoices__doc_id__send_reminder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{doc_id}/xrechnung.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xrechnung Xml Invoice
+         * @description The XRechnung file made for a customer with a Leitweg-ID.
+         */
+        get: operations["xrechnung_xml_invoice_invoices__doc_id__xrechnung_xml_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14652,6 +14732,26 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * EInvoiceInfo
+         * @description What a finalized invoice or credit note carries as structured data.
+         */
+        EInvoiceInfo: {
+            /**
+             * Embedded
+             * @default false
+             */
+            embedded: boolean;
+            /** Note */
+            note?: string | null;
+            /** Pdf Conformance */
+            pdf_conformance?: string | null;
+            /**
+             * Xrechnung
+             * @default false
+             */
+            xrechnung: boolean;
+        };
         /** EarlierSend */
         EarlierSend: {
             /**
@@ -15993,6 +16093,7 @@ export interface components {
             document_date?: string | null;
             /** Due Date */
             due_date?: string | null;
+            e_invoice?: components["schemas"]["EInvoiceInfo"] | null;
             /**
              * Email Pending
              * @default false
@@ -28279,6 +28380,40 @@ export interface operations {
             };
         };
     };
+    e_invoice_xml_credit_note_credit_notes__doc_id__e_invoice_xml_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     email_draft_credit_note_credit_notes__doc_id__email_draft_get: {
         parameters: {
             query?: never;
@@ -28845,6 +28980,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    xrechnung_xml_credit_note_credit_notes__doc_id__xrechnung_xml_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/xml": unknown;
                 };
             };
             /** @description Validation Error */
@@ -32003,6 +32172,40 @@ export interface operations {
             };
         };
     };
+    e_invoice_xml_invoice_invoices__doc_id__e_invoice_xml_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     email_draft_invoice_invoices__doc_id__email_draft_get: {
         parameters: {
             query?: never;
@@ -32753,6 +32956,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReminderQueued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    xrechnung_xml_invoice_invoices__doc_id__xrechnung_xml_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/xml": unknown;
                 };
             };
             /** @description Validation Error */

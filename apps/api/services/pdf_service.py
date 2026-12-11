@@ -100,3 +100,39 @@ def render_html_to_pdf(
         raise PdfRenderError("Gotenberg returned a 200 that is not a PDF")
 
     return response.content
+
+
+#: What Gotenberg calls the standard EN 16931 profile of Factur-X / ZUGFeRD.
+FACTURX_LEVEL_EN16931 = "EN 16931"
+
+
+def embed_factur_x(pdf: bytes, xml: bytes, *, level: str = FACTURX_LEVEL_EN16931, timeout_seconds: int | None = None) -> bytes:
+    """Embed `xml` in a PDF/A-3 as `factur-x.xml`, with the XMP metadata
+    Factur-X and ZUGFeRD readers look for. Gotenberg's own route does it
+    (`/forms/pdfengines/factur-x`): the attachment, its relationship and the
+    metadata are written by the tool the Factur-X profile was built for.
+
+    `pdf` must already be PDF/A-3 (`services/pdfa.py`): this adds the
+    attachment and the metadata, it does not convert. Raises `PdfRenderError` rather than returning the
+    PDF without the XML, because a caller that stored that would believe it
+    had archived an e-invoice.
+    """
+    url = f"{settings.gotenberg_url.rstrip('/')}/forms/pdfengines/factur-x"
+    timeout = timeout_seconds if timeout_seconds is not None else settings.gotenberg_timeout_seconds
+    files = [
+        ("files", ("document.pdf", pdf, "application/pdf")),
+        ("facturxXml", ("factur-x.xml", xml, "application/xml")),
+    ]
+    data = {"facturxConformanceLevel": level, "facturxVersion": "1.0"}
+    try:
+        response = requests.post(url, files=files, data=data, timeout=timeout)
+    except requests.RequestException as exc:
+        logger.error("Gotenberg request to %s failed: %s", url, exc)
+        raise PdfRenderError(f"Could not reach Gotenberg at {url}: {exc}") from exc
+    if response.status_code != 200:
+        detail = response.text.strip()[:500]
+        logger.error("Gotenberg returned %s: %s", response.status_code, detail)
+        raise PdfRenderError(f"Gotenberg returned {response.status_code}: {detail}")
+    if not response.content.startswith(b"%PDF-"):
+        raise PdfRenderError("Gotenberg returned a 200 that is not a PDF")
+    return response.content

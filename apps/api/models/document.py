@@ -324,6 +324,21 @@ class DocumentVersion(CompanyScoped, Base):
     created_by: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    #: E-invoice (migration 0050), invoices and credit notes only; all NULL on
+    #: a quote and on anything finalized before it. The archival PDF flavour
+    #: the stored file was converted to (`PDF/A-3b`).
+    pdf_conformance: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    #: The profile of the XML embedded in the PDF (`en16931`) and where the
+    #: same bytes are kept, with their hash, so the XML can be downloaded
+    #: without opening the PDF.
+    einvoice_profile: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    einvoice_xml_key: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    einvoice_xml_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    #: The separate XRechnung file, for a customer with a Leitweg-ID.
+    xrechnung_key: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    xrechnung_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    #: Why this invoice carries no XML, when it does not (data was missing).
+    einvoice_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         UniqueConstraint("document_id", name="uq_document_versions_document"),

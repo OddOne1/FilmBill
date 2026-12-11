@@ -149,6 +149,19 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
     }
   }
 
+  const downloadXml = async (which: 'embedded' | 'xrechnung') => {
+    if (!doc) return
+    setError(null)
+    try {
+      saveBlob(
+        await (which === 'xrechnung' ? docApi.xrechnungXml(doc.id) : docApi.eInvoiceXml(doc.id)),
+        `${doc.number}-${which === 'xrechnung' ? 'xrechnung' : 'factur-x'}.xml`,
+      )
+    } catch (e) {
+      setError(errorText(e, 'The XML file could not be loaded. Try again in a minute.'))
+    }
+  }
+
   const title = credit ? 'Credit note' : 'Invoice'
   if (loaded && !canView) {
     return (
@@ -268,6 +281,22 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
             <Button size="sm" variant="secondary" onClick={() => void download(false)} data-testid="download-pdf">
               <Download className="h-3.5 w-3.5" /> Download PDF
             </Button>
+            {doc.e_invoice?.embedded && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void downloadXml('embedded')}
+                title="The structured data inside the PDF (Factur-X, EN 16931), as its own file"
+                data-testid="download-einvoice-xml"
+              >
+                <Download className="h-3.5 w-3.5" /> E-invoice XML
+              </Button>
+            )}
+            {doc.e_invoice?.xrechnung && (
+              <Button size="sm" variant="secondary" onClick={() => void downloadXml('xrechnung')} data-testid="download-xrechnung-xml">
+                <Download className="h-3.5 w-3.5" /> XRechnung XML
+              </Button>
+            )}
             <Button size="sm" variant="secondary" disabled={!canEdit} title={editWhy ?? undefined} onClick={() => setDialog('email')} data-testid="send-email">
               <Mail className="h-3.5 w-3.5" /> Review and send…
             </Button>
@@ -322,6 +351,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
           {editWhy && <p data-testid="email-reason">{editWhy}</p>}
           {!credit && payWhy && <p data-testid="pay-reason">{payWhy}</p>}
           {!credit && creditWhy && <p data-testid="credit-reason">{creditWhy}</p>}
+          {doc.e_invoice && !doc.e_invoice.embedded && doc.e_invoice.note && <p data-testid="einvoice-note">{doc.e_invoice.note}</p>}
         </div>
       )}
 
