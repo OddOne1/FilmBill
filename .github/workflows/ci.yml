@@ -143,12 +143,32 @@ jobs:
       # AND hash: the jar is downloaded from Maven Central at run time and run
       # over invoices, so a changed file must fail here, not pass quietly.
       # tests/test_einvoice_validator.py FAILS rather than skips without it.
+      # Maven Central rate-limits shared CI addresses (HTTP 429, seen on the
+      # first run of this step), so the jar is cached by version and, when it
+      # has to be fetched, tried on both Maven Central hostnames with growing
+      # waits. The hash check runs either way: a cached file is checked too.
+      - name: Cache the Mustang validator
+        uses: actions/cache@v4
+        with:
+          path: /tmp/mustang
+          key: mustang-cli-2.27.0
+
       - name: Download the Mustang validator
         run: |
           mkdir -p "$(dirname "$MUSTANG_JAR")"
-          curl -fsSL --retry 4 -o "$MUSTANG_JAR" \
-            https://repo1.maven.org/maven2/org/mustangproject/Mustang-CLI/2.27.0/Mustang-CLI-2.27.0.jar
-          echo "b1e6b4acc5ff0ea9458d3c57f21291f2614560a10e9ac9bb47df826b5b7641b0  $MUSTANG_JAR" | sha256sum -c -
+          SUM="b1e6b4acc5ff0ea9458d3c57f21291f2614560a10e9ac9bb47df826b5b7641b0  $MUSTANG_JAR"
+          if ! echo "$SUM" | sha256sum -c - >/dev/null 2>&1; then
+            for wait in 0 10 30 60 120; do
+              sleep "$wait"
+              for host in repo1.maven.org repo.maven.apache.org; do
+                if curl -fsSL -o "$MUSTANG_JAR" "https://$host/maven2/org/mustangproject/Mustang-CLI/2.27.0/Mustang-CLI-2.27.0.jar" \
+                   && echo "$SUM" | sha256sum -c - >/dev/null 2>&1; then
+                  break 2
+                fi
+              done
+            done
+          fi
+          echo "$SUM" | sha256sum -c -
           java -version
 
       # UI-2: a real object store, so the picture upload and `/health/storage`
