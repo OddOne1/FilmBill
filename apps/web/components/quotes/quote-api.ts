@@ -8,6 +8,8 @@
 
 import { api } from '@/lib/api'
 import type { components } from '@/types/api.gen'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 type S = components['schemas']
 
@@ -122,6 +124,20 @@ export const STATUS_LABELS: Record<string, string> = {
   declined: 'Declined',
   superseded: 'Superseded',
   expired: 'Expired',
+}
+
+/** The same words in the reader's language (screens use these; the English
+ *  constants stay for code and tests that have no screen). */
+export function useQuoteWords() {
+  const t = useT()
+  return {
+    status: (status: string) =>
+      status in STATUS_LABELS ? t(`quotes.status.${status}` as MessageKey) : status,
+    editReason: t('quotes.editReason'),
+    finalizedReason: t('quotes.finalizedReason'),
+    emailClosedReason: t('quotes.emailClosedReason'),
+    emailAcceptedNote: t('quotes.emailAcceptedNote'),
+  }
 }
 
 /** Why "Send via email" is switched off on a quote that is no longer the live one (17c). */

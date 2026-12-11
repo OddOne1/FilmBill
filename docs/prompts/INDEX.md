@@ -2133,4 +2133,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 4 — projects: list, page shell, overview** (2026-12-11). Project list (filters, columns, status and day-count words, new-project form), the project page header and tab bar, the Overview tab, Delete project, the read-only/no-access notices and the budget notices (`projects-chrome.tsx`), and the shared `DeleteDialog` buttons. `useProjectLabels()` gives screens the status and day-type words; the English maps stay for code without a screen. **Not yet German:** the tabs themselves (Calendar, Crew, Gear, Locations, Call sheets, Budgets, Deliverables) and the Quotes/Invoices tables shown inside a project.
 
+**Slice 5 — quote and invoice lists** (2026-12-11). Documents → Quotes and Invoices pages (tabs, filters, table heads, status words, empty states), the Create/New quote and New invoice dialogs, and the reason sentences (`useQuoteWords()`, `useInvoiceWords()`; the English constants stay for code without a screen). Counts with plural forms use `_one`/`_other` keys (`quotes.extrasNotice`). **Not yet German:** the quote and invoice editors and dialogs (detail screens, lines, email, billing plan), the Overdue and Repeating tabs, payments.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.
