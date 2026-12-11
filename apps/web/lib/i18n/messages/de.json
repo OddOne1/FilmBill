@@ -568,6 +568,8 @@
   "quotes.extrasNotice_one": "Dieses Budget hat {count} Extra, das nicht im Angebot steht. Extras werden in der Rechnung berechnet.",
   "quotes.extrasNotice_other": "Dieses Budget hat {count} Extras, die nicht im Angebot stehen. Extras werden in der Rechnung berechnet.",
   "quotes.customerHint": "Der Kunde des Projekts ist vorausgewählt.",
+  "quotes.stopHint": "Wo das Angebot geführt wird ({word}). Sie können es später verschieben.",
+  "quotes.stopAsBudget": "Dort, wo das Budget liegt",
   "quotes.languageHint": "Die Sprache des Kunden, sonst die Ihrer Firma.",
   "quotes.languageHint@du": "Die Sprache des Kunden, sonst die deiner Firma.",
   "quotes.show": "Anzeige",
