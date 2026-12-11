@@ -8337,6 +8337,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/time/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Day */
+        get: operations["read_day_projects__project_id__time_day_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Entry */
+        put: operations["save_entry_projects__project_id__time_entries_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/entries/{entry_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Entry */
+        post: operations["remove_entry_projects__project_id__time_entries__entry_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/overtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Overtime */
+        get: operations["read_overtime_projects__project_id__time_overtime_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/overtime/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quote Overtime
+         * @description A DRAFT quote on the stop, one line per person. Never an invoice.
+         */
+        post: operations["quote_overtime_projects__project_id__time_overtime_quote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Summary */
+        get: operations["read_summary_projects__project_id__time_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quote-options": {
         parameters: {
             query?: never;
@@ -18838,6 +18943,83 @@ export interface components {
             /** Value */
             value?: unknown;
         };
+        /** OvertimeDay */
+        OvertimeDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Minutes */
+            minutes: number;
+        };
+        /** OvertimeGroupResponse */
+        OvertimeGroupResponse: {
+            /** Customer Id */
+            customer_id?: string | null;
+            /** Customer Name */
+            customer_name?: string | null;
+            /** People */
+            people: components["schemas"]["OvertimePersonResponse"][];
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Stop Name */
+            stop_name?: string | null;
+        };
+        /** OvertimeLine */
+        OvertimeLine: {
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /** Hourly Rate */
+            hourly_rate: number | string;
+        };
+        /** OvertimeOpen */
+        OvertimeOpen: {
+            /** Base Hours */
+            base_hours: string;
+            /** Groups */
+            groups: components["schemas"]["OvertimeGroupResponse"][];
+            /** Overtime Factor */
+            overtime_factor: string;
+        };
+        /** OvertimePersonResponse */
+        OvertimePersonResponse: {
+            /** Days */
+            days: components["schemas"]["OvertimeDay"][];
+            /** Hourly Rate */
+            hourly_rate?: string | null;
+            /** Minutes */
+            minutes: number;
+            person: components["schemas"]["TimePerson"];
+            /** Rate Source */
+            rate_source?: string | null;
+        };
+        /** OvertimeQuoteRequest */
+        OvertimeQuoteRequest: {
+            /** Lines */
+            lines: components["schemas"]["OvertimeLine"][];
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** OvertimeQuoteResponse */
+        OvertimeQuoteResponse: {
+            /** Minutes */
+            minutes: number;
+            /** People */
+            people: number;
+            /**
+             * Quote Id
+             * Format: uuid
+             */
+            quote_id: string;
+            /** Title */
+            title?: string | null;
+        };
         /**
          * OwnedSummary
          * @description CAT-1, on a list row of an equipment item the company owns (or
@@ -20317,6 +20499,8 @@ export interface components {
         };
         /** ProjectResponse */
         ProjectResponse: {
+            /** Base Hours */
+            base_hours: string;
             /**
              * Budget Count
              * @default 0
@@ -20335,6 +20519,8 @@ export interface components {
             day_counts?: {
                 [key: string]: number;
             };
+            /** Default Break Minutes */
+            default_break_minutes: number;
             /** Description */
             description?: string | null;
             /** End Date */
@@ -20348,6 +20534,10 @@ export interface components {
             name: string;
             /** Notes */
             notes?: string | null;
+            /** Overtime All In */
+            overtime_all_in: boolean;
+            /** Overtime Factor */
+            overtime_factor: string;
             /** Project Number */
             project_number: string;
             /**
@@ -20392,8 +20582,12 @@ export interface components {
          *     one audit action for both would make the first unanswerable.
          */
         ProjectUpdate: {
+            /** Base Hours */
+            base_hours?: number | string | null;
             /** Client Party Id */
             client_party_id?: string | null;
+            /** Default Break Minutes */
+            default_break_minutes?: number | null;
             /** Description */
             description?: string | null;
             /** End Date */
@@ -20402,6 +20596,10 @@ export interface components {
             name?: string | null;
             /** Notes */
             notes?: string | null;
+            /** Overtime All In */
+            overtime_all_in?: boolean | null;
+            /** Overtime Factor */
+            overtime_factor?: number | string | null;
             /** Start Date */
             start_date?: string | null;
             /** Stop Label */
@@ -22521,6 +22719,140 @@ export interface components {
             text_styles?: {
                 [key: string]: components["schemas"]["TextStyle"];
             } | null;
+        };
+        /** TimeDay */
+        TimeDay: {
+            /** Base Hours */
+            base_hours: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Default Break Minutes */
+            default_break_minutes: number;
+            /** Overtime All In */
+            overtime_all_in: boolean;
+            /** Rows */
+            rows: components["schemas"]["TimeDayRow"][];
+        };
+        /** TimeDayRow */
+        TimeDayRow: {
+            entry?: components["schemas"]["TimeEntryResponse"] | null;
+            person: components["schemas"]["TimePerson"];
+            /** Planned Call */
+            planned_call?: string | null;
+            /** Planned Wrap */
+            planned_wrap?: string | null;
+        };
+        /** TimeEntryResponse */
+        TimeEntryResponse: {
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /** Break Minutes */
+            break_minutes: number;
+            /**
+             * End Time
+             * Format: time
+             */
+            end_time: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note?: string | null;
+            /** Open Overtime Minutes */
+            open_overtime_minutes: number;
+            /** Overtime Minutes */
+            overtime_minutes: number;
+            /**
+             * Start Time
+             * Format: time
+             */
+            start_time: string;
+            /**
+             * Work Date
+             * Format: date
+             */
+            work_date: string;
+            /** Worked Minutes */
+            worked_minutes: number;
+        };
+        /** TimeEntryWrite */
+        TimeEntryWrite: {
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /** Break Minutes */
+            break_minutes?: number | null;
+            /**
+             * End Time
+             * Format: time
+             */
+            end_time: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Start Time
+             * Format: time
+             */
+            start_time: string;
+            /**
+             * Work Date
+             * Format: date
+             */
+            work_date: string;
+        };
+        /** TimePerson */
+        TimePerson: {
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+            /** Role Name */
+            role_name?: string | null;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Stop Name */
+            stop_name?: string | null;
+            /** Strip Name */
+            strip_name?: string | null;
+        };
+        /** TimeSummary */
+        TimeSummary: {
+            /** Base Hours */
+            base_hours: string;
+            /** Overtime All In */
+            overtime_all_in: boolean;
+            /** Rows */
+            rows: components["schemas"]["TimeSummaryRow"][];
+        };
+        /** TimeSummaryRow */
+        TimeSummaryRow: {
+            /** Days */
+            days: number;
+            /** Open Overtime Minutes */
+            open_overtime_minutes: number;
+            /** Overtime Minutes */
+            overtime_minutes: number;
+            person: components["schemas"]["TimePerson"];
+            /** Worked Minutes */
+            worked_minutes: number;
         };
         /** TodoHide */
         TodoHide: {
@@ -38210,6 +38542,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StopResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_day_projects__project_id__time_day_get: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeDay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_entry_projects__project_id__time_entries_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeEntryWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeEntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_entry_projects__project_id__time_entries__entry_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_overtime_projects__project_id__time_overtime_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OvertimeOpen"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quote_overtime_projects__project_id__time_overtime_quote_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OvertimeQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OvertimeQuoteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_summary_projects__project_id__time_summary_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeSummary"];
                 };
             };
             /** @description Validation Error */

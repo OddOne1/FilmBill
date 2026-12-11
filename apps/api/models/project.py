@@ -28,6 +28,7 @@ place, which is the version of this rule a user ever sees.
 
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any, Optional
 
 from sqlalchemy import (
@@ -38,6 +39,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     Time,
@@ -198,6 +200,16 @@ class Project(CompanyScoped, Base):
     #: word. Free text on purpose: the production decides the word.
     stop_label: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     stop_label_plural: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    #: Time tracker (TT1). The hours of a normal working day on this project;
+    #: what is worked beyond it is overtime. `overtime_all_in` = the contracts
+    #: are all-in: hours are still counted, nothing is ever overtime.
+    base_hours: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, server_default="10")
+    overtime_all_in: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    #: Unpaid break taken off a new time entry unless it says otherwise.
+    default_break_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    #: Overtime hour = normal hour x this, when the role has no hourly rate
+    #: of its own (1.50 = +50 %). A suggestion for the overtime quote.
+    overtime_factor: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, server_default="1.50")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

@@ -70,6 +70,10 @@ PROJECT_AUDITED: tuple[str, ...] = (
     "notes",
     "stop_label",
     "stop_label_plural",
+    "base_hours",
+    "overtime_all_in",
+    "default_break_minutes",
+    "overtime_factor",
 )
 
 PROJECT_DAY_AUDITED: tuple[str, ...] = (
@@ -429,6 +433,8 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     # Stops are a grouping of the project's own rows (multi-stop projects). What is listed under one that
     # has to be kept (a finalized document, a released call sheet) blocks the delete first.
     "project_stops",
+    # Hours the crew worked: working material of the project, no stored files; they go with it.
+    "time_entries",
 })
 
 

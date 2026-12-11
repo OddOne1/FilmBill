@@ -48,6 +48,7 @@ from .call_sheet import CallSheet, CallSheetEvent, CallSheetRevision
 from .dunning import DunningNotice, DunningSettings
 from .recurring import RecurringInvoice
 from .deliverable import Deliverable, DeliverableRound
+from .time_entry import TimeEntry
 from .document import (
     BillingPlan,
     BillingPlanItem,
