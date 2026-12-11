@@ -25,6 +25,8 @@ import {
   missingClasses,
 } from '@/lib/password-policy'
 import { cn } from '@/lib/utils'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { PasswordStrength } from '@/types'
 
 interface PasswordFieldProps {
@@ -50,6 +52,12 @@ interface PasswordFieldProps {
   error?: string
 }
 
+const STRENGTH_KEYS: Record<string, MessageKey> = {
+  weak: 'password.weak',
+  medium: 'password.medium',
+  strong: 'password.strong',
+}
+
 const BAR_CLASS: Record<string, string> = {
   weak: 'bg-status-error',
   medium: 'bg-status-warning',
@@ -64,7 +72,7 @@ const BAR_WIDTH: Record<string, string> = {
 
 export function PasswordField({
   id = 'password',
-  label = 'Password',
+  label,
   value,
   onChange,
   placeholder,
@@ -74,6 +82,7 @@ export function PasswordField({
   onStrengthChange,
   error,
 }: PasswordFieldProps) {
+  const t = useT()
   const policy = usePasswordPolicy()
   const strength = usePasswordStrength(value, userInputs, policy)
 
@@ -93,22 +102,22 @@ export function PasswordField({
   const longEnough = value.length >= policy.min_length
 
   const rules: { ok: boolean; text: string }[] = [
-    { ok: longEnough, text: `At least ${policy.min_length} characters` },
-    { ok: !missing.includes('an upper-case letter'), text: 'An upper-case letter' },
-    { ok: !missing.includes('a lower-case letter'), text: 'A lower-case letter' },
-    { ok: !missing.includes('a digit'), text: 'A digit' },
-    { ok: !missing.includes('a special character'), text: 'A special character' },
+    { ok: longEnough, text: t('password.atLeast', { min: policy.min_length }) },
+    { ok: !missing.includes('an upper-case letter'), text: t('password.ruleUpper') },
+    { ok: !missing.includes('a lower-case letter'), text: t('password.ruleLower') },
+    { ok: !missing.includes('a digit'), text: t('password.ruleDigit') },
+    { ok: !missing.includes('a special character'), text: t('password.ruleSpecial') },
   ]
 
   return (
     <div className="space-y-2">
       <Input
         id={id}
-        label={label}
+        label={label ?? t('auth.passwordLabel')}
         type="password"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder ?? `At least ${policy.min_length} characters`}
+        placeholder={placeholder ?? t('password.atLeast', { min: policy.min_length })}
         autoFocus={autoFocus}
         disabled={disabled}
         error={error}
@@ -138,7 +147,7 @@ export function PasswordField({
                 !strength && 'text-text-tertiary',
               )}
             >
-              {strength?.label ?? '…'}
+              {strength ? t(STRENGTH_KEYS[strength.label]) : '…'}
             </span>
           </div>
 

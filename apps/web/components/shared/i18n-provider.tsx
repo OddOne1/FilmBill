@@ -172,6 +172,9 @@ export function useSetLocale(): (next: Locale) => Promise<void> {
         })
       }
       router.refresh()
+      // Signed out (the login page's language links): the cookie is the whole
+      // choice; there is no profile to save it on yet.
+      if (!current) return
       try {
         await api.patch<User>('/auth/me/preferences', { [LOCALE_PREFERENCE_KEY]: next })
       } catch {

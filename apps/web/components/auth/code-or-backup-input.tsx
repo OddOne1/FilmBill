@@ -31,6 +31,7 @@
 import * as React from 'react'
 import { CodeInput } from '@/components/auth/code-input'
 import { Input } from '@/components/ui/input'
+import { useT } from '@/components/shared/i18n-provider'
 
 export type CodeEntryMode = 'digits' | 'backup'
 
@@ -58,12 +59,13 @@ export function CodeOrBackupInput({
   allowBackupCode?: boolean
   disabled?: boolean
 }) {
+  const t = useT()
   if (mode === 'backup' && allowBackupCode) {
     return (
       <div className="space-y-2">
         <Input
           id="backup-code"
-          label="Backup code"
+          label={t('backup.label')}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
@@ -87,7 +89,7 @@ export function CodeOrBackupInput({
           disabled={disabled}
         />
         <p className="text-2xs text-text-tertiary">
-          Upper or lower case, with or without the dash.
+          {t('backup.caseHint')}
         </p>
         <button
           type="button"
@@ -97,7 +99,7 @@ export function CodeOrBackupInput({
           }}
           className="text-xs text-accent underline-offset-2 hover:underline"
         >
-          Enter a 6-digit code instead
+          {t('backup.useDigits')}
         </button>
       </div>
     )
@@ -125,7 +127,7 @@ export function CodeOrBackupInput({
           }}
           className="text-xs text-accent underline-offset-2 hover:underline"
         >
-          Use a backup code instead
+          {t('backup.useBackup')}
         </button>
       )}
     </div>
