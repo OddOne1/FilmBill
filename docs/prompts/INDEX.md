@@ -2155,4 +2155,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 12 — call sheets** (2026-12-11). `components/callsheet/call-sheets-list.tsx` and `call-sheet-editor.tsx` (`cs.*`), `bound-data.tsx` (`cb.*`); `shortDay(iso, locale)`. The layout designer inside the editor (`components/design/*`) stays English until the settings slice. Warnings, change sentences and error `detail` from the API are still English.
 
+**Slice 13 — deliverables and budget list** (2026-12-11). `components/deliverables/deliverables-tab.tsx` (`dl.*`), `projects/[id]/budgets-tab.tsx` (`bl.*`). The budget sheet (`budgets/[budgetId]/*`) is not yet translated.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

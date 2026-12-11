@@ -64,3 +64,7 @@ The project's Locations tab (sections, guests with nights, restaurant bookings, 
 ## Slice 12: call sheets
 
 The project's call sheet list, the new-sheet window, the editor's toolbar, warnings, revisions, events, release and mark-as-sent windows, and the data panel under a selected block (`bound-data.tsx`). Keys `cs.*` (list, window, editor) and `cb.*` (data panel). `shortDay(iso, locale)` takes the screen's language. The layout designer inside the editor (`components/design/*`) is shared with Settings → Design and follows with the settings slice; the sheet's PDF follows its own language (D243), not this setting. Test: `components/callsheet/__tests__/call-sheets-german.test.tsx`.
+
+## Slice 13: deliverables and the budget list
+
+The project's Deliverables tab (card, rounds, the four windows) and the Budgets tab (list, new budget, archive window). Keys `dl.*` and `bl.*`. `WORDS` and `STATUS_LABEL` in `deliverables-tab.tsx` stay as the English constants; the screen uses the catalogue. The budget sheet itself (`budgets/[budgetId]/*`, about 5000 lines) is the next slices. Tests: `deliverables-german.test.tsx`, `budgets-german.test.tsx`.

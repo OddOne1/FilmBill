@@ -81,6 +81,8 @@ describe('message catalogues', () => {
     // word) are listed; anything else equal to its English original is a
     // translation somebody forgot.
     const sameOnPurpose = new Set([
+      
+      'dl.c.feedback', 'dl.format', 'dl.name', 'dl.optional', 
       'cb.call', 'cb.wrap', 
       'cs.via.whatsapp', 
       'cs.col.name', 'cs.d.layout',
