@@ -432,6 +432,12 @@ class QuoteDetail(QuoteSummary):
     tax_override_code: Optional[str] = None
     tax_override_reason: Optional[str] = None
     withdrawn_reason: Optional[str] = None
+    #: Whether the person looking can delete this document now: a draft, or (owner/admin) a
+    #: withdrawn quote or a never-sent invoice. `discard_finalized` says it has a number, so the
+    #: confirmation can say what that means; `discard_refusal` is why an owner/admin cannot (D286).
+    can_discard: bool = False
+    discard_finalized: bool = False
+    discard_refusal: Optional[str] = None
     decided_on: Optional[date] = None
     decision_note: Optional[str] = None
     finalized_at: Optional[datetime] = None

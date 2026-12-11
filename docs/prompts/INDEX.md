@@ -65,6 +65,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | DASH3 | Dashboard Calendar: a month with project days (planners) or own booked days (everybody else) and the due dates of open invoices and quotes, one project or the whole company | [`68-filmbill-DASH3-dashboard-calendar.md`](68-filmbill-DASH3-dashboard-calendar.md) | _this PR_ | done |
 | DASH4 | Dashboard Budget overview: spent against the estimate per currency, over-budget budgets first, one project or the whole company; the budgets' own cost view, nothing recomputed | [`69-filmbill-DASH4-dashboard-budget-overview.md`](69-filmbill-DASH4-dashboard-budget-overview.md) | _this PR_ | done |
 | DASH5 | Dashboard fixes after the first test: sizes work, whole-header drag, project in title, schedule bubbles, no Shortcuts widget, full width | [`70-filmbill-DASH5-dashboard-fixes.md`](70-filmbill-DASH5-dashboard-fixes.md) | _this PR_ | done |
+| DEL2 | Delete withdrawn quotes and never-sent invoices (owner/admin, audited), numbering reset for quotes and invoices, draft-invoice delete goes to the invoices, Repeat date hint | [`71-filmbill-DEL2-delete-numbered-and-reset.md`](71-filmbill-DEL2-delete-numbered-and-reset.md) | _this PR_ | done |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---

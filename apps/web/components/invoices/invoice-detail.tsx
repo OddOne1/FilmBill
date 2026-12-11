@@ -338,6 +338,26 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
                 >
                   {t('inv.copyDraft')}
                 </Button>
+                {doc.discard_finalized && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="ml-auto text-status-error"
+                      disabled={!doc.can_discard}
+                      title={doc.discard_refusal ?? undefined}
+                      onClick={() => setDialog('delete')}
+                      data-testid="delete-numbered"
+                    >
+                      {t('doc.deleteNumbered')}
+                    </Button>
+                    {doc.discard_refusal && (
+                      <span className="basis-full text-right text-xs text-text-tertiary" data-testid="delete-numbered-reason">
+                        {doc.discard_refusal}
+                      </span>
+                    )}
+                  </>
+                )}
               </>
             )}
           </>
@@ -454,15 +474,25 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
         <DeleteDialog
           open
           onOpenChange={(o) => !o && setDialog(null)}
-          title={t('inv.deleteTitle', { draft: draftWord })}
+          title={draft ? t('inv.deleteTitle', { draft: draftWord }) : t('inv.deleteNumberedTitle', { number: doc.number ?? '' })}
           description={
-            credit
-              ? t('inv.deleteCredit')
-              : `${t('inv.deleteInvoice')}${doc.plan_item_label ? t('inv.deletePlan') : ''}${t('inv.deleteAudit')}`
+            !draft
+              ? t('inv.deleteNumberedText', { number: doc.number ?? '' })
+              : credit
+                ? t('inv.deleteCredit')
+                : `${t('inv.deleteInvoice')}${doc.plan_item_label ? t('inv.deletePlan') : ''}${t('inv.deleteAudit')}`
           }
           onConfirm={async () => {
             await docApi.discard(doc.id)
-            router.push(doc.plan_quote ? `/quotes/${doc.plan_quote.id}` : doc.source ? `/${doc.source.type === 'quote' ? 'quotes' : 'invoices'}/${doc.source.id}` : doc.project_id ? `/projects/${doc.project_id}?tab=invoices` : '/invoices')
+            // Back to where invoices are listed, not to the quote it was made from.
+            // A credit note goes back to the invoice it corrects.
+            router.push(
+              credit && doc.source
+                ? `/invoices/${doc.source.id}`
+                : doc.project_id
+                  ? `/projects/${doc.project_id}?tab=invoices`
+                  : '/invoices',
+            )
           }}
         />
       )}

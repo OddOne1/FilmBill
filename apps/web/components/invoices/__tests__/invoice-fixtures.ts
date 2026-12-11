@@ -13,7 +13,7 @@ export const BILLER = ['projects.view', 'quotes.view', 'invoices.view', 'invoice
 export const READER = ['invoices.view']
 export const ACCOUNTANT = ['invoices.view', 'payments.record', 'documents.finalize']
 
-const own = { additions_open: false, additions_group_id: null, plan_baseline_changed: false, plan_position: null, plan_count: null, lines_locked_reason: null, plan_quote_net: null, can_discard: false, plan_quote: null, plan_item_label: null, plan_kind: null, payments: [], credit_notes: [], source: null, credit_refusal: null, creditable: null, credit_reason: null, service_date_assumed: false, due_date: null, paid: null, credited: null, open: null }
+const own = { additions_open: false, additions_group_id: null, plan_baseline_changed: false, plan_position: null, plan_count: null, lines_locked_reason: null, plan_quote_net: null, can_discard: false, discard_finalized: false, discard_refusal: null, plan_quote: null, plan_item_label: null, plan_kind: null, payments: [], credit_notes: [], source: null, credit_refusal: null, creditable: null, credit_reason: null, service_date_assumed: false, due_date: null, paid: null, credited: null, open: null }
 
 export function makeInvoice(overrides: Partial<InvoiceDetail> = {}): InvoiceDetail {
   const q = makeQuote({ id: 'i1', chain_id: 'i1', budget_id: null, budget_name: null, ...(overrides as object) })

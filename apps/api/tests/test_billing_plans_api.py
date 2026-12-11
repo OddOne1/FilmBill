@@ -200,8 +200,9 @@ def test_the_chain_comes_in_order_and_a_draft_can_be_discarded(pg_client, world,
     assert _get_plan(pg_client, world, quote)["replaceable"] is True
     again = _make(pg_client, world, quote, first)
     assert again["id"] != draft["id"]
-    # A finalized invoice is never discarded.
+    # A finalized invoice that was sent is never discarded (one that never left is the owner's to delete, D292).
     done = _issue(pg_client, world, again)
+    assert pg_client.post(f"/invoices/{done['id']}/mark-sent", headers=_h(world), json={"note": "Posted"}).status_code == 200
     assert pg_client.post(f"/invoices/{done['id']}/discard", headers=_h(world), json={}).status_code == 409
     assert pg_client.post(f"/invoices/{done['id']}/discard", headers=_h(world), json={}).json()["detail"].startswith("Invoice ")
 

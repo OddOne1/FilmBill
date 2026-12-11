@@ -138,3 +138,24 @@ class NumberSeriesResponse(BaseModel):
     allocated_count: int = 0
     #: The highest number issued so far, or None. Same reason.
     latest_number: Optional[str] = None
+
+
+class NumberResetRequest(BaseModel):
+    """Reset a quote or invoice series. `dry_run` answers what would happen;
+    the real one needs `confirm` (the screen asks the person to type a word)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    next_value: Optional[int] = Field(default=None, ge=1, le=999999999)
+    dry_run: bool = False
+    confirm: bool = False
+
+
+class NumberResetResponse(BaseModel):
+    released: list[str]
+    released_count: int
+    kept_count: int
+    next_value: int
+    next_number: str
+    lowest_next_value: int
+    done: bool

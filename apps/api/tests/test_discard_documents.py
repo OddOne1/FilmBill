@@ -99,13 +99,16 @@ def test_a_draft_invoice_is_deleted_and_its_quote_can_be_invoiced_again(pg_clien
     assert [i["id"] for i in shown] == [again["id"]]
 
 
-def test_a_finalized_invoice_is_never_deleted_it_is_cancelled_with_a_credit_note(pg_client, world, s3, gotenberg_stub):
+def test_a_sent_invoice_is_never_deleted_it_is_cancelled_with_a_credit_note(pg_client, world, s3, gotenberg_stub):
     invoice = _final_invoice(pg_client, world)
+    assert pg_client.post(f"/invoices/{invoice['id']}/mark-sent", headers=_h(world), json={"note": "Posted"}).status_code == 200
     refused = pg_client.post(f"/invoices/{invoice['id']}/discard", headers=_h(world), json={})
     assert refused.status_code == 409
     detail = refused.json()["detail"]
-    assert detail.startswith(f"Invoice {invoice['number']} is finalized") and "credit note" in detail
+    assert f"Invoice {invoice['number']} was sent" in detail and "credit note" in detail
     assert world["db"].get(Document, uuid.UUID(invoice["id"])).is_active is True
+    shown = _inv_get(pg_client, world, invoice["id"])
+    assert shown["can_discard"] is False and shown["discard_refusal"] == detail
 
     # The credit note, the way out the message names, is a draft that can itself be deleted…
     note = _credit(pg_client, world, invoice["id"])
@@ -115,7 +118,96 @@ def test_a_finalized_invoice_is_never_deleted_it_is_cancelled_with_a_credit_note
     note = _credit(pg_client, world, invoice["id"])
     done = _fin(pg_client, world, note["id"], kind="credit-notes")
     refused = pg_client.post(f"/credit-notes/{done['id']}/discard", headers=_h(world), json={})
-    assert refused.status_code == 409 and f"Credit note {done['number']} is finalized" in refused.json()["detail"]
+    assert refused.status_code == 409 and f"Credit note {done['number']}" in refused.json()["detail"]
+    after = _inv_get(pg_client, world, done["id"], kind="credit-notes")
+    assert after["can_discard"] is False
+
+
+# ─── D286: an owner or admin deletes what was never a record ────────────────
+
+
+def test_an_owner_deletes_a_finalized_invoice_that_was_never_sent(pg_client, world, s3, gotenberg_stub):
+    invoice = _final_invoice(pg_client, world)
+    shown = _inv_get(pg_client, world, invoice["id"])
+    assert shown["can_discard"] is True and shown["discard_finalized"] is True and shown["discard_refusal"] is None
+
+    gone = _discard(pg_client, world, f"/invoices/{invoice['id']}/discard", role="admin")
+    assert gone["id"] == invoice["id"]
+    assert pg_client.get(f"/invoices/{invoice['id']}", headers=_h(world)).status_code == 404
+    listed = pg_client.get("/invoices", headers=_h(world)).json()
+    assert invoice["id"] not in str(listed)
+    event = (
+        world["db"].query(AuditEvent)
+        .filter(AuditEvent.entity_id == invoice["id"], AuditEvent.action == "invoice.deleted_after_finalize").one()
+    )
+    assert invoice["number"] in (event.reason or "")
+
+
+def test_only_owner_and_admin_delete_a_numbered_document(pg_client, world, s3, gotenberg_stub):
+    invoice = _final_invoice(pg_client, world)
+    for role in ("accountant", "producer", "staff"):
+        shown = pg_client.get(f"/invoices/{invoice['id']}", headers=_h(world, role))
+        if shown.status_code == 200:
+            assert shown.json()["can_discard"] is False
+        response = pg_client.post(f"/invoices/{invoice['id']}/discard", headers=_h(world, role), json={})
+        assert response.status_code in (404, 409), (role, response.text)
+        assert world["db"].get(Document, uuid.UUID(invoice["id"])).is_active is True
+    _discard(pg_client, world, f"/invoices/{invoice['id']}/discard", role="owner")
+
+
+def test_an_invoice_that_was_emailed_paid_or_credited_is_not_deleted(pg_client, world, s3, gotenberg_stub):
+    from apps.api.models.document import DocumentDispatch
+
+    emailed = _final_invoice(pg_client, world)
+    world["db"].add(DocumentDispatch(
+        company_id=world["company"].id, document_id=emailed["id"], version=1, method="emailed", note="to the customer",
+    ))
+    world["db"].commit()
+    refused = pg_client.post(f"/invoices/{emailed['id']}/discard", headers=_h(world), json={})
+    assert refused.status_code == 409 and "was sent" in refused.json()["detail"]
+
+    paid = _final_invoice(pg_client, world)
+    from .test_invoices_api import _pay
+
+    _pay(pg_client, world, paid["id"], "10.00")
+    refused = pg_client.post(f"/invoices/{paid['id']}/discard", headers=_h(world), json={})
+    assert refused.status_code == 409 and "payment" in refused.json()["detail"]
+
+    credited = _final_invoice(pg_client, world)
+    _credit(pg_client, world, credited["id"])
+    refused = pg_client.post(f"/invoices/{credited['id']}/discard", headers=_h(world), json={})
+    assert refused.status_code == 409 and "Delete that one first" in refused.json()["detail"]
+    for row in (emailed, paid, credited):
+        assert world["db"].get(Document, uuid.UUID(row["id"])).is_active is True
+
+
+def test_an_owner_deletes_a_withdrawn_quote_and_not_one_that_is_only_sent(pg_client, world, s3, gotenberg_stub):
+    quote = _finalized_quote(pg_client, world, BUILDERS["factors"](pg_client, world))
+    shown = pg_client.get(f"/quotes/{quote['id']}", headers=_h(world)).json()
+    assert shown["can_discard"] is False
+    refused = pg_client.post(f"/quotes/{quote['id']}/discard", headers=_h(world), json={})
+    assert refused.status_code == 409 and "Withdraw it first" in refused.json()["detail"]
+
+    assert pg_client.post(f"/quotes/{quote['id']}/withdraw", headers=_h(world), json={"reason": "Training"}).status_code == 200
+    shown = pg_client.get(f"/quotes/{quote['id']}", headers=_h(world)).json()
+    assert shown["can_discard"] is True and shown["discard_finalized"] is True
+    # A producer can edit quotes but not delete a numbered one.
+    assert pg_client.post(f"/quotes/{quote['id']}/discard", headers=_h(world, "producer"), json={}).status_code == 409
+
+    _discard(pg_client, world, f"/quotes/{quote['id']}/discard")
+    assert pg_client.get(f"/quotes/{quote['id']}", headers=_h(world)).status_code == 404
+    assert quote["id"] not in [q["id"] for q in pg_client.get("/quotes", headers=_h(world)).json()["quotes"]]
+    assert "quote.deleted_after_finalize" in _actions(world["db"], quote["id"])
+
+
+def test_a_withdrawn_quote_with_an_invoice_made_from_it_is_not_deleted(pg_client, world, s3, gotenberg_stub):
+    quote = _finalized_quote(pg_client, world, BUILDERS["factors"](pg_client, world))
+    draft = _invoice_from(pg_client, world, quote)
+    assert pg_client.post(f"/quotes/{quote['id']}/withdraw", headers=_h(world), json={"reason": "Training"}).status_code == 200
+    refused = pg_client.post(f"/quotes/{quote['id']}/discard", headers=_h(world), json={})
+    assert refused.status_code == 409 and "Delete that one first" in refused.json()["detail"]
+    _discard(pg_client, world, f"/invoices/{draft['id']}/discard")
+    _discard(pg_client, world, f"/quotes/{quote['id']}/discard")
 
 
 def test_deleting_a_draft_revision_lets_the_quote_be_revised_again(pg_client, world, s3, gotenberg_stub):

@@ -211,6 +211,20 @@ def _warnings(db: Session, membership: Membership, doc: Document, computed: Opti
     return list(dict.fromkeys(out))
 
 
+def _discard_state(db: Session, membership: Membership, doc: Document) -> dict:
+    """What the delete button on the screen shows, from the same rule the route
+    applies: a draft always; a document with a number only for an owner or
+    admin, and the reason when it cannot be (shown beside the disabled button)."""
+    if doc.status == "draft":
+        return {"can_discard": True, "discard_finalized": False, "discard_refusal": None}
+    if not membership.can("documents.delete_finalized") or doc.type == "credit_note":
+        return {"can_discard": False, "discard_finalized": False, "discard_refusal": None}
+    if doc.type == "quote" and doc.withdrawn_at is None:
+        return {"can_discard": False, "discard_finalized": False, "discard_refusal": None}
+    reason = service.finalized_refusal(db, doc)
+    return {"can_discard": reason is None, "discard_finalized": True, "discard_refusal": reason}
+
+
 def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
     db.refresh(doc)
     summary = _summaries(db, [doc], price_drafts=False)[0]
@@ -265,6 +279,7 @@ def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
         tax_override_code=doc.tax_override_code,
         tax_override_reason=doc.tax_override_reason,
         withdrawn_reason=doc.withdrawn_reason,
+        **_discard_state(db, membership, doc),
         decided_on=doc.decided_on,
         decision_note=doc.decision_note,
         finalized_at=doc.finalized_at,
@@ -982,11 +997,14 @@ def discard(
 ):
     """Delete a draft quote. A draft has no number, so nothing is left a gap;
     the audit log keeps what was deleted. A finalized quote is a 409: it is
-    withdrawn instead (`/withdraw`). Deleting a draft revision of a finalized
+    withdrawn instead (`/withdraw`); an owner or admin can then delete the
+    withdrawn quote (D286). Deleting a draft revision of a finalized
     quote brings that quote back as the current version."""
     doc = _quote(db, membership, quote_id)
     gone = QuoteDeleted(id=doc.id, project_id=doc.project_id)
-    _run(db, lambda: service.discard_draft(db, doc, actor=_actor(request, membership)))
+    _run(db, lambda: service.discard_draft(
+        db, doc, actor=_actor(request, membership), allow_finalized=membership.can("documents.delete_finalized"),
+    ))
     return gone
 
 
