@@ -151,7 +151,7 @@ _SCOPED_PREFIXES = (
     "/dunning",
     # D277. Recurring invoices: another top-level path.
     "/recurring-invoices",
-    # D278. Deliverables: another top-level path.
+    # D284. Deliverables: another top-level path.
     "/deliverables",
 )
 _SCOPED_EXACT = (
@@ -930,7 +930,7 @@ CASES: dict[str, object] = {
     # D276: payment reminders. The two settings routes and the list name no row; the
     # draft and the send name B's invoice.
     "GET /dunning/overdue": {"body": None},
-    # D278: deliverables and review rounds. B's project and B's deliverable.
+    # D284: deliverables and review rounds. B's project and B's deliverable.
     "GET /projects/{project_id}/deliverables": {"body": None},
     "POST /projects/{project_id}/deliverables": {"body": {"name": "Stolen"}},
     "PATCH /deliverables/{deliverable_id}": {"body": {"name": "Stolen"}},
@@ -1267,7 +1267,7 @@ def two_companies(pg_db):
         company_id=company_b.id, source_document_id=invoice_in_b.id, every_months=1, next_run=date(2030, 1, 1),
     )
     pg_db.add(recurring_in_b)
-    # D278: B's project has a deliverable with a round, so the round number names a real row.
+    # D284: B's project has a deliverable with a round, so the round number names a real row.
     from apps.api.models.deliverable import Deliverable, DeliverableRound
 
     deliverable_in_b = Deliverable(company_id=company_b.id, project_id=project_in_b.id, name="Their film", status="in_review")

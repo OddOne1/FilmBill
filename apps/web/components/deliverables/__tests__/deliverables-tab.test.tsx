@@ -14,7 +14,7 @@ import { api } from '@/lib/api'
 import { DeliverablesTab } from '../deliverables-tab'
 
 /**
- * Deliverables and review rounds (D278) in the browser: what the screen SENDS
+ * Deliverables and review rounds (D284) in the browser: what the screen SENDS
  * to the routes and what it DRAWS from the server's rows. The server owns the
  * rules (one round at a time, delivered is final); these tests pin the wiring
  * and that a dead control always says why.

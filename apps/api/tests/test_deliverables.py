@@ -1,4 +1,4 @@
-"""Deliverables and review rounds (B3, D278). Real PostgreSQL.
+"""Deliverables and review rounds (B3, D284). Real PostgreSQL.
 
 The status moves by the actions; these tests drive the actions and read the
 status, the rounds and the audit trail back. Dates are computed inside each

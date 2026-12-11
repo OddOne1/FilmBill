@@ -1,4 +1,4 @@
-"""Deliverables and review rounds (B3, D278): request and response shapes."""
+"""Deliverables and review rounds (B3, D284): request and response shapes."""
 
 from __future__ import annotations
 

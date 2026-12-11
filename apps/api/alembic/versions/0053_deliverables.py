@@ -1,16 +1,12 @@
-"""Deliverables and review rounds (B3, D278).
+"""Deliverables and review rounds (B3, D284).
 
 * `deliverables`: what a project delivers, with a due date and a status.
 * `deliverable_rounds`: one row per review round of a deliverable.
 
 Nothing is backfilled.
 
-Revision ID: 0052_deliverables
-Revises: 0051_recurring_invoices, 0050_user_dashboards
-
-This revision also joins two heads: dunning (0050) and the dashboards (0050)
-were both written against 0049 and merged one after the other, which left
-main with two heads and `alembic upgrade head` refusing to run.
+Revision ID: 0053_deliverables
+Revises: 0052_user_dashboards
 """
 from typing import Sequence, Union
 
@@ -18,8 +14,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0052_deliverables"
-down_revision: Union[str, Sequence[str], None] = ("0051_recurring_invoices", "0050_user_dashboards")
+revision: str = "0053_deliverables"
+down_revision: Union[str, Sequence[str], None] = "0052_user_dashboards"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

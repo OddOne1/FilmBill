@@ -1,4 +1,4 @@
-"""A project's deliverables and review rounds (B3, D278).
+"""A project's deliverables and review rounds (B3, D284).
 
 **Permissions.** `projects.view` reads (staff included: it is the production's
 own plan); `projects.edit` changes. A missing permission is a 404, and so is

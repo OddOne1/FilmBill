@@ -1,4 +1,4 @@
-/** Deliverables and review rounds (D278): the API calls and their types. */
+/** Deliverables and review rounds (D284): the API calls and their types. */
 
 import { api } from '@/lib/api'
 import type { components } from '@/types/api.gen'

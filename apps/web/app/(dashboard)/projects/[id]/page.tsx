@@ -99,7 +99,7 @@ const TABS: {
   { key: 'quotes', label: 'Quotes', needsQuotes: true },
   // The project's invoices and credit notes; `invoices.view` is what the sidebar entry needs too.
   { key: 'invoices', label: 'Invoices', needsInvoices: true },
-  // D278. What the project owes the customer and where each piece stands; anyone who sees the project reads it.
+  // D284. What the project owes the customer and where each piece stands; anyone who sees the project reads it.
   { key: 'deliverables', label: 'Deliverables' },
 ]
 
