@@ -14,18 +14,19 @@ import { formatMoney, NO_VALUE } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import type { PartyPage, ProjectPage } from '@/types'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
+import { useT } from '@/components/shared/i18n-provider'
 import {
   creditNoteApi,
-  INVOICE_EDIT_REASON,
   INVOICE_FILTERS,
-  INVOICE_STATUS_LABELS,
   invoiceApi,
   shortDate,
+  useInvoiceWords,
   type DocKind,
   type InvoiceSummary,
 } from './invoice-api'
 
 export function InvoiceStatusBadge({ status }: { status: string }) {
+  const words = useInvoiceWords()
   const tone =
     status === 'paid'
       ? 'bg-status-success/15 text-status-success'
@@ -38,7 +39,7 @@ export function InvoiceStatusBadge({ status }: { status: string }) {
             : 'bg-accent/10 text-accent'
   return (
     <span data-testid="invoice-status" className={cn('rounded px-1.5 py-0.5 text-[11px] font-medium', tone)}>
-      {INVOICE_STATUS_LABELS[status] ?? status}
+      {words.status(status)}
     </span>
   )
 }
@@ -60,13 +61,14 @@ export function InvoicesTable({
   showProject?: boolean
   emptyText?: string
 }) {
+  const t = useT()
+  const words = useInvoiceWords()
   const [documents, setDocuments] = React.useState<InvoiceSummary[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [q, setQ] = React.useState('')
   const [status, setStatus] = React.useState('')
   const credit = kind === 'credit_note'
   const base = credit ? '/credit-notes' : '/invoices'
-  const noun = credit ? 'credit note' : 'invoice'
 
   React.useEffect(() => {
     let live = true
@@ -78,13 +80,13 @@ export function InvoicesTable({
           setDocuments(r.documents)
           setError(null)
         })
-        .catch((e) => live && setError(errorText(e, `The ${noun}s could not be loaded. Reload the page.`)))
+        .catch((e) => live && setError(errorText(e, credit ? t('invoices.loadFailedCreditNotes') : t('invoices.loadFailedInvoices'))))
     }, q ? 250 : 0)
     return () => {
       live = false
       clearTimeout(timer)
     }
-  }, [credit, noun, q, status, projectId])
+  }, [credit, q, status, projectId, t])
 
   const filtered = q.trim() !== '' || status !== ''
   const filters = credit ? (['', 'draft', 'finalized', 'sent'] as const) : INVOICE_FILTERS
@@ -94,17 +96,17 @@ export function InvoicesTable({
         <label className="relative block">
           <Search className="pointer-events-none absolute left-2 top-2 h-4 w-4 text-text-tertiary" />
           <input
-            aria-label={`Search ${noun}s`}
-            placeholder="Search number, customer, project"
+            aria-label={credit ? t('invoices.searchCreditNotes') : t('invoices.searchInvoices')}
+            placeholder={t('docs.search')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className={cn(fieldClass, 'pl-8')}
           />
         </label>
-        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={fieldClass}>
+        <select aria-label={t('docs.colStatus')} value={status} onChange={(e) => setStatus(e.target.value)} className={fieldClass}>
           {filters.map((f) => (
             <option key={f} value={f}>
-              {f === '' ? 'All statuses' : INVOICE_STATUS_LABELS[f]}
+              {f === '' ? t('docs.allStatuses') : words.status(f)}
             </option>
           ))}
         </select>
@@ -117,12 +119,14 @@ export function InvoicesTable({
       {documents && documents.length === 0 && (
         <p className="text-sm text-text-secondary" data-testid="invoices-empty">
           {filtered
-            ? `No ${noun} matches. Clear the search or the filter.`
+            ? credit
+              ? t('invoices.noMatchCreditNotes')
+              : t('invoices.noMatchInvoices')
             : emptyText
               ? emptyText
               : credit
-              ? 'No credit notes yet. A credit note is made on a finalized invoice, with the button “Create credit note”.'
-              : 'No invoices yet. Make one from a quote (“Create invoice” on the quote) or start a free one with New invoice.'}
+              ? t('invoices.emptyCreditNotes')
+              : t('invoices.emptyInvoices')}
         </p>
       )}
       {documents && documents.length > 0 && (
@@ -130,14 +134,14 @@ export function InvoicesTable({
           <table className="w-full text-sm" data-testid="invoice-list">
             <thead>
               <tr className="border-b border-border text-left text-xs text-text-tertiary">
-                <th className="py-1.5">Number</th>
-                <th>Customer</th>
-                {showProject && <th>Project</th>}
-                <th>Status</th>
-                <th className="text-right">Gross</th>
-                {!credit && <th className="text-right">Open</th>}
-                <th className="pl-4">Date</th>
-                {!credit && <th>Due</th>}
+                <th className="py-1.5">{t('docs.colNumber')}</th>
+                <th>{t('docs.colCustomer')}</th>
+                {showProject && <th>{t('docs.colProject')}</th>}
+                <th>{t('docs.colStatus')}</th>
+                <th className="text-right">{t('docs.colGross')}</th>
+                {!credit && <th className="text-right">{t('docs.colOpen')}</th>}
+                <th className="pl-4">{t('docs.colDate')}</th>
+                {!credit && <th>{t('docs.colDue')}</th>}
               </tr>
             </thead>
             <tbody>
@@ -145,7 +149,7 @@ export function InvoicesTable({
                 <tr key={d.id} className={`border-b border-border ${ROW}`} data-testid="invoice-row">
                   <td className="py-1.5">
                     <Link href={`${base}/${d.id}`} className={`inline-flex items-center gap-1 text-accent hover:underline ${ROW_LINK}`}>
-                      <FileText className="h-3.5 w-3.5" /> {d.number ?? 'Draft'}
+                      <FileText className="h-3.5 w-3.5" /> {d.number ?? t('docs.draft')}
                     </Link>
                   </td>
                   <td>{d.customer_name ?? NO_VALUE}</td>
@@ -168,9 +172,11 @@ export function InvoicesTable({
 }
 
 export function NewInvoiceButton({ canEdit, projectId }: { canEdit: boolean; projectId?: string }) {
+  const t = useT()
+  const words = useInvoiceWords()
   const router = useRouter()
   const [open, setOpen] = React.useState(false)
-  const why = canEdit ? null : INVOICE_EDIT_REASON
+  const why = canEdit ? null : words.editReason
   return (
     <>
       <span className="inline-flex flex-wrap items-center gap-2">
@@ -180,7 +186,7 @@ export function NewInvoiceButton({ canEdit, projectId }: { canEdit: boolean; pro
           </span>
         )}
         <Button size="sm" onClick={() => setOpen(true)} disabled={!!why} title={why ?? undefined} data-testid="new-invoice">
-          <Plus className="h-3.5 w-3.5" /> New invoice
+          <Plus className="h-3.5 w-3.5" /> {t('invoices.new')}
         </Button>
       </span>
       <NewInvoiceDialog open={open} onOpenChange={setOpen} presetProjectId={projectId} onCreated={(id) => router.push(`/invoices/${id}`)} />
@@ -205,6 +211,7 @@ export function NewInvoiceDialog({
   /** Opened from a project: that project is already chosen. */
   presetProjectId?: string
 }) {
+  const t = useT()
   const [customers, setCustomers] = React.useState<{ id: string; name: string }[] | null>(null)
   const [projects, setProjects] = React.useState<{ id: string; name: string }[]>([])
   const [partyId, setPartyId] = React.useState('')
@@ -233,11 +240,11 @@ export function NewInvoiceDialog({
 
   const why =
     customers !== null && customers.length === 0
-      ? 'There is no customer yet. Add one under Contacts first.'
+      ? t('docs.noCustomer')
       : !partyId
-        ? 'Choose the customer.'
+        ? t('docs.chooseCustomer')
         : !title.trim()
-          ? 'Type a subject, for example the name of the shoot.'
+          ? t('docs.needSubject')
           : null
 
   const create = async () => {
@@ -249,7 +256,7 @@ export function NewInvoiceDialog({
       onOpenChange(false)
       onCreated(doc.id)
     } catch (e) {
-      setError(errorText(e, 'The invoice could not be made. Try again.'))
+      setError(errorText(e, t('invoices.makeFailed')))
     } finally {
       setBusy(false)
     }
@@ -261,18 +268,18 @@ export function NewInvoiceDialog({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(46rem,94vw)] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-lg border border-border bg-bg-primary p-4 shadow-xl">
           <div className="flex items-center gap-2">
-            <Dialog.Title className="text-sm font-semibold text-text-primary">New invoice</Dialog.Title>
-            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label="Close">
+            <Dialog.Title className="text-sm font-semibold text-text-primary">{t('invoices.new')}</Dialog.Title>
+            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label={t('common.close')}>
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>
           <Dialog.Description className="text-xs text-text-secondary">
-            A free invoice starts empty. Add lines, groups, entries from the catalog and fees on the invoice itself. To invoice a quote, open the quote and choose Create invoice there.
+            {t('invoices.newText')}
           </Dialog.Description>
           <FormGrid data-testid="new-invoice-grid">
-            <Field label="Customer">
-              <select aria-label="Customer" className={fieldClass} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
-                <option value="">Choose…</option>
+            <Field label={t('docs.customer')}>
+              <select aria-label={t('docs.customer')} className={fieldClass} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
+                <option value="">{t('docs.choose')}</option>
                 {(customers ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -280,9 +287,9 @@ export function NewInvoiceDialog({
                 ))}
               </select>
             </Field>
-            <Field label="Project" hint="Optional.">
-              <select aria-label="Project" className={fieldClass} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-                <option value="">No project</option>
+            <Field label={t('docs.project')} hint={t('docs.optional')}>
+              <select aria-label={t('docs.project')} className={fieldClass} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+                <option value="">{t('docs.noProject')}</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -290,14 +297,14 @@ export function NewInvoiceDialog({
                 ))}
               </select>
             </Field>
-            <Field label="Language" hint="The language of the PDF.">
-              <select aria-label="Language" className={fieldClass} value={language} onChange={(e) => setLanguage(e.target.value as 'de' | 'en')}>
-                <option value="de">German</option>
-                <option value="en">English</option>
+            <Field label={t('docs.language')} hint={t('docs.languageHintPdf')}>
+              <select aria-label={t('docs.language')} className={fieldClass} value={language} onChange={(e) => setLanguage(e.target.value as 'de' | 'en')}>
+                <option value="de">{t('docs.german')}</option>
+                <option value="en">{t('docs.english')}</option>
               </select>
             </Field>
-            <Field label="Subject">
-              <input aria-label="Subject" className={fieldClass} value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Field label={t('docs.subject')}>
+              <input aria-label={t('docs.subject')} className={fieldClass} value={title} onChange={(e) => setTitle(e.target.value)} />
             </Field>
           </FormGrid>
           {error && (
@@ -312,7 +319,7 @@ export function NewInvoiceDialog({
               </span>
             )}
             <Button size="sm" onClick={() => void create()} disabled={busy || !!why} title={why ?? undefined}>
-              {busy ? 'Making it…' : 'Make the invoice'}
+              {busy ? t('docs.making') : t('invoices.make')}
             </Button>
           </div>
         </Dialog.Content>
