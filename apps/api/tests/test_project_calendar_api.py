@@ -570,7 +570,9 @@ def test_the_calendar_surface_in_the_walks_is_the_whole_surface(client):
         # `.../gear/preview` are gear, walked by test_gear_bookings.py's
         # permission matrix (devices.view as well).
         if ("/blocks" in path and not path.endswith(("/crew", "/gear", "/gear/preview")))
-        or path.endswith("/calendar")
+        # The dashboard's calendar widget reads `/dashboard/calendar`; it is
+        # walked, per role, in test_dashboard_calendar.py.
+        or (path.endswith("/calendar") and not path.startswith("/dashboard/"))
     )
     assert len(operations) == len(_every_calendar_request("p", "b")), operations
     assert not [op for op in operations if op.startswith("DELETE")]

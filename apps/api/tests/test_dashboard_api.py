@@ -72,7 +72,7 @@ def _types(body):
 def test_a_person_who_never_customized_gets_the_default_of_their_role(pg_client, world):
     owner = _get(pg_client, world)
     assert owner["is_default"] is True
-    assert _types(owner) == ["todos", "my_schedule", "notifications", "shortcuts"]
+    assert _types(owner) == ["todos", "calendar", "my_schedule", "notifications", "shortcuts"]
 
     advisor = _get(pg_client, world, user=_member(world, CompanyRole.tax_advisor))
     assert advisor["is_default"] is True
@@ -91,6 +91,11 @@ def test_the_catalogue_lists_every_widget_the_person_may_add_with_its_options(pg
     assert catalogue["todos"]["settings"] == [
         {"key": "rows", "kind": "choice", "choices": [3, 5, 10, 20], "default": 5},
         {"key": "project", "kind": "project", "choices": [], "default": "all"},
+    ]
+    assert catalogue["calendar"]["settings"] == [
+        {"key": "project", "kind": "project", "choices": [], "default": "all"},
+        {"key": "days", "kind": "choice", "choices": ["on", "off"], "default": "on"},
+        {"key": "due", "kind": "choice", "choices": ["on", "off"], "default": "on"},
     ]
     assert catalogue["shortcuts"]["settings"] == []
 
@@ -128,7 +133,7 @@ def test_reset_returns_to_the_default_and_removes_the_row(pg_client, world):
     response = pg_client.delete("/dashboard", headers=_h(world))
     assert response.status_code == 200, response.text
     assert response.json()["is_default"] is True
-    assert _types(response.json()) == ["todos", "my_schedule", "notifications", "shortcuts"]
+    assert _types(response.json()) == ["todos", "calendar", "my_schedule", "notifications", "shortcuts"]
     assert world["db"].query(UserDashboard).count() == 0
 
 
@@ -151,7 +156,7 @@ def test_one_layout_per_person_and_per_company(pg_client, world):
     # there they are staff, so the default is the staff default.
     elsewhere = _get(pg_client, world, company="other")
     assert elsewhere["is_default"] is True
-    assert _types(elsewhere) == ["my_schedule", "notifications"]
+    assert _types(elsewhere) == ["calendar", "my_schedule", "notifications"]
 
     # Saving there does not touch the first company's layout.
     _put(pg_client, world, [_w("z", "notifications", "S")], company="other")

@@ -152,7 +152,7 @@ The build should either wait for the translation mechanism or write the keys in 
 |---|---|---|
 | **DASH1** | `user_dashboards` migration (0052), GET/PUT/DELETE `/dashboard`, widget registry, role defaults, edit mode (add, remove, size, move, drag, reset), dnd-kit, widgets Shortcuts, Notifications, My schedule | built |
 | **DASH2** | **To-dos** (derived "Needs attention", hide for a week), a project setting so a widget can show one project or the whole company; migration 0057 | built |
-| **DASH3** | **Calendar** with a company-wide calendar endpoint, layers, one project or the whole company | |
+| **DASH3** | **Calendar** with a company-wide calendar endpoint, layers, one project or the whole company | built |
 | **DASH4** | **Budget overview**, one project or the whole company (money computed by the API only) | |
 | later | Open invoices, Payments due, Quotes waiting, Projects, Crew & gear to confirm, manual tasks, company default layout by an admin | only if wanted |
 

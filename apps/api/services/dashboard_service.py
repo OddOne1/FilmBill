@@ -70,6 +70,7 @@ class Widget:
 
 _ROWS = Setting("rows", (3, 5, 10), 5)
 _PROJECT = Setting("project", default=ALL_PROJECTS, kind="project")
+_ON_OFF = ("on", "off")
 
 #: Every widget there is. New widgets are added here, with their endpoint.
 REGISTRY: dict[str, Widget] = {
@@ -79,6 +80,12 @@ REGISTRY: dict[str, Widget] = {
         Widget("notifications", "company.view", default_size="S", settings=(_ROWS,)),
         Widget("my_schedule", "company.view", default_size="M", settings=(_ROWS,)),
         Widget("todos", "company.view", default_size="M", settings=(Setting("rows", (3, 5, 10, 20), 5), _PROJECT)),
+        Widget(
+            "calendar",
+            "company.view",
+            default_size="M",
+            settings=(_PROJECT, Setting("days", _ON_OFF, "on"), Setting("due", _ON_OFF, "on")),
+        ),
     )
 }
 
@@ -86,11 +93,11 @@ REGISTRY: dict[str, Widget] = {
 #: dropped, so one list can serve a role whose permissions differ by company
 #: settings. Roles missing here start with `_FALLBACK`.
 _DEFAULTS: dict[CompanyRole, tuple[str, ...]] = {
-    CompanyRole.owner: ("todos", "my_schedule", "notifications", "shortcuts"),
-    CompanyRole.admin: ("todos", "my_schedule", "notifications", "shortcuts"),
-    CompanyRole.producer: ("todos", "my_schedule", "notifications", "shortcuts"),
-    CompanyRole.accountant: ("todos", "notifications", "shortcuts"),
-    CompanyRole.staff: ("my_schedule", "notifications"),
+    CompanyRole.owner: ("todos", "calendar", "my_schedule", "notifications", "shortcuts"),
+    CompanyRole.admin: ("todos", "calendar", "my_schedule", "notifications", "shortcuts"),
+    CompanyRole.producer: ("todos", "calendar", "my_schedule", "notifications", "shortcuts"),
+    CompanyRole.accountant: ("todos", "calendar", "notifications", "shortcuts"),
+    CompanyRole.staff: ("calendar", "my_schedule", "notifications"),
     CompanyRole.tax_advisor: ("notifications",),
 }
 _FALLBACK: tuple[str, ...] = ("notifications", "shortcuts")

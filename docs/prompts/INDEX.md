@@ -59,6 +59,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | MS1 | Multi-stop projects, slice 1: stops, moves with preview and confirm | [`63-filmbill-MS-stops.md`](63-filmbill-MS-stops.md) | 0f99e4d | merged (PR 50, migration 0056, D286) |
 | MS2-3 | Multi-stop projects, slices 2 and 3: stops panel, stop picker, Move window, per-stop filtering of budgets, quotes, invoices, strips and call sheets, figures per stop and for the project | [`63-filmbill-MS-stops.md`](63-filmbill-MS-stops.md) | pending | in review |
 | DASH2 | Dashboard To-dos: a derived "needs attention" list (overdue and due invoices, expiring and unanswered quotes, stale drafts, unconfirmed crew), hide for a week, one project or the whole company | [`67-filmbill-DASH2-dashboard-todos.md`](67-filmbill-DASH2-dashboard-todos.md) | _this PR_ | done |
+| DASH3 | Dashboard Calendar: a month with project days (planners) or own booked days (everybody else) and the due dates of open invoices and quotes, one project or the whole company | [`68-filmbill-DASH3-dashboard-calendar.md`](68-filmbill-DASH3-dashboard-calendar.md) | _this PR_ | done |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
