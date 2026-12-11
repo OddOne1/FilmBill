@@ -12,9 +12,9 @@ import { errorText } from '@/components/design/design-api'
 import { api } from '@/lib/api'
 import { formatMoney, NO_VALUE } from '@/lib/money'
 import { cn } from '@/lib/utils'
-import type { PartyPage, ProjectPage } from '@/types'
+import type { PartyPage, ProjectPage, ProjectStop } from '@/types'
 import { StopCell, type StopColumn } from '@/components/stops/stop-picker'
-import { matchesStop } from '@/lib/stops'
+import { matchesStop, STOP_NONE, type StopWords } from '@/lib/stops'
 import {
   quoteApi,
   quoteNumber,
@@ -248,12 +248,15 @@ export function CreateQuoteButton({
   budgetId,
   canEdit,
   disabledReason,
+  stopChoice,
 }: {
   projectId: string
   budgetId?: string
   canEdit: boolean
   /** A reason this budget cannot be quoted, said beside the button (17c). */
   disabledReason?: string | null
+  /** Multi-stop projects: the stops to choose from, and the one the screen is filtered to. */
+  stopChoice?: StopChoice
 }) {
   const t = useT()
   const words = useQuoteWords()
@@ -273,10 +276,18 @@ export function CreateQuoteButton({
         onOpenChange={setOpen}
         projectId={projectId}
         budgetId={budgetId}
+        stopChoice={stopChoice}
         onCreated={(id) => router.push(`/quotes/${id}`)}
       />
     </>
   )
+}
+
+export interface StopChoice {
+  stops: ProjectStop[]
+  words: StopWords
+  /** The stop the project screen is filtered to (a stop id, STOP_NONE or ''). */
+  currentStopId?: string
 }
 
 export function CreateQuoteDialog({
@@ -284,12 +295,14 @@ export function CreateQuoteDialog({
   onOpenChange,
   projectId,
   budgetId,
+  stopChoice,
   onCreated,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   projectId: string
   budgetId?: string
+  stopChoice?: StopChoice
   onCreated: (id: string) => void
 }) {
   const t = useT()
@@ -299,8 +312,17 @@ export function CreateQuoteDialog({
   const [partyId, setPartyId] = React.useState('')
   const [language, setLanguage] = React.useState<Language>('de')
   const [viewMode, setViewMode] = React.useState<'lines' | 'groups'>('lines')
+  const [stopId, setStopId] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const activeStops = (stopChoice?.stops ?? []).filter((stop) => stop.is_active)
+  const current = stopChoice?.currentStopId ?? ''
+
+  // The stop the screen is filtered to is the one offered first.
+  React.useEffect(() => {
+    if (open) setStopId(current && current !== STOP_NONE && activeStops.some((stop) => stop.id === current) ? current : '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, current])
 
   React.useEffect(() => {
     if (!open) return
@@ -342,7 +364,13 @@ export function CreateQuoteDialog({
     setBusy(true)
     setError(null)
     try {
-      const quote = await quoteApi.create({ budget_id: budget.id, party_id: partyId, language, view_mode: viewMode })
+      const quote = await quoteApi.create({
+        budget_id: budget.id,
+        party_id: partyId,
+        language,
+        view_mode: viewMode,
+        ...(stopId ? { stop_id: stopId } : {}),
+      })
       onOpenChange(false)
       onCreated(quote.id)
     } catch (e) {
@@ -381,6 +409,18 @@ export function CreateQuoteDialog({
             <p data-testid="extras-notice" className="rounded-md border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary">
               {t('quotes.extrasNotice', { count: budget.extras_count })}
             </p>
+          )}
+          {stopChoice && activeStops.length > 0 && (
+            <Field label={stopChoice.words.word} hint={t('quotes.stopHint', { word: stopChoice.words.word })}>
+              <select aria-label={stopChoice.words.word} data-testid="quote-stop" className={fieldClass} value={stopId} onChange={(e) => setStopId(e.target.value)}>
+                <option value="">{t('quotes.stopAsBudget')}</option>
+                {activeStops.map((stop) => (
+                  <option key={stop.id} value={stop.id}>
+                    {stop.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
           )}
           <Field label={t('docs.customer')} hint={t('quotes.customerHint')}>
             <select aria-label={t('docs.customer')} className={fieldClass} value={partyId} onChange={(e) => setPartyId(e.target.value)}>

@@ -598,7 +598,7 @@ function ProjectQuotes({
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-sm font-semibold text-text-primary">{t('projects.quotes')}</h2>
         <span className="ml-auto">
-          <CreateQuoteButton projectId={projectId} canEdit={canEdit} />
+          <CreateQuoteButton projectId={projectId} canEdit={canEdit} stopChoice={{ stops, words, currentStopId: stopFilter }} />
         </span>
       </div>
       <QuotesTable

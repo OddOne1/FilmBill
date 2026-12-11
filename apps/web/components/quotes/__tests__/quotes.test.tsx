@@ -73,6 +73,46 @@ describe('Create quote', () => {
     expect(api.post).toHaveBeenCalledWith('/quotes', { budget_id: 'b1', party_id: 'party1', language: 'en', view_mode: 'lines' })
   })
 
+  describe('in a project with stops', () => {
+    const stop = (id: string, name: string, is_active = true) =>
+      ({ id, project_id: 'p1', name, position: 1, status: 'planning', client_party_id: null, client_name: null, notes: null, is_active, start_date: null, end_date: null, counts: { strips: 0, budgets: 0, quotes: 0, invoices: 0, call_sheets: 0 }, created_at: '', updated_at: '' }) as never
+    const choice = (currentStopId = '') => ({
+      stops: [stop('s1', 'Stop 1'), stop('s2', 'Stop 2'), stop('s3', 'Old stop', false)],
+      words: { word: 'Stop', words: 'Stops' },
+      currentStopId,
+    })
+
+    it('offers the active stops and sends the chosen one with the quote', async () => {
+      vi.mocked(api.post).mockResolvedValue(makeQuote({ id: 'new1' }) as never)
+      render(<CreateQuoteDialog open onOpenChange={() => {}} projectId="p1" stopChoice={choice()} onCreated={() => {}} />)
+      await screen.findByTestId('extras-notice')
+      const select = screen.getByTestId('quote-stop') as HTMLSelectElement
+      expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Where the budget is', 'Stop 1', 'Stop 2'])
+      expect(select.value).toBe('')
+      fireEvent.change(select, { target: { value: 's2' } })
+      await waitFor(() => expect((screen.getByRole('combobox', { name: 'Customer' }) as HTMLSelectElement).value).toBe('party1'))
+      fireEvent.click(screen.getByRole('button', { name: 'Make the quote' }))
+      await waitFor(() =>
+        expect(api.post).toHaveBeenCalledWith('/quotes', { budget_id: 'b1', party_id: 'party1', language: 'en', view_mode: 'lines', stop_id: 's2' }),
+      )
+    })
+
+    it('starts on the stop the project screen is filtered to', async () => {
+      render(<CreateQuoteDialog open onOpenChange={() => {}} projectId="p1" stopChoice={choice('s1')} onCreated={() => {}} />)
+      await screen.findByTestId('extras-notice')
+      expect((screen.getByTestId('quote-stop') as HTMLSelectElement).value).toBe('s1')
+    })
+
+    it('shows no stop choice when the project has no active stop, and sends no stop', async () => {
+      vi.mocked(api.post).mockResolvedValue(makeQuote({ id: 'new1' }) as never)
+      render(
+        <CreateQuoteDialog open onOpenChange={() => {}} projectId="p1" stopChoice={{ ...choice(), stops: [stop('s3', 'Old stop', false)] }} onCreated={() => {}} />,
+      )
+      await screen.findByTestId('extras-notice')
+      expect(screen.queryByTestId('quote-stop')).toBeNull()
+    })
+  })
+
   it('says why it cannot make a quote when no budget is offered', async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
       if (path === '/projects/p1/quote-options') return { ...options, budgets: [] } as never

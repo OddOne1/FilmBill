@@ -554,6 +554,8 @@
   "quotes.extrasNotice_one": "This budget has {count} extra that is not on the quote. Extras are charged on the invoice.",
   "quotes.extrasNotice_other": "This budget has {count} extras that are not on the quote. Extras are charged on the invoice.",
   "quotes.customerHint": "The project’s client is chosen for you.",
+  "quotes.stopHint": "The quote is listed under this {word}. You can move it later.",
+  "quotes.stopAsBudget": "Where the budget is",
   "quotes.languageHint": "The customer’s language, else your company’s.",
   "quotes.show": "Show",
   "quotes.showHint": "Every line, or one line per group.",
