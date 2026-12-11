@@ -5024,6 +5024,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dunning/overdue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Overdue */
+        get: operations["list_overdue_dunning_overdue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dunning/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings */
+        get: operations["get_settings_dunning_settings_get"];
+        /** Put Settings */
+        put: operations["put_settings_dunning_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/email-settings": {
         parameters: {
             query?: never;
@@ -5805,6 +5840,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invoices/{doc_id}/reminder-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reminder Draft
+         * @description The composer's starting point for a reminder. Sends nothing, writes nothing.
+         */
+        get: operations["reminder_draft_invoices__doc_id__reminder_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{doc_id}/send-email": {
         parameters: {
             query?: never;
@@ -5820,6 +5875,27 @@ export interface paths {
          *     sends it, and the document's `emails` list says what happened.
          */
         post: operations["send_email_invoice_invoices__doc_id__send_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{doc_id}/send-reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Reminder
+         * @description Queue the reminder. Answers at once: the mail worker sends it, and the
+         *     invoice's Emails list and reminder level say what happened.
+         */
+        post: operations["send_reminder_invoices__doc_id__send_reminder_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14196,6 +14272,28 @@ export interface components {
              */
             language: "de" | "en";
         };
+        /** DunningSettingsIn */
+        DunningSettingsIn: {
+            /** Interest Rate */
+            interest_rate?: number | string | null;
+            /** Level1 Days */
+            level1_days: number;
+            /** Level2 Days */
+            level2_days: number;
+            /** Level3 Days */
+            level3_days: number;
+        };
+        /** DunningSettingsOut */
+        DunningSettingsOut: {
+            /** Interest Rate */
+            interest_rate?: string | null;
+            /** Level1 Days */
+            level1_days: number;
+            /** Level2 Days */
+            level2_days: number;
+            /** Level3 Days */
+            level3_days: number;
+        };
         /**
          * DuplicateWarning
          * @description "This might be one you already have." Never blocking.
@@ -15492,7 +15590,7 @@ export interface components {
          */
         InvoiceCreate: {
             /** Language */
-            language?: ("de" | "en") | null;
+            language?: ("en" | "de") | null;
             /**
              * Party Id
              * Format: uuid
@@ -15752,7 +15850,7 @@ export interface components {
         /** InvoiceFromQuote */
         InvoiceFromQuote: {
             /** Language */
-            language?: ("de" | "en") | null;
+            language?: ("en" | "de") | null;
         };
         /** InvoiceList */
         InvoiceList: {
@@ -15835,7 +15933,7 @@ export interface components {
             /** Intro Text */
             intro_text?: string | null;
             /** Language */
-            language?: ("de" | "en") | null;
+            language?: ("en" | "de") | null;
             /** Party Id */
             party_id?: string | null;
             /** Payment Terms Choice */
@@ -17618,6 +17716,47 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** OverdueInvoice */
+        OverdueInvoice: {
+            /** Currency */
+            currency: string;
+            /** Customer Name */
+            customer_name?: string | null;
+            /** Days Overdue */
+            days_overdue: number;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Gross */
+            gross: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Interest */
+            interest?: string | null;
+            /** Last Sent At */
+            last_sent_at?: string | null;
+            /** Level */
+            level: number;
+            /** Number */
+            number?: string | null;
+            /** Open */
+            open: string;
+            /** Project Name */
+            project_name?: string | null;
+            /** Suggested Level */
+            suggested_level?: number | null;
+        };
+        /** OverdueList */
+        OverdueList: {
+            /** Invoices */
+            invoices: components["schemas"]["OverdueInvoice"][];
+            settings: components["schemas"]["DunningSettingsOut"];
+        };
         /** OverrideReset */
         OverrideReset: {
             /** Block Id */
@@ -19168,7 +19307,7 @@ export interface components {
             /** Budget Id */
             budget_id?: string | null;
             /** Language */
-            language?: ("de" | "en") | null;
+            language?: ("en" | "de") | null;
             /**
              * Party Id
              * Format: uuid
@@ -19418,7 +19557,7 @@ export interface components {
             /** Intro Text */
             intro_text?: string | null;
             /** Language */
-            language?: ("de" | "en") | null;
+            language?: ("en" | "de") | null;
             /** Party Id */
             party_id?: string | null;
             /** Payment Terms Choice */
@@ -19508,6 +19647,37 @@ export interface components {
             expected_version?: number | null;
             /** Note */
             note?: string | null;
+        };
+        /** ReminderQueued */
+        ReminderQueued: {
+            /**
+             * Queued
+             * @default true
+             */
+            queued: boolean;
+        };
+        /** ReminderSendRequest */
+        ReminderSendRequest: {
+            /** Body */
+            body: string;
+            /** Cc */
+            cc?: string[];
+            /**
+             * Copy To Me
+             * @default false
+             */
+            copy_to_me: boolean;
+            /** Level */
+            level: number;
+            /**
+             * Send Again
+             * @default false
+             */
+            send_again: boolean;
+            /** Subject */
+            subject: string;
+            /** To */
+            to: string[];
         };
         /** RentalFactorGroupResponse */
         RentalFactorGroupResponse: {
@@ -30251,6 +30421,103 @@ export interface operations {
             };
         };
     };
+    list_overdue_dunning_overdue_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverdueList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_dunning_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_settings_dunning_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DunningSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_email_settings_email_settings_get: {
         parameters: {
             query?: never;
@@ -31655,6 +31922,41 @@ export interface operations {
             };
         };
     };
+    reminder_draft_invoices__doc_id__reminder_draft_get: {
+        parameters: {
+            query: {
+                level: number;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     send_email_invoice_invoices__doc_id__send_email_post: {
         parameters: {
             query?: never;
@@ -31679,6 +31981,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_reminder_invoices__doc_id__send_reminder_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderSendRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderQueued"];
                 };
             };
             /** @description Validation Error */

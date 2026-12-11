@@ -43,6 +43,7 @@ from .gear import GearBooking, GearBookingDay
 from .location import HotelStay, Location, LocationAttachment, ProjectLocation, RestaurantBooking
 from .document_design import DocumentAsset, DocumentLayout, DocumentTheme
 from .call_sheet import CallSheet, CallSheetEvent, CallSheetRevision
+from .dunning import DunningNotice, DunningSettings
 from .document import (
     BillingPlan,
     BillingPlanItem,
@@ -134,4 +135,6 @@ __all__ = [
     "DocumentText",
     "DocumentVersion",
     "CallSheetEvent",
+    "DunningNotice",
+    "DunningSettings",
 ]

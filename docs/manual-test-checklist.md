@@ -189,11 +189,18 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 - [ ] 18.2 Click **New invoice** on that tab. *Expect* the window has this project already chosen.
 - [ ] 18.3 With a role that may not see invoices (staff). *Expect* the tab is not there.
 
-## 19. E-invoice and PDF/A (new, P5)
+## 19. Payment reminders (new, 2026-12-10)
+- [ ] 19.1 Open Invoices → **Overdue**. *Expect* every invoice past its due date with an open amount, longest first, with days late, what is open and "No reminder yet". An invoice paid in full or credited in full is not there. A "Reminder N is due" tag shows when the time has come (default 7, 21, 35 days after the due date).
+- [ ] 19.2 Click **Send reminder 1…** (or the number it offers) on one. *Expect* the review window: the invoice's PDF on the left, the reminder wording on the right, To holding the customer's address. Press **Send**. *Expect* the window closes and, after a few seconds, the list shows "Reminder 1 sent · date". Mailpit shows one message with the invoice PDF attached.
+- [ ] 19.3 Click the button again for the same level. *Expect* the window warns "already emailed" and Send needs the **Send again** tick.
+- [ ] 19.4 Open **Reminder times and interest**, type a yearly interest (for example 9,2), save. Open reminder 2 for a late invoice. *Expect* the text names the interest on what is open; reminder 1 never does. With the interest field empty, no reminder names interest. **Please check the German wording and whether you want the 7-day deadline in it.**
+- [ ] 19.5 As a producer: the times are visible but cannot be changed, and the button says why. As staff: no Overdue list.
+
+## 20. E-invoice and PDF/A (new, P5)
 Needs the test server updated (migration, new images). Use a customer and company that have a country and a VAT ID.
-- [ ] 19.1 Finalize an invoice. *Expect* a button **E-invoice XML** next to Download PDF. Click it: a file `AR-…-factur-x.xml` downloads and opens as readable XML with your invoice number and totals.
-- [ ] 19.2 Download the invoice PDF and open it in Adobe Reader or Preview. *Expect* it looks like before. In Adobe Reader the paperclip panel lists `factur-x.xml`.
-- [ ] 19.3 Upload the PDF to an online Factur-X checker (any; optional). *Expect* valid, profile EN 16931.
-- [ ] 19.4 Finalize a credit note. *Expect* the same button; the XML is a credit note with positive amounts and your invoice's number as the reference.
-- [ ] 19.5 Remove your company's VAT ID and tax number in Settings → Company, then finalize an invoice. *Expect* a note in the finalize window (not a block) that the structured data cannot be made, the invoice is finalized, and the page says why instead of showing the XML button. Put the VAT ID back.
-- [ ] 19.6 Public sector: there is no screen for the Leitweg-ID yet; skip unless you want to set `einvoice_routing` on a contact through the API.
+- [ ] 20.1 Finalize an invoice. *Expect* a button **E-invoice XML** next to Download PDF. Click it: a file `AR-…-factur-x.xml` downloads and opens as readable XML with your invoice number and totals.
+- [ ] 20.2 Download the invoice PDF and open it in Adobe Reader or Preview. *Expect* it looks like before. In Adobe Reader the paperclip panel lists `factur-x.xml`.
+- [ ] 20.3 Upload the PDF to an online Factur-X checker (any; optional). *Expect* valid, profile EN 16931.
+- [ ] 20.4 Finalize a credit note. *Expect* the same button; the XML is a credit note with positive amounts and your invoice's number as the reference.
+- [ ] 20.5 Remove your company's VAT ID and tax number in Settings → Company, then finalize an invoice. *Expect* a note in the finalize window (not a block) that the structured data cannot be made, the invoice is finalized, and the page says why instead of showing the XML button. Put the VAT ID back.
+- [ ] 20.6 Public sector: there is no screen for the Leitweg-ID yet; skip unless you want to set `einvoice_routing` on a contact through the API.
