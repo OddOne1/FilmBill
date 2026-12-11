@@ -25,7 +25,7 @@ export default function HomePage() {
   const { user } = useAuthStore()
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl">
+    <div className="p-6 space-y-6">
       <h1 className="text-xl font-semibold text-text-primary">
         {getGreeting(t)},{' '}
         <span className="text-accent">

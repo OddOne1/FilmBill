@@ -76,15 +76,14 @@ _ON_OFF = ("on", "off")
 REGISTRY: dict[str, Widget] = {
     widget.type: widget
     for widget in (
-        Widget("shortcuts", "company.view", default_size="S"),
         Widget("notifications", "company.view", default_size="S", settings=(_ROWS,)),
-        Widget("my_schedule", "company.view", default_size="M", settings=(_ROWS,)),
-        Widget("todos", "company.view", default_size="M", settings=(Setting("rows", (3, 5, 10, 20), 5), _PROJECT)),
-        Widget("budget_overview", "budgets.view", default_size="M", settings=(Setting("rows", (3, 5, 10), 5), _PROJECT)),
+        Widget("my_schedule", "company.view", default_size="S", settings=(_ROWS,)),
+        Widget("todos", "company.view", default_size="S", settings=(Setting("rows", (3, 5, 10, 20), 5), _PROJECT)),
+        Widget("budget_overview", "budgets.view", default_size="S", settings=(Setting("rows", (3, 5, 10), 5), _PROJECT)),
         Widget(
             "calendar",
             "company.view",
-            default_size="M",
+            default_size="S",
             settings=(_PROJECT, Setting("days", _ON_OFF, "on"), Setting("due", _ON_OFF, "on")),
         ),
     )
@@ -94,14 +93,14 @@ REGISTRY: dict[str, Widget] = {
 #: dropped, so one list can serve a role whose permissions differ by company
 #: settings. Roles missing here start with `_FALLBACK`.
 _DEFAULTS: dict[CompanyRole, tuple[str, ...]] = {
-    CompanyRole.owner: ("todos", "calendar", "budget_overview", "my_schedule", "notifications", "shortcuts"),
-    CompanyRole.admin: ("todos", "calendar", "budget_overview", "my_schedule", "notifications", "shortcuts"),
-    CompanyRole.producer: ("todos", "calendar", "budget_overview", "my_schedule", "notifications", "shortcuts"),
-    CompanyRole.accountant: ("todos", "calendar", "budget_overview", "notifications", "shortcuts"),
+    CompanyRole.owner: ("todos", "calendar", "budget_overview", "my_schedule", "notifications"),
+    CompanyRole.admin: ("todos", "calendar", "budget_overview", "my_schedule", "notifications"),
+    CompanyRole.producer: ("todos", "calendar", "budget_overview", "my_schedule", "notifications"),
+    CompanyRole.accountant: ("todos", "calendar", "budget_overview", "notifications"),
     CompanyRole.staff: ("calendar", "my_schedule", "notifications"),
     CompanyRole.tax_advisor: ("notifications",),
 }
-_FALLBACK: tuple[str, ...] = ("notifications", "shortcuts")
+_FALLBACK: tuple[str, ...] = ("notifications",)
 
 
 def available(membership) -> list[Widget]:

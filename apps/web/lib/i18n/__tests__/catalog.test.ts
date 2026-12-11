@@ -110,7 +110,7 @@ describe('message catalogues', () => {
       'ct.h.name', 'ct.h.position',
       'ct.crew.colName', 'ct.crew.kindTeam', 'ct.crew.sort.-name', 'ct.crew.sort.name', 'ct.crew.toolbar', 'ct.imp.colName', 'ct.team',
       'ct.col.name', 'ct.new.name', 'ct.new.orgAria', 'ct.new.orgOptional', 'ct.new.position', 'ct.new.positionAria', 'ct.new.row.position', 'ct.new.titleHint', 'ct.role.crew', 'ct.role.partner', 'ct.tab.crew', 'ct.type.organisation', 'ct.type.person',
-      'crumb.branding', 'settings.nav.branding', 'dashboard.shortcutBranding',
+      'crumb.branding', 'settings.nav.branding',
       'crumb.design', 'settings.nav.design', 'crumb.budgets', 'crumb.equipment',
       'crumb.import', 'crumb.members', 'settings.nav.team', 'appearance.themeSystem',
       'nav.collapseShort', 'palette.groupNavigation', 'palette.title', 'setup.optional',
@@ -118,7 +118,7 @@ describe('message catalogues', () => {
       'projects.fStatus', 'projects.tab.crew', 'projects.tab.budgets',
       'docs.colBudget', 'docs.colStatus', 'docs.colVersion', 'docs.optional',
       'quote.details', 'quote.versionLabel', 'qd.versionPart',
-      'dashboard.widgetTodos', 'dashboard.calDay',
+      'dashboard.widgetTodos', 'dashboard.calDay', 'dashboard.widgetForProject',
       // Multi-stop projects: "Name", "Status" and the placeholders that are the stop's own word.
       'stops.default.word', 'stops.default.words', 'stops.nameLabel', 'stops.title', 'stops.status', 'stops.stopColumn', 'stops.figures.colBudget', 'bp.stopIn',
     ])
