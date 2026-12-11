@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { weekdayLetter, type IsoDate } from '@/lib/calendar-dates'
+import { useIntlLocale } from '@/components/shared/i18n-provider'
 
 /**
  * The planner grid (B2c-1, shared with gear in B2c-2): rows down the side,
@@ -68,6 +69,7 @@ export function PlannerGrid<Row>({
     return () => observer.disconnect()
   }, [maxHeight])
 
+  const intl = useIntlLocale()
   const { first, last } = visibleWindow(rows.length, scrollTop, viewport, rowHeight)
   const shown = rows.slice(first, last)
   const columns = dates.length + 1
@@ -91,7 +93,7 @@ export function PlannerGrid<Row>({
                 key={date}
                 className={`${cellWidth} sticky top-0 z-20 border-b border-border bg-bg-primary px-0.5 py-1 text-center font-normal text-text-tertiary`}
               >
-                <div>{weekdayLetter(date)}</div>
+                <div>{weekdayLetter(date, intl)}</div>
                 <div>{Number(date.slice(8, 10))}</div>
               </th>
             ))}
