@@ -71,15 +71,14 @@ import { useCompanyStore } from '@/stores/company-store'
 import { Dashboard } from '../dashboard'
 
 const CATALOGUE = [
-  { type: 'shortcuts', sizes: ['S', 'M', 'L'], default_size: 'S', settings: [] },
   { type: 'notifications', sizes: ['S', 'M', 'L'], default_size: 'S', settings: [{ key: 'rows', kind: 'choice', choices: [3, 5, 10], default: 5 }] },
-  { type: 'todos', sizes: ['S', 'M', 'L'], default_size: 'M', settings: [{ key: 'rows', kind: 'choice', choices: [3, 5, 10, 20], default: 5 }, { key: 'project', kind: 'project', choices: [], default: 'all' }] },
-  { type: 'my_schedule', sizes: ['S', 'M', 'L'], default_size: 'M', settings: [{ key: 'rows', kind: 'choice', choices: [3, 5, 10], default: 5 }] },
+  { type: 'todos', sizes: ['S', 'M', 'L'], default_size: 'S', settings: [{ key: 'rows', kind: 'choice', choices: [3, 5, 10, 20], default: 5 }, { key: 'project', kind: 'project', choices: [], default: 'all' }] },
+  { type: 'my_schedule', sizes: ['S', 'M', 'L'], default_size: 'S', settings: [{ key: 'rows', kind: 'choice', choices: [3, 5, 10], default: 5 }] },
 ]
 
 function layout(types: string[], is_default = true) {
   return {
-    widgets: types.map((type, i) => ({ id: `w${i + 1}`, type, size: 'M', settings: type === 'shortcuts' ? {} : type === 'todos' ? { rows: 5, project: 'all' } : { rows: 5 } })),
+    widgets: types.map((type, i) => ({ id: `w${i + 1}`, type, size: 'M', settings: type === 'todos' ? { rows: 5, project: 'all' } : { rows: 5 } })),
     is_default,
     catalogue: CATALOGUE,
   }
@@ -108,7 +107,7 @@ beforeEach(() => {
   calls.del = 0
   server.putError = null
   server.notificationsFail = false
-  server.layout = layout(['notifications', 'my_schedule', 'shortcuts'])
+  server.layout = layout(['notifications', 'my_schedule', 'todos'])
   server.notifications = [
     { id: 'n1', type: 'account', title: 'Welcome aboard', body: null, link: null, read: false, created_at: '2026-12-01T10:00:00Z' },
   ]
@@ -127,12 +126,11 @@ describe('the dashboard', () => {
   it('draws the widgets the server sent, in that order, each with its own content', async () => {
     view(<Dashboard />)
     await screen.findByText('Welcome aboard')
-    expect(order()).toEqual(['Notifications', 'My schedule', 'Shortcuts'])
+    expect(order()).toEqual(['Notifications', 'My schedule', 'To-dos'])
     // My schedule's own sentence, from its own endpoint
     expect(await screen.findByText(/not linked to a crew contact/)).toBeInTheDocument()
-    // Shortcuts offers what this role may open, and not what it may not
-    expect(screen.getByRole('link', { name: /Quotes/ })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Invoices/ })).not.toBeInTheDocument()
+    // No shortcuts widget: the sidebar covers navigation
+    expect(screen.queryByRole('region', { name: 'Shortcuts' })).not.toBeInTheDocument()
     // Nothing of customizing is on screen until asked for
     expect(screen.queryByRole('button', { name: /Move .* later/ })).not.toBeInTheDocument()
   })
@@ -142,7 +140,7 @@ describe('the dashboard', () => {
     view(<Dashboard />)
     expect(await screen.findByRole('alert')).toHaveTextContent('This widget could not be loaded.')
     expect(screen.getByRole('region', { name: 'My schedule' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Shortcuts' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'To-dos' })).toBeInTheDocument()
   })
 
   it('Customize then Move later changes the order, and Done sends the whole layout once', async () => {
@@ -151,7 +149,7 @@ describe('the dashboard', () => {
     await screen.findByText('Welcome aboard')
     await user.click(screen.getByRole('button', { name: 'Customize' }))
     await user.click(screen.getByRole('button', { name: 'Move Notifications later' }))
-    expect(order()).toEqual(['My schedule', 'Notifications', 'Shortcuts'])
+    expect(order()).toEqual(['My schedule', 'Notifications', 'To-dos'])
     expect(calls.put).toHaveLength(0) // nothing is sent while editing
 
     await user.click(screen.getByRole('button', { name: 'Done' }))
@@ -159,11 +157,11 @@ describe('the dashboard', () => {
     expect((calls.put[0] as { widgets: { type: string }[] }).widgets.map((w) => w.type)).toEqual([
       'my_schedule',
       'notifications',
-      'shortcuts',
+      'todos',
     ])
     // back to the normal page, in the new order
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument())
-    expect(order()).toEqual(['My schedule', 'Notifications', 'Shortcuts'])
+    expect(order()).toEqual(['My schedule', 'Notifications', 'To-dos'])
   })
 
   it('Cancel throws the changes away and sends nothing', async () => {
@@ -172,9 +170,9 @@ describe('the dashboard', () => {
     await screen.findByText('Welcome aboard')
     await user.click(screen.getByRole('button', { name: 'Customize' }))
     await user.click(screen.getByRole('button', { name: 'Remove My schedule' }))
-    expect(order()).toEqual(['Notifications', 'Shortcuts'])
+    expect(order()).toEqual(['Notifications', 'To-dos'])
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(order()).toEqual(['Notifications', 'My schedule', 'Shortcuts'])
+    expect(order()).toEqual(['Notifications', 'My schedule', 'To-dos'])
     expect(calls.put).toHaveLength(0)
   })
 
@@ -186,7 +184,7 @@ describe('the dashboard', () => {
     const first = screen.getByRole('button', { name: 'Move Notifications earlier' })
     expect(first).toBeDisabled()
     expect(first).toHaveAttribute('title', 'Already the first widget')
-    expect(screen.getByRole('button', { name: 'Move Shortcuts later' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Move To-dos later' })).toBeDisabled()
   })
 
   it('resizes and changes a widget option, and both are sent', async () => {
@@ -209,9 +207,9 @@ describe('the dashboard', () => {
     await user.click(screen.getByRole('button', { name: 'Customize' }))
     await user.click(screen.getByRole('button', { name: 'Add widget' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(3)
     await user.click(within(dialog).getByRole('button', { name: 'Add Notifications' }))
-    expect(order()).toEqual(['Notifications', 'My schedule', 'Shortcuts', 'Notifications'])
+    expect(order()).toEqual(['Notifications', 'My schedule', 'To-dos', 'Notifications'])
     await user.click(screen.getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(calls.put).toHaveLength(1))
     const ids = (calls.put[0] as { widgets: { id: string }[] }).widgets.map((w) => w.id)
@@ -233,9 +231,9 @@ describe('the dashboard', () => {
 
   it('Reset to default is offered only once something is saved, asks first, then deletes', async () => {
     const user = userEvent.setup()
-    server.layout = layout(['shortcuts'], false)
+    server.layout = layout(['notifications'], false)
     view(<Dashboard />)
-    await screen.findByRole('region', { name: 'Shortcuts' })
+    await screen.findByRole('region', { name: 'Notifications' })
     await user.click(screen.getByRole('button', { name: 'Customize' }))
     await user.click(screen.getByRole('button', { name: 'Reset to default' }))
     expect(calls.del).toBe(0)
@@ -316,13 +314,113 @@ describe('the project option', () => {
   })
 })
 
+describe('widths', () => {
+  const widthOf = (name: string) => screen.getByRole('region', { name }).className
+
+  it('a widget is as wide as its size says, and changing the size while editing changes it at once', async () => {
+    const user = userEvent.setup()
+    server.layout = layout(['notifications', 'todos'])
+    server.layout = {
+      ...(server.layout as object),
+      widgets: [
+        { id: 'w1', type: 'notifications', size: 'S', settings: { rows: 5 } },
+        { id: 'w2', type: 'todos', size: 'M', settings: { rows: 5, project: 'all' } },
+      ],
+    }
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    expect(widthOf('Notifications')).toContain('md:col-span-1')
+    expect(widthOf('To-dos')).toContain('md:col-span-2')
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.selectOptions(screen.getByLabelText('Size of Notifications'), 'L')
+    expect(widthOf('Notifications')).toContain('md:col-span-3')
+    expect(widthOf('Notifications')).not.toContain('md:col-span-1')
+  })
+})
+
+describe('the title of a widget that shows one project', () => {
+  it('says which project, and plainly "To-dos" while it shows all of them', async () => {
+    server.layout = {
+      ...layout(['todos', 'todos'], false),
+      widgets: [
+        { id: 'w1', type: 'todos', size: 'S', settings: { rows: 5, project: 'p1' } },
+        { id: 'w2', type: 'todos', size: 'S', settings: { rows: 5, project: 'all' } },
+      ],
+    }
+    view(<Dashboard />)
+    expect(await screen.findByRole('region', { name: 'To-dos – Spot Sommer' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'To-dos' })).toBeInTheDocument()
+  })
+
+  it('follows the choice while editing, before anything is saved', async () => {
+    const user = userEvent.setup()
+    server.layout = layout(['todos'], false)
+    view(<Dashboard />)
+    await screen.findByRole('region', { name: 'To-dos' })
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await waitFor(() => expect(within(screen.getByLabelText('Project: To-dos')).getAllByRole('option')).toHaveLength(3))
+    await user.selectOptions(screen.getByLabelText('Project: To-dos'), 'p2')
+    expect(await screen.findByRole('region', { name: 'To-dos – Zweites' })).toBeInTheDocument()
+  })
+
+  it('keeps the plain title for a project that is no longer in the list', async () => {
+    server.layout = {
+      ...layout(['todos'], false),
+      widgets: [{ id: 'w1', type: 'todos', size: 'S', settings: { rows: 5, project: 'gone' } }],
+    }
+    view(<Dashboard />)
+    await screen.findByRole('region', { name: 'To-dos' })
+    await waitFor(() => expect(calls.get).toContain('/projects?limit=200'))
+    expect(screen.getByRole('region', { name: 'To-dos' })).toBeInTheDocument()
+  })
+
+  it('is the same in German', async () => {
+    server.layout = {
+      ...layout(['todos'], false),
+      widgets: [{ id: 'w1', type: 'todos', size: 'S', settings: { rows: 5, project: 'p1' } }],
+    }
+    view(<Dashboard />, 'de')
+    expect(await screen.findByRole('region', { name: 'To-dos – Spot Sommer' })).toBeInTheDocument()
+  })
+})
+
+describe('dragging by the top bar', () => {
+  it('the whole top bar is the drag handle while customizing, and there is none otherwise', async () => {
+    const user = userEvent.setup()
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    expect(screen.queryByRole('button', { name: /^Drag / })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    const bar = screen.getByRole('button', { name: 'Drag Notifications to move it' })
+    // the bar is the widget's header, with its title in it, not a small icon inside it
+    expect(bar.tagName).toBe('HEADER')
+    expect(within(bar).getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
+    expect(bar).toHaveAttribute('tabindex', '0')
+    expect(bar.className).toContain('cursor-grab')
+    // the size and move controls stay outside the bar, so using them never starts a drag
+    expect(bar).not.toContainElement(screen.getByLabelText('Size of Notifications'))
+    expect(bar).not.toContainElement(screen.getByRole('button', { name: 'Move Notifications later' }))
+  })
+
+  it('starts a keyboard drag from the top bar', async () => {
+    const user = userEvent.setup()
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    const bar = screen.getByRole('button', { name: 'Drag Notifications to move it' })
+    bar.focus()
+    await user.keyboard(' ')
+    expect(bar).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
 describe('the dashboard in German', () => {
   it('draws titles, controls and widget sentences in German', async () => {
     const user = userEvent.setup()
     view(<Dashboard />, 'de')
     expect(await screen.findByRole('region', { name: 'Benachrichtigungen' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Mein Terminplan' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Kurzbefehle' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'To-dos' })).toBeInTheDocument()
     expect(await screen.findByText(/mit keinem Crew-Kontakt verknüpft/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Anpassen' }))
     expect(screen.getByRole('button', { name: 'Baustein hinzufügen' })).toBeInTheDocument()

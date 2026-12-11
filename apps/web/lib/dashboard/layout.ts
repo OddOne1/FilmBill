@@ -64,11 +64,3 @@ export function add(widgets: DashboardWidgetEntry[], entry: DashboardCatalogueEn
     },
   ]
 }
-
-/** Tailwind classes are written out in full so the build can see them. The
- *  grid is one column on a phone and three from tablet width. */
-export const SPAN: Record<DashboardSize, string> = {
-  S: 'md:col-span-1',
-  M: 'md:col-span-2',
-  L: 'md:col-span-3',
-}
