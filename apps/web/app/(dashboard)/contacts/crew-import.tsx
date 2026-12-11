@@ -3,6 +3,8 @@
 import * as React from 'react'
 import { api, ApiError } from '@/lib/api'
 import type { CrewImportPreview, CrewImportResult, CrewImportRow } from '@/types'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * Import the crew list from a CSV file: preview, tick, apply.
@@ -16,12 +18,13 @@ import type { CrewImportPreview, CrewImportResult, CrewImportRow } from '@/types
  * An import only creates: nobody already on file is changed.
  */
 
-const ACTION_LABELS: Record<string, string> = {
-  create: 'New person',
-  duplicate: 'Looks like somebody on file',
-  error: 'Cannot be read',
-  created: 'Added',
-  skipped: 'Skipped',
+const ACTIONS = ['create', 'duplicate', 'error', 'created', 'skipped']
+const ACTION_KEYS: Record<string, MessageKey> = {
+  create: 'ct.imp.new',
+  duplicate: 'ct.imp.duplicate',
+  error: 'ct.imp.error',
+  created: 'ct.imp.created',
+  skipped: 'ct.imp.skipped',
 }
 
 function actionClass(action: string): string {
@@ -32,6 +35,7 @@ function actionClass(action: string): string {
 }
 
 export function CrewImport({ onApplied }: { onApplied: () => void }) {
+  const t = useT()
   const [file, setFile] = React.useState<File | null>(null)
   const [preview, setPreview] = React.useState<CrewImportPreview | null>(null)
   const [applied, setApplied] = React.useState<CrewImportResult | null>(null)
@@ -50,7 +54,7 @@ export function CrewImport({ onApplied }: { onApplied: () => void }) {
     try {
       setPreview(await api.upload<CrewImportPreview>('/crew/import/preview', form))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'That file could not be read. Check it is a CSV file.')
+      setError(err instanceof ApiError ? err.detail : t('ct.imp.unreadable'))
     } finally {
       setBusy(false)
     }
@@ -68,7 +72,7 @@ export function CrewImport({ onApplied }: { onApplied: () => void }) {
       setApplied(await api.upload<CrewImportResult>('/crew/import', form))
       onApplied()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The import was refused. Choose the file again.')
+      setError(err instanceof ApiError ? err.detail : t('ct.imp.refused'))
     } finally {
       setBusy(false)
     }
@@ -80,7 +84,7 @@ export function CrewImport({ onApplied }: { onApplied: () => void }) {
   return (
     <div data-testid="crew-import" className="mt-5 rounded-md border border-border bg-bg-secondary p-4">
       <label className="block text-xs text-text-secondary">
-        Choose a CSV file
+        {t('ct.imp.choose')}
         <input
           type="file"
           accept=".csv,text/csv,text/plain"
@@ -94,19 +98,15 @@ export function CrewImport({ onApplied }: { onApplied: () => void }) {
         />
       </label>
       <p className="mt-2 text-xs text-text-tertiary">
-        Columns <code>first_name;middle_name;last_name;roles;email;phone;notes;day_rate</code>{' '}
-        — a first or last name is required. A file with the older single{' '}
-        <code>name</code> column still works: those people keep the name as
-        written and are listed under Needs attention until you split it. Several roles are separated by <code>|</code>, for example{' '}
-        <code>DoP|Camera operator</code>. A role that is a labor item in the
-        catalog becomes a role; any other is kept as a tag. <code>day_rate</code>{' '}
-        is the person&apos;s own rate in their first catalog role (650 or 650,00).
-        Semicolons or commas, with or without
-        a BOM. People who look like somebody already on file are held back
-        until you tick them; nobody already on file is ever changed.
+        {t('ct.imp.h1')}<code>first_name;middle_name;last_name;roles;email;phone;notes;day_rate</code>
+        {t('ct.imp.h2')}<code>name</code>
+        {t('ct.imp.h3')}<code>|</code>
+        {t('ct.imp.h4')}<code>DoP|Camera operator</code>
+        {t('ct.imp.h5')}<code>day_rate</code>
+        {t('ct.imp.h6')}
       </p>
 
-      {busy && <p className="mt-3 text-sm text-text-secondary">Working…</p>}
+      {busy && <p className="mt-3 text-sm text-text-secondary">{t('ct.imp.working')}</p>}
       {error && (
         <p role="alert" data-testid="crew-import-error" className="mt-3 text-sm text-danger">
           {error}
@@ -117,8 +117,8 @@ export function CrewImport({ onApplied }: { onApplied: () => void }) {
         <>
           <p data-testid="crew-import-counts" className="mt-4 text-sm text-text-primary">
             {applied
-              ? `${applied.created} added, ${applied.skipped} skipped, ${applied.errors} could not be read.`
-              : `${preview.created} new, ${preview.duplicates} held back as possible duplicates, ${preview.errors} cannot be read.`}
+              ? t('ct.imp.countsDone', { created: applied.created, skipped: applied.skipped, errors: applied.errors })
+              : t('ct.imp.countsPreview', { created: preview.created, duplicates: preview.duplicates, errors: preview.errors })}
           </p>
 
           {!applied && (
@@ -130,14 +130,14 @@ export function CrewImport({ onApplied }: { onApplied: () => void }) {
                 onClick={() => void apply()}
                 className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
               >
-                Add {toCreate} {toCreate === 1 ? 'person' : 'people'}
+                {t('ct.imp.apply', { count: toCreate })}
               </button>
               {toCreate === 0 && (
                 // 17c: why the button does nothing.
                 <p data-testid="crew-import-why" className="mt-2 text-xs text-text-tertiary">
                   {preview.duplicates > 0
-                    ? 'Every readable line looks like somebody already on file. Tick the ones you want added anyway.'
-                    : 'No line in this file can be imported. Fix the lines below and choose the file again.'}
+                    ? t('ct.imp.whyDuplicates')
+                    : t('ct.imp.whyNone')}
                 </p>
               )}
             </div>
@@ -146,13 +146,13 @@ export function CrewImport({ onApplied }: { onApplied: () => void }) {
           <table className="mt-4 w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
-                <th className="py-2 pr-3 font-medium">Add</th>
-                <th className="py-2 pr-3 font-medium">Line</th>
-                <th className="py-2 pr-3 font-medium">Name</th>
-                <th className="py-2 pr-3 font-medium">Roles</th>
-                <th className="py-2 pr-3 font-medium">Email</th>
-                <th className="py-2 pr-3 font-medium">Phone</th>
-                <th className="py-2 pr-3 font-medium">What happens</th>
+                <th className="py-2 pr-3 font-medium">{t('ct.imp.colAdd')}</th>
+                <th className="py-2 pr-3 font-medium">{t('ct.imp.colLine')}</th>
+                <th className="py-2 pr-3 font-medium">{t('ct.imp.colName')}</th>
+                <th className="py-2 pr-3 font-medium">{t('ct.imp.colRoles')}</th>
+                <th className="py-2 pr-3 font-medium">{t('ct.imp.colEmail')}</th>
+                <th className="py-2 pr-3 font-medium">{t('ct.imp.colPhone')}</th>
+                <th className="py-2 pr-3 font-medium">{t('ct.imp.colWhat')}</th>
               </tr>
             </thead>
             <tbody>
@@ -167,7 +167,7 @@ export function CrewImport({ onApplied }: { onApplied: () => void }) {
                     {!applied && row.action === 'duplicate' ? (
                       <input
                         type="checkbox"
-                        aria-label={`Add line ${row.line_number} anyway`}
+                        aria-label={t('ct.imp.tick', { n: row.line_number })}
                         data-testid="crew-import-tick"
                         checked={ticked.has(row.line_number)}
                         onChange={(event) => {
@@ -187,19 +187,19 @@ export function CrewImport({ onApplied }: { onApplied: () => void }) {
                         {(row.matched_roles ?? []).join(', ')}
                         {(row.unknown_roles ?? []).length > 0 && (
                           <span data-testid="crew-import-unknown-roles" className="block text-warning">
-                            Tag only: {(row.unknown_roles ?? []).join(', ')}
+                            {t('ct.imp.tagOnly', { roles: (row.unknown_roles ?? []).join(', ') })}
                           </span>
                         )}
                       </>
                     ) : (
                       (row.roles ?? []).join(', ')
                     )}
-                    {row.day_rate && <span className="block text-text-tertiary">day rate {row.day_rate}</span>}
+                    {row.day_rate && <span className="block text-text-tertiary">{t('ct.imp.dayRate', { rate: row.day_rate })}</span>}
                   </td>
                   <td className="py-2 pr-3 text-xs text-text-secondary">{row.email ?? ''}</td>
                   <td className="py-2 pr-3 text-xs text-text-secondary">{row.phone ?? ''}</td>
                   <td className={`py-2 pr-3 text-xs ${actionClass(row.action)}`}>
-                    <span className="font-medium">{ACTION_LABELS[row.action] ?? row.action}</span>
+                    <span className="font-medium">{ACTIONS.includes(row.action) ? t(ACTION_KEYS[row.action]) : row.action}</span>
                     {row.message ? <span className="block text-text-secondary">{row.message}</span> : null}
                     {(row.role_notes ?? []).map((note) => (
                       <span key={note} className="block text-text-secondary">

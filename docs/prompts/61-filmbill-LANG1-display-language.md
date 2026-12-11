@@ -48,3 +48,7 @@ Pages, lists, filters, create dialogs, status and reason words. Keys `quotes.*`,
 ## Slice 8: the invoice screen
 
 `invoice-detail.tsx` (`inv.*`), `invoice-dialogs.tsx` (`ivd.*`), `invoice-additions.tsx` (`iva.*`), `overdue-tab.tsx` (`ov.*`), `recurring.tsx` (`rec.*`). Reminder = "Mahnung". `everyLabel(months, t)`.
+
+## Slice 9: contacts
+
+The contacts list, the new-contact panel, quick add, crew tab and import, the hierarchy view and the contact page (all tabs) in German. Keys `ct.*` and `cd.*`. Test: `app/(dashboard)/contacts/__tests__/contacts-german.test.tsx`. Not yet German: `crew-availability.tsx` (needs the calendar's day-type words).

@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { X } from 'lucide-react'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * Roles as chips: type one and press Enter (or a comma), or click a
@@ -22,6 +23,7 @@ export function RolePicker({
   suggestions: string[]
   id?: string
 }) {
+  const t = useT()
   const [draft, setDraft] = React.useState('')
 
   const add = (raw: string) => {
@@ -52,7 +54,7 @@ export function RolePicker({
             {role}
             <button
               type="button"
-              aria-label={`Remove ${role}`}
+              aria-label={t('ct.rp.remove', { role })}
               onClick={() => onChange(value.filter((entry) => entry !== role))}
               className="text-text-tertiary hover:text-text-primary"
             >
@@ -80,12 +82,12 @@ export function RolePicker({
             }
           }}
           onBlur={() => add(draft)}
-          placeholder={value.length ? '' : 'DoP, Gaffer, Sound …'}
+          placeholder={value.length ? '' : t('ct.rp.placeholder')}
           className="min-w-[8rem] flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-tertiary"
         />
       </div>
       {offered.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap gap-1" aria-label="Suggested roles">
+        <div className="mt-1.5 flex flex-wrap gap-1" aria-label={t('ct.rp.suggested')}>
           {offered.map((role) => (
             <button
               key={role}

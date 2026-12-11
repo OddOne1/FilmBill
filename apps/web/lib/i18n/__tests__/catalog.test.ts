@@ -81,6 +81,10 @@ describe('message catalogues', () => {
     // word) are listed; anything else equal to its English original is a
     // translation somebody forgot.
     const sameOnPurpose = new Set([
+      'cd.b.name', 'cd.b.position',
+      'ct.h.name', 'ct.h.position',
+      'ct.crew.colName', 'ct.crew.kindTeam', 'ct.crew.sort.-name', 'ct.crew.sort.name', 'ct.crew.toolbar', 'ct.imp.colName', 'ct.team',
+      'ct.col.name', 'ct.new.name', 'ct.new.orgAria', 'ct.new.orgOptional', 'ct.new.position', 'ct.new.positionAria', 'ct.new.row.position', 'ct.new.titleHint', 'ct.role.crew', 'ct.role.partner', 'ct.tab.crew', 'ct.type.organisation', 'ct.type.person',
       'crumb.branding', 'settings.nav.branding', 'dashboard.shortcutBranding',
       'crumb.design', 'settings.nav.design', 'crumb.budgets', 'crumb.equipment',
       'crumb.import', 'crumb.members', 'settings.nav.team', 'appearance.themeSystem',

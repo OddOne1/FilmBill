@@ -13,6 +13,8 @@ import {
   type PersonName,
 } from '@/components/shared/person-name-fields'
 import type { Party, PartyPage } from '@/types'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * The Hierarchy tab (P1b-4 part 5): what sits below this contact, and —
@@ -33,6 +35,7 @@ export function HierarchyTab({
   canEdit: boolean
   onSaved: () => Promise<void>
 }) {
+  const t = useT()
   const [adding, setAdding] = React.useState<'person' | 'department' | null>(null)
   const [justAdded, setJustAdded] = React.useState<string[]>([])
   const canHavePeople = party.type === 'organisation' || party.type === 'department'
@@ -44,9 +47,9 @@ export function HierarchyTab({
       ) : (
         party.parent_id && (
           <p className="text-sm text-text-secondary">
-            Belongs to{' '}
+            {t('ct.h.belongs')}
             <Link href={`/contacts/${party.parent_id}`} className="text-accent underline">
-              its organisation
+              {t('ct.h.itsOrg')}
             </Link>
             .
           </p>
@@ -61,7 +64,7 @@ export function HierarchyTab({
             onClick={() => setAdding('person')}
             className="rounded-md border border-border px-2.5 py-1.5 text-xs text-text-primary hover:bg-bg-hover"
           >
-            Add person
+            {t('ct.h.addPerson')}
           </button>
           {party.type === 'organisation' && (
             <button
@@ -70,7 +73,7 @@ export function HierarchyTab({
               onClick={() => setAdding('department')}
               className="rounded-md border border-border px-2.5 py-1.5 text-xs text-text-primary hover:bg-bg-hover"
             >
-              Add department
+              {t('ct.h.addDept')}
             </button>
           )}
         </div>
@@ -91,11 +94,8 @@ export function HierarchyTab({
 
       {party.children.length === 0 ? (
         <p data-testid="party-no-children" className="text-sm text-text-tertiary">
-          Nothing below this one.
-          {party.type === 'organisation' &&
-            (canEdit
-              ? ' Add a person or a department with the buttons above.'
-              : ' Somebody who can edit contacts can add people and departments here.')}
+          {t('ct.h.nothing')}
+          {party.type === 'organisation' && (canEdit ? t('ct.h.nothingEdit') : t('ct.h.nothingRead'))}
         </p>
       ) : (
         <ul className="space-y-2">
@@ -106,7 +106,7 @@ export function HierarchyTab({
                 data-testid={`party-child-${child.id}`}
                 className="flex items-center gap-3 rounded-md border border-border px-3 py-2 text-sm hover:bg-bg-hover/50"
               >
-                <span className="w-24 text-xs text-text-tertiary">{child.type}</span>
+                <span className="w-24 text-xs text-text-tertiary">{['organisation', 'department', 'person'].includes(child.type) ? t(`ct.type.${child.type}` as MessageKey) : child.type}</span>
                 <span className="flex-1 text-text-primary">
                   {child.name}
                   {child.name_addition && (
@@ -121,11 +121,11 @@ export function HierarchyTab({
                     data-testid={`party-child-new-${child.id}`}
                     className="text-[11px] text-status-success"
                   >
-                    just added
+                    {t('ct.h.justAdded')}
                   </span>
                 )}
                 {!child.is_active && (
-                  <span className="text-[11px] text-status-warning">archived</span>
+                  <span className="text-[11px] text-status-warning">{t('ct.h.archived')}</span>
                 )}
               </Link>
             </li>
@@ -166,6 +166,7 @@ function AddChildDialog({
   onClose: () => void
   onCreated: (created: Party, another: boolean) => Promise<void>
 }) {
+  const t = useT()
   const [person, setPerson] = React.useState<PersonDraft>(EMPTY_PERSON)
   const [name, setName] = React.useState('')
   const [nameAddition, setNameAddition] = React.useState('')
@@ -199,13 +200,13 @@ function AddChildDialog({
               name_addition: nameAddition.trim() || null,
             }
       const created = await api.post<Party>('/parties', body)
-      setDone(`${created.name} was added.`)
+      setDone(t('ct.h.added', { name: created.name }))
       setPerson(EMPTY_PERSON)
       setName('')
       setNameAddition('')
       await onCreated(created, another)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'This could not be added. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('ct.h.addFailed'))
     } finally {
       setBusy(false)
     }
@@ -214,29 +215,29 @@ function AddChildDialog({
   return (
     <div
       role="dialog"
-      aria-label={kind === 'person' ? 'Add person' : 'Add department'}
+      aria-label={kind === 'person' ? t('ct.h.addPerson') : t('ct.h.addDept')}
       data-testid={`hierarchy-dialog-${kind}`}
       className="space-y-3 rounded-md border border-accent/40 bg-bg-secondary p-3"
     >
       <div className="flex items-center justify-between">
         <p className="text-sm font-semibold text-text-primary">
-          {kind === 'person' ? `Add a person to ${parent.name}` : `Add a department to ${parent.name}`}
+          {kind === 'person' ? t('ct.h.dialogPerson', { name: parent.name }) : t('ct.h.dialogDept', { name: parent.name })}
         </p>
         <button
           type="button"
           onClick={onClose}
           className="rounded-md border border-border px-2 py-1 text-xs text-text-secondary hover:bg-bg-hover"
         >
-          Close
+          {t('common.close')}
         </button>
       </div>
 
       {kind === 'person' ? (
         <>
           <label className="block text-xs font-medium text-text-secondary">
-            Title (optional)
+            {t('ct.h.titleField')}
             <Input
-              aria-label="Title"
+              aria-label={t('ct.new.titleAria')}
               value={person.title}
               onChange={(event) => setPerson({ ...person, title: event.target.value })}
               className="mt-1"
@@ -251,9 +252,9 @@ function AddChildDialog({
           <div className="grid gap-3 sm:grid-cols-3">
             {(
               [
-                ['position', 'Position'],
-                ['email', 'Email'],
-                ['phone', 'Phone'],
+                ['position', t('ct.h.position')],
+                ['email', t('ct.h.email')],
+                ['phone', t('ct.h.phone')],
               ] as const
             ).map(([key, label]) => (
               <label key={key} className="block text-xs font-medium text-text-secondary">
@@ -275,11 +276,11 @@ function AddChildDialog({
               checked={person.is_crew}
               onChange={(event) => setPerson({ ...person, is_crew: event.target.checked })}
             />
-            Crew — can be booked on a production
+            {t('ct.h.crew')}
           </label>
           {person.is_crew && (
             <div className="text-xs font-medium text-text-secondary">
-              <label htmlFor="hierarchy-person-roles">Crew roles</label>
+              <label htmlFor="hierarchy-person-roles">{t('ct.h.crewRoles')}</label>
               <div className="mt-1">
                 <RolePicker
                   id="hierarchy-person-roles"
@@ -294,9 +295,9 @@ function AddChildDialog({
       ) : (
         <>
           <label className="block text-xs font-medium text-text-secondary">
-            Name
+            {t('ct.h.name')}
             <Input
-              aria-label="Department name"
+              aria-label={t('ct.h.deptName')}
               data-testid="hierarchy-department-name"
               value={name}
               autoFocus
@@ -305,9 +306,9 @@ function AddChildDialog({
             />
           </label>
           <label className="block text-xs font-medium text-text-secondary">
-            Additional line (optional)
+            {t('ct.h.addition')}
             <Input
-              aria-label="Additional line"
+              aria-label={t('ct.new.additionAria')}
               value={nameAddition}
               onChange={(event) => setNameAddition(event.target.value)}
               className="mt-1"
@@ -338,7 +339,7 @@ function AddChildDialog({
           onClick={() => void save(false)}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
         >
-          {busy ? 'Adding…' : 'Add'}
+          {busy ? t('ct.h.adding') : t('ct.h.add')}
         </button>
         <button
           type="button"
@@ -347,12 +348,12 @@ function AddChildDialog({
           onClick={() => void save(true)}
           className="rounded-md border border-border px-3 py-1.5 text-sm text-text-primary hover:bg-bg-hover disabled:opacity-60"
         >
-          Add, then add another
+          {t('ct.h.addAnother')}
         </button>
         {!ready && !busy && (
           // 17c: disabled, and says why.
           <span data-testid="hierarchy-why" className="text-xs text-text-tertiary">
-            {kind === 'person' ? 'Enter a first or last name first.' : 'Enter a name first.'}
+            {kind === 'person' ? t('ct.h.needPerson') : t('ct.h.needName')}
           </span>
         )}
       </div>
@@ -371,6 +372,7 @@ function PersonParent({
   canEdit: boolean
   onSaved: () => Promise<void>
 }) {
+  const t = useT()
   const [choices, setChoices] = React.useState<Party[]>([])
   const [parentId, setParentId] = React.useState(party.parent_id ?? '')
   const [busy, setBusy] = React.useState(false)
@@ -400,7 +402,7 @@ function PersonParent({
       await api.patch(`/parties/${party.id}`, { parent_id: target })
       await onSaved()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'This could not be moved. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('ct.h.moveFailed'))
     } finally {
       setBusy(false)
     }
@@ -413,32 +415,32 @@ function PersonParent({
       <p data-testid="hierarchy-belongs-to" className="text-sm text-text-secondary">
         {party.parent_id ? (
           <>
-            Belongs to{' '}
+            {t('ct.h.belongs')}
             <Link href={`/contacts/${party.parent_id}`} className="text-accent underline">
-              {current?.name ?? 'its organisation'}
+              {current?.name ?? t('ct.h.itsOrg')}
             </Link>
             .
           </>
         ) : (
-          'Not part of an organisation.'
+          t('ct.h.notPart')
         )}
       </p>
       {canEdit && (
         <div className="flex flex-wrap items-end gap-2">
           <label className="block text-xs font-medium text-text-secondary">
-            Belongs to
+            {t('ct.h.belongsLabel')}
             <select
-              aria-label="Belongs to"
+              aria-label={t('ct.h.belongsLabel')}
               data-testid="hierarchy-parent"
               value={parentId}
               onChange={(event) => setParentId(event.target.value)}
               className="mt-1 w-64 rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
             >
-              <option value="">Nobody — on their own</option>
+              <option value="">{t('ct.h.nobody')}</option>
               {choices.map((entry) => (
                 <option key={entry.id} value={entry.id}>
                   {entry.name}
-                  {entry.type === 'department' ? ' (department)' : ''}
+                  {entry.type === 'department' ? t('ct.h.deptSuffix') : ''}
                 </option>
               ))}
             </select>
@@ -450,10 +452,10 @@ function PersonParent({
             onClick={() => void move(parentId || null)}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
           >
-            {parentId ? 'Move here' : 'Take out of the organisation'}
+            {parentId ? t('ct.h.moveHere') : t('ct.h.takeOut')}
           </button>
           {parentId === (party.parent_id ?? '') && !busy && (
-            <span className="text-xs text-text-tertiary">Choose where this person belongs.</span>
+            <span className="text-xs text-text-tertiary">{t('ct.h.choose')}</span>
           )}
         </div>
       )}
