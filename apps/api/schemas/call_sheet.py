@@ -123,6 +123,11 @@ class CallSheetSummary(BaseModel):
     updated_at: dt.datetime
 
 
+class CallSheetDeleted(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+
+
 class CallSheetList(BaseModel):
     call_sheets: list[CallSheetSummary]
 

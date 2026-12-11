@@ -424,3 +424,48 @@ describe('the list', () => {
     expect((await screen.findByTestId('invoices-empty')).textContent).toContain('Create invoice')
   })
 })
+
+describe('deleting a draft invoice or credit note', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    seed(BILLER)
+  })
+
+  it('a draft invoice is deleted after the question, through the invoice route, and the person lands on the project', async () => {
+    serve(makeInvoice({ project_id: 'p1' }))
+    vi.mocked(api.post).mockResolvedValue(makeInvoice() as never)
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    fireEvent.click(await screen.findByTestId('discard-draft'))
+    expect(api.post).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByTestId('confirm-delete'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/invoices/i1/discard', {}))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/projects/p1?tab=invoices'))
+  })
+
+  it('a draft credit note is deleted through the credit-note route and the person goes back to its invoice', async () => {
+    serve(makeCreditNote())
+    vi.mocked(api.post).mockResolvedValue(makeCreditNote() as never)
+    render(<InvoiceDetailScreen kind="credit_note" documentId="k1" />)
+    fireEvent.click(await screen.findByTestId('discard-draft'))
+    fireEvent.click(await screen.findByTestId('confirm-delete'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/credit-notes/k1/discard', {}))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/invoices/i1'))
+  })
+
+  it('a finalized invoice has no Delete: it is cancelled with a credit note', async () => {
+    serve(finalizedInvoice())
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    await screen.findByTestId('invoice-title')
+    expect(screen.queryByTestId('discard-draft')).toBeNull()
+    expect(screen.getByRole('button', { name: /credit note/i })).toBeTruthy()
+  })
+
+  it('says why Delete is off for a person who may not edit invoices', async () => {
+    seed(ACCOUNTANT)
+    serve(makeInvoice())
+    render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
+    const button = (await screen.findByTestId('discard-draft')) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(button.title).toContain('invoice editing permission')
+  })
+})

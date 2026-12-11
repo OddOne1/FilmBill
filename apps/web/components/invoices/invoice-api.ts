@@ -38,6 +38,8 @@ export function invoiceApiFor(kind: DocKind) {
     eInvoiceXml: (id: string) => api.download(`${prefix}/${id}/e-invoice.xml`),
     /** P5: the separate XRechnung file, only for a customer with a Leitweg-ID. */
     xrechnungXml: (id: string) => api.download(`${prefix}/${id}/xrechnung.xml`),
+    /** Delete a draft. A finalized one answers 409: an invoice is cancelled with a credit note. */
+    discard: (id: string) => api.post<InvoiceDetail>(`${prefix}/${id}/discard`, {}),
     /** I2: the composer's starting point. Sends nothing. */
     emailDraft: (id: string) => api.get<S['EmailDraft']>(`${prefix}/${id}/email-draft`),
     /** I2: queue the stored PDF for sending; the answer's `emails` say what happened. */
@@ -55,8 +57,6 @@ export const invoiceApi = {
   },
   create: (body: S['InvoiceCreate']) => api.post<InvoiceDetail>('/invoices', body),
   fromQuote: (quoteId: string, body: S['InvoiceFromQuote'] = {}) => api.post<InvoiceDetail>(`/quotes/${quoteId}/invoice`, body),
-  /** P3: set a draft invoice of a billing plan aside so its milestone can be invoiced again. */
-  discard: (id: string) => api.post<InvoiceDetail>(`/invoices/${id}/discard`, {}),
   /** P3b: open "Changes and additions" on a draft final invoice of a plan (idempotent). */
   startAdditions: (id: string) => api.post<InvoiceDetail>(`/invoices/${id}/additions`, {}),
   creditNote: (id: string, reason: string | null) => api.post<InvoiceDetail>(`/invoices/${id}/credit-note`, { reason }),
@@ -147,4 +147,14 @@ export function reminderEmailApi(level: number): EmailApi<ReminderTarget> {
     pdf: (id) => invoiceApi.pdf(id),
     viewPdf: (id) => invoiceApi.viewPdf(id),
   }
+}
+
+// ─── Recurring invoices (D277) ──────────────────────────────────────────────
+
+export type RecurringSchedule = S['RecurringOut']
+
+export const recurringApi = {
+  list: (sourceId?: string) => api.get<S['RecurringList']>(`/recurring-invoices${sourceId ? `?source_id=${sourceId}` : ''}`),
+  create: (invoiceId: string, body: S['RecurringCreate']) => api.post<RecurringSchedule>(`/invoices/${invoiceId}/recurring`, body),
+  update: (id: string, body: S['RecurringUpdate']) => api.patch<RecurringSchedule>(`/recurring-invoices/${id}`, body),
 }

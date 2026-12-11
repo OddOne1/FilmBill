@@ -4,6 +4,7 @@ import * as React from 'react'
 import { usePermissions } from '@/hooks/use-permissions'
 import { InvoicesTable, NewInvoiceButton } from '@/components/invoices/invoices-list'
 import { OverdueTab } from '@/components/invoices/overdue-tab'
+import { RecurringTab } from '@/components/invoices/recurring'
 import { cn } from '@/lib/utils'
 
 /**
@@ -13,7 +14,7 @@ import { cn } from '@/lib/utils'
  */
 export default function InvoicesPage() {
   const { can, loaded } = usePermissions()
-  const [tab, setTab] = React.useState<'invoice' | 'credit_note' | 'overdue'>('invoice')
+  const [tab, setTab] = React.useState<'invoice' | 'credit_note' | 'overdue' | 'repeating'>('invoice')
   if (loaded && !can('invoices.view')) {
     return (
       <div className="p-8">
@@ -41,6 +42,7 @@ export default function InvoicesPage() {
             ['invoice', 'Invoices'],
             ['credit_note', 'Credit notes'],
             ['overdue', 'Overdue'],
+            ['repeating', 'Repeating'],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -59,7 +61,8 @@ export default function InvoicesPage() {
         ))}
       </div>
       {loaded && tab === 'overdue' && <OverdueTab />}
-      {loaded && tab !== 'overdue' && <InvoicesTable key={tab} kind={tab} />}
+      {loaded && tab === 'repeating' && <RecurringTab canEdit={can('invoices.edit')} />}
+      {loaded && (tab === 'invoice' || tab === 'credit_note') && <InvoicesTable key={tab} kind={tab} />}
     </div>
   )
 }

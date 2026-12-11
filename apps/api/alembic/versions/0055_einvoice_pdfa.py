@@ -14,16 +14,16 @@ INSERT as the rest of the row at finalize, never updated):
 Nothing is backfilled: every earlier invoice stays exactly the PDF it was
 finalized as (rule 3), and its row says so by having no profile.
 
-Revision ID: 0051_einvoice_pdfa
-Revises: 0050_dunning
+Revision ID: 0055_einvoice_pdfa
+Revises: 0054_call_sheet_discard
 """
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0051_einvoice_pdfa"
-down_revision: Union[str, Sequence[str], None] = "0050_dunning"
+revision: str = "0055_einvoice_pdfa"
+down_revision: Union[str, Sequence[str], None] = "0054_call_sheet_discard"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

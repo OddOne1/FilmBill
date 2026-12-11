@@ -34,6 +34,7 @@ from ..schemas.call_sheet import (
     CallSheetEmailRequest,
     CallSheetDuplicate,
     CallSheetEventResponse,
+    CallSheetDeleted,
     CallSheetList,
     CallSheetPreviewRequest,
     CallSheetPreviewResponse,
@@ -281,6 +282,16 @@ def archive_call_sheet(sheet_id: uuid.UUID, request: Request, db: Session = Depe
     row = _sheet(db, membership, sheet_id)
     _run(db, lambda: service.archive_sheet(db, row, actor=_actor(request, membership)))
     return _response(db, membership, row)
+
+
+@router.post("/call-sheets/{sheet_id}/discard", response_model=CallSheetDeleted)
+def discard_call_sheet(sheet_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    """Delete a call sheet that was never released. A released one is a 409:
+    the crew may hold a copy, so it is archived instead."""
+    row = _sheet(db, membership, sheet_id)
+    gone = CallSheetDeleted(id=row.id, project_id=row.project_id)
+    _run(db, lambda: service.discard_sheet(db, row, actor=_actor(request, membership)))
+    return gone
 
 
 @router.post("/call-sheets/{sheet_id}/restore", response_model=CallSheetResponse)

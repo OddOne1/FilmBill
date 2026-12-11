@@ -1980,6 +1980,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/call-sheets/{sheet_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Call Sheet
+         * @description Delete a call sheet that was never released. A released one is a 409:
+         *     the crew may hold a copy, so it is archived instead.
+         */
+        post: operations["discard_call_sheet_call_sheets__sheet_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/call-sheets/{sheet_id}/duplicate": {
         parameters: {
             query?: never;
@@ -3672,6 +3693,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/credit-notes/{doc_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Credit Note
+         * @description Delete a draft invoice or credit note. It leaves every list and has
+         *     no number to leave a gap; a plan invoice's milestone is free again.
+         *     The audit log keeps what was deleted. A finalized one is a 409: an
+         *     invoice is cancelled with a credit note. The answer is the document's
+         *     own shape, one last time.
+         */
+        post: operations["discard_credit_note_credit_notes__doc_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/credit-notes/{doc_id}/draft.pdf": {
         parameters: {
             query?: never;
@@ -4177,6 +4222,74 @@ export interface paths {
         post?: never;
         /** Reset Dashboard */
         delete: operations["reset_dashboard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deliverables/{deliverable_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Deliverable */
+        patch: operations["update_deliverable_deliverables__deliverable_id__patch"];
+        trace?: never;
+    };
+    "/deliverables/{deliverable_id}/delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Delivered */
+        post: operations["mark_delivered_deliverables__deliverable_id__delivered_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deliverables/{deliverable_id}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Round */
+        post: operations["send_round_deliverables__deliverable_id__rounds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deliverables/{deliverable_id}/rounds/{number}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close Round */
+        post: operations["close_round_deliverables__deliverable_id__rounds__number__close_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5511,9 +5624,11 @@ export interface paths {
         put?: never;
         /**
          * Discard Invoice
-         * @description A draft invoice of a billing plan, made by mistake: it is set aside
-         *     and its milestone is free again. The answer is the quote's plan page
-         *     data in the invoice's shape, one last time.
+         * @description Delete a draft invoice or credit note. It leaves every list and has
+         *     no number to leave a gap; a plan invoice's milestone is free again.
+         *     The audit log keeps what was deleted. A finalized one is a 409: an
+         *     invoice is cancelled with a credit note. The answer is the document's
+         *     own shape, one last time.
          */
         post: operations["discard_invoice_invoices__doc_id__discard_post"];
         delete?: never;
@@ -5853,6 +5968,23 @@ export interface paths {
         get: operations["preview_invoice_invoices__doc_id__preview_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{doc_id}/recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Schedule */
+        post: operations["create_schedule_invoices__doc_id__recurring_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7504,6 +7636,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/delete-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delete Check
+         * @description Whether this project can be deleted and what would go with it: the
+         *     Delete dialog's text. Reads only.
+         */
+        get: operations["delete_check_projects__project_id__delete_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/deliverables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Deliverables */
+        get: operations["list_deliverables_projects__project_id__deliverables_get"];
+        put?: never;
+        /** Create Deliverable */
+        post: operations["create_deliverable_projects__project_id__deliverables_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Project
+         * @description Delete a project and its working material, while nothing in it has to
+         *     be kept (no finalized document, no released call sheet, no booked cost).
+         *     Otherwise a 409 that says what stands in the way; the answer is to archive
+         *     it. Its project number is not given out again.
+         */
+        post: operations["discard_project_projects__project_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/gear": {
         parameters: {
             query?: never;
@@ -8113,6 +8307,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quotes/{quote_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard
+         * @description Delete a draft quote. A draft has no number, so nothing is left a gap;
+         *     the audit log keeps what was deleted. A finalized quote is a 409: it is
+         *     withdrawn instead (`/withdraw`). Deleting a draft revision of a finalized
+         *     quote brings that quote back as the current version.
+         */
+        post: operations["discard_quotes__quote_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quotes/{quote_id}/draft.pdf": {
         parameters: {
             query?: never;
@@ -8543,6 +8760,40 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/recurring-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Schedules */
+        get: operations["list_schedules_recurring_invoices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring-invoices/{schedule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Schedule */
+        patch: operations["change_schedule_recurring_invoices__schedule_id__patch"];
         trace?: never;
     };
     "/setup/create-superadmin": {
@@ -11866,6 +12117,19 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** CallSheetDeleted */
+        CallSheetDeleted: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+        };
         /** CallSheetDuplicate */
         CallSheetDuplicate: {
             /** Name */
@@ -13482,6 +13746,85 @@ export interface components {
             /** Locked Budget */
             locked_budget?: string | null;
             quote: components["schemas"]["QuoteDetail"];
+        };
+        /** DeliverableCreate */
+        DeliverableCreate: {
+            /** Due Date */
+            due_date?: string | null;
+            /** Format */
+            format?: string | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** DeliverableList */
+        DeliverableList: {
+            /** Deliverables */
+            deliverables: components["schemas"]["DeliverableOut"][];
+        };
+        /** DeliverableOut */
+        DeliverableOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Delivered On */
+            delivered_on?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Format */
+            format?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Late */
+            late: boolean;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Rounds */
+            rounds: components["schemas"]["RoundOut"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "in_progress" | "in_review" | "approved" | "delivered";
+        };
+        /** DeliverableUpdate */
+        DeliverableUpdate: {
+            /** Due Date */
+            due_date?: string | null;
+            /** Format */
+            format?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** DeliveredRequest */
+        DeliveredRequest: {
+            /**
+             * Delivered On
+             * Format: date
+             */
+            delivered_on: string;
         };
         /** DependencyCreate */
         DependencyCreate: {
@@ -19205,6 +19548,28 @@ export interface components {
             /** Wrap Time */
             wrap_time?: string | null;
         };
+        /**
+         * ProjectDeleteCheck
+         * @description What the Delete dialog says before anyone confirms.
+         */
+        ProjectDeleteCheck: {
+            /** Blockers */
+            blockers: string[];
+            /** Can Delete */
+            can_delete: boolean;
+            /** Removes */
+            removes: string[];
+        };
+        /** ProjectDeleted */
+        ProjectDeleted: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** ProjectGearResponse */
         ProjectGearResponse: {
             counts: components["schemas"]["GearStripCounts"];
@@ -19397,6 +19762,19 @@ export interface components {
             title?: string | null;
             /** View Mode */
             view_mode?: ("lines" | "groups") | null;
+        };
+        /**
+         * QuoteDeleted
+         * @description What is left to say about a deleted draft: where to go next.
+         */
+        QuoteDeleted: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Project Id */
+            project_id?: string | null;
         };
         /** QuoteDetail */
         QuoteDetail: {
@@ -19686,6 +20064,84 @@ export interface components {
              * @default false
              */
             vat_verified: boolean;
+        };
+        /** RecurringCreate */
+        RecurringCreate: {
+            /** End Date */
+            end_date?: string | null;
+            /** Every Months */
+            every_months: number;
+            /**
+             * First Run
+             * Format: date
+             */
+            first_run: string;
+        };
+        /** RecurringList */
+        RecurringList: {
+            /** Schedules */
+            schedules: components["schemas"]["RecurringOut"][];
+        };
+        /** RecurringOut */
+        RecurringOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Customer Name */
+            customer_name?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Every Months */
+            every_months: number;
+            /** Gross */
+            gross: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Last Document Id */
+            last_document_id?: string | null;
+            /** Last Error */
+            last_error?: string | null;
+            /** Last Run On */
+            last_run_on?: string | null;
+            /**
+             * Next Run
+             * Format: date
+             */
+            next_run: string;
+            /** Project Name */
+            project_name?: string | null;
+            /** Runs */
+            runs: number;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Number */
+            source_number?: string | null;
+        };
+        /** RecurringUpdate */
+        RecurringUpdate: {
+            /** End Date */
+            end_date?: string | null;
+            /** Every Months */
+            every_months: number;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Next Run
+             * Format: date
+             */
+            next_run: string;
         };
         /** RefreshCheck */
         RefreshCheck: {
@@ -20101,6 +20557,61 @@ export interface components {
             variance: string;
             /** Variance Percent */
             variance_percent?: string | null;
+        };
+        /** RoundClose */
+        RoundClose: {
+            /**
+             * Closed On
+             * Format: date
+             */
+            closed_on: string;
+            /** Feedback */
+            feedback?: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "changes" | "approved";
+        };
+        /** RoundOut */
+        RoundOut: {
+            /** Closed On */
+            closed_on?: string | null;
+            /** Feedback */
+            feedback?: string | null;
+            /** Feedback Due */
+            feedback_due?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Number */
+            number: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "open" | "changes" | "approved";
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
+            /**
+             * Waiting Late
+             * @default false
+             */
+            waiting_late: boolean;
+        };
+        /** RoundSend */
+        RoundSend: {
+            /** Feedback Due */
+            feedback_due?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
         };
         /** SendEmailRequest */
         SendEmailRequest: {
@@ -24701,6 +25212,39 @@ export interface operations {
             };
         };
     };
+    discard_call_sheet_call_sheets__sheet_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetDeleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     duplicate_call_sheet_call_sheets__sheet_id__duplicate_post: {
         parameters: {
             query?: never;
@@ -27769,6 +28313,39 @@ export interface operations {
             };
         };
     };
+    discard_credit_note_credit_notes__doc_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     draft_pdf_credit_note_credit_notes__doc_id__draft_pdf_get: {
         parameters: {
             query?: never;
@@ -28801,6 +29378,155 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_deliverable_deliverables__deliverable_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                deliverable_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliverableUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverableOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_delivered_deliverables__deliverable_id__delivered_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                deliverable_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveredRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverableOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_round_deliverables__deliverable_id__rounds_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                deliverable_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverableOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_round_deliverables__deliverable_id__rounds__number__close_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                deliverable_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundClose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverableOut"];
                 };
             };
             /** @description Validation Error */
@@ -32097,6 +32823,43 @@ export interface operations {
             };
         };
     };
+    create_schedule_invoices__doc_id__recurring_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reminder_draft_invoices__doc_id__reminder_draft_get: {
         parameters: {
             query: {
@@ -35251,6 +36014,144 @@ export interface operations {
             };
         };
     };
+    delete_check_projects__project_id__delete_check_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDeleteCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_deliverables_projects__project_id__deliverables_get: {
+        parameters: {
+            query?: {
+                include_archived?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverableList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_deliverable_projects__project_id__deliverables_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliverableCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverableOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_project_projects__project_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDeleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     project_gear_projects__project_id__gear_get: {
         parameters: {
             query?: {
@@ -36476,6 +37377,39 @@ export interface operations {
             };
         };
     };
+    discard_quotes__quote_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDeleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     draft_pdf_quotes__quote_id__draft_pdf_get: {
         parameters: {
             query?: never;
@@ -37290,6 +38224,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_schedules_recurring_invoices_get: {
+        parameters: {
+            query?: {
+                source_id?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_schedule_recurring_invoices__schedule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOut"];
                 };
             };
             /** @description Validation Error */

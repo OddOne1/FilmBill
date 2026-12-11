@@ -8,7 +8,10 @@ than left to the foreign key.
 
 **No DELETE route, anywhere.** A project is retired by setting its status to
 `archived`, a day by `POST .../remove`, which sets `is_active = False` and
-writes a `project_day.removed` event. `test_openapi_surface.py` asserts the
+writes a `project_day.removed` event. A project that never issued a finalized
+document can also be deleted with `POST .../discard` (after `GET
+.../delete-check` told the screen what goes with it); a verb on a POST, like
+the others, and audited as `project.deleted`. `test_openapi_surface.py` asserts the
 absence on the OpenAPI document rather than on a handler's behaviour — the
 same shape parties' and the catalog's use, and the only version of this check
 that a new route cannot quietly escape.
@@ -34,6 +37,8 @@ from ..models.party import Party
 from ..models.project import Budget, Project, ProjectBlock, ProjectDay
 from ..schemas.project import (
     ProjectCreate,
+    ProjectDeleteCheck,
+    ProjectDeleted,
     ProjectDayList,
     ProjectDayRangeRequest,
     ProjectDayRangeResponse,
@@ -375,6 +380,54 @@ def change_status(
     db.commit()
     db.refresh(project)
     return _one(db, project)
+
+
+@router.get("/projects/{project_id}/delete-check", response_model=ProjectDeleteCheck)
+def delete_check(
+    project_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("projects.edit")),
+):
+    """Whether this project can be deleted and what would go with it: the
+    Delete dialog's text. Reads only."""
+    project = _project_or_404(db, membership, project_id)
+    check = project_service.delete_check(db, project)
+    return ProjectDeleteCheck(can_delete=not check.blockers, blockers=check.blockers, removes=check.removes)
+
+
+@router.post("/projects/{project_id}/discard", response_model=ProjectDeleted)
+def discard_project(
+    project_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("projects.edit")),
+):
+    """Delete a project and its working material, while nothing in it has to
+    be kept (no finalized document, no released call sheet, no booked cost).
+    Otherwise a 409 that says what stands in the way; the answer is to archive
+    it. Its project number is not given out again."""
+    project = _project_or_404(db, membership, project_id)
+    gone = ProjectDeleted(id=project.id, name=project.name)
+    try:
+        check = project_service.delete_project(db, project, actor=audit.actor_from(request, membership=membership))
+    except project_service.ProjectError as error:
+        db.rollback()
+        _refuse(error, status.HTTP_409_CONFLICT)
+    db.commit()
+    _delete_stored_files(check.file_keys)
+    return gone
+
+
+def _delete_stored_files(keys: list[str]) -> None:
+    """Best effort, after the commit: a file that cannot be deleted now is an
+    orphan in the bucket, never a reason to bring a deleted project back."""
+    from ..services import s3_service
+
+    for key in keys:
+        try:
+            s3_service.delete_object(key)
+        except Exception:  # pragma: no cover - the store being down
+            pass
 
 
 # ─── Days ───────────────────────────────────────────────────────────────────

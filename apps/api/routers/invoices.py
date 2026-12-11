@@ -180,7 +180,7 @@ def _detail(db: Session, membership: Membership, doc: Document) -> InvoiceDetail
         plan_quote=_ref(db, source) if item is not None and source is not None else None,
         plan_item_label=item.label if item is not None else None,
         plan_kind=item.kind if item is not None else None,
-        can_discard=item is not None and doc.status == "draft",
+        can_discard=doc.status == "draft",
         **plans.lines_state(db, doc),
     )
 
@@ -423,20 +423,22 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
         detail.email_pending = True
         return detail
 
-    if doc_type != inv.INVOICE:
-        return router
-
-    # ─── Only an invoice's ──────────────────────────────────────────────────
-
-    @router.post(item + "/discard", response_model=InvoiceDetail, name="discard_invoice")
+    @router.post(item + "/discard", response_model=InvoiceDetail, name=f"discard_{doc_type}")
     def discard_invoice(doc_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
-        """A draft invoice of a billing plan, made by mistake: it is set aside
-        and its milestone is free again. The answer is the quote's plan page
-        data in the invoice's shape, one last time."""
+        """Delete a draft invoice or credit note. It leaves every list and has
+        no number to leave a gap; a plan invoice's milestone is free again.
+        The audit log keeps what was deleted. A finalized one is a 409: an
+        invoice is cancelled with a credit note. The answer is the document's
+        own shape, one last time."""
         doc = _doc(db, membership, doc_id, doc_type)
         base._run(db, lambda: plans.discard_draft(db, doc, actor=base._actor(request, membership)))
         db.refresh(doc)
         return _detail(db, membership, doc)
+
+    if doc_type != inv.INVOICE:
+        return router
+
+    # ─── Only an invoice's ──────────────────────────────────────────────────
 
     @router.post(item + "/additions", response_model=InvoiceDetail, name="start_additions")
     def start_additions(doc_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):

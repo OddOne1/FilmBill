@@ -151,7 +151,7 @@ def party(db: Session, membership, party_id) -> Optional[Party]:
 def chain(db: Session, doc: Document) -> list[Document]:
     return (
         db.query(Document)
-        .filter(Document.company_id == doc.company_id, Document.chain_id == doc.chain_id)
+        .filter(Document.company_id == doc.company_id, Document.chain_id == doc.chain_id, Document.is_active.is_(True))
         .order_by(Document.version)
         .all()
     )
@@ -2528,6 +2528,60 @@ def decide(
             )
         locked_budget = row.name
     return {"expired_when_accepted": expired and accepted, "locked_budget": locked_budget}
+
+
+def discard_refusal(doc: Document) -> Optional[str]:
+    """Why this document cannot be deleted, or `None`. Only a draft can: it has
+    no number yet, so deleting it leaves no gap in a series. A finalized
+    invoice or credit note stays for good (BAO §132) and is cancelled with a
+    credit note; a finalized quote is withdrawn."""
+    if doc.status == "draft":
+        return None
+    if doc.type == QUOTE:
+        return "This quote is finalized and cannot be deleted. Withdraw it instead: it stays in the list, marked withdrawn."
+    if doc.type == INVOICE:
+        return (
+            f"Invoice {doc.number} is finalized and cannot be deleted, because it has to be kept as a record. "
+            "Cancel it with a credit note instead."
+        )
+    return f"Credit note {doc.number} is finalized and cannot be deleted, because it has to be kept as a record."
+
+
+def discard_draft(db: Session, doc: Document, *, actor: audit.Actor) -> Document:
+    """Delete a draft quote, invoice or credit note.
+
+    Soft, like every other removal in the documents: the row is switched off
+    (`is_active`) and drops out of every list, so the audit log can still name
+    what was deleted. The one exception is a draft revision (version 2 and up). A draft invoice's milestone and a credit note's invoice
+    are free again, because both look only at active documents."""
+    doc = _lock(db, doc)
+    refusal = discard_refusal(doc)
+    if refusal:
+        raise QuoteConflict(refusal)
+    if not doc.is_active:
+        raise QuoteConflict(f"This {noun(doc)} was already deleted.")
+    standing = (
+        db.query(Document.id)
+        .filter(Document.source_document_id == doc.id, Document.is_active.is_(True))
+        .first()
+    )
+    if standing is not None:
+        raise QuoteConflict(f"Another document was made from this {noun(doc)}. Delete that one first.")
+    before = {"status": doc.status, "title": doc.title, "customer": (doc.recipient or {}).get("name"), "version": doc.version}
+    if doc.version > 1:
+        # A draft revision of a finalized quote (same chain, same number). It
+        # really goes, lines and all, so that Revise can use its version
+        # number again; the unique (chain, version) pair would refuse a copy.
+        audit.record(db, actor, doc, act(doc, "discarded"), before, None, reason="Draft revision deleted")
+        from . import purge
+
+        purge.execute(db, purge.plan(db, Document.__table__, [doc.id]))
+        db.expunge(doc)
+        return doc
+    doc.is_active = False
+    db.flush()
+    audit.record(db, actor, doc, act(doc, "discarded"), before, None, reason="Draft deleted")
+    return doc
 
 
 def withdraw(db: Session, doc: Document, reason: Optional[str], *, actor: audit.Actor) -> Document:

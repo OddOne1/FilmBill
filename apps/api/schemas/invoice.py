@@ -149,7 +149,7 @@ class InvoiceDetail(QuoteDetail):
     plan_quote: Optional[DocumentRef] = None
     plan_item_label: Optional[str] = None
     plan_kind: Optional[Literal["advance", "partial", "final"]] = None
-    #: Whether this draft can be discarded (a draft invoice of a plan).
+    #: Whether this document can be deleted: any draft (a plan invoice frees its milestone).
     can_discard: bool = False
     #: Editing a plan invoice's lines (P3b). Where a plan invoice is in its plan.
     plan_position: Optional[int] = None
