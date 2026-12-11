@@ -64,6 +64,7 @@ GET /crew/availability
 GET /crew/export.csv
 GET /crew/roles
 GET /dashboard
+GET /dashboard/calendar
 GET /dashboard/todos
 GET /devices
 GET /devices/export.csv
