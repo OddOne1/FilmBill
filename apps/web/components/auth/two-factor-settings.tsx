@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { CodeInput, EMPTY_CODE } from '@/components/auth/code-input'
 import { BackupCodes } from '@/components/auth/backup-codes'
 import { CodeConfirmDialog } from '@/components/auth/code-confirm-dialog'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type {
   AuthTokens,
   TwoFactorMethod,
@@ -19,9 +21,9 @@ import type {
 } from '@/types'
 
 /** What the user calls it, rather than what the column calls it. */
-const METHOD_LABEL: Record<TwoFactorMethod, string> = {
-  totp: 'Authenticator app',
-  email: 'Email',
+const METHOD_KEY: Record<TwoFactorMethod, MessageKey> = {
+  totp: 'tfa.methodApp',
+  email: 'tfa.methodEmail',
 }
 
 type Stage = 'idle' | 'choose' | 'totp' | 'email' | 'backup'
@@ -54,6 +56,7 @@ function adoptTokens(tokens: AuthTokens | null | undefined) {
  * it decides what the account will answer to next.
  */
 export function TwoFactorSettings() {
+  const t = useT()
   const { user, fetchUser } = useAuthStore()
   // from /auth/me, not /site-settings' `require_2fa`. Those answer
   // different questions: `require_2fa` is "does this instance require it"
@@ -98,8 +101,8 @@ export function TwoFactorSettings() {
     await api.post(`/auth/2fa/send-reauth-code?force=${force}`)
     setReauthNotice(
       force
-        ? `We sent another code to ${user?.email}`
-        : `We sent a 6-digit code to ${user?.email}`,
+        ? t('tfa.reauthResent', { email: user?.email ?? '' })
+        : t('auth.codeSent', { email: user?.email ?? '' }),
     )
   }
 
@@ -115,9 +118,7 @@ export function TwoFactorSettings() {
     try {
       await sendReauthCode(false)
     } catch {
-      setReauthNotice(
-        'We could not send a code just now — you can use a backup code instead.',
-      )
+      setReauthNotice(t('tfa.reauthFail'))
     }
   }
 
@@ -144,8 +145,8 @@ export function TwoFactorSettings() {
     if (res.method === 'email') {
       setNotice(
         res.email_code_sent
-          ? `We sent a 6-digit code to ${user?.email}`
-          : `A code was already sent to ${user?.email} — check your inbox`,
+          ? t('auth.codeSent', { email: user?.email ?? '' })
+          : t('auth.codeAlreadySent', { email: user?.email ?? '' }),
       )
       setStage('email')
     } else {
@@ -169,7 +170,7 @@ export function TwoFactorSettings() {
     try {
       await startSetup(m)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not start setup.')
+      setError(err instanceof ApiError ? err.detail : t('auth.setupStartFailed'))
     } finally {
       setBusy(false)
     }
@@ -195,7 +196,7 @@ export function TwoFactorSettings() {
       setBackupReason('enrol')
       setStage('backup')
     } catch (err) {
-      setCodeError(err instanceof ApiError ? err.detail : 'Invalid code. Please try again.')
+      setCodeError(err instanceof ApiError ? err.detail : t('auth.invalidCodeRetry'))
       setCode(EMPTY_CODE)
     } finally {
       setBusy(false)
@@ -212,8 +213,8 @@ export function TwoFactorSettings() {
     await fetchUser()
     setSuccess(
       reason === 'enrol'
-        ? 'Two-factor authentication is on.'
-        : 'New backup codes issued. The old ones no longer work.',
+        ? t('tfa.nowOn')
+        : t('tfa.newCodes'),
     )
   }
 
@@ -232,7 +233,7 @@ export function TwoFactorSettings() {
       setReauthFor(null)
       reset()
       await fetchUser()
-      setSuccess('Two-factor authentication is off.')
+      setSuccess(t('tfa.nowOff'))
       return
     }
     if (reauthFor === 'regenerate') {
@@ -262,15 +263,15 @@ export function TwoFactorSettings() {
     <section className="rounded-lg border border-border bg-bg-secondary p-5 space-y-3">
       <div className="flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 text-text-tertiary" />
-        <h2 className="text-sm font-semibold text-text-primary">Two-factor authentication</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('tfa.title')}</h2>
       </div>
 
       {stage === 'idle' && (
         <>
           <p className="text-xs text-text-secondary">
             {enrolled && method
-              ? `On, using ${METHOD_LABEL[method].toLowerCase()}. You'll be asked for a code each time you sign in.`
-              : 'Off. A second step at sign-in means a stolen password is not enough on its own.'}
+              ? t('tfa.onUsing', { method: t(METHOD_KEY[method]) })
+              : t('tfa.off')}
           </p>
 
           {success && <p className="text-xs text-status-success">{success}</p>}
@@ -284,14 +285,14 @@ export function TwoFactorSettings() {
                   size="sm"
                   onClick={() => { setSuccess(''); setStage('choose') }}
                 >
-                  Change method
+                  {t('tfa.changeMethod')}
                 </Button>
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={() => openReauth('regenerate')}
                 >
-                  Regenerate backup codes
+                  {t('tfa.regenerate')}
                 </Button>
                 {/* FreeFrame §205 — disabled WITH THE REASON NEXT TO IT while the
                     instance requires two-factor. Hidden would have been
@@ -308,15 +309,14 @@ export function TwoFactorSettings() {
                   disabled={requireTwoFactor}
                   onClick={() => openReauth('disable')}
                 >
-                  Turn off
+                  {t('tfa.turnOff')}
                 </Button>
                 {requireTwoFactor && (
                   <p
                     className="text-xs text-text-tertiary"
                     data-testid="disable-blocked-reason"
                   >
-                    Two-factor authentication is required on this instance, so
-                    it cannot be turned off.
+                    {t('tfa.required')}
                   </p>
                 )}
               </>
@@ -326,7 +326,7 @@ export function TwoFactorSettings() {
                 size="sm"
                 onClick={() => { setSuccess(''); setStage('choose') }}
               >
-                Enable two-factor authentication
+                {t('tfa.enable')}
               </Button>
             )}
           </div>
@@ -336,7 +336,7 @@ export function TwoFactorSettings() {
       {stage === 'choose' && (
         <>
           <p className="text-xs text-text-secondary">
-            Choose how you&apos;d like to receive your sign-in codes.
+            {t('tfa.chooseText')}
           </p>
           {error && <p className="text-xs text-status-error">{error}</p>}
           <div className="flex flex-col gap-2">
@@ -346,9 +346,9 @@ export function TwoFactorSettings() {
               onClick={() => chooseMethod('totp')}
               className="rounded-md border border-border bg-bg-primary p-3 text-left transition-colors hover:border-border-focus disabled:opacity-60"
             >
-              <span className="block text-sm font-medium text-text-primary">Authenticator app</span>
+              <span className="block text-sm font-medium text-text-primary">{t('auth.methodApp')}</span>
               <span className="block text-xs text-text-tertiary mt-0.5">
-                Codes from an app on your phone. Works without a network connection.
+                {t('auth.methodAppText')}
               </span>
             </button>
             <button
@@ -357,13 +357,13 @@ export function TwoFactorSettings() {
               onClick={() => chooseMethod('email')}
               className="rounded-md border border-border bg-bg-primary p-3 text-left transition-colors hover:border-border-focus disabled:opacity-60"
             >
-              <span className="block text-sm font-medium text-text-primary">Email</span>
+              <span className="block text-sm font-medium text-text-primary">{t('auth.methodEmail')}</span>
               <span className="block text-xs text-text-tertiary mt-0.5">
-                A code sent to {user?.email ?? 'your inbox'} each time you sign in.
+                {t('tfa.emailMethodText', { email: user?.email ?? '' })}
               </span>
             </button>
           </div>
-          <Button variant="secondary" size="sm" onClick={reset}>Cancel</Button>
+          <Button variant="secondary" size="sm" onClick={reset}>{t('common.cancel')}</Button>
         </>
       )}
 
@@ -372,19 +372,19 @@ export function TwoFactorSettings() {
           {stage === 'totp' ? (
             <>
               <p className="text-xs text-text-secondary">
-                Scan this with your authenticator app, then enter the 6-digit code it shows.
+                {t('auth.totpText')}
               </p>
               {qr && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={qr}
-                  alt="Two-factor setup QR code"
+                  alt={t('auth.qrAlt')}
                   className="h-40 w-40 rounded-md bg-white p-2"
                 />
               )}
               {secret && (
                 <p className="text-2xs text-text-tertiary">
-                  Can&apos;t scan? Enter this key:{' '}
+                  {t('auth.cantScan')}{' '}
                   <span className="font-mono text-text-secondary">{secret}</span>
                 </p>
               )}
@@ -411,9 +411,9 @@ export function TwoFactorSettings() {
               loading={busy}
               onClick={() => confirmSetup(code.join(''))}
             >
-              Turn on two-factor
+              {t('auth.turnOnTwoFactor')}
             </Button>
-            <Button variant="secondary" size="sm" onClick={reset}>Cancel</Button>
+            <Button variant="secondary" size="sm" onClick={reset}>{t('common.cancel')}</Button>
           </div>
 
           {stage === 'email' && !enrolled && (
@@ -422,7 +422,7 @@ export function TwoFactorSettings() {
               onClick={() => chooseMethod('email')}
               className="text-xs text-text-tertiary hover:text-text-secondary transition-colors"
             >
-              Send it again
+              {t('auth.sendAgain')}
             </button>
           )}
           {stage === 'email' && enrolled && (
@@ -432,7 +432,7 @@ export function TwoFactorSettings() {
             // single-use backup code. Re-prompting for it behind a "send
             // again" link would be a worse surprise than starting over.
             <p className="text-2xs text-text-tertiary">
-              Didn&apos;t arrive? Cancel and start again.
+              {t('tfa.notArrive')}
             </p>
           )}
         </>
@@ -443,31 +443,29 @@ export function TwoFactorSettings() {
         onOpenChange={(open) => { if (!open) setReauthFor(null) }}
         title={
           reauthFor === 'disable'
-            ? 'Turn off two-factor authentication'
+            ? t('tfa.dlgOff')
             : reauthFor === 'regenerate'
-              ? 'Replace your backup codes'
-              : 'Confirm it\'s you'
+              ? t('tfa.dlgReplace')
+              : t('tfa.dlgConfirm')
         }
         description={
           // the description names the user's ACTUAL factor. One
           // string for both methods is how an email-factor user was told to
           // open an authenticator they never set up.
           <>
-            {reauthNeedsMail
-              ? 'Enter the code we emailed you.'
-              : 'Enter the 6-digit code from your authenticator app.'}{' '}
+            {reauthNeedsMail ? t('tfa.dlgEmailCode') : t('profile.enterAuthCode')}{' '}
             {reauthFor === 'regenerate'
-              ? 'Your existing backup codes stop working as soon as new ones are issued.'
+              ? t('tfa.dlgRegen')
               : reauthFor === 'enrol'
-                ? 'This confirms it is you before setting up a new method.'
-                : 'A backup code works too.'}
+                ? t('tfa.dlgEnrol')
+                : t('profile.backupWorksToo')}
           </>
         }
         notice={reauthNotice || undefined}
         // Absent for a TOTP user: there is no mail to resend, and offering it
         // would promise something that never arrives.
         onResend={reauthNeedsMail ? () => sendReauthCode(true) : undefined}
-        confirmLabel={reauthFor === 'disable' ? 'Turn off' : 'Continue'}
+        confirmLabel={reauthFor === 'disable' ? t('tfa.turnOff') : t('tfa.continue')}
         onConfirm={handleReauthConfirmed}
       />
     </section>

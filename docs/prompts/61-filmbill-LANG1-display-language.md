@@ -20,3 +20,7 @@ Profile and notifications; Projects (list, detail, calendar, call sheets); Quote
 
 ## Tests
 Catalogue parity (every English key in German, same placeholders, nothing left untranslated); language choice and `Accept-Language` resolution; the provider (profile sync once, no refresh loop when the cookie matches, `Accept-Language` on requests); the Appearance switch (cookie, refresh, PATCH body); the shell rendered in German through the real catalogue. Mutation checks: ignoring the cookie fails `prefers the saved choice over the browser`; dropping the cookie guard in the sync fails two provider tests.
+
+## Slice 3: profile, two-factor, notifications
+
+Profile page, two-factor settings, code-confirm dialog, avatar cropper, notifications list and notification settings. Keys `profile.*`, `tfa.*`, `cc.*`, `cropper.*`, `notifs.*`; text already in the catalogue is reused (`auth.*`, `bemail.*`, `setup.*`). English wording is unchanged, so the existing English tests still pass.

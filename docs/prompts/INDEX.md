@@ -2128,4 +2128,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 2 — sign-in and first contact** (2026-12-11). Login (all steps incl. two-factor and forced enrolment), setup wizard, invitation, the account-security gate with the reset-address form, the password meter and its rules, backup codes, code boxes; language links under the sign-in card (signed out the cookie is the whole choice). `passwordSubmitBlock` now takes the translator. **Not yet German:** messages the API sends (they show as the server wrote them until the API-messages slice); the zxcvbn finding under the strength bar.
 
+**Slice 3 — profile, two-factor, notifications** (2026-12-11). Profile page, the two-factor settings and the code-confirm dialog, the avatar cropper, the notifications list and the notification settings. `CodeConfirmDialog` takes its default confirm label from the catalogue. Tests: `components/auth/__tests__/profile-german.test.tsx`.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

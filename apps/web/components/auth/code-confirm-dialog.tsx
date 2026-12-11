@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Button } from '@/components/ui/button'
+import { useT } from '@/components/shared/i18n-provider'
 import {
   CodeOrBackupInput,
   type CodeEntryMode,
@@ -42,7 +43,7 @@ export function CodeConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = 'Confirm',
+  confirmLabel,
   onConfirm,
   notice,
   onResend,
@@ -64,6 +65,7 @@ export function CodeConfirmDialog({
    *  one says so explicitly. */
   allowBackupCode?: boolean
 }) {
+  const t = useT()
   const [code, setCode] = useState('')
   const [mode, setMode] = useState<CodeEntryMode>('digits')
   const [error, setError] = useState('')
@@ -87,11 +89,11 @@ export function CodeConfirmDialog({
     // a half-typed one through to the server as a wrong code.
     if (mode === 'backup') {
       if (value.trim().length < 8) {
-        setError('Enter your full backup code')
+        setError(t('auth.backupIncomplete'))
         return
       }
     } else if (value.length < 6) {
-      setError('Enter the 6-digit code')
+      setError(t('auth.codeIncomplete'))
       return
     }
     setError('')
@@ -99,7 +101,7 @@ export function CodeConfirmDialog({
     try {
       await onConfirm(value)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'That code was not accepted.')
+      setError(err instanceof Error ? err.message : t('cc.notAccepted'))
       setCode('')
     } finally {
       setBusy(false)
@@ -150,14 +152,14 @@ export function CodeConfirmDialog({
                     await onResend()
                   } catch (err) {
                     setError(
-                      err instanceof Error ? err.message : 'Could not send a code.',
+                      err instanceof Error ? err.message : t('cc.sendFailed'),
                     )
                   } finally {
                     setResending(false)
                   }
                 }}
               >
-                Send it again
+                {t('auth.sendAgain')}
               </Button>
             )}
             <Button
@@ -166,7 +168,7 @@ export function CodeConfirmDialog({
               onClick={() => onOpenChange(false)}
               disabled={busy}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="primary"
@@ -174,7 +176,7 @@ export function CodeConfirmDialog({
               onClick={() => submit(code)}
               loading={busy}
             >
-              {confirmLabel}
+              {confirmLabel ?? t('common.confirm')}
             </Button>
           </div>
         </Dialog.Content>
