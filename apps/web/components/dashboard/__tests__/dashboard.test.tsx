@@ -1,0 +1,298 @@
+/**
+ * The dashboard page as a person uses it: the widgets the server sends are
+ * drawn, Customize works on a draft, Done sends the whole layout once, Cancel
+ * sends nothing. Rendered through the real i18n provider with the real
+ * catalogues (English and German), and the real widgets; only the API client
+ * is replaced.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { SWRConfig } from 'swr'
+
+const calls = vi.hoisted(() => ({ get: [] as string[], put: [] as unknown[], del: 0 }))
+const server = vi.hoisted(() => ({
+  layout: null as unknown,
+  putError: null as string | null,
+  notificationsFail: false,
+  notifications: [] as unknown[],
+  schedule: { available: false, upcoming: [], past: [] } as unknown,
+}))
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
+vi.mock('@/lib/api', () => {
+  class ApiError extends Error {
+    status: number
+    detail: string
+    constructor(status: number, detail: string) {
+      super(detail)
+      this.status = status
+      this.detail = detail
+    }
+  }
+  return {
+    ApiError,
+    setActiveCompanyId: vi.fn(),
+    setActiveLanguage: vi.fn(),
+    api: {
+      get: vi.fn(async (path: string) => {
+        calls.get.push(path)
+        if (path === '/dashboard') return server.layout
+        if (path === '/me/notifications') {
+          if (server.notificationsFail) throw new Error('boom')
+          return server.notifications
+        }
+        if (path === '/me/schedule') return server.schedule
+        throw new Error(`unexpected GET ${path}`)
+      }),
+      put: vi.fn(async (_path: string, body: unknown) => {
+        calls.put.push(body)
+        if (server.putError) throw new ApiError(422, server.putError)
+        const widgets = (body as { widgets: unknown[] }).widgets
+        return { ...(server.layout as object), widgets, is_default: false }
+      }),
+      delete: vi.fn(async () => {
+        calls.del += 1
+        return { ...(server.layout as object), is_default: true }
+      }),
+    },
+  }
+})
+
+import de from '@/lib/i18n/messages/de.json'
+import type { Messages } from '@/lib/i18n'
+import { I18nProvider } from '@/components/shared/i18n-provider'
+import { useCompanyStore } from '@/stores/company-store'
+import { Dashboard } from '../dashboard'
+
+const CATALOGUE = [
+  { type: 'shortcuts', sizes: ['S', 'M', 'L'], default_size: 'S', settings: [] },
+  { type: 'notifications', sizes: ['S', 'M', 'L'], default_size: 'S', settings: [{ key: 'rows', choices: [3, 5, 10], default: 5 }] },
+  { type: 'my_schedule', sizes: ['S', 'M', 'L'], default_size: 'M', settings: [{ key: 'rows', choices: [3, 5, 10], default: 5 }] },
+]
+
+function layout(types: string[], is_default = true) {
+  return {
+    widgets: types.map((type, i) => ({ id: `w${i + 1}`, type, size: 'M', settings: type === 'shortcuts' ? {} : { rows: 5 } })),
+    is_default,
+    catalogue: CATALOGUE,
+  }
+}
+
+function view(ui: React.ReactNode, language: 'en' | 'de' = 'en') {
+  return render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      {language === 'de' ? (
+        <I18nProvider locale="de" messages={de as Messages}>
+          {ui}
+        </I18nProvider>
+      ) : (
+        ui
+      )}
+    </SWRConfig>,
+  )
+}
+
+/** The titles of the widgets on the page, in page order. */
+const order = () => screen.getAllByRole('region').map((el) => el.getAttribute('aria-label'))
+
+beforeEach(() => {
+  calls.get.length = 0
+  calls.put.length = 0
+  calls.del = 0
+  server.putError = null
+  server.notificationsFail = false
+  server.layout = layout(['notifications', 'my_schedule', 'shortcuts'])
+  server.notifications = [
+    { id: 'n1', type: 'account', title: 'Welcome aboard', body: null, link: null, read: false, created_at: '2026-12-01T10:00:00Z' },
+  ]
+  server.schedule = { available: false, upcoming: [], past: [] }
+  useCompanyStore.setState({
+    companies: [
+      { id: 'c1', legal_name: 'YON', trading_name: null, display_name: 'YON', default_currency: 'EUR', role: 'owner', permissions: ['company.view', 'projects.view', 'quotes.view'], expires_at: null },
+    ],
+    activeCompanyId: 'c1',
+    loaded: true,
+    error: null,
+  } as never)
+})
+
+describe('the dashboard', () => {
+  it('draws the widgets the server sent, in that order, each with its own content', async () => {
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    expect(order()).toEqual(['Notifications', 'My schedule', 'Shortcuts'])
+    // My schedule's own sentence, from its own endpoint
+    expect(await screen.findByText(/not linked to a crew contact/)).toBeInTheDocument()
+    // Shortcuts offers what this role may open, and not what it may not
+    expect(screen.getByRole('link', { name: /Quotes/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Invoices/ })).not.toBeInTheDocument()
+    // Nothing of customizing is on screen until asked for
+    expect(screen.queryByRole('button', { name: /Move .* later/ })).not.toBeInTheDocument()
+  })
+
+  it('a widget that fails says so itself and the others still show', async () => {
+    server.notificationsFail = true
+    view(<Dashboard />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('This widget could not be loaded.')
+    expect(screen.getByRole('region', { name: 'My schedule' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Shortcuts' })).toBeInTheDocument()
+  })
+
+  it('Customize then Move later changes the order, and Done sends the whole layout once', async () => {
+    const user = userEvent.setup()
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'Move Notifications later' }))
+    expect(order()).toEqual(['My schedule', 'Notifications', 'Shortcuts'])
+    expect(calls.put).toHaveLength(0) // nothing is sent while editing
+
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(calls.put).toHaveLength(1))
+    expect((calls.put[0] as { widgets: { type: string }[] }).widgets.map((w) => w.type)).toEqual([
+      'my_schedule',
+      'notifications',
+      'shortcuts',
+    ])
+    // back to the normal page, in the new order
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument())
+    expect(order()).toEqual(['My schedule', 'Notifications', 'Shortcuts'])
+  })
+
+  it('Cancel throws the changes away and sends nothing', async () => {
+    const user = userEvent.setup()
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'Remove My schedule' }))
+    expect(order()).toEqual(['Notifications', 'Shortcuts'])
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(order()).toEqual(['Notifications', 'My schedule', 'Shortcuts'])
+    expect(calls.put).toHaveLength(0)
+  })
+
+  it('the first widget cannot move earlier, and the control says why', async () => {
+    const user = userEvent.setup()
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    const first = screen.getByRole('button', { name: 'Move Notifications earlier' })
+    expect(first).toBeDisabled()
+    expect(first).toHaveAttribute('title', 'Already the first widget')
+    expect(screen.getByRole('button', { name: 'Move Shortcuts later' })).toBeDisabled()
+  })
+
+  it('resizes and changes a widget option, and both are sent', async () => {
+    const user = userEvent.setup()
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.selectOptions(screen.getByLabelText('Size of Notifications'), 'L')
+    await user.selectOptions(screen.getByLabelText('Rows: Notifications'), '10')
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(calls.put).toHaveLength(1))
+    const sent = (calls.put[0] as { widgets: { type: string; size: string; settings: Record<string, number> }[] }).widgets
+    expect(sent[0]).toMatchObject({ type: 'notifications', size: 'L', settings: { rows: 10 } })
+  })
+
+  it('adds a widget from the list of what this person may use, and the same one twice', async () => {
+    const user = userEvent.setup()
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'Add widget' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(3)
+    await user.click(within(dialog).getByRole('button', { name: 'Add Notifications' }))
+    expect(order()).toEqual(['Notifications', 'My schedule', 'Shortcuts', 'Notifications'])
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(calls.put).toHaveLength(1))
+    const ids = (calls.put[0] as { widgets: { id: string }[] }).widgets.map((w) => w.id)
+    expect(new Set(ids).size).toBe(4)
+  })
+
+  it('shows the server\'s sentence when saving is refused and stays in Customize', async () => {
+    const user = userEvent.setup()
+    server.putError = 'One widget is not available to you. Remove it and save again.'
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The dashboard was not saved. One widget is not available to you. Remove it and save again.',
+    )
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
+  })
+
+  it('Reset to default is offered only once something is saved, asks first, then deletes', async () => {
+    const user = userEvent.setup()
+    server.layout = layout(['shortcuts'], false)
+    view(<Dashboard />)
+    await screen.findByRole('region', { name: 'Shortcuts' })
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'Reset to default' }))
+    expect(calls.del).toBe(0)
+    const dialog = await screen.findByRole('alertdialog').catch(() => screen.findByRole('dialog'))
+    await user.click(within(dialog).getByRole('button', { name: 'Reset to default' }))
+    await waitFor(() => expect(calls.del).toBe(1))
+  })
+
+  it('a default layout has no Reset button', async () => {
+    const user = userEvent.setup()
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    expect(screen.queryByRole('button', { name: 'Reset to default' })).not.toBeInTheDocument()
+  })
+
+  it('an empty dashboard says how to fill it', async () => {
+    server.layout = layout([], false)
+    view(<Dashboard />)
+    expect(await screen.findByText(/The dashboard is empty/)).toBeInTheDocument()
+  })
+
+  it('asks again when the person switches to another company', async () => {
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    expect(calls.get.filter((p) => p === '/dashboard')).toHaveLength(1)
+    await act(async () => {
+      useCompanyStore.setState({ activeCompanyId: 'c2' } as never)
+    })
+    await waitFor(() => expect(calls.get.filter((p) => p === '/dashboard')).toHaveLength(2))
+  })
+
+  it('a widget type the page does not know is skipped, but is still sent back on Done', async () => {
+    const user = userEvent.setup()
+    server.layout = layout(['notifications', 'future_widget'], false)
+    view(<Dashboard />)
+    await screen.findByText('Welcome aboard')
+    expect(order()).toEqual(['Notifications'])
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(calls.put).toHaveLength(1))
+    expect((calls.put[0] as { widgets: { type: string }[] }).widgets.map((w) => w.type)).toEqual([
+      'notifications',
+      'future_widget',
+    ])
+  })
+})
+
+describe('the dashboard in German', () => {
+  it('draws titles, controls and widget sentences in German', async () => {
+    const user = userEvent.setup()
+    view(<Dashboard />, 'de')
+    expect(await screen.findByRole('region', { name: 'Benachrichtigungen' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Mein Terminplan' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Kurzbefehle' })).toBeInTheDocument()
+    expect(await screen.findByText(/mit keinem Crew-Kontakt verknüpft/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Anpassen' }))
+    expect(screen.getByRole('button', { name: 'Baustein hinzufügen' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fertig' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Benachrichtigungen nach hinten' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Größe von Benachrichtigungen')).toBeInTheDocument()
+  })
+})

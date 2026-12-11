@@ -4123,6 +4123,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dashboard */
+        get: operations["get_dashboard"];
+        /** Save Dashboard */
+        put: operations["save_dashboard"];
+        post?: never;
+        /** Reset Dashboard */
+        delete: operations["reset_dashboard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices": {
         parameters: {
             query?: never;
@@ -12000,6 +12019,32 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** CatalogueEntry */
+        CatalogueEntry: {
+            /**
+             * Default Size
+             * @enum {string}
+             */
+            default_size: "S" | "M" | "L";
+            /**
+             * Settings
+             * @default []
+             */
+            settings: components["schemas"]["CatalogueSetting"][];
+            /** Sizes */
+            sizes: ("S" | "M" | "L")[];
+            /** Type */
+            type: string;
+        };
+        /** CatalogueSetting */
+        CatalogueSetting: {
+            /** Choices */
+            choices: (number | string)[];
+            /** Default */
+            default: number | string;
+            /** Key */
+            key: string;
+        };
         /** ChangesResponse */
         ChangesResponse: {
             /** Base Revision */
@@ -13304,6 +13349,39 @@ export interface components {
             item_name: string;
             /** Tag */
             tag: string;
+        };
+        /** DashboardResponse */
+        DashboardResponse: {
+            /** Catalogue */
+            catalogue: components["schemas"]["CatalogueEntry"][];
+            /** Is Default */
+            is_default: boolean;
+            /** Widgets */
+            widgets: components["schemas"]["DashboardWidget"][];
+        };
+        /** DashboardSave */
+        DashboardSave: {
+            /** Widgets */
+            widgets: components["schemas"]["DashboardWidget"][];
+        };
+        /** DashboardWidget */
+        DashboardWidget: {
+            /** Id */
+            id: string;
+            /**
+             * Settings
+             * @default {}
+             */
+            settings: {
+                [key: string]: number | string;
+            };
+            /**
+             * Size
+             * @enum {string}
+             */
+            size: "S" | "M" | "L";
+            /** Type */
+            type: string;
         };
         /** DecisionRequest */
         DecisionRequest: {
@@ -28457,6 +28535,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CrewRoleSuggestions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_dashboard: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_dashboard: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardResponse"];
                 };
             };
             /** @description Validation Error */

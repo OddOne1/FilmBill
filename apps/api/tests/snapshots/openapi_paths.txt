@@ -3,6 +3,7 @@
 # See that file for why this is a snapshot rather than a grep.
 DELETE /company/bank-accounts/{bank_account_id}
 DELETE /company/members/{membership_id}
+DELETE /dashboard
 DELETE /users/{user_id}
 GET /admin/users
 GET /auth/invite/{token}
@@ -60,6 +61,7 @@ GET /crew
 GET /crew/availability
 GET /crew/export.csv
 GET /crew/roles
+GET /dashboard
 GET /devices
 GET /devices/export.csv
 GET /devices/{device_id}
@@ -455,6 +457,7 @@ PUT /catalog/items/{item_id}/rates
 PUT /catalog/rental-factor-groups/{group_id}/factors
 PUT /company/document-texts/{document_type}/{language}/{kind}
 PUT /company/production-fee
+PUT /dashboard
 PUT /devices/{device_id}/rental
 PUT /dunning/settings
 PUT /me/crew
