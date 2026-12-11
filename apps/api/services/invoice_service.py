@@ -36,6 +36,7 @@ from typing import Iterable, Optional
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from ..core.i18n import localised
 from ..models.document import (
     PAYMENT_METHODS,
     Document,
@@ -312,6 +313,7 @@ def default_service_period(db: Session, membership, doc: Document, project: Opti
 # ─── Create ─────────────────────────────────────────────────────────────────
 
 
+@localised
 def source_refusal(quote_row: Document) -> Optional[str]:
     """Why an invoice cannot be made from this quote now, or `None`."""
     if quote_row.type != QUOTE:
@@ -459,6 +461,7 @@ def copy_invoice(db: Session, membership, invoice: Document, *, actor: audit.Act
     return doc
 
 
+@localised
 def credit_refusal(db: Session, invoice: Document) -> Optional[str]:
     """Why a credit note cannot be made from this invoice now, or `None`."""
     if invoice.type != INVOICE:
@@ -475,12 +478,10 @@ def credit_refusal(db: Session, invoice: Document) -> Optional[str]:
 
         later = plans.later_invoice_standing(db, invoice)
         if later is not None:
-            which = f"Invoice {later.number}" if later.number else "A draft invoice"
-            return (
-                f"{which} of the same billing plan builds on this invoice. "
-                + ("Discard that draft" if later.status == "draft" else "Cancel it with a credit note")
-                + " first, then credit this one."
-            )
+            # Two sentences, not one built from pieces, so each can be translated whole.
+            if later.status == "draft":
+                return "A draft invoice of the same billing plan builds on this invoice. Discard that draft first, then credit this one."
+            return f"Invoice {later.number} of the same billing plan builds on this invoice. Cancel it with a credit note first, then credit this one."
     return None
 
 

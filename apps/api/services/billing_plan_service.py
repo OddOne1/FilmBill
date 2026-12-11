@@ -32,6 +32,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..billing.calc import CalcError, TaxRefTotal, VatResult, balance_after, billed_amount, billed_share
+from ..core.i18n import localised
 from ..core.rounding import quantize_amount, quantize_qty
 from ..models.document import (
     BILLING_KINDS, BILLING_TRIGGERS, BillingPlan, BillingPlanItem, Document, DocumentGroup, DocumentLine,
@@ -221,6 +222,7 @@ def check_items(items: list[dict], service_net: Optional[Decimal] = None) -> lis
     return out
 
 
+@localised
 def creation_refusal(db: Session, quote_row: Document) -> Optional[str]:
     refusal = inv.source_refusal(quote_row)
     if refusal:
@@ -377,6 +379,7 @@ def retire(db: Session, quote_row: Document, *, actor: audit.Actor) -> None:
 # ─── Making an invoice for a milestone ──────────────────────────────────────
 
 
+@localised
 def blocked_reason(db: Session, item: BillingPlanItem, items: list[BillingPlanItem], docs: dict) -> Optional[str]:
     """Why no invoice can be made for this milestone now, or `None`."""
     existing = docs.get(item.id)
@@ -635,6 +638,7 @@ def billed(db: Session, doc: Document, vat: VatResult, rates: dict[str, Decimal]
 ADDITIONS_TITLE = {"de": "Änderungen und Ergänzungen", "en": "Changes and additions"}
 
 
+@localised
 def lines_refusal(db: Session, doc: Document, *, group_id: Optional[uuid.UUID] = None) -> Optional[str]:
     """Why the lines of this invoice of a plan cannot be changed, or `None`.
 

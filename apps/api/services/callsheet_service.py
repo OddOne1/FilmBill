@@ -43,6 +43,7 @@ from typing import Any, Iterable, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from ..core.i18n import localised
 from ..billing import documents as engine
 from ..billing.documents import callsheet as cs
 from ..billing.documents.callsheet.labels import fmt_date, fmt_date_range, fmt_time, label, language_of
@@ -408,6 +409,7 @@ def archive_sheet(db: Session, row: CallSheet, *, actor: audit.Actor) -> CallShe
     return row
 
 
+@localised
 def discard_refusal(db: Session, row: CallSheet) -> Optional[str]:
     """Why this call sheet cannot be deleted, or `None`. Once a sheet was
     released, the crew may hold a copy, so it is archived and not deleted."""

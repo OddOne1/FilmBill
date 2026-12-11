@@ -34,3 +34,28 @@ or invoice (D243), which belongs to the document.
    `components/layout/__tests__/shell-german.test.tsx` does.
 5. Not translated on purpose: names (companies, people, projects), anything
    typed by a user, the text of a stored document.
+
+## The API's own sentences
+
+A sentence the API sends (why a button is off, why an action was refused) is
+shown to a person as it arrives, so it must be in their language too. The web
+app already sends the language as `Accept-Language`; `apps/api/core/i18n.py`
+reads it once per request.
+
+- English stays the source text and the default. A sentence with no German
+  entry comes back in English; a missing translation is never a missing message.
+- The German is in `apps/api/core/messages/de.json`: the English template as the
+  key, the German as the value, `{placeholders}` identical on both sides. It is
+  written **without Sie or du** (infinitives and passive), so one wording serves
+  both forms of address and the API does not need to know which one was chosen.
+- Two ways to use it: `tr("Template {x}.", x=...)` where the code builds the
+  sentence, and `translate(text)` for a sentence that is already built. The error
+  handler in `main.py` runs `translate` over every HTTP error's `detail`, and
+  `@localised` does it for a function that returns a sentence (the `*_refusal`
+  functions).
+- Words that stand in a placeholder (a document's type or status) are translated
+  through `words` in the same file.
+- Build a sentence **whole**, never from English pieces: two full sentences
+  translate; "{which} of the plan…" with `which` computed in English does not.
+- `tests/test_api_language.py` checks the catalogue (placeholders, no Sie/du,
+  every entry matched by its own template) and the real app answering in German.

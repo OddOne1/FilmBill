@@ -63,6 +63,7 @@ from ..billing.parties.resolver import recipient_buyer_type, tax_inputs
 from ..billing.tax import Override
 from ..core.countries import countries
 from ..core.rounding import quantize_qty
+from ..core.i18n import localised
 from ..models.audit import AuditEvent
 from ..models.company import Company, CompanyBankAccount
 from ..models.document import (
@@ -1886,6 +1887,7 @@ COST_NOT_PLANNED = "Cost not planned yet."
 UNGROUPED_SECTION = "Lines without a group"
 
 
+@localised
 def budget_from_quote_refusal(db: Session, membership, doc: Document) -> Optional[str]:
     """Why "Create budget from this quote" is off, or None when it is on."""
     if not membership.can("budgets.edit"):
@@ -2559,6 +2561,7 @@ def decide(
     return {"expired_when_accepted": expired and accepted, "locked_budget": locked_budget}
 
 
+@localised
 def discard_refusal(doc: Document) -> Optional[str]:
     """Why this document cannot be deleted, or `None`. Only a draft can: it has
     no number yet, so deleting it leaves no gap in a series. A finalized
@@ -2726,6 +2729,7 @@ def new_version(db: Session, membership, doc: Document, *, actor: audit.Actor) -
     return copy
 
 
+@localised
 def revise_refusal(db: Session, doc: Document) -> Optional[str]:
     """Why this quote cannot be revised now, or `None`. A revision keeps the
     number and replaces the quote the customer has; it is only honest while
@@ -2747,7 +2751,9 @@ def revise_refusal(db: Session, doc: Document) -> Optional[str]:
 
     made = inv.invoices_from(db, doc)
     if made:
-        return f"{'Invoice ' + made[0].number if made[0].number else 'A draft invoice'} was made from this quote, so it can no longer change. Make a new version instead."
+        if made[0].number:
+            return f"Invoice {made[0].number} was made from this quote, so it can no longer change. Make a new version instead."
+        return "A draft invoice was made from this quote, so it can no longer change. Make a new version instead."
     if plans.plan_of(db, doc) is not None:
         return "This quote has a billing plan. Remove the plan first, or make a new version instead."
     return None
