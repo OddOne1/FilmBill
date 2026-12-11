@@ -4,6 +4,7 @@ import * as React from 'react'
 import { Eye, EyeOff, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useT } from '@/components/shared/i18n-provider'
 import { fieldClass } from '@/components/design/fields'
 import { TimeField } from '@/components/design/sheet-block-settings'
 import type { Block } from '@/components/design/layout-ops'
@@ -30,13 +31,14 @@ export interface BoundActions {
 }
 
 function Edited({ on, onReset, disabled, what }: { on: boolean; onReset: () => void; disabled: boolean; what: string }) {
+  const t = useT()
   if (!on) return null
   return (
     <span className="inline-flex items-center gap-0.5">
-      <span className="rounded bg-status-warning/15 px-1 text-[10px] font-medium text-status-warning">Edited</span>
+      <span className="rounded bg-status-warning/15 px-1 text-[10px] font-medium text-status-warning">{t('cb.edited')}</span>
       {!disabled && (
-        <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px]" aria-label={`Reset ${what}`} onClick={onReset}>
-          <RotateCcw className="h-3 w-3" /> Reset
+        <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px]" aria-label={t('cb.resetAria', { what })} onClick={onReset}>
+          <RotateCcw className="h-3 w-3" /> {t('cb.reset')}
         </Button>
       )}
     </span>
@@ -97,19 +99,20 @@ function OverridableTime({ label, line, field, act, readOnly }: { label: string;
 }
 
 function HideToggle({ label, hidden, onToggle, readOnly }: { label: string; hidden: boolean; onToggle: () => void; readOnly: boolean }) {
+  const t = useT()
   return (
     <Button
       size="sm"
       variant="ghost"
       className={cn('h-6 px-1 text-[11px]', hidden && 'text-status-warning')}
       aria-pressed={hidden}
-      aria-label={`${hidden ? 'Show' : 'Hide'} ${label}`}
-      title={readOnly ? 'You cannot change this call sheet.' : hidden ? `Show ${label} again` : `Hide ${label}: it is left out of the sheet entirely`}
+      aria-label={hidden ? t('cb.showAria', { label }) : t('cb.hideAria', { label })}
+      title={readOnly ? t('cb.readOnly') : hidden ? t('cb.showAgain', { label }) : t('cb.hideTitle', { label })}
       disabled={readOnly}
       onClick={onToggle}
     >
       {hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-      {hidden ? 'Hidden' : 'Shown'}
+      {hidden ? t('cb.hidden') : t('cb.shown')}
     </Button>
   )
 }
@@ -117,12 +120,13 @@ function HideToggle({ label, hidden, onToggle, readOnly }: { label: string; hidd
 const DRAG_PERSON = 'application/x-filmbill-person'
 
 function CrewData({ data, act, readOnly }: { data: any; act: BoundActions; readOnly: boolean }) {
+  const t = useT()
   const groups: { name: string; rows: BoundLine[] }[] = data?.groups ?? []
   const hiddenPeople = Object.entries(act.stored).filter(([, flags]) => flags.hidden)
   const [over, setOver] = React.useState<string | null>(null)
   return (
     <div className="space-y-2" data-testid="crew-data">
-      {groups.length === 0 && <p className="text-xs text-text-tertiary">Nobody is on this day yet: book crew on the strip in the calendar.</p>}
+      {groups.length === 0 && <p className="text-xs text-text-tertiary">{t('cb.nobody')}</p>}
       {groups.map((group) => (
         <div
           key={group.name}
@@ -151,40 +155,40 @@ function CrewData({ data, act, readOnly }: { data: any; act: BoundActions; readO
             >
               <div className="flex flex-wrap items-center gap-1">
                 <span className="font-medium text-text-primary">{line.name as string}</span>
-                {line.tentative ? <span className="italic text-text-tertiary">tentative</span> : null}
-                {line.kind === 'manual' ? <span className="text-text-tertiary">typed row</span> : null}
+                {line.tentative ? <span className="italic text-text-tertiary">{t('cb.tentative')}</span> : null}
+                {line.kind === 'manual' ? <span className="text-text-tertiary">{t('cb.typed')}</span> : null}
                 <span className="ml-auto">
-                  <HideToggle label={`${line.name} on this sheet`} hidden={false} readOnly={readOnly} onToggle={() => void act.hide(line.key, 'row', true)} />
+                  <HideToggle label={t('cb.onSheet', { name: String(line.name) })} hidden={false} readOnly={readOnly} onToggle={() => void act.hide(line.key, 'row', true)} />
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-text-tertiary">Call</span>
-                <OverridableTime label={`${line.name} call`} line={line} field="call" act={act} readOnly={readOnly} />
-                <span className="text-text-tertiary">Wrap</span>
-                <OverridableTime label={`${line.name} wrap`} line={line} field="wrap" act={act} readOnly={readOnly} />
+                <span className="text-text-tertiary">{t('cb.call')}</span>
+                <OverridableTime label={t('cb.callOf', { name: String(line.name) })} line={line} field="call" act={act} readOnly={readOnly} />
+                <span className="text-text-tertiary">{t('cb.wrap')}</span>
+                <OverridableTime label={t('cb.wrapOf', { name: String(line.name) })} line={line} field="wrap" act={act} readOnly={readOnly} />
               </div>
               <div className="flex flex-wrap items-center gap-1">
-                <OverridableText label={`${line.name} position`} line={line} field="position" act={act} readOnly={readOnly} className="w-28" />
-                <OverridableText label={`${line.name} group`} line={line} field="group" act={act} readOnly={readOnly} className="w-24" />
+                <OverridableText label={t('cb.positionOf', { name: String(line.name) })} line={line} field="position" act={act} readOnly={readOnly} className="w-28" />
+                <OverridableText label={t('cb.groupOf', { name: String(line.name) })} line={line} field="group" act={act} readOnly={readOnly} className="w-24" />
               </div>
               <div className="flex flex-wrap items-center gap-1 text-text-secondary">
-                <span>Phone {line.phone_hidden ? '(hidden)' : (line.phone as string) || '—'}</span>
-                <HideToggle label={`${line.name}'s phone`} hidden={!!act.stored[line.key]?.hide_phone} readOnly={readOnly} onToggle={() => void act.hide(line.key, 'phone', !act.stored[line.key]?.hide_phone)} />
-                <span>Email {line.email_hidden ? '(hidden)' : (line.email as string) || '—'}</span>
-                <HideToggle label={`${line.name}'s email`} hidden={!!act.stored[line.key]?.hide_email} readOnly={readOnly} onToggle={() => void act.hide(line.key, 'email', !act.stored[line.key]?.hide_email)} />
+                <span>{t('cb.phone', { value: line.phone_hidden ? t('cb.hiddenParen') : (line.phone as string) || '—' })}</span>
+                <HideToggle label={t('cb.phoneOf', { name: String(line.name) })} hidden={!!act.stored[line.key]?.hide_phone} readOnly={readOnly} onToggle={() => void act.hide(line.key, 'phone', !act.stored[line.key]?.hide_phone)} />
+                <span>{t('cb.email', { value: line.email_hidden ? t('cb.hiddenParen') : (line.email as string) || '—' })}</span>
+                <HideToggle label={t('cb.emailOf', { name: String(line.name) })} hidden={!!act.stored[line.key]?.hide_email} readOnly={readOnly} onToggle={() => void act.hide(line.key, 'email', !act.stored[line.key]?.hide_email)} />
               </div>
             </div>
           ))}
         </div>
       ))}
-      {!readOnly && groups.length > 1 && <p className="text-[11px] text-text-tertiary">Drag a person onto another group to move them on this sheet.</p>}
+      {!readOnly && groups.length > 1 && <p className="text-[11px] text-text-tertiary">{t('cb.drag')}</p>}
       {hiddenPeople.length > 0 && (
         <div className="space-y-1">
-          <h5 className="text-xs font-semibold text-text-secondary">Hidden from this table</h5>
+          <h5 className="text-xs font-semibold text-text-secondary">{t('cb.hiddenTable')}</h5>
           {hiddenPeople.map(([key]) => (
             <div key={key} className="flex items-center gap-1 text-xs" data-testid="hidden-person">
-              <span className="text-text-tertiary">A person hidden on this sheet</span>
-              <HideToggle label="this person" hidden readOnly={readOnly} onToggle={() => void act.hide(key, 'row', false)} />
+              <span className="text-text-tertiary">{t('cb.hiddenPerson')}</span>
+              <HideToggle label={t('cb.thisPerson')} hidden readOnly={readOnly} onToggle={() => void act.hide(key, 'row', false)} />
             </div>
           ))}
         </div>
@@ -194,6 +198,7 @@ function CrewData({ data, act, readOnly }: { data: any; act: BoundActions; readO
 }
 
 function KeyTimesData({ data, act, readOnly }: { data: any; act: BoundActions; readOnly: boolean }) {
+  const t = useT()
   const rows: BoundLine[] = (data?.rows ?? []).map((r: any) => ({ ...r, key: r.id }))
   return (
     <div className="space-y-1" data-testid="key-times-data">
@@ -202,15 +207,16 @@ function KeyTimesData({ data, act, readOnly }: { data: any; act: BoundActions; r
         .map((r) => (
           <div key={r.key} className="flex flex-wrap items-center gap-1 text-xs">
             <span className="w-32 truncate text-text-secondary">{r.label as string}</span>
-            <OverridableTime label={`${r.label} time`} line={r} field="time" act={act} readOnly={readOnly} />
+            <OverridableTime label={t('cb.timeOf', { label: String(r.label) })} line={r} field="time" act={act} readOnly={readOnly} />
           </div>
         ))}
-      <p className="text-[11px] text-text-tertiary">Times bound to the day follow the calendar until you type over them.</p>
+      <p className="text-[11px] text-text-tertiary">{t('cb.timesHint')}</p>
     </div>
   )
 }
 
 function PlacesData({ data, act, readOnly, what }: { data: any; act: BoundActions; readOnly: boolean; what: 'locations' | 'hotels' }) {
+  const t = useT()
   const entries: any[] = data?.entries ?? []
   const hidden = Object.entries(act.stored).filter(([key, flags]) => flags.hidden && !key.includes(':'))
   return (
@@ -218,10 +224,10 @@ function PlacesData({ data, act, readOnly, what }: { data: any; act: BoundAction
       {entries.map((entry) => (
         <div key={entry.key} className="space-y-1 rounded bg-bg-secondary p-1 text-xs">
           <div className="flex items-center gap-1">
-            <OverridableText label={`${entry.name} name`} line={entry} field="name" act={act} readOnly={readOnly} className="flex-1" />
+            <OverridableText label={t('cb.nameOf', { name: String(entry.name) })} line={entry} field="name" act={act} readOnly={readOnly} className="flex-1" />
             <HideToggle label={entry.name} hidden={false} readOnly={readOnly} onToggle={() => void act.hide(entry.key, 'row', true)} />
           </div>
-          {what === 'locations' && !entry.coordinates && <p className="text-status-warning">No position: no map link and no QR code.</p>}
+          {what === 'locations' && !entry.coordinates && <p className="text-status-warning">{t('cb.noPosition')}</p>}
           {what === 'hotels' &&
             (entry.guests ?? []).map((guest: any) => (
               <div key={guest.key} className="flex items-center gap-1 pl-2">
@@ -235,8 +241,8 @@ function PlacesData({ data, act, readOnly, what }: { data: any; act: BoundAction
       ))}
       {hidden.map(([key]) => (
         <div key={key} className="flex items-center gap-1 text-xs">
-          <span className="text-text-tertiary">A {what === 'locations' ? 'location' : 'hotel'} hidden on this sheet</span>
-          <HideToggle label="it" hidden readOnly={readOnly} onToggle={() => void act.hide(key, 'row', false)} />
+          <span className="text-text-tertiary">{what === 'locations' ? t('cb.hiddenLocation') : t('cb.hiddenHotel')}</span>
+          <HideToggle label={t('cb.it')} hidden readOnly={readOnly} onToggle={() => void act.hide(key, 'row', false)} />
         </div>
       ))}
     </div>
@@ -244,6 +250,7 @@ function PlacesData({ data, act, readOnly, what }: { data: any; act: BoundAction
 }
 
 function EmergencyData({ data, act, readOnly }: { data: any; act: BoundActions; readOnly: boolean }) {
+  const t = useT()
   const numbers: any[] = data?.numbers ?? []
   const stored = (act.stored.numbers ?? {}) as Record<string, unknown>
   return (
@@ -253,54 +260,55 @@ function EmergencyData({ data, act, readOnly }: { data: any; act: BoundActions; 
         return (
           <div key={n.key} className="flex flex-wrap items-center gap-1 text-xs">
             <span className="w-36 truncate text-text-secondary">{n.label}</span>
-            <OverridableText label={`${n.label} number`} line={line} field={n.key} act={act} readOnly={readOnly} className="w-28" />
+            <OverridableText label={t('cb.numberOf', { label: String(n.label) })} line={line} field={n.key} act={act} readOnly={readOnly} className="w-28" />
           </div>
         )
       })}
       {(data?.hospitals ?? []).map((h: any) => (
         <div key={h.key} className="flex items-center gap-1 text-xs">
           <span className="flex-1">
-            {h.name} {h.verified ? <span className="text-text-tertiary">({h.verified_text})</span> : <strong className="text-status-error">not verified</strong>}
+            {h.name} {h.verified ? <span className="text-text-tertiary">({h.verified_text})</span> : <strong className="text-status-error">{t('cb.notVerified')}</strong>}
           </span>
           <HideToggle label={h.name} hidden={false} readOnly={readOnly} onToggle={() => void act.hide(h.key, 'row', true)} />
         </div>
       ))}
-      <p className="text-[11px] text-text-tertiary">Mark a hospital verified in the project’s Locations tab once someone has checked it.</p>
+      <p className="text-[11px] text-text-tertiary">{t('cb.verifyHint')}</p>
     </div>
   )
 }
 
 function HeaderData({ block, edit, crew, readOnly }: { block: Block; edit: (change: (b: Block) => void) => void; crew: { key: string; name: string }[]; readOnly: boolean }) {
+  const t = useT()
   const picks: { party_id: string; hidden?: boolean; hide_phone?: boolean }[] = block.settings.crew_contacts ?? []
   const set = (next: typeof picks) => edit((b) => void (b.settings = { ...b.settings, crew_contacts: next }))
   const available = crew.filter((c) => !picks.some((p) => p.party_id === c.key))
   return (
     <div className="space-y-1" data-testid="header-data">
-      <h5 className="text-xs font-semibold text-text-secondary">Main contacts from the crew</h5>
+      <h5 className="text-xs font-semibold text-text-secondary">{t('cb.mainContacts')}</h5>
       {picks.map((pick, i) => (
         <div key={pick.party_id} className="flex flex-wrap items-center gap-1 text-xs">
-          <span className="flex-1">{crew.find((c) => c.key === pick.party_id)?.name ?? 'Not on this strip any more'}</span>
+          <span className="flex-1">{crew.find((c) => c.key === pick.party_id)?.name ?? t('cb.gone')}</span>
           <label className="flex items-center gap-0.5">
             <input type="checkbox" checked={!!pick.hide_phone} disabled={readOnly} onChange={(e) => set(picks.map((p, j) => (j === i ? { ...p, hide_phone: e.target.checked } : p)))} />
-            Hide phone
+            {t('cb.hidePhone')}
           </label>
           {!readOnly && (
             <Button size="sm" variant="ghost" className="h-6 px-1 text-[11px]" onClick={() => set(picks.filter((_, j) => j !== i))}>
-              Remove
+              {t('cb.remove')}
             </Button>
           )}
         </div>
       ))}
       {!readOnly && (
         <select
-          aria-label="Add a main contact"
+          aria-label={t('cb.addContact')}
           className={fieldClass}
           value=""
           disabled={available.length === 0 || picks.length >= 8}
-          title={available.length === 0 ? 'Everybody on this sheet is already a main contact.' : picks.length >= 8 ? 'A header shows up to eight main contacts.' : undefined}
+          title={available.length === 0 ? t('cb.allListed') : picks.length >= 8 ? t('cb.maxEight') : undefined}
           onChange={(e) => e.target.value && set([...picks, { party_id: e.target.value, hidden: false, hide_phone: false }])}
         >
-          <option value="">{available.length === 0 ? 'Everybody is already listed' : 'Add a person from the crew…'}</option>
+          <option value="">{available.length === 0 ? t('cb.everyoneListed') : t('cb.addPerson')}</option>
           {available.map((c) => (
             <option key={c.key} value={c.key}>
               {c.name}
@@ -308,7 +316,7 @@ function HeaderData({ block, edit, crew, readOnly }: { block: Block; edit: (chan
           ))}
         </select>
       )}
-      <p className="text-[11px] text-text-tertiary">Save the layout to keep the main contacts.</p>
+      <p className="text-[11px] text-text-tertiary">{t('cb.saveKeep')}</p>
     </div>
   )
 }
@@ -328,6 +336,7 @@ export function BoundData({
   edit: (change: (b: Block) => void) => void
   crew: { key: string; name: string }[]
 }) {
+  const t = useT()
   let body: React.ReactNode = null
   if (block.type === 'crew_table') body = <CrewData data={data} act={act} readOnly={readOnly} />
   else if (block.type === 'key_times') body = <KeyTimesData data={data} act={act} readOnly={readOnly} />
@@ -337,9 +346,9 @@ export function BoundData({
   else if (block.type === 'header') body = <HeaderData block={block} edit={edit} crew={crew} readOnly={readOnly} />
   if (!body) return null
   return (
-    <section className="space-y-2 border-t border-border pt-3" aria-label="On this call sheet">
-      <h4 className="text-xs font-semibold text-text-secondary">On this call sheet</h4>
-      {!data && <p className="text-xs text-text-tertiary">Save the layout to see this block’s data.</p>}
+    <section className="space-y-2 border-t border-border pt-3" aria-label={t('cb.title')}>
+      <h4 className="text-xs font-semibold text-text-secondary">{t('cb.title')}</h4>
+      {!data && <p className="text-xs text-text-tertiary">{t('cb.saveSee')}</p>}
       {body}
     </section>
   )

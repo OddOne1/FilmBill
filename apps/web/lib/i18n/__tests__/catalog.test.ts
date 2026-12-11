@@ -81,6 +81,28 @@ describe('message catalogues', () => {
     // word) are listed; anything else equal to its English original is a
     // translation somebody forgot.
     const sameOnPurpose = new Set([
+       'tx.codeOptional', 'tx.intro1', 'tx.name', 'tx.tab.codes',
+      
+      'mb.h.crew', 'mb.h.person', 'mb.name', 'mb.optional', 'mb.title',  'tc.crew',
+      'ba.bank', 'ba.optional', 'cg.f.website', 'cg.h.legal_form', 'ns.name', 
+      'cgp.name', 'cim.crew', 'cim.h.name', 'cim.title', 'cun.optional', 'gim.h.name', 
+      'bkg.status', 
+      'cpp.name', 'cpp.team',  'ut.t.status',
+      'cit.f.title', 'cit.tab.details', 
+      'cat.set.import', 'cat.tab.equipment', 'cil.col.name', 'cil.col.status', 'cnf.optional', 'cnp.optional', 'gc.title', 
+      
+      'bs.h.name', 
+      
+      'bx.col.status', 'qc.optional', 
+      'bt.f.code', 'bt.l.status', 'bt.phase', 
+      
+      'bi.col.detail', 
+      'bg.budget', 'bg.nav', 'bg.top.code', 
+      
+      'dl.c.feedback', 'dl.format', 'dl.name', 'dl.optional', 
+      'cb.call', 'cb.wrap', 
+      'cs.via.whatsapp', 
+      'cs.col.name', 'cs.d.layout',
       'lf.name', 'lf.use.hotel', 'lf.use.restaurant', 'lf.website', 'lm.coordinates', 'lm.name', 'lm.radioAria', 'pl.details', 'pl.sec.hotel', 'pl.sec.restaurant',
       'ca.cellAria', 'ca.dialogAria', 'ca.name', 'ca.person',
       'sc.hotel', 'sc.sort.name', 'sc.title', 'sg.sort.name', 'sp.chipAria',
@@ -98,7 +120,7 @@ describe('message catalogues', () => {
       'quote.details', 'quote.versionLabel', 'qd.versionPart',
       'dashboard.widgetTodos', 'dashboard.calDay', 'dashboard.widgetForProject',
       // Multi-stop projects: "Name", "Status" and the placeholders that are the stop's own word.
-      'stops.default.word', 'stops.default.words', 'stops.nameLabel', 'stops.title', 'stops.status', 'stops.stopColumn', 'stops.figures.colBudget',
+      'stops.default.word', 'stops.default.words', 'stops.nameLabel', 'stops.title', 'stops.status', 'stops.stopColumn', 'stops.figures.colBudget', 'bp.stopIn',
     ])
     const untranslated = Object.keys(english).filter(
       (key) => !sameOnPurpose.has(key) && english[key] === german[key],

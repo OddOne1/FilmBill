@@ -27,6 +27,8 @@ import { CloseBudgetDialog, ClosedNotice } from './budget-close'
 import { ExtrasTab, ExtrasTotals, planOnly, trackedOnly } from './budget-extras'
 import { BudgetQuotesLine, CreateQuoteButton } from '@/components/quotes/quotes-list'
 import { usePermissions } from '@/hooks/use-permissions'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * One budget: the Sheet, its Costs, and the Top sheet.
@@ -46,6 +48,7 @@ const TAB_KEYS: readonly Tab[] = ['sheet', 'costs', 'extras', 'top']
 export default function BudgetPage() {
   const params = useParams<{ id: string; budgetId: string }>()
   const router = useRouter()
+  const t = useT()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   const access = useProjectAccess()
   const [sheet, setSheet] = React.useState<BudgetSheet | null>(null)
@@ -71,7 +74,7 @@ export default function BudgetPage() {
     try {
       setSheet(await api.get<BudgetSheet>(`/budgets/${budgetId}`))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not load the budget')
+      setError(err instanceof ApiError ? err.detail : t('bg.loadFailed'))
       return
     }
     try {
@@ -79,7 +82,7 @@ export default function BudgetPage() {
       setCalcError(null)
     } catch (err) {
       setCalc(null)
-      setCalcError(err instanceof ApiError ? err.detail : 'The budget could not be calculated')
+      setCalcError(err instanceof ApiError ? err.detail : t('bg.calcFailed'))
     }
     try {
       const answer = await api.get<BudgetTracking>(`/budgets/${budgetId}/tracking`)
@@ -89,18 +92,18 @@ export default function BudgetPage() {
     } catch {
       setTracking(null)
     }
-  }, [budgetId])
+  }, [budgetId, t])
 
   React.useEffect(() => {
     if (!access.loaded || !access.canViewBudgets) return
     void reload()
   }, [access.loaded, access.canViewBudgets, activeCompanyId, reload])
 
-  if (access.refused) return <ProjectsNoAccess title="Budget" />
+  if (access.refused) return <ProjectsNoAccess title={t('bg.budget')} />
   if (access.budgetsRefused) {
     return (
       <div className="max-w-3xl p-8">
-        <h1 className="text-lg font-semibold text-text-primary">Budget</h1>
+        <h1 className="text-lg font-semibold text-text-primary">{t('bg.budget')}</h1>
         <BudgetsNoAccess />
       </div>
     )
@@ -152,7 +155,7 @@ export default function BudgetPage() {
       link.click()
       URL.revokeObjectURL(url)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The export failed')
+      setError(err instanceof ApiError ? err.detail : t('bg.exportFailed'))
     }
   }
 
@@ -163,7 +166,7 @@ export default function BudgetPage() {
         href={`/projects/${params.id}`}
         className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
       >
-        <ArrowLeft className="h-3 w-3" /> Project
+        <ArrowLeft className="h-3 w-3" /> {t('bg.project')}
       </Link>
 
       {!sheet || !budget ? (
@@ -173,7 +176,7 @@ export default function BudgetPage() {
           </p>
         ) : (
           <div className="mt-8 flex items-center gap-2 text-sm text-text-secondary">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading the budget…
+            <Loader2 className="h-4 w-4 animate-spin" /> {t('bg.loading')}
           </div>
         )
       ) : (
@@ -182,13 +185,13 @@ export default function BudgetPage() {
             <div className="flex items-baseline gap-3">
               {access.canEditBudgets ? (
                 <input
-                  aria-label="Budget name"
+                  aria-label={t('bg.nameAria')}
                   defaultValue={budget.name}
                   key={budget.name}
                   onBlur={(event) => {
                     const name = event.target.value.trim()
                     if (!name || name === budget.name) return
-                    void act(() => api.patch(`/budgets/${budget.id}`, { name }), 'Could not rename the budget')
+                    void act(() => api.patch(`/budgets/${budget.id}`, { name }), t('bg.renameFailed'))
                   }}
                   className="rounded border border-transparent bg-transparent px-1 text-lg font-semibold text-text-primary hover:border-border"
                 />
@@ -196,7 +199,7 @@ export default function BudgetPage() {
                 <h1 className="text-lg font-semibold text-text-primary">{budget.name}</h1>
               )}
               <span data-testid="budget-net" className="text-sm text-text-secondary">
-                Net {calc ? `${formatAmount(calc.result.net)} ${currency}` : NO_VALUE}
+                {t('bg.net', { amount: calc ? `${formatAmount(calc.result.net)} ${currency}` : NO_VALUE })}
               </span>
             </div>
             {access.canEditBudgets && (
@@ -209,7 +212,7 @@ export default function BudgetPage() {
                     onClick={() => setClosing(true)}
                     className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm"
                   >
-                    <Flag className="h-3.5 w-3.5" /> Close budget
+                    <Flag className="h-3.5 w-3.5" /> {t('bg.close')}
                   </button>
                 )}
                 {closed ? null : budget.is_locked ? (
@@ -217,20 +220,20 @@ export default function BudgetPage() {
                     type="button"
                     data-testid="budget-unlock"
                     disabled={busy}
-                    onClick={() => void act(() => api.post(`/budgets/${budget.id}/unlock`, {}), 'Could not unlock')}
+                    onClick={() => void act(() => api.post(`/budgets/${budget.id}/unlock`, {}), t('bg.unlockFailed'))}
                     className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm"
                   >
-                    <Unlock className="h-3.5 w-3.5" /> Unlock
+                    <Unlock className="h-3.5 w-3.5" /> {t('bg.unlock')}
                   </button>
                 ) : (
                   <button
                     type="button"
                     data-testid="budget-lock"
                     disabled={busy}
-                    onClick={() => void act(() => api.post(`/budgets/${budget.id}/lock`, {}), 'Could not lock')}
+                    onClick={() => void act(() => api.post(`/budgets/${budget.id}/lock`, {}), t('bg.lockFailed'))}
                     className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm"
                   >
-                    <Lock className="h-3.5 w-3.5" /> Lock
+                    <Lock className="h-3.5 w-3.5" /> {t('bg.lock')}
                   </button>
                 )}
                 <button
@@ -243,13 +246,13 @@ export default function BudgetPage() {
                         const copy = await api.post<Budget>(`/budgets/${budget.id}/duplicate`, {})
                         router.push(`/projects/${params.id}/budgets/${copy.id}`)
                       } catch (err) {
-                        setError(err instanceof ApiError ? err.detail : 'Could not duplicate')
+                        setError(err instanceof ApiError ? err.detail : t('bg.duplicateFailed'))
                       }
                     })()
                   }
                   className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm"
                 >
-                  <Copy className="h-3.5 w-3.5" /> Duplicate
+                  <Copy className="h-3.5 w-3.5" /> {t('bg.duplicate')}
                 </button>
                 {!budget.is_locked && (
                   <button
@@ -257,7 +260,7 @@ export default function BudgetPage() {
                     onClick={() => setImporting(!importing)}
                     className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm"
                   >
-                    <Upload className="h-3.5 w-3.5" /> Import CSV
+                    <Upload className="h-3.5 w-3.5" /> {t('bg.import')}
                   </button>
                 )}
               </div>
@@ -269,9 +272,9 @@ export default function BudgetPage() {
                 canEdit={canEditQuotes}
                 disabledReason={
                   archived
-                    ? 'This budget is archived. Restore it to quote from it.'
+                    ? t('bg.quoteArchived')
                     : !budget.is_primary && !budget.is_locked
-                      ? 'A quote is made from the primary budget or a locked one. Make this budget primary or lock it first.'
+                      ? t('bg.quoteNeedsPrimary')
                       : null
                 }
               />
@@ -281,7 +284,7 @@ export default function BudgetPage() {
               onClick={() => void exportCsv()}
               className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm"
             >
-              <Download className="h-3.5 w-3.5" /> Export CSV
+              <Download className="h-3.5 w-3.5" /> {t('bg.export')}
             </button>
           </div>
 
@@ -289,7 +292,7 @@ export default function BudgetPage() {
           {access.loaded && !access.canEditBudgets && <BudgetsReadOnlyNotice />}
           {archived && (
             <p data-testid="budget-archived-notice" className="mt-3 rounded-md border border-border px-3 py-2 text-sm text-text-secondary">
-              This budget is archived: it is not in the project&rsquo;s totals and cannot be changed. Restore it under Show archived on the project&rsquo;s Budgets tab.
+              {t('bg.archivedNotice')}
             </p>
           )}
           {closed ? (
@@ -320,7 +323,7 @@ export default function BudgetPage() {
           )}
           {calcError && (
             <p data-testid="budget-calc-error" role="alert" className="mt-3 rounded-md border border-danger/40 px-3 py-2 text-sm text-danger">
-              The budget cannot be calculated: {calcError}
+              {t('bg.calcError', { error: calcError })}
             </p>
           )}
           {(calc?.result.warnings ?? [])
@@ -331,15 +334,8 @@ export default function BudgetPage() {
               </p>
             ))}
 
-          <nav aria-label="Budget" className="mt-5 flex gap-1 border-b border-border">
-            {(
-              [
-                ['sheet', 'Sheet'],
-                ['costs', 'Costs'],
-                ['extras', 'Extras'],
-                ['top', 'Top sheet'],
-              ] as const
-            ).map(([key, label]) => (
+          <nav aria-label={t('bg.nav')} className="mt-5 flex gap-1 border-b border-border">
+            {(['sheet', 'costs', 'extras', 'top'] as const).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -352,7 +348,7 @@ export default function BudgetPage() {
                     : 'border-b-2 border-transparent px-3 py-2 text-sm text-text-secondary hover:text-text-primary'
                 }
               >
-                {label}
+                {t(`bg.tab.${key}` as MessageKey)}
               </button>
             ))}
           </nav>
@@ -436,15 +432,16 @@ export default function BudgetPage() {
 /** The section summary, entirely the API's: price, cost, margin and the
  *  share of the subtotal come from `top_sheet`; the totals from `result`. */
 function TopSheet({ calc, currency }: { calc: BudgetCalculated | null; currency: string }) {
-  if (!calc) return <p className="mt-4 text-sm text-text-secondary">No calculation to show.</p>
+  const t = useT()
+  if (!calc) return <p className="mt-4 text-sm text-text-secondary">{t('bg.top.none')}</p>
   const result = calc.result
   return (
     <div className="mt-4 max-w-4xl">
       <table data-testid="top-sheet" className="w-full text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs text-text-tertiary">
-            <th className="py-2 pr-3 font-medium">Code</th>
-            <th className="py-2 pr-3 font-medium">Section</th>
+            <th className="py-2 pr-3 font-medium">{t('bg.top.code')}</th>
+            <th className="py-2 pr-3 font-medium">{t('bg.top.section')}</th>
             <th className="py-2 pr-3 text-right font-medium">
               <Term id="price" suffix={` (${currency})`} />
             </th>
@@ -481,7 +478,7 @@ function TopSheet({ calc, currency }: { calc: BudgetCalculated | null; currency:
         </tbody>
       </table>
       <dl className="mt-4 ml-auto grid max-w-sm grid-cols-[1fr_auto] gap-y-1 text-sm">
-        <dt className="text-text-secondary">Subtotal</dt>
+        <dt className="text-text-secondary">{t('bg.top.subtotal')}</dt>
         <dd className="text-right tabular-nums">{formatAmount(result.subtotal)}</dd>
         {result.adjustments.map((adjustment, index) => (
           <React.Fragment key={index}>
@@ -489,20 +486,20 @@ function TopSheet({ calc, currency }: { calc: BudgetCalculated | null; currency:
             <dd className="text-right tabular-nums">{formatAmount(adjustment.amount)}</dd>
           </React.Fragment>
         ))}
-        <dt className="font-medium text-text-primary">Net</dt>
+        <dt className="font-medium text-text-primary">{t('bg.top.net')}</dt>
         <dd data-testid="top-sheet-net" className="text-right font-medium tabular-nums">
           {formatAmount(result.net)}
         </dd>
-        <dt className="text-text-secondary">Cost</dt>
+        <dt className="text-text-secondary">{t('bg.top.cost')}</dt>
         <dd className="text-right tabular-nums">{formatAmount(result.cost)}</dd>
-        <dt className="text-text-secondary">Margin</dt>
+        <dt className="text-text-secondary">{t('bg.top.margin')}</dt>
         <dd className="text-right tabular-nums">
           {formatAmount(result.margin)}
           {result.margin_percent ? ` (${formatAmount(result.margin_percent)} %)` : ''}
         </dd>
         {Object.entries(result.net_by_tax_ref).map(([ref, net]) => (
           <React.Fragment key={ref}>
-            <dt className="text-xs text-text-tertiary">Net {ref || '(no tax code)'}</dt>
+            <dt className="text-xs text-text-tertiary">{t('bg.top.netRef', { ref: ref || t('bg.top.noTax') })}</dt>
             <dd className="text-right text-xs tabular-nums text-text-tertiary">{formatAmount(net)}</dd>
           </React.Fragment>
         ))}

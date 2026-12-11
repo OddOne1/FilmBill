@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..middleware.company import Membership, require
 from ..models.document import Document, DocumentVersion
+from ..models.project import ProjectStop
 from ..schemas.invoice import (
     BillingItemIn,
     BillingItemOut,
@@ -573,6 +574,8 @@ def _plan_out(db: Session, membership: Membership, quote_row: Document) -> Billi
     items = plans.items_of(db, plan)
     docs = plans.invoices_by_item(db, items)
     amounts = plans.forecast(db, quote_row, items, docs)
+    stop_ids = {i.stop_id for i in items if i.stop_id}
+    stop_names = {r.id: r.name for r in db.query(ProjectStop).filter(ProjectStop.id.in_(stop_ids))} if stop_ids else {}
     out = []
     for item in items:
         doc = docs.get(item.id)
@@ -581,6 +584,7 @@ def _plan_out(db: Session, membership: Membership, quote_row: Document) -> Billi
             BillingItemOut(
                 id=item.id, position=item.position, label=item.label, kind=item.kind,
                 percent=plans.percent_text(item.percent), amount=q_s(item.amount), trigger=item.trigger, due_on=item.due_on,
+                stop_id=item.stop_id, stop_name=stop_names.get(item.stop_id),
                 invoice=_ref(db, doc) if doc is not None else None,
                 blocked_reason=plans.blocked_reason(db, item, items, docs),
                 net=net, gross=gross,

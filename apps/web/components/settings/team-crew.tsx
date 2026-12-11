@@ -7,6 +7,8 @@ import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useT } from '@/components/shared/i18n-provider'
+import type { TranslateFn } from '@/components/shared/i18n-provider'
 import type { LaborItemChoice, TeamContact, TeamMember, TeamStopResult } from '@/types'
 
 /**
@@ -23,15 +25,15 @@ function errorText(err: unknown, fallback: string) {
 }
 
 /** "Spot (6 Jul) and Doku" — the projects of the future bookings. */
-export function stopSentence(name: string, result: TeamStopResult): string {
+export function stopSentence(name: string, result: TeamStopResult, t: TranslateFn): string {
   const bookings = result.future_bookings ?? []
-  if (bookings.length === 0) {
-    return `${name} no longer works as crew. They have no future bookings. Nothing was deleted.`
-  }
+  if (bookings.length === 0) return t('tc.stoppedNone', { name })
   const projects = Array.from(new Set(bookings.map((b) => b.project_name)))
-  const named = projects.length === 1 ? projects[0] : `${projects.slice(0, -1).join(', ')} and ${projects[projects.length - 1]}`
-  const count = bookings.length === 1 ? 'one future booking' : `${bookings.length} future bookings`
-  return `${name} no longer works as crew. They have ${count} (${named}); those stay as they are. Nothing was deleted.`
+  const named =
+    projects.length === 1
+      ? projects[0]
+      : `${projects.slice(0, -1).join(', ')}${t('tc.and')}${projects[projects.length - 1]}`
+  return t('tc.stoppedSome', { name, count: bookings.length, projects: named })
 }
 
 export function CrewCell({
@@ -45,6 +47,7 @@ export function CrewCell({
   onChanged: () => void | Promise<void>
   onNotice: (text: string) => void
 }) {
+  const t = useT()
   const [dialog, setDialog] = React.useState(false)
   const [stopping, setStopping] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -55,7 +58,7 @@ export function CrewCell({
       await api.post(`/team/${member.user_id}/crew/roles/${roleId}/confirm`, {})
       await onChanged()
     } catch (err) {
-      setError(errorText(err, 'The role could not be confirmed. Try again.'))
+      setError(errorText(err, t('tc.confirmFailed')))
     }
   }
 
@@ -63,10 +66,10 @@ export function CrewCell({
     setError(null)
     try {
       const result = await api.post<TeamStopResult>(`/team/${member.user_id}/crew/stop`, {})
-      onNotice(stopSentence(member.contact?.name ?? member.name, result))
+      onNotice(stopSentence(member.contact?.name ?? member.name, result, t))
       await onChanged()
     } catch (err) {
-      setError(errorText(err, 'That could not be changed. Try again.'))
+      setError(errorText(err, t('tc.changeFailed')))
     }
   }
 
@@ -75,7 +78,7 @@ export function CrewCell({
       {member.crew_state === 'crew' ? (
         <>
           <div className="text-xs text-text-secondary">
-            Crew
+            {t('tc.crew')}
             {member.contact && (
               <>
                 {' · '}
@@ -96,45 +99,45 @@ export function CrewCell({
                 {!role.confirmed && (
                   <>
                     <span data-testid="self-reported" className="text-2xs text-text-tertiary">
-                      self-reported
+                      {t('tc.selfReported')}
                     </span>
                     <button
                       type="button"
                       onClick={() => void confirm(role.id)}
                       className="rounded border border-border px-1 text-2xs text-text-primary hover:bg-bg-hover"
                     >
-                      Confirm
+                      {t('tc.confirm')}
                     </button>
                   </>
                 )}
               </span>
             ))}
-            {(member.roles ?? []).length === 0 && <span className="text-xs text-text-tertiary">No roles yet</span>}
+            {(member.roles ?? []).length === 0 && <span className="text-xs text-text-tertiary">{t('tc.noRoles')}</span>}
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={() => setDialog(true)} className="text-xs text-accent hover:underline">
-              Roles…
+              {t('tc.roles')}
             </button>
             {member.has_active_login && (
               <button type="button" onClick={() => setStopping(true)} className="text-xs text-text-tertiary hover:text-status-error">
-                Stop working as crew
+                {t('tc.stop')}
               </button>
             )}
           </div>
         </>
       ) : member.crew_state === 'needs_link' ? (
         <>
-          <div className="text-xs text-text-secondary">Needs link</div>
+          <div className="text-xs text-text-secondary">{t('tc.needsLink')}</div>
           {member.has_active_login && (
             <button type="button" onClick={() => setDialog(true)} className="text-xs text-accent hover:underline">
-              Connect contact…
+              {t('tc.connect')}
             </button>
           )}
         </>
       ) : (
         <>
           <div className="text-xs text-text-secondary">
-            Not crew
+            {t('tc.notCrew')}
             {member.contact && (
               <>
                 {' · '}
@@ -146,15 +149,15 @@ export function CrewCell({
           </div>
           {member.has_active_login ? (
             <button type="button" onClick={() => setDialog(true)} className="text-xs text-accent hover:underline">
-              Works as crew
+              {t('tc.worksAs')}
             </button>
           ) : (
-            <div className="text-2xs text-text-tertiary">No active login</div>
+            <div className="text-2xs text-text-tertiary">{t('tc.noLogin')}</div>
           )}
         </>
       )}
       {!member.has_active_login && member.crew_state === 'crew' && (
-        <div className="text-2xs text-text-tertiary">No active login</div>
+        <div className="text-2xs text-text-tertiary">{t('tc.noLogin')}</div>
       )}
       {error && (
         <p role="alert" className="text-xs text-status-error">
@@ -175,9 +178,9 @@ export function CrewCell({
       <ConfirmDialog
         open={stopping}
         onOpenChange={setStopping}
-        title={`Stop ${member.contact?.name ?? member.name} working as crew?`}
-        description="Their bookings stay as they are and nothing is deleted. The contact stays connected to the login."
-        confirmLabel="Stop working as crew"
+        title={t('tc.stopTitle', { name: member.contact?.name ?? member.name })}
+        description={t('tc.stopDesc')}
+        confirmLabel={t('tc.stop')}
         onConfirm={stop}
       />
     </div>
@@ -214,6 +217,7 @@ export function WorksAsCrewDialog({
   onClose: () => void
   onSaved: () => void | Promise<void>
 }) {
+  const t = useT()
   const [choice, setChoice] = React.useState<Choice>(() => initialChoice(member))
   const [roles, setRoles] = React.useState<Set<string>>(
     () => new Set((member.roles ?? []).map((role) => role.item_id)),
@@ -234,7 +238,7 @@ export function WorksAsCrewDialog({
       })
       await onSaved()
     } catch (err) {
-      setError(errorText(err, 'That could not be saved. Try again.'))
+      setError(errorText(err, t('tc.d.saveFailed')))
     } finally {
       setSaving(false)
     }
@@ -256,20 +260,20 @@ export function WorksAsCrewDialog({
           className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-bg-primary p-5 shadow-xl"
         >
           <Dialog.Title className="text-base font-semibold text-text-primary">
-            {member.name} works as crew
+            {t('tc.d.title', { name: member.name })}
           </Dialog.Title>
 
           <div className="mt-3 space-y-2 text-sm text-text-secondary">
             {member.contact ? (
               <p>
-                Connected to the contact <strong className="text-text-primary">{member.contact.name}</strong>.
+                {t('tc.d.connected')} <strong className="text-text-primary">{member.contact.name}</strong>.
               </p>
             ) : member.suggestion ? (
               <>
                 <p data-testid="suggestion-sentence">
-                  Link to the existing contact{' '}
+                  {t('tc.d.suggest')}{' '}
                   <strong className="text-text-primary">{member.suggestion.name}</strong>
-                  {member.suggestion.email ? ` (${member.suggestion.email})` : ''}?
+                  {member.suggestion.email ? ` (${member.suggestion.email})` : ''}{t('tc.d.suggestEnd')}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -277,24 +281,24 @@ export function WorksAsCrewDialog({
                     variant={choice?.mode === 'link' ? 'primary' : 'secondary'}
                     onClick={() => setChoice({ mode: 'link', partyId: member.suggestion!.id })}
                   >
-                    Link
+                    {t('tc.d.link')}
                   </Button>
                   <Button
                     type="button"
                     variant={choice?.mode === 'create' ? 'primary' : 'secondary'}
                     onClick={() => setChoice({ mode: 'create' })}
                   >
-                    Create a new crew contact instead
+                    {t('tc.d.createInstead')}
                   </Button>
                 </div>
               </>
             ) : matches.length === 0 ? (
               <p data-testid="no-match-sentence">
-                No contact has this email. Create a crew contact for {member.name}?
+                {t('tc.d.noMatch', { name: member.name })}
               </p>
             ) : (
               <fieldset data-testid="match-picker" className="space-y-1">
-                <legend className="mb-1">Several contacts have this email. Which one is {member.name}?</legend>
+                <legend className="mb-1">{t('tc.d.several', { name: member.name })}</legend>
                 {matches.map((contact) => (
                   <label key={contact.id} className="flex items-center gap-2">
                     <input
@@ -313,17 +317,17 @@ export function WorksAsCrewDialog({
                     checked={choice?.mode === 'create'}
                     onChange={() => setChoice({ mode: 'create' })}
                   />
-                  None of these: create a new crew contact
+                  {t('tc.d.none')}
                 </label>
               </fieldset>
             )}
           </div>
 
           <div className="mt-4">
-            <div className="text-xs font-medium text-text-secondary">Roles</div>
+            <div className="text-xs font-medium text-text-secondary">{t('tc.d.roles')}</div>
             {laborItems.length === 0 ? (
               <p className="mt-1 text-xs text-text-tertiary">
-                The catalog has no labor items yet. Add them in the catalog to choose roles.
+                {t('tc.d.noLabor')}
               </p>
             ) : (
               <div data-testid="team-role-picker" className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
@@ -339,7 +343,7 @@ export function WorksAsCrewDialog({
                 ))}
               </div>
             )}
-            <p className="mt-2 text-2xs text-text-tertiary">Day rates are set on the contact, as for any crew.</p>
+            <p className="mt-2 text-2xs text-text-tertiary">{t('tc.d.rates')}</p>
           </div>
 
           {error && (
@@ -351,15 +355,15 @@ export function WorksAsCrewDialog({
           <div className="mt-5 flex items-center justify-end gap-2">
             {!choice && (
               <span data-testid="save-why" className="mr-auto text-xs text-text-tertiary">
-                Choose a contact, or create a new one.
+                {t('tc.d.choose')}
               </span>
             )}
             <Button type="button" variant="secondary" onClick={onClose}>
-              Cancel
+              {t('tc.d.cancel')}
             </Button>
             <Button type="button" onClick={() => void save()} disabled={!choice || saving}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {saving ? 'Saving…' : 'Save'}
+              {saving ? t('settings.saving') : t('common.save')}
             </Button>
           </div>
         </Dialog.Content>

@@ -969,11 +969,19 @@ def fill_text(template: str, values: dict[str, str], variables: tuple[str, ...] 
 
 
 def text_values(db: Session, doc: Document, project_row: Optional[Project] = None) -> dict[str, str]:
+    from . import project_stop_service
+
     project_row = project_row or (db.get(Project, doc.project_id) if doc.project_id else None)
+    stop_row = db.get(ProjectStop, doc.stop_id) if doc.stop_id else None
     return {
         "customer_name": (doc.recipient or {}).get("name") or "",
-        # A quote without a project (Q2) names its subject instead.
-        "project_name": project_row.name if project_row is not None else (doc.title or ""),
+        # A quote without a project (Q2) names its subject instead. A document
+        # listed under a stop names the stop too ("Series – Stop 3 – Köln").
+        "project_name": (
+            project_stop_service.display_name(project_row.name, stop_row.name if stop_row is not None else None)
+            if project_row is not None
+            else (doc.title or "")
+        ),
         "valid_until": quote_labels.fmt_date(doc.valid_until, doc.language),
         "due_date": quote_labels.fmt_date(doc.due_date, doc.language) if doc.due_date else "",
         "contact_name": contact_name(db, doc) or "",
@@ -1158,12 +1166,12 @@ def create(
             raise QuoteError("This budget belongs to another project. Choose the budget's own project, or leave the project out.")
         project_row = db.get(Project, budget_row.project_id)
     recipient = resolve_recipient(db, company, party_row)
+    from . import project_stop_service
+
     stop_row = None
     if stop_id is not None:
         if project_row is None:
             raise QuoteError("A stop belongs to a project. Choose the project, then the stop.")
-        from . import project_stop_service
-
         try:
             stop_row = project_stop_service.usable_stop(db, membership, project_row, stop_id)
         except LookupError:
@@ -1192,7 +1200,11 @@ def create(
         party_id=party_row.id,
         recipient=recipient,
         valid_until=date.today() + timedelta(days=int(company.quote_valid_days or 30)),
-        title=subject or (project_row.name if project_row is not None else None),
+        title=subject or (
+            project_stop_service.display_name(project_row.name, stop_row.name if stop_row is not None else None)
+            if project_row is not None
+            else None
+        ),
         reference=recipient.get("po_reference"),
         contact_user_id=actor.user_id,
         view_mode=view_mode or "lines",

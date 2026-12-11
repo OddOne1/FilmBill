@@ -4,6 +4,8 @@ import * as React from 'react'
 import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { PeriodUnit, Unit } from '@/types'
 import {
   CatalogNoAccess,
@@ -33,7 +35,13 @@ const PERIOD_UNITS: PeriodUnit[] = [
   'flat',
 ]
 
+/** The period's word in the reader's language (the key is what the engine multiplies by). */
+function periodWord(period: string, t: (key: MessageKey) => string): string {
+  return PERIOD_UNITS.includes(period as PeriodUnit) ? t(`ql.unit.${period}` as MessageKey) : period
+}
+
 export default function UnitsPage() {
+  const t = useT()
   const { loaded, canEdit, refused } = useCatalogAccess()
   const [units, setUnits] = React.useState<Unit[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -45,27 +53,26 @@ export default function UnitsPage() {
       setUnits(await api.get<Unit[]>('/catalog/units?include_inactive=true'))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not load the units')
+      setError(err instanceof ApiError ? err.detail : t('cun.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   React.useEffect(() => {
     if (!loaded) return
     void load()
   }, [loaded, load])
 
-  if (refused) return <CatalogNoAccess title="Units" />
+  if (refused) return <CatalogNoAccess title={t('cun.title')} />
 
   return (
     <div className="max-w-4xl py-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-text-primary">Units</h2>
+          <h2 className="text-base font-semibold text-text-primary">{t('cun.title')}</h2>
           <p className="mt-1 text-sm text-text-secondary">
-            What a quantity is counted in. The period decides what the engine
-            multiplies by.
+            {t('cun.intro')}
           </p>
         </div>
         {canEdit && (
@@ -75,7 +82,7 @@ export default function UnitsPage() {
             onClick={() => setAdding(true)}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
           >
-            New unit
+            {t('cun.new')}
           </button>
         )}
       </div>
@@ -101,17 +108,17 @@ export default function UnitsPage() {
 
       {loading ? (
         <div className="mt-6 flex items-center gap-2 text-sm text-text-secondary">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading&hellip;
+          <Loader2 className="h-4 w-4 animate-spin" /> {t('common.loading')}
         </div>
       ) : (
         <table className="mt-5 w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
-              <th className="py-2 pr-3 font-medium">Key</th>
-              <th className="py-2 pr-3 font-medium">English</th>
-              <th className="py-2 pr-3 font-medium">German</th>
-              <th className="py-2 pr-3 font-medium">Period</th>
-              <th className="py-2 pr-3 font-medium">Origin</th>
+              <th className="py-2 pr-3 font-medium">{t('cun.h.key')}</th>
+              <th className="py-2 pr-3 font-medium">{t('cun.h.en')}</th>
+              <th className="py-2 pr-3 font-medium">{t('cun.h.de')}</th>
+              <th className="py-2 pr-3 font-medium">{t('cun.h.period')}</th>
+              <th className="py-2 pr-3 font-medium">{t('cun.h.origin')}</th>
               <th />
             </tr>
           </thead>
@@ -143,6 +150,7 @@ function UnitRow({
   onChanged: () => Promise<void>
   onError: (message: string) => void
 }) {
+  const t = useT()
   const [editing, setEditing] = React.useState(false)
   const [labelEn, setLabelEn] = React.useState(unit.label_en)
   const [labelDe, setLabelDe] = React.useState(unit.label_de ?? '')
@@ -155,7 +163,7 @@ function UnitRow({
       setEditing(false)
       await onChanged()
     } catch (err) {
-      onError(err instanceof ApiError ? err.detail : 'Could not save the unit')
+      onError(err instanceof ApiError ? err.detail : t('cun.saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -169,7 +177,7 @@ function UnitRow({
       <td className="py-2 pr-3">
         {editing ? (
           <Input
-            aria-label="English label"
+            aria-label={t('cun.enAria')}
             value={labelEn}
             onChange={(event) => setLabelEn(event.target.value)}
             className="h-8 w-32"
@@ -181,7 +189,7 @@ function UnitRow({
       <td className="py-2 pr-3 text-text-secondary">
         {editing ? (
           <Input
-            aria-label="German label"
+            aria-label={t('cun.deAria')}
             value={labelDe}
             onChange={(event) => setLabelDe(event.target.value)}
             className="h-8 w-32"
@@ -192,10 +200,10 @@ function UnitRow({
           unit.label_de ?? '—'
         )}
       </td>
-      <td className="py-2 pr-3 text-text-secondary">{unit.period_unit}</td>
+      <td className="py-2 pr-3 text-text-secondary">{periodWord(unit.period_unit, t)}</td>
       <td className="py-2 pr-3 text-xs text-text-tertiary">
-        {unit.is_system ? 'system' : 'yours'}
-        {unit.is_active ? '' : ' · off'}
+        {unit.is_system ? t('cun.system') : t('cun.yours')}
+        {unit.is_active ? '' : t('cun.off')}
       </td>
       <td className="py-2 text-right">
         {canEdit && (
@@ -205,7 +213,7 @@ function UnitRow({
                 <button
                   type="button"
                   disabled={busy || !labelEn.trim()}
-                  title={labelEn.trim() ? undefined : 'A unit needs an English label.'}
+                  title={labelEn.trim() ? undefined : t('cun.needsEn')}
                   onClick={() =>
                     void patch({
                       label_en: labelEn.trim(),
@@ -214,17 +222,17 @@ function UnitRow({
                   }
                   className="rounded bg-accent px-2 py-1 text-xs font-medium text-white disabled:opacity-50"
                 >
-                  Save
+                  {t('common.save')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
                   className="text-xs text-text-secondary"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 {!labelEn.trim() && (
-                  <span className="text-xs text-text-tertiary">A unit needs an English label.</span>
+                  <span className="text-xs text-text-tertiary">{t('cun.needsEn')}</span>
                 )}
               </>
             ) : (
@@ -234,7 +242,7 @@ function UnitRow({
                   onClick={() => setEditing(true)}
                   className="text-xs text-text-secondary hover:text-accent"
                 >
-                  Rename
+                  {t('cun.rename')}
                 </button>
                 <button
                   type="button"
@@ -242,7 +250,7 @@ function UnitRow({
                   onClick={() => void patch({ is_active: !unit.is_active })}
                   className="text-xs text-text-secondary hover:text-accent disabled:opacity-50"
                 >
-                  {unit.is_active ? 'Switch off' : 'Switch on'}
+                  {unit.is_active ? t('cgp.switchOff') : t('cgp.switchOn')}
                 </button>
               </>
             )}
@@ -262,6 +270,7 @@ function NewUnitForm({
   onCreated: () => Promise<void>
   onError: (message: string) => void
 }) {
+  const t = useT()
   const [key, setKey] = React.useState('')
   const [labelDe, setLabelDe] = React.useState('')
   const [labelEn, setLabelEn] = React.useState('')
@@ -285,7 +294,7 @@ function NewUnitForm({
           })
           await onCreated()
         } catch (err) {
-          onError(err instanceof ApiError ? err.detail : 'Could not add the unit')
+          onError(err instanceof ApiError ? err.detail : t('cun.addFailed'))
         } finally {
           setBusy(false)
         }
@@ -294,7 +303,7 @@ function NewUnitForm({
     >
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-xs text-text-secondary">
-          Key
+          {t('cun.h.key')}
           <Input
             value={key}
             onChange={(event) => setKey(event.target.value)}
@@ -304,7 +313,7 @@ function NewUnitForm({
           />
         </label>
         <label className="text-xs text-text-secondary">
-          English label <span className="text-text-tertiary">(required)</span>
+          {t('cun.enLabel')} <span className="text-text-tertiary">{t('cun.required')}</span>
           <Input
             value={labelEn}
             onChange={(event) => setLabelEn(event.target.value)}
@@ -314,7 +323,7 @@ function NewUnitForm({
           />
         </label>
         <label className="text-xs text-text-secondary">
-          German label <span className="text-text-tertiary">(optional)</span>
+          {t('cun.deLabel')} <span className="text-text-tertiary">{t('cun.optional')}</span>
           <Input
             value={labelDe}
             onChange={(event) => setLabelDe(event.target.value)}
@@ -323,7 +332,7 @@ function NewUnitForm({
           />
         </label>
         <label className="text-xs text-text-secondary">
-          Period
+          {t('cun.period')}
           <select
             value={periodUnit}
             onChange={(event) => setPeriodUnit(event.target.value as PeriodUnit)}
@@ -331,7 +340,7 @@ function NewUnitForm({
           >
             {PERIOD_UNITS.map((value) => (
               <option key={value} value={value}>
-                {value}
+                {periodWord(value, t)}
               </option>
             ))}
           </select>
@@ -341,19 +350,19 @@ function NewUnitForm({
           disabled={busy || !key.trim() || !labelEn.trim()}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          Add
+          {t('cun.add')}
         </button>
         <button
           type="button"
           onClick={onClose}
           className="rounded-md border border-border px-3 py-1.5 text-sm text-text-secondary"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
       <p className="mt-2 text-xs text-text-tertiary">
-        The key is what a CSV import matches on and cannot be changed later.
-        {(!key.trim() || !labelEn.trim()) && ' Fill in the key and the English label to add the unit.'}
+        {t('cun.keyNote')}
+        {(!key.trim() || !labelEn.trim()) && t('cun.fillIn')}
       </p>
     </form>
   )

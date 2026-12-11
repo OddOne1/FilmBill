@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { dayLabel } from "@/lib/calendar-dates";
+import { useIntlLocale, useT } from "@/components/shared/i18n-provider";
 import { cn } from "@/lib/utils";
 import type { DeviceBookings, DeviceDetail } from "@/types";
 
@@ -15,6 +16,8 @@ import type { DeviceBookings, DeviceDetail } from "@/types";
  * the project's calendar or its Gear tab. The order is the API's.
  */
 export function BookingsTab({ device }: { device: DeviceDetail }) {
+  const t = useT();
+  const locale = useIntlLocale();
   const [data, setData] = React.useState<DeviceBookings | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -29,10 +32,10 @@ export function BookingsTab({ device }: { device: DeviceDetail }) {
         setError(
           err instanceof ApiError
             ? err.detail
-            : "The bookings could not be loaded. Try again.",
+            : t("bkg.loadFailed"),
         ),
       );
-  }, [device.id]);
+  }, [device.id, t]);
 
   if (error) {
     return (
@@ -42,12 +45,12 @@ export function BookingsTab({ device }: { device: DeviceDetail }) {
     );
   }
   if (!data) {
-    return <p className="mt-5 text-sm text-text-secondary">Loading the bookings…</p>;
+    return <p className="mt-5 text-sm text-text-secondary">{t("bkg.loading")}</p>;
   }
   if (data.bookings.length === 0) {
     return (
       <p data-testid="device-bookings-empty" className="mt-5 text-sm text-text-secondary">
-        {device.name} is not booked on any project. Book it from a strip on a project&rsquo;s calendar.
+        {t("bkg.empty", { name: device.name })}
       </p>
     );
   }
@@ -55,11 +58,11 @@ export function BookingsTab({ device }: { device: DeviceDetail }) {
     <table data-testid="device-bookings" className="mt-5 w-full border-collapse text-sm">
       <thead>
         <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
-          <th className="py-2 pr-3 font-medium">Dates</th>
-          <th className="py-2 pr-3 font-medium">Project</th>
-          <th className="py-2 pr-3 font-medium">Strip</th>
-          <th className="py-2 pr-3 font-medium">Quantity</th>
-          <th className="py-2 pr-3 font-medium">Status</th>
+          <th className="py-2 pr-3 font-medium">{t("bkg.dates")}</th>
+          <th className="py-2 pr-3 font-medium">{t("bkg.project")}</th>
+          <th className="py-2 pr-3 font-medium">{t("bkg.strip")}</th>
+          <th className="py-2 pr-3 font-medium">{t("bkg.qty")}</th>
+          <th className="py-2 pr-3 font-medium">{t("bkg.status")}</th>
         </tr>
       </thead>
       <tbody>
@@ -67,10 +70,14 @@ export function BookingsTab({ device }: { device: DeviceDetail }) {
           <tr key={booking.id} data-testid="device-booking-row" className="border-b border-border/60">
             <td className="py-2 pr-3 text-text-secondary">
               {booking.dates.length === 0
-                ? "no days"
+                ? t("bkg.noDays")
                 : booking.dates.length === 1
-                  ? dayLabel(booking.dates[0], true)
-                  : `${dayLabel(booking.dates[0])} – ${dayLabel(booking.dates[booking.dates.length - 1], true)} (${booking.dates.length} days)`}
+                  ? dayLabel(booking.dates[0], true, locale)
+                  : t("bkg.range", {
+                      from: dayLabel(booking.dates[0], false, locale),
+                      to: dayLabel(booking.dates[booking.dates.length - 1], true, locale),
+                      count: booking.dates.length,
+                    })}
             </td>
             <td className="py-2 pr-3">
               <Link href={`/projects/${booking.project_id}`} className="text-text-primary hover:underline">
@@ -80,7 +87,7 @@ export function BookingsTab({ device }: { device: DeviceDetail }) {
             <td className="py-2 pr-3 text-text-secondary">
               {booking.strip_name}
               {booking.added_via_device_name && (
-                <span className="text-text-tertiary"> · with {booking.added_via_device_name}</span>
+                <span className="text-text-tertiary">{t("bkg.with", { name: booking.added_via_device_name })}</span>
               )}
             </td>
             <td className="py-2 pr-3">{booking.quantity}</td>
@@ -94,11 +101,11 @@ export function BookingsTab({ device }: { device: DeviceDetail }) {
                     : "bg-status-warning/15 text-status-warning",
                 )}
               >
-                {booking.status}
+                {booking.status === "booked" ? t("bkg.booked") : booking.status === "scheduled" ? t("bkg.scheduled") : booking.status}
               </span>
               {booking.warning && (
                 <span title={booking.warning.message} className="ml-1 inline-flex items-center gap-0.5 text-2xs text-status-error">
-                  <AlertTriangle className="h-3 w-3" aria-hidden="true" /> overbooked
+                  <AlertTriangle className="h-3 w-3" aria-hidden="true" /> {t("bkg.over")}
                 </span>
               )}
             </td>

@@ -60,3 +60,35 @@ The calendar tab (month grid, new-strip form, booked days, strip panel with loca
 ## Slice 11: Locations
 
 The project's Locations tab (sections, guests with nights, restaurant bookings, booking confirmations, the hospital finder), the location form, the location picker and the map-link merge dialog in German. Keys `pl.*` (tab), `lf.*` (form), `lp.*` (picker), `lm.*` (merge dialog). `usesText(uses, t)`, `usageText(use, t)` and `placeUseWord(use, t)` take the translate function. Test: `projects/__tests__/locations-german.test.tsx`.
+
+## Slice 12: call sheets
+
+The project's call sheet list, the new-sheet window, the editor's toolbar, warnings, revisions, events, release and mark-as-sent windows, and the data panel under a selected block (`bound-data.tsx`). Keys `cs.*` (list, window, editor) and `cb.*` (data panel). `shortDay(iso, locale)` takes the screen's language. The layout designer inside the editor (`components/design/*`) is shared with Settings → Design and follows with the settings slice; the sheet's PDF follows its own language (D243), not this setting. Test: `components/callsheet/__tests__/call-sheets-german.test.tsx`.
+
+## Slice 13: deliverables and the budget list
+
+The project's Deliverables tab (card, rounds, the four windows) and the Budgets tab (list, new budget, archive window). Keys `dl.*` and `bl.*`. `WORDS` and `STATUS_LABEL` in `deliverables-tab.tsx` stay as the English constants; the screen uses the catalogue. The budget sheet itself (`budgets/[budgetId]/*`, about 5000 lines) is the next slices. Tests: `deliverables-german.test.tsx`, `budgets-german.test.tsx`.
+
+## Slice 14: the budget screens
+
+Everything under `projects/[id]/budgets/[budgetId]/`: the page and top sheet (`bg.*`), fee (`bf.*`), CSV import (`bi.*`), close (`bc.*`), glossary (`gl.*`, `lib/budget-glossary.ts`), item kinds (`ik.*`, `iks.*`, `lib/item-kinds.ts`), cost tracking (`bt.*`), quick cost (`qc.*`), extras (`bx.*`), globals (`gp.*`), adjustments (`ap.*`), the sheet editor (`bs.*`) and the Costs tab (`cost.*`). Exported English constants stay (`STATE_SENTENCE`, `PHASE_LABELS`, `IMPORT_LABELS` now maps to keys); helpers that build text take `t` (`adjustmentScope(row, section, currency, t?)`, `phaseText`, `kindLabel`, `kindShortLabel`). A new section, sub-section or line made while the screen is German is stored with its German name. Vocabulary: Position (line), Abschnitt (section), Einzelkosten (unit cost), Bestellung / Eingangsrechnung (commitment / actual). Tests: `budget-sheet-german.test.tsx` and the earlier slice tests.
+
+## Slice 15: my schedule and my crew profile
+
+`/my/schedule` (`mys.*`) and `/my/crew-profile` (`myc.*`). Day-type words come from `useProjectLabels()`, dates from `useIntlLocale()`; English keeps the browser's own date format on the day lines. Test: `my/__tests__/my-german.test.tsx`.
+
+## Vocabulary decision: strip = Zeitraum
+
+Mathias chose "Zeitraum" (2026-12-11) for the calendar's strip. A budget section stays "Abschnitt", so the two words no longer collide. All strip keys (`cal.*`, `sp.*`, `sl.*`, `sc.*`, `sg.*`, `pc.*`, `pg.*`, `dt.*`, `ca.*`, `pl.*`, `lf.*`, `cs.*`, `cb.*`) say Zeitraum.
+
+## Slice 16: catalog list and shared helpers
+
+The five catalog tabs and their list, the new-item form, the item name fields, the gear no-access/read-only notices, the owned-device counts sentence, the gear planner (traffic-light words via `lightWord(light, t)`; the English `LIGHT_WORD` map stays) and the shared catalogue picker window. German for item kinds reuses `ik.*`. `AMBIGUOUS_AMOUNT` stays for the files not yet translated; new code uses `ambiguousAmountText(t)`. Tests: `catalog/__tests__/catalog-german.test.tsx`, `lib/__tests__/device-counts.test.ts`.
+
+## Slice 17: catalog item page, gear tabs and Settings pages
+
+The item page and every tab under it (`cit.*`, `cpp.*`, `cip.*`, `og.*`, `ut.*`, `dp.*`, `alt.*`, `bkg.*`, `dpk.*`) and the Settings pages (`cgp.*` categories, `cun.*` units, `crf.*` rental factors, `cim.*`/`gim.*` import and export, `calc.*` the engine page). Period units reuse `ql.unit.*`, item kinds reuse `ik.*` through `kindLabel`. `CodeText` (`components/shared/code-text.tsx`) turns backtick spans in a translated sentence into `<code>`, so the CSV column lists stay translatable. Vocabulary: Exemplar (a serial-numbered unit of a device), Abhängigkeiten, Alternativen, Zeitbasis (a rate's period; "Zeitraum" is only the calendar strip), Mietfaktoren. Tests: `catalog/__tests__/catalog-settings-german.test.tsx`, `components/shared/__tests__/code-text.test.tsx`.
+
+## Slice 18: company settings
+
+Every screen under Settings → Company: General (with the change-country window and the default production fee), Bank accounts, Accounting, Number series, Document texts, Team (and the crew cell), Audit log, New company and Tax (Codes, Test a case, ID checks). `SaveRow` now translates its own words, so every settings form says "Gespeichert." the same way. Pattern placeholders such as `{YYYY}` and `{SEQ}` stay in the messages as written: they are what the server substitutes, and the catalogue test requires the same placeholders in both languages. `CodeText` (backticks) and a small `RichText` in the tax page (bold and code) keep the sentences whole for translators. Month names come from `Intl` in the reader's language (Jänner in German for Austria). Tests: `settings/company/__tests__/company-german.test.tsx` and `tax-german.test.tsx`.

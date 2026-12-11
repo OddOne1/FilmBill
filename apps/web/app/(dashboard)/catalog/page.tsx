@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { api } from '@/lib/api'
+import { useT } from '@/components/shared/i18n-provider'
 import type { ItemPage } from '@/types'
 import { CatalogNoAccess, useCatalogAccess } from './catalog-chrome'
 
@@ -21,6 +22,7 @@ const TAB_OF_KIND: Record<string, string> = {
  * &include_inactive=true&limit=1`; when it fails, Equipment.
  */
 export default function CatalogIndex() {
+  const t = useT()
   const router = useRouter()
   const { loaded, refused } = useCatalogAccess()
 
@@ -48,7 +50,7 @@ export default function CatalogIndex() {
   if (refused) return <CatalogNoAccess />
   return (
     <div data-testid="catalog-index" className="flex items-center gap-2 p-8 text-sm text-text-secondary">
-      <Loader2 className="h-4 w-4 animate-spin" /> Opening the catalog…
+      <Loader2 className="h-4 w-4 animate-spin" /> {t('cat.opening')}
     </div>
   )
 }

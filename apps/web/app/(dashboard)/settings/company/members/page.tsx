@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usePermissions } from '@/hooks/use-permissions'
 import { CrewCell } from '@/components/settings/team-crew'
+import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { CompanyMember, CompanyRole, CrewRoleSuggestions, LaborItemChoice, TeamMember, TeamPage } from '@/types'
 
 /**
@@ -25,21 +27,24 @@ import type { CompanyMember, CompanyRole, CrewRoleSuggestions, LaborItemChoice, 
  * is how a temporary access becomes a permanent one.
  */
 
-const ROLES: { value: CompanyRole; label: string; hint: string }[] = [
-  { value: 'owner', label: 'Owner', hint: 'Everything, including members and settings' },
-  { value: 'admin', label: 'Administrator', hint: 'Members and company settings' },
-  { value: 'accountant', label: 'Accountant', hint: 'Books, documents, archive, reports' },
-  { value: 'producer', label: 'Producer', hint: 'Projects and documents' },
-  { value: 'staff', label: 'Staff', hint: 'Day-to-day work, no financial settings' },
-  { value: 'tax_advisor', label: 'Tax advisor', hint: 'The archive only — external access' },
+const ROLES: { value: CompanyRole; label: MessageKey; hint: MessageKey }[] = [
+  { value: 'owner', label: 'mb.role.owner', hint: 'mb.hint.owner' },
+  { value: 'admin', label: 'mb.role.admin', hint: 'mb.hint.admin' },
+  { value: 'accountant', label: 'mb.role.accountant', hint: 'mb.hint.accountant' },
+  { value: 'producer', label: 'mb.role.producer', hint: 'mb.hint.producer' },
+  { value: 'staff', label: 'mb.role.staff', hint: 'mb.hint.staff' },
+  { value: 'tax_advisor', label: 'mb.role.tax_advisor', hint: 'mb.hint.tax_advisor' },
 ]
 
-function formatDate(value: string | null): string {
+/** The browser's own date format in English (as before); the reader's language otherwise. */
+function formatDate(value: string | null, locale: string): string {
   if (!value) return '—'
-  return new Date(value).toLocaleDateString()
+  return new Date(value).toLocaleDateString(locale === 'en-GB' ? undefined : locale)
 }
 
 export default function CompanyMembersPage() {
+  const t = useT()
+  const locale = useIntlLocale()
   const { can, loaded, active } = usePermissions()
   const [members, setMembers] = React.useState<CompanyMember[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -70,11 +75,11 @@ export default function CompanyMembersPage() {
       setTeam(Object.fromEntries(loadedTeam.members.map((entry) => [entry.user_id, entry])))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not load members')
+      setError(err instanceof ApiError ? err.detail : t('mb.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   React.useEffect(() => {
     if (!loaded || !allowed) {
@@ -108,15 +113,15 @@ export default function CompanyMembersPage() {
       })
       setNotice(
         created.status === 'pending_invite'
-          ? `Invitation sent to ${created.email}.`
-          : `${created.email} was added.`,
+          ? t('mb.invited', { email: created.email })
+          : t('mb.added', { email: created.email }),
       )
       setEmail('')
       setName('')
       setExpiresAt('')
       await refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not add that person')
+      setError(err instanceof ApiError ? err.detail : t('mb.addFailed'))
     } finally {
       setInviting(false)
     }
@@ -128,7 +133,7 @@ export default function CompanyMembersPage() {
       await api.patch(`/company/members/${member.id}`, { role: next })
       await refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not change that role')
+      setError(err instanceof ApiError ? err.detail : t('mb.roleFailed'))
     }
   }
 
@@ -138,7 +143,7 @@ export default function CompanyMembersPage() {
       await api.delete(`/company/members/${member.id}`)
       await refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not revoke that access')
+      setError(err instanceof ApiError ? err.detail : t('mb.revokeFailed'))
     }
   }
 
@@ -146,7 +151,7 @@ export default function CompanyMembersPage() {
     return (
       <div className="flex items-center gap-2 p-8 text-sm text-text-tertiary">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Loading…
+        {t('common.loading')}
       </div>
     )
   }
@@ -156,10 +161,9 @@ export default function CompanyMembersPage() {
     // nothing is the state this codebase has agreed never to produce.
     return (
       <div className="p-8">
-        <h1 className="text-lg font-semibold text-text-primary">Team</h1>
+        <h1 className="text-lg font-semibold text-text-primary">{t('mb.title')}</h1>
         <p className="mt-2 text-sm text-text-secondary">
-          Your role in {active?.display_name ?? 'this company'} does not
-          include managing members.
+          {t('mb.noPermission', { company: active?.display_name ?? t('mb.thisCompany') })}
         </p>
       </div>
     )
@@ -167,10 +171,9 @@ export default function CompanyMembersPage() {
 
   return (
     <div className="p-8">
-      <h1 className="text-lg font-semibold text-text-primary">Team</h1>
+      <h1 className="text-lg font-semibold text-text-primary">{t('mb.title')}</h1>
       <p className="mt-1 text-sm text-text-secondary">
-        Who may work in {active?.display_name ?? 'this company'}, and as what —
-        and who of them also works as crew.
+        {t('mb.intro', { company: active?.display_name ?? t('mb.thisCompany') })}
       </p>
 
       <form
@@ -179,7 +182,7 @@ export default function CompanyMembersPage() {
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-text-secondary">Email</span>
+            <span className="text-xs font-medium text-text-secondary">{t('mb.email')}</span>
             <Input
               type="email"
               required
@@ -190,7 +193,7 @@ export default function CompanyMembersPage() {
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-text-secondary">
-              Name <span className="text-text-tertiary">(for the invitation)</span>
+              {t('mb.name')} <span className="text-text-tertiary">{t('mb.nameFor')}</span>
             </span>
             <Input
               value={name}
@@ -199,7 +202,7 @@ export default function CompanyMembersPage() {
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-text-secondary">Role</span>
+            <span className="text-xs font-medium text-text-secondary">{t('mb.role')}</span>
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as CompanyRole)}
@@ -207,17 +210,17 @@ export default function CompanyMembersPage() {
             >
               {ROLES.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
             <span className="text-[11px] text-text-tertiary">
-              {ROLES.find((option) => option.value === role)?.hint}
+              {t(ROLES.find((option) => option.value === role)?.hint ?? 'mb.hint.staff')}
             </span>
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-text-secondary">
-              Access ends <span className="text-text-tertiary">(optional)</span>
+              {t('mb.ends')} <span className="text-text-tertiary">{t('mb.optional')}</span>
             </span>
             <Input
               type="date"
@@ -225,7 +228,7 @@ export default function CompanyMembersPage() {
               onChange={(e) => setExpiresAt(e.target.value)}
             />
             <span className="text-[11px] text-text-tertiary">
-              Leave empty for access that does not expire.
+              {t('mb.endsHint')}
             </span>
           </label>
         </div>
@@ -241,7 +244,7 @@ export default function CompanyMembersPage() {
             ) : (
               <UserPlus className="h-4 w-4" />
             )}
-            {inviting ? 'Adding…' : 'Add member'}
+            {inviting ? t('mb.adding') : t('mb.add')}
           </Button>
           {notice && <span className="text-xs text-text-secondary">{notice}</span>}
         </div>
@@ -263,19 +266,19 @@ export default function CompanyMembersPage() {
         {loading ? (
           <div className="flex items-center gap-2 p-4 text-sm text-text-tertiary">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Loading members…
+            {t('mb.loadingMembers')}
           </div>
         ) : members.length === 0 ? (
-          <p className="p-4 text-sm text-text-tertiary">No members yet.</p>
+          <p className="p-4 text-sm text-text-tertiary">{t('mb.none')}</p>
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-bg-secondary text-left text-xs text-text-tertiary">
               <tr>
-                <th className="px-3 py-2 font-medium">Person</th>
-                <th className="px-3 py-2 font-medium">Role</th>
-                <th className="px-3 py-2 font-medium">Access ends</th>
+                <th className="px-3 py-2 font-medium">{t('mb.h.person')}</th>
+                <th className="px-3 py-2 font-medium">{t('mb.h.role')}</th>
+                <th className="px-3 py-2 font-medium">{t('mb.h.ends')}</th>
                 <th className="px-3 py-2 font-medium">2FA</th>
-                <th className="px-3 py-2 font-medium">Crew</th>
+                <th className="px-3 py-2 font-medium">{t('mb.h.crew')}</th>
                 <th className="px-3 py-2" />
               </tr>
             </thead>
@@ -287,7 +290,7 @@ export default function CompanyMembersPage() {
                     <div className="text-xs text-text-tertiary">{member.email}</div>
                     {member.status === 'pending_invite' && (
                       <div className="text-[11px] text-text-tertiary">
-                        Invitation not accepted yet
+                        {t('mb.pending')}
                       </div>
                     )}
                   </td>
@@ -301,16 +304,16 @@ export default function CompanyMembersPage() {
                     >
                       {ROLES.map((option) => (
                         <option key={option.value} value={option.value}>
-                          {option.label}
+                          {t(option.label)}
                         </option>
                       ))}
                     </select>
                   </td>
                   <td className="px-3 py-2 text-text-secondary">
-                    {formatDate(member.expires_at ?? null)}
+                    {formatDate(member.expires_at ?? null, locale)}
                   </td>
                   <td className="px-3 py-2 text-text-secondary">
-                    {member.two_factor_enabled ? 'On' : '—'}
+                    {member.two_factor_enabled ? t('mb.on') : '—'}
                   </td>
                   <td className="px-3 py-2">
                     {team[member.user_id] ? (
@@ -328,11 +331,11 @@ export default function CompanyMembersPage() {
                     <button
                       type="button"
                       onClick={() => revoke(member)}
-                      title="Revoke access"
+                      title={t('mb.revokeTip')}
                       className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-text-tertiary hover:bg-bg-hover hover:text-status-error transition-colors"
                     >
                       <X className="h-3.5 w-3.5" />
-                      Revoke
+                      {t('mb.revoke')}
                     </button>
                   </td>
                 </tr>

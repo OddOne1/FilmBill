@@ -6,6 +6,8 @@ import { api, ApiError } from '@/lib/api'
 import { formatAmount } from '@/lib/money'
 import { varianceWords } from '@/lib/budget-glossary'
 import type { Budget, CloseCheck, CloseCheckEntry, CloseCheckLine } from '@/types'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * Closing a budget at the production's end (B1.1 part 3).
@@ -17,7 +19,8 @@ import type { Budget, CloseCheck, CloseCheckEntry, CloseCheckLine } from '@/type
  * shows its sentence and loads the list again.
  */
 
-const STATE_SENTENCE: Record<CloseCheck['state'], string> = {
+/** The English sentences (the dialog reads them from the catalogue: `bc.<state>`). */
+export const STATE_SENTENCE: Record<CloseCheck['state'], string> = {
   clean: 'Everything adds up: no line is over its plan and nothing is left unexplained.',
   within_estimate:
     'The total stays within the estimate — some lines are over, others under, so money moved between lines. Some things below still need a look.',
@@ -41,6 +44,7 @@ function LineList({ title, rows, what }: { title: string; rows: CloseCheckLine[]
 }
 
 function EntryList({ title, rows, total }: { title: string; rows: CloseCheckEntry[]; total: string }) {
+  const t = useT()
   if (rows.length === 0) return null
   return (
     <div className="mt-3">
@@ -50,7 +54,7 @@ function EntryList({ title, rows, total }: { title: string; rows: CloseCheckEntr
       <ul className="mt-1 list-disc pl-4 text-xs text-text-secondary">
         {rows.map((row) => (
           <li key={row.id} data-testid="close-item" data-entry={row.id}>
-            {row.kind === 'commitment' ? 'Order' : 'Invoice'} {row.reference ?? row.description ?? ''}:{' '}
+            {row.kind === 'commitment' ? t('bc.order') : t('bc.invoice')} {row.reference ?? row.description ?? ''}:{' '}
             {formatAmount(row.amount)}
           </li>
         ))}
@@ -71,6 +75,7 @@ export function CloseBudgetDialog({
   /** Switch to the Extras tab, offered when something is over (Part 4). */
   onAddExtra?: () => void
 }) {
+  const t = useT()
   const [check, setCheck] = React.useState<CloseCheck | null>(null)
   const [approve, setApprove] = React.useState(false)
   const [note, setNote] = React.useState('')
@@ -81,9 +86,9 @@ export function CloseBudgetDialog({
     try {
       setCheck(await api.get<CloseCheck>(`/budgets/${budget.id}/close-check`))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The check could not be loaded')
+      setError(err instanceof ApiError ? err.detail : t('bc.loadFailed'))
     }
-  }, [budget.id])
+  }, [budget.id, t])
 
   React.useEffect(() => {
     void load()
@@ -94,8 +99,8 @@ export function CloseBudgetDialog({
   // 17c: a disabled Close button always says why.
   const missing: string[] = []
   if (check && !clean) {
-    if (!approve) missing.push('tick that you approve closing it as it is')
-    if (noteWords < 3) missing.push('write a note of at least one sentence')
+    if (!approve) missing.push(t('bc.needApprove'))
+    if (noteWords < 3) missing.push(t('bc.needNote'))
   }
 
   const submit = async () => {
@@ -110,7 +115,7 @@ export function CloseBudgetDialog({
       await onClosed()
       onClose()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The budget could not be closed')
+      setError(err instanceof ApiError ? err.detail : t('bc.closeFailed'))
       // The list may have changed (a stale digest): show the current one.
       await load()
     } finally {
@@ -121,17 +126,16 @@ export function CloseBudgetDialog({
   const somethingOver = !!check && (check.lines_over.length > 0 || check.state === 'over_estimate')
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Close budget" data-testid="close-dialog" className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-8">
+    <div role="dialog" aria-modal="true" aria-label={t('bc.dialogAria')} data-testid="close-dialog" className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-8">
       <div className="w-full max-w-xl rounded-lg border border-border bg-bg-primary p-5 shadow-xl">
         <div className="flex items-start justify-between">
-          <h2 className="text-base font-semibold text-text-primary">Close {budget.name}</h2>
-          <button type="button" aria-label="Cancel" onClick={onClose} className="text-text-tertiary hover:text-text-primary">
+          <h2 className="text-base font-semibold text-text-primary">{t('bc.title', { name: budget.name })}</h2>
+          <button type="button" aria-label={t('bc.cancel')} onClick={onClose} className="text-text-tertiary hover:text-text-primary">
             <X className="h-4 w-4" />
           </button>
         </div>
         <p className="mt-1 text-xs text-text-secondary">
-          Closing marks the end of the production. Orders, invoices, still to spend and finishing lines are then refused
-          until the budget is reopened.
+          {t('bc.intro')}
         </p>
 
         {!check ? (
@@ -141,45 +145,44 @@ export function CloseBudgetDialog({
             </p>
           ) : (
             <p className="mt-4 flex items-center gap-2 text-sm text-text-secondary">
-              <Loader2 className="h-4 w-4 animate-spin" /> Checking what does not add up…
+              <Loader2 className="h-4 w-4 animate-spin" /> {t('bc.checking')}
             </p>
           )
         ) : (
           <>
             <p data-testid="close-state" data-state={check.state} className="mt-4 text-sm font-medium text-text-primary">
               {clean && <CheckCircle2 className="mr-1 inline h-4 w-4 text-status-success" />}
-              {STATE_SENTENCE[check.state]}
+              {t(`bc.${check.state}` as MessageKey)}
             </p>
             <p className="mt-1 text-xs text-text-secondary">
-              Planned {formatAmount(check.estimate_cost)} · forecast final cost {formatAmount(check.efc)} ·{' '}
-              {varianceWords(check.variance)}
+              {t('bc.summary', { planned: formatAmount(check.estimate_cost), efc: formatAmount(check.efc), variance: varianceWords(check.variance, t) })}
             </p>
 
             <LineList
-              title="Lines over their plan"
+              title={t('bc.over')}
               rows={check.lines_over}
-              what={(row) => `${varianceWords(row.variance)} (planned ${formatAmount(row.estimate_cost)}, forecast ${formatAmount(row.efc)})`}
+              what={(row) => t('bc.overRow', { variance: varianceWords(row.variance, t), planned: formatAmount(row.estimate_cost), forecast: formatAmount(row.efc) })}
             />
             <LineList
-              title="Lines under their plan and not marked finished"
+              title={t('bc.under')}
               rows={check.lines_under_not_finished}
-              what={(row) => `spent ${formatAmount(row.actual)} of ${formatAmount(row.estimate_cost)} planned; mark it finished if nothing more will come`}
+              what={(row) => t('bc.underRow', { spent: formatAmount(row.actual), planned: formatAmount(row.estimate_cost) })}
             />
             <LineList
-              title="Lines marked finished with an order still open"
+              title={t('bc.openOrder')}
               rows={check.finished_with_open_commitment}
-              what={(row) => `${formatAmount(row.committed_open)} still ordered, not yet invoiced`}
+              what={(row) => t('bc.openOrderRow', { amount: formatAmount(row.committed_open) })}
             />
-            <EntryList title="Ordered, not yet invoiced" rows={check.open_commitments} total={check.open_commitments_total} />
-            <EntryList title="Costs not on a line" rows={check.unallocated} total={check.unallocated_total} />
+            <EntryList title={t('bc.ordered')} rows={check.open_commitments} total={check.open_commitments_total} />
+            <EntryList title={t('bc.unallocated')} rows={check.unallocated} total={check.unallocated_total} />
 
             {somethingOver && onAddExtra && (
               <p className="mt-3 text-xs text-text-secondary">
-                Something is over. If the client agreed to pay for it,{' '}
+                {t('bc.somethingOver1')}
                 <button type="button" data-testid="close-add-extra" onClick={onAddExtra} className="text-accent underline">
-                  add an extra charge
-                </button>{' '}
-                before closing.
+                  {t('bc.addExtra')}
+                </button>
+                {t('bc.somethingOver2')}
               </p>
             )}
 
@@ -193,10 +196,10 @@ export function CloseBudgetDialog({
                     onChange={(event) => setApprove(event.target.checked)}
                     className="mt-0.5"
                   />
-                  I have read this list and approve closing the budget as it is.
+                  {t('bc.approve')}
                 </label>
                 <label className="block text-xs text-text-secondary" htmlFor="close-note">
-                  Note — why it is fine to close (who approved it, what happens to the difference)
+                  {t('bc.note')}
                 </label>
                 <textarea
                   id="close-note"
@@ -218,11 +221,11 @@ export function CloseBudgetDialog({
             <div className="mt-4 flex items-center justify-end gap-2">
               {missing.length > 0 && (
                 <span data-testid="close-missing" className="mr-auto text-xs text-text-tertiary">
-                  To close: {missing.join(' and ')}.
+                  {t('bc.toClose', { list: missing.join(t('bc.and')) })}
                 </span>
               )}
               <button type="button" onClick={onClose} className="rounded-md border border-border px-3 py-1.5 text-sm">
-                Cancel
+                {t('bc.cancel')}
               </button>
               <button
                 type="button"
@@ -231,7 +234,7 @@ export function CloseBudgetDialog({
                 onClick={() => void submit()}
                 className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
               >
-                Close budget
+                {t('bc.close')}
               </button>
             </div>
           </>
@@ -251,6 +254,7 @@ export function ClosedNotice({
   canEdit: boolean
   onReopened: () => Promise<void> | void
 }) {
+  const t = useT()
   const [reopening, setReopening] = React.useState(false)
   const [reason, setReason] = React.useState('')
   const [error, setError] = React.useState<string | null>(null)
@@ -263,28 +267,28 @@ export function ClosedNotice({
       setReason('')
       await onReopened()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The budget could not be reopened')
+      setError(err instanceof ApiError ? err.detail : t('bc.reopenFailed'))
     }
   }
 
   return (
     <div data-testid="budget-closed" role="status" className="mt-3 rounded-md border border-border bg-bg-secondary px-3 py-2 text-sm">
       <p className="flex items-center gap-1.5 font-medium text-text-primary">
-        <LockKeyhole className="h-3.5 w-3.5" /> This budget is closed
-        {budget.closed_at ? ` since ${budget.closed_at.slice(0, 10)}` : ''}.
+        <LockKeyhole className="h-3.5 w-3.5" />{' '}
+        {budget.closed_at ? t('bc.closedSince', { date: budget.closed_at.slice(0, 10) }) : t('bc.closed')}
       </p>
       <p className="mt-0.5 text-xs text-text-secondary">
-        Orders, invoices, still to spend and finishing lines are refused until it is reopened.
-        {budget.close_note ? ` Note: “${budget.close_note}”` : ''}
+        {t('bc.closedHint')}
+        {budget.close_note ? t('bc.closedNote', { note: budget.close_note }) : ''}
       </p>
       {canEdit &&
         (reopening ? (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <input
-              aria-label="Why it is being reopened"
+              aria-label={t('bc.reasonAria')}
               data-testid="reopen-reason"
               value={reason}
-              placeholder="Why it is being reopened"
+              placeholder={t('bc.reasonAria')}
               onChange={(event) => setReason(event.target.value)}
               className="w-72 rounded border border-border bg-transparent px-2 py-1 text-sm"
             />
@@ -295,9 +299,9 @@ export function ClosedNotice({
               onClick={() => void reopen()}
               className="rounded-md border border-border px-3 py-1 text-xs disabled:opacity-50"
             >
-              Reopen
+              {t('bc.reopen')}
             </button>
-            {!reason.trim() && <span className="text-xs text-text-tertiary">Reopening needs a reason.</span>}
+            {!reason.trim() && <span className="text-xs text-text-tertiary">{t('bc.reasonNeeded')}</span>}
           </div>
         ) : (
           <button
@@ -306,7 +310,7 @@ export function ClosedNotice({
             onClick={() => setReopening(true)}
             className="mt-2 rounded-md border border-border px-3 py-1 text-xs"
           >
-            Reopen…
+            {t('bc.reopenDots')}
           </button>
         ))}
       {error && (

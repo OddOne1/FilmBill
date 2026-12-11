@@ -5,6 +5,8 @@ import { fillFrom } from '@/lib/date-fields'
 import { Download, Upload } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { formatAmount } from '@/lib/money'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type {
   ActualImportPreview,
   ActualImportResult,
@@ -47,7 +49,7 @@ interface Place {
 
 /** Every place a cost can be booked: each section on its own, and each line
  *  inside it. The section-only choice is the unbudgeted cost. */
-function placesOf(sheet: BudgetSheet): Place[] {
+function placesOf(sheet: BudgetSheet, t: TranslateFn): Place[] {
   const sections = [...sheet.sections].sort((a, b) => a.position - b.position)
   const ordered = [
     ...sections.filter((section) => !section.parent_id).flatMap((parent) => [
@@ -60,7 +62,7 @@ function placesOf(sheet: BudgetSheet): Place[] {
     const prefix = `${section.code ? `${section.code} ` : ''}${section.name}`
     places.push({
       value: `${section.id}|`,
-      label: `${prefix} — section only (unbudgeted)`,
+      label: t('cost.sectionOnly', { prefix }),
       section_id: section.id,
       line_id: null,
     })
@@ -116,8 +118,9 @@ export function EntryForm({
   onSaved: (duplicates: CostEntryDuplicate[]) => Promise<void> | void
   onCancel: () => void
 }) {
+  const t = useT()
   const budgetId = sheet.budget.id
-  const places = React.useMemo(() => placesOf(sheet), [sheet])
+  const places = React.useMemo(() => placesOf(sheet, t), [sheet, t])
   const suppliers = useSuppliers(canPickParty)
   const initialPlace = defaults?.section_id ? `${defaults.section_id}|${defaults.line_id ?? ''}` : places[0]?.value ?? ''
   const [place, setPlace] = React.useState(initialPlace)
@@ -142,9 +145,9 @@ export function EntryForm({
 
   // Why Save is not available, said in a sentence (rule 17c).
   const missing: string[] = []
-  if (!chosen) missing.push('where the cost belongs')
-  if (!amount.trim()) missing.push('an amount')
-  if (!date) missing.push(kind === 'commitment' ? 'the order date' : 'the invoice date')
+  if (!chosen) missing.push(t('cost.m.where'))
+  if (!amount.trim()) missing.push(t('cost.m.amount'))
+  if (!date) missing.push(t(kind === 'commitment' ? 'cost.m.orderDate' : 'cost.m.invoiceDate'))
 
   const body = () => ({
     section_id: chosen!.section_id,
@@ -183,13 +186,11 @@ export function EntryForm({
       }
       await create()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The entry could not be saved')
+      setError(err instanceof ApiError ? err.detail : t('cost.saveFailed'))
     } finally {
       setBusy(false)
     }
   }
-
-  const label = kind === 'commitment' ? 'commitment' : 'actual'
 
   return (
     <form
@@ -201,18 +202,18 @@ export function EntryForm({
       className="space-y-2 rounded-md border border-border bg-bg-secondary p-3 text-sm"
     >
       <p className="text-xs font-medium text-text-primary">
-        {kind === 'commitment' ? 'New commitment (an order, booking or agreement)' : 'New actual (an invoice or receipt)'}
+        {t(kind === 'commitment' ? 'cost.f.newCommitment' : 'cost.f.newActual')}
       </p>
       <div>
         <input
-          aria-label="Search the budget"
-          placeholder="Search sections and lines…"
+          aria-label={t('cost.f.searchAria')}
+          placeholder={t('cost.f.searchPh')}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           className="w-full rounded border border-border bg-transparent px-2 py-1 text-xs"
         />
         <select
-          aria-label="Where it belongs"
+          aria-label={t('cost.f.whereAria')}
           value={place}
           onChange={(event) => setPlace(event.target.value)}
           className="mt-1 w-full rounded border border-border bg-transparent px-2 py-1 text-xs"
@@ -227,7 +228,7 @@ export function EntryForm({
       <div className="grid grid-cols-2 gap-2">
         {canPickParty && suppliers.length > 0 && (
           <select
-            aria-label="Supplier"
+            aria-label={t('cost.f.supplierAria')}
             value={partyId}
             onChange={(event) => {
               setPartyId(event.target.value)
@@ -235,7 +236,7 @@ export function EntryForm({
             }}
             className="rounded border border-border bg-transparent px-2 py-1 text-xs"
           >
-            <option value="">Supplier: type a name instead</option>
+            <option value="">{t('cost.f.supplierPick')}</option>
             {suppliers.map((party) => (
               <option key={party.id} value={party.id}>
                 {party.name}
@@ -244,37 +245,37 @@ export function EntryForm({
           </select>
         )}
         <input
-          aria-label="Payee (free text)"
-          placeholder={partyId ? 'Using the supplier picked' : 'Payee, e.g. Parkgarage'}
+          aria-label={t('cost.f.payeeAria')}
+          placeholder={partyId ? t('cost.f.payeeUsing') : t('cost.f.payeePh')}
           disabled={!!partyId}
-          title={partyId ? 'A supplier is picked; clear it to type a name instead.' : undefined}
+          title={partyId ? t('cost.f.payeeTip') : undefined}
           value={payeeText}
           onChange={(event) => setPayeeText(event.target.value)}
           className="rounded border border-border bg-transparent px-2 py-1 text-xs disabled:opacity-50"
         />
         <input
-          aria-label="Description"
-          placeholder="Description"
+          aria-label={t('cost.f.description')}
+          placeholder={t('cost.f.description')}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           className="rounded border border-border bg-transparent px-2 py-1 text-xs"
         />
         <input
-          aria-label="Reference"
-          placeholder={kind === 'commitment' ? 'PO / agreement no.' : 'Supplier invoice no.'}
+          aria-label={t('cost.f.reference')}
+          placeholder={t(kind === 'commitment' ? 'cost.f.refPoPh' : 'cost.f.refInvPh')}
           value={reference}
           onChange={(event) => setReference(event.target.value)}
           className="rounded border border-border bg-transparent px-2 py-1 text-xs"
         />
         <input
-          aria-label="Amount (net)"
-          placeholder="Amount, net"
+          aria-label={t('cost.f.amountAria')}
+          placeholder={t('cost.f.amountPh')}
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
           className="rounded border border-border bg-transparent px-2 py-1 text-right text-xs tabular-nums"
         />
         <input
-          aria-label={kind === 'commitment' ? 'Order date' : 'Invoice date'}
+          aria-label={t(kind === 'commitment' ? 'cost.f.orderDate' : 'cost.f.invoiceDate')}
           type="date"
           value={date}
           onChange={(event) => setDate(event.target.value)}
@@ -283,7 +284,7 @@ export function EntryForm({
         {kind === 'actual' && (
           <>
             <input
-              aria-label="Paid on"
+              aria-label={t('cost.f.paidOn')}
               type="date"
               value={paidOn}
               onFocus={fillFrom(paidOn, date, setPaidOn)}
@@ -291,34 +292,33 @@ export function EntryForm({
               className="rounded border border-border bg-transparent px-2 py-1 text-xs"
             />
             <select
-              aria-label="Settles commitment"
+              aria-label={t('cost.f.settles')}
               value={commitmentId}
               onChange={(event) => setCommitmentId(event.target.value)}
               className="rounded border border-border bg-transparent px-2 py-1 text-xs"
             >
-              <option value="">Not linked to an order</option>
+              <option value="">{t('cost.f.noLink')}</option>
               {linkable.map((row) => (
                 <option key={row.id} value={row.id}>
-                  {(row.reference || row.description || row.payee || 'Order') +
-                    ` — open ${formatAmount(row.open_amount)}`}
+                  {(row.reference || row.description || row.payee || t('cost.f.orderFallback')) +
+                    t('cost.f.open', { amount: formatAmount(row.open_amount) })}
                 </option>
               ))}
             </select>
           </>
         )}
       </div>
-      <p className="text-[11px] text-text-tertiary">Net, in the company currency. A correction is a new entry plus a void.</p>
+      <p className="text-[11px] text-text-tertiary">{t('cost.f.note')}</p>
 
       {warnings && warnings.length > 0 && (
         <div data-testid="duplicate-warning" role="alert" className="rounded border border-status-warning/50 p-2 text-xs">
           <p className="font-medium text-status-warning">
-            This looks like {warnings.length === 1 ? 'an entry' : `${warnings.length} entries`} already in this budget —
-            same payee, reference and amount:
+            {t('cost.dup', { count: warnings.length })}
           </p>
           <ul className="mt-1 list-disc pl-4 text-text-secondary">
             {warnings.map((row) => (
               <li key={row.id}>
-                {row.kind === 'commitment' ? 'Order' : 'Invoice'} {row.date} · {row.payee ?? 'no payee'}
+                {t(row.kind === 'commitment' ? 'cost.dupOrder' : 'cost.dupInvoice')} {row.date} · {row.payee ?? t('cost.noPayee')}
                 {row.reference ? ` · ${row.reference}` : ''} · {formatAmount(row.amount)}
               </li>
             ))}
@@ -331,10 +331,10 @@ export function EntryForm({
               onClick={() => void submit(true)}
               className="rounded-md bg-accent px-2 py-1 font-medium text-white disabled:opacity-50"
             >
-              Save anyway
+              {t('cost.saveAnyway')}
             </button>
             <button type="button" onClick={() => setWarnings(null)} className="rounded-md border border-border px-2 py-1">
-              Change it
+              {t('cost.changeIt')}
             </button>
           </div>
         </div>
@@ -354,14 +354,14 @@ export function EntryForm({
             disabled={busy || missing.length > 0}
             className="rounded-md bg-accent px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
           >
-            Save {label}
+            {t(`cost.save.${kind}` as MessageKey)}
           </button>
           <button type="button" onClick={onCancel} className="text-xs text-text-secondary">
-            Cancel
+            {t('cost.cancel')}
           </button>
           {missing.length > 0 && (
             <span data-testid="entry-missing" className="text-[11px] text-text-tertiary">
-              Needs {missing.join(', ')}.
+              {t('cost.needs', { list: missing.join(', ') })}
             </span>
           )}
         </div>
@@ -383,6 +383,7 @@ export function CostsTab({
   canPickParty: boolean
   onChange: () => Promise<void> | void
 }) {
+  const t = useT()
   const budgetId = sheet.budget.id
   const [ledger, setLedger] = React.useState<BudgetLedger | null>(null)
   const [filters, setFilters] = React.useState({
@@ -411,9 +412,9 @@ export function CostsTab({
     try {
       setLedger(await api.get<BudgetLedger>(`/budgets/${budgetId}/ledger?${query.toString()}`))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not load the costs')
+      setError(err instanceof ApiError ? err.detail : t('cost.loadFailed'))
     }
-  }, [budgetId, filters])
+  }, [budgetId, filters, t])
 
   React.useEffect(() => {
     void load()
@@ -450,7 +451,7 @@ export function CostsTab({
       link.click()
       URL.revokeObjectURL(url)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The export failed')
+      setError(err instanceof ApiError ? err.detail : t('cost.exportFailed'))
     }
   }
 
@@ -468,7 +469,7 @@ export function CostsTab({
               onClick={() => setAdding('commitment')}
               className="rounded-md border border-border px-3 py-1.5 text-sm"
             >
-              Add commitment
+              {t('cost.addCommitment')}
             </button>
             <button
               type="button"
@@ -476,7 +477,7 @@ export function CostsTab({
               onClick={() => setAdding('actual')}
               className="rounded-md border border-border px-3 py-1.5 text-sm"
             >
-              Add actual
+              {t('cost.addActual')}
             </button>
             <button
               type="button"
@@ -484,7 +485,7 @@ export function CostsTab({
               onClick={() => setImporting(!importing)}
               className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm"
             >
-              <Upload className="h-3.5 w-3.5" /> Import CSV
+              <Upload className="h-3.5 w-3.5" /> {t('cost.importCsv')}
             </button>
           </>
         )}
@@ -494,18 +495,17 @@ export function CostsTab({
           onClick={() => void exportCsv()}
           className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm"
         >
-          <Download className="h-3.5 w-3.5" /> Export CSV
+          <Download className="h-3.5 w-3.5" /> {t('cost.exportCsv')}
         </button>
       </div>
       {!canEdit &&
         (closed ? (
           <p data-testid="costs-closed" className="mt-2 text-xs text-text-secondary">
-            This budget is closed, so no orders or invoices can be added, closed or voided. Reopen it first.
+            {t('cost.closed')}
           </p>
         ) : (
           <p data-testid="costs-read-only" className="mt-2 text-xs text-text-secondary">
-            You can read the costs but not add, close or void them — that needs the budget edit permission. An owner or
-            administrator can grant it under Settings → Company → Members.
+            {t('cost.readOnly')}
           </p>
         ))}
 
@@ -518,11 +518,7 @@ export function CostsTab({
             openCommitments={(ledger?.commitments ?? []).filter((row) => row.status === 'open' && !row.is_voided)}
             onSaved={async (duplicates) => {
               setAdding(null)
-              setNotice(
-                duplicates.length
-                  ? `Saved. It matches ${duplicates.length} other entr${duplicates.length === 1 ? 'y' : 'ies'} — check the ledger.`
-                  : 'Saved.',
-              )
+              setNotice(duplicates.length ? t('cost.savedDup', { count: duplicates.length }) : t('cost.saved'))
               await refresh()
             }}
             onCancel={() => setAdding(null)}
@@ -535,12 +531,12 @@ export function CostsTab({
 
       <div className="mt-4 flex flex-wrap items-end gap-2 text-xs">
         <select
-          aria-label="Filter by section"
+          aria-label={t('cost.fl.section')}
           value={filters.section_id}
           onChange={(event) => setFilters({ ...filters, section_id: event.target.value, line_id: '' })}
           className="rounded border border-border bg-transparent px-2 py-1"
         >
-          <option value="">All sections</option>
+          <option value="">{t('cost.fl.allSections')}</option>
           {sections.map((section) => (
             <option key={section.id} value={section.id}>
               {section.code ? `${section.code} ` : ''}
@@ -549,12 +545,12 @@ export function CostsTab({
           ))}
         </select>
         <select
-          aria-label="Filter by line"
+          aria-label={t('cost.fl.line')}
           value={filters.line_id}
           onChange={(event) => setFilters({ ...filters, line_id: event.target.value })}
           className="rounded border border-border bg-transparent px-2 py-1"
         >
-          <option value="">All lines</option>
+          <option value="">{t('cost.fl.allLines')}</option>
           {lines.map((line) => (
             <option key={line.id} value={line.id}>
               {line.description}
@@ -562,32 +558,32 @@ export function CostsTab({
           ))}
         </select>
         <input
-          aria-label="Filter by payee"
-          placeholder="Payee"
+          aria-label={t('cost.fl.payeeAria')}
+          placeholder={t('cost.fl.payee')}
           value={filters.payee}
           onChange={(event) => setFilters({ ...filters, payee: event.target.value })}
           className="rounded border border-border bg-transparent px-2 py-1"
         />
         <select
-          aria-label="Filter by status"
+          aria-label={t('cost.fl.statusAria')}
           value={filters.status}
           onChange={(event) => setFilters({ ...filters, status: event.target.value })}
           className="rounded border border-border bg-transparent px-2 py-1"
         >
-          <option value="">Any order status</option>
-          <option value="open">Open</option>
-          <option value="closed">Closed</option>
-          <option value="cancelled">Cancelled</option>
+          <option value="">{t('cost.fl.anyStatus')}</option>
+          <option value="open">{t('cost.fl.open')}</option>
+          <option value="closed">{t('cost.fl.closed')}</option>
+          <option value="cancelled">{t('cost.fl.cancelled')}</option>
         </select>
         <input
-          aria-label="From date"
+          aria-label={t('cost.fl.from')}
           type="date"
           value={filters.date_from}
           onChange={(event) => setFilters({ ...filters, date_from: event.target.value })}
           className="rounded border border-border bg-transparent px-2 py-1"
         />
         <input
-          aria-label="To date"
+          aria-label={t('cost.fl.to')}
           type="date"
           value={filters.date_to}
           min={filters.date_from || undefined}
@@ -602,7 +598,7 @@ export function CostsTab({
             checked={filters.include_voided}
             onChange={(event) => setFilters({ ...filters, include_voided: event.target.checked })}
           />
-          Show voided
+          {t('cost.fl.voided')}
         </label>
       </div>
 
@@ -621,32 +617,32 @@ export function CostsTab({
         ledger={ledger}
         canEdit={canEdit}
         onVoid={(kind, id) => {
-          const reason = ask('Why is this entry being voided? It stays in the ledger with this reason.')
+          const reason = ask(t('cost.ask.void'))
           if (!reason) return
           void act(
             () => api.post(`/budgets/${budgetId}/${kind === 'commitment' ? 'commitments' : 'actuals'}/${id}/void`, { reason }),
-            'Could not void the entry',
+            t('cost.voidFailed'),
           )
         }}
         onClose={(row) => {
-          const reason = ask('Close this order? Anything not yet invoiced leaves the open amount. Why?')
+          const reason = ask(t('cost.ask.close'))
           if (!reason) return
-          void act(() => api.post(`/budgets/${budgetId}/commitments/${row.id}/close`, { reason }), 'Could not close it')
+          void act(() => api.post(`/budgets/${budgetId}/commitments/${row.id}/close`, { reason }), t('cost.closeFailed'))
         }}
         onCancel={(row) => {
-          const reason = ask('Cancel this order? It leaves the committed totals entirely. Why?')
+          const reason = ask(t('cost.ask.cancel'))
           if (!reason) return
-          void act(() => api.post(`/budgets/${budgetId}/commitments/${row.id}/cancel`, { reason }), 'Could not cancel it')
+          void act(() => api.post(`/budgets/${budgetId}/commitments/${row.id}/cancel`, { reason }), t('cost.cancelFailed'))
         }}
       />
     </div>
   )
 }
 
-const IMPORT_LABELS: Record<string, string> = {
-  create: 'New actual',
-  duplicate: 'Looks like a duplicate — held back',
-  error: 'Refused',
+const IMPORT_LABELS: Record<string, MessageKey> = {
+  create: 'cost.i.new',
+  duplicate: 'cost.i.duplicate',
+  error: 'cost.i.error',
 }
 
 /** Preview, tick any duplicates to import anyway, then apply with the digest. */
@@ -659,6 +655,7 @@ export function ActualsImport({
   onApplied: () => Promise<void> | void
   onClose: () => void
 }) {
+  const t = useT()
   const [file, setFile] = React.useState<File | null>(null)
   const [preview, setPreview] = React.useState<ActualImportPreview | null>(null)
   const [applied, setApplied] = React.useState<ActualImportResult | null>(null)
@@ -677,7 +674,7 @@ export function ActualsImport({
     try {
       setPreview(await api.upload<ActualImportPreview>(`/budgets/${budgetId}/actuals/import/preview`, form))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not read that file')
+      setError(err instanceof ApiError ? err.detail : t('cost.i.readFailed'))
     } finally {
       setBusy(false)
     }
@@ -695,7 +692,7 @@ export function ActualsImport({
       setApplied(await api.upload<ActualImportResult>(`/budgets/${budgetId}/actuals/import?${query.toString()}`, form))
       await onApplied()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The import was refused')
+      setError(err instanceof ApiError ? err.detail : t('cost.i.refused'))
     } finally {
       setBusy(false)
     }
@@ -708,7 +705,7 @@ export function ActualsImport({
     <section data-testid="actuals-import" className="mt-4 rounded-md border border-border bg-bg-secondary p-4">
       <div className="flex items-start justify-between gap-3">
         <label className="text-xs text-text-secondary">
-          Import actuals from a CSV
+          {t('cost.i.label')}
           <input
             type="file"
             accept=".csv,text/csv,text/plain"
@@ -722,14 +719,12 @@ export function ActualsImport({
           />
         </label>
         <button type="button" onClick={onClose} className="text-xs text-text-secondary">
-          Close
+          {t('cost.i.close')}
         </button>
       </div>
       <p className="mt-2 text-xs text-text-tertiary">
-        Columns: <code>date;description;payee;reference;amount;section_code;line_description;paid_on</code>. This only
-        adds costs — it never changes or voids one already here. A row that looks like an existing entry is held back
-        unless you tick it. An unknown section code is refused, never invented. <code>10.000</code> is refused because it
-        could mean ten or ten thousand.
+        {t('cost.i.cols')} <code>date;description;payee;reference;amount;section_code;line_description;paid_on</code>.
+        {t('cost.i.help1')}<code>10.000</code>{t('cost.i.help2')}
       </p>
       {error && (
         <p role="alert" className="mt-3 text-sm text-danger">
@@ -740,17 +735,17 @@ export function ActualsImport({
         <>
           <p data-testid="actuals-import-summary" className="mt-3 text-sm text-text-primary">
             {applied
-              ? `Applied: ${applied.created} added.`
-              : `This file would add ${result.creates}, hold back ${result.duplicates} as duplicates, and refuse ${result.errors}.`}
+              ? t('cost.i.applied', { count: applied.created })
+              : t('cost.i.preview', { creates: result.creates, duplicates: result.duplicates, errors: result.errors })}
           </p>
           <table className="mt-2 w-full text-xs">
             <thead>
               <tr className="border-b border-border text-left text-text-tertiary">
-                <th className="py-1 pr-2 font-medium">Row</th>
-                <th className="py-1 pr-2 font-medium">Section</th>
-                <th className="py-1 pr-2 font-medium">Description</th>
-                <th className="py-1 pr-2 font-medium">What happens</th>
-                <th className="py-1 font-medium">Detail</th>
+                <th className="py-1 pr-2 font-medium">{t('cost.i.row')}</th>
+                <th className="py-1 pr-2 font-medium">{t('cost.i.section')}</th>
+                <th className="py-1 pr-2 font-medium">{t('cost.i.description')}</th>
+                <th className="py-1 pr-2 font-medium">{t('cost.i.what')}</th>
+                <th className="py-1 font-medium">{t('cost.i.detail')}</th>
               </tr>
             </thead>
             <tbody>
@@ -764,7 +759,7 @@ export function ActualsImport({
                       <label className="flex items-center gap-1">
                         <input
                           type="checkbox"
-                          aria-label={`Import row ${row.line_number} anyway`}
+                          aria-label={t('cost.i.anywayAria', { n: row.line_number })}
                           checked={ticked.has(row.line_number)}
                           onChange={(event) =>
                             setTicked((previous) => {
@@ -775,10 +770,10 @@ export function ActualsImport({
                             })
                           }
                         />
-                        Import anyway
+                        {t('cost.i.anyway')}
                       </label>
                     ) : (
-                      IMPORT_LABELS[row.action] ?? row.action
+                      IMPORT_LABELS[row.action] ? t(IMPORT_LABELS[row.action]) : row.action
                     )}
                   </td>
                   <td className="py-1 text-text-secondary">{row.message}</td>
@@ -795,11 +790,11 @@ export function ActualsImport({
                 onClick={() => void apply()}
                 className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
               >
-                Add {actionable} cost{actionable === 1 ? '' : 's'}
+                {t('cost.i.add', { count: actionable })}
               </button>
               {actionable === 0 && (
                 <span className="text-xs text-text-tertiary">
-                  Nothing in this file would be added — tick a held-back row to import it anyway.
+                  {t('cost.i.nothing')}
                 </span>
               )}
             </div>

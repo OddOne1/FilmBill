@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { api, ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import type { ItemPeople } from '@/types'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * A crew role's People tab (CAT-1): every crew contact who holds the role,
@@ -15,12 +16,13 @@ import type { ItemPeople } from '@/types'
  * API says which (`rates_visible`). Nothing is worked out here.
  */
 const FILTERS = [
-  { value: '', label: 'Everyone' },
-  { value: 'true', label: 'Confirmed' },
-  { value: 'false', label: 'Self-reported' },
+  { value: '', label: 'Everyone', key: 'cpp.everyone' as const },
+  { value: 'true', label: 'Confirmed', key: 'cpp.confirmed' as const },
+  { value: 'false', label: 'Self-reported', key: 'cpp.selfReported' as const },
 ]
 
 export function PeopleTab({ itemId, currency }: { itemId: string; currency: string }) {
+  const t = useT()
   const [confirmed, setConfirmed] = React.useState('')
   const [data, setData] = React.useState<ItemPeople | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -37,16 +39,16 @@ export function PeopleTab({ itemId, currency }: { itemId: string; currency: stri
         }
       })
       .catch((err) => {
-        if (!gone) setError(err instanceof ApiError ? err.detail : 'The people could not be loaded. Try again.')
+        if (!gone) setError(err instanceof ApiError ? err.detail : t('cpp.loadFailed'))
       })
     return () => {
       gone = true
     }
-  }, [itemId, confirmed])
+  }, [itemId, confirmed, t])
 
   return (
     <section data-testid="item-people" className="mt-5">
-      <div role="group" aria-label="Confirmed or self-reported" className="flex gap-1">
+      <div role="group" aria-label={t('cpp.groupAria')} className="flex gap-1">
         {FILTERS.map((entry) => (
           <button
             key={entry.value || 'all'}
@@ -60,7 +62,7 @@ export function PeopleTab({ itemId, currency }: { itemId: string; currency: stri
                 : 'rounded-full border border-border px-2.5 py-1 text-xs text-text-secondary hover:text-text-primary'
             }
           >
-            {entry.label}
+            {t(entry.key)}
           </button>
         ))}
       </div>
@@ -71,20 +73,18 @@ export function PeopleTab({ itemId, currency }: { itemId: string; currency: stri
       )}
       {data && data.people.length === 0 && (
         <p data-testid="item-people-empty" className="mt-4 text-sm text-text-secondary">
-          {confirmed
-            ? 'Nobody matches that. Show everyone to see all the people with this role.'
-            : 'Nobody in the crew list has this role yet. Give it to someone on their page under Contacts → Crew.'}
+          {confirmed ? t('cpp.noMatch') : t('cpp.none')}
         </p>
       )}
       {data && data.people.length > 0 && (
         <table className="mt-4 w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
-              <th className="py-2 pr-3 font-medium">Name</th>
-              <th className="py-2 pr-3 font-medium">Role</th>
-              {data.rates_visible && <th className="py-2 pr-3 text-right font-medium">Day rate</th>}
+              <th className="py-2 pr-3 font-medium">{t('cpp.name')}</th>
+              <th className="py-2 pr-3 font-medium">{t('cpp.role')}</th>
+              {data.rates_visible && <th className="py-2 pr-3 text-right font-medium">{t('cpp.rate')}</th>}
               <th className="py-2 pr-3 font-medium">
-                <span className="sr-only">Availability</span>
+                <span className="sr-only">{t('cpp.availAria')}</span>
               </th>
             </tr>
           </thead>
@@ -97,18 +97,18 @@ export function PeopleTab({ itemId, currency }: { itemId: string; currency: stri
                   </Link>
                   {person.is_team_member && (
                     <span data-testid="item-person-team" className="ml-2 rounded bg-bg-tertiary px-1.5 py-0.5 text-xs text-text-secondary">
-                      Team
+                      {t('cpp.team')}
                     </span>
                   )}
                 </td>
                 <td data-testid="item-person-confirmed" className="py-2 pr-3 text-text-secondary">
-                  {person.confirmed ? 'confirmed' : 'self-reported'}
+                  {person.confirmed ? t('cpp.conf') : t('cpp.self')}
                 </td>
                 {data.rates_visible && (
                   <td data-testid="item-person-rate" className="py-2 pr-3 text-right text-text-primary">
                     {person.effective_day_rate ? formatMoney(person.effective_day_rate, currency) : '—'}
                     <span className="ml-1 text-xs text-text-tertiary">
-                      {person.rate_source === 'own' ? 'own rate' : person.rate_source === 'typical' ? 'typical' : 'no rate'}
+                      {person.rate_source === 'own' ? t('cpp.own') : person.rate_source === 'typical' ? t('cpp.typical') : t('cpp.noRate')}
                     </span>
                   </td>
                 )}
@@ -118,7 +118,7 @@ export function PeopleTab({ itemId, currency }: { itemId: string; currency: stri
                     href={`/catalog/crew?view=planner&role=${itemId}&person=${person.party_id}`}
                     className="text-xs text-accent hover:underline"
                   >
-                    Availability
+                    {t('cpp.avail')}
                   </Link>
                 </td>
               </tr>

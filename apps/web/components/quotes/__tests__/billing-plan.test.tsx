@@ -57,14 +57,15 @@ const WITH_PLAN: Plan = {
   ],
 }
 
-function panel(plan: Plan, canEdit = true) {
+function panel(plan: Plan, canEdit = true, stopList?: unknown) {
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path === '/quotes/q1/billing-plan') return plan as never
+    if (path === '/projects/p1/stops' && stopList !== undefined) return stopList as never
     throw new Error(`unexpected GET ${path}`)
   })
   return render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-      <BillingPlanPanel quoteId="q1" currency="EUR" canEdit={canEdit} />
+      <BillingPlanPanel quoteId="q1" currency="EUR" canEdit={canEdit} projectId={stopList === undefined ? undefined : 'p1'} />
     </SWRConfig>,
   )
 }
@@ -291,5 +292,57 @@ describe('the billing plan panel, in German', () => {
       ['advance', '30'],
       ['final', null],
     ])
+  })
+})
+
+
+describe('the billing plan panel in a project with stops', () => {
+  const STOPS = {
+    stops: [
+      { id: 's1', name: 'Stop 1 – Hamburg', is_active: true },
+      { id: 's2', name: 'Stop 2 – Köln', is_active: true },
+      { id: 's3', name: 'Stop 3 – Old', is_active: false },
+    ],
+    stop_label: null,
+    stop_label_plural: null,
+  }
+
+  it('offers each invoice a stop (not a retired one) and sends the choice', async () => {
+    vi.mocked(api.put).mockResolvedValue(NO_PLAN as never)
+    panel(NO_PLAN, true, STOPS)
+    fireEvent.click(await screen.findByTestId('plan-start'))
+    const selects = await screen.findAllByTestId('plan-stop')
+    expect(selects).toHaveLength(2)
+    expect(Array.from((selects[0] as HTMLSelectElement).options).map((o) => o.textContent)).toEqual([
+      'Where the quote is',
+      'Stop 1 – Hamburg',
+      'Stop 2 – Köln',
+    ])
+    fireEvent.change(selects[0], { target: { value: 's2' } })
+    fireEvent.click(screen.getByTestId('plan-save'))
+    await waitFor(() => expect(api.put).toHaveBeenCalled())
+    const sent = vi.mocked(api.put).mock.calls[0][1] as { items: { stop_id: string | null }[] }
+    expect(sent.items.map((i) => i.stop_id)).toEqual(['s2', null])
+  })
+
+  it('shows no stop choice for a project without stops', async () => {
+    panel(NO_PLAN, true, { stops: [], stop_label: null, stop_label_plural: null })
+    fireEvent.click(await screen.findByTestId('plan-start'))
+    await screen.findAllByTestId('plan-row')
+    expect(screen.queryByTestId('plan-stop')).toBeNull()
+  })
+
+  it('says under which stop each invoice of a made plan is listed', async () => {
+    const plan: Plan = {
+      ...WITH_PLAN,
+      items: [
+        { ...WITH_PLAN.items[0], stop_id: 's1', stop_name: 'Stop 1 – Hamburg' },
+        { ...WITH_PLAN.items[1], stop_id: null, stop_name: null },
+      ],
+    }
+    panel(plan, true, STOPS)
+    const items = await screen.findAllByTestId('plan-item')
+    expect(within(items[0]).getByTestId('plan-item-stop')).toHaveTextContent('in Stop 1 – Hamburg')
+    expect(within(items[1]).queryByTestId('plan-item-stop')).toBeNull()
   })
 })

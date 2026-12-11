@@ -12,11 +12,13 @@ import { useInvoiceWords } from '../invoices/invoice-api'
 import { useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
 import { toApiDecimal } from './quote-inputs'
+import { stopWords } from '@/lib/stops'
 import { errorText } from '@/components/design/design-api'
 
 type S = components['schemas']
 type Plan = S['BillingPlanOut']
 type ItemIn = S['BillingItemIn']
+type StopList = S['StopList']
 
 const KINDS: ItemIn['kind'][] = ['advance', 'partial', 'final']
 const TRIGGERS = ['manual', 'on_acceptance', 'date', 'on_delivery']
@@ -31,16 +33,25 @@ export function BillingPlanPanel({
   currency,
   canEdit,
   onChanged,
+  projectId,
 }: {
   quoteId: string
   currency: string
   canEdit: boolean
   onChanged?: () => void
+  /** The quote's project: when it has stops, each invoice of the plan can be listed under one. */
+  projectId?: string | null
 }) {
   const t = useT()
   const invoiceWords = useInvoiceWords()
   const router = useRouter()
   const { data: plan, mutate } = useSWR<Plan>(`/quotes/${quoteId}/billing-plan`, (p: string) => api.get<Plan>(p))
+  // A failed or refused load simply means no stop choice is offered.
+  const { data: stopList } = useSWR<StopList>(projectId ? `/projects/${projectId}/stops` : null, (p: string) => api.get<StopList>(p), {
+    shouldRetryOnError: false,
+  })
+  const stops = (stopList?.stops ?? []).filter((stop) => stop.is_active)
+  const words = stopWords({ stop_label: stopList?.stop_label, stop_label_plural: stopList?.stop_label_plural }, t)
   const [rows, setRows] = React.useState<ItemIn[] | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -67,7 +78,7 @@ export function BillingPlanPanel({
   }
 
   const editing = rows !== null
-  const startEditing = () => setRows((plan.exists ? plan.items : plan.suggestion).map((i) => ({ kind: i.kind, label: i.label, percent: i.percent ?? null, amount: i.amount ?? null, trigger: i.trigger as ItemIn['trigger'], due_on: i.due_on ?? null })))
+  const startEditing = () => setRows((plan.exists ? plan.items : plan.suggestion).map((i) => ({ kind: i.kind, label: i.label, percent: i.percent ?? null, amount: i.amount ?? null, trigger: i.trigger as ItemIn['trigger'], due_on: i.due_on ?? null, stop_id: i.stop_id ?? null })))
 
   const setRow = (index: number, patch: Partial<ItemIn>) => setRows((current) => (current ?? []).map((r, i) => (i === index ? { ...r, ...patch } : r)))
 
@@ -176,6 +187,22 @@ export function BillingPlanPanel({
                     </option>
                   ))}
                 </select>
+                {stops.length > 0 && (
+                  <select
+                    aria-label={t('bp.stopOf', { word: words.word, n: index + 1 })}
+                    data-testid="plan-stop"
+                    className="h-8 rounded border border-border-subtle bg-bg-primary px-2 text-sm"
+                    value={row.stop_id ?? ''}
+                    onChange={(e) => setRow(index, { stop_id: e.target.value || null })}
+                  >
+                    <option value="">{t('bp.stopSame')}</option>
+                    {stops.map((stop) => (
+                      <option key={stop.id} value={stop.id}>
+                        {stop.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 {row.trigger === 'date' && (
                   <input
                     type="date"
@@ -233,6 +260,11 @@ export function BillingPlanPanel({
                   {item.kind === 'final' ? t('bp.theRest') : item.amount ? t('bp.netSuffix', { amount: money(item.amount) }) : `${item.percent} %`} · {trigger(item.trigger)}
                   {item.trigger === 'date' && item.due_on ? ` ${item.due_on}` : ''}
                 </span>
+                {item.stop_name && (
+                  <span className="text-xs text-text-secondary" data-testid="plan-item-stop">
+                    {t('bp.stopIn', { name: item.stop_name })}
+                  </span>
+                )}
                 {item.gross && <span className="tabular-nums text-text-secondary">{money(item.gross)}</span>}
                 {item.invoice ? (
                   <Link href={`/invoices/${item.invoice.id}`} className="text-accent hover:underline" data-testid="plan-item-invoice">

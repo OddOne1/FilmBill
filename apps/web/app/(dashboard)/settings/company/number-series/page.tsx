@@ -6,6 +6,8 @@ import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
 import { CompanySection, Field } from '@/components/settings/company-section'
 import { useCompanyStore } from '@/stores/company-store'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type {
   NumberPreview,
   NumberSeries,
@@ -35,17 +37,9 @@ import type {
  */
 
 /** The two modes, with the one line of help each that actually decides it. */
-const RESET_CHOICES: { value: ResetMode; label: string; help: string }[] = [
-  {
-    value: 'yearly',
-    label: 'Restart every year',
-    help: 'The counter goes back to 1 each January. The pattern needs {YYYY} or {YY}, so last year’s numbers are never issued again.',
-  },
-  {
-    value: 'never',
-    label: 'Continue without restart',
-    help: 'One counter, for ever: AR-0001, AR-0002 … A year token is still allowed — it prints the year without restarting the count.',
-  },
+const RESET_CHOICES: { value: ResetMode; label: MessageKey; help: MessageKey }[] = [
+  { value: 'yearly', label: 'ns.reset.yearly', help: 'ns.reset.yearlyHelp' },
+  { value: 'never', label: 'ns.reset.never', help: 'ns.reset.neverHelp' },
 ]
 
 interface Draft {
@@ -77,6 +71,7 @@ function changed(draft: Draft, series: NumberSeries): boolean {
 }
 
 export default function NumberSeriesPage() {
+  const t = useT()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
 
   const [series, setSeries] = React.useState<NumberSeries[]>([])
@@ -91,12 +86,12 @@ export default function NumberSeriesPage() {
       setError(null)
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.detail : 'Could not load the number series',
+        err instanceof ApiError ? err.detail : t('ns.loadFailed'),
       )
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   React.useEffect(() => {
     void refresh()
@@ -106,14 +101,13 @@ export default function NumberSeriesPage() {
 
   return (
     <CompanySection
-      title="Number series"
-      description="How documents are numbered in"
+      title={t('ns.title')}
+      description={t('ns.desc')}
       permission="number_series.manage"
     >
       <p className="rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary">
-        A number is taken when a document is finalised, and never before — so
-        nothing on this screen issues one. The preview shows what the next
-        number <em>would</em> be.
+        {t('ns.intro1')} <em>{t('ns.intro2')}</em>
+        {t('ns.intro3')}
       </p>
 
       {error && (
@@ -128,7 +122,7 @@ export default function NumberSeriesPage() {
       {loading ? (
         <div className="mt-6 flex items-center gap-2 p-4 text-sm text-text-tertiary">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading…
+          {t('common.loading')}
         </div>
       ) : (
         <div className="mt-6 space-y-3">
@@ -160,6 +154,7 @@ function SeriesCard({
   onToggle: () => void
   onSaved: () => Promise<void>
 }) {
+  const t = useT()
   const [draft, setDraft] = React.useState<Draft>(() => draftFrom(series))
   const [previewDate, setPreviewDate] = React.useState('')
   const [preview, setPreview] = React.useState<NumberPreview | null>(null)
@@ -201,12 +196,12 @@ function SeriesCard({
       } catch (err) {
         setPreview(null)
         setPreviewError(
-          err instanceof ApiError ? err.detail : 'Could not build a preview',
+          err instanceof ApiError ? err.detail : t('ns.previewFailed'),
         )
       }
     }, 300)
     return () => clearTimeout(handle)
-  }, [open, series.id, draft.pattern, draft.reset, draft.padding, previewDate])
+  }, [open, series.id, draft.pattern, draft.reset, draft.padding, previewDate, t])
 
   async function save(event: React.FormEvent) {
     event.preventDefault()
@@ -222,7 +217,7 @@ function SeriesCard({
       // — "A series that restarts every year needs {YYYY} or {YY} …" — and a
       // second copy here would be a second thing to keep in step.
       setSaveError(
-        err instanceof ApiError ? err.detail : 'Could not save that series',
+        err instanceof ApiError ? err.detail : t('ns.saveFailed'),
       )
     } finally {
       setSaving(false)
@@ -251,8 +246,8 @@ function SeriesCard({
           <span className="font-mono text-text-secondary">{series.pattern}</span>
           <span>
             {series.allocated_count === 0
-              ? 'none issued yet'
-              : `${series.allocated_count} issued, last ${series.latest_number}`}
+              ? t('ns.noneIssued')
+              : t('ns.issued', { count: series.allocated_count, last: series.latest_number ?? '' })}
           </span>
         </span>
       </button>
@@ -260,17 +255,14 @@ function SeriesCard({
       {open && (
         <form onSubmit={save} className="space-y-4 border-t border-border p-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Name" hint="What this list calls it.">
+            <Field label={t('ns.name')} hint={t('ns.nameHint')}>
               <Input
                 required
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
               />
             </Field>
-            <Field
-              label="Pattern"
-              hint="Tokens: {YYYY}, {YY}, {MM}, {SEQ}. {SEQ} is the counter."
-            >
+            <Field label={t('ns.pattern')} hint={t('ns.patternHint')}>
               <Input
                 required
                 value={draft.pattern}
@@ -279,10 +271,7 @@ function SeriesCard({
                 className="font-mono"
               />
             </Field>
-            <Field
-              label="Digits"
-              hint="A minimum, not a maximum — 10000 with 4 digits prints 10000."
-            >
+            <Field label={t('ns.digits')} hint={t('ns.digitsHint')}>
               <Input
                 type="number"
                 min={1}
@@ -293,10 +282,7 @@ function SeriesCard({
                 }
               />
             </Field>
-            <Field
-              label="Next number"
-              hint="Lowering it past a number already issued is refused."
-            >
+            <Field label={t('ns.next')} hint={t('ns.nextHint')}>
               <Input
                 type="number"
                 min={1}
@@ -310,7 +296,7 @@ function SeriesCard({
 
           <fieldset className="space-y-2">
             <legend className="text-xs font-medium text-text-secondary">
-              At the turn of the year
+              {t('ns.turn')}
             </legend>
             {RESET_CHOICES.map((choice) => (
               <label
@@ -326,10 +312,10 @@ function SeriesCard({
                 />
                 <span>
                   <span className="block text-sm text-text-primary">
-                    {choice.label}
+                    {t(choice.label)}
                   </span>
                   <span className="block text-[11px] text-text-tertiary">
-                    {choice.help}
+                    {t(choice.help)}
                   </span>
                 </span>
               </label>
@@ -340,20 +326,18 @@ function SeriesCard({
             {draft.reset !== series.reset && (
               <p className="rounded-md border border-border bg-bg-secondary px-3 py-2 text-[11px] text-text-secondary">
                 {draft.reset === 'never'
-                  ? 'Switching to “Continue without restart” keeps the counter exactly where it is: the next number is the one this series would have issued anyway. No gap, no repeat.'
-                  : `Switching to “Restart every year” takes effect at the next turn of the year, not now. ${
-                      series.current_period ?? 'The current period'
-                    } carries on from ${series.next_value}; the restart at 1 happens in the following January.`}
+                  ? t('ns.toNever')
+                  : t('ns.toYearly', {
+                      period: series.current_period ?? t('ns.currentPeriod'),
+                      next: series.next_value,
+                    })}
               </p>
             )}
           </fieldset>
 
           <div className="rounded-md border border-border bg-bg-secondary p-3">
             <div className="flex flex-wrap items-end gap-4">
-              <Field
-                label="Preview for the date"
-                hint="Optional. Empty means today, where this company is."
-              >
+              <Field label={t('ns.previewDate')} hint={t('ns.previewDateHint')}>
                 <Input
                   type="date"
                   value={previewDate}
@@ -362,7 +346,7 @@ function SeriesCard({
               </Field>
               <div>
                 <span className="block text-xs font-medium text-text-secondary">
-                  Next number
+                  {t('ns.next')}
                 </span>
                 <span className="font-mono text-base text-text-primary">
                   {preview ? preview.number : '—'}
@@ -381,7 +365,7 @@ function SeriesCard({
 
             {preview?.starts_new_period && (
               <p className="mt-2 text-[11px] text-text-tertiary">
-                This would start a new period — the counter restarts at 1.
+                {t('ns.newPeriod')}
               </p>
             )}
 
@@ -409,10 +393,10 @@ function SeriesCard({
               className="inline-flex h-9 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-accent-foreground transition-all hover:bg-accent-hover disabled:opacity-50"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {saving ? 'Saving…' : dirty ? 'Save changes' : 'No changes'}
+              {saving ? t('settings.saving') : dirty ? t('settings.saveChanges') : t('ns.noChanges')}
             </button>
             {saved && !saveError && (
-              <span className="text-xs text-text-secondary">Saved.</span>
+              <span className="text-xs text-text-secondary">{t('settings.saved')}</span>
             )}
             {saveError && (
               <span className="text-xs text-status-error" role="alert">

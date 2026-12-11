@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { formatAmount, NO_VALUE } from '@/lib/money'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import { FinishedMarker } from './budget-glossary-ui'
 import {
   isCalcGroupResult,
@@ -104,17 +106,19 @@ function percentText(value: string | null | undefined): string {
   return value ? `${formatAmount(value)} %` : NO_VALUE
 }
 
-function factorTitle(explanation: FactorExplanation | undefined): string | undefined {
+function factorTitle(explanation: FactorExplanation | undefined, t: TranslateFn): string | undefined {
   if (!explanation) return undefined
   const from =
     explanation.matched_days != null
-      ? `the ${explanation.matched_days}-day row`
-      : 'no row'
-  return (
-    `Factor ${trimZeros(explanation.factor)} for ${explanation.days} days, from ${from}` +
-    (explanation.group_name ? ` of “${explanation.group_name}”` : '') +
-    ` (rule: ${explanation.rule.replace(/_/g, ' ')}).`
-  )
+      ? t('bs.f.row', { days: explanation.matched_days })
+      : t('bs.f.noRow')
+  return t('bs.f.title', {
+    factor: trimZeros(explanation.factor),
+    days: explanation.days,
+    from,
+    of: explanation.group_name ? t('bs.f.of', { name: explanation.group_name }) : '',
+    rule: explanation.rule.replace(/_/g, ' '),
+  })
 }
 
 export interface BudgetSheetProps {
@@ -130,6 +134,7 @@ export interface BudgetSheetProps {
 }
 
 export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, finishedLines }: BudgetSheetProps) {
+  const t = useT()
   const results = React.useMemo(() => indexResults(calc), [calc])
   const explanations = React.useMemo(() => {
     const map = new Map<string, FactorExplanation>()
@@ -174,7 +179,7 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
   }
 
   const patchLine = (line: BudgetLine, body: BudgetLineUpdate) =>
-    write(() => api.patch(`/budgets/${sheet.budget.id}/lines/${line.id}`, body), 'The line could not be saved')
+    write(() => api.patch(`/budgets/${sheet.budget.id}/lines/${line.id}`, body), t('bs.lineSaveFailed'))
 
   /** Move a line one place up or down within its section: the two rows
    *  trade positions, two PATCHes, two `budget_line.moved` events. */
@@ -182,13 +187,13 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
     write(async () => {
       await api.patch(`/budgets/${sheet.budget.id}/lines/${a.id}`, { position: b.position })
       await api.patch(`/budgets/${sheet.budget.id}/lines/${b.id}`, { position: a.position })
-    }, 'The line could not be moved')
+    }, t('bs.lineMoveFailed'))
 
   const swapSections = (a: BudgetSection, b: BudgetSection) =>
     write(async () => {
       await api.patch(`/budgets/${sheet.budget.id}/sections/${a.id}`, { position: b.position })
       await api.patch(`/budgets/${sheet.budget.id}/sections/${b.id}`, { position: a.position })
-    }, 'The section could not be moved')
+    }, t('bs.sectionMoveFailed'))
 
   const focusCell = (row: number, column: Column) => {
     const target = container.current?.querySelector<HTMLInputElement | HTMLSelectElement>(
@@ -223,7 +228,7 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
             <div className="flex items-center gap-1.5" style={{ paddingLeft: depth * 16 }}>
               <button
                 type="button"
-                aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${section.name}`}
+                aria-label={t(isCollapsed ? 'bs.expand' : 'bs.collapse', { name: section.name })}
                 aria-expanded={!isCollapsed}
                 onClick={() => toggle(section.id)}
                 className="text-text-tertiary"
@@ -233,7 +238,7 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
               {section.code && <span className="font-mono text-xs text-text-tertiary">{section.code}</span>}
               {editable ? (
                 <input
-                  aria-label={`Section name ${section.name}`}
+                  aria-label={t('bs.sectionName', { name: section.name })}
                   defaultValue={section.name}
                   key={`${section.id}-${section.name}`}
                   onBlur={(event) => {
@@ -241,7 +246,7 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
                     if (!name || name === section.name) return
                     void write(
                       () => api.patch(`/budgets/${sheet.budget.id}/sections/${section.id}`, { name }),
-                      'The section could not be renamed',
+                      t('bs.renameFailed'),
                     )
                   }}
                   className="rounded border border-transparent bg-transparent px-1 text-sm font-medium text-text-primary hover:border-border focus:border-border"
@@ -253,7 +258,7 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
                 <span className="ml-2 flex items-center gap-1 text-text-tertiary">
                   <button
                     type="button"
-                    aria-label={`Move ${section.name} up`}
+                    aria-label={t('bs.moveUp', { name: section.name })}
                     disabled={at <= 0}
                     onClick={() => void swapSections(section, siblings[at - 1])}
                     className="disabled:opacity-30"
@@ -262,7 +267,7 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
                   </button>
                   <button
                     type="button"
-                    aria-label={`Move ${section.name} down`}
+                    aria-label={t('bs.moveDown', { name: section.name })}
                     disabled={at >= siblings.length - 1}
                     onClick={() => void swapSections(section, siblings[at + 1])}
                     className="disabled:opacity-30"
@@ -276,24 +281,24 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
                         void write(
                           () =>
                             api.post(`/budgets/${sheet.budget.id}/sections`, {
-                              name: 'New sub-section',
+                              name: t('bs.newSub'),
                               parent_id: section.id,
                             }),
-                          'The sub-section could not be added',
+                          t('bs.subFailed'),
                         )
                       }
                       className="text-xs hover:text-text-primary"
                     >
-                      + Sub-section
+                      {t('bs.subBtn')}
                     </button>
                   )}
                   <button
                     type="button"
-                    aria-label={`Remove section ${section.name}`}
+                    aria-label={t('bs.removeSection', { name: section.name })}
                     onClick={() =>
                       void write(
                         () => api.post(`/budgets/${sheet.budget.id}/sections/${section.id}/remove`),
-                        'The section could not be removed',
+                        t('bs.removeSectionFailed'),
                       )
                     }
                     className="hover:text-danger"
@@ -343,13 +348,13 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
               onDuplicate={() =>
                 void write(
                   () => api.post(`/budgets/${sheet.budget.id}/lines/${line.id}/duplicate`),
-                  'The line could not be duplicated',
+                  t('bs.dupFailed'),
                 )
               }
               onRemove={() =>
                 void write(
                   () => api.post(`/budgets/${sheet.budget.id}/lines/${line.id}/remove`),
-                  'The line could not be removed',
+                  t('bs.removeLineFailed'),
                 )
               }
               focusCell={focusCell}
@@ -377,16 +382,16 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
       <table data-testid="budget-sheet" className="w-full min-w-[64rem] text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs text-text-tertiary">
-            <th className="py-2 pr-2 font-medium">Name</th>
-            <th className="py-2 pr-2 text-right font-medium">Amount</th>
-            <th className="py-2 pr-2 text-right font-medium">Days</th>
-            <th className="py-2 pr-2 font-medium">Unit</th>
-            <th className="py-2 pr-2 text-right font-medium">Price</th>
-            <th className="py-2 pr-2 text-right font-medium" title="Type 10% for a percentage, or an amount in money.">Discount</th>
-            <th className="py-2 pr-2 text-right font-medium">Sum</th>
-            <th className="py-2 pr-2 text-right font-medium" title="What this line costs you. Internal, never on a quote.">Unit cost</th>
-            <th className="py-2 pr-2 text-right font-medium">Cost</th>
-            <th className="py-2 pr-2 text-right font-medium">Margin %</th>
+            <th className="py-2 pr-2 font-medium">{t('bs.h.name')}</th>
+            <th className="py-2 pr-2 text-right font-medium">{t('bs.h.amount')}</th>
+            <th className="py-2 pr-2 text-right font-medium">{t('bs.h.days')}</th>
+            <th className="py-2 pr-2 font-medium">{t('bs.h.unit')}</th>
+            <th className="py-2 pr-2 text-right font-medium">{t('bs.h.price')}</th>
+            <th className="py-2 pr-2 text-right font-medium" title={t('bs.h.discountTip')}>{t('bs.h.discount')}</th>
+            <th className="py-2 pr-2 text-right font-medium">{t('bs.h.sum')}</th>
+            <th className="py-2 pr-2 text-right font-medium" title={t('bs.h.unitCostTip')}>{t('bs.h.unitCost')}</th>
+            <th className="py-2 pr-2 text-right font-medium">{t('bs.h.cost')}</th>
+            <th className="py-2 pr-2 text-right font-medium">{t('bs.h.margin')}</th>
             <th className="py-2" />
           </tr>
         </thead>
@@ -394,7 +399,7 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
           {topLevel.length === 0 && (
             <tr>
               <td colSpan={11} className="py-4 text-sm text-text-secondary">
-                No sections yet.{editable && ' Add one below.'}
+                {editable ? t('bs.noSectionsAdd') : t('bs.noSections')}
               </td>
             </tr>
           )}
@@ -406,13 +411,13 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
           type="button"
           onClick={() =>
             void write(
-              () => api.post(`/budgets/${sheet.budget.id}/sections`, { name: 'New section' }),
-              'The section could not be added',
+              () => api.post(`/budgets/${sheet.budget.id}/sections`, { name: t('bs.newSection') }),
+              t('bs.addSectionFailed'),
             )
           }
           className="mt-3 inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary"
         >
-          <Plus className="h-3.5 w-3.5" /> Section
+          <Plus className="h-3.5 w-3.5" /> {t('bs.sectionBtn')}
         </button>
       )}
     </div>
@@ -452,14 +457,16 @@ function LineRow({
   onRemove: () => void
   focusCell: (row: number, column: Column) => void
 }) {
+  const t = useT()
   /** Which ref cell is open for typing; the others show their number. */
   const [editingRef, setEditingRef] = React.useState<Column | null>(null)
   const difference = line.catalog_difference
   const differsTitle = difference
-    ? `Differs from the catalog item “${difference.item_name}”` +
-      (difference.catalog_unit_price ? ` — catalog price ${difference.catalog_unit_price}` : '') +
-      (difference.catalog_unit_cost ? `, catalog cost ${difference.catalog_unit_cost}` : '') +
-      '. The budget keeps its own rate; the catalog is never written back.'
+    ? t('bs.differs', {
+        name: difference.item_name,
+        price: difference.catalog_unit_price ? t('bs.diffPrice', { price: difference.catalog_unit_price }) : '',
+        cost: difference.catalog_unit_cost ? t('bs.diffCost', { cost: difference.catalog_unit_cost }) : '',
+      })
     : undefined
 
   const quantityShown = line.quantity_ref ? `=${line.quantity_ref}` : trimZeros(line.quantity)
@@ -566,8 +573,8 @@ function LineRow({
       </>
     )
     const title = value
-      ? `Follows the global “${ref}” (${trimZeros(value)}). Edit it in the Globals panel, or click to point this cell elsewhere.`
-      : `Points at the global “${ref}”, which this budget does not have.`
+      ? t('bs.followsTitle', { ref, value: trimZeros(value) })
+      : t('bs.followsMissing', { ref })
     if (!editable) {
       return (
         <span title={title} className="flex items-center justify-end">
@@ -593,7 +600,7 @@ function LineRow({
     <tr data-testid="line-row" data-line={line.id} className="border-b border-border/60">
       <td className="py-0.5 pr-2" style={{ paddingLeft: depth * 16 + 20 }}>
         <div className="flex items-center gap-1">
-          {cell('description', line.description, 'Name', 'left')}
+          {cell('description', line.description, t('bs.h.name'), 'left')}
           {finished && <FinishedMarker />}
           {difference && (
             <span
@@ -601,20 +608,20 @@ function LineRow({
               title={differsTitle}
               className="shrink-0 rounded border border-status-warning px-1 text-[10px] text-status-warning"
             >
-              ≠ catalog
+              {t('bs.vsCatalog')}
             </span>
           )}
         </div>
         {(line.factor_source === 'catalog' || trimZeros(line.factor) !== '1') && (
-          <div className="mt-0.5 text-[11px] text-status-warning" data-testid="legacy-factor" title={factorTitle(explanation)}>
-            This line still has a ×{trimZeros(explanation ? explanation.factor : line.factor)} multiplier from an older version, so its sum is amount × days × price × {trimZeros(explanation ? explanation.factor : line.factor)}.{' '}
+          <div className="mt-0.5 text-[11px] text-status-warning" data-testid="legacy-factor" title={factorTitle(explanation, t)}>
+            {t('bs.legacy', { factor: trimZeros(explanation ? explanation.factor : line.factor) })}{' '}
             {editable && (
               <button
                 type="button"
                 className="underline"
                 onClick={() => onPatch({ factor: '1', factor_source: 'manual' })}
               >
-                Remove the multiplier
+                {t('bs.legacyRemove')}
               </button>
             )}
           </div>
@@ -622,16 +629,16 @@ function LineRow({
       </td>
       <td className="w-24 py-0.5 pr-2">
         {line.quantity_ref
-          ? followed('quantity', line.quantity_ref, 'Amount')
-          : cell('quantity', quantityShown, 'Amount')}
+          ? followed('quantity', line.quantity_ref, t('bs.h.amount'))
+          : cell('quantity', quantityShown, t('bs.h.amount'))}
       </td>
       <td className="w-24 py-0.5 pr-2">
-        {line.period_ref ? followed('period', line.period_ref, 'Days') : cell('period', periodShown, 'Days')}
+        {line.period_ref ? followed('period', line.period_ref, t('bs.h.days')) : cell('period', periodShown, t('bs.h.days'))}
       </td>
       <td className="w-24 py-0.5 pr-2">
         {editable ? (
           <select
-            aria-label={`Unit — ${line.description}`}
+            aria-label={`${t('bs.h.unit')} — ${line.description}`}
             data-cell={`${row}:unit`}
             value={line.period_unit}
             onChange={(event) =>
@@ -641,20 +648,20 @@ function LineRow({
           >
             {PERIOD_UNITS.map((unit) => (
               <option key={unit} value={unit}>
-                {unit.replace('_', ' ')}
+                {t(`ql.unit.${unit}` as MessageKey)}
               </option>
             ))}
           </select>
         ) : (
-          line.period_unit.replace('_', ' ')
+          t(`ql.unit.${line.period_unit}` as MessageKey)
         )}
       </td>
-      <td className="w-28 py-0.5 pr-2">{cell('unit_price', line.unit_price, 'Price')}</td>
-      <td className="w-20 py-0.5 pr-2">{cell('discount', discountShown, 'Discount')}</td>
+      <td className="w-28 py-0.5 pr-2">{cell('unit_price', line.unit_price, t('bs.h.price'))}</td>
+      <td className="w-20 py-0.5 pr-2">{cell('discount', discountShown, t('bs.h.discount'))}</td>
       <td data-testid="line-price" className="w-28 py-0.5 pr-2 text-right tabular-nums">
         {formatAmount(result?.net)}
       </td>
-      <td className="w-28 py-0.5 pr-2">{cell('unit_cost', line.unit_cost, 'Unit cost')}</td>
+      <td className="w-28 py-0.5 pr-2">{cell('unit_cost', line.unit_cost, t('bs.h.unitCost'))}</td>
       <td data-testid="line-cost" className="w-28 py-0.5 pr-2 text-right tabular-nums text-text-secondary">
         {formatAmount(result?.cost_net)}
       </td>
@@ -664,14 +671,14 @@ function LineRow({
       <td className="w-36 py-0.5 text-right">
         {editable && (
           <span className="inline-flex items-center gap-1 text-text-tertiary">
-            <button type="button" aria-label={`Move ${line.description} up`} disabled={!onMoveUp} onClick={onMoveUp} className="disabled:opacity-30">
+            <button type="button" aria-label={t('bs.moveLineUp', { name: line.description })} disabled={!onMoveUp} onClick={onMoveUp} className="disabled:opacity-30">
               <ArrowUp className="h-3 w-3" />
             </button>
-            <button type="button" aria-label={`Move ${line.description} down`} disabled={!onMoveDown} onClick={onMoveDown} className="disabled:opacity-30">
+            <button type="button" aria-label={t('bs.moveLineDown', { name: line.description })} disabled={!onMoveDown} onClick={onMoveDown} className="disabled:opacity-30">
               <ArrowDown className="h-3 w-3" />
             </button>
             <select
-              aria-label={`Move ${line.description} to section`}
+              aria-label={t('bs.moveToSection', { name: line.description })}
               value=""
               onChange={(event) => event.target.value && onPatch({ section_id: event.target.value })}
               className="w-6 bg-transparent text-xs"
@@ -686,10 +693,10 @@ function LineRow({
                   </option>
                 ))}
             </select>
-            <button type="button" aria-label={`Duplicate ${line.description}`} onClick={onDuplicate}>
+            <button type="button" aria-label={t('bs.duplicate', { name: line.description })} onClick={onDuplicate}>
               <Copy className="h-3 w-3" />
             </button>
-            <button type="button" aria-label={`Remove ${line.description}`} onClick={onRemove} className="hover:text-danger">
+            <button type="button" aria-label={t('bs.removeLine', { name: line.description })} onClick={onRemove} className="hover:text-danger">
               <Trash2 className="h-3 w-3" />
             </button>
           </span>
@@ -712,6 +719,7 @@ function AddLine({
   onAdded: () => Promise<void> | void
   onError: (message: string | null) => void
 }) {
+  const t = useT()
   const [searching, setSearching] = React.useState(false)
   const [query, setQuery] = React.useState('')
   const [items, setItems] = React.useState<ItemPage['items']>([])
@@ -752,7 +760,7 @@ function AddLine({
       setQuery('')
       await onAdded()
     } catch (err) {
-      onError(err instanceof ApiError ? err.detail : 'The line could not be added')
+      onError(err instanceof ApiError ? err.detail : t('bs.addLineFailed'))
     }
   }
 
@@ -760,25 +768,25 @@ function AddLine({
     <div className="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
       <button
         type="button"
-        onClick={() => void add({ description: 'New line' })}
+        onClick={() => void add({ description: t('bs.newLine') })}
         className="inline-flex items-center gap-1 hover:text-text-primary"
       >
-        <Plus className="h-3 w-3" /> Line
+        <Plus className="h-3 w-3" /> {t('bs.lineBtn')}
       </button>
       <button
         type="button"
         onClick={() => setSearching(!searching)}
         className="inline-flex items-center gap-1 hover:text-text-primary"
       >
-        <Search className="h-3 w-3" /> From catalog
+        <Search className="h-3 w-3" /> {t('bs.fromCatalog')}
       </button>
       {searching && (
         <span className="relative">
           <input
             autoFocus
-            aria-label="Search the catalog"
+            aria-label={t('bs.searchCatalog')}
             value={query}
-            placeholder="SKU or name"
+            placeholder={t('bs.skuOrName')}
             onChange={(event) => setQuery(event.target.value)}
             className="w-56 rounded border border-border bg-bg-primary px-2 py-0.5 text-sm"
           />

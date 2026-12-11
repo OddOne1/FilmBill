@@ -9,6 +9,8 @@ import {
 } from '@/components/settings/company-section'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { ArchiveDateBasis, BookkeepingMode, Company, VatTiming } from '@/types'
 
 /**
@@ -33,64 +35,42 @@ import type { ArchiveDateBasis, BookkeepingMode, Company, VatTiming } from '@/ty
  * `Literal`s the API enforces.
  */
 
-const BOOKKEEPING: { value: BookkeepingMode; label: string; help: string }[] = [
-  {
-    value: 'ear',
-    label: 'Einnahmen-Ausgaben-Rechnung',
-    help: 'Cash-basis. The ordinary choice for a small production company.',
-  },
-  {
-    value: 'double_entry',
-    label: 'Doppelte Buchführung',
-    help: 'Double-entry. Required above the Austrian revenue thresholds, and for a GmbH.',
-  },
+// The two Austrian terms keep their own names in both languages; the help
+// sentences are messages.
+const BOOKKEEPING: { value: BookkeepingMode; label: string; help: MessageKey }[] = [
+  { value: 'ear', label: 'Einnahmen-Ausgaben-Rechnung', help: 'ac.ear' },
+  { value: 'double_entry', label: 'Doppelte Buchführung', help: 'ac.double' },
 ]
 
-const VAT: { value: VatTiming; label: string; help: string }[] = [
-  {
-    value: 'soll',
-    label: 'Soll-Versteuerung',
-    help: 'VAT is owed in the month the invoice is issued.',
-  },
-  {
-    value: 'ist',
-    label: 'Ist-Versteuerung',
-    help: 'VAT is owed in the month the invoice is paid.',
-  },
+const VAT: { value: VatTiming; label: string; help: MessageKey }[] = [
+  { value: 'soll', label: 'Soll-Versteuerung', help: 'ac.soll' },
+  { value: 'ist', label: 'Ist-Versteuerung', help: 'ac.ist' },
 ]
 
-const ARCHIVE_BASIS: { value: ArchiveDateBasis; label: string; help: string }[] = [
-  {
-    value: 'invoice_date',
-    label: 'Invoice date',
-    help: 'A document is filed under the period it was issued in.',
-  },
-  {
-    value: 'payment_date',
-    label: 'Payment date',
-    help: 'A document is filed under the period it was paid in. Usually follows Ist-Versteuerung.',
-  },
+const ARCHIVE_BASIS: { value: ArchiveDateBasis; label: MessageKey; help: MessageKey }[] = [
+  { value: 'invoice_date', label: 'ac.invoiceDate', help: 'ac.invoiceDateHelp' },
+  { value: 'payment_date', label: 'ac.paymentDate', help: 'ac.paymentDateHelp' },
 ]
 
 //: Stand-ins. The real lists arrive with the region packs (SCOPE §16), which is
 //: also why these two are free strings in the API and not `Literal`s — pinning
 //: today's options into the schema would make a region pack a migration.
-const PLACEHOLDER_CHARTS = [
-  { value: '', label: 'Not chosen yet' },
-  { value: 'at_eakr', label: 'Austria — Einheitskontenrahmen (placeholder)' },
-  { value: 'at_skr03', label: 'Austria — SKR03-style (placeholder)' },
+const PLACEHOLDER_CHARTS: { value: string; label: MessageKey }[] = [
+  { value: '', label: 'ac.notChosen' },
+  { value: 'at_eakr', label: 'ac.chartEakr' },
+  { value: 'at_skr03', label: 'ac.chartSkr' },
 ]
 
-const PLACEHOLDER_EXPORTS = [
-  { value: '', label: 'Not chosen yet' },
-  { value: 'bmd_csv', label: 'BMD NTCS CSV (placeholder)' },
-  { value: 'rzl_csv', label: 'RZL CSV (placeholder)' },
-  { value: 'datev_csv', label: 'DATEV CSV (placeholder)' },
+const PLACEHOLDER_EXPORTS: { value: string; label: MessageKey }[] = [
+  { value: '', label: 'ac.notChosen' },
+  { value: 'bmd_csv', label: 'ac.exportBmd' },
+  { value: 'rzl_csv', label: 'ac.exportRzl' },
+  { value: 'datev_csv', label: 'ac.exportDatev' },
 ]
-
-const ADVISOR_HINT = 'Decide this with your tax advisor.'
 
 export default function AccountingPage() {
+  const t = useT()
+  const ADVISOR_HINT = t('ac.advisor')
   const { can, loaded } = usePermissions()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
 
@@ -110,14 +90,14 @@ export default function AccountingPage() {
         if (!cancelled) setCompany(loadedCompany)
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.detail : 'Could not load the company')
+          setError(err instanceof ApiError ? err.detail : t('ac.loadFailed'))
         }
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [allowed, activeCompanyId])
+  }, [allowed, activeCompanyId, t])
 
   function set<K extends keyof Company>(key: K, value: Company[K]) {
     setCompany((prev) => (prev ? { ...prev, [key]: value } : prev))
@@ -146,7 +126,7 @@ export default function AccountingPage() {
       setCompany(updated)
       setSaved(true)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not save')
+      setError(err instanceof ApiError ? err.detail : t('ac.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -154,26 +134,23 @@ export default function AccountingPage() {
 
   return (
     <CompanySection
-      title="Accounting"
+      title={t('ac.title')}
       group="accounting-tax"
       tab="/settings/company/accounting"
-      description="How this company's books are kept —"
+      description={t('ac.desc')}
     >
       <p className="mb-6 rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary">
-        These answers are <strong>recorded, not applied</strong>. Nothing
-        calculates, exports or files differently because of them yet — the
-        bookkeeping that reads them arrives in a later phase. They are asked
-        now because they are settled once, with your tax advisor, and a company
-        that has already answered them does not have to be migrated later.
+        {t('ac.banner1')} <strong>{t('ac.banner2')}</strong>
+        {t('ac.banner3')}
       </p>
 
       {!company ? (
         <p className="text-sm text-text-tertiary">
-          {error ?? 'Loading…'}
+          {error ?? t('ac.loading')}
         </p>
       ) : (
         <form onSubmit={save} className="space-y-5">
-          <Field label="Bookkeeping" hint={ADVISOR_HINT}>
+          <Field label={t('ac.bookkeeping')} hint={ADVISOR_HINT}>
             <select
               value={company.bookkeeping_mode}
               onChange={(e) => set('bookkeeping_mode', e.target.value as BookkeepingMode)}
@@ -186,11 +163,11 @@ export default function AccountingPage() {
               ))}
             </select>
             <span className="text-[11px] text-text-tertiary">
-              {BOOKKEEPING.find((o) => o.value === company.bookkeeping_mode)?.help}
+              {t(BOOKKEEPING.find((o) => o.value === company.bookkeeping_mode)?.help ?? 'ac.ear')}
             </span>
           </Field>
 
-          <Field label="VAT timing" hint={ADVISOR_HINT}>
+          <Field label={t('ac.vatTiming')} hint={ADVISOR_HINT}>
             <select
               value={company.vat_timing}
               onChange={(e) => set('vat_timing', e.target.value as VatTiming)}
@@ -203,7 +180,7 @@ export default function AccountingPage() {
               ))}
             </select>
             <span className="text-[11px] text-text-tertiary">
-              {VAT.find((o) => o.value === company.vat_timing)?.help}
+              {t(VAT.find((o) => o.value === company.vat_timing)?.help ?? 'ac.soll')}
             </span>
           </Field>
 
@@ -219,12 +196,12 @@ export default function AccountingPage() {
                 Kleinunternehmer (§6 UStG 1994)
               </span>
               <span className="text-[11px] text-text-tertiary">
-                No VAT is charged and no input tax is deducted. {ADVISOR_HINT}
+                {t('ac.klein')} {ADVISOR_HINT}
               </span>
             </span>
           </label>
 
-          <Field label="Chart of accounts" hint={ADVISOR_HINT}>
+          <Field label={t('ac.chart')} hint={ADVISOR_HINT}>
             <select
               value={company.chart_of_accounts_template ?? ''}
               onChange={(e) => set('chart_of_accounts_template', e.target.value || null)}
@@ -232,16 +209,16 @@ export default function AccountingPage() {
             >
               {PLACEHOLDER_CHARTS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
             <span className="text-[11px] text-text-tertiary">
-              Placeholder list. The real charts arrive with the region packs.
+              {t('ac.chartHint')}
             </span>
           </Field>
 
-          <Field label="Bookkeeping export" hint={ADVISOR_HINT}>
+          <Field label={t('ac.export')} hint={ADVISOR_HINT}>
             <select
               value={company.export_format ?? ''}
               onChange={(e) => set('export_format', e.target.value || null)}
@@ -249,16 +226,16 @@ export default function AccountingPage() {
             >
               {PLACEHOLDER_EXPORTS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
             <span className="text-[11px] text-text-tertiary">
-              Placeholder list — ask your advisor which format they read.
+              {t('ac.exportHint')}
             </span>
           </Field>
 
-          <Field label="Archive date basis" hint={ADVISOR_HINT}>
+          <Field label={t('ac.archive')} hint={ADVISOR_HINT}>
             <select
               value={company.archive_date_basis}
               onChange={(e) => set('archive_date_basis', e.target.value as ArchiveDateBasis)}
@@ -266,12 +243,12 @@ export default function AccountingPage() {
             >
               {ARCHIVE_BASIS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
             <span className="text-[11px] text-text-tertiary">
-              {ARCHIVE_BASIS.find((o) => o.value === company.archive_date_basis)?.help}
+              {t(ARCHIVE_BASIS.find((o) => o.value === company.archive_date_basis)?.help ?? 'ac.invoiceDateHelp')}
             </span>
           </Field>
 
@@ -284,10 +261,10 @@ export default function AccountingPage() {
             />
             <span className="flex flex-col">
               <span className="text-xs font-medium text-text-secondary">
-                A month has to be approved before it counts as closed
+                {t('ac.approval')}
               </span>
               <span className="text-[11px] text-text-tertiary">
-                An extra review step before a period is handed over. {ADVISOR_HINT}
+                {t('ac.approvalHint')} {ADVISOR_HINT}
               </span>
             </span>
           </label>

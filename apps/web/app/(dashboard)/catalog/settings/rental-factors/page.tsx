@@ -4,6 +4,8 @@ import * as React from 'react'
 import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { FactorLookup, RentalFactorGroup } from '@/types'
 import {
   CatalogNoAccess,
@@ -36,6 +38,7 @@ const RULE_TEXT: Record<string, string> = {
 }
 
 export default function RentalFactorsPage() {
+  const t = useT()
   const { loaded, canEdit, refused } = useCatalogAccess()
   const [groups, setGroups] = React.useState<RentalFactorGroup[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -53,28 +56,27 @@ export default function RentalFactorsPage() {
       setError(null)
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.detail : 'Could not load the factor tables',
+        err instanceof ApiError ? err.detail : t('crf.loadFailed'),
       )
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   React.useEffect(() => {
     if (!loaded) return
     void load()
   }, [loaded, load])
 
-  if (refused) return <CatalogNoAccess title="Rental factors" />
+  if (refused) return <CatalogNoAccess title={t('crf.title')} />
 
   return (
     <div className="max-w-4xl py-6">
       <h2 className="text-base font-semibold text-text-primary">
-        Rental factors
+        {t('crf.title')}
       </h2>
       <p className="mt-1 text-sm text-text-secondary">
-        A multi-day rental is not the day rate times the days. A factor table
-        says what it is instead.
+        {t('crf.intro')}
       </p>
 
       {loaded && !canEdit && <CatalogReadOnlyNotice />}
@@ -93,7 +95,7 @@ export default function RentalFactorsPage() {
               await load()
             } catch (err) {
               setError(
-                err instanceof ApiError ? err.detail : 'Could not add the table',
+                err instanceof ApiError ? err.detail : t('crf.addFailed'),
               )
             } finally {
               setCreating(false)
@@ -102,11 +104,11 @@ export default function RentalFactorsPage() {
           className="mt-5 flex items-end gap-3"
         >
           <label className="text-xs text-text-secondary">
-            New table
+            {t('crf.newTable')}
             <Input
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
-              placeholder="Camera & lenses"
+              placeholder={t('crf.newPh')}
               className="mt-1 w-56"
             />
           </label>
@@ -115,7 +117,7 @@ export default function RentalFactorsPage() {
             disabled={creating || !newName.trim()}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
           >
-            Add
+            {t('crf.add')}
           </button>
         </form>
       )}
@@ -128,11 +130,11 @@ export default function RentalFactorsPage() {
 
       {loading ? (
         <div className="mt-6 flex items-center gap-2 text-sm text-text-secondary">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading&hellip;
+          <Loader2 className="h-4 w-4 animate-spin" /> {t('common.loading')}
         </div>
       ) : groups.length === 0 ? (
         <p className="mt-6 text-sm text-text-secondary">
-          No factor tables yet. Without one, a rental is billed per unit.
+          {t('crf.none')}
         </p>
       ) : (
         <div className="mt-6 space-y-6">
@@ -162,6 +164,7 @@ function FactorGroupCard({
   onChanged: () => Promise<void>
   onError: (message: string) => void
 }) {
+  const t = useT()
   const [rows, setRows] = React.useState(
     // `?? []` for the same reason as elsewhere: a list with a server-side
     // default comes out optional in the generated types.
@@ -180,7 +183,7 @@ function FactorGroupCard({
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold text-text-primary">
           {group.name}
-          {group.is_active ? '' : ' · off'}
+          {group.is_active ? '' : t('crf.off')}
         </h2>
         {canEdit && (
           <button
@@ -199,7 +202,7 @@ function FactorGroupCard({
                 onError(
                   err instanceof ApiError
                     ? err.detail
-                    : 'Could not change the table',
+                    : t('crf.changeFailed'),
                 )
               } finally {
                 setBusy(false)
@@ -207,7 +210,7 @@ function FactorGroupCard({
             }}
             className="text-xs text-text-secondary hover:text-accent disabled:opacity-50"
           >
-            {group.is_active ? 'Switch off' : 'Switch on'}
+            {group.is_active ? t('crf.switchOff') : t('crf.switchOn')}
           </button>
         )}
       </div>
@@ -215,8 +218,8 @@ function FactorGroupCard({
       <table className="mt-3 w-full max-w-sm border-collapse text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
-            <th className="py-1.5 pr-3 font-medium">Days</th>
-            <th className="py-1.5 pr-3 font-medium">Factor</th>
+            <th className="py-1.5 pr-3 font-medium">{t('crf.days')}</th>
+            <th className="py-1.5 pr-3 font-medium">{t('crf.factor')}</th>
             <th />
           </tr>
         </thead>
@@ -226,7 +229,7 @@ function FactorGroupCard({
               <td className="py-1.5 pr-3">
                 {canEdit ? (
                   <Input
-                    aria-label="Days"
+                    aria-label={t('crf.days')}
                     value={row.days}
                     onChange={(event) =>
                       setRows(
@@ -246,7 +249,7 @@ function FactorGroupCard({
               <td className="py-1.5 pr-3">
                 {canEdit ? (
                   <Input
-                    aria-label="Factor"
+                    aria-label={t('crf.factor')}
                     value={row.factor}
                     onChange={(event) =>
                       setRows(
@@ -267,11 +270,11 @@ function FactorGroupCard({
                 {canEdit && (
                   <button
                     type="button"
-                    aria-label="Remove row"
+                    aria-label={t('crf.removeRow')}
                     onClick={() => setRows(rows.filter((_, i) => i !== index))}
                     className="text-xs text-text-secondary hover:text-danger"
                   >
-                    Remove
+                    {t('crf.remove')}
                   </button>
                 )}
               </td>
@@ -287,7 +290,7 @@ function FactorGroupCard({
             onClick={() => setRows([...rows, { days: '', factor: '' }])}
             className="rounded-md border border-border px-3 py-1.5 text-xs text-text-secondary"
           >
-            Add a row
+            {t('crf.addRow')}
           </button>
           <button
             type="button"
@@ -309,7 +312,7 @@ function FactorGroupCard({
                 await onChanged()
               } catch (err) {
                 onError(
-                  err instanceof ApiError ? err.detail : 'Could not save the table',
+                  err instanceof ApiError ? err.detail : t('crf.saveFailed'),
                 )
               } finally {
                 setBusy(false)
@@ -317,7 +320,7 @@ function FactorGroupCard({
             }}
             className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
           >
-            {busy ? 'Saving…' : 'Save table'}
+            {busy ? t('crf.saving') : t('crf.save')}
           </button>
         </div>
       )}
@@ -329,6 +332,7 @@ function FactorGroupCard({
 
 /** "What would N days cost?" — answered by the API, never by this table. */
 function FactorProbe({ groupId }: { groupId: string }) {
+  const t = useT()
   const [days, setDays] = React.useState('')
   const [result, setResult] = React.useState<FactorLookup | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -354,7 +358,7 @@ function FactorProbe({ groupId }: { groupId: string }) {
         } catch (err) {
           if (!cancelled) {
             setResult(null)
-            setError(err instanceof ApiError ? err.detail : 'Lookup failed')
+            setError(err instanceof ApiError ? err.detail : t('crf.lookupFailed'))
           }
         }
       })()
@@ -363,20 +367,20 @@ function FactorProbe({ groupId }: { groupId: string }) {
       cancelled = true
       clearTimeout(handle)
     }
-  }, [days, groupId])
+  }, [days, groupId, t])
 
   return (
     <div className="mt-4 border-t border-border pt-3">
       <label className="text-xs text-text-secondary">
-        What does this table charge for
+        {t('crf.probe1')}
         <Input
-          aria-label="Rental days"
+          aria-label={t('crf.rentalDays')}
           value={days}
           onChange={(event) => setDays(event.target.value)}
           placeholder="6"
           className="mx-2 inline-block h-7 w-16 font-mono"
         />
-        days?
+        {t('crf.probe2')}
       </label>
       {error && (
         <p role="alert" className="mt-2 text-xs text-danger">
@@ -385,13 +389,13 @@ function FactorProbe({ groupId }: { groupId: string }) {
       )}
       {result && (
         <p data-testid="factor-answer" className="mt-2 text-xs text-text-primary">
-          <span className="font-mono">{result.factor}</span> × the unit rate
+          <span className="font-mono">{result.factor}</span> {t('crf.answer')}
           {result.matched_days !== null && result.matched_days !== undefined
-            ? ` — from the ${result.matched_days}-day row`
+            ? t('crf.fromRow', { days: result.matched_days })
             : ''}
           .{' '}
           <span className="text-text-secondary">
-            {RULE_TEXT[result.rule] ?? result.rule}
+            {result.rule in RULE_TEXT ? t(`crf.rule.${result.rule}` as MessageKey) : result.rule}
           </span>
         </p>
       )}

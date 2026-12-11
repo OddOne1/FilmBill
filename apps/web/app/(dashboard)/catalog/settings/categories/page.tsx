@@ -4,6 +4,8 @@ import * as React from 'react'
 import { ChevronRight, Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
+import { useT } from '@/components/shared/i18n-provider'
+import { kindLabel } from '@/lib/item-kinds'
 import type { ItemCategory, ItemKind } from '@/types'
 import { type CategoryNode, buildTree } from './tree'
 import {
@@ -24,22 +26,21 @@ import {
  * reimplement either check — it shows what the server says.
  */
 
-const KIND_LABELS: Record<string, string> = {
-  labor: 'Crew & labour',
-  equipment_rental: 'Equipment rental',
-  space_rental: 'Space rental',
-  travel: 'Travel',
-  per_diem: 'Per diem',
-  storage: 'Storage',
-  product: 'Product',
-  software_license: 'Software licence',
-  fee: 'Fee',
-  other: 'Other',
-}
-
-const KINDS = Object.keys(KIND_LABELS) as ItemKind[]
+const KINDS: ItemKind[] = [
+  'labor',
+  'equipment_rental',
+  'space_rental',
+  'travel',
+  'per_diem',
+  'storage',
+  'product',
+  'software_license',
+  'fee',
+  'other',
+]
 
 export default function CategoriesPage() {
+  const t = useT()
   const { loaded, canEdit, refused } = useCatalogAccess()
   const [categories, setCategories] = React.useState<ItemCategory[]>([])
   const [includeInactive, setIncludeInactive] = React.useState(false)
@@ -57,19 +58,19 @@ export default function CategoriesPage() {
       setError(null)
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.detail : 'Could not load the categories',
+        err instanceof ApiError ? err.detail : t('cgp.loadFailed'),
       )
     } finally {
       setLoading(false)
     }
-  }, [includeInactive])
+  }, [includeInactive, t])
 
   React.useEffect(() => {
     if (!loaded) return
     void load()
   }, [loaded, load])
 
-  if (refused) return <CatalogNoAccess title="Categories" />
+  if (refused) return <CatalogNoAccess title={t('cgp.title')} />
 
   const tree = buildTree(categories)
 
@@ -77,10 +78,9 @@ export default function CategoriesPage() {
     <div className="max-w-4xl py-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-text-primary">Categories</h2>
+          <h2 className="text-base font-semibold text-text-primary">{t('cgp.title')}</h2>
           <p className="mt-1 text-sm text-text-secondary">
-            How the price list is grouped. A category belongs to one kind of
-            item and may sit inside another.
+            {t('cgp.intro')}
           </p>
         </div>
         {canEdit && (
@@ -90,7 +90,7 @@ export default function CategoriesPage() {
             onClick={() => setAdding(true)}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
           >
-            New category
+            {t('cgp.new')}
           </button>
         )}
       </div>
@@ -103,7 +103,7 @@ export default function CategoriesPage() {
           checked={includeInactive}
           onChange={(event) => setIncludeInactive(event.target.checked)}
         />
-        Show switched off
+        {t('cgp.showOff')}
       </label>
 
       {adding && (
@@ -126,11 +126,11 @@ export default function CategoriesPage() {
 
       {loading ? (
         <div className="mt-6 flex items-center gap-2 text-sm text-text-secondary">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading&hellip;
+          <Loader2 className="h-4 w-4 animate-spin" /> {t('common.loading')}
         </div>
       ) : tree.length === 0 ? (
         <p className="mt-6 text-sm text-text-secondary">
-          No categories yet.
+          {t('cgp.none')}
         </p>
       ) : (
         <ul data-testid="category-tree" className="mt-5 space-y-1">
@@ -166,6 +166,7 @@ function CategoryRow({
   onChanged: () => Promise<void>
   onError: (message: string) => void
 }) {
+  const t = useT()
   const { category } = node
   const [editing, setEditing] = React.useState(false)
   const [name, setName] = React.useState(category.name)
@@ -185,7 +186,7 @@ function CategoryRow({
       // The server's own sentence, verbatim: "that would put 'Camera' inside
       // itself (Camera › Cinema › Camera)" tells somebody what to do, and a
       // generic "invalid parent" does not.
-      onError(err instanceof ApiError ? err.detail : 'Could not move that')
+      onError(err instanceof ApiError ? err.detail : t('cgp.moveFailed'))
     } finally {
       setBusy(false)
     }
@@ -201,7 +202,7 @@ function CategoryRow({
       )
       await onChanged()
     } catch (err) {
-      onError(err instanceof ApiError ? err.detail : 'Could not change that')
+      onError(err instanceof ApiError ? err.detail : t('cgp.changeFailed'))
     } finally {
       setBusy(false)
     }
@@ -220,18 +221,18 @@ function CategoryRow({
         {editing ? (
           <>
             <Input
-              aria-label="Category name"
+              aria-label={t('cgp.nameAria')}
               value={name}
               onChange={(event) => setName(event.target.value)}
               className="h-8 w-48"
             />
             <select
-              aria-label="Parent category"
+              aria-label={t('cgp.parentAria')}
               value={parentId}
               onChange={(event) => setParentId(event.target.value)}
               className="rounded-md border border-border bg-bg-primary px-2 py-1 text-xs text-text-primary"
             >
-              <option value="">No parent</option>
+              <option value="">{t('cgp.noParent')}</option>
               {categories
                 // Itself excluded here only as a convenience; the server
                 // refuses it anyway and says so.
@@ -248,32 +249,31 @@ function CategoryRow({
               onClick={() => void save()}
               className="rounded bg-accent px-2 py-1 text-xs font-medium text-white disabled:opacity-50"
             >
-              Save
+              {t('common.save')}
             </button>
             <button
               type="button"
               onClick={() => setEditing(false)}
               className="text-xs text-text-secondary"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
           </>
         ) : (
           <>
             <span className="text-sm text-text-primary">{category.name}</span>
             <span className="text-xs text-text-tertiary">
-              {KIND_LABELS[category.kind] ?? category.kind}
+              {kindLabel(category.kind, t)}
             </span>
             <span
               data-testid="category-item-count"
               className="text-xs text-text-tertiary"
             >
-              {category.item_count} item
-              {category.item_count === 1 ? '' : 's'}
+              {t('cgp.items', { count: category.item_count })}
             </span>
             {!category.is_active && (
               <span className="rounded bg-bg-secondary px-1.5 py-0.5 text-xs text-text-tertiary">
-                off
+                {t('cgp.off')}
               </span>
             )}
             {canEdit && (
@@ -283,7 +283,7 @@ function CategoryRow({
                   onClick={() => setEditing(true)}
                   className="text-xs text-text-secondary hover:text-accent"
                 >
-                  Edit
+                  {t('cgp.edit')}
                 </button>
                 <button
                   type="button"
@@ -291,7 +291,7 @@ function CategoryRow({
                   onClick={() => void toggle()}
                   className="text-xs text-text-secondary hover:text-accent disabled:opacity-50"
                 >
-                  {category.is_active ? 'Switch off' : 'Switch on'}
+                  {category.is_active ? t('cgp.switchOff') : t('cgp.switchOn')}
                 </button>
               </span>
             )}
@@ -328,6 +328,7 @@ function NewCategoryForm({
   onCreated: () => Promise<void>
   onError: (message: string) => void
 }) {
+  const t = useT()
   const [name, setName] = React.useState('')
   const [kind, setKind] = React.useState<ItemKind>('equipment_rental')
   const [parentId, setParentId] = React.useState('')
@@ -348,7 +349,7 @@ function NewCategoryForm({
           await onCreated()
         } catch (err) {
           onError(
-            err instanceof ApiError ? err.detail : 'Could not add the category',
+            err instanceof ApiError ? err.detail : t('cgp.addFailed'),
           )
         } finally {
           setBusy(false)
@@ -358,7 +359,7 @@ function NewCategoryForm({
     >
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-xs text-text-secondary">
-          Name
+          {t('cgp.name')}
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -367,7 +368,7 @@ function NewCategoryForm({
           />
         </label>
         <label className="text-xs text-text-secondary">
-          Kind
+          {t('cgp.kind')}
           <select
             value={kind}
             onChange={(event) => setKind(event.target.value as ItemKind)}
@@ -375,19 +376,19 @@ function NewCategoryForm({
           >
             {KINDS.map((value) => (
               <option key={value} value={value}>
-                {KIND_LABELS[value]}
+                {kindLabel(value, t)}
               </option>
             ))}
           </select>
         </label>
         <label className="text-xs text-text-secondary">
-          Inside
+          {t('cgp.inside')}
           <select
             value={parentId}
             onChange={(event) => setParentId(event.target.value)}
             className="mt-1 block rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
           >
-            <option value="">Nothing — a top-level category</option>
+            <option value="">{t('cgp.topLevel')}</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.path || category.name}
@@ -400,19 +401,18 @@ function NewCategoryForm({
           disabled={busy || !name.trim()}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          Add
+          {t('cgp.add')}
         </button>
         <button
           type="button"
           onClick={onClose}
           className="rounded-md border border-border px-3 py-1.5 text-sm text-text-secondary"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
       <p className="mt-2 text-xs text-text-tertiary">
-        A category&rsquo;s kind cannot be changed afterwards — items are filed
-        under it.
+        {t('cgp.note')}
       </p>
     </form>
   )

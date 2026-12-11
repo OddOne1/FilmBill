@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { api, ApiError } from "@/lib/api";
+import { useT } from "@/components/shared/i18n-provider";
 import { deviceCountsSentence } from "@/lib/device-counts";
+import type { MessageKey } from "@/lib/i18n/keys";
 import { formatMoney } from "@/lib/money";
 import { usePermissions } from "@/hooks/use-permissions";
 import type { DeviceDetail, Item } from "@/types";
@@ -11,7 +13,7 @@ import { DependenciesTab } from "./dependencies-tab";
 import { AlternativesTab } from "./alternatives-tab";
 import { BookingsTab } from "./bookings-tab";
 import {
-  AMBIGUOUS_AMOUNT,
+  ambiguousAmountText,
   amountForApi,
   amountIsAmbiguous,
   DeviceThumb,
@@ -56,6 +58,7 @@ export function OwnedGear({
   /** The item after "I no longer own this" or an ownership save. */
   onItem?: (next: Item) => void;
 }) {
+  const t = useT();
   const { can, active } = usePermissions();
   const currency = active?.default_currency ?? "EUR";
   const { loaded, canView, canEdit } = useGearAccess();
@@ -75,10 +78,10 @@ export function OwnedGear({
       setError(
         err instanceof ApiError
           ? err.detail
-          : "What you own of this item could not be loaded. Try again.",
+          : t("og.loadFailed"),
       );
     }
-  }, [deviceId]);
+  }, [deviceId, t]);
 
   React.useEffect(() => {
     if (!loaded || !canView) return;
@@ -111,7 +114,7 @@ export function OwnedGear({
       {!device ? (
         !error && (
           <p className="mt-4 text-sm text-text-secondary">
-            Loading what you own…
+            {t("og.loading")}
           </p>
         )
       ) : (
@@ -127,8 +130,8 @@ export function OwnedGear({
               className="text-sm text-text-secondary"
             >
               {device.is_active
-                ? deviceCountsSentence(device.counts)
-                : "You no longer own this item. Its serial numbers, dependencies and bookings are kept."}
+                ? deviceCountsSentence(device.counts, t)
+                : t("og.gone")}
             </p>
           </div>
 
@@ -145,7 +148,7 @@ export function OwnedGear({
 
           {controlled === undefined && (
             <nav
-              aria-label="What you own"
+              aria-label={t("og.navAria")}
               role="tablist"
               className="mt-5 flex gap-1 border-b border-border"
             >
@@ -163,7 +166,7 @@ export function OwnedGear({
                       : "border-b-2 border-transparent px-3 py-2 text-sm text-text-secondary hover:text-text-primary"
                   }
                 >
-                  {entry.label}
+                  {t(`cit.tab.${entry.key}` as MessageKey)}
                 </button>
               ))}
             </nav>
@@ -175,35 +178,35 @@ export function OwnedGear({
                 <OwnershipForm
                   device={device}
                   itemId={itemId}
-                  onSaved={(next) => void itemChanged(next, "Saved.")}
+                  onSaved={(next) => void itemChanged(next, t("og.saved"))}
                 />
               ) : (
                 <dl className="mt-5 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-                  <dt className="text-text-tertiary">Quantity owned</dt>
+                  <dt className="text-text-tertiary">{t("og.qty")}</dt>
                   <dd className="text-text-primary">{device.quantity_owned}</dd>
                   {device.price_visible && (
                     <>
-                      <dt className="text-text-tertiary">Purchase price</dt>
+                      <dt className="text-text-tertiary">{t("og.price")}</dt>
                       <dd className="text-text-primary">
                         {formatMoney(device.purchase_price, currency)}
                       </dd>
                     </>
                   )}
-                  <dt className="text-text-tertiary">Weight (kg)</dt>
+                  <dt className="text-text-tertiary">{t("og.weight")}</dt>
                   <dd
                     data-testid="device-weight-read"
                     className="text-text-primary"
                   >
                     {device.weight_kg ?? "—"}
                   </dd>
-                  <dt className="text-text-tertiary">Size (L × W × H, cm)</dt>
+                  <dt className="text-text-tertiary">{t("og.size")}</dt>
                   <dd
                     data-testid="device-size-read"
                     className="text-text-primary"
                   >
                     {sizeText(device)}
                   </dd>
-                  <dt className="text-text-tertiary">Notes</dt>
+                  <dt className="text-text-tertiary">{t("og.notes")}</dt>
                   <dd className="text-text-primary">{device.notes ?? "—"}</dd>
                 </dl>
               )}
@@ -212,8 +215,7 @@ export function OwnedGear({
                 data-testid="ownership-picture-moved"
                 className="mt-6 text-xs text-text-tertiary"
               >
-                The picture is on the Details tab: it belongs to the item,
-                owned or not.
+                {t("og.pictureMoved")}
               </p>
 
               {canEdit && (
@@ -260,6 +262,7 @@ function RetireOwnership({
   itemId: string;
   onDone: (next: Item, message: string) => void;
 }) {
+  const t = useT();
   const [open, setOpen] = React.useState(false);
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -273,7 +276,7 @@ function RetireOwnership({
       setOpen(false);
       setNote("");
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "That did not work. Try again.");
+      setError(err instanceof ApiError ? err.detail : t("og.retry"));
     } finally {
       setBusy(false);
     }
@@ -283,7 +286,7 @@ function RetireOwnership({
     return (
       <section data-testid="ownership-retired" className="mt-6 rounded-md border border-border p-3 text-sm">
         <p className="text-text-secondary">
-          You no longer own this item. It stays in the catalog and can still be priced and used in budgets.
+          {t("og.retiredText")}
         </p>
         <button
           type="button"
@@ -293,12 +296,12 @@ function RetireOwnership({
             void send(
               `/catalog/items/${itemId}/ownership`,
               { quantity_owned: device.quantity_owned },
-              "You own this item again.",
+              t("og.ownAgainMsg"),
             )
           }
           className="mt-2 rounded-md border border-border px-3 py-1.5 text-sm text-text-primary"
         >
-          I own this again
+          {t("og.ownAgain")}
         </button>
         {error && (
           <p role="alert" className="mt-2 text-sm text-danger">
@@ -318,21 +321,20 @@ function RetireOwnership({
           onClick={() => setOpen(true)}
           className="rounded-md border border-border px-3 py-1.5 text-sm text-text-primary"
         >
-          I no longer own this
+          {t("og.noLonger")}
         </button>
       ) : (
         <div data-testid="ownership-retire-panel" className="rounded-md border border-border p-3 text-sm">
           <p className="text-text-secondary">
-            The item stays in the catalog with its rates; only what you own of it is marked as gone. Nothing is
-            deleted.
+            {t("og.retireText")}
           </p>
           <label className="mt-2 block text-xs text-text-secondary">
-            What happened (optional)
+            {t("og.whatHappened")}
             <input
               data-testid="ownership-retire-note"
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder="Sold to a rental house"
+              placeholder={t("og.notePh")}
               className="mt-1 h-8 w-full rounded-md border border-border bg-bg-secondary px-2 text-sm text-text-primary"
             />
           </label>
@@ -345,19 +347,19 @@ function RetireOwnership({
                 void send(
                   `/catalog/items/${itemId}/ownership/retire`,
                   { note: note.trim() || null },
-                  "You no longer own this item.",
+                  t("og.noLongerMsg"),
                 )
               }
               className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
             >
-              I no longer own this
+              {t("og.noLonger")}
             </button>
             <button
               type="button"
               onClick={() => setOpen(false)}
               className="rounded-md border border-border px-3 py-1.5 text-sm text-text-secondary"
             >
-              Cancel
+              {t("og.cancel")}
             </button>
           </div>
         </div>
@@ -416,6 +418,7 @@ function OwnershipForm({
   itemId: string;
   onSaved: (next: Item) => void;
 }) {
+  const t = useT();
   const initial = React.useMemo(
     () => ({
       quantity: String(device.quantity_owned),
@@ -439,9 +442,9 @@ function OwnershipForm({
 
   const quantityValid = /^\d+$/.test(draft.quantity.trim());
   const why = !quantityValid
-    ? "The quantity owned is a whole number — 0 is fine."
+    ? t("og.f.whole")
     : device.price_visible && amountIsAmbiguous(draft.price)
-      ? AMBIGUOUS_AMOUNT
+      ? ambiguousAmountText(t)
       : null;
 
   const save = async (event: React.FormEvent) => {
@@ -470,7 +473,7 @@ function OwnershipForm({
       setError(
         err instanceof ApiError
           ? err.detail
-          : "What you own could not be saved. Try again.",
+          : t("og.f.saveFailed"),
       );
     } finally {
       setBusy(false);
@@ -489,7 +492,7 @@ function OwnershipForm({
     >
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-xs text-text-secondary">
-          Quantity owned
+          {t("og.qty")}
           <input
             data-testid="device-quantity"
             inputMode="numeric"
@@ -500,7 +503,7 @@ function OwnershipForm({
         </label>
         {device.price_visible && (
           <label className="text-xs text-text-secondary">
-            Purchase price (net, each)
+            {t("og.f.priceNet")}
             <input
               data-testid="device-price"
               inputMode="decimal"
@@ -511,7 +514,7 @@ function OwnershipForm({
           </label>
         )}
         <label className="text-xs text-text-secondary">
-          Purchased on
+          {t("og.f.date")}
           <input
             type="date"
             data-testid="device-date"
@@ -523,7 +526,7 @@ function OwnershipForm({
           />
         </label>
         <label className="text-xs text-text-secondary">
-          Weight (kg)
+          {t("og.weight")}
           <input
             data-testid="device-weight"
             inputMode="decimal"
@@ -533,10 +536,10 @@ function OwnershipForm({
           />
         </label>
         <fieldset className="text-xs text-text-secondary sm:col-span-2">
-          <legend>Size: length × width × height (cm)</legend>
+          <legend>{t("og.f.sizeLegend")}</legend>
           <div className="mt-1 flex items-center gap-1">
             <input
-              aria-label="Length (cm)"
+              aria-label={t("og.f.length")}
               data-testid="device-length"
               inputMode="decimal"
               value={draft.length}
@@ -545,7 +548,7 @@ function OwnershipForm({
             />
             <span>×</span>
             <input
-              aria-label="Width (cm)"
+              aria-label={t("og.f.width")}
               data-testid="device-width"
               inputMode="decimal"
               value={draft.width}
@@ -554,7 +557,7 @@ function OwnershipForm({
             />
             <span>×</span>
             <input
-              aria-label="Height (cm)"
+              aria-label={t("og.f.height")}
               data-testid="device-height"
               inputMode="decimal"
               value={draft.height}
@@ -564,7 +567,7 @@ function OwnershipForm({
           </div>
         </fieldset>
         <label className="text-xs text-text-secondary sm:col-span-3">
-          Notes
+          {t("og.notes")}
           <input
             data-testid="device-notes"
             value={draft.notes}
@@ -580,7 +583,7 @@ function OwnershipForm({
           disabled={busy || !dirty || why !== null}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          Save
+          {t("og.f.save")}
         </button>
         {why ? (
           <span
@@ -591,7 +594,7 @@ function OwnershipForm({
           </span>
         ) : !dirty ? (
           <span className="text-xs text-text-tertiary">
-            Nothing changed yet.
+            {t("og.f.nothing")}
           </span>
         ) : null}
       </div>

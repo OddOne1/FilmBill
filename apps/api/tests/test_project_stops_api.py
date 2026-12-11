@@ -849,3 +849,96 @@ def test_a_producer_without_budget_rights_still_gets_the_strips_and_is_told_the_
     result = _duplicate(pg_client, world, one["id"])
     assert result["strips"] == 2 and result["budgets"] == 0
     assert any("budget was not copied" in note for note in result["notes"])
+
+
+# ─── Billing plans per stop (slice 4) ───────────────────────────────────────
+
+
+from .test_billing_plans_api import HALF_AND_FINAL, _get_plan, _make, _plan  # noqa: E402
+
+
+def _plan_with_stops(pg_client, world, stop_ids):
+    quote = _finalized_quote(pg_client, world)
+    items = [
+        {**HALF_AND_FINAL[0], "stop_id": stop_ids[0]},
+        {**HALF_AND_FINAL[1], "stop_id": stop_ids[1]},
+    ]
+    return quote, _plan(pg_client, world, quote, items)
+
+
+def test_a_milestone_names_its_stop_and_its_invoice_is_listed_there_while_the_quote_stays_put(pg_client, world, s3, gotenberg_stub):
+    one, two = _stop(pg_client, world, "Stop 1"), _stop(pg_client, world, "Stop 2")
+    quote, plan = _plan_with_stops(pg_client, world, [one["id"], two["id"]])
+    assert [i["stop_id"] for i in plan["items"]] == [one["id"], two["id"]]
+    assert [i["stop_name"] for i in plan["items"]] == ["Stop 1", "Stop 2"]
+
+    advance = _make(pg_client, world, quote, plan["items"][0])
+    db = world["db"]
+    assert _stop_of(db, Document, advance["id"]) == one["id"]
+    # The quote itself is where it was (project level), and so is every other row.
+    assert _stop_of(db, Document, quote["id"]) is None
+
+
+def test_a_milestone_without_a_stop_keeps_the_quotes_place(pg_client, world, s3, gotenberg_stub):
+    one = _stop(pg_client, world, "Stop 1")
+    quote = _finalized_quote(pg_client, world)
+    _move(pg_client, world, "document", [quote["id"]], to=one["id"])
+    plan = _plan(pg_client, world, quote)
+    assert plan["items"][0]["stop_id"] is None
+    advance = _make(pg_client, world, quote, plan["items"][0])
+    assert _stop_of(world["db"], Document, advance["id"]) == one["id"]
+
+
+def test_a_milestone_can_be_moved_to_another_stop_until_its_invoice_exists(pg_client, world, s3, gotenberg_stub):
+    one, two = _stop(pg_client, world, "Stop 1"), _stop(pg_client, world, "Stop 2")
+    quote, plan = _plan_with_stops(pg_client, world, [one["id"], one["id"]])
+    item = plan["items"][0]
+    response = pg_client.patch(f"/quotes/{quote['id']}/billing-plan/items/{item['id']}", headers=_h(world), json={"stop_id": two["id"]})
+    assert response.status_code == 200, response.text
+    assert response.json()["items"][0]["stop_id"] == two["id"]
+    cleared = pg_client.patch(f"/quotes/{quote['id']}/billing-plan/items/{item['id']}", headers=_h(world), json={"stop_id": None})
+    assert cleared.json()["items"][0]["stop_id"] is None
+    _make(pg_client, world, quote, item)
+    refused = pg_client.patch(f"/quotes/{quote['id']}/billing-plan/items/{item['id']}", headers=_h(world), json={"stop_id": one["id"]})
+    assert refused.status_code == 409
+
+
+def test_a_milestone_cannot_name_a_retired_stop_or_one_of_another_project(pg_client, world, s3, gotenberg_stub):
+    one = _stop(pg_client, world, "Stop 1")
+    retired = _stop(pg_client, world, "Stop 2")
+    assert pg_client.post(f"/projects/{_project(world)}/stops/{retired['id']}/retire", headers=_h(world)).status_code == 200
+    quote = _finalized_quote(pg_client, world)
+    items = [{**HALF_AND_FINAL[0], "stop_id": retired["id"]}, HALF_AND_FINAL[1]]
+    refusal = pg_client.put(f"/quotes/{quote['id']}/billing-plan", headers=_h(world), json={"items": items})
+    assert refusal.status_code in (409, 422) and "retired" in refusal.text
+    stray = [{**HALF_AND_FINAL[0], "stop_id": str(uuid.uuid4())}, HALF_AND_FINAL[1]]
+    unknown = pg_client.put(f"/quotes/{quote['id']}/billing-plan", headers=_h(world), json={"items": stray})
+    assert unknown.status_code in (409, 422) and "does not belong to this project" in unknown.text
+    assert one["id"]  # a real stop of the project is accepted (the tests above)
+
+
+# ─── The stop in names (slice 5) ────────────────────────────────────────────
+
+
+def _project_name(client, world):
+    return client.get(f"/projects/{_project(world)}", headers=_h(world)).json()["name"]
+
+
+def test_a_new_quote_in_a_stop_gets_a_subject_with_the_stop_and_a_typed_one_wins(pg_client, world):
+    stop = _stop(pg_client, world, "Stop 3 – Köln")
+    name = _project_name(pg_client, world)
+    made = _create(pg_client, world, _factors_budget(pg_client, world), stop_id=stop["id"])
+    assert made["title"] == f"{name} – Stop 3 – Köln"
+    typed = _create(pg_client, world, _factors_budget(pg_client, world), stop_id=stop["id"], title="Köln, the second weekend")
+    assert typed["title"] == "Köln, the second weekend"
+
+
+def test_the_email_subject_of_a_document_in_a_stop_names_the_stop(pg_client, world, s3, gotenberg_stub):
+    quote = _finalized_quote(pg_client, world)
+    name = _project_name(pg_client, world)
+    plain = pg_client.get(f"/quotes/{quote['id']}/email-draft", headers=_h(world)).json()["subject"]
+    assert plain.endswith(f"– {name}")
+    stop = _stop(pg_client, world, "Stop 3 – Köln")
+    _move(pg_client, world, "document", [quote["id"]], to=stop["id"])
+    staged = pg_client.get(f"/quotes/{quote['id']}/email-draft", headers=_h(world)).json()["subject"]
+    assert staged.endswith(f"– {name} – Stop 3 – Köln")

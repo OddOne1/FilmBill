@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
 import { CompanySection, Field } from '@/components/settings/company-section'
 import { useCompanyStore } from '@/stores/company-store'
+import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import type { AuditEventPage } from '@/types'
 
 /**
@@ -88,6 +89,8 @@ function show(value: unknown): string {
 }
 
 export default function AuditLogPage() {
+  const t = useT()
+  const locale = useIntlLocale()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
 
   const [page, setPage] = React.useState<AuditEventPage | null>(null)
@@ -110,7 +113,7 @@ export default function AuditLogPage() {
         if (cancelled) return
         setPage(null)
         setError(
-          err instanceof ApiError ? err.detail : 'Could not load the audit log',
+          err instanceof ApiError ? err.detail : t('al.loadFailed'),
         )
       })
       .finally(() => {
@@ -121,7 +124,7 @@ export default function AuditLogPage() {
     }
     // Keyed on the active company as well: switching must not leave another
     // company's log on screen.
-  }, [activeCompanyId, filters, offset])
+  }, [activeCompanyId, filters, offset, t])
 
   function setFilter(key: keyof Filters, value: string) {
     setOffset(0)
@@ -142,26 +145,24 @@ export default function AuditLogPage() {
 
   return (
     <CompanySection
-      title="Audit log"
+      title={t('al.title')}
       width="wide"
-      description="Every recorded change in"
+      description={t('al.desc')}
       permission="audit.view"
     >
       <p className="rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary">
-        Append-only: these entries cannot be edited or removed, by anyone using
-        FilmBill. Bank account numbers are shown masked. Changes an
-        installation administrator makes are not listed here.
+        {t('al.note')}
       </p>
 
       <div className="mt-4 grid gap-3 rounded-lg border border-border bg-bg-secondary p-4 sm:grid-cols-3">
-        <Field label="What" hint="Only the kinds this log actually holds.">
+        <Field label={t('al.what')} hint={t('al.whatHint')}>
           <select
-            aria-label="Entity"
+            aria-label={t('al.entityAria')}
             value={filters.entity_type}
             onChange={(e) => setFilter('entity_type', e.target.value)}
             className="h-9 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
           >
-            <option value="">Everything</option>
+            <option value="">{t('al.everything')}</option>
             {(page?.entity_types ?? []).map((value) => (
               <option key={value} value={value}>
                 {value}
@@ -169,14 +170,14 @@ export default function AuditLogPage() {
             ))}
           </select>
         </Field>
-        <Field label="Action">
+        <Field label={t('al.action')}>
           <select
-            aria-label="Action"
+            aria-label={t('al.action')}
             value={filters.action}
             onChange={(e) => setFilter('action', e.target.value)}
             className="h-9 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
           >
-            <option value="">Everything</option>
+            <option value="">{t('al.everything')}</option>
             {(page?.actions ?? []).map((value) => (
               <option key={value} value={value}>
                 {value}
@@ -184,14 +185,14 @@ export default function AuditLogPage() {
             ))}
           </select>
         </Field>
-        <Field label="Who" hint="The people on this page.">
+        <Field label={t('al.who')} hint={t('al.whoHint')}>
           <select
-            aria-label="User"
+            aria-label={t('al.userAria')}
             value={filters.user_id}
             onChange={(e) => setFilter('user_id', e.target.value)}
             className="h-9 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
           >
-            <option value="">Everyone</option>
+            <option value="">{t('al.everyone')}</option>
             {users.map(([id, label]) => (
               <option key={id} value={id}>
                 {label}
@@ -199,14 +200,14 @@ export default function AuditLogPage() {
             ))}
           </select>
         </Field>
-        <Field label="From">
+        <Field label={t('al.from')}>
           <Input
             type="date"
             value={filters.from}
             onChange={(e) => setFilter('from', e.target.value)}
           />
         </Field>
-        <Field label="To" hint="Inclusive — the whole of that day.">
+        <Field label={t('al.to')} hint={t('al.toHint')}>
           <Input
             type="date"
             value={filters.to}
@@ -224,7 +225,7 @@ export default function AuditLogPage() {
             }}
             className="h-9 rounded-md border border-border px-3 text-sm text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary"
           >
-            Clear filters
+            {t('al.clear')}
           </button>
         </div>
       </div>
@@ -242,30 +243,30 @@ export default function AuditLogPage() {
         {loading ? (
           <div className="flex items-center gap-2 p-4 text-sm text-text-tertiary">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Loading…
+            {t('common.loading')}
           </div>
         ) : total === 0 ? (
           <p className="p-4 text-sm text-text-tertiary" data-testid="audit-empty">
-            Nothing recorded for these filters.
+            {t('al.empty')}
           </p>
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-bg-secondary text-left text-xs text-text-tertiary">
               <tr>
-                <th className="px-3 py-2 font-medium">When</th>
-                <th className="px-3 py-2 font-medium">Who</th>
-                <th className="px-3 py-2 font-medium">What</th>
-                <th className="px-3 py-2 font-medium">Changed</th>
+                <th className="px-3 py-2 font-medium">{t('al.h.when')}</th>
+                <th className="px-3 py-2 font-medium">{t('al.h.who')}</th>
+                <th className="px-3 py-2 font-medium">{t('al.h.what')}</th>
+                <th className="px-3 py-2 font-medium">{t('al.h.changed')}</th>
               </tr>
             </thead>
             <tbody>
               {(page?.events ?? []).map((event) => (
                 <tr key={event.id} className="border-t border-border align-top">
                   <td className="whitespace-nowrap px-3 py-2 text-text-secondary">
-                    {new Date(event.created_at).toLocaleString()}
+                    {new Date(event.created_at).toLocaleString(locale === 'en-GB' ? undefined : locale)}
                   </td>
                   <td className="px-3 py-2 text-text-secondary">
-                    {event.user_email ?? 'system'}
+                    {event.user_email ?? t('al.system')}
                     {event.ip && (
                       <div className="text-xs text-text-tertiary">{event.ip}</div>
                     )}
@@ -322,10 +323,10 @@ export default function AuditLogPage() {
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
             className="rounded-md border border-border px-3 py-1.5 transition-colors hover:bg-bg-hover disabled:opacity-40"
           >
-            Newer
+            {t('al.newer')}
           </button>
           <span>
-            {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
+            {t('al.range', { from: offset + 1, to: Math.min(offset + PAGE_SIZE, total), total })}
           </span>
           <button
             type="button"
@@ -333,7 +334,7 @@ export default function AuditLogPage() {
             onClick={() => setOffset(offset + PAGE_SIZE)}
             className="rounded-md border border-border px-3 py-1.5 transition-colors hover:bg-bg-hover disabled:opacity-40"
           >
-            Older
+            {t('al.older')}
           </button>
         </div>
       )}

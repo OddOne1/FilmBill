@@ -9,6 +9,7 @@ import { CountrySelect } from '@/components/ui/country-select'
 import { Field } from '@/components/settings/company-section'
 import { useAuthStore } from '@/stores/auth-store'
 import { useCompanyStore } from '@/stores/company-store'
+import { useT } from '@/components/shared/i18n-provider'
 import type { Company } from '@/types'
 
 /**
@@ -31,6 +32,7 @@ import type { Company } from '@/types'
  */
 
 export default function NewCompanyPage() {
+  const t = useT()
   const router = useRouter()
   const { isSuperAdmin, isLoading } = useAuthStore()
   const reload = useCompanyStore((state) => state.load)
@@ -47,7 +49,7 @@ export default function NewCompanyPage() {
     return (
       <div className="flex items-center gap-2 p-8 text-sm text-text-tertiary">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Loading…
+        {t('common.loading')}
       </div>
     )
   }
@@ -58,10 +60,9 @@ export default function NewCompanyPage() {
     // the caller's own installation role, which /auth/me already told them.
     return (
       <div className="p-8">
-        <h1 className="text-lg font-semibold text-text-primary">New company</h1>
+        <h1 className="text-lg font-semibold text-text-primary">{t('nc.title')}</h1>
         <p className="mt-2 text-sm text-text-secondary">
-          Only an installation administrator can create a company. Ask whoever
-          runs this FilmBill to create it and add you to it.
+          {t('nc.adminOnly')}
         </p>
       </div>
     )
@@ -86,7 +87,7 @@ export default function NewCompanyPage() {
       select(company.id)
       router.push('/settings/company')
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not create the company')
+      setError(err instanceof ApiError ? err.detail : t('nc.createFailed'))
     } finally {
       setCreating(false)
     }
@@ -94,17 +95,13 @@ export default function NewCompanyPage() {
 
   return (
     <div className="max-w-xl p-8">
-      <h1 className="text-lg font-semibold text-text-primary">New company</h1>
+      <h1 className="text-lg font-semibold text-text-primary">{t('nc.title')}</h1>
       <p className="mt-1 text-sm text-text-secondary">
-        You will be its owner. Everything else can be filled in afterwards under
-        Settings → Company.
+        {t('nc.intro')}
       </p>
 
       <form onSubmit={create} className="mt-6 space-y-4">
-        <Field
-          label="Legal name"
-          hint="As it appears on the register. This goes on the invoices."
-        >
+        <Field label={t('nc.legalName')} hint={t('nc.legalHint')}>
           <Input
             required
             autoFocus
@@ -115,10 +112,10 @@ export default function NewCompanyPage() {
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Country" hint="Decides which tax rates the company starts with.">
-            <CountrySelect aria-label="Country" allowEmpty value={country} onChange={(code) => setCountry(code ?? '')} />
+          <Field label={t('nc.country')} hint={t('nc.countryHint')}>
+            <CountrySelect aria-label={t('nc.country')} allowEmpty value={country} onChange={(code) => setCountry(code ?? '')} />
           </Field>
-          <Field label="Currency" hint="ISO code">
+          <Field label={t('nc.currency')} hint={t('nc.currencyHint')}>
             <Input
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
@@ -126,7 +123,7 @@ export default function NewCompanyPage() {
               spellCheck={false}
             />
           </Field>
-          <Field label="Language" hint="e.g. de">
+          <Field label={t('nc.language')} hint={t('nc.languageHint')}>
             <Input
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
@@ -144,7 +141,7 @@ export default function NewCompanyPage() {
             className="inline-flex h-9 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-accent-foreground transition-all hover:bg-accent-hover disabled:opacity-50"
           >
             {creating && <Loader2 className="h-4 w-4 animate-spin" />}
-            {creating ? 'Creating…' : 'Create company'}
+            {creating ? t('nc.creating') : t('nc.create')}
           </button>
           {error && (
             <span className="text-xs text-status-error" role="alert">

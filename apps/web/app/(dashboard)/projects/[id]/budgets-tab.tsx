@@ -51,9 +51,9 @@ export function BudgetsTab({
       setBudgets(await api.get<Budget[]>(`/projects/${project.id}/budgets${suffix}`))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not load the budgets')
+      setError(err instanceof ApiError ? err.detail : t('bl.loadFailed'))
     }
-  }, [project.id, showArchived])
+  }, [project.id, showArchived, t])
 
   React.useEffect(() => {
     if (!loaded || !canViewBudgets) return
@@ -97,26 +97,26 @@ export function BudgetsTab({
                   ...(newStopId ? { stop_id: newStopId } : {}),
                 })
                 setName('')
-              }, 'The budget could not be created')
+              }, t('bl.createFailed'))
             }}
             className="flex items-end gap-2"
           >
             <label className="text-xs text-text-secondary">
-              New budget
+              {t('bl.new')}
               <Input
-                aria-label="New budget name"
+                aria-label={t('bl.newAria')}
                 value={name}
-                placeholder="Estimate v1"
+                placeholder={t('bl.namePh')}
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
             <button
               type="submit"
               disabled={busy || !name.trim()}
-              title={!name.trim() ? 'Type a name first' : undefined}
+              title={!name.trim() ? t('bl.typeName') : undefined}
               className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
             >
-              <Plus className="h-3.5 w-3.5" /> Create
+              <Plus className="h-3.5 w-3.5" /> {t('bl.create')}
             </button>
           </form>
           <button
@@ -126,12 +126,12 @@ export function BudgetsTab({
             onClick={() =>
               void act(
                 () => api.post(`/projects/${project.id}/budgets/example`),
-                'The example could not be created',
+                t('bl.exampleFailed'),
               )
             }
             className="rounded-md border border-border px-3 py-1.5 text-sm text-text-primary"
           >
-            Create example (S1)
+            {t('bl.example')}
           </button>
         </div>
       )}
@@ -149,20 +149,19 @@ export function BudgetsTab({
           checked={showArchived}
           onChange={(event) => setShowArchived(event.target.checked)}
         />
-        Show archived
+        {t('bl.showArchived')}
       </label>
 
       {budgets === null ? (
         !error && (
           <div className="mt-6 flex items-center gap-2 text-sm text-text-secondary">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading budgets…
+            <Loader2 className="h-4 w-4 animate-spin" /> {t('bl.loading')}
           </div>
         )
       ) : budgets.length === 0 ? (
         <p data-testid="budgets-empty" className="mt-6 text-sm text-text-secondary">
-          No budgets yet.
-          {canEditBudgets &&
-            ' Create one, or start from the example to see how the sheet works.'}
+          {t('bl.empty')}
+          {canEditBudgets && t('bl.emptyHint')}
         </p>
       ) : (
         <ul className="mt-5 divide-y divide-border rounded-md border border-border">
@@ -182,21 +181,21 @@ export function BudgetsTab({
                 </Link>
                 {budget.is_primary && (
                   <span className="inline-flex items-center gap-0.5 rounded bg-bg-secondary px-1.5 py-0.5 text-[11px] text-text-secondary">
-                    <Star className="h-3 w-3" /> Primary
+                    <Star className="h-3 w-3" /> {t('bl.primary')}
                   </span>
                 )}
                 {budget.is_locked && (
                   <span className="inline-flex items-center gap-0.5 rounded bg-bg-secondary px-1.5 py-0.5 text-[11px] text-text-secondary">
-                    <Lock className="h-3 w-3" /> Locked
+                    <Lock className="h-3 w-3" /> {t('bl.locked')}
                   </span>
                 )}
                 {!budget.is_active && (
                   <span data-testid="budget-archived" className="rounded bg-bg-secondary px-1.5 py-0.5 text-[11px] text-text-secondary">
-                    Archived
+                    {t('bl.archived')}
                   </span>
                 )}
                 <span className="text-xs text-text-tertiary">
-                  {budget.section_count} sections · {budget.line_count} lines
+                  {t('bl.counts', { sections: budget.section_count, lines: budget.line_count })}
                 </span>
                 {hasStops && (
                   <StopCell
@@ -220,13 +219,13 @@ export function BudgetsTab({
                   type="button"
                   data-testid="budget-restore"
                   disabled={busy}
-                  aria-label={`Restore ${budget.name}`}
+                  aria-label={t('bl.restoreAria', { name: budget.name })}
                   onClick={() =>
-                    void act(() => api.post(`/budgets/${budget.id}/restore`), 'The budget could not be restored')
+                    void act(() => api.post(`/budgets/${budget.id}/restore`), t('bl.restoreFailed'))
                   }
                   className={`inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary ${ROW_ABOVE}`}
                 >
-                  <RotateCcw className="h-3 w-3" /> Restore
+                  <RotateCcw className="h-3 w-3" /> {t('bl.restore')}
                 </button>
               )}
               {canEditBudgets && budget.is_active && (
@@ -238,37 +237,37 @@ export function BudgetsTab({
                       onClick={() =>
                         void act(
                           () => api.post(`/budgets/${budget.id}/set-primary`),
-                          'Could not mark it primary',
+                          t('bl.primaryFailed'),
                         )
                       }
                       className="text-xs text-text-secondary hover:text-text-primary"
                     >
-                      Make primary
+                      {t('bl.makePrimary')}
                     </button>
                   )}
                   <button
                     type="button"
                     disabled={busy}
-                    aria-label={`Duplicate ${budget.name}`}
+                    aria-label={t('bl.duplicateAria', { name: budget.name })}
                     onClick={() =>
                       void act(
                         () => api.post(`/budgets/${budget.id}/duplicate`, {}),
-                        'The budget could not be duplicated',
+                        t('bl.duplicateFailed'),
                       )
                     }
                     className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
                   >
-                    <Copy className="h-3 w-3" /> Duplicate
+                    <Copy className="h-3 w-3" /> {t('bl.duplicate')}
                   </button>
                   <button
                     type="button"
                     data-testid="budget-archive"
                     disabled={busy}
-                    aria-label={`Archive ${budget.name}`}
+                    aria-label={t('bl.archiveAria', { name: budget.name })}
                     onClick={() => setArchiving(budget)}
                     className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
                   >
-                    <Archive className="h-3 w-3" /> Archive
+                    <Archive className="h-3 w-3" /> {t('bl.archive')}
                   </button>
                 </div>
               )}
@@ -311,6 +310,7 @@ export function ArchiveDialog({
   onClose: () => void
   onArchived: () => Promise<void> | void
 }) {
+  const t = useT()
   const [successor, setSuccessor] = React.useState(others[0]?.id ?? '')
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
@@ -318,7 +318,7 @@ export function ArchiveDialog({
   const noSuccessor = needsSuccessor && others.length === 0
   // Why Archive is not available, said in a sentence (rule 17c).
   const blocked = noSuccessor
-    ? `“${budget.name}” is this project's only budget, so the project would have none. Create another budget first, or keep this one.`
+    ? t('bl.a.onlyOne', { name: budget.name })
     : null
 
   const confirm = async () => {
@@ -331,7 +331,7 @@ export function ArchiveDialog({
       })
       await onArchived()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The budget could not be archived')
+      setError(err instanceof ApiError ? err.detail : t('bl.a.failed'))
     } finally {
       setBusy(false)
     }
@@ -345,20 +345,20 @@ export function ArchiveDialog({
           data-testid="budget-archive-dialog"
           className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-bg-secondary p-5 text-sm shadow-xl"
         >
-          <Dialog.Title className="font-semibold text-text-primary">Archive “{budget.name}”?</Dialog.Title>
+          <Dialog.Title className="font-semibold text-text-primary">{t('bl.a.title', { name: budget.name })}</Dialog.Title>
           <Dialog.Description data-testid="budget-archive-sentence" className="mt-2 text-text-secondary">
-            It disappears from this list and from the project&rsquo;s totals. You can bring it back under Show archived.
+            {t('bl.a.desc')}
           </Dialog.Description>
           {budget.is_locked && (
             <p data-testid="budget-archive-locked" className="mt-2 text-text-secondary">
-              “{budget.name}” is locked: somebody approved it. Archiving keeps the lock, and Restore brings it back locked.
+              {t('bl.a.locked', { name: budget.name })}
             </p>
           )}
           {needsSuccessor && others.length > 0 && (
             <label className="mt-3 block text-xs text-text-secondary">
-              “{budget.name}” is the primary budget. This one becomes primary instead:
+              {t('bl.a.successor', { name: budget.name })}
               <select
-                aria-label="New primary budget"
+                aria-label={t('bl.a.successorAria')}
                 data-testid="budget-archive-successor"
                 value={successor}
                 onChange={(event) => setSuccessor(event.target.value)}
@@ -384,7 +384,7 @@ export function ArchiveDialog({
           )}
           <div className="mt-5 flex justify-end gap-2">
             <button type="button" onClick={onClose} className="rounded-md border border-border px-3 py-1.5">
-              Cancel
+              {t('bl.a.cancel')}
             </button>
             <button
               type="button"
@@ -394,7 +394,7 @@ export function ArchiveDialog({
               onClick={() => void confirm()}
               className="rounded-md bg-accent px-3 py-1.5 font-medium text-white disabled:opacity-50"
             >
-              Archive
+              {t('bl.archive')}
             </button>
           </div>
         </Dialog.Content>

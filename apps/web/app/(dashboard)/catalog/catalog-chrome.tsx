@@ -4,6 +4,8 @@ import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { usePermissions } from '@/hooks/use-permissions'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * The furniture every catalog screen shares: the sub-navigation, the
@@ -19,16 +21,17 @@ import { usePermissions } from '@/hooks/use-permissions'
 
 /** CAT-1: one tab per kind of item, and Settings. Each is its own route;
  *  `/catalog` itself opens Equipment or Crew & labour (`catalog/page.tsx`). */
-export const CATALOG_TABS: { href: string; label: string; kinds: string[] | null }[] = [
-  { href: '/catalog/crew', label: 'Crew & labour', kinds: ['labor'] },
-  { href: '/catalog/equipment', label: 'Equipment', kinds: ['equipment_rental'] },
-  { href: '/catalog/spaces', label: 'Spaces', kinds: ['space_rental'] },
+export const CATALOG_TABS: { href: string; label: string; key: MessageKey; kinds: string[] | null }[] = [
+  { href: '/catalog/crew', label: 'Crew & labour', key: 'cat.tab.crew', kinds: ['labor'] },
+  { href: '/catalog/equipment', label: 'Equipment', key: 'cat.tab.equipment', kinds: ['equipment_rental'] },
+  { href: '/catalog/spaces', label: 'Spaces', key: 'cat.tab.spaces', kinds: ['space_rental'] },
   {
     href: '/catalog/other',
     label: 'Other items',
+    key: 'cat.tab.other',
     kinds: ['travel', 'per_diem', 'storage', 'product', 'software_license', 'fee', 'other'],
   },
-  { href: '/catalog/settings', label: 'Settings', kinds: null },
+  { href: '/catalog/settings', label: 'Settings', key: 'cat.tab.settings', kinds: null },
 ]
 
 /** The tab an item of this kind lives on — for the item page's own tabs
@@ -38,10 +41,11 @@ export function tabForKind(kind: string | null | undefined) {
 }
 
 export function CatalogTabs({ current }: { current?: string }) {
+  const t = useT()
   const pathname = usePathname() ?? ''
   return (
     <nav
-      aria-label="Catalog"
+      aria-label={t('cat.title')}
       className="mt-5 flex flex-wrap gap-1 border-b border-border"
     >
       {CATALOG_TABS.map((tab) => {
@@ -58,7 +62,7 @@ export function CatalogTabs({ current }: { current?: string }) {
                 : 'border-b-2 border-transparent px-3 py-2 text-sm text-text-secondary hover:text-text-primary'
             }
           >
-            {tab.label}
+            {t(tab.key)}
           </Link>
         )
       })}
@@ -67,18 +71,19 @@ export function CatalogTabs({ current }: { current?: string }) {
 }
 
 /** Settings' own navigation: a column on the left, not another row of tabs. */
-export const SETTINGS_PAGES: { href: string; label: string }[] = [
-  { href: '/catalog/settings/categories', label: 'Categories' },
-  { href: '/catalog/settings/units', label: 'Units' },
-  { href: '/catalog/settings/rental-factors', label: 'Rental factors' },
-  { href: '/catalog/settings/import', label: 'Import / Export' },
-  { href: '/catalog/settings/calculator', label: 'Try the engine' },
+export const SETTINGS_PAGES: { href: string; label: string; key: MessageKey }[] = [
+  { href: '/catalog/settings/categories', label: 'Categories', key: 'cat.set.categories' },
+  { href: '/catalog/settings/units', label: 'Units', key: 'cat.set.units' },
+  { href: '/catalog/settings/rental-factors', label: 'Rental factors', key: 'cat.set.factors' },
+  { href: '/catalog/settings/import', label: 'Import / Export', key: 'cat.set.import' },
+  { href: '/catalog/settings/calculator', label: 'Try the engine', key: 'cat.set.engine' },
 ]
 
 export function CatalogSettingsNav() {
+  const t = useT()
   const pathname = usePathname() ?? ''
   return (
-    <nav aria-label="Catalog settings" data-testid="catalog-settings-nav" className="w-44 shrink-0 pt-6">
+    <nav aria-label={t('cat.settingsNav')} data-testid="catalog-settings-nav" className="w-44 shrink-0 pt-6">
       <ul className="space-y-0.5">
         {SETTINGS_PAGES.map((page) => {
           const active = pathname.startsWith(page.href)
@@ -93,7 +98,7 @@ export function CatalogSettingsNav() {
                     : 'block rounded-md px-2 py-1.5 text-sm text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
                 }
               >
-                {page.label}
+                {t(page.key)}
               </Link>
             </li>
           )
@@ -106,15 +111,13 @@ export function CatalogSettingsNav() {
 /** Why the buttons are not there. Rendered whenever `catalog.edit` is
  *  absent — never a dead button, never a silent screen (17c). */
 export function CatalogReadOnlyNotice() {
+  const t = useT()
   return (
     <p
       data-testid="catalog-read-only"
       className="mt-4 rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary"
     >
-      You can read the catalog but not change it — adding or editing an
-      item, a category, a unit or a factor table needs the catalog edit
-      permission. An owner or administrator can grant it under Settings →
-      Company → Members.
+      {t('cat.readOnly')}
     </p>
   )
 }
@@ -124,14 +127,12 @@ export function CatalogReadOnlyNotice() {
  *  A sentence rather than a redirect: a redirect makes a permission problem
  *  look like a broken link, and the one role this happens to — the tax
  *  advisor — is an outside party who should be told plainly. */
-export function CatalogNoAccess({ title = 'Catalog' }: { title?: string }) {
+export function CatalogNoAccess({ title }: { title?: string }) {
+  const t = useT()
   return (
     <div className="p-8">
-      <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
-      <p className="mt-2 text-sm text-text-secondary">
-        You do not have access to this company&rsquo;s price list. An owner or
-        administrator can change that under Settings → Company → Members.
-      </p>
+      <h1 className="text-lg font-semibold text-text-primary">{title ?? t('cat.title')}</h1>
+      <p className="mt-2 text-sm text-text-secondary">{t('cat.noAccess')}</p>
     </div>
   )
 }

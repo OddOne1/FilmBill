@@ -23,6 +23,8 @@
 
 import example from './budget-glossary-example.json'
 import { formatAmount, NO_VALUE } from './money'
+import type { TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 export type GlossaryId =
   | 'planned'
@@ -165,8 +167,15 @@ export const PHASE_SENTENCE: Record<keyof typeof PHASE_COLUMN, string> = {
 
 export const PHASE_CLICK_HINT = 'Click a line to see its orders and invoices, or to mark it finished.'
 
-export function glossary(id: GlossaryId): GlossaryEntry {
-  return GLOSSARY[id]
+/** A term's label and explanation; with `t`, in the reader's language. */
+export function glossary(id: GlossaryId, t?: TranslateFn): GlossaryEntry {
+  if (!t) return GLOSSARY[id]
+  return { label: t(`gl.${id}.label` as MessageKey), explanation: t(`gl.${id}.exp` as MessageKey) }
+}
+
+/** The sentence under the phase switch, in the reader's language. */
+export function phaseSentence(phase: keyof typeof PHASE_COLUMN, t: TranslateFn): string {
+  return t(`gl.phase.${phase}` as MessageKey)
 }
 
 /**
@@ -174,12 +183,14 @@ export function glossary(id: GlossaryId): GlossaryEntry {
  * budget". String handling only — the sign is read off the API's string and
  * dropped because the word now carries it; nothing is negated.
  */
-export function varianceWords(value: string | null | undefined): string {
+export function varianceWords(value: string | null | undefined, t?: TranslateFn): string {
   if (typeof value !== 'string' || !/^-?\d+(\.\d+)?$/.test(value.trim())) return NO_VALUE
   const text = value.trim()
-  if (text.startsWith('-')) return `${formatAmount(text.slice(1))} over`
-  if (/^0+(\.0+)?$/.test(text)) return `${formatAmount(text)} on budget`
-  return `${formatAmount(text)} under`
+  const say = (key: 'over' | 'under' | 'onBudget', amount: string, english: string) =>
+    t ? t(`gl.${key}` as MessageKey, { amount }) : english
+  if (text.startsWith('-')) return say('over', formatAmount(text.slice(1)), `${formatAmount(text.slice(1))} over`)
+  if (/^0+(\.0+)?$/.test(text)) return say('onBudget', formatAmount(text), `${formatAmount(text)} on budget`)
+  return say('under', formatAmount(text), `${formatAmount(text)} under`)
 }
 
 /** A percentage without its sign, for beside `varianceWords`. */
@@ -208,4 +219,21 @@ export const WORKED_EXAMPLE = {
   )} and the line shows ${varianceWords(example.outputs.finished_variance)}: the forecast profit rises by ${formatAmount(
     example.outputs.finished_variance,
   )}. (With an order still open, FilmBill asks before finishing the line.)`,
+}
+
+/** The worked example's sentences in the reader's language; the figures are the same. */
+export function workedExample(t: TranslateFn) {
+  return {
+    intro: t('gl.intro', {
+      planned: formatAmount(example.inputs.planned),
+      spent: formatAmount(example.inputs.spent),
+      ordered: formatAmount(example.inputs.ordered_not_invoiced),
+    }),
+    rows: WORKED_EXAMPLE.rows.map(([id, value]) => [id, value, t(`gl.ex.${id}` as MessageKey)] as [GlossaryId, string, string]),
+    finished: t('gl.finishedText', {
+      forecast: formatAmount(example.outputs.finished_forecast),
+      variance: varianceWords(example.outputs.finished_variance, t),
+      rise: formatAmount(example.outputs.finished_variance),
+    }),
+  }
 }

@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { usePermissions } from '@/hooks/use-permissions'
+import { useT } from '@/components/shared/i18n-provider'
 import type { MyCrewProfile, MyCrewSwitchResult } from '@/types'
 
 /**
@@ -19,7 +20,9 @@ import type { MyCrewProfile, MyCrewSwitchResult } from '@/types'
  * from the page.
  */
 export default function MyCrewProfilePage() {
+  const t = useT()
   const { loaded, active } = usePermissions()
+  const company = active?.display_name ?? t('mys.yourCompany')
   const [profile, setProfile] = React.useState<MyCrewProfile | null>(null)
   const [closed, setClosed] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -39,9 +42,9 @@ export default function MyCrewProfilePage() {
       setError(null)
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) setClosed(true)
-      else setError(err instanceof ApiError ? err.detail : 'Your crew profile could not be loaded. Try again.')
+      else setError(err instanceof ApiError ? err.detail : t('myc.loadFailed'))
     }
-  }, [])
+  }, [t])
 
   React.useEffect(() => {
     if (!loaded) return
@@ -57,15 +60,11 @@ export default function MyCrewProfilePage() {
       take(result.profile)
       if (!on) {
         const count = (result.future_bookings ?? []).length
-        setNotice(
-          count === 0
-            ? 'You no longer work as crew. Nothing was deleted.'
-            : `You no longer work as crew. Your ${count === 1 ? 'future booking stays' : `${count} future bookings stay`} as ${count === 1 ? 'it is' : 'they are'}; nothing was deleted.`,
-        )
+        setNotice(count === 0 ? t('myc.off0') : t('myc.off', { count }))
       }
     } catch (err) {
       // The needs-link case answers 409 with the sentence to show.
-      setError(err instanceof ApiError ? err.detail : 'That could not be changed. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('myc.changeFailed'))
       await load()
     } finally {
       setBusy(false)
@@ -78,9 +77,9 @@ export default function MyCrewProfilePage() {
     setNotice(null)
     try {
       take(await api.put<MyCrewProfile>('/me/crew/roles', { item_ids: Array.from(picked) }))
-      setNotice('Your roles were saved. An admin confirms new ones.')
+      setNotice(t('myc.saved'))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Your roles could not be saved. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('myc.saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -90,7 +89,7 @@ export default function MyCrewProfilePage() {
     return (
       <div className="flex items-center gap-2 p-8 text-sm text-text-tertiary">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Loading…
+        {t('common.loading')}
       </div>
     )
   }
@@ -98,9 +97,9 @@ export default function MyCrewProfilePage() {
   if (closed) {
     return (
       <div className="p-8">
-        <h1 className="text-lg font-semibold text-text-primary">My crew profile</h1>
+        <h1 className="text-lg font-semibold text-text-primary">{t('myc.title')}</h1>
         <p data-testid="crew-profile-closed" className="mt-2 text-sm text-text-secondary">
-          Your access to {active?.display_name ?? 'your company'} does not include a crew profile.
+          {t('myc.closed', { company })}
         </p>
       </div>
     )
@@ -110,10 +109,8 @@ export default function MyCrewProfilePage() {
 
   return (
     <div className="max-w-2xl p-8">
-      <h1 className="text-lg font-semibold text-text-primary">My crew profile</h1>
-      <p className="mt-1 text-sm text-text-secondary">
-        Whether you can be booked as crew in {active?.display_name ?? 'your company'}, and in which roles.
-      </p>
+      <h1 className="text-lg font-semibold text-text-primary">{t('myc.title')}</h1>
+      <p className="mt-1 text-sm text-text-secondary">{t('myc.intro', { company })}</p>
 
       {profile && (
         <div className="mt-6 flex items-center gap-3">
@@ -128,11 +125,11 @@ export default function MyCrewProfilePage() {
             <Switch.Thumb className="block h-4 w-4 translate-x-0.5 rounded-full bg-white transition-transform data-[state=checked]:translate-x-[18px]" />
           </Switch.Root>
           <label htmlFor="works-as-crew" className="text-sm text-text-primary">
-            I also work as crew
+            {t('myc.switch')}
           </label>
-          {busy && <span className="text-xs text-text-tertiary">Saving…</span>}
+          {busy && <span className="text-xs text-text-tertiary">{t('myc.saving')}</span>}
           {profile.contact_name && (
-            <span className="text-xs text-text-tertiary">Your contact: {profile.contact_name}</span>
+            <span className="text-xs text-text-tertiary">{t('myc.contact', { name: profile.contact_name })}</span>
           )}
         </div>
       )}
@@ -155,11 +152,11 @@ export default function MyCrewProfilePage() {
 
       {profile?.is_crew ? (
         <section className="mt-6">
-          <h2 className="text-sm font-medium text-text-primary">My roles</h2>
-          <p className="mt-1 text-xs text-text-tertiary">An admin confirms these. Day rates are set by an admin.</p>
+          <h2 className="text-sm font-medium text-text-primary">{t('myc.roles')}</h2>
+          <p className="mt-1 text-xs text-text-tertiary">{t('myc.rolesHint')}</p>
           {(profile.labor_items ?? []).length === 0 ? (
             <p className="mt-2 text-sm text-text-secondary">
-              Your company has no roles in its catalog yet. Ask an admin to add them.
+              {t('myc.noRoles')}
             </p>
           ) : (
             <ul data-testid="my-role-picker" className="mt-2 space-y-1">
@@ -181,7 +178,7 @@ export default function MyCrewProfilePage() {
                     <label htmlFor={`role-${item.item_id}`}>{item.name}</label>
                     {role && (
                       <span data-testid={`role-state-${item.item_id}`} className="rounded bg-bg-tertiary px-1.5 py-0.5 text-2xs text-text-secondary">
-                        {role.confirmed ? 'confirmed' : 'self-reported'}
+                        {role.confirmed ? t('myc.confirmed') : t('myc.selfReported')}
                       </span>
                     )}
                   </li>
@@ -190,18 +187,18 @@ export default function MyCrewProfilePage() {
             </ul>
           )}
           <Button type="button" className="mt-3" onClick={() => void saveRoles()} disabled={busy}>
-            {busy ? 'Saving…' : 'Save roles'}
+            {busy ? t('myc.saving') : t('myc.save')}
           </Button>
           <p className="mt-6 text-sm">
             <Link href="/my/schedule" className="text-accent hover:underline">
-              My schedule
+              {t('mys.title')}
             </Link>
           </p>
         </section>
       ) : (
         !profile?.message && (
           <p className="mt-6 text-sm text-text-secondary">
-            Switch on “I also work as crew” to choose your roles.
+            {t('myc.switchOn')}
           </p>
         )
       )}

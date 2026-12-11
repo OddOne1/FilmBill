@@ -6,9 +6,10 @@ import { Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, fieldClass } from '@/components/design/fields'
 import { formatMoney } from '@/lib/money'
-import { ITEM_KIND_LABELS } from '@/lib/item-kinds'
+import { kindLabel } from '@/lib/item-kinds'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import { cn } from '@/lib/utils'
-import type { ItemKind } from '@/types'
 
 /**
  * "Add from catalog" (Q2 Part 3): search, tick several, add them in one go.
@@ -41,17 +42,7 @@ export interface PickedEntry {
   id: string
 }
 
-const UNIT_WORDS: Record<string, string> = {
-  day: 'per day',
-  half_day: 'per half day',
-  hour: 'per hour',
-  night: 'per night',
-  week: 'per week',
-  month: 'per month',
-  flat: 'flat',
-  piece: 'per piece',
-  km: 'per km',
-}
+const UNIT_KEYS = ['day', 'half_day', 'hour', 'night', 'week', 'month', 'flat', 'piece', 'km']
 
 /** "3" or "2,5" (German) → "2.5"; text handling, no arithmetic. */
 function toApiDecimal(typed: string): string {
@@ -78,6 +69,7 @@ export function CatalogPicker({
   /** Days as typed for the server ("" = the catalog's own unit). Throw to show an error. */
   onAdd: (picks: PickedEntry[], days: string | null) => Promise<void>
 }) {
+  const t = useT()
   const [q, setQ] = React.useState('')
   const [options, setOptions] = React.useState<PickerOption[] | null>(null)
   const [chosen, setChosen] = React.useState<Map<string, PickerOption>>(new Map())
@@ -98,13 +90,13 @@ export function CatalogPicker({
     const timer = setTimeout(() => {
       search(q.trim())
         .then((found) => live && setOptions(found))
-        .catch(() => live && setError('The catalog could not be searched. Close this and try again.'))
+        .catch(() => live && setError(t('cpk.searchFailed')))
     }, q ? 200 : 0)
     return () => {
       live = false
       clearTimeout(timer)
     }
-  }, [open, q, search])
+  }, [open, q, search, t])
 
   const key = (o: Pick<PickerOption, 'source' | 'id'>) => `${o.source}:${o.id}`
   const toggle = (option: PickerOption) =>
@@ -116,7 +108,7 @@ export function CatalogPicker({
     })
 
   const count = chosen.size
-  const why = count === 0 ? 'Tick at least one entry to add.' : null
+  const why = count === 0 ? t('cpk.tickOne') : null
 
   const add = async () => {
     if (count === 0) return
@@ -129,7 +121,7 @@ export function CatalogPicker({
       )
       onOpenChange(false)
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : 'The entries were not added. Try again.')
+      setError(e instanceof Error && e.message ? e.message : t('cpk.addFailed'))
     } finally {
       setBusy(false)
     }
@@ -145,7 +137,7 @@ export function CatalogPicker({
         >
           <div className="flex items-center gap-2">
             <Dialog.Title className="text-sm font-semibold text-text-primary">{title}</Dialog.Title>
-            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label="Close">
+            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label={t('cpk.close')}>
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>
@@ -153,8 +145,8 @@ export function CatalogPicker({
           <label className="relative block">
             <Search className="pointer-events-none absolute left-2 top-2 h-4 w-4 text-text-tertiary" />
             <input
-              aria-label="Search the catalog"
-              placeholder="Name or article number"
+              aria-label={t('cpk.searchAria')}
+              placeholder={t('cpk.searchPh')}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               className={cn(fieldClass, 'pl-8')}
@@ -162,10 +154,10 @@ export function CatalogPicker({
             />
           </label>
           <div className="min-h-0 flex-1 overflow-y-auto rounded border border-border" data-testid="picker-options">
-            {options === null && !error && <p className="p-3 text-xs text-text-tertiary">Searching…</p>}
+            {options === null && !error && <p className="p-3 text-xs text-text-tertiary">{t('cpk.searching')}</p>}
             {options && options.length === 0 && (
               <p className="p-3 text-xs text-text-secondary">
-                Nothing in the catalog or the locations matches “{q.trim()}”. Close this and use Add line to type the line yourself.
+                {t('cpk.nothing', { q: q.trim() })}
               </p>
             )}
             {options && options.length > 0 && (
@@ -183,14 +175,14 @@ export function CatalogPicker({
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm text-text-primary">{option.name}</span>
                         <span className="block text-xs text-text-tertiary">
-                          {option.source === 'location' ? 'Location' : ITEM_KIND_LABELS[option.kind as ItemKind] ?? option.kind}
-                          {option.sku ? ` · ${option.sku}` : ''} · {UNIT_WORDS[option.period_unit] ?? option.period_unit}
-                          {option.has_factor ? ' · rental factor' : ''}
+                          {option.source === 'location' ? t('cpk.location') : kindLabel(option.kind, t)}
+                          {option.sku ? ` · ${option.sku}` : ''} · {UNIT_KEYS.includes(option.period_unit) ? t(`cpk.units.${option.period_unit}` as MessageKey) : option.period_unit}
+                          {option.has_factor ? t('cpk.factor') : ''}
                         </span>
                         {option.note && <span className="block text-xs text-text-tertiary">{option.note}</span>}
                       </span>
                       <span className="shrink-0 text-sm tabular-nums text-text-secondary">
-                        {option.unit_price ? formatMoney(option.unit_price, currency) : 'No price'}
+                        {option.unit_price ? formatMoney(option.unit_price, currency) : t('cpk.noPrice')}
                       </span>
                     </label>
                   </li>
@@ -198,8 +190,8 @@ export function CatalogPicker({
               </ul>
             )}
           </div>
-          <Field label="Days" hint="For entries priced per day or night; a rental factor follows from it. Empty: one.">
-            <input aria-label="Days" inputMode="decimal" className={cn(fieldClass, 'w-28')} value={days} onChange={(e) => setDays(e.target.value)} />
+          <Field label={t('cpk.days')} hint={t('cpk.daysHint')}>
+            <input aria-label={t('cpk.days')} inputMode="decimal" className={cn(fieldClass, 'w-28')} value={days} onChange={(e) => setDays(e.target.value)} />
           </Field>
           {error && (
             <p role="alert" className="text-xs text-status-error">
@@ -213,7 +205,7 @@ export function CatalogPicker({
               </span>
             )}
             <Button size="sm" onClick={() => void add()} disabled={busy || !!why} title={why ?? undefined}>
-              {busy ? 'Adding…' : count === 0 ? 'Add lines' : count === 1 ? 'Add 1 line' : `Add ${count} lines`}
+              {busy ? t('cpk.adding') : count === 0 ? t('cpk.addLines') : count === 1 ? t('cpk.addOne') : t('cpk.addMany', { count })}
             </Button>
           </div>
         </Dialog.Content>
