@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { api, ApiError } from '@/lib/api'
 import { DeleteDialog } from '@/components/ui/delete-dialog'
 import type { Project } from '@/types'
+import { useT } from '@/components/shared/i18n-provider'
 
 type DeleteCheck = { can_delete: boolean; blockers: string[]; removes: string[] }
 
@@ -15,6 +16,7 @@ type DeleteCheck = { can_delete: boolean; blockers: string[]; removes: string[] 
  * the window offers Archive instead and says why.
  */
 export function DeleteProject({ project, onArchive }: { project: Project; onArchive: () => Promise<void> }) {
+  const t = useT()
   const router = useRouter()
   const [check, setCheck] = React.useState<DeleteCheck | null>(null)
   const [open, setOpen] = React.useState(false)
@@ -28,7 +30,7 @@ export function DeleteProject({ project, onArchive }: { project: Project; onArch
       setCheck(await api.get<DeleteCheck>(`/projects/${project.id}/delete-check`))
       setOpen(true)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not check whether the project can be deleted. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('projects.deleteCheckFailed'))
     } finally {
       setBusy(false)
     }
@@ -43,10 +45,10 @@ export function DeleteProject({ project, onArchive }: { project: Project; onArch
         className="rounded-md border border-border px-3 py-1.5 text-sm text-status-error hover:bg-bg-hover disabled:opacity-50"
         data-testid="delete-project"
       >
-        Delete project…
+        {t('projects.deleteButton')}
       </button>
       <span className="ml-3 text-xs text-text-tertiary">
-        Only possible while nothing in it has to be kept. Otherwise archive it.
+        {t('projects.deleteHint')}
       </span>
       {error && (
         <p role="alert" className="mt-2 text-xs text-danger">
@@ -57,15 +59,15 @@ export function DeleteProject({ project, onArchive }: { project: Project; onArch
         <DeleteDialog
           open={open}
           onOpenChange={setOpen}
-          title={check.can_delete ? `Delete “${project.name}”?` : `“${project.name}” cannot be deleted`}
-          description={
+          title={
             check.can_delete
-              ? 'The project and everything below is deleted for good. Contacts, locations and the catalog are not touched. Its project number is not used again. The deletion is recorded in the audit log.'
-              : 'Deleting would remove records that have to be kept:'
+              ? t('projects.deleteTitle', { name: project.name })
+              : t('projects.cannotDeleteTitle', { name: project.name })
           }
+          description={check.can_delete ? t('projects.deleteText') : t('projects.cannotDeleteText')}
           details={check.removes}
           blocked={check.can_delete ? undefined : check.blockers}
-          alternative={project.status === 'archived' ? undefined : { label: 'Archive instead', onClick: onArchive }}
+          alternative={project.status === 'archived' ? undefined : { label: t('projects.archiveInstead'), onClick: onArchive }}
           onConfirm={async () => {
             await api.post(`/projects/${project.id}/discard`, {})
             router.push('/projects')

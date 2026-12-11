@@ -2,6 +2,8 @@
 
 import * as React from 'react'
 import { usePermissions } from '@/hooks/use-permissions'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * What every project and budget screen shares: the access answers and the
@@ -32,6 +34,21 @@ export const DAY_TYPE_LABELS: Record<string, string> = {
 
 export const DAY_TYPES = Object.keys(DAY_TYPE_LABELS)
 
+/** The status and day-type words in the reader's language. The English maps
+ *  above stay for code that has no screen; screens use these. */
+export function useProjectLabels() {
+  const t = useT()
+  return {
+    status: (status: string) =>
+      status in STATUS_LABELS ? t(`projects.status.${status}` as MessageKey) : status,
+    dayType: (type: string) =>
+      type in DAY_TYPE_LABELS ? t(`projects.day.${type}` as MessageKey) : type,
+    /** Lower case in English ("5 shoot"); German nouns keep their capital. */
+    dayTypeInline: (type: string) =>
+      type in DAY_TYPE_LABELS ? t(`projects.dayLc.${type}` as MessageKey) : type,
+  }
+}
+
 /** `loaded && !can(...)` in one place, so no screen renders the refusal
  *  while the permissions are still loading. */
 export function useProjectAccess() {
@@ -61,38 +78,25 @@ function Notice({ testId, children }: { testId: string; children: React.ReactNod
 }
 
 export function ProjectsReadOnlyNotice() {
+  const t = useT()
   return (
-    <Notice testId="projects-read-only">
-      You can see projects and their days but not change them — creating a
-      project, editing it or planning its days needs the project edit
-      permission. An owner or administrator can grant it under Settings →
-      Company → Members.
-    </Notice>
+    <Notice testId="projects-read-only">{t('projects.readOnly')}</Notice>
   )
 }
 
 export function BudgetsReadOnlyNotice() {
+  const t = useT()
   return (
-    <Notice testId="budgets-read-only">
-      You can read this budget but not change it — editing lines, sections,
-      globals or adjustments, entering costs, locking it or importing into
-      it needs the budget edit permission. An owner or administrator can grant it under
-      Settings → Company → Members.
-    </Notice>
+    <Notice testId="budgets-read-only">{t('budgets.readOnly')}</Notice>
   )
 }
 
 /** Why a budget cannot be edited although the person may: it is locked. */
 export function BudgetLockedNotice({ lockedAt }: { lockedAt?: string | null }) {
+  const t = useT()
+  const since = lockedAt ? t('budgets.lockedSince', { date: lockedAt.slice(0, 10) }) : ''
   return (
-    <Notice testId="budget-locked">
-      This budget is locked{lockedAt ? ` since ${lockedAt.slice(0, 10)}` : ''}:
-      its lines, sections, globals and adjustments cannot be changed. Its
-      name still can. Unlock it to edit — unlocking is recorded in the audit
-      log. Costs are still open: orders, invoices and what is still to spend
-      can be entered against a locked budget, because the locked plan is
-      what they are measured against.
-    </Notice>
+    <Notice testId="budget-locked">{t('budgets.locked', { since })}</Notice>
   )
 }
 
@@ -100,23 +104,18 @@ export function BudgetLockedNotice({ lockedAt }: { lockedAt?: string | null }) {
  *  `budgets.view` (staff, the tax advisor) — said in a sentence rather than
  *  by an empty tab. */
 export function BudgetsNoAccess() {
+  const t = useT()
   return (
-    <Notice testId="budgets-no-access">
-      Budgets show cost rates and margins, so they are only open to owners,
-      administrators, accountants and producers. An owner or administrator
-      can change that under Settings → Company → Members.
-    </Notice>
+    <Notice testId="budgets-no-access">{t('budgets.noAccess')}</Notice>
   )
 }
 
-export function ProjectsNoAccess({ title = 'Projects' }: { title?: string }) {
+export function ProjectsNoAccess({ title }: { title?: string }) {
+  const t = useT()
   return (
     <div className="p-8">
-      <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
-      <p className="mt-2 text-sm text-text-secondary">
-        You do not have access to this company&rsquo;s projects. An owner or
-        administrator can change that under Settings → Company → Members.
-      </p>
+      <h1 className="text-lg font-semibold text-text-primary">{title ?? t('projects.title')}</h1>
+      <p className="mt-2 text-sm text-text-secondary">{t('projects.noAccess')}</p>
     </div>
   )
 }

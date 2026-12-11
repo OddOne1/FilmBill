@@ -10,12 +10,14 @@ import { useCompanyStore } from '@/stores/company-store'
 import type { Party, PartyPage, Project, ProjectCreate, ProjectPage } from '@/types'
 import {
   DAY_TYPE_LABELS,
+  STATUS_LABELS,
+  useProjectLabels,
   ProjectsNoAccess,
   ProjectsReadOnlyNotice,
-  STATUS_LABELS,
   useProjectAccess,
 } from './projects-chrome'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * The project list.
@@ -29,15 +31,20 @@ const STATUSES = Object.keys(STATUS_LABELS)
 
 /** "5 shoot · 2 prep", in the order the day types are listed. The counts are
  *  the API's (`day_counts`); nothing here adds them up. */
-function dayCountText(counts: Record<string, number> | undefined): string {
+function dayCountText(
+  counts: Record<string, number> | undefined,
+  label: (type: string) => string,
+): string {
   if (!counts) return ''
   return Object.keys(DAY_TYPE_LABELS)
     .filter((type) => counts[type])
-    .map((type) => `${counts[type]} ${DAY_TYPE_LABELS[type].toLowerCase()}`)
+    .map((type) => `${counts[type]} ${label(type)}`)
     .join(' · ')
 }
 
 export default function ProjectsPage() {
+  const t = useT()
+  const labels = useProjectLabels()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   const { loaded, canEdit, canViewParties, refused } = useProjectAccess()
 
@@ -62,11 +69,11 @@ export default function ProjectsPage() {
       setPage(await api.get<ProjectPage>(`/projects?${params.toString()}`))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not load the projects')
+      setError(err instanceof ApiError ? err.detail : t('projects.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [search, status, clientId, includeArchived])
+  }, [search, status, clientId, includeArchived, t])
 
   React.useEffect(() => {
     if (!loaded || refused) return
@@ -95,9 +102,9 @@ export default function ProjectsPage() {
     <div className="max-w-6xl p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-text-primary">Projects</h1>
+          <h1 className="text-lg font-semibold text-text-primary">{t('projects.title')}</h1>
           <p className="mt-1 text-sm text-text-secondary">
-            Productions: their days, and what they are planned to cost.
+            {t('projects.subtitle')}
           </p>
         </div>
         {canEdit && (
@@ -107,7 +114,7 @@ export default function ProjectsPage() {
             onClick={() => setAdding(true)}
             className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
           >
-            <Plus className="h-3.5 w-3.5" /> New project
+            <Plus className="h-3.5 w-3.5" /> {t('projects.new')}
           </button>
         )}
       </div>
@@ -129,34 +136,34 @@ export default function ProjectsPage() {
         <div className="relative min-w-[16rem] flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-text-tertiary" />
           <Input
-            aria-label="Search projects"
+            aria-label={t('projects.search')}
             value={search}
-            placeholder="Name or project number"
+            placeholder={t('projects.searchPlaceholder')}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-8"
           />
         </div>
         <select
-          aria-label="Filter by status"
+          aria-label={t('projects.filterStatus')}
           value={status}
           onChange={(event) => setStatus(event.target.value)}
           className="rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
         >
-          <option value="">All open statuses</option>
+          <option value="">{t('projects.allOpen')}</option>
           {STATUSES.map((value) => (
             <option key={value} value={value}>
-              {STATUS_LABELS[value]}
+              {labels.status(value)}
             </option>
           ))}
         </select>
         {canViewParties && (
           <select
-            aria-label="Filter by client"
+            aria-label={t('projects.filterClient')}
             value={clientId}
             onChange={(event) => setClientId(event.target.value)}
             className="rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
           >
-            <option value="">All clients</option>
+            <option value="">{t('projects.allClients')}</option>
             {clients.map((client) => (
               <option key={client.id} value={client.id}>
                 {client.name}
@@ -170,7 +177,7 @@ export default function ProjectsPage() {
             checked={includeArchived}
             onChange={(event) => setIncludeArchived(event.target.checked)}
           />
-          Include archived
+          {t('projects.includeArchived')}
         </label>
       </div>
 
@@ -182,27 +189,27 @@ export default function ProjectsPage() {
 
       {loading ? (
         <div className="mt-8 flex items-center gap-2 text-sm text-text-secondary">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading projects…
+          <Loader2 className="h-4 w-4 animate-spin" /> {t('projects.loading')}
         </div>
       ) : rows.length === 0 ? (
         <p data-testid="projects-empty" className="mt-8 text-sm text-text-secondary">
           {search || status || clientId
-            ? 'No project matches these filters.'
+            ? t('projects.noMatch')
             : canEdit
-              ? 'No projects yet. Create the first one with “New project”.'
-              : 'No projects yet.'}
+              ? t('projects.emptyCanEdit')
+              : t('projects.empty')}
         </p>
       ) : (
         <table className="mt-5 w-full text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs text-text-tertiary">
-              <th className="py-2 pr-3 font-medium">Number</th>
-              <th className="py-2 pr-3 font-medium">Name</th>
-              <th className="py-2 pr-3 font-medium">Client</th>
-              <th className="py-2 pr-3 font-medium">Status</th>
-              <th className="py-2 pr-3 font-medium">Dates</th>
-              <th className="py-2 pr-3 font-medium">Days</th>
-              <th className="py-2 font-medium">Budgets</th>
+              <th className="py-2 pr-3 font-medium">{t('projects.colNumber')}</th>
+              <th className="py-2 pr-3 font-medium">{t('projects.colName')}</th>
+              <th className="py-2 pr-3 font-medium">{t('projects.colClient')}</th>
+              <th className="py-2 pr-3 font-medium">{t('projects.colStatus')}</th>
+              <th className="py-2 pr-3 font-medium">{t('projects.colDates')}</th>
+              <th className="py-2 pr-3 font-medium">{t('projects.colDays')}</th>
+              <th className="py-2 font-medium">{t('projects.colBudgets')}</th>
             </tr>
           </thead>
           <tbody>
@@ -225,14 +232,14 @@ export default function ProjectsPage() {
                 </td>
                 <td className="py-2 pr-3 text-text-secondary">{project.client_name ?? '—'}</td>
                 <td className="py-2 pr-3 text-text-secondary">
-                  {STATUS_LABELS[project.status] ?? project.status}
+                  {labels.status(project.status)}
                 </td>
                 <td className="py-2 pr-3 text-text-secondary">
                   {project.start_date}
                   {project.end_date ? ` – ${project.end_date}` : ''}
                 </td>
                 <td className="py-2 pr-3 text-text-secondary">
-                  {dayCountText(project.day_counts) || '—'}
+                  {dayCountText(project.day_counts, labels.dayTypeInline) || '—'}
                 </td>
                 <td className="py-2 text-text-secondary">{project.budget_count}</td>
               </tr>
@@ -253,6 +260,7 @@ function NewProjectForm({
   onCancel: () => void
   onCreated: (project: Project) => void
 }) {
+  const t = useT()
   const [name, setName] = React.useState('')
   const [clientId, setClientId] = React.useState('')
   const [startDate, setStartDate] = React.useState('')
@@ -263,9 +271,9 @@ function NewProjectForm({
   // Why the button is not live, said next to it (17c). Only what the server
   // would refuse anyway — a name and a start date.
   const missing = !name.trim()
-    ? 'A project needs a name.'
+    ? t('projects.needName')
     : !startDate
-      ? 'A project needs a start date — it decides the year in its number.'
+      ? t('projects.needStart')
       : null
 
   const submit = async (event: React.FormEvent) => {
@@ -283,7 +291,7 @@ function NewProjectForm({
     try {
       onCreated(await api.post<Project>('/projects', body))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The project could not be created')
+      setError(err instanceof ApiError ? err.detail : t('projects.createFailed'))
     } finally {
       setBusy(false)
     }
@@ -296,18 +304,18 @@ function NewProjectForm({
       className="mt-5 grid gap-3 rounded-md border border-border bg-bg-secondary p-4 sm:grid-cols-2"
     >
       <label className="text-xs text-text-secondary">
-        Name
-        <Input aria-label="Project name" value={name} onChange={(e) => setName(e.target.value)} />
+        {t('projects.fName')}
+        <Input aria-label={t('projects.newName')} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="text-xs text-text-secondary">
-        Client
+        {t('projects.fClient')}
         <select
-          aria-label="Client"
+          aria-label={t('projects.fClient')}
           value={clientId}
           onChange={(e) => setClientId(e.target.value)}
           className="mt-1 block w-full rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
         >
-          <option value="">No client yet</option>
+          <option value="">{t('projects.noClientYet')}</option>
           {clients.map((client) => (
             <option key={client.id} value={client.id}>
               {client.name}
@@ -316,18 +324,18 @@ function NewProjectForm({
         </select>
       </label>
       <label className="text-xs text-text-secondary">
-        Start date
+        {t('projects.startDate')}
         <Input
-          aria-label="Start date"
+          aria-label={t('projects.startDate')}
           type="date"
           value={startDate}
           onChange={(e) => setStartDate(e.target.value)}
         />
       </label>
       <label className="text-xs text-text-secondary">
-        End date (optional)
+        {t('projects.endDateOptional')}
         <Input
-          aria-label="End date"
+          aria-label={t('projects.endDate')}
           type="date"
           value={endDate}
           min={startDate || undefined}
@@ -341,10 +349,10 @@ function NewProjectForm({
           disabled={busy || missing !== null}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          Create project
+          {t('projects.create')}
         </button>
         <button type="button" onClick={onCancel} className="text-sm text-text-secondary">
-          Cancel
+          {t('common.cancel')}
         </button>
         {missing && (
           <span data-testid="project-new-why" className="text-xs text-text-tertiary">

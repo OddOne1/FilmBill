@@ -5,6 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { AlertTriangle } from 'lucide-react'
 import { Button } from './button'
 import { ApiError } from '@/lib/api'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * The confirmation before something is deleted.
@@ -23,7 +24,7 @@ export function DeleteDialog({
   details,
   blocked,
   alternative,
-  confirmLabel = 'Delete',
+  confirmLabel,
   onConfirm,
 }: {
   open: boolean
@@ -40,6 +41,7 @@ export function DeleteDialog({
   /** Delete it. A thrown error is shown in the window and nothing closes. */
   onConfirm: () => Promise<void>
 }) {
+  const t = useT()
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
 
@@ -53,7 +55,7 @@ export function DeleteDialog({
     try {
       await action()
     } catch (e) {
-      setError(e instanceof ApiError ? e.detail : 'That did not work. Try again.')
+      setError(e instanceof ApiError ? e.detail : t('common.retry'))
       setBusy(false)
       return
     }
@@ -98,7 +100,7 @@ export function DeleteDialog({
           </div>
           <div className="mt-4 flex items-center justify-end gap-2">
             <Button size="sm" variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>
-              {cannot ? 'Close' : 'Cancel'}
+              {cannot ? t('common.close') : t('common.cancel')}
             </Button>
             {cannot && alternative && (
               <Button size="sm" onClick={() => void run(alternative.onClick)} loading={busy} data-testid="delete-alternative">
@@ -113,7 +115,7 @@ export function DeleteDialog({
                 data-testid="confirm-delete"
                 onClick={() => void run(onConfirm)}
               >
-                {confirmLabel}
+                {confirmLabel ?? t('common.delete')}
               </Button>
             )}
           </div>
