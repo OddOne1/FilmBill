@@ -17,12 +17,12 @@ assert set(StopStatus.__args__) == set(STOP_STATUSES), (
 
 
 class StopCounts(BaseModel):
-    strips: int = 0
-    budgets: int = 0
-    quotes: int = 0
+    strips: int
+    budgets: int
+    quotes: int
     #: Invoices and credit notes.
-    invoices: int = 0
-    call_sheets: int = 0
+    invoices: int
+    call_sheets: int
 
 
 class StopResponse(BaseModel):
@@ -41,7 +41,7 @@ class StopResponse(BaseModel):
     #: Derived from the stop's strips; both None while it has none.
     start_date: Optional[dt.date] = None
     end_date: Optional[dt.date] = None
-    counts: StopCounts = Field(default_factory=StopCounts)
+    counts: StopCounts
     created_at: dt.datetime
     updated_at: dt.datetime
 
@@ -53,7 +53,7 @@ class StopList(BaseModel):
     stop_label_plural: Optional[str] = None
     #: Project-level things that exist and could move into a first stop, so the
     #: dialog can say "2 budgets, 1 quote" without a second request.
-    project_level: StopCounts = Field(default_factory=StopCounts)
+    project_level: StopCounts
 
 
 class MoveIntoNew(BaseModel):
@@ -124,8 +124,8 @@ class StopMoveResponse(BaseModel):
     to_stop_id: Optional[uuid.UUID] = None
     to_stop_name: Optional[str] = None
     items: list[StopMoveItem]
-    notes: list[str] = Field(default_factory=list)
-    changed: int = 0
+    notes: list[str]
+    changed: int
 
 
 # ─── Figures (slice 3) ──────────────────────────────────────────────────────

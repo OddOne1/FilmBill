@@ -15,6 +15,8 @@ import { cn } from '@/lib/utils'
 import type { PartyPage, ProjectPage } from '@/types'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
 import { useT } from '@/components/shared/i18n-provider'
+import { StopCell, type StopColumn } from '@/components/stops/stop-picker'
+import { matchesStop } from '@/lib/stops'
 import {
   creditNoteApi,
   INVOICE_FILTERS,
@@ -54,16 +56,20 @@ export function InvoicesTable({
   projectId,
   showProject = true,
   emptyText,
+  stopColumn,
 }: {
   kind: DocKind
   /** Only this project's documents (the project's Invoices tab). */
   projectId?: string
   showProject?: boolean
   emptyText?: string
+  /** Multi-stop projects: the Stop column, the stop filter and Move…. */
+  stopColumn?: StopColumn
 }) {
   const t = useT()
   const words = useInvoiceWords()
-  const [documents, setDocuments] = React.useState<InvoiceSummary[] | null>(null)
+  const [tick, setTick] = React.useState(0)
+  const [allDocuments, setDocuments] = React.useState<InvoiceSummary[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [q, setQ] = React.useState('')
   const [status, setStatus] = React.useState('')
@@ -86,7 +92,11 @@ export function InvoicesTable({
       live = false
       clearTimeout(timer)
     }
-  }, [credit, q, status, projectId, t])
+  }, [credit, q, status, projectId, t, tick])
+
+  const showStops = !!stopColumn && stopColumn.stops.some((stop) => stop.is_active)
+  const documents =
+    allDocuments && stopColumn ? allDocuments.filter((d) => matchesStop(stopColumn.stopFilter, d.stop_id)) : allDocuments
 
   const filtered = q.trim() !== '' || status !== ''
   const filters = credit ? (['', 'draft', 'finalized', 'sent'] as const) : INVOICE_FILTERS
@@ -137,6 +147,7 @@ export function InvoicesTable({
                 <th className="py-1.5">{t('docs.colNumber')}</th>
                 <th>{t('docs.colCustomer')}</th>
                 {showProject && <th>{t('docs.colProject')}</th>}
+                {showStops && <th>{stopColumn!.words.word}</th>}
                 <th>{t('docs.colStatus')}</th>
                 <th className="text-right">{t('docs.colGross')}</th>
                 {!credit && <th className="text-right">{t('docs.colOpen')}</th>}
@@ -154,6 +165,25 @@ export function InvoicesTable({
                   </td>
                   <td>{d.customer_name ?? NO_VALUE}</td>
                   {showProject && <td>{d.project_name ?? NO_VALUE}</td>}
+                  {showStops && (
+                    <td>
+                      <StopCell
+                        projectId={d.project_id ?? projectId ?? ''}
+                        kind="document"
+                        ids={[d.id]}
+                        title={d.number ?? t('docs.draft')}
+                        stopId={d.stop_id}
+                        stopName={d.stop_name}
+                        stops={stopColumn!.stops}
+                        words={stopColumn!.words}
+                        canMove={stopColumn!.canMove}
+                        onMoved={async () => {
+                          await stopColumn!.onMoved()
+                          setTick((n) => n + 1)
+                        }}
+                      />
+                    </td>
+                  )}
                   <td>
                     <InvoiceStatusBadge status={d.display_status} />
                   </td>

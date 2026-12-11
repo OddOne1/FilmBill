@@ -1,0 +1,125 @@
+'use client'
+
+import * as React from 'react'
+import { useT } from '@/components/shared/i18n-provider'
+import { STOP_NONE, type StopWords } from '@/lib/stops'
+import { useUrlParam } from '@/lib/use-url-state'
+import type { ProjectStop } from '@/types'
+import { MoveToStopDialog } from './move-to-stop-dialog'
+
+/**
+ * The stop in the address (`?stop=`): empty shows every stop, `none` the
+ * project level, a stop id that one stop. The project tabs read it and show
+ * only what belongs there; nothing is hidden for good, only filtered.
+ */
+export function useStopFilter(): [string, (next: string) => void] {
+  return useUrlParam<string>('stop', '')
+}
+
+/** What a documents table needs to show and filter by stop (project tabs only). */
+export interface StopColumn {
+  stops: ProjectStop[]
+  words: StopWords
+  stopFilter: string
+  canMove: boolean
+  onMoved: () => void | Promise<void>
+}
+
+export function StopPicker({
+  stops,
+  words,
+  value,
+  onChange,
+}: {
+  stops: ProjectStop[]
+  words: StopWords
+  value: string
+  onChange: (next: string) => void
+}) {
+  const t = useT()
+  return (
+    <label className="ml-auto flex items-center gap-2 text-xs text-text-secondary">
+      {t('stops.pickerLabel')}
+      <select
+        aria-label={t('stops.pickerLabel')}
+        data-testid="stop-picker"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-8 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
+      >
+        <option value="">{t('stops.allStops', { words: words.words })}</option>
+        {stops
+          .filter((stop) => stop.is_active)
+          .map((stop) => (
+            <option key={stop.id} value={stop.id}>
+              {stop.name}
+            </option>
+          ))}
+        <option value={STOP_NONE}>{t('stops.projectLevel')}</option>
+      </select>
+    </label>
+  )
+}
+
+/**
+ * Where a row is listed, with a Move… button for people who may edit it. The
+ * window behind the button previews and confirms (see MoveToStopDialog).
+ */
+export function StopCell({
+  projectId,
+  kind,
+  ids,
+  title,
+  stopId,
+  stopName,
+  stops,
+  words,
+  canMove,
+  onMoved,
+}: {
+  projectId: string
+  kind: 'strip' | 'budget' | 'document'
+  ids: string[]
+  title: string
+  stopId: string | null | undefined
+  stopName?: string | null
+  stops: ProjectStop[]
+  words: StopWords
+  canMove: boolean
+  onMoved: () => void | Promise<void>
+}) {
+  const t = useT()
+  const [open, setOpen] = React.useState(false)
+  const name = stopId ? (stopName ?? stops.find((stop) => stop.id === stopId)?.name ?? '') : t('stops.projectLevel')
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span data-testid="stop-name" className="text-xs text-text-secondary">
+        {name}
+      </span>
+      {canMove && (
+        <button
+          type="button"
+          data-testid="stop-move-open"
+          aria-label={`${t('stops.moveButton')} ${title}`}
+          onClick={() => setOpen(true)}
+          className="text-xs text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
+        >
+          {t('stops.moveButton')}
+        </button>
+      )}
+      {open && (
+        <MoveToStopDialog
+          projectId={projectId}
+          kind={kind}
+          ids={ids}
+          title={title}
+          currentStopId={stopId ?? null}
+          stops={stops}
+          words={words}
+          onClose={() => setOpen(false)}
+          onMoved={onMoved}
+        />
+      )}
+    </span>
+  )
+}

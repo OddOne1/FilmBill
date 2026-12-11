@@ -27,6 +27,11 @@ import { CreateQuoteButton, QuotesTable } from '@/components/quotes/quotes-list'
 import { InvoicesTable, NewInvoiceButton } from '@/components/invoices/invoices-list'
 import { DeliverablesTab } from '@/components/deliverables/deliverables-tab'
 import { usePermissions } from '@/hooks/use-permissions'
+import { StopsPanel } from '@/components/stops/stops-panel'
+import { StopPicker, useStopFilter } from '@/components/stops/stop-picker'
+import { useProjectStops } from '@/components/stops/use-project-stops'
+import { STOP_WORD_CHOICES, stopWords, type StopWords } from '@/lib/stops'
+import type { ProjectStop } from '@/types'
 import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
 import { useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
@@ -49,7 +54,23 @@ import type { MessageKey } from '@/lib/i18n/keys'
 type Tab = 'overview' | 'calendar' | 'crew' | 'gear' | 'locations' | 'callsheets' | 'budgets' | 'quotes' | 'invoices' | 'deliverables'
 
 /** Project → Invoices: this project's invoices and credit notes, and New invoice for it. */
-function ProjectInvoices({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+function ProjectInvoices({
+  projectId,
+  canEdit,
+  stops,
+  words,
+  stopFilter,
+  canMove,
+  onMoved,
+}: {
+  projectId: string
+  canEdit: boolean
+  stops: ProjectStop[]
+  words: StopWords
+  stopFilter: string
+  canMove: boolean
+  onMoved: () => void | Promise<void>
+}) {
   const t = useT()
   return (
     <section className="mt-5 space-y-6" aria-label={t('projects.invoices')}>
@@ -64,6 +85,7 @@ function ProjectInvoices({ projectId, canEdit }: { projectId: string; canEdit: b
           kind="invoice"
           projectId={projectId}
           showProject={false}
+          stopColumn={{ stops, words, stopFilter, canMove, onMoved }}
           emptyText={t('projects.noInvoices')}
         />
       </div>
@@ -73,6 +95,7 @@ function ProjectInvoices({ projectId, canEdit }: { projectId: string; canEdit: b
           kind="credit_note"
           projectId={projectId}
           showProject={false}
+          stopColumn={{ stops, words, stopFilter, canMove, onMoved }}
           emptyText={t('projects.noCreditNotes')}
         />
       </div>
@@ -118,6 +141,9 @@ export default function ProjectDetailPage() {
   const { can } = usePermissions()
   const [project, setProject] = React.useState<Project | null>(null)
   const [error, setError] = React.useState<string | null>(null)
+  const [showRetired, setShowRetired] = React.useState(false)
+  const stopList = useProjectStops(projectId, access.loaded && !access.refused, showRetired)
+  const [stopFilter, setStopFilter] = useStopFilter()
   const [tab] = useUrlParam<Tab>('tab', 'overview', {
     allowed: TABS.map((entry) => entry.key),
     aliases: { days: 'calendar' },
@@ -141,6 +167,14 @@ export default function ProjectDetailPage() {
   }, [access.loaded, access.refused, activeCompanyId, load])
 
   if (access.refused) return <ProjectsNoAccess title={t('projects.titleOne')} />
+
+  const stops = stopList.data?.stops ?? []
+  const words = project ? stopWords(project, t) : stopWords({ stop_label: null, stop_label_plural: null }, t)
+  const hasStops = stops.some((stop) => stop.is_active)
+  const reloadStops = async () => {
+    await stopList.reload()
+    await load()
+  }
 
   return (
     // The calendar takes the full width (B2a): a month of strips in a narrow
@@ -188,6 +222,7 @@ export default function ProjectDetailPage() {
             >
               {labels.status(project.status)}
             </span>
+            {hasStops && <StopPicker stops={stops} words={words} value={stopFilter} onChange={setStopFilter} />}
           </div>
 
           {access.loaded && !access.canEdit && <ProjectsReadOnlyNotice />}
@@ -226,9 +261,30 @@ export default function ProjectDetailPage() {
               canEdit={access.canEdit}
               canViewParties={access.canViewParties}
               onSaved={setProject}
+              words={words}
+              stopsPanel={
+                <StopsPanel
+                  project={project}
+                  words={words}
+                  list={stopList.data}
+                  failed={stopList.failed}
+                  canEdit={access.canEdit}
+                  canViewParties={access.canViewParties}
+                  showRetired={showRetired}
+                  onShowRetired={setShowRetired}
+                  reload={reloadStops}
+                />
+              }
             />
           )}
-          {tab === 'calendar' && <DaysTab project={project} canEdit={access.canEdit} onChanged={load} />}
+          {tab === 'calendar' && <DaysTab
+              project={project}
+              canEdit={access.canEdit}
+              onChanged={load}
+              stops={stops}
+              words={words}
+              stopFilter={stopFilter}
+            />}
           {tab === 'crew' && access.canViewParties && (
             <CrewTab
               project={project}
@@ -247,12 +303,33 @@ export default function ProjectDetailPage() {
             <LocationsTab project={project} canEdit={access.canEdit} />
           )}
           {tab === 'callsheets' && can('callsheets.view') && (
-            <CallSheetsList projectId={project.id} canEdit={can('callsheets.edit')} />
+            <CallSheetsList projectId={project.id} canEdit={can('callsheets.edit')} stopFilter={stopFilter} />
           )}
-          {tab === 'budgets' && <BudgetsTab project={project} />}
-          {tab === 'quotes' && can('quotes.view') && <ProjectQuotes projectId={project.id} canEdit={can('quotes.edit')} />}
+          {tab === 'budgets' && (
+            <BudgetsTab project={project} stops={stops} words={words} stopFilter={stopFilter} onMoved={reloadStops} />
+          )}
+          {tab === 'quotes' && can('quotes.view') && (
+            <ProjectQuotes
+              projectId={project.id}
+              canEdit={can('quotes.edit')}
+              stops={stops}
+              words={words}
+              stopFilter={stopFilter}
+              onMoved={reloadStops}
+            />
+          )}
+          {tab === 'invoices' && can('invoices.view') && (
+            <ProjectInvoices
+              projectId={project.id}
+              canEdit={can('invoices.edit')}
+              stops={stops}
+              words={words}
+              stopFilter={stopFilter}
+              canMove={can('invoices.edit') && access.canEdit}
+              onMoved={reloadStops}
+            />
+          )}
           {tab === 'deliverables' && <DeliverablesTab projectId={project.id} canEdit={access.canEdit} />}
-          {tab === 'invoices' && can('invoices.view') && <ProjectInvoices projectId={project.id} canEdit={can('invoices.edit')} />}
         </>
       )}
     </div>
@@ -264,11 +341,15 @@ function OverviewTab({
   canEdit,
   canViewParties,
   onSaved,
+  words,
+  stopsPanel,
 }: {
   project: Project
   canEdit: boolean
   canViewParties: boolean
   onSaved: (project: Project) => void
+  words: StopWords
+  stopsPanel: React.ReactNode
 }) {
   const t = useT()
   const labels = useProjectLabels()
@@ -321,6 +402,7 @@ function OverviewTab({
 
   if (!canEdit) {
     return (
+      <>
       <dl className="mt-5 grid max-w-2xl grid-cols-[10rem_1fr] gap-y-2 text-sm">
         <dt className="text-text-tertiary">{t('projects.fClient')}</dt>
         <dd className="text-text-primary">{project.client_name ?? '—'}</dd>
@@ -334,10 +416,13 @@ function OverviewTab({
         <dt className="text-text-tertiary">{t('projects.fNotes')}</dt>
         <dd className="whitespace-pre-wrap text-text-primary">{project.notes || '—'}</dd>
       </dl>
+        {stopsPanel}
+      </>
     )
   }
 
   return (
+    <>
     <div className="mt-5 grid max-w-3xl gap-3 sm:grid-cols-2">
       <label className="text-xs text-text-secondary">
         {t('projects.fName')}
@@ -432,6 +517,41 @@ function OverviewTab({
           className="mt-1 block w-full rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
         />
       </label>
+      <fieldset className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+        <legend className="text-xs text-text-secondary">
+          {t('stops.wordSetting')} <span className="text-text-tertiary">· {t('stops.wordSettingHint')}</span>
+        </legend>
+        <label className="text-xs text-text-secondary">
+          {t('stops.wordSingular')}
+          <Input
+            aria-label={t('stops.wordSingular')}
+            data-testid="stop-label-singular"
+            list="stop-word-choices"
+            value={String(value('stop_label'))}
+            placeholder={words.word}
+            onChange={(e) => {
+              const next = e.target.value
+              const known = STOP_WORD_CHOICES.find((c) => c.singular === next)
+              setDraft({ ...draft, stop_label: next, ...(known ? { stop_label_plural: known.plural } : {}) })
+            }}
+          />
+          <datalist id="stop-word-choices">
+            {STOP_WORD_CHOICES.map((c) => (
+              <option key={c.singular} value={c.singular} />
+            ))}
+          </datalist>
+        </label>
+        <label className="text-xs text-text-secondary">
+          {t('stops.wordPlural')}
+          <Input
+            aria-label={t('stops.wordPlural')}
+            data-testid="stop-label-plural"
+            value={String(value('stop_label_plural'))}
+            placeholder={words.words}
+            onChange={(e) => setDraft({ ...draft, stop_label_plural: e.target.value })}
+          />
+        </label>
+      </fieldset>
       <div className="flex items-center gap-3 sm:col-span-2">
         <button
           type="button"
@@ -450,12 +570,28 @@ function OverviewTab({
       </div>
       <DeleteProject project={project} onArchive={() => changeStatus('archived')} />
     </div>
+    {stopsPanel}
+    </>
   )
 }
 
 
 /** Project → Quotes (Q1): this project's quotes and Create quote. */
-function ProjectQuotes({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+function ProjectQuotes({
+  projectId,
+  canEdit,
+  stops,
+  words,
+  stopFilter,
+  onMoved,
+}: {
+  projectId: string
+  canEdit: boolean
+  stops: ProjectStop[]
+  words: StopWords
+  stopFilter: string
+  onMoved: () => void | Promise<void>
+}) {
   const t = useT()
   return (
     <section className="mt-5 space-y-3" aria-label={t('projects.quotes')}>
@@ -468,6 +604,7 @@ function ProjectQuotes({ projectId, canEdit }: { projectId: string; canEdit: boo
       <QuotesTable
         projectId={projectId}
         showProject={false}
+        stopColumn={{ stops, words, stopFilter, canMove: canEdit, onMoved }}
         emptyText={t('projects.noQuotes')}
       />
     </section>

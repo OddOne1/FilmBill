@@ -115,7 +115,7 @@ def _project_level(db: Session, membership: Membership, project: Project) -> Sto
         .all()
     )
     quotes = sum(1 for (kind,) in docs if kind == "quote")
-    return StopCounts(strips=strips, budgets=budgets, quotes=quotes, invoices=len(docs) - quotes)
+    return StopCounts(strips=strips, budgets=budgets, quotes=quotes, invoices=len(docs) - quotes, call_sheets=0)
 
 
 def _check_move_permissions(membership: Membership, plan: stops.MovePlan, kind: str, db: Session) -> None:

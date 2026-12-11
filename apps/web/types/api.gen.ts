@@ -21048,30 +21048,15 @@ export interface components {
         };
         /** StopCounts */
         StopCounts: {
-            /**
-             * Budgets
-             * @default 0
-             */
+            /** Budgets */
             budgets: number;
-            /**
-             * Call Sheets
-             * @default 0
-             */
+            /** Call Sheets */
             call_sheets: number;
-            /**
-             * Invoices
-             * @default 0
-             */
+            /** Invoices */
             invoices: number;
-            /**
-             * Quotes
-             * @default 0
-             */
+            /** Quotes */
             quotes: number;
-            /**
-             * Strips
-             * @default 0
-             */
+            /** Strips */
             strips: number;
         };
         /** StopCreate */
@@ -21092,7 +21077,7 @@ export interface components {
         };
         /** StopList */
         StopList: {
-            project_level?: components["schemas"]["StopCounts"];
+            project_level: components["schemas"]["StopCounts"];
             /** Stop Label */
             stop_label?: string | null;
             /** Stop Label Plural */
@@ -21159,17 +21144,14 @@ export interface components {
         };
         /** StopMoveResponse */
         StopMoveResponse: {
-            /**
-             * Changed
-             * @default 0
-             */
+            /** Changed */
             changed: number;
             /** Items */
             items: components["schemas"]["StopMoveItem"][];
             /** Moved */
             moved: boolean;
             /** Notes */
-            notes?: string[];
+            notes: string[];
             /** To Stop Id */
             to_stop_id?: string | null;
             /** To Stop Name */
@@ -21181,7 +21163,7 @@ export interface components {
             client_name?: string | null;
             /** Client Party Id */
             client_party_id?: string | null;
-            counts?: components["schemas"]["StopCounts"];
+            counts: components["schemas"]["StopCounts"];
             /**
              * Created At
              * Format: date-time
