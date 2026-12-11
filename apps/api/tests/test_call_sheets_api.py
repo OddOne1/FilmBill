@@ -601,11 +601,11 @@ def test_revisions_cannot_be_changed_in_the_database(pg_db, pg_client, world, s3
     assert pg_db.query(CallSheetRevision).count() == 1
 
 
-def test_there_is_no_route_to_change_or_delete_a_revision_or_delete_a_sheet():
+def test_there_is_no_route_to_change_or_delete_a_revision_and_no_http_delete():
     from apps.api.main import app
 
     routes = [(m, r.path) for r in app.routes for m in getattr(r, "methods", ()) if "call-sheet" in getattr(r, "path", "")]
-    assert len(routes) == 23  # every call sheet route is counted, so a new one is a decision
+    assert len(routes) == 24  # every call sheet route is counted, so a new one is a decision (the 24th: discard an unreleased sheet)
     assert not [r for r in routes if r[0] == "DELETE"]
     assert not [r for r in routes if "/revisions/{number}" in r[1] and r[0] in ("PUT", "PATCH")]
     revision_writes = sorted(p for m, p in routes if "/revisions" in p and m != "GET")

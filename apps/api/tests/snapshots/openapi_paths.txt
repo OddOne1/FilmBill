@@ -52,11 +52,13 @@ GET /company/tax/rules
 GET /credit-notes
 GET /credit-notes/{doc_id}
 GET /credit-notes/{doc_id}/draft.pdf
+GET /credit-notes/{doc_id}/e-invoice.xml
 GET /credit-notes/{doc_id}/email-draft
 GET /credit-notes/{doc_id}/finalize-check
 GET /credit-notes/{doc_id}/pdf
 GET /credit-notes/{doc_id}/pick-options
 GET /credit-notes/{doc_id}/preview
+GET /credit-notes/{doc_id}/xrechnung.xml
 GET /crew
 GET /crew/availability
 GET /crew/export.csv
@@ -91,12 +93,14 @@ GET /health/storage
 GET /invoices
 GET /invoices/{doc_id}
 GET /invoices/{doc_id}/draft.pdf
+GET /invoices/{doc_id}/e-invoice.xml
 GET /invoices/{doc_id}/email-draft
 GET /invoices/{doc_id}/finalize-check
 GET /invoices/{doc_id}/pdf
 GET /invoices/{doc_id}/pick-options
 GET /invoices/{doc_id}/preview
 GET /invoices/{doc_id}/reminder-draft
+GET /invoices/{doc_id}/xrechnung.xml
 GET /locations
 GET /locations/{location_id}
 GET /locations/{location_id}/usage
@@ -121,6 +125,8 @@ GET /projects/{project_id}/calendar
 GET /projects/{project_id}/call-sheets
 GET /projects/{project_id}/crew
 GET /projects/{project_id}/days
+GET /projects/{project_id}/delete-check
+GET /projects/{project_id}/deliverables
 GET /projects/{project_id}/gear
 GET /projects/{project_id}/hospital-suggestions
 GET /projects/{project_id}/locations
@@ -175,6 +181,7 @@ PATCH /credit-notes/{doc_id}
 PATCH /credit-notes/{doc_id}/adjustments/{adjustment_id}
 PATCH /credit-notes/{doc_id}/groups/{group_id}
 PATCH /credit-notes/{doc_id}/lines/{line_id}
+PATCH /deliverables/{deliverable_id}
 PATCH /devices/{device_id}
 PATCH /devices/{device_id}/alternatives/{alternative_id}
 PATCH /devices/{device_id}/dependencies/{association_id}
@@ -263,6 +270,7 @@ POST /budgets/{budget_id}/set-primary
 POST /budgets/{budget_id}/unlock
 POST /calc/preview
 POST /call-sheets/{sheet_id}/archive
+POST /call-sheets/{sheet_id}/discard
 POST /call-sheets/{sheet_id}/duplicate
 POST /call-sheets/{sheet_id}/hide
 POST /call-sheets/{sheet_id}/overrides
@@ -300,6 +308,7 @@ POST /company/tax/propose
 POST /company/tax/rates
 POST /credit-notes/{doc_id}/adjustments
 POST /credit-notes/{doc_id}/adjustments/{adjustment_id}/remove
+POST /credit-notes/{doc_id}/discard
 POST /credit-notes/{doc_id}/finalize
 POST /credit-notes/{doc_id}/groups
 POST /credit-notes/{doc_id}/groups/{group_id}/remove
@@ -312,6 +321,9 @@ POST /credit-notes/{doc_id}/send-email
 POST /crew
 POST /crew/import
 POST /crew/import/preview
+POST /deliverables/{deliverable_id}/delivered
+POST /deliverables/{deliverable_id}/rounds
+POST /deliverables/{deliverable_id}/rounds/{number}/close
 POST /devices
 POST /devices/import
 POST /devices/import/preview
@@ -412,6 +424,8 @@ POST /projects/{project_id}/crew/{assignment_id}/status
 POST /projects/{project_id}/days
 POST /projects/{project_id}/days/range
 POST /projects/{project_id}/days/{day_id}/remove
+POST /projects/{project_id}/deliverables
+POST /projects/{project_id}/discard
 POST /projects/{project_id}/gear/status
 POST /projects/{project_id}/gear/{booking_id}/remove
 POST /projects/{project_id}/gear/{booking_id}/status
@@ -436,6 +450,7 @@ POST /quotes/{quote_id}/billing-plan/items/{item_id}/invoice
 POST /quotes/{quote_id}/billing-plan/remove
 POST /quotes/{quote_id}/create-budget
 POST /quotes/{quote_id}/decline
+POST /quotes/{quote_id}/discard
 POST /quotes/{quote_id}/finalize
 POST /quotes/{quote_id}/groups
 POST /quotes/{quote_id}/groups/{group_id}/remove

@@ -1012,6 +1012,9 @@ def test_another_companys_invoices_and_quotes_answer_404_on_every_route(pg_clien
         ("patch", f"/invoices/{invoice['id']}", {"title": "x"}),
         ("get", f"/invoices/{invoice['id']}/preview", None),
         ("get", f"/invoices/{invoice['id']}/pdf", None),
+        ("get", f"/invoices/{invoice['id']}/e-invoice.xml", None),
+        ("get", f"/invoices/{invoice['id']}/xrechnung.xml", None),
+        ("get", f"/credit-notes/{note['id']}/e-invoice.xml", None),
         ("get", f"/invoices/{invoice['id']}/draft.pdf", None),
         ("get", f"/invoices/{invoice['id']}/finalize-check", None),
         ("post", f"/invoices/{invoice['id']}/finalize", {}),
@@ -1056,8 +1059,9 @@ def test_who_may_read_write_finalize_and_record_payments(pg_client, world, s3, g
     _patch(pg_client, world, draft["id"], SERVICE_PERIOD)
     reads = [pg_client.get(path, headers=_h(world, role)).status_code for path in (
         "/invoices", f"/invoices/{done['id']}", f"/invoices/{done['id']}/preview", f"/invoices/{done['id']}/pdf", "/credit-notes",
+        f"/invoices/{done['id']}/e-invoice.xml",
     )]
-    assert reads == [200] * 5 if role in READ else reads == [404] * 5, (role, reads)
+    assert reads == [200] * 6 if role in READ else reads == [404] * 6, (role, reads)
     create = pg_client.post("/invoices", headers=_h(world, role), json={"party_id": str(world["orf"].id)})
     assert create.status_code == (201 if role in EDIT else 404), (role, create.text)
     from_quote = pg_client.post(f"/quotes/{quote['id']}/invoice", headers=_h(world, role), json={})

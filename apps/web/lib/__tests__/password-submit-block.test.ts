@@ -19,7 +19,15 @@
  */
 import { describe, it, expect } from 'vitest'
 import { passwordSubmitBlock, DEFAULT_PASSWORD_POLICY } from '@/lib/password-policy'
+import en from '@/lib/i18n/messages/en.json'
+import de from '@/lib/i18n/messages/de.json'
+import { translate, type Messages } from '@/lib/i18n'
 import type { PasswordStrength } from '@/types'
+
+// The real English catalogue, so the sentences asserted below are the ones
+// a person reads.
+const t = (key: string, params?: Record<string, string | number>) =>
+  translate('en', en as Messages, key, params)
 
 const policy = DEFAULT_PASSWORD_POLICY
 const GOOD = 'Xq7#vLm2$kPzR4w'
@@ -36,13 +44,34 @@ function strength(overrides: Partial<PasswordStrength> = {}): PasswordStrength {
 }
 
 const block = (args: Partial<Parameters<typeof passwordSubmitBlock>[0]>) =>
-  passwordSubmitBlock({
-    password: GOOD,
-    confirmPassword: GOOD,
-    strength: strength(),
-    policy,
-    ...args,
+  passwordSubmitBlock(
+    {
+      password: GOOD,
+      confirmPassword: GOOD,
+      strength: strength(),
+      policy,
+      ...args,
+    },
+    t as never,
+  )
+
+describe('in German', () => {
+  const tDe = (key: string, params?: Record<string, string | number>) =>
+    translate('de', de as Messages, key, params)
+  const german = (password: string) =>
+    passwordSubmitBlock(
+      { password, confirmPassword: password, strength: null, policy },
+      tDe as never,
+    )
+
+  it('says why in German, with the missing classes named in German', () => {
+    expect(german('')).toBe('Bitte ein Passwort eingeben.')
+    expect(german('kurz')).toBe('Mindestens 12 Zeichen verwenden.')
+    expect(german('abcdefghijklmnop')).toBe(
+      'Bitte einen Großbuchstaben, eine Ziffer, ein Sonderzeichen ergänzen.',
+    )
   })
+})
 
 describe('an unknown score never blocks', () => {
   it('lets a good password through while the score is still pending', () => {

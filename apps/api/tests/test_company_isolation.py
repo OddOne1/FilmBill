@@ -152,6 +152,8 @@ _SCOPED_PREFIXES = (
     "/dunning",
     # D277. Recurring invoices: another top-level path.
     "/recurring-invoices",
+    # D284. Deliverables: another top-level path.
+    "/deliverables",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
@@ -222,6 +224,8 @@ def _document_cases(prefix: str) -> dict:
         f"GET {item}/finalize-check": {"body": None},
         f"POST {item}/finalize": {"body": {}},
         f"GET {item}/pdf": {"body": None},
+        f"GET {item}/e-invoice.xml": {"body": None},
+        f"GET {item}/xrechnung.xml": {"body": None},
         f"POST {item}/mark-sent": {"body": {"note": "Stolen"}},
         f"GET {item}/email-draft": {"body": None},
         f"POST {item}/send-email": {"body": {"to": ["stolen@example.com"], "subject": "Stolen", "body": "Stolen"}},
@@ -230,6 +234,7 @@ def _document_cases(prefix: str) -> dict:
         f"POST {item}/groups": {"body": {"title": "Stolen"}},
         f"POST {item}/groups/{{group_id}}/remove": {"body": {"lines": "with_lines"}},
         f"POST {item}/move": {"body": {"kind": "line", "id": "00000000-0000-4000-8000-000000000001", "index": 0}},
+        f"POST {item}/discard": {"body": {}},
     }
 
 
@@ -438,6 +443,8 @@ CASES: dict[str, object] = {
     "GET /projects/{project_id}": {"body": None},
     "PATCH /projects/{project_id}": {"body": {"name": "Stolen"}},
     "POST /projects/{project_id}/status": {"body": {"status": "archived"}},
+    "GET /projects/{project_id}/delete-check": {"body": None},
+    "POST /projects/{project_id}/discard": {"body": {}},
     "GET /projects/{project_id}/days": {"body": None},
     "POST /projects/{project_id}/days": {
         "body": {"date": "2026-07-01", "type": "shoot"}
@@ -867,6 +874,7 @@ CASES: dict[str, object] = {
     "PUT /call-sheets/{sheet_id}/rows": {"body": {"rows": []}},
     "POST /call-sheets/{sheet_id}/duplicate": {"body": {}},
     "POST /call-sheets/{sheet_id}/archive": {"body": None},
+    "POST /call-sheets/{sheet_id}/discard": {"body": None},
     "POST /call-sheets/{sheet_id}/restore": {"body": None},
     "POST /call-sheets/{sheet_id}/overrides": {"body": {"block_id": "crew", "key": "x", "field": "call", "value": "08:00"}},
     "POST /call-sheets/{sheet_id}/overrides/reset": {"body": {"block_id": "crew", "key": "x"}},
@@ -914,6 +922,7 @@ CASES: dict[str, object] = {
     "POST /quotes/{quote_id}/withdraw": {"body": {"reason": "Stolen"}},
     "POST /quotes/{quote_id}/new-version": {"body": {}},
     "POST /quotes/{quote_id}/revise": {"body": {"reason": "Stolen"}},
+    "POST /quotes/{quote_id}/discard": {"body": {}},
     # Q2: groups, removing, moving, picking, a budget from a quote; and the
     # New quote dialog's options when there is no project.
     "GET /quote-options": {"body": None},
@@ -934,12 +943,18 @@ CASES: dict[str, object] = {
     **_document_cases("/credit-notes"),
     "POST /invoices": {"body": {}, "body_rows": {"party_id": "party_in_b"}},
     "POST /invoices/{doc_id}/copy": {"body": {}},
-    "POST /invoices/{doc_id}/discard": {"body": {}},
     # P3b: Section B of a final invoice.
     "POST /invoices/{doc_id}/additions": {"body": {}},
     # D276: payment reminders. The two settings routes and the list name no row; the
     # draft and the send name B's invoice.
     "GET /dunning/overdue": {"body": None},
+    # D284: deliverables and review rounds. B's project and B's deliverable.
+    "GET /projects/{project_id}/deliverables": {"body": None},
+    "POST /projects/{project_id}/deliverables": {"body": {"name": "Stolen"}},
+    "PATCH /deliverables/{deliverable_id}": {"body": {"name": "Stolen"}},
+    "POST /deliverables/{deliverable_id}/rounds": {"body": {"sent_on": "2030-01-01"}},
+    "POST /deliverables/{deliverable_id}/rounds/{number}/close": {"body": {"outcome": "approved", "closed_on": "2030-01-02"}},
+    "POST /deliverables/{deliverable_id}/delivered": {"body": {"delivered_on": "2030-01-02"}},
     # D277: recurring invoices. The list names no row; a schedule and an invoice are B's.
     "GET /recurring-invoices": {"body": None},
     "POST /invoices/{doc_id}/recurring": {"body": {"every_months": 1, "first_run": "2030-01-01"}},
@@ -1023,6 +1038,7 @@ OTHER_COMPANY_ROWS = {
     "{doc_id}": "invoice_in_b",
     "{payment_id}": "payment_in_b",
     "{schedule_id}": "recurring_in_b",
+    "{deliverable_id}": "deliverable_in_b",
     # Not a row id: a revision NUMBER. B's sheet has a revision 1, so the
     # number names a real revision — of a sheet A must not reach.
     "{number}": "revision_number_in_b",
@@ -1271,8 +1287,16 @@ def two_companies(pg_db):
         company_id=company_b.id, source_document_id=invoice_in_b.id, every_months=1, next_run=date(2030, 1, 1),
     )
     pg_db.add(recurring_in_b)
+    # D284: B's project has a deliverable with a round, so the round number names a real row.
+    from apps.api.models.deliverable import Deliverable, DeliverableRound
+
+    deliverable_in_b = Deliverable(company_id=company_b.id, project_id=project_in_b.id, name="Their film", status="in_review")
+    pg_db.add(deliverable_in_b)
+    pg_db.flush()
+    pg_db.add(DeliverableRound(company_id=company_b.id, deliverable_id=deliverable_in_b.id, number=1, sent_on=date(2030, 1, 1), outcome="open"))
     pg_db.commit()
     return {
+        "deliverable_in_b": deliverable_in_b,
         "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,
         "invoice_in_b": invoice_in_b,

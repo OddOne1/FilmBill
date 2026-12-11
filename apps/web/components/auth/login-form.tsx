@@ -17,6 +17,7 @@ import { BackupCodes } from '@/components/auth/backup-codes'
 import { PasswordField } from '@/components/auth/password-field'
 import { PasswordSubmitNote } from '@/components/auth/password-submit-note'
 import { passwordSubmitBlock, usePasswordPolicy } from '@/lib/password-policy'
+import { useT } from '@/components/shared/i18n-provider'
 import type {
   VerifyCodeResponse,
   AuthTokens,
@@ -44,6 +45,7 @@ type Step = 'email' | 'code' | 'password' | 'classic' | '2fa-code' | '2fa-setup'
 type SetupStage = 'choose' | 'totp' | 'email' | 'backup'
 
 export function LoginForm() {
+  const t = useT()
   const router = useRouter()
   const { requireTwoFactor, isLoading: settingsLoading } = useSiteSettings()
 
@@ -122,7 +124,7 @@ export function LoginForm() {
       setCode(EMPTY_CODE)
       setCodeError('')
       setTwoFactorNotice(
-        res.email_code_sent ? `We sent a 6-digit code to ${emailUsed}` : '',
+        res.email_code_sent ? t('auth.codeSent', { email: emailUsed }) : '',
       )
       if (res.setup_required) {
         setSetupStage('choose')
@@ -154,11 +156,11 @@ export function LoginForm() {
     setGeneralError('')
 
     if (!email) {
-      setEmailError('Email is required')
+      setEmailError(t('auth.emailRequired'))
       return
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setEmailError('Enter a valid email address')
+      setEmailError(t('auth.emailInvalid'))
       return
     }
 
@@ -171,7 +173,7 @@ export function LoginForm() {
       if (err instanceof ApiError) {
         setGeneralError(err.detail)
       } else {
-        setGeneralError('Failed to send code. Please try again.')
+        setGeneralError(t('auth.sendCodeFailed'))
       }
     } finally {
       setLoading(false)
@@ -194,7 +196,7 @@ export function LoginForm() {
       if (err instanceof ApiError) {
         setCodeError(err.detail)
       } else {
-        setCodeError('Invalid or expired code. Please try again.')
+        setCodeError(t('auth.codeInvalid'))
       }
       setCode(EMPTY_CODE)
     } finally {
@@ -206,7 +208,7 @@ export function LoginForm() {
     e.preventDefault()
     const codeStr = code.join('')
     if (codeStr.length < 6) {
-      setCodeError('Enter the 6-digit code')
+      setCodeError(t('auth.codeIncomplete'))
       return
     }
     await submitCode(codeStr)
@@ -220,7 +222,7 @@ export function LoginForm() {
     setGeneralError('')
 
     if (!password) {
-      setPasswordError('Password is required')
+      setPasswordError(t('auth.passwordRequired'))
       return
     }
     // the `length < 8` rule is gone, not relaxed. It was the only
@@ -230,7 +232,7 @@ export function LoginForm() {
     // until they pass, and `generalError` renders the server's refusal for
     // the two rules the browser cannot check.
     if (password !== confirmPassword) {
-      setPasswordError('Passwords do not match')
+      setPasswordError(t('auth.passwordMismatch'))
       return
     }
 
@@ -254,7 +256,7 @@ export function LoginForm() {
       if (err instanceof ApiError) {
         setGeneralError(err.detail)
       } else {
-        setGeneralError('Something went wrong. Please try again.')
+        setGeneralError(t('auth.genericError'))
       }
     } finally {
       setLoading(false)
@@ -268,7 +270,7 @@ export function LoginForm() {
     setClassicError('')
 
     if (!classicEmail || !classicPassword) {
-      setClassicError('Email and password are required')
+      setClassicError(t('auth.emailAndPasswordRequired'))
       return
     }
 
@@ -283,7 +285,7 @@ export function LoginForm() {
       if (err instanceof ApiError) {
         setClassicError(err.detail)
       } else {
-        setClassicError('Invalid email or password')
+        setClassicError(t('auth.loginFailed'))
       }
     } finally {
       setLoading(false)
@@ -304,7 +306,7 @@ export function LoginForm() {
       })
       await completeLogin(res)
     } catch (err) {
-      setCodeError(err instanceof ApiError ? err.detail : 'Invalid code. Please try again.')
+      setCodeError(err instanceof ApiError ? err.detail : t('auth.invalidCodeRetry'))
       setCode(EMPTY_CODE)
     } finally {
       setLoading(false)
@@ -318,7 +320,7 @@ export function LoginForm() {
     // rejected every one of them before it ever reached the server.
     if (twoFactorMode === 'backup') {
       if (backupCode.trim().length < 8) {
-        setCodeError('Enter your full backup code')
+        setCodeError(t('auth.backupIncomplete'))
         return
       }
       await submitTwoFactorCode(backupCode)
@@ -326,7 +328,7 @@ export function LoginForm() {
     }
     const codeStr = code.join('')
     if (codeStr.length < 6) {
-      setCodeError('Enter the 6-digit code')
+      setCodeError(t('auth.codeIncomplete'))
       return
     }
     await submitTwoFactorCode(codeStr)
@@ -346,9 +348,9 @@ export function LoginForm() {
     setLoading(true)
     try {
       await api.post('/auth/2fa/send-email-fallback', { pending_token: pendingToken })
-      setTwoFactorNotice(`We sent a new 6-digit code to ${twoFactorEmail}`)
+      setTwoFactorNotice(t('auth.codeResent', { email: twoFactorEmail }))
     } catch (err) {
-      setCodeError(err instanceof ApiError ? err.detail : 'Could not send a new code.')
+      setCodeError(err instanceof ApiError ? err.detail : t('auth.resendFailed'))
     } finally {
       setLoading(false)
     }
@@ -370,8 +372,8 @@ export function LoginForm() {
       if (res.method === 'email') {
         setTwoFactorNotice(
           res.email_code_sent
-            ? `We sent a 6-digit code to ${twoFactorEmail}`
-            : `A code was already sent to ${twoFactorEmail} — check your inbox`,
+            ? t('auth.codeSent', { email: twoFactorEmail })
+            : t('auth.codeAlreadySent', { email: twoFactorEmail }),
         )
         setSetupStage('email')
       } else {
@@ -380,7 +382,7 @@ export function LoginForm() {
         setSetupStage('totp')
       }
     } catch (err) {
-      setGeneralError(err instanceof ApiError ? err.detail : 'Could not start setup.')
+      setGeneralError(err instanceof ApiError ? err.detail : t('auth.setupStartFailed'))
     } finally {
       setLoading(false)
     }
@@ -420,7 +422,7 @@ export function LoginForm() {
       setEnrolledTokens(res.tokens ?? null)
       setSetupStage('backup')
     } catch (err) {
-      setCodeError(err instanceof ApiError ? err.detail : 'Invalid code. Please try again.')
+      setCodeError(err instanceof ApiError ? err.detail : t('auth.invalidCodeRetry'))
       setCode(EMPTY_CODE)
     } finally {
       setLoading(false)
@@ -431,7 +433,7 @@ export function LoginForm() {
     e.preventDefault()
     const codeStr = code.join('')
     if (codeStr.length < 6) {
-      setCodeError('Enter the 6-digit code')
+      setCodeError(t('auth.codeIncomplete'))
       return
     }
     await submitSetupCode(codeStr)
@@ -444,7 +446,7 @@ export function LoginForm() {
       // not expected here — but sending them to a dead end would be worse
       // than asking them to sign in again with the factor they just set up.
       setStep('classic')
-      setGeneralError('Two-factor authentication is set up. Please sign in.')
+      setGeneralError(t('auth.twoFactorSetUp'))
       return
     }
     setTokens(enrolledTokens.access_token, enrolledTokens.refresh_token)
@@ -477,9 +479,9 @@ export function LoginForm() {
       return (
         <div className="animate-slide-up">
           <div className="mb-6">
-            <h1 className="text-xl font-semibold text-text-primary mb-1">Set up your authenticator</h1>
+            <h1 className="text-xl font-semibold text-text-primary mb-1">{t('auth.totpTitle')}</h1>
             <p className="text-sm text-text-secondary">
-              Scan this with your authenticator app, then enter the 6-digit code it shows.
+              {t('auth.totpText')}
             </p>
           </div>
 
@@ -487,14 +489,14 @@ export function LoginForm() {
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={setupQr}
-              alt="Two-factor setup QR code"
+              alt={t('auth.qrAlt')}
               className="mx-auto mb-4 h-40 w-40 rounded-md bg-white p-2"
             />
           )}
 
           {setupSecret && (
             <p className="mb-6 text-center text-xs text-text-tertiary">
-              Can&apos;t scan? Enter this key:{' '}
+              {t('auth.cantScan')}{' '}
               <span className="font-mono text-text-secondary">{setupSecret}</span>
             </p>
           )}
@@ -509,7 +511,7 @@ export function LoginForm() {
             />
             {codeError && <p className="text-sm text-status-error -mt-3">{codeError}</p>}
             <Button type="submit" size="lg" loading={loading} className="w-full">
-              Turn on two-factor
+              {t('auth.turnOnTwoFactor')}
             </Button>
           </form>
         </div>
@@ -520,7 +522,7 @@ export function LoginForm() {
       return (
         <div className="animate-slide-up">
           <div className="mb-6">
-            <h1 className="text-xl font-semibold text-text-primary mb-1">Confirm your email</h1>
+            <h1 className="text-xl font-semibold text-text-primary mb-1">{t('auth.confirmEmailTitle')}</h1>
             <p className="text-sm text-text-secondary">{twoFactorNotice}</p>
           </div>
 
@@ -534,7 +536,7 @@ export function LoginForm() {
             />
             {codeError && <p className="text-sm text-status-error -mt-3">{codeError}</p>}
             <Button type="submit" size="lg" loading={loading} className="w-full">
-              Turn on two-factor
+              {t('auth.turnOnTwoFactor')}
             </Button>
           </form>
 
@@ -544,7 +546,7 @@ export function LoginForm() {
               onClick={handleResendSetupCode}
               className="text-sm text-text-tertiary hover:text-text-secondary transition-colors"
             >
-              Send it again
+              {t('auth.sendAgain')}
             </button>
           </div>
         </div>
@@ -554,11 +556,8 @@ export function LoginForm() {
     return (
       <div className="animate-slide-up">
         <div className="mb-6">
-          <h1 className="text-xl font-semibold text-text-primary mb-1">Set up two-factor sign-in</h1>
-          <p className="text-sm text-text-secondary">
-            This workspace requires a second step at sign-in. Choose how you&apos;d like to
-            receive it.
-          </p>
+          <h1 className="text-xl font-semibold text-text-primary mb-1">{t('auth.setupTitle')}</h1>
+          <p className="text-sm text-text-secondary">{t('auth.setupText')}</p>
         </div>
 
         {generalError && (
@@ -574,9 +573,9 @@ export function LoginForm() {
             disabled={loading}
             className="rounded-md border border-border bg-bg-secondary p-4 text-left transition-colors hover:border-border-focus disabled:opacity-60"
           >
-            <span className="block text-sm font-medium text-text-primary">Authenticator app</span>
+            <span className="block text-sm font-medium text-text-primary">{t('auth.methodApp')}</span>
             <span className="block text-xs text-text-tertiary mt-0.5">
-              Codes from an app on your phone. Works without a network connection.
+              {t('auth.methodAppText')}
             </span>
           </button>
 
@@ -586,9 +585,9 @@ export function LoginForm() {
             disabled={loading}
             className="rounded-md border border-border bg-bg-secondary p-4 text-left transition-colors hover:border-border-focus disabled:opacity-60"
           >
-            <span className="block text-sm font-medium text-text-primary">Email</span>
+            <span className="block text-sm font-medium text-text-primary">{t('auth.methodEmail')}</span>
             <span className="block text-xs text-text-tertiary mt-0.5">
-              A code sent to your inbox each time you sign in.
+              {t('auth.methodEmailText')}
             </span>
           </button>
         </div>
@@ -602,12 +601,12 @@ export function LoginForm() {
       <div className="animate-slide-up">
         <div className="mb-8">
           <h1 className="text-xl font-semibold text-text-primary mb-1">
-            {byEmail ? 'Check your email' : 'Enter your code'}
+            {byEmail ? t('auth.checkEmail') : t('auth.enterCode')}
           </h1>
           <p className="text-sm text-text-secondary">
             {byEmail
-              ? twoFactorNotice || `We sent a 6-digit code to ${twoFactorEmail}`
-              : 'Open your authenticator app and enter the 6-digit code.'}
+              ? twoFactorNotice || t('auth.codeSent', { email: twoFactorEmail })
+              : t('auth.authenticatorHint')}
           </p>
         </div>
 
@@ -635,7 +634,7 @@ export function LoginForm() {
           {codeError && <p className="text-sm text-status-error -mt-3">{codeError}</p>}
 
           <Button type="submit" size="lg" loading={loading} className="w-full">
-            Verify code
+            {t('auth.verifyCode')}
           </Button>
         </form>
 
@@ -646,7 +645,7 @@ export function LoginForm() {
               onClick={handleResendLoginCode}
               className="text-sm text-text-tertiary hover:text-text-secondary transition-colors"
             >
-              Resend code
+              {t('auth.resendCode')}
             </button>
           </div>
         )}
@@ -658,8 +657,8 @@ export function LoginForm() {
     return (
       <div className="animate-slide-up">
         <div className="mb-8">
-          <h1 className="text-xl font-semibold text-text-primary mb-1">Sign in with password</h1>
-          <p className="text-sm text-text-secondary">Enter your email and password to continue.</p>
+          <h1 className="text-xl font-semibold text-text-primary mb-1">{t('auth.signInPasswordTitle')}</h1>
+          <p className="text-sm text-text-secondary">{t('auth.signInPasswordText')}</p>
         </div>
 
         <form onSubmit={handleClassicLogin} className="flex flex-col gap-4">
@@ -670,25 +669,25 @@ export function LoginForm() {
           )}
 
           <Input
-            label="Email address"
+            label={t('auth.emailLabel')}
             type="email"
-            placeholder="you@example.com"
+            placeholder={t('auth.emailPlaceholder')}
             autoComplete="email"
             value={classicEmail}
             onChange={(e) => setClassicEmail(e.target.value)}
           />
 
           <Input
-            label="Password"
+            label={t('auth.passwordLabel')}
             type="password"
-            placeholder="Your password"
+            placeholder={t('auth.passwordPlaceholder')}
             autoComplete="current-password"
             value={classicPassword}
             onChange={(e) => setClassicPassword(e.target.value)}
           />
 
           <Button type="submit" size="lg" loading={loading} className="mt-2 w-full">
-            Sign in
+            {t('auth.signIn')}
           </Button>
         </form>
 
@@ -703,7 +702,7 @@ export function LoginForm() {
               onClick={() => { setStep('email'); setClassicError('') }}
               className="text-sm text-text-tertiary hover:text-text-secondary transition-colors"
             >
-              Back to magic link
+              {t('auth.backToMagic')}
             </button>
           </div>
         )}
@@ -711,20 +710,23 @@ export function LoginForm() {
     )
   }
 
-  const setPasswordBlock = passwordSubmitBlock({
-    password,
-    confirmPassword,
-    strength: passwordStrength,
-    policy: passwordPolicy,
-  })
+  const setPasswordBlock = passwordSubmitBlock(
+    {
+      password,
+      confirmPassword,
+      strength: passwordStrength,
+      policy: passwordPolicy,
+    },
+    t,
+  )
 
   if (activeStep === 'password') {
     return (
       <div className="animate-slide-up">
         <div className="mb-8">
-          <h1 className="text-xl font-semibold text-text-primary mb-1">Create your password</h1>
+          <h1 className="text-xl font-semibold text-text-primary mb-1">{t('auth.createPasswordTitle')}</h1>
           <p className="text-sm text-text-secondary">
-            Set a password to secure your account going forward.
+            {t('auth.createPasswordText')}
           </p>
         </div>
 
@@ -736,7 +738,7 @@ export function LoginForm() {
           )}
 
           <PasswordField
-            label="Password"
+            label={t('auth.passwordLabel')}
             value={password}
             onChange={(v) => { setPassword(v); setPasswordError('') }}
             // The address is all this screen knows about the person — there
@@ -748,16 +750,16 @@ export function LoginForm() {
           />
 
           <Input
-            label="Confirm password"
+            label={t('auth.confirmPassword')}
             type="password"
-            placeholder="Repeat password"
+            placeholder={t('auth.repeatPassword')}
             autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => { setConfirmPassword(e.target.value); setPasswordError('') }}
             // live, as soon as both fields differ.
             error={
               confirmPassword && password !== confirmPassword
-                ? 'Passwords do not match'
+                ? t('auth.passwordMismatch')
                 : undefined
             }
           />
@@ -774,7 +776,7 @@ export function LoginForm() {
             className="mt-2 w-full"
             disabled={!!setPasswordBlock}
           >
-            Set password &amp; continue
+            {t('auth.setPasswordContinue')}
           </Button>
         </form>
       </div>
@@ -785,10 +787,9 @@ export function LoginForm() {
     return (
       <div className="animate-slide-up">
         <div className="mb-8">
-          <h1 className="text-xl font-semibold text-text-primary mb-1">Check your email</h1>
+          <h1 className="text-xl font-semibold text-text-primary mb-1">{t('auth.checkEmail')}</h1>
           <p className="text-sm text-text-secondary">
-            We sent a 6-digit code to{' '}
-            <span className="text-text-primary font-medium">{email}</span>
+            {t('auth.codeSent', { email })}
           </p>
         </div>
 
@@ -806,7 +807,7 @@ export function LoginForm() {
           )}
 
           <Button type="submit" size="lg" loading={loading} className="w-full">
-            Verify code
+            {t('auth.verifyCode')}
           </Button>
         </form>
 
@@ -816,7 +817,7 @@ export function LoginForm() {
             onClick={() => { setStep('email'); setCode(EMPTY_CODE); setCodeError('') }}
             className="block w-full text-sm text-text-tertiary hover:text-text-secondary transition-colors"
           >
-            Use a different email
+            {t('auth.differentEmail')}
           </button>
         </div>
       </div>
@@ -827,9 +828,9 @@ export function LoginForm() {
   return (
     <div className="animate-slide-up">
       <div className="mb-8">
-        <h1 className="text-xl font-semibold text-text-primary mb-1">Sign in to FilmBill</h1>
+        <h1 className="text-xl font-semibold text-text-primary mb-1">{t('auth.signInTitle')}</h1>
         <p className="text-sm text-text-secondary">
-          Enter your email and we&apos;ll send you a sign-in code.
+          {t('auth.signInText')}
         </p>
       </div>
 
@@ -841,9 +842,9 @@ export function LoginForm() {
         )}
 
         <Input
-          label="Email address"
+          label={t('auth.emailLabel')}
           type="email"
-          placeholder="you@example.com"
+          placeholder={t('auth.emailPlaceholder')}
           autoComplete="email"
           value={email}
           onChange={(e) => { setEmail(e.target.value); setEmailError('') }}
@@ -851,7 +852,7 @@ export function LoginForm() {
         />
 
         <Button type="submit" size="lg" loading={loading} className="mt-2 w-full">
-          Send magic code
+          {t('auth.sendMagicCode')}
         </Button>
       </form>
 
@@ -861,7 +862,7 @@ export function LoginForm() {
           onClick={() => { setStep('classic'); setGeneralError('') }}
           className="text-sm text-text-tertiary hover:text-text-secondary transition-colors"
         >
-          Sign in with password instead
+          {t('auth.usePasswordInstead')}
         </button>
       </div>
     </div>

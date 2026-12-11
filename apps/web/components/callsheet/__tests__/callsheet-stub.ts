@@ -25,7 +25,8 @@ export function serverHtml(n: number, extra = ''): string {
 }
 
 export function clone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T
+  // A POST with no body (archive, restore) records `undefined`, which JSON cannot copy.
+  return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T)
 }
 
 export interface Calls {
@@ -113,6 +114,9 @@ export function makeStub(options: { released?: boolean; previewExtra?: (n: numbe
       overrides[body.block_id][body.key] = { ...(overrides[body.block_id][body.key] ?? {}), [flag]: body.hidden }
       return bump({ overrides })
     }
+    if (path === `/call-sheets/${SHEET_ID}/discard`) return { id: SHEET_ID, project_id: PROJECT_ID }
+    if (path === `/call-sheets/${SHEET_ID}/archive`) return bump({ is_active: false })
+    if (path === `/call-sheets/${SHEET_ID}/restore`) return bump({ is_active: true })
     if (path === `/call-sheets/${SHEET_ID}/release`) {
       state.released = true
       return { ...clone(fixtures.released), snapshot: {} }

@@ -185,6 +185,13 @@ class ReasonRequest(_Strict):
 # ─── Responses ──────────────────────────────────────────────────────────────
 
 
+class QuoteDeleted(_Strict):
+    """What is left to say about a deleted draft: where to go next."""
+
+    id: uuid.UUID
+    project_id: Optional[uuid.UUID] = None
+
+
 class VatRow(BaseModel):
     code: str
     rate: Optional[str] = None

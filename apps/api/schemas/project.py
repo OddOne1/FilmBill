@@ -411,3 +411,17 @@ class BlockDaysLocation(BaseModel):
     dates: list[dt.date] = Field(min_length=1, max_length=731)
     location_id: Optional[uuid.UUID] = None
 
+
+class ProjectDeleteCheck(BaseModel):
+    """What the Delete dialog says before anyone confirms."""
+
+    can_delete: bool
+    #: Why not, in the product's words; empty when it can be deleted.
+    blockers: list[str]
+    #: What would go with the project, one short line each.
+    removes: list[str]
+
+
+class ProjectDeleted(BaseModel):
+    id: uuid.UUID
+    name: str

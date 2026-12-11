@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, ArrowLeft, Download, Loader2, Mail } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DeleteDialog } from '@/components/ui/delete-dialog'
 import { FormGrid, FullRow } from '@/components/ui/form-grid'
 import { Field, fieldClass } from '@/components/design/fields'
 import { errorText } from '@/components/design/design-api'
@@ -67,7 +68,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
   const [preview, setPreview] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
-  const [dialog, setDialog] = React.useState<null | 'finalize' | 'sent' | 'pay' | 'credit' | 'email'>(null)
+  const [dialog, setDialog] = React.useState<null | 'finalize' | 'sent' | 'pay' | 'credit' | 'email' | 'delete'>(null)
   const [voiding, setVoiding] = React.useState<Payment | null>(null)
   const [sentNote, setSentNote] = React.useState('')
 
@@ -145,6 +146,19 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
       if (!draft) show(await docApi.get(doc.id))
     } catch (e) {
       setError(errorText(e, 'The PDF could not be made. Try again in a minute.'))
+    }
+  }
+
+  const downloadXml = async (which: 'embedded' | 'xrechnung') => {
+    if (!doc) return
+    setError(null)
+    try {
+      saveBlob(
+        await (which === 'xrechnung' ? docApi.xrechnungXml(doc.id) : docApi.eInvoiceXml(doc.id)),
+        `${doc.number}-${which === 'xrechnung' ? 'xrechnung' : 'factur-x'}.xml`,
+      )
+    } catch (e) {
+      setError(errorText(e, 'The XML file could not be loaded. Try again in a minute.'))
     }
   }
 
@@ -250,12 +264,39 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
               Finalize…
             </Button>
             {!canFinalize && <span className="text-xs text-text-tertiary">{INVOICE_FINALIZE_REASON}</span>}
+            <Button
+              size="sm"
+              variant="secondary"
+              className="ml-auto text-status-error"
+              disabled={!canEdit}
+              title={!canEdit ? INVOICE_EDIT_REASON : `Delete this draft ${noun}. It has no number yet, so nothing is left out of the series.`}
+              onClick={() => setDialog('delete')}
+              data-testid="discard-draft"
+            >
+              Delete draft…
+            </Button>
           </>
         ) : (
           <>
             <Button size="sm" variant="secondary" onClick={() => void download(false)} data-testid="download-pdf">
               <Download className="h-3.5 w-3.5" /> Download PDF
             </Button>
+            {doc.e_invoice?.embedded && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void downloadXml('embedded')}
+                title="The structured data inside the PDF (Factur-X, EN 16931), as its own file"
+                data-testid="download-einvoice-xml"
+              >
+                <Download className="h-3.5 w-3.5" /> E-invoice XML
+              </Button>
+            )}
+            {doc.e_invoice?.xrechnung && (
+              <Button size="sm" variant="secondary" onClick={() => void downloadXml('xrechnung')} data-testid="download-xrechnung-xml">
+                <Download className="h-3.5 w-3.5" /> XRechnung XML
+              </Button>
+            )}
             <Button size="sm" variant="secondary" disabled={!canEdit} title={editWhy ?? undefined} onClick={() => setDialog('email')} data-testid="send-email">
               <Mail className="h-3.5 w-3.5" /> Review and send…
             </Button>
@@ -310,6 +351,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
           {editWhy && <p data-testid="email-reason">{editWhy}</p>}
           {!credit && payWhy && <p data-testid="pay-reason">{payWhy}</p>}
           {!credit && creditWhy && <p data-testid="credit-reason">{creditWhy}</p>}
+          {doc.e_invoice && !doc.e_invoice.embedded && doc.e_invoice.note && <p data-testid="einvoice-note">{doc.e_invoice.note}</p>}
         </div>
       )}
 
@@ -350,31 +392,6 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
               The service now differs from the quote (quote: {formatMoney(doc.plan_quote_net, doc.currency)} net).
             </span>
           ) : null}
-          {doc.can_discard && (
-            <Button
-              size="sm"
-              variant="secondary"
-              className="ml-2"
-              disabled={!canEdit || busy}
-              title={!canEdit ? INVOICE_EDIT_REASON : undefined}
-              data-testid="discard-draft"
-              onClick={() =>
-                void (async () => {
-                  setBusy(true)
-                  setError(null)
-                  try {
-                    await invoiceApi.discard(doc.id)
-                    router.push(`/quotes/${doc.plan_quote?.id ?? ''}`)
-                  } catch (e) {
-                    setError(errorText(e, 'The draft could not be discarded. Try again.'))
-                    setBusy(false)
-                  }
-                })()
-              }
-            >
-              Discard this draft
-            </Button>
-          )}
         </p>
       )}
 
@@ -430,6 +447,22 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
         </section>
       </div>
 
+      {dialog === 'delete' && (
+        <DeleteDialog
+          open
+          onOpenChange={(o) => !o && setDialog(null)}
+          title={`Delete this draft ${noun}?`}
+          description={
+            credit
+              ? 'The draft credit note is deleted. The invoice it corrects stays as it is, and you can start a new credit note for it. The deletion is recorded in the audit log.'
+              : `The draft and its lines are deleted. It has no number yet, so nothing is left out of the invoice numbers.${doc.plan_item_label ? ' Its milestone of the billing plan can be invoiced again.' : ''} The deletion is recorded in the audit log.`
+          }
+          onConfirm={async () => {
+            await docApi.discard(doc.id)
+            router.push(doc.plan_quote ? `/quotes/${doc.plan_quote.id}` : doc.source ? `/${doc.source.type === 'quote' ? 'quotes' : 'invoices'}/${doc.source.id}` : doc.project_id ? `/projects/${doc.project_id}?tab=invoices` : '/invoices')
+          }}
+        />
+      )}
       {dialog === 'finalize' && (
         <FinalizeInvoiceDialog
           doc={doc}

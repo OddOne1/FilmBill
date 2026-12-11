@@ -43,6 +43,9 @@ export const callSheetApi = {
   saveRows: (id: string, body: { page: Page; rows: Row[]; expected_version?: number }) => api.put<CallSheet>(`/call-sheets/${id}/rows`, body),
   duplicate: (id: string) => api.post<CallSheet>(`/call-sheets/${id}/duplicate`, {}),
   archive: (id: string) => api.post<CallSheet>(`/call-sheets/${id}/archive`),
+  restore: (id: string) => api.post<CallSheet>(`/call-sheets/${id}/restore`),
+  /** Delete a sheet that was never released. A released one answers 409: archive it. */
+  discard: (id: string) => api.post<{ id: string; project_id: string }>(`/call-sheets/${id}/discard`, {}),
   override: (id: string, body: { block_id: string; key: string; field: string; value: unknown }) =>
     api.post<CallSheet>(`/call-sheets/${id}/overrides`, body),
   reset: (id: string, body: { block_id: string; key: string; field?: string | null }) =>

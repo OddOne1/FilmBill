@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X, ZoomIn } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useT } from '@/components/shared/i18n-provider'
 
 interface AvatarCropperProps {
   file: File | null
@@ -28,6 +29,7 @@ const MAX_ZOOM = 3
  * dependency, and the math here is small enough not to justify adding one.
  */
 export function AvatarCropper({ file, open, onOpenChange, onCropped, saving }: AvatarCropperProps) {
+  const t = useT()
   const [objectUrl, setObjectUrl] = React.useState<string | null>(null)
   const [imgSize, setImgSize] = React.useState<{ w: number; h: number } | null>(null)
   const [zoom, setZoom] = React.useState(1)
@@ -125,10 +127,10 @@ export function AvatarCropper({ file, open, onOpenChange, onCropped, saving }: A
           </Dialog.Close>
 
           <Dialog.Title className="text-sm font-semibold text-text-primary">
-            Adjust your photo
+            {t('cropper.title')}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-xs text-text-tertiary">
-            Drag to reposition, use the slider to zoom.
+            {t('cropper.text')}
           </Dialog.Description>
 
           <div className="mt-4 flex justify-center">
@@ -145,7 +147,7 @@ export function AvatarCropper({ file, open, onOpenChange, onCropped, saving }: A
                 <img
                   ref={imgElRef}
                   src={objectUrl}
-                  alt="Crop preview"
+                  alt={t('cropper.alt')}
                   draggable={false}
                   className="absolute top-1/2 left-1/2 select-none"
                   style={{
@@ -174,10 +176,10 @@ export function AvatarCropper({ file, open, onOpenChange, onCropped, saving }: A
 
           <div className="mt-5 flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)} disabled={saving}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="button" size="sm" onClick={handleSave} disabled={!objectUrl} loading={saving}>
-              Save
+              {t('common.save')}
             </Button>
           </div>
         </Dialog.Content>

@@ -22,6 +22,7 @@ import { api, ApiError } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { CodeInput, EMPTY_CODE } from '@/components/auth/code-input'
+import { useT } from '@/components/shared/i18n-provider'
 import type { BackupEmailResponse, User } from '@/types'
 
 export function BackupEmailForm({
@@ -31,6 +32,7 @@ export function BackupEmailForm({
   user: User
   onChanged: () => Promise<void> | void
 }) {
+  const t = useT()
   const state = user.backup_email_state ?? 'missing'
   const isVerified = state === 'verified'
 
@@ -65,7 +67,7 @@ export function BackupEmailForm({
     setNotice('')
     const candidate = address.trim()
     if (!candidate) {
-      setError('Enter an address')
+      setError(t('bemail.enter'))
       return
     }
     // Checked here as well as on the server, so the most common mistake is
@@ -73,10 +75,7 @@ export function BackupEmailForm({
     // this one is a convenience and is case-insensitive for the same reason
     // its twin is.
     if (candidate.toLowerCase() === user.email.toLowerCase()) {
-      setError(
-        'That is the address you sign in with. Your backup address has to be a ' +
-          'different mailbox — if one inbox can receive both, it is one factor, not two.',
-      )
+      setError(t('bemail.sameAsLogin'))
       return
     }
     setBusy(true)
@@ -88,10 +87,10 @@ export function BackupEmailForm({
       setSameDomain(res.same_domain)
       setCode(EMPTY_CODE)
       setReauthCode('')
-      setNotice(`We sent a 6-digit code to ${res.backup_email}.`)
+      setNotice(t('bemail.codeSent', { email: res.backup_email }))
       await onChanged()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not save that address')
+      setError(err instanceof ApiError ? err.detail : t('bemail.saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -100,7 +99,7 @@ export function BackupEmailForm({
   async function submitCode(entered: string) {
     setError('')
     if (entered.length < 6) {
-      setError('Enter the 6-digit code')
+      setError(t('auth.codeIncomplete'))
       return
     }
     setBusy(true)
@@ -109,7 +108,7 @@ export function BackupEmailForm({
       setNotice('')
       await onChanged()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Invalid or expired code')
+      setError(err instanceof ApiError ? err.detail : t('bemail.codeBad'))
       setCode(EMPTY_CODE)
     } finally {
       setBusy(false)
@@ -123,12 +122,12 @@ export function BackupEmailForm({
       const res = await api.post<BackupEmailResponse>('/auth/backup-email/resend')
       setNotice(
         res.code_sent
-          ? `We sent another code to ${res.backup_email}.`
-          : 'That address is already confirmed.',
+          ? t('bemail.anotherCode', { email: res.backup_email })
+          : t('bemail.alreadyConfirmed'),
       )
       await onChanged()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not resend the code')
+      setError(err instanceof ApiError ? err.detail : t('bemail.resendFailed'))
     } finally {
       setBusy(false)
     }
@@ -142,12 +141,12 @@ export function BackupEmailForm({
           <div className="min-w-0">
             <p className="text-sm text-text-primary">{user.backup_email}</p>
             <p className="text-xs text-text-tertiary">
-              Password reset codes go here, and nowhere else.
+              {t('bemail.resetCodesHere')}
             </p>
           </div>
         </div>
         <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-          Change address
+          {t('bemail.change')}
         </Button>
       </div>
     )
@@ -159,14 +158,14 @@ export function BackupEmailForm({
         <form onSubmit={submitAddress} className="space-y-3">
           <Input
             id="backup-email"
-            label="Password-reset address"
+            label={t('bemail.label')}
             type="email"
             value={address}
             onChange={(e) => {
               setAddress(e.target.value)
               setError('')
             }}
-            placeholder="you@somewhere-else.com"
+            placeholder={t('bemail.placeholder')}
             disabled={busy}
           />
           {/* FreeFrame §201 — body size, not the smallest caption step.
@@ -178,25 +177,22 @@ export function BackupEmailForm({
               it would otherwise run past 70 characters; inside the gate the
               card is narrower and the cap never binds. */}
           <p className="max-w-[68ch] text-sm leading-relaxed text-text-secondary">
-            This has to be a mailbox your sign-in address cannot read. Sign-in
-            codes go to <strong>{user.email}</strong>; password resets will go
-            here. Keeping them apart is what stops one compromised inbox from
-            being the whole account.
+            {t('bemail.explain', { email: user.email })}
           </p>
 
           {needsReauth && (
             <Input
               id="backup-email-reauth"
-              label="Code from your authenticator (or a backup code)"
+              label={t('bemail.reauthLabel')}
               value={reauthCode}
               onChange={(e) => setReauthCode(e.target.value)}
-              placeholder="6-digit code"
+              placeholder={t('bemail.reauthPlaceholder')}
               disabled={busy}
             />
           )}
 
           <Button type="submit" variant="primary" size="sm" loading={busy}>
-            {state === 'missing' ? 'Send confirmation code' : 'Save and send code'}
+            {state === 'missing' ? t('bemail.sendConfirm') : t('bemail.saveSend')}
           </Button>
         </form>
       )}
@@ -209,10 +205,7 @@ export function BackupEmailForm({
               were already here; the size was not. */}
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-status-warning" />
           <p className="max-w-[68ch] text-sm leading-relaxed text-text-secondary">
-            That address is on the same domain as your sign-in address. It will
-            work, but anyone who administers that domain can read both
-            mailboxes — which is the thing keeping the two apart is meant to
-            prevent. A personal address is a better choice.
+            {t('bemail.sameDomain')}
           </p>
         </div>
       )}
@@ -222,7 +215,7 @@ export function BackupEmailForm({
           <div className="flex items-start gap-2">
             <Mail className="mt-0.5 h-4 w-4 shrink-0 text-text-tertiary" />
             <p className="text-xs leading-relaxed text-text-secondary">
-              {notice || `Enter the 6-digit code we sent to ${user.backup_email}.`}
+              {notice || t('bemail.enterCodeSent', { email: user.backup_email ?? '' })}
             </p>
           </div>
           <CodeInput
@@ -241,10 +234,10 @@ export function BackupEmailForm({
               loading={busy}
               onClick={() => submitCode(code.join(''))}
             >
-              Confirm
+              {t('bemail.confirm')}
             </Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={resend}>
-              Resend code
+              {t('auth.resendCode')}
             </Button>
             {!editing && (
               <Button
@@ -253,7 +246,7 @@ export function BackupEmailForm({
                 disabled={busy}
                 onClick={() => setEditing(true)}
               >
-                Use a different address
+                {t('bemail.differentAddress')}
               </Button>
             )}
           </div>

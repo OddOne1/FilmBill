@@ -4,6 +4,7 @@ import * as React from "react";
 import { Bell, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
+import { useT } from "@/components/shared/i18n-provider";
 
 /**
  * P0a offers the email-frequency control and nothing else.
@@ -27,6 +28,7 @@ const defaults: NotifPrefs = {
 };
 
 export default function NotificationsPage() {
+  const t = useT();
   const { user } = useAuthStore();
   const [prefs, setPrefs] = React.useState<NotifPrefs>(defaults);
   const [saving, setSaving] = React.useState(false);
@@ -65,10 +67,10 @@ export default function NotificationsPage() {
         </div>
         <div className="flex-1">
           <h1 className="text-lg font-semibold text-text-primary">
-            Notifications
+            {t("notifications.title")}
           </h1>
           <p className="text-sm text-text-secondary">
-            Manage your notification preferences
+            {t("notifs.subtitle")}
           </p>
         </div>
         {saving && (
@@ -82,21 +84,21 @@ export default function NotificationsPage() {
           <Bell className="h-5 w-5 text-text-secondary mt-0.5" />
           <div className="flex-1">
             <h3 className="text-sm font-medium text-text-primary">
-              Email Notifications Frequency
+              {t("notifs.emailFreq")}
             </h3>
             <p className="text-xs text-text-tertiary mt-1">
-              Email updates will be sent to your email address
+              {t("notifs.emailFreqText")}
             </p>
             <select
               value={prefs.email_frequency}
               onChange={(e) => updatePref("email_frequency", e.target.value)}
               className="mt-3 w-40 rounded-md border border-border bg-bg-tertiary px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent"
             >
-              <option value="instant">Instantly</option>
-              <option value="15min">15 Minutes</option>
-              <option value="hourly">Hourly</option>
-              <option value="daily">Daily</option>
-              <option value="never">Never</option>
+              <option value="instant">{t("notifs.instant")}</option>
+              <option value="15min">{t("notifs.min15")}</option>
+              <option value="hourly">{t("notifs.hourly")}</option>
+              <option value="daily">{t("notifs.daily")}</option>
+              <option value="never">{t("notifs.never")}</option>
             </select>
           </div>
         </div>
@@ -104,25 +106,21 @@ export default function NotificationsPage() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-text-primary">
-          What you get notified about
+          {t("notifs.aboutTitle")}
         </h2>
         <div className="p-4 rounded-lg border border-border bg-bg-secondary">
           <p className="text-sm text-text-secondary">
-            Right now the only notifications FilmBill sends are about your own
-            account — sign-in codes, invites and security changes. You always
-            receive those.
+            {t("notifs.aboutText")}
           </p>
           <p className="text-xs text-text-tertiary mt-2">
-            Per-event controls (quote accepted, invoice overdue, document
-            revised, receipt needs review) appear here as those features ship.
+            {t("notifs.aboutMore")}
           </p>
         </div>
       </section>
 
       <div className="p-4 rounded-lg bg-bg-tertiary border border-border">
         <p className="text-xs text-text-secondary">
-          You will always get important administrative emails, such as sign-in
-          and password-reset codes, whatever this page says.
+          {t("notifs.always")}
         </p>
       </div>
     </div>

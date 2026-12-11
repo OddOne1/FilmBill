@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { PasswordField } from '@/components/auth/password-field'
 import { PasswordSubmitNote } from '@/components/auth/password-submit-note'
 import { passwordSubmitBlock, usePasswordPolicy } from '@/lib/password-policy'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
 import type { AuthTokens, PasswordStrength } from '@/types'
 
 /**
@@ -43,9 +44,14 @@ interface FormErrors {
   general?: string
 }
 
-function validate(name: string, password: string, confirmPassword: string): FormErrors {
+function validate(
+  name: string,
+  password: string,
+  confirmPassword: string,
+  t: TranslateFn,
+): FormErrors {
   const errors: FormErrors = {}
-  if (!name.trim()) errors.name = 'Name is required'
+  if (!name.trim()) errors.name = t('invite.nameRequired')
   // the `length < 8` rule is gone. It was a browser-only check that
   // the server never shared, and /auth/accept-invite now runs the real
   // policy: twelve characters, all four character classes, not in the
@@ -53,12 +59,13 @@ function validate(name: string, password: string, confirmPassword: string): Form
   // address, and a strength score. PasswordField shows all of that live and
   // gates the submit button; whatever gets past it comes back as a server
   // error, which is rendered in `errors.general`.
-  if (!password) errors.password = 'Password is required'
-  if (password !== confirmPassword) errors.confirmPassword = 'Passwords do not match'
+  if (!password) errors.password = t('auth.passwordRequired')
+  if (password !== confirmPassword) errors.confirmPassword = t('auth.passwordMismatch')
   return errors
 }
 
 export function InviteAccept({ token }: InviteAcceptProps) {
+  const t = useT()
   const router = useRouter()
   const [invite, setInvite] = useState<InviteDetails | null>(null)
   const [inviteError, setInviteError] = useState<string | null>(null)
@@ -76,12 +83,15 @@ export function InviteAccept({ token }: InviteAcceptProps) {
   // The old condition was `!strength?.meetsPolicy || !confirmPassword`, which
   // was silently permanently true on this page: `strength` stayed null because
   // the dictionary loader threw, and nothing on screen said so.
-  const submitBlock = passwordSubmitBlock({
-    password,
-    confirmPassword,
-    strength,
-    policy,
-  })
+  const submitBlock = passwordSubmitBlock(
+    {
+      password,
+      confirmPassword,
+      strength,
+      policy,
+    },
+    t,
+  )
 
   useEffect(() => {
     async function fetchInvite() {
@@ -90,20 +100,21 @@ export function InviteAccept({ token }: InviteAcceptProps) {
         setInvite(data)
       } catch (err) {
         if (err instanceof ApiError) {
-          setInviteError(err.status === 404 ? 'This invite link is invalid or has expired.' : err.detail)
+          setInviteError(err.status === 404 ? t('invite.invalidLink') : err.detail)
         } else {
-          setInviteError('Failed to load invite details.')
+          setInviteError(t('invite.loadFailed'))
         }
       } finally {
         setInviteLoading(false)
       }
     }
     fetchInvite()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    const validation = validate(name, password, confirmPassword)
+    const validation = validate(name, password, confirmPassword, t)
     if (Object.keys(validation).length > 0) {
       setErrors(validation)
       return
@@ -124,7 +135,7 @@ export function InviteAccept({ token }: InviteAcceptProps) {
       if (err instanceof ApiError) {
         setErrors({ general: err.detail })
       } else {
-        setErrors({ general: 'Something went wrong. Please try again.' })
+        setErrors({ general: t('auth.genericError') })
       }
     } finally {
       setSubmitting(false)
@@ -147,7 +158,7 @@ export function InviteAccept({ token }: InviteAcceptProps) {
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </div>
-        <h2 className="text-lg font-semibold text-text-primary mb-2">Invalid invite</h2>
+        <h2 className="text-lg font-semibold text-text-primary mb-2">{t('invite.invalidTitle')}</h2>
         <p className="text-sm text-text-secondary">{inviteError}</p>
       </div>
     )
@@ -158,13 +169,13 @@ export function InviteAccept({ token }: InviteAcceptProps) {
       {/* Invite card */}
       {invite && (
         <div className="mb-8 rounded-lg border border-border bg-bg-secondary p-4">
-          <p className="text-xs text-text-tertiary uppercase tracking-wider mb-2">You&apos;ve been invited to</p>
+          <p className="text-xs text-text-tertiary uppercase tracking-wider mb-2">{t('invite.invitedTo')}</p>
           <p className="text-base font-semibold text-text-primary mb-1">
             {invite.org_name || 'FilmBill'}
           </p>
           {invite.inviter_name && (
             <p className="text-sm text-text-secondary">
-              Invited by <span className="text-text-primary">{invite.inviter_name}</span>
+              {t('invite.invitedBy')} <span className="text-text-primary">{invite.inviter_name}</span>
             </p>
           )}
           <p className="text-sm text-text-tertiary mt-1">{invite.email}</p>
@@ -172,8 +183,8 @@ export function InviteAccept({ token }: InviteAcceptProps) {
       )}
 
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-text-primary mb-1">Accept invite</h1>
-        <p className="text-sm text-text-secondary">Set up your account to get started.</p>
+        <h1 className="text-xl font-semibold text-text-primary mb-1">{t('invite.title')}</h1>
+        <p className="text-sm text-text-secondary">{t('invite.text')}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -184,9 +195,9 @@ export function InviteAccept({ token }: InviteAcceptProps) {
         )}
 
         <Input
-          label="Full name"
+          label={t('invite.fullName')}
           type="text"
-          placeholder="Alex Johnson"
+          placeholder={t('invite.namePlaceholder')}
           autoComplete="name"
           value={name}
           onChange={(e) => { setName(e.target.value); setErrors((p) => ({ ...p, name: undefined })) }}
@@ -194,7 +205,7 @@ export function InviteAccept({ token }: InviteAcceptProps) {
         />
 
         <PasswordField
-          label="Password"
+          label={t('auth.passwordLabel')}
           value={password}
           onChange={(v) => { setPassword(v); setErrors((p) => ({ ...p, password: undefined })) }}
           // Both are things the server will reject the password for
@@ -205,9 +216,9 @@ export function InviteAccept({ token }: InviteAcceptProps) {
         />
 
         <Input
-          label="Confirm password"
+          label={t('auth.confirmPassword')}
           type="password"
-          placeholder="Repeat password"
+          placeholder={t('auth.repeatPassword')}
           autoComplete="new-password"
           value={confirmPassword}
           onChange={(e) => { setConfirmPassword(e.target.value); setErrors((p) => ({ ...p, confirmPassword: undefined })) }}
@@ -216,7 +227,7 @@ export function InviteAccept({ token }: InviteAcceptProps) {
           error={
             errors.confirmPassword ??
             (confirmPassword && password !== confirmPassword
-              ? 'Passwords do not match'
+              ? t('auth.passwordMismatch')
               : undefined)
           }
         />
@@ -230,7 +241,7 @@ export function InviteAccept({ token }: InviteAcceptProps) {
           className="mt-2 w-full"
           disabled={!!submitBlock}
         >
-          Create account &amp; join
+          {t('invite.join')}
         </Button>
       </form>
     </div>

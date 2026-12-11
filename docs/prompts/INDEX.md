@@ -53,6 +53,8 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | P3 | Billing plans: bill a quote in parts — advance and partial invoices by percentage, a final invoice that bills the rest and deducts the earlier ones, per tax category, to the cent; chain lock; discard a draft | [`59-filmbill-P3-billing-plans.md`](59-filmbill-P3-billing-plans.md) | `c92280b` | done — see [report](../reports/P3-report.md) |
 | P3b | Billing plans, second slice: a fixed net amount instead of a percentage, Section B (changes and additions) on the final invoice, the first invoice's fixed block editable while it is a draft | [`60-filmbill-P3b-billing-plans-amounts-additions.md`](60-filmbill-P3b-billing-plans-amounts-additions.md) | `closing commit` | done — see [report](../reports/P3b-report.md) |
 | LANG1 | Display language: switch the whole app between English and German per user (self-built i18n, cookie + profile, shell translated, Appearance setting); screens follow in later slices | [`61-filmbill-LANG1-display-language.md`](61-filmbill-LANG1-display-language.md) | _this PR_ | slice 1 done — shell only, see notes |
+| P5-e | E-invoice and PDF/A-3: Factur-X (EN 16931) inside invoices and credit notes, XRechnung file for Leitweg-ID customers, validated with Mustang and veraPDF | [`66-filmbill-P5-einvoice-pdfa.md`](66-filmbill-P5-einvoice-pdfa.md) | this PR | done — [report](../reports/P5-report.md) |
+| DEL1 | Delete what was never issued: draft quotes, invoices and credit notes, unreleased call sheets, projects with nothing finalized (Archive instead otherwise) | [`62-filmbill-DEL1-delete-drafts-and-projects.md`](62-filmbill-DEL1-delete-drafts-and-projects.md) | _this PR_ | done — D285, migration 0054 |
 | DASH1 | Dashboard foundation: a widget layout per person and company, edit mode, widgets Shortcuts, Notifications, My schedule | [`62-filmbill-DASH1-dashboard-foundation.md`](62-filmbill-DASH1-dashboard-foundation.md) | _this PR_ | slice 1 done — see notes |
 | MS1 | Multi-stop projects, slice 1: stops, moves with preview and confirm | [`63-filmbill-MS-stops.md`](63-filmbill-MS-stops.md) | pending | in review |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
@@ -2125,5 +2127,9 @@ browser, migration 0045 on the server's data.
 **Not checked:** Safari, the real API (the stand-in answered `/auth/me/preferences`; the real endpoint stores any key, so a bad `language` value is ignored by the web, not refused), the Docker image.
 
 Sie by default; each person can switch to du (joke question in Appearance, German only), D275.
+
+**Slice 2 — sign-in and first contact** (2026-12-11). Login (all steps incl. two-factor and forced enrolment), setup wizard, invitation, the account-security gate with the reset-address form, the password meter and its rules, backup codes, code boxes; language links under the sign-in card (signed out the cookie is the whole choice). `passwordSubmitBlock` now takes the translator. **Not yet German:** messages the API sends (they show as the server wrote them until the API-messages slice); the zxcvbn finding under the strength bar.
+
+**Slice 3 — profile, two-factor, notifications** (2026-12-11). Profile page, the two-factor settings and the code-confirm dialog, the avatar cropper, the notifications list and the notification settings. `CodeConfirmDialog` takes its default confirm label from the catalogue. Tests: `components/auth/__tests__/profile-german.test.tsx`.
 
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

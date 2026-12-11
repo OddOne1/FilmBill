@@ -370,16 +370,9 @@ def create_invoice(db: Session, membership, quote_row: Document, item_id: uuid.U
 
 
 def discard_draft(db: Session, doc: Document, *, actor: audit.Actor) -> None:
-    """A draft invoice of a plan that was made by mistake: it goes away and
-    its milestone is free again. Never a finalized one (that is a credit note)."""
-    doc = q._lock(db, doc)
-    if doc.billing_item_id is None:
-        raise q.QuoteConflict("Only a draft invoice of a billing plan can be discarded.")
-    if doc.status != "draft":
-        raise q.QuoteConflict(f"Invoice {doc.number} is finalized and cannot be discarded. Issue a credit note instead.")
-    doc.is_active = False
-    db.flush()
-    audit.record(db, actor, doc, q.act(doc, "discarded"), None, {"billing_item": str(doc.billing_item_id)})
+    """A draft invoice or credit note, deleted. A draft of a plan frees its
+    milestone again. Never a finalized one (that is a credit note)."""
+    q.discard_draft(db, doc, actor=actor)
 
 
 def percent_text(value: Any) -> Optional[str]:

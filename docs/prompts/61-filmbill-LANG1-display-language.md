@@ -12,8 +12,15 @@ Written by Claude from Mathias's request of 2026-12-10 ("the option to switch th
 5. **Du or Sie:** Sie by default; a per-user toggle (German only) in Appearance, asked as a joke question; `key@du` variants in `de.json`; cookie `fb_formality` + `preferences.formality`.
 6. **API:** every request carries `Accept-Language`.
 
+## Slice 2: sign-in and first contact
+Login (every step), setup wizard, invitation, account gate, reset-address form, password meter, backup codes, code boxes, language links on the sign-in card.
+
 ## Next slices (one PR each, screen by screen)
-Login and account; Profile and notifications; Projects (list, detail, calendar, call sheets); Quotes; Invoices and credit notes; Contacts and crew; Catalog and gear; Company settings (General, Bank, Accounting, Tax, Number series, Document texts, Team, Audit log); Admin and Branding and Design. Then **API messages** (errors, warnings) answered in the request's language, and date/number formats on every screen. See `docs/engineering/translating.md`.
+Profile and notifications; Projects (list, detail, calendar, call sheets); Quotes; Invoices and credit notes; Contacts and crew; Catalog and gear; Company settings (General, Bank, Accounting, Tax, Number series, Document texts, Team, Audit log); Admin and Branding and Design. Then **API messages** (errors, warnings) answered in the request's language, and date/number formats on every screen. See `docs/engineering/translating.md`.
 
 ## Tests
 Catalogue parity (every English key in German, same placeholders, nothing left untranslated); language choice and `Accept-Language` resolution; the provider (profile sync once, no refresh loop when the cookie matches, `Accept-Language` on requests); the Appearance switch (cookie, refresh, PATCH body); the shell rendered in German through the real catalogue. Mutation checks: ignoring the cookie fails `prefers the saved choice over the browser`; dropping the cookie guard in the sync fails two provider tests.
+
+## Slice 3: profile, two-factor, notifications
+
+Profile page, two-factor settings, code-confirm dialog, avatar cropper, notifications list and notification settings. Keys `profile.*`, `tfa.*`, `cc.*`, `cropper.*`, `notifs.*`; text already in the catalogue is reused (`auth.*`, `bemail.*`, `setup.*`). English wording is unchanged, so the existing English tests still pass.

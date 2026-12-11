@@ -2,8 +2,10 @@
 
 import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
+import { useRouter } from 'next/navigation'
 import { AlertTriangle, Download, Send, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DeleteDialog } from '@/components/ui/delete-dialog'
 import { cn, resolveApiMediaUrl } from '@/lib/utils'
 import { usePermissions } from '@/hooks/use-permissions'
 import { Field, fieldClass } from '@/components/design/fields'
@@ -52,7 +54,9 @@ function when(iso: string): string {
  * log. The preview is always the server's HTML (D165).
  */
 export function CallSheetEditor({ sheetId }: { sheetId: string }) {
+  const router = useRouter()
   const { can, loaded } = usePermissions()
+  const [deleting, setDeleting] = React.useState(false)
   const [sheet, setSheet] = React.useState<CallSheet | null>(null)
   const [resolved, setResolved] = React.useState<Resolved | null>(null)
   const [changes, setChanges] = React.useState<Changes | null>(null)
@@ -201,6 +205,42 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
           <Button size="sm" onClick={() => setReleasing(true)} disabled={!!releaseBlocked} title={releaseBlocked ?? undefined}>
             Release revision {nextNumber}
           </Button>
+          {/* Never released: delete it. Released: the crew may hold a copy, so archive it (and bring it back). */}
+          {!latest ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="text-status-error"
+              disabled={!can('callsheets.edit')}
+              title={!can('callsheets.edit') ? NO_EDIT : 'Delete this call sheet. It was never released, so nobody has a copy.'}
+              onClick={() => setDeleting(true)}
+              data-testid="delete-call-sheet"
+            >
+              Delete call sheet…
+            </Button>
+          ) : sheet.is_active ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!can('callsheets.edit')}
+              title={!can('callsheets.edit') ? NO_EDIT : 'It leaves the list and can be restored. A released call sheet is not deleted, because the crew may hold a copy.'}
+              onClick={() => void run(() => callSheetApi.archive(sheetId), 'The call sheet could not be archived. Try again.')}
+              data-testid="archive-call-sheet"
+            >
+              Archive
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!can('callsheets.edit')}
+              title={!can('callsheets.edit') ? NO_EDIT : undefined}
+              onClick={() => void run(() => callSheetApi.restore(sheetId), 'The call sheet could not be restored. Try again.')}
+              data-testid="restore-call-sheet"
+            >
+              Restore
+            </Button>
+          )}
         </div>
       </div>
       {message && (
@@ -264,6 +304,16 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
       />
       <Events events={events} />
 
+      <DeleteDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={`Delete “${sheet.name}”?`}
+        description="This call sheet was never released, so nobody has a copy. It is deleted for good; the crew, days and places it shows stay in the project. The deletion is recorded in the audit log."
+        onConfirm={async () => {
+          await callSheetApi.discard(sheetId)
+          router.push(`/projects/${sheet.project_id}?tab=callsheets`)
+        }}
+      />
       <ReleaseDialog
         open={releasing}
         onOpenChange={setReleasing}

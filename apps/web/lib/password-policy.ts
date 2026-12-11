@@ -26,6 +26,8 @@
 import * as React from 'react'
 import useSWR from 'swr'
 import { api } from '@/lib/api'
+import type { TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { PasswordPolicy, PasswordStrength } from '@/types'
 
 /**
@@ -205,6 +207,15 @@ export function missingClasses(
   return missing
 }
 
+/** The name of each missing class, as a catalogue key (the codes returned by
+ *  `missingClasses` are stable identifiers, not display text). */
+export const MISSING_CLASS_KEYS: Record<string, MessageKey> = {
+  'an upper-case letter': 'password.missingUpper',
+  'a lower-case letter': 'password.missingLower',
+  'a digit': 'password.missingDigit',
+  'a special character': 'password.missingSpecial',
+}
+
 export const STRENGTH_LABELS = ['weak', 'weak', 'weak', 'medium', 'strong'] as const
 
 /**
@@ -309,34 +320,39 @@ function reportStrengthFailure(err: unknown): void {
  * disagreeing, and the length and character-class rules, which are computed
  * synchronously and need no dictionary at all.
  */
-export function passwordSubmitBlock(args: {
-  password: string
-  confirmPassword: string
-  strength: PasswordStrength | null
-  policy: PasswordPolicy
-}): string | null {
+export function passwordSubmitBlock(
+  args: {
+    password: string
+    confirmPassword: string
+    strength: PasswordStrength | null
+    policy: PasswordPolicy
+  },
+  t: TranslateFn,
+): string | null {
   const { password, confirmPassword, strength, policy } = args
 
-  if (!password) return 'Enter a password.'
+  if (!password) return t('password.enter')
 
   // Synchronous, dictionary-free, and therefore always available — this is
   // the part that can safely block.
   if (password.length < policy.min_length) {
-    return `Use at least ${policy.min_length} characters.`
+    return t('password.tooShort', { min: policy.min_length })
   }
   const missing = missingClasses(password, policy)
   if (missing.length > 0) {
-    return `Add ${missing.join(', ')}.`
+    return t('password.add', {
+      what: missing.map((code) => t(MISSING_CLASS_KEYS[code])).join(', '),
+    })
   }
 
-  if (!confirmPassword) return 'Confirm your password.'
-  if (password !== confirmPassword) return 'Passwords do not match.'
+  if (!confirmPassword) return t('password.confirm')
+  if (password !== confirmPassword) return t('password.mismatch')
 
   // Null means "not scored yet", never "bad". See the note above.
   if (strength && strength.score < policy.min_strength_score) {
     return strength.reason
-      ? `This password is too easy to guess. ${strength.reason}.`
-      : 'This password is too easy to guess.'
+      ? t('password.tooEasyWhy', { reason: strength.reason })
+      : t('password.tooEasy')
   }
 
   return null

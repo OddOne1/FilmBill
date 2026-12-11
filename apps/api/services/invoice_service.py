@@ -629,6 +629,16 @@ def _extra_checks(db: Session, membership, doc: Document, when: date) -> list[q.
                         "The customer may be owed a refund.",
                     )
                 )
+    if doc.type in (INVOICE, CREDIT_NOTE):
+        # E-invoice: missing data never stops an invoice — it is finalized as a
+        # PDF/A-3 without the structured part and says so. A customer that
+        # receives XRechnung is the exception: without the data there is no
+        # invoice they can process, so it is a block.
+        from . import einvoice_service
+
+        check = einvoice_service.preflight(db, doc)
+        if check.message:
+            checks.append(q.Check("einvoice_incomplete", check.message, blocking=check.wants_xrechnung))
     return checks
 
 

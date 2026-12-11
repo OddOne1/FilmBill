@@ -151,7 +151,7 @@ def party(db: Session, membership, party_id) -> Optional[Party]:
 def chain(db: Session, doc: Document) -> list[Document]:
     return (
         db.query(Document)
-        .filter(Document.company_id == doc.company_id, Document.chain_id == doc.chain_id)
+        .filter(Document.company_id == doc.company_id, Document.chain_id == doc.chain_id, Document.is_active.is_(True))
         .order_by(Document.version)
         .all()
     )
@@ -302,6 +302,14 @@ def resolve_recipient(db: Session, company: Company, party_row: Party) -> dict:
         "payment_terms_days": resolved.payment_terms_days.value,
         "payment_terms_text": resolved.payment_terms_text.value,
         "tax_id_evidence": inputs["tax_id_evidence"],
+        # Structured, for the e-invoice (the printed `lines` above are for people).
+        "address": (
+            {"street": address.street, "street2": address.street2, "zip": address.zip, "city": address.city, "country": address.country}
+            if address is not None
+            else None
+        ),
+        "email": resolved.email.value or None,
+        "einvoice_routing": dict(resolved.einvoice_routing.value or {}) or None,
     }
 
 
@@ -2117,14 +2125,18 @@ def print_data(
     number: Optional[str] = None,
     document_date: Optional[date] = None,
     computed: Optional[Computed] = None,
+    recipient: Optional[dict] = None,
 ) -> dict:
     """Everything the PDF prints, as plain data. Stored as the snapshot at
-    finalize. Price side only: no cost, no margin, by construction."""
+    finalize. Price side only: no cost, no margin, by construction.
+
+    `recipient` is the customer as finalize is about to freeze them; the
+    finalize dialog passes today's, the stored draft's is used otherwise."""
     company = db.get(Company, doc.company_id)
     project_row = db.get(Project, doc.project_id) if doc.project_id else None
     tables = tax_tables(db, doc.company_id)
     computed = computed or compute(db, doc, tables=tables)
-    recipient = doc.recipient or {}
+    recipient = recipient if recipient is not None else (doc.recipient or {})
     data = {
         "schema": 1,
         "type": doc.type,
@@ -2191,6 +2203,10 @@ def print_data(
             "date": source.document_date.isoformat() if source.document_date else None,
             "reason": doc.credit_reason if doc.type == CREDIT_NOTE else None,
         }
+    if doc.type in (INVOICE, CREDIT_NOTE) and not draft:
+        from . import einvoice_service
+
+        data["einvoice"] = einvoice_service.block(db, doc, data, computed, tables, recipient)
     return data
 
 
@@ -2370,17 +2386,38 @@ def finalize(
     computed = compute(db, locked)
     data = print_data(db, locked, draft=False, number=locked.number, document_date=when, computed=computed)
     rendered = render_data(db, locked.company_id, data)
-    pdf = pdf_from_rendered(rendered)
+    e_invoice = None
+    if locked.type in (INVOICE, CREDIT_NOTE):
+        # E-invoice: a PDF/A-3 with the structured data inside (and XRechnung
+        # beside it for customers that need it).
+        from . import einvoice_service
+
+        e_invoice = einvoice_service.render(rendered, data)
+        pdf = e_invoice.pdf
+    else:
+        pdf = pdf_from_rendered(rendered)
     digest = hashlib.sha256(pdf).hexdigest()
     folder = {QUOTE: "quotes", INVOICE: "invoices", CREDIT_NOTE: "credit-notes"}[locked.type]
-    key = f"documents/{locked.company_id}/{folder}/{locked.chain_id}/v{locked.version}-{digest[:16]}.pdf"
+    stem = f"documents/{locked.company_id}/{folder}/{locked.chain_id}/v{locked.version}-{digest[:16]}"
+    key = f"{stem}.pdf"
     s3_service.put_object(key, pdf, content_type="application/pdf")
-    db.add(
-        DocumentVersion(
-            company_id=locked.company_id, document_id=locked.id, version=locked.version, number=locked.number,
-            snapshot=data, pdf_key=key, pdf_sha256=digest, pdf_bytes=len(pdf), created_by=actor.user_id,
-        )
+    version_row = DocumentVersion(
+        company_id=locked.company_id, document_id=locked.id, version=locked.version, number=locked.number,
+        snapshot=data, pdf_key=key, pdf_sha256=digest, pdf_bytes=len(pdf), created_by=actor.user_id,
     )
+    if e_invoice is not None:
+        version_row.pdf_conformance = e_invoice.conformance
+        version_row.einvoice_note = e_invoice.note
+        if e_invoice.xml is not None:
+            version_row.einvoice_profile = "en16931"
+            version_row.einvoice_xml_key = f"{stem}-factur-x.xml"
+            version_row.einvoice_xml_sha256 = hashlib.sha256(e_invoice.xml).hexdigest()
+            s3_service.put_object(version_row.einvoice_xml_key, e_invoice.xml, content_type="application/xml")
+        if e_invoice.xrechnung is not None:
+            version_row.xrechnung_key = f"{stem}-xrechnung.xml"
+            version_row.xrechnung_sha256 = hashlib.sha256(e_invoice.xrechnung).hexdigest()
+            s3_service.put_object(version_row.xrechnung_key, e_invoice.xrechnung, content_type="application/xml")
+    db.add(version_row)
     locked.totals = computed.totals
     locked.status = "finalized"
     locked.finalized_at = datetime.now(timezone.utc)
@@ -2391,7 +2428,16 @@ def finalize(
     db.flush()
     audit.record(
         db, actor, locked, act(locked, "finalized"), {"status": "draft"},
-        {"status": "finalized", "number": locked.number, "version": locked.version, "sha256": digest, "net": computed.totals["net"], "gross": computed.totals["gross"]},
+        {"status": "finalized", "number": locked.number, "version": locked.version, "sha256": digest, "net": computed.totals["net"], "gross": computed.totals["gross"]}
+        | (
+            {
+                "pdf": e_invoice.conformance,
+                "e_invoice": "factur-x (EN 16931)" if e_invoice.xml is not None else "none",
+                "xrechnung": e_invoice.xrechnung is not None,
+            }
+            if e_invoice is not None
+            else {}
+        ),
     )
     return locked
 
@@ -2499,6 +2545,60 @@ def decide(
             )
         locked_budget = row.name
     return {"expired_when_accepted": expired and accepted, "locked_budget": locked_budget}
+
+
+def discard_refusal(doc: Document) -> Optional[str]:
+    """Why this document cannot be deleted, or `None`. Only a draft can: it has
+    no number yet, so deleting it leaves no gap in a series. A finalized
+    invoice or credit note stays for good (BAO §132) and is cancelled with a
+    credit note; a finalized quote is withdrawn."""
+    if doc.status == "draft":
+        return None
+    if doc.type == QUOTE:
+        return "This quote is finalized and cannot be deleted. Withdraw it instead: it stays in the list, marked withdrawn."
+    if doc.type == INVOICE:
+        return (
+            f"Invoice {doc.number} is finalized and cannot be deleted, because it has to be kept as a record. "
+            "Cancel it with a credit note instead."
+        )
+    return f"Credit note {doc.number} is finalized and cannot be deleted, because it has to be kept as a record."
+
+
+def discard_draft(db: Session, doc: Document, *, actor: audit.Actor) -> Document:
+    """Delete a draft quote, invoice or credit note.
+
+    Soft, like every other removal in the documents: the row is switched off
+    (`is_active`) and drops out of every list, so the audit log can still name
+    what was deleted. The one exception is a draft revision (version 2 and up). A draft invoice's milestone and a credit note's invoice
+    are free again, because both look only at active documents."""
+    doc = _lock(db, doc)
+    refusal = discard_refusal(doc)
+    if refusal:
+        raise QuoteConflict(refusal)
+    if not doc.is_active:
+        raise QuoteConflict(f"This {noun(doc)} was already deleted.")
+    standing = (
+        db.query(Document.id)
+        .filter(Document.source_document_id == doc.id, Document.is_active.is_(True))
+        .first()
+    )
+    if standing is not None:
+        raise QuoteConflict(f"Another document was made from this {noun(doc)}. Delete that one first.")
+    before = {"status": doc.status, "title": doc.title, "customer": (doc.recipient or {}).get("name"), "version": doc.version}
+    if doc.version > 1:
+        # A draft revision of a finalized quote (same chain, same number). It
+        # really goes, lines and all, so that Revise can use its version
+        # number again; the unique (chain, version) pair would refuse a copy.
+        audit.record(db, actor, doc, act(doc, "discarded"), before, None, reason="Draft revision deleted")
+        from . import purge
+
+        purge.execute(db, purge.plan(db, Document.__table__, [doc.id]))
+        db.expunge(doc)
+        return doc
+    doc.is_active = False
+    db.flush()
+    audit.record(db, actor, doc, act(doc, "discarded"), before, None, reason="Draft deleted")
+    return doc
 
 
 def withdraw(db: Session, doc: Document, reason: Optional[str], *, actor: audit.Actor) -> Document:
