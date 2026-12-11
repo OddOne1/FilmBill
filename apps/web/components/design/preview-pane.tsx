@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { FileText, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useT } from '@/components/shared/i18n-provider'
 import { designApi, errorText, SAMPLE_SIZES, type PreviewBody, type SampleSize } from './design-api'
 
 /** Where the page comes from: the Design routes (sample data) by default;
@@ -54,6 +55,7 @@ export function PreviewPane({
    *  same layout renders again. Not sent; only asks. */
   refreshToken?: string | number
 }) {
+  const t = useT()
   const [html, setHtml] = React.useState<string | null>(null)
   const [warnings, setWarnings] = React.useState<string[]>([])
   const [error, setError] = React.useState<string | null>(null)
@@ -98,7 +100,7 @@ export function PreviewPane({
         })
         .catch((e) => {
           if (mine !== sequence.current) return
-          setError(errorText(e, 'The preview could not be rendered. The last good preview is shown.'))
+          setError(errorText(e, t('dz.p.failed')))
         })
         .finally(() => {
           if (mine === sequence.current) setLoading(false)
@@ -126,7 +128,7 @@ export function PreviewPane({
       else setPdfLink(url)
     } catch (e) {
       target?.close()
-      setPdfError(errorText(e, 'The PDF could not be made. Try again; if it keeps failing, tell your administrator.'))
+      setPdfError(errorText(e, t('dz.p.pdfFailed')))
     } finally {
       setPdfBusy(false)
     }
@@ -135,13 +137,13 @@ export function PreviewPane({
   return (
     <div className="flex h-full flex-col gap-2" data-testid="preview-pane">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-text-secondary">Preview</span>
-        {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-text-tertiary" aria-label="Updating the preview" />}
+        <span className="text-xs font-medium text-text-secondary">{t('br.preview.title')}</span>
+        {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-text-tertiary" aria-label={t('dz.p.updating')} />}
         {showSampleSize && (
           <label className="ml-auto flex items-center gap-1.5 text-xs text-text-secondary">
-            Sample rows
+            {t('dz.p.sample')}
             <select
-              aria-label="Sample rows"
+              aria-label={t('dz.p.sample')}
               className="rounded border border-border bg-bg-primary px-1.5 py-0.5 text-xs"
               value={sampleSize}
               onChange={(e) => onSampleSize?.(Number(e.target.value) as SampleSize)}
@@ -156,11 +158,11 @@ export function PreviewPane({
         )}
         <Button size="sm" variant="secondary" onClick={openPdf} disabled={!request || pdfBusy}>
           <FileText className="mr-1 h-3.5 w-3.5" />
-          {pdfBusy ? 'Rendering…' : 'Render PDF preview'}
+          {pdfBusy ? t('dz.p.rendering') : t('dz.p.renderPdf')}
         </Button>
       </div>
       <p className="text-[11px] text-text-tertiary">
-        Page breaks are exact only in the PDF preview; this view shows one long page.
+        {t('dz.p.note')}
       </p>
       {error && (
         <p role="alert" className="rounded border border-status-error/40 bg-status-error/10 px-2 py-1 text-xs text-status-error">
@@ -169,9 +171,9 @@ export function PreviewPane({
       )}
       {pdfLink && (
         <p className="text-xs text-text-secondary">
-          Your browser blocked the new window.{' '}
+          {t('dz.p.blocked')}{' '}
           <a href={pdfLink} target="_blank" rel="noopener noreferrer" className="text-accent underline">
-            Open the PDF preview
+            {t('dz.p.openPdf')}
           </a>
         </p>
       )}
@@ -192,7 +194,7 @@ export function PreviewPane({
           // Laid out at a sheet's width and scaled down to the column, so a
           // whole A4 line is visible rather than its left two thirds.
           <iframe
-            title="Sheet preview"
+            title={t('dz.p.frame')}
             sandbox=""
             srcDoc={html}
             className="absolute left-0 top-0 border-0 bg-transparent"
@@ -205,7 +207,7 @@ export function PreviewPane({
           />
         ) : (
           <div className="flex h-full min-h-[240px] items-center justify-center text-xs text-text-tertiary">
-            {body ? 'Rendering the preview…' : 'Nothing to preview yet.'}
+            {body ? t('dz.p.loading') : t('dz.p.nothing')}
           </div>
         )}
       </div>

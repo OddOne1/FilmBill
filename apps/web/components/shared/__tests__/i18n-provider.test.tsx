@@ -14,7 +14,7 @@ const fetchMock = vi.fn()
 import en from '@/lib/i18n/messages/en.json'
 import de from '@/lib/i18n/messages/de.json'
 import { I18nProvider, useT } from '../i18n-provider'
-import AppearancePage from '@/app/(dashboard)/settings/appearance/page'
+import { AppearanceSection as AppearancePage } from '@/components/settings/appearance-section'
 import { useAuthStore } from '@/stores/auth-store'
 import type { Messages } from '@/lib/i18n'
 import type { User } from '@/types'
@@ -148,7 +148,7 @@ describe('du and Sie', () => {
       </I18nProvider>,
     )
     expect(screen.getByTestId('formality-setting')).toHaveTextContent('Catering-Schlange')
-    expect(screen.getByRole('radio', { name: /Lieber beim „Sie“ bleiben/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: /Aber ich bitte Sie/ })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('radio', { name: /Aber sicher/ })).toHaveAttribute('aria-checked', 'false')
   })
 

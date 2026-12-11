@@ -5,13 +5,11 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   Bell,
-  Brush,
   Building2,
   Calculator,
   FileText,
   Hash,
   LayoutTemplate,
-  Palette,
   ScrollText,
   Shield,
   User,
@@ -70,11 +68,9 @@ interface SettingsNavItem {
 const settingsNavGroups: SettingsNavItem[][] = [
   [
     { href: '/settings/profile', label: 'settings.nav.profile', icon: User },
-    { href: '/settings/appearance', label: 'settings.nav.appearance', icon: Palette },
     { href: '/settings/notifications', label: 'settings.nav.notifications', icon: Bell },
   ],
   [
-    { href: '/settings/branding', label: 'settings.nav.branding', icon: Brush, adminOnly: true },
     // D1: the company's document designs, so a COMPANY permission —
     // everybody but the tax advisor sees them, owners, admins and producers
     // change them (`design.edit`, checked on the page). Branding beside it

@@ -2,6 +2,8 @@
 
 import * as React from 'react'
 import { api } from '@/lib/api'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * E-fixes part 1. The outside services this server uses, as the API last
@@ -19,13 +21,8 @@ interface ServiceLine {
   hosts: string[]
 }
 
-const STATE_TEXT: Record<ServiceLine['state'], string> = {
-  reachable: 'reachable',
-  not_reachable: 'not reachable',
-  not_tried: 'not tried yet',
-}
-
 export function ServicesSection() {
+  const t = useT()
   const [lines, setLines] = React.useState<ServiceLine[] | null>(null)
   const [failed, setFailed] = React.useState(false)
 
@@ -42,8 +39,8 @@ export function ServicesSection() {
 
   return (
     <section data-testid="admin-services" className="rounded-lg border border-border bg-bg-secondary p-4 space-y-2">
-      <h2 className="text-sm font-semibold text-text-primary">Services</h2>
-      {failed && <p className="text-xs text-text-secondary">The service status could not be loaded. Reload the page to try again.</p>}
+      <h2 className="text-sm font-semibold text-text-primary">{t('adm.svc.title')}</h2>
+      {failed && <p className="text-xs text-text-secondary">{t('adm.svc.loadFailed')}</p>}
       {lines?.map((line) => (
         <div key={line.key} data-testid="admin-service" data-state={line.state} className="text-xs">
           <p className="text-text-primary">
@@ -57,14 +54,14 @@ export function ServicesSection() {
                     : 'text-text-tertiary'
               }
             >
-              {STATE_TEXT[line.state]}
+              {t(`adm.svc.${line.state}` as MessageKey)}
             </span>
-            {line.checked_at && <span className="text-text-tertiary"> · last search {line.checked_at}</span>}
+            {line.checked_at && <span className="text-text-tertiary"> · {t('adm.svc.lastSearch', { when: line.checked_at })}</span>}
           </p>
           {line.detail && <p className="text-text-secondary">{line.detail}</p>}
           <p className="text-2xs text-text-tertiary">
-            From the last search on this server; nothing is sent just to fill this line. Servers: {line.hosts.join(', ') || 'none set'}.
-            {line.state === 'not_reachable' && ' The server runbook has a one-line check of outbound HTTPS from the API container.'}
+            {t('adm.svc.note', { hosts: line.hosts.join(', ') || t('adm.svc.none') })}
+            {line.state === 'not_reachable' && ` ${t('adm.svc.runbook')}`}
           </p>
         </div>
       ))}

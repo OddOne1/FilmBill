@@ -4,6 +4,8 @@ import * as React from 'react'
 import { Archive, ChevronRight, Copy, ImageIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
+import { blockLabel } from './words'
 import { AssetLibrary } from './asset-library'
 import { BlockSettings } from './block-settings'
 import { Canvas, startDrag, type DragPayload } from './canvas'
@@ -29,6 +31,7 @@ import {
   type Target,
 } from './layout-ops'
 import { PreviewPane, type PreviewSource } from './preview-pane'
+import type { MessageKey } from '@/lib/i18n/keys'
 import { RestoreButton, useUnsavedGuard } from './themes-tab'
 import {
   automaticTitle,
@@ -103,6 +106,7 @@ export function LayoutEditor({
   onDirtyChange?: (dirty: boolean) => void
   sheet?: SheetMode
 }) {
+  const t = useT()
   const readOnly = !canEdit || !saved.is_active
   const [layout, setLayoutState] = React.useState<Layout>(() => layoutOf(saved))
   const [name, setName] = React.useState(saved.name)
@@ -255,10 +259,10 @@ export function LayoutEditor({
             rows: layout.rows,
             expected_version: saved.version,
           })
-      setMessage({ kind: 'ok', text: 'Layout saved.' })
+      setMessage({ kind: 'ok', text: t('dz.e.saved') })
       onSaved(result)
     } catch (e) {
-      setMessage({ kind: 'error', text: errorText(e, 'The layout could not be saved. Try again.') })
+      setMessage({ kind: 'error', text: errorText(e, t('dz.e.saveFailed')) })
     } finally {
       setSaving(false)
     }
@@ -314,8 +318,8 @@ export function LayoutEditor({
           {sheet?.readOnlyReason
             ? sheet.readOnlyReason
             : saved.is_active
-              ? 'You can look at this layout but not change it: changing designs needs the design editing permission (owner, admin or producer).'
-              : 'This layout is archived. Restore it to change it.'}
+              ? t('dz.e.readOnly')
+              : t('dz.e.archivedNote')}
         </p>
       )}
       <div className="flex flex-wrap items-end gap-2">
@@ -323,15 +327,15 @@ export function LayoutEditor({
           sheet.toolbar
         ) : (
         <>
-        <Field label="Name" className="min-w-[14rem] flex-1">
+        <Field label={t('dz.name')} className="min-w-[14rem] flex-1">
           <input className={fieldClass} value={name} disabled={readOnly} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Theme">
+        <Field label={t('dz.e.theme')}>
           <select className={cn(fieldClass, 'w-48')} value={themeId ?? ''} disabled={readOnly} onChange={(e) => setThemeId(e.target.value || null)}>
-            <option value="">The default theme</option>
-            {themes.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
+            <option value="">{t('dz.e.defaultTheme')}</option>
+            {themes.map((theme) => (
+              <option key={theme.id} value={theme.id}>
+                {theme.name}
               </option>
             ))}
           </select>
@@ -341,25 +345,25 @@ export function LayoutEditor({
         {!readOnly && (
           <>
             <Button size="sm" onClick={save} disabled={saving || !dirty || !name.trim()}>
-              {saving ? 'Saving…' : 'Save layout'}
+              {saving ? t('settings.saving') : t('dz.e.save')}
             </Button>
             <span className={cn('text-xs', dirty ? 'text-status-warning' : 'text-text-tertiary')} data-testid="dirty-mark">
-              {dirty ? 'Unsaved changes' : 'All changes saved'}
+              {dirty ? t('dz.unsavedTag') : t('dz.e.allSaved')}
             </span>
-            {!name.trim() && <span className="text-xs text-status-error">The layout needs a name.</span>}
+            {!name.trim() && <span className="text-xs text-status-error">{t('dz.e.needsName')}</span>}
           </>
         )}
         <div className="ml-auto flex gap-2">
           <Button size="sm" variant="secondary" onClick={() => setLibrary({ open: true })}>
-            <ImageIcon className="h-3.5 w-3.5" /> Images
+            <ImageIcon className="h-3.5 w-3.5" /> {t('dz.e.images')}
           </Button>
           {canEdit && saved.is_active && !sheet && (
             <>
-              <Button size="sm" variant="secondary" onClick={() => act(() => designApi.duplicateLayout(saved.id), 'Layout duplicated.', 'The layout could not be duplicated.')}>
-                <Copy className="h-3.5 w-3.5" /> Duplicate
+              <Button size="sm" variant="secondary" onClick={() => act(() => designApi.duplicateLayout(saved.id), t('dz.e.duplicated'), t('dz.e.duplicateFailed'))}>
+                <Copy className="h-3.5 w-3.5" /> {t('dz.duplicate')}
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => act(() => designApi.archiveLayout(saved.id), 'Layout archived.', 'The layout could not be archived.')}>
-                <Archive className="h-3.5 w-3.5" /> Archive
+              <Button size="sm" variant="secondary" onClick={() => act(() => designApi.archiveLayout(saved.id), t('dz.e.archived'), t('dz.e.archiveFailed'))}>
+                <Archive className="h-3.5 w-3.5" /> {t('dz.archive')}
               </Button>
             </>
           )}
@@ -376,9 +380,9 @@ export function LayoutEditor({
           editor at full width, so the canvas keeps room to work in. */}
       <div className="grid gap-3 lg:grid-cols-[8.5rem_minmax(0,1fr)_19rem] min-[1900px]:grid-cols-[8.5rem_minmax(0,1fr)_19rem_minmax(24rem,32rem)]">
         {/* ── Palette ── */}
-        <aside className="space-y-2" aria-label="Blocks">
-          <h3 className="text-xs font-semibold text-text-secondary">Blocks</h3>
-          {paletteEntries(catalog).map((entry) => (
+        <aside className="space-y-2" aria-label={t('dz.e.blocks')}>
+          <h3 className="text-xs font-semibold text-text-secondary">{t('dz.e.blocks')}</h3>
+          {paletteEntries(catalog, t).map((entry) => (
             <div
               key={entry.key}
               draggable={!readOnly}
@@ -393,25 +397,25 @@ export function LayoutEditor({
               <div className="text-[10px] text-text-tertiary">{entry.note}</div>
               {!readOnly && (
                 <button type="button" className="mt-1 text-[11px] text-accent hover:underline" onClick={() => add(entry.type, entry.mode)}>
-                  Add {selected && isContainer(selected.block) ? 'into the container' : selected ? 'below the selected block' : 'at the end'}
+                  {selected && isContainer(selected.block) ? t('dz.e.addInto') : selected ? t('dz.e.addBelow') : t('dz.e.addEnd')}
                 </button>
               )}
             </div>
           ))}
-          <p className="text-[10px] text-text-tertiary">Drag a block onto the page, or use Add.</p>
+          <p className="text-[10px] text-text-tertiary">{t('dz.e.dragHint')}</p>
         </aside>
 
         {/* ── The page ── */}
         <div className="min-w-0 space-y-2">
-          <nav aria-label="Where you are" className="flex flex-wrap items-center gap-1 text-xs text-text-secondary" data-testid="breadcrumb">
+          <nav aria-label={t('dz.e.whereYouAre')} className="flex flex-wrap items-center gap-1 text-xs text-text-secondary" data-testid="breadcrumb">
             <button type="button" className="hover:underline" onClick={() => setSelectedId(null)}>
-              Page
+              {t('dz.e.page')}
             </button>
             {[...trail, ...(selected ? [selected.block] : [])].map((b) => (
               <React.Fragment key={b.id}>
                 <ChevronRight className="h-3 w-3" />
                 <button type="button" className={cn('hover:underline', b.id === selectedId && 'font-medium text-text-primary')} onClick={() => setSelectedId(b.id)}>
-                  {b.title?.text?.trim() || catalog.blocks.find((x) => x.type === b.type)?.label}
+                  {b.title?.text?.trim() || blockLabel(b.type, catalog.blocks.find((x) => x.type === b.type)?.label ?? b.type, t)}
                 </button>
               </React.Fragment>
             ))}
@@ -444,7 +448,7 @@ export function LayoutEditor({
         </div>
 
         {/* ── Settings: the selected block, or the page ── */}
-        <aside className="min-w-0 space-y-3" aria-label="Settings">
+        <aside className="min-w-0 space-y-3" aria-label={t('settings.title')}>
           {selected ? (
             <>
             <BlockSettings
@@ -477,7 +481,7 @@ export function LayoutEditor({
                     return moved
                   })
                 },
-                intoBlocked: containerBefore(layout, selected.block.id) ? null : 'There is no container just before this block.',
+                intoBlocked: containerBefore(layout, selected.block.id) ? null : t('dz.e.noContainer'),
                 remove: () => {
                   setSelectedId(null)
                   void structural((l) => removeBlock(l, selected.block.id))
@@ -542,14 +546,14 @@ interface PaletteEntry {
 }
 
 /** The palette: each block type, the container twice (flow and free). */
-function paletteEntries(catalog: Catalog): PaletteEntry[] {
+function paletteEntries(catalog: Catalog, t: TranslateFn): PaletteEntry[] {
   return catalog.blocks.flatMap((b): PaletteEntry[] =>
     b.type === 'container'
       ? [
-          { key: 'container-flow', type: b.type, mode: 'flow', label: 'Container (flow)', note: 'Fixed or growing, from its content' },
-          { key: 'container-free', type: b.type, mode: 'free', label: 'Container (free)', note: 'Fixed: a frame, exact positions' },
+          { key: 'container-flow', type: b.type, mode: 'flow', label: t('dz.e.containerFlow'), note: t('dz.e.containerFlowNote') },
+          { key: 'container-free', type: b.type, mode: 'free', label: t('dz.e.containerFree'), note: t('dz.e.containerFreeNote') },
         ]
-      : [{ key: b.type, type: b.type, label: b.label, note: b.behaviour === 'flowing' ? 'Grows, splits across pages' : 'Fixed, never splits' }],
+      : [{ key: b.type, type: b.type, label: blockLabel(b.type, b.label, t), note: b.behaviour === 'flowing' ? t('dz.e.noteGrows') : t('dz.e.noteFixed') }],
   )
 }
 
@@ -572,34 +576,35 @@ function PageSettings({
   setSnapMm: (mm: number) => void
   blockCount: number
 }) {
+  const t = useT()
   const margins = page.margins_mm
   return (
     <div className="space-y-3 text-sm" data-testid="page-settings">
       <div>
-        <h3 className="font-semibold text-text-primary">Page</h3>
+        <h3 className="font-semibold text-text-primary">{t('dz.e.page')}</h3>
         <p className="text-xs text-text-tertiary">
-          {blockCount} block{blockCount === 1 ? '' : 's'}. Select a block on the page to change it.
+          {t('dz.e.pageSummary', { count: blockCount })}
         </p>
       </div>
       <div className="flex gap-2">
-        <Field label="Size">
+        <Field label={t('dz.e.size')}>
           <select className={fieldClass} value={page.size} disabled={readOnly} onChange={(e) => setPage({ size: e.target.value as Page['size'] })}>
             <option value="A4">A4</option>
             <option value="Letter">Letter</option>
           </select>
         </Field>
-        <Field label="Orientation">
+        <Field label={t('dz.e.orientation')}>
           <select className={fieldClass} value={page.orientation} disabled={readOnly} onChange={(e) => setPage({ orientation: e.target.value as Page['orientation'] })}>
-            <option value="portrait">Portrait</option>
-            <option value="landscape">Landscape</option>
+            <option value="portrait">{t('dz.e.portrait')}</option>
+            <option value="landscape">{t('dz.e.landscape')}</option>
           </select>
         </Field>
       </div>
       <div className="grid grid-cols-4 gap-1.5">
         {(['top', 'right', 'bottom', 'left'] as const).map((side) => (
-          <Field key={side} label={side[0].toUpperCase() + side.slice(1)}>
+          <Field key={side} label={t(`dz.e.side.${side}` as MessageKey)}>
             <NumberInput
-              label={`${side} margin`}
+              label={t(`dz.e.margin.${side}` as MessageKey)}
               value={margins[side]}
               min={0}
               max={60}
@@ -612,17 +617,17 @@ function PageSettings({
       </div>
       <label className="flex items-center gap-1.5 text-xs text-text-secondary">
         <input type="checkbox" checked={page.page_numbers} disabled={readOnly} onChange={(e) => setPage({ page_numbers: e.target.checked })} />
-        “Page x of y” in the footer
+        {t('dz.e.pageNumbers')}
       </label>
       <div className="flex gap-2">
-        <Field label="Gap between blocks (mm)">
-          <NumberInput label="Column gap" value={page.column_gap_mm} min={0} max={30} step={0.5} disabled={readOnly} onChange={(v) => setPage({ column_gap_mm: v })} />
+        <Field label={t('dz.e.colGap')}>
+          <NumberInput label={t('dz.e.colGapAria')} value={page.column_gap_mm} min={0} max={30} step={0.5} disabled={readOnly} onChange={(v) => setPage({ column_gap_mm: v })} />
         </Field>
-        <Field label="Gap between rows (mm)">
-          <NumberInput label="Row gap" value={page.row_gap_mm} min={0} max={30} step={0.5} disabled={readOnly} onChange={(v) => setPage({ row_gap_mm: v })} />
+        <Field label={t('dz.e.rowGap')}>
+          <NumberInput label={t('dz.e.rowGapAria')} value={page.row_gap_mm} min={0} max={30} step={0.5} disabled={readOnly} onChange={(v) => setPage({ row_gap_mm: v })} />
         </Field>
       </div>
-      <Field label="Snap in free containers" hint="Where dragged blocks land inside a free container.">
+      <Field label={t('dz.e.snap')} hint={t('dz.e.snapHint')}>
         <select className={fieldClass} value={snapMm} onChange={(e) => setSnapMm(Number(e.target.value))}>
           <option value={0.5}>0.5 mm</option>
           <option value={1}>1 mm</option>

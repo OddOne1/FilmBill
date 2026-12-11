@@ -10,9 +10,22 @@ import { cn } from '@/lib/utils'
 import { useCompanyStore } from '@/stores/company-store'
 import { useT } from '@/components/shared/i18n-provider'
 import { CHOICE_LABELS, SETTING_LABELS, WIDGET_VIEWS } from '@/lib/dashboard/registry'
-import { SIZES, SPAN } from '@/lib/dashboard/layout'
+import { SIZES } from '@/lib/dashboard/layout'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { DashboardCatalogueEntry, DashboardSize, DashboardWidgetEntry, ProjectPage } from '@/types'
+
+/**
+ * How wide each size is on the three-column grid (one column on a phone): a
+ * third, two thirds, the whole row. **These class names live in this file on
+ * purpose**: Tailwind only writes the classes it finds in `app/` and
+ * `components/`, and while they sat in `lib/` no size had any effect at all
+ * (`__tests__/widths.test.ts` builds the real CSS and checks).
+ */
+export const SPAN: Record<DashboardSize, string> = {
+  S: 'md:col-span-1',
+  M: 'md:col-span-2',
+  L: 'md:col-span-3',
+}
 
 const SIZE_LABEL: Record<DashboardSize, MessageKey> = {
   S: 'dashboard.sizeS',
@@ -71,6 +84,21 @@ function ProjectSetting({
   )
 }
 
+/** The name of the project a widget is set to, or null while it shows all
+ *  projects, while the list loads, or when the project is not in it. Uses the
+ *  same list the project option fetches, so one request serves both. */
+function useScopeName(widget: DashboardWidgetEntry): string | null {
+  const companyId = useCompanyStore((s) => s.activeCompanyId)
+  const project = widget.settings.project
+  const scoped = typeof project === 'string' && project !== 'all' ? project : null
+  const { data } = useSWR<ProjectPage>(
+    companyId && scoped ? ['/projects?limit=200', companyId] : null,
+    ([path]: [string]) => api.get<ProjectPage>(path),
+  )
+  if (!scoped) return null
+  return data?.projects.find((p) => p.id === scoped)?.name ?? null
+}
+
 /** One widget: its title, its content, and — while customizing — its controls. */
 export function WidgetFrame({ widget, catalogue, editing, isFirst, isLast, onMove, onResize, onSetting, onRemove }: Props) {
   const t = useT()
@@ -79,14 +107,18 @@ export function WidgetFrame({ widget, catalogue, editing, isFirst, isLast, onMov
     id: widget.id,
     disabled: !editing,
   })
+  const scope = useScopeName(widget)
   if (!view) return null
   const Icon = view.icon
+  // The controls name the widget by its plain title; the header adds the
+  // project when the widget shows only one ("Calendar – Spot Sommer").
   const title = t(view.title)
+  const heading = scope ? t('dashboard.widgetForProject', { widget: title, project: scope }) : title
 
   return (
     <section
       ref={setNodeRef}
-      aria-label={title}
+      aria-label={heading}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
         'rounded-lg border bg-bg-secondary p-4 min-w-0',
@@ -95,22 +127,19 @@ export function WidgetFrame({ widget, catalogue, editing, isFirst, isLast, onMov
         isDragging && 'z-10 opacity-80 shadow-lg',
       )}
     >
-      <header className="flex items-center gap-2 mb-3">
-        {editing && (
-          <button
-            type="button"
-            ref={setActivatorNodeRef}
-            {...attributes}
-            {...listeners}
-            aria-label={t('dashboard.drag', { widget: title })}
-            title={t('dashboard.dragHint')}
-            className={cn(iconButton, 'cursor-grab touch-none')}
-          >
-            <GripVertical className="h-4 w-4" />
-          </button>
-        )}
+      <header
+        // While customizing the whole header is the drag handle, not only the
+        // grip: a bigger target, and the same keyboard way (focus, Space,
+        // arrow keys). The controls are below it, never inside it.
+        ref={editing ? setActivatorNodeRef : undefined}
+        {...(editing ? { ...attributes, ...listeners } : {})}
+        aria-label={editing ? t('dashboard.drag', { widget: title }) : undefined}
+        title={editing ? t('dashboard.dragHint') : undefined}
+        className={cn('flex items-center gap-2 mb-3', editing && 'cursor-grab touch-none rounded-md -m-1 mb-2 p-1 hover:bg-bg-hover active:cursor-grabbing')}
+      >
+        {editing && <GripVertical className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden />}
         <Icon className="h-4 w-4 text-text-tertiary" aria-hidden />
-        <h2 className="text-sm font-semibold text-text-primary truncate">{title}</h2>
+        <h2 className="text-sm font-semibold text-text-primary truncate">{heading}</h2>
       </header>
 
       {editing && (

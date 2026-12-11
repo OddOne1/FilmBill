@@ -18,6 +18,8 @@ import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useMailLog, useMailStatus } from "@/hooks/use-email-settings";
+import { useT, useIntlLocale, type TranslateFn } from "@/components/shared/i18n-provider";
+import type { MessageKey } from "@/lib/i18n/keys";
 import type { MailConfigInEffect, MailLogEntry } from "@/types";
 
 export const MAIL_KIND_LABELS: Record<string, string> = {
@@ -46,19 +48,25 @@ const STATUS_CLASS: Record<string, string> = {
   not_sent: "text-status-warning",
 };
 
-function when(value: string | null | undefined): string {
+/** The words for a kind of mail or its status, in the display language. A
+ *  value the catalogue does not know is shown as the API sent it. */
+export function mailKindLabel(kind: string, t: TranslateFn): string {
+  return kind in MAIL_KIND_LABELS ? t(`ml.kind.${kind}` as MessageKey) : kind;
+}
+
+export function mailStatusLabel(status: string, t: TranslateFn): string {
+  return status in MAIL_STATUS_LABELS ? t(`ml.status.${status}` as MessageKey) : status;
+}
+
+function when(value: string | null | undefined, locale?: string): string {
   if (!value) return "—";
-  return new Date(value).toLocaleString();
+  return new Date(value).toLocaleString(locale);
 }
 
 /** The confirm text for Use server defaults: names every saved field. */
-export function serverDefaultsQuestion(effective: MailConfigInEffect): string {
+export function serverDefaultsQuestion(effective: MailConfigInEffect, t: TranslateFn): string {
   const saved = effective.fields.filter((f) => f.origin === "saved").map((f) => f.label);
-  return (
-    `Clear the mail settings saved here (${saved.join(", ")})?\n\n` +
-    `Mail will then go through the server's own settings (${effective.server_default}). ` +
-    `This is recorded in the activity log.`
-  );
+  return t("ml.question", { fields: saved.join(", "), server: effective.server_default });
 }
 
 export function MailInEffectBox({
@@ -70,30 +78,31 @@ export function MailInEffectBox({
   error?: Error;
   onUseServerDefaults: () => Promise<void>;
 }) {
+  const t = useT();
   const [clearing, setClearing] = React.useState(false);
   const [clearError, setClearError] = React.useState("");
 
   if (error) {
     return (
       <p className="text-xs text-status-error">
-        The settings in effect could not be loaded: {error.message}
+        {t("ml.inEffectFailed", { message: error.message })}
       </p>
     );
   }
   if (!effective) {
-    return <p className="text-xs text-text-tertiary">Loading the settings in effect…</p>;
+    return <p className="text-xs text-text-tertiary">{t("ml.inEffectLoading")}</p>;
   }
 
   const anySaved = effective.fields.some((f) => f.origin === "saved");
 
   const handleClear = async () => {
-    if (!window.confirm(serverDefaultsQuestion(effective))) return;
+    if (!window.confirm(serverDefaultsQuestion(effective, t))) return;
     setClearError("");
     setClearing(true);
     try {
       await onUseServerDefaults();
     } catch (err: unknown) {
-      setClearError(err instanceof Error ? err.message : "The saved settings could not be cleared.");
+      setClearError(err instanceof Error ? err.message : t("ml.clearFailed"));
     } finally {
       setClearing(false);
     }
@@ -101,14 +110,14 @@ export function MailInEffectBox({
 
   return (
     <div className="rounded-md border border-border bg-bg-primary p-3 space-y-2" data-testid="mail-in-effect">
-      <h3 className="text-xs font-semibold text-text-primary">In effect right now</h3>
+      <h3 className="text-xs font-semibold text-text-primary">{t("ml.inEffect")}</h3>
       <dl className="grid grid-cols-[auto_1fr_auto] gap-x-4 gap-y-1 text-xs">
         {effective.fields.map((f) => (
           <React.Fragment key={f.field}>
             <dt className="text-text-tertiary">{f.label}</dt>
             <dd className="text-text-primary break-all">{f.value ?? "—"}</dd>
             <dd className={cn("text-right", f.origin === "saved" ? "text-accent" : "text-text-tertiary")}>
-              {f.origin === "saved" ? "saved here" : "server default"}
+              {f.origin === "saved" ? t("ml.origin.saved") : t("ml.origin.server")}
             </dd>
           </React.Fragment>
         ))}
@@ -125,12 +134,12 @@ export function MailInEffectBox({
           disabled={!anySaved}
           className="h-8 px-3 text-xs"
         >
-          Use server defaults
+          {t("ml.useDefaults")}
         </Button>
         {/* 17c: a disabled button says why. */}
         {!anySaved && (
           <span className="text-xs text-text-tertiary">
-            Nothing is saved here, so the server&apos;s defaults are already in effect.
+            {t("ml.nothingSaved")}
           </span>
         )}
         {clearError && <span className="text-xs text-status-error">{clearError}</span>}
@@ -140,57 +149,59 @@ export function MailInEffectBox({
 }
 
 export function MailStatusPanel() {
+  const t = useT();
+  const intlLocale = useIntlLocale();
   const { status, error, refresh } = useMailStatus();
 
   if (error) {
-    return <p className="text-xs text-status-error">The mail status could not be loaded: {error.message}</p>;
+    return <p className="text-xs text-status-error">{t("ml.statusFailed", { message: error.message })}</p>;
   }
   if (!status) {
-    return <p className="text-xs text-text-tertiary">Checking the mail worker…</p>;
+    return <p className="text-xs text-text-tertiary">{t("ml.statusLoading")}</p>;
   }
   const { worker, last_mail: last, last_failure: failure } = status;
 
   return (
     <div className="rounded-md border border-border bg-bg-primary p-3 space-y-1.5 text-xs" data-testid="mail-status">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-text-primary">Mail status</h3>
+        <h3 className="font-semibold text-text-primary">{t("ml.statusTitle")}</h3>
         <button
           type="button"
           onClick={() => refresh()}
           className="inline-flex items-center gap-1 text-text-tertiary hover:text-text-secondary"
         >
-          <RefreshCw className="h-3 w-3" /> Check again
+          <RefreshCw className="h-3 w-3" /> {t("ml.checkAgain")}
         </button>
       </div>
       <p>
-        <span className="text-text-tertiary">Mail worker: </span>
+        <span className="text-text-tertiary">{t("ml.worker")} </span>
         {worker.alive ? (
-          <span className="text-status-success">running ({worker.workers?.join(", ")})</span>
+          <span className="text-status-success">{t("ml.running", { workers: worker.workers?.join(", ") ?? "" })}</span>
         ) : (
           <span className="text-status-error">
-            not running. {worker.detail ?? ""} Login codes and invites wait until it is back.
+            {t("ml.notRunning", { detail: worker.detail ?? "" })}
           </span>
         )}
         {status.worker_last_seen_at && (
-          <span className="text-text-tertiary"> · last finished a mail {when(status.worker_last_seen_at)}</span>
+          <span className="text-text-tertiary"> · {t("ml.lastSeen", { when: when(status.worker_last_seen_at, intlLocale) })}</span>
         )}
       </p>
       <p>
-        <span className="text-text-tertiary">Last mail: </span>
+        <span className="text-text-tertiary">{t("ml.lastMail")} </span>
         {last
-          ? `${when(last.created_at)} · ${MAIL_KIND_LABELS[last.kind] ?? last.kind} · ${
-              MAIL_STATUS_LABELS[last.status] ?? last.status
+          ? `${when(last.created_at, intlLocale)} · ${mailKindLabel(last.kind, t)} · ${
+              mailStatusLabel(last.status, t)
             }${last.transport ? ` · ${last.transport}` : ""}`
-          : "No mail yet."}
+          : t("ml.none")}
       </p>
       {failure && (
         <p className="text-status-error">
-          <span className="text-text-tertiary">Last failure: </span>
-          {when(failure.updated_at)} · {MAIL_KIND_LABELS[failure.kind] ?? failure.kind} · {failure.detail}
+          <span className="text-text-tertiary">{t("ml.lastFailure")} </span>
+          {when(failure.updated_at, intlLocale)} · {mailKindLabel(failure.kind, t)} · {failure.detail}
         </p>
       )}
       <p>
-        <span className="text-text-tertiary">Mail server in effect: </span>
+        <span className="text-text-tertiary">{t("ml.serverInEffect")} </span>
         {status.effective_smtp_host ?? status.transport ?? "—"}
       </p>
     </div>
@@ -198,24 +209,27 @@ export function MailStatusPanel() {
 }
 
 function RecentMailRow({ row }: { row: MailLogEntry }) {
+  const t = useT();
+  const intlLocale = useIntlLocale();
   return (
     <tr className="border-b border-border last:border-0 align-top">
-      <td className="px-2 py-1.5 whitespace-nowrap text-text-tertiary">{when(row.created_at)}</td>
-      <td className="px-2 py-1.5">{MAIL_KIND_LABELS[row.kind] ?? row.kind}</td>
+      <td className="px-2 py-1.5 whitespace-nowrap text-text-tertiary">{when(row.created_at, intlLocale)}</td>
+      <td className="px-2 py-1.5">{mailKindLabel(row.kind, t)}</td>
       <td className="px-2 py-1.5 break-all">{row.to_address ?? "—"}</td>
       <td className={cn("px-2 py-1.5", STATUS_CLASS[row.status])}>
-        {MAIL_STATUS_LABELS[row.status] ?? row.status}
-        {row.attempts > 1 && <span className="text-text-tertiary"> · {row.attempts} attempts</span>}
+        {mailStatusLabel(row.status, t)}
+        {row.attempts > 1 && <span className="text-text-tertiary"> · {t("ml.attempts", { count: row.attempts })}</span>}
       </td>
       <td className="px-2 py-1.5 break-all text-text-tertiary">{row.transport ?? "—"}</td>
       <td className="px-2 py-1.5 break-words text-text-secondary">
-        {row.status === "not_sent" ? `Not sent: ${row.detail ?? "no reason recorded"}.` : row.detail ?? ""}
+        {row.status === "not_sent" ? t("ml.notSent", { detail: row.detail ?? t("ml.noReason") }) : row.detail ?? ""}
       </td>
     </tr>
   );
 }
 
 export function RecentMail() {
+  const t = useT();
   const [status, setStatus] = React.useState("");
   const [kind, setKind] = React.useState("");
   const { page, error, isLoading, refresh } = useMailLog({ status, kind });
@@ -226,48 +240,47 @@ export function RecentMail() {
   return (
     <div className="space-y-2" data-testid="recent-mail">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-xs font-semibold text-text-primary mr-auto">Recent mail</h3>
-        <select aria-label="Status" className={selectClass} value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">Every status</option>
-          {Object.entries(MAIL_STATUS_LABELS).map(([value, label]) => (
+        <h3 className="text-xs font-semibold text-text-primary mr-auto">{t("ml.recent")}</h3>
+        <select aria-label={t("adm.col.status")} className={selectClass} value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">{t("ml.everyStatus")}</option>
+          {Object.keys(MAIL_STATUS_LABELS).map((value) => (
             <option key={value} value={value}>
-              {label}
+              {mailStatusLabel(value, t)}
             </option>
           ))}
         </select>
-        <select aria-label="Kind" className={selectClass} value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="">Every kind</option>
-          {Object.entries(MAIL_KIND_LABELS).map(([value, label]) => (
+        <select aria-label={t("ml.col.kind")} className={selectClass} value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="">{t("ml.everyKind")}</option>
+          {Object.keys(MAIL_KIND_LABELS).map((value) => (
             <option key={value} value={value}>
-              {label}
+              {mailKindLabel(value, t)}
             </option>
           ))}
         </select>
         <Button variant="ghost" size="sm" onClick={() => refresh()} className="h-7 px-2 text-xs gap-1">
-          <RefreshCw className="h-3 w-3" /> Refresh
+          <RefreshCw className="h-3 w-3" /> {t("ml.refresh")}
         </Button>
       </div>
       <p className="text-xs text-text-tertiary">
-        &ldquo;Accepted&rdquo; means the mail server took the message. Whether it reached the inbox is
-        only visible in the mail provider&apos;s own tools (Microsoft 365: message trace).
+        {t("ml.accepted")}
       </p>
       {error ? (
-        <p className="text-xs text-status-error">Recent mail could not be loaded: {error.message}</p>
+        <p className="text-xs text-status-error">{t("ml.loadFailed", { message: error.message })}</p>
       ) : isLoading && !page ? (
-        <p className="text-xs text-text-tertiary">Loading…</p>
+        <p className="text-xs text-text-tertiary">{t("common.loading")}</p>
       ) : !page || page.items.length === 0 ? (
-        <p className="text-xs text-text-tertiary">No mail yet.</p>
+        <p className="text-xs text-text-tertiary">{t("ml.none")}</p>
       ) : (
         <div className="overflow-x-auto rounded-md border border-border">
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-border text-left text-text-tertiary">
-                <th className="px-2 py-1.5 font-medium">Time</th>
-                <th className="px-2 py-1.5 font-medium">Kind</th>
-                <th className="px-2 py-1.5 font-medium">To</th>
-                <th className="px-2 py-1.5 font-medium">Status</th>
-                <th className="px-2 py-1.5 font-medium">Mail server</th>
-                <th className="px-2 py-1.5 font-medium">Detail</th>
+                <th className="px-2 py-1.5 font-medium">{t("ml.col.time")}</th>
+                <th className="px-2 py-1.5 font-medium">{t("ml.col.kind")}</th>
+                <th className="px-2 py-1.5 font-medium">{t("ml.col.to")}</th>
+                <th className="px-2 py-1.5 font-medium">{t("adm.col.status")}</th>
+                <th className="px-2 py-1.5 font-medium">{t("ml.col.server")}</th>
+                <th className="px-2 py-1.5 font-medium">{t("ml.col.detail")}</th>
               </tr>
             </thead>
             <tbody>
@@ -286,10 +299,11 @@ export function RecentMail() {
  *  fact the mail log records when a reset is asked for; the public reset
  *  answer never says it. */
 export function NoResetByEmailNote({ backupEmailState }: { backupEmailState?: string | null }) {
+  const t = useT();
   if ((backupEmailState ?? "missing") === "verified") return null;
   return (
     <p className="text-xs text-status-warning" data-testid="no-reset-by-email">
-      Password reset by email is not possible for this account (no verified backup address).
+      {t("ml.noReset")}
     </p>
   );
 }

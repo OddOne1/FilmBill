@@ -74,14 +74,14 @@ const STATIC_ITEMS: CommandItem[] = [
     id: "settings-appearance",
     label: "settings.nav.appearance",
     icon: Palette,
-    href: "/settings/appearance",
+    href: "/settings/profile#appearance",
     group: "settings",
   },
   {
     id: "settings-branding",
     label: "settings.nav.branding",
     icon: Brush,
-    href: "/settings/branding",
+    href: "/settings/admin?tab=branding",
     group: "settings",
   },
 ];

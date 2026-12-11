@@ -18,6 +18,11 @@ import {
   type Block,
   type Layout,
 } from '../layout-ops'
+import { translate, type Messages } from '@/lib/i18n'
+import en from '@/lib/i18n/messages/en.json'
+
+const english = (key: Parameters<typeof translate>[2], params?: Parameters<typeof translate>[3]) =>
+  translate('en', en as Messages, key, params, 'sie')
 
 function block(type: string, id: string, extra: Partial<Block> = {}): Block {
   const entry = api.catalog.blocks.find((b) => b.type === type)!
@@ -66,7 +71,7 @@ describe('a drag and a keyboard button are the same move', () => {
 
   it('Move down on the last row is refused with a reason, not silently', () => {
     expect(keyboardTarget(sheet(), 'notes', 'down')).toBeNull()
-    expect(keyboardBlocked(sheet(), 'notes', 'down')).toBe('This block is already at the bottom.')
+    expect(keyboardBlocked(sheet(), 'notes', 'down', english)).toBe('This block is already at the bottom.')
   })
 
   it('Beside the row above joins the end of that row', () => {

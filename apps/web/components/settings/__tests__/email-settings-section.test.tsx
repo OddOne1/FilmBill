@@ -28,6 +28,8 @@ vi.mock('@/stores/auth-store', () => {
 import { api } from '@/lib/api'
 import { EmailSettingsSection } from '@/components/settings/email-settings-section'
 import { NoResetByEmailNote, serverDefaultsQuestion } from '@/components/settings/mail-visibility'
+import { translate, type Messages } from '@/lib/i18n'
+import en from '@/lib/i18n/messages/en.json'
 import type { MailConfigInEffect, MailLogEntry, MailLogPage, MailStatus } from '@/types'
 
 const SETTINGS = {
@@ -218,7 +220,9 @@ describe('In effect right now', () => {
   })
 
   it('the confirmation names only saved fields', () => {
-    expect(serverDefaultsQuestion(MIXED)).toContain('(Host, Port, Security, User name, Password, From address)')
+    const t = (key: Parameters<typeof translate>[2], params?: Parameters<typeof translate>[3]) =>
+      translate('en', en as Messages, key, params, 'sie')
+    expect(serverDefaultsQuestion(MIXED, t)).toContain('(Host, Port, Security, User name, Password, From address)')
   })
 })
 

@@ -28,6 +28,9 @@ vi.mock('@/lib/api', () => ({
 vi.mock('@/components/settings/email-settings-section', () => ({
   EmailSettingsSection: () => <div>MAIL SETTINGS</div>,
 }))
+vi.mock('@/components/settings/branding-section', () => ({
+  BrandingSection: () => <div>BRANDING SETTINGS</div>,
+}))
 vi.mock('@/components/settings/services-section', () => ({
   ServicesSection: () => <div>SERVICES</div>,
 }))
@@ -73,13 +76,13 @@ beforeEach(() => {
 })
 
 describe('Admin tabs', () => {
-  it('gives an installation administrator Users, Security, Email and System', () => {
+  it('gives an installation administrator Users, Security, Email, Branding and System', () => {
     isSuperAdmin = true
     seedCompany(['company.view', 'company.settings.edit'])
     render(<AdminPage />)
 
     const names = screen.getAllByRole('tab').map((t) => t.textContent)
-    expect(names).toEqual(['Users', 'Security', 'Email', 'System'])
+    expect(names).toEqual(['Users', 'Security', 'Email', 'Branding', 'System'])
   })
 
   it('shows only the selected tab’s content', async () => {
@@ -120,6 +123,16 @@ describe('Admin tabs', () => {
     expect(
       await screen.findByText('Roles that must use two-factor authentication'),
     ).toBeInTheDocument()
+  })
+
+  it('opens Branding from the address, where Settings → Branding used to be', async () => {
+    isSuperAdmin = true
+    seedCompany(['company.view', 'company.settings.edit'])
+    window.history.replaceState(null, '', '/settings/admin?tab=branding')
+    render(<AdminPage />)
+
+    expect(await screen.findByText('BRANDING SETTINGS')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Branding' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('lets a company owner who is not an installation administrator reach the company rules, and nothing else', async () => {

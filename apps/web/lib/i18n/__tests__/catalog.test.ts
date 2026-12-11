@@ -81,6 +81,14 @@ describe('message catalogues', () => {
     // word) are listed; anything else equal to its English original is a
     // translation somebody forgot.
     const sameOnPurpose = new Set([
+      'bp.stopIn', 
+      
+      
+      'dz.b.container', 'dz.b.horizontal', 'dz.b.logo', 'dz.b.phName', 'dz.b.position', 'dz.b.text', 'dz.b.unitMm', 'dz.e.theme', 'dz.r.link', 'dz.s.col.call', 'dz.s.col.hotel', 'dz.s.col.name', 'dz.s.col.position', 'dz.s.col.wrap', 'dz.s.hotels', 'dz.s.kt.kt_wrap', 'dz.s.tbd', 'dz.s.tbdAria', 
+      'dz.block.container', 'dz.block.hotels', 'dz.name', 'dz.palette.text', 'dz.t.title', 'dz.tab.themes', 
+      'br.c.textPrimary', 'br.fav.title', 'br.logo.title', 
+      'es.port', 'es.region', 'es.sec.starttls.label', 'ml.col.detail', 
+      'adm.col.status', 'adm.group.admins', 'adm.role.admin', 'adm.tab.system', 
        'tx.codeOptional', 'tx.intro1', 'tx.name', 'tx.tab.codes',
       
       'mb.h.crew', 'mb.h.person', 'mb.name', 'mb.optional', 'mb.title',  'tc.crew',
@@ -110,7 +118,7 @@ describe('message catalogues', () => {
       'ct.h.name', 'ct.h.position',
       'ct.crew.colName', 'ct.crew.kindTeam', 'ct.crew.sort.-name', 'ct.crew.sort.name', 'ct.crew.toolbar', 'ct.imp.colName', 'ct.team',
       'ct.col.name', 'ct.new.name', 'ct.new.orgAria', 'ct.new.orgOptional', 'ct.new.position', 'ct.new.positionAria', 'ct.new.row.position', 'ct.new.titleHint', 'ct.role.crew', 'ct.role.partner', 'ct.tab.crew', 'ct.type.organisation', 'ct.type.person',
-      'crumb.branding', 'settings.nav.branding', 'dashboard.shortcutBranding',
+      'crumb.branding', 'settings.nav.branding',
       'crumb.design', 'settings.nav.design', 'crumb.budgets', 'crumb.equipment',
       'crumb.import', 'crumb.members', 'settings.nav.team', 'appearance.themeSystem',
       'nav.collapseShort', 'palette.groupNavigation', 'palette.title', 'setup.optional',
@@ -118,7 +126,7 @@ describe('message catalogues', () => {
       'projects.fStatus', 'projects.tab.crew', 'projects.tab.budgets',
       'docs.colBudget', 'docs.colStatus', 'docs.colVersion', 'docs.optional',
       'quote.details', 'quote.versionLabel', 'qd.versionPart',
-      'dashboard.widgetTodos', 'dashboard.calDay',
+      'dashboard.widgetTodos', 'dashboard.calDay', 'dashboard.widgetForProject',
       // Multi-stop projects: "Name", "Status" and the placeholders that are the stop's own word.
       'stops.default.word', 'stops.default.words', 'stops.nameLabel', 'stops.title', 'stops.status', 'stops.stopColumn', 'stops.figures.colBudget', 'bp.stopIn',
     ])
