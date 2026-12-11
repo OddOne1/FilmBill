@@ -148,6 +148,7 @@
     "notes": null,
     "position": null,
     "start_date": "2026-07-14",
+    "stop_id": null,
     "type": "shoot"
    },
    {
@@ -193,6 +194,7 @@
     "notes": null,
     "position": null,
     "start_date": "2026-07-14",
+    "stop_id": null,
     "type": "shoot"
    }
   ]
