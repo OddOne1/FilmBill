@@ -442,6 +442,7 @@ export function DaysTab({
                       stops={stops}
                       words={stopWord}
                       canMove={canEdit}
+                      prominent
                       onMoved={async () => {
                         await load()
                         onChanged()
