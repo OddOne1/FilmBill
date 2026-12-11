@@ -225,6 +225,7 @@ def create_block(
     notes: Optional[str] = None,
     weekends: str = "same",
     reason: Optional[str] = None,
+    stop_id=None,
 ) -> tuple[ProjectBlock, Change]:
     """A strip and one day per date; weekends `off` or of the main type."""
     check_type(day_type)
@@ -232,6 +233,7 @@ def create_block(
     block = ProjectBlock(
         company_id=membership.company_id,
         project_id=project.id,
+        stop_id=stop_id,
         type=day_type,
         label=(label or "").strip() or None,
         start_date=start,

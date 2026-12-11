@@ -67,6 +67,8 @@ PROJECT_AUDITED: tuple[str, ...] = (
     "start_date",
     "end_date",
     "notes",
+    "stop_label",
+    "stop_label_plural",
 )
 
 PROJECT_DAY_AUDITED: tuple[str, ...] = (

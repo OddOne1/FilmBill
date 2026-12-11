@@ -79,7 +79,7 @@ from ..models.document import (
 )
 from ..models.number_series import NumberSeries
 from ..models.party import Party
-from ..models.project import Budget, BudgetLine, BudgetSection, Project
+from ..models.project import Budget, BudgetLine, BudgetSection, Project, ProjectStop
 from ..models.tax import TaxClass, TaxCode
 from ..models.user import User
 from . import audit, budget_service, document_design_service as design, party_service, s3_service
@@ -1127,6 +1127,7 @@ def create(
     actor: audit.Actor,
     project_row: Optional[Project] = None,
     title: Optional[str] = None,
+    stop_id=None,
 ) -> Document:
     """A quote from a budget (Q1), or from nothing (Q2).
 
@@ -1149,6 +1150,21 @@ def create(
             raise QuoteError("This budget belongs to another project. Choose the budget's own project, or leave the project out.")
         project_row = db.get(Project, budget_row.project_id)
     recipient = resolve_recipient(db, company, party_row)
+    stop_row = None
+    if stop_id is not None:
+        if project_row is None:
+            raise QuoteError("A stop belongs to a project. Choose the project, then the stop.")
+        from . import project_stop_service
+
+        try:
+            stop_row = project_stop_service.usable_stop(db, membership, project_row, stop_id)
+        except LookupError:
+            raise QuoteNotFound("Stop not found") from None
+        except project_stop_service.StopError as error:
+            raise QuoteError(str(error)) from None
+    elif budget_row is not None:
+        # A quote made from a budget is listed where the budget is.
+        stop_row = db.get(ProjectStop, budget_row.stop_id) if budget_row.stop_id else None
     lang = _language(language, recipient, company)
     subject = _clean(title, what="subject", limit=255)
     terms_choice, terms_text = _payment_terms(recipient, lang)
@@ -1158,6 +1174,7 @@ def create(
         company_id=company.id,
         type=QUOTE,
         project_id=project_row.id if project_row is not None else None,
+        stop_id=stop_row.id if stop_row is not None else None,
         source_budget_id=budget_row.id if budget_row is not None else None,
         chain_id=new_id,
         version=1,
@@ -2536,8 +2553,8 @@ def _clone(
     copy = Document(
         id=new_id, chain_id=chain_id or new_id, version=version, number=number,
         series_id=doc.series_id if number else None,
-        company_id=doc.company_id, type=doc.type, project_id=doc.project_id, source_budget_id=doc.source_budget_id,
-        status="draft",
+        company_id=doc.company_id, type=doc.type, project_id=doc.project_id, stop_id=doc.stop_id,
+        source_budget_id=doc.source_budget_id, status="draft",
         language=doc.language, currency=doc.currency, party_id=doc.party_id, recipient=dict(doc.recipient or {}),
         valid_until=doc.valid_until if number else date.today() + timedelta(days=int(membership.company.quote_valid_days or 30)),
         service_period_start=doc.service_period_start, service_period_end=doc.service_period_end,

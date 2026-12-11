@@ -1061,6 +1061,7 @@ def duplicate(
     copy = Budget(
         company_id=membership.company_id,
         project_id=budget.project_id,
+        stop_id=budget.stop_id,
         name=name or f"{budget.name} (copy)",
         currency=budget.currency,
         notes=budget.notes,

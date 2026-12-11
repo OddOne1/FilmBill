@@ -152,6 +152,10 @@ class ProjectResponse(BaseModel):
     start_date: dt.date
     end_date: Optional[dt.date] = None
     notes: Optional[str] = None
+    #: What this project calls its stops; None = the app's default word.
+    stop_label: Optional[str] = None
+    stop_label_plural: Optional[str] = None
+    stop_count: int = 0
     day_counts: dict[str, int] = Field(default_factory=dict)
     budget_count: int = 0
     created_at: dt.datetime
@@ -197,6 +201,8 @@ class ProjectUpdate(BaseModel):
     start_date: Optional[dt.date] = None
     end_date: Optional[dt.date] = None
     notes: Optional[str] = None
+    stop_label: Optional[str] = Field(default=None, max_length=40)
+    stop_label_plural: Optional[str] = Field(default=None, max_length=40)
 
 
 class ProjectStatusRequest(BaseModel):
@@ -269,6 +275,8 @@ class CalendarStripResponse(BaseModel):
     kind: Literal["strip", "day"]
     type: str
     label: Optional[str] = None
+    #: Multi-stop projects: the stop this strip belongs to (None = project level).
+    stop_id: Optional[uuid.UUID] = None
     start_date: dt.date
     end_date: dt.date
     #: The B2a free text, unchanged — shown as "Old text" where set.
@@ -312,6 +320,8 @@ class BlockCreate(BaseModel):
     default_wrap_time: Optional[dt.time] = None
     notes: Optional[str] = None
     weekends: WeekendRule = "same"
+    #: Multi-stop projects: create the strip in this stop (None = project level).
+    stop_id: Optional[uuid.UUID] = None
 
 
 class BlockUpdate(BaseModel):

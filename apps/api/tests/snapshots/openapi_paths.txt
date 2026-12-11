@@ -125,6 +125,7 @@ GET /projects/{project_id}/gear
 GET /projects/{project_id}/hospital-suggestions
 GET /projects/{project_id}/locations
 GET /projects/{project_id}/quote-options
+GET /projects/{project_id}/stops
 GET /quote-options
 GET /quotes
 GET /quotes/{quote_id}
@@ -196,6 +197,7 @@ PATCH /projects/{project_id}/crew/{assignment_id}
 PATCH /projects/{project_id}/days/{day_id}
 PATCH /projects/{project_id}/gear/{booking_id}
 PATCH /projects/{project_id}/stays/{stay_id}
+PATCH /projects/{project_id}/stops/{stop_id}
 PATCH /quotes/{quote_id}
 PATCH /quotes/{quote_id}/adjustments/{adjustment_id}
 PATCH /quotes/{quote_id}/billing-plan/items/{item_id}
@@ -419,6 +421,10 @@ POST /projects/{project_id}/locations/{location_id}/remove
 POST /projects/{project_id}/locations/{location_id}/stays
 POST /projects/{project_id}/status
 POST /projects/{project_id}/stays/{stay_id}/remove
+POST /projects/{project_id}/stops
+POST /projects/{project_id}/stops/move
+POST /projects/{project_id}/stops/{stop_id}/restore
+POST /projects/{project_id}/stops/{stop_id}/retire
 POST /quotes
 POST /quotes/{quote_id}/accept
 POST /quotes/{quote_id}/adjustments

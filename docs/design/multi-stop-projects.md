@@ -1,6 +1,6 @@
 # Multi-stop projects — design and open questions
 
-**Status: proposal, nothing built.** Written 2026-12-09 from Mathias's brief (a live sports series with ten city stops per season: one general quote for the whole project, then a budget, crew, call sheets, extras, an updated quote and an invoice per production week). Mathias reviews this and adds rules; the build prompt is written after that. Items marked **[Guessing]** are Claude's proposals, not decisions. When this is decided, the decisions go into `docs/SCOPE.md` §8 and §16.
+**Status: decided 2026-12-10 (section 4), being built in slices (section 5).** Written 2026-12-09 from Mathias's brief (a live sports series with ten city stops per season: one general quote for the whole project, then a budget, crew, call sheets, extras, an updated quote and an invoice per production week). Mathias answered the open questions on 2026-12-10; his answers are in section 4 and override any proposal elsewhere in this file. Items marked **[Guessing]** are still Claude's proposals. The decisions are in `docs/SCOPE.md` §16 (the multi-stop row).
 
 ## 1. What Mathias asked for
 
@@ -38,39 +38,43 @@ Limits **[Guessing], to confirm:**
 - Moving a document **back** out of a stop is allowed on the same terms.
 - A stop cannot be retired while it has an open (unpaid or unfinalized) document without a message that says so.
 
-## 4. Open questions for Mathias
+## 4. Decisions (Mathias, 2026-12-10)
 
-**Q1. The overall quote: a cap, an estimate or just a frame?** Choices: **(a) estimate**: the per-stop quotes may add up to more or less and nothing blocks; the project page shows "overall quote 480 000, stop quotes so far 455 000". **(b) cap**: FilmBill warns (never blocks) when stop quotes and extras exceed it. **(c) the contract**: stop quotes are slices of it and must add up. **Recommendation: (a) with the warning of (b) as a switch on the project** [Guessing]. Which is it for you?
+The old questions Q1–Q10 are answered or dropped as follows. Quotes are Mathias's words, shortened.
 
-**Q2. Extras per stop.** Today extras live in a reserved budget section (D92). Per stop, the natural rule is: extras belong to the stop's budget and are quoted on the stop's updated quote. Should an extra be able to apply to the **whole project** (for example a season-wide licence)? **[Guessing]** yes, as a project-level budget that has no stop.
+1. **The overall quote is an estimate.** "Expenses and travel costs change over time." FilmBill shows the overall quote next to the stop quotes and extras so far, and the difference; it never blocks and never needs a switch.
+2. **Extras are billed beyond any quote**, per stop (insurance, expenses, things nobody can predict). They stay in the stop's budget and appear in the *Changes and additions* block of the stop's final invoice (P3b). A project-level budget with no stop can carry a season-wide extra. Extras are always communicated to the client and approved first; FilmBill's *proposed → accepted* extra status (B1.1) is that approval and only accepted extras count.
+3. **One customer per project.** A stop may in theory be taken over by another company, or its invoicing rule or contact person may change midway. So a stop has an **optional customer of its own**; empty means the project's. It is rare, so it is a field on the stop's page and not in the main flow.
+4. **Moves work in every direction, finalized documents included.** Quote or invoice, project level into a stop, a stop into project level, stop to stop, so a stop that moves ahead of another can have its costs re-allocated, and a quote made before anybody knew the job would be multi-stop can be moved into stop 1. Every move shows a **confirmation window** that lists exactly what moves (and what moves with it: other versions of the same quote, and a credit note together with its invoice) and ends in a second, explicit confirm. A move changes only the stop a document is *listed under*. Its content, number and stored PDF never change, and every move is an audit event.
+5. **Every figure per stop and per project** (section 7 lists them), so Mathias can report to the customer and see where the estimates were off.
+6. **The word "Stop" is a setting of the project, not a fixed word.** A choice list (Stop, Episode, Event, Week, Leg, Drehblock, Halt, Folge, Veranstaltung …, in German and English) plus free text. Singular and plural are stored, so "10 Drehblöcke" reads right.
+7. **Billing across stops is a business choice, not a tax rule.** The patterns Mathias uses: (a) one invoice per stop, (b) 50 % up front and 50 % at the end, (c) everything at the end, (d) 50 % up front for the whole project and the rest per stop, (e) every stop on its own with 50 % up front for that stop and 50 % after it, (f) a fixed percentage overall, split into blocks. All of these are a billing plan (P3, fixed amounts from P3b) on **either** the overall quote **or** a stop quote, with plan items that can be tied to a stop (slice 4). No invoice deducts across different quotes unless it belongs to the same plan, which is what P3 already does. The remaining invoice of a plan, and the final invoice, carry the extras (section B).
+8. Everything the earlier proposal marked **[Guessing]** and Mathias did not comment on stands as written: stop dates derived from strips (Q10), duplicate stop (3.2), call sheet title carries the stop name (Q8), the stop name goes into the subject suggestion and not into the number (Q4), no per-stop permissions (Q9), "copy crew of the previous stop" folded into Duplicate stop (Q7).
 
-**Q3. Customer per stop.** Same customer for every stop (default), or can a stop have its own (a host city or venue billed directly while the broadcaster is billed for the rest)? If a stop can differ, invoices of that stop use its customer. **[Guessing]** the stop has an optional customer, empty means the project's.
+## 5. The build, in slices
 
-**Q4. Numbers.** Quotes and invoices keep one gap-free series per company (D226). Should a stop's documents also show the stop's name in the subject? **[Guessing]** the stop name goes into the subject suggestion, not into the number.
+Each slice has its own migration, tests and merge.
 
-**Q5. Reporting.** Which figures do you want per stop and per project? Proposal: for each stop — budgeted, committed, actual, quoted, invoiced, paid, margin; for the project — the sum plus the overall quote. Anything else (per city, per week, per season across projects)? **[Guessing]** "season across projects" is a later reporting feature, not part of this.
-
-**Q6. What is a "stop"?** In your example a stop is a city and a production week. Some jobs are by week without a city, others by country or by episode. Proposal: the word in the app stays **Stop** and the name is free text; a company setting can rename it (Stop, Week, Leg, Episode) so people read their own word. **[Guessing]** Worth it, or is "Stop" fine everywhere?
-
-**Q7. Crew across stops.** The same person works on several stops. Availability and clashes already work per day and ignore the stop, so nothing changes. Should the stop page offer "copy the crew of the previous stop" as its own button, separate from Duplicate stop?
-
-**Q8. Call sheets.** Each call sheet already belongs to one strip and so to one stop. Numbering is per call sheet and revision (C1); should the sheet's title carry the stop name by default? **[Guessing]** yes.
-
-**Q9. Permissions.** Does anyone need access to only some stops (a production manager for the Hamburg stop only)? Today access is per company role, not per project. **[Guessing]** not now; say if you need it.
-
-**Q10. Dates of the project.** The project's start and end become "derived from the stops when there are any". **[Guessing]** yes, and a project with no days keeps typing its own dates.
-
-## 5. What the build would be (a rough size)
-
-1. Migration: `project_stops`, `stop_id` on strips, budgets and documents; audit events; scoped query helpers; isolation test rows for every new route.
-2. API: stop CRUD, Add stop with the move choices, move a document, duplicate stop, stop figures.
-3. Web: Add stop, the stop list, the stop picker on project tabs, the first-stop dialog, document lists filtered by stop.
-4. Documents: the stop on the quote, invoice and call sheet header; subject suggestions.
-Estimated as two to three prompts. The billing plan (P3) is built, so a stop quote can carry one (below).
+1. **Stops exist.** Migration: `project_stops`, `stop_id` on strips, budgets and documents, `stop_label` and `stop_label_plural` on the project. API: stop CRUD, Add stop with the first-stop choices, the move endpoint with preview and confirm, audit events, isolation tests. No screen yet.
+2. **Stops on screen.** Add stop button and dialog (with the move choices), the stop list on the project overview, the stop picker on the project tabs, a stop filter on budgets, documents and call sheets, the move window, the stop label setting.
+3. **Figures and Duplicate stop.** Per stop and per project: budgeted, extras (proposed, accepted), committed, actual, still open, quoted, invoiced, paid, margin, and the overall quote against the sum of the stop quotes. Duplicate stop.
+4. **Billing across stops.** `stop_id` on billing plan items, "split the rest by stop" on a plan of the overall quote (amounts from the stops' budgets, editable), invoices made from such an item belong to that stop.
+5. **Documents.** The stop name in the subject suggestion and on the call sheet title.
 
 ## 6. How this meets billing plans
 
-The overall quote can carry a billing plan (default 50/50, P3). A **stop quote** can carry its own plan and its own invoices. Whether a stop's invoices **deduct from** the overall quote's advance invoices, or are independent, is a tax question as much as a product question (Austrian law requires advance payments to be deducted on the final invoice of the same supply, UStG §11). **[Likely]** The simplest correct rule, and what P3 already does: an invoice plan belongs to **one quote**; the overall quote and each stop quote are separate supplies with separate plans, and no invoice deducts across quotes. Needs confirming with the tax advisor, and added to §17 of SCOPE.
+Billing plans (P3) belong to one finalized quote. Patterns (a), (b), (c), (e) are a plan on a stop quote or on the overall quote with the usual 50/50 or final-only template. Pattern (d) and (f) are a plan on the overall quote whose items are fixed amounts, each tied to a stop (slice 4). The tax-law question that remains is the usual one for any plan, how advance payments are deducted on the final invoice of the same supply (UStG §11), and it is already in SCOPE §17.
 
-## 7. What is deliberately not here
+## 7. Figures
+
+Per stop, and the same summed for the project:
+
+- **Budget:** budgeted total (cost and price), extras proposed and accepted, committed, actual, still to spend, margin.
+- **Quotes:** quoted (net), accepted, and for the project the overall quote beside the sum of the stop quotes, with the difference.
+- **Invoices:** invoiced (net), credit notes, paid, open, overdue.
+- **Staff cost and days:** shoot days, crew days (from the strips).
+
+A figure that does not exist yet (no budget in the stop) is shown as "no budget", never as 0.
+
+## 8. What is deliberately not here
 Per-stop permissions, season-level reporting across projects, a second numbering series per stop, mobile apps, anything about customer portals.

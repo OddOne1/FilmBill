@@ -42,7 +42,7 @@ from ..schemas.project import (
     CalendarStripResponse,
     ProjectCalendarResponse,
 )
-from ..services import audit, calendar_service, location_service
+from ..services import audit, calendar_service, location_service, project_stop_service
 from ..services.permissions import scoped
 from ..services import project_service
 from ..services.project_service import ProjectError
@@ -168,6 +168,7 @@ def _strip(block: ProjectBlock, days: list[ProjectDay], book: Optional[Book] = N
         kind="strip",
         type=block.type,
         label=block.label,
+        stop_id=block.stop_id,
         start_date=block.start_date,
         end_date=block.end_date,
         location=block.location,
@@ -272,6 +273,12 @@ def create_block(
 ):
     project = _project_or_404(db, membership, project_id)
     try:
+        stop = project_stop_service.usable_stop(db, membership, project, body.stop_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Stop not found") from None
+    except project_stop_service.StopError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from None
+    try:
         block, change = calendar_service.create_block(
             db,
             membership,
@@ -286,6 +293,7 @@ def create_block(
             default_wrap_time=body.default_wrap_time,
             notes=body.notes,
             weekends=body.weekends,
+            stop_id=stop.id if stop else None,
         )
     except ProjectError as error:
         _unprocessable(error)

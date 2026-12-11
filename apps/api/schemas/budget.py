@@ -206,6 +206,8 @@ class BudgetResponse(BaseModel):
 
     id: uuid.UUID
     project_id: uuid.UUID
+    #: Multi-stop projects: the stop this budget belongs to (None = project level).
+    stop_id: Optional[uuid.UUID] = None
     name: str
     currency: str
     notes: Optional[str] = None
@@ -351,6 +353,8 @@ class BudgetCreate(BaseModel):
     #: worse than a refusal.
     currency: Optional[str] = Field(default=None, min_length=3, max_length=3)
     is_primary: bool = False
+    #: Multi-stop projects: create the budget in this stop (None = project level).
+    stop_id: Optional[uuid.UUID] = None
 
 
 class BudgetUpdate(BaseModel):

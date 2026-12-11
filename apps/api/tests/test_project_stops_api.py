@@ -1,0 +1,504 @@
+"""Stops of a project (multi-stop projects, slice 1). Real PostgreSQL.
+
+What this file is about, and what it deliberately does not replace:
+
+  * **a move changes a link and nothing else.** A finalized quote and a
+    finalized invoice are moved into a stop, out of it, and from stop to stop;
+    the row's number, totals, recipient, finalize time and stored PDF
+    (`document_versions`, with its hash) are read back from the database and
+    compared with what they were. A test that only looked at the response
+    would pass for a move that rewrote the document.
+  * **the preview changes nothing, the confirmed request does.** Both are
+    real requests; the preview is checked by reading the rows afterwards.
+  * **what travels together does.** Every version of a quote, and a credit
+    note with its invoice, so a listing can never split a pair.
+  * **every move is audited**, one event per row that changed, with the stop
+    before and after, and none for a row that was already there.
+  * **the first-stop choices**: strips and budgets move, quotes stay.
+  * **retiring** is refused while an open document is listed under the stop,
+    with the document named, and allowed afterwards.
+  * **permissions** over the whole role ladder, and the cross-company 404s in
+    `test_company_isolation.py`.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+
+from apps.api.models.audit import AuditEvent
+from apps.api.models.company import CompanyRole
+from apps.api.models.document import Document, DocumentVersion
+from apps.api.models.project import Budget, ProjectBlock
+
+from .company_factories import make_project_block
+from .test_invoices_api import (  # noqa: F401 — fixtures are used by name
+    SERVICE_PERIOD,
+    _credit,
+    _final_invoice,
+    _fin,
+    _finalized_quote,
+    _invoice_from,
+    _patch,
+)
+from .test_quotes_api import (  # noqa: F401
+    _finalize as _fin_quote,
+    _budget,
+    _create,
+    _factors_budget,
+    _h,
+    gotenberg_stub,
+    s3,
+    world,
+)
+
+VIEW_ROLES = ("owner", "admin", "accountant", "producer", "staff")
+EDIT_ROLES = ("owner", "admin", "producer")
+
+
+def _project(world):
+    return world["project"]["id"]
+
+
+def _stop(client, world, name="Stop 1", expect=201, role="owner", **body):
+    response = client.post(f"/projects/{_project(world)}/stops", headers=_h(world, role), json={"name": name, **body})
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _stops(client, world, role="owner", **params):
+    response = client.get(f"/projects/{_project(world)}/stops", headers=_h(world, role), params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _move(client, world, kind, ids, to=None, confirm=True, expect=200, role="owner", **extra):
+    body = {"kind": kind, "ids": ids, "to_stop_id": to, "confirm": confirm, **extra}
+    response = client.post(f"/projects/{_project(world)}/stops/move", headers=_h(world, role), json=body)
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _row(db, model, row_id):
+    db.expire_all()
+    return db.get(model, uuid.UUID(row_id) if isinstance(row_id, str) else row_id)
+
+
+def _stop_of(db, model, row_id):
+    stop_id = _row(db, model, row_id).stop_id
+    return str(stop_id) if stop_id else None
+
+
+def _moves(db, entity_id):
+    db.expire_all()
+    return (
+        db.query(AuditEvent)
+        .filter(AuditEvent.action == "stop.moved", AuditEvent.entity_id == uuid.UUID(str(entity_id)))
+        .all()
+    )
+
+
+def _frozen(db, doc_id):
+    """Everything about a finalized document that a move must not touch."""
+    doc = _row(db, Document, doc_id)
+    versions = db.query(DocumentVersion).filter(DocumentVersion.document_id == doc.id).all()
+    return {
+        "number": doc.number,
+        "status": doc.status,
+        "totals": doc.totals,
+        "recipient": doc.recipient,
+        "finalized_at": doc.finalized_at,
+        "title": doc.title,
+        "versions": [(v.pdf_key, v.pdf_sha256, v.pdf_bytes, v.number) for v in versions],
+    }
+
+
+# ─── Adding stops ───────────────────────────────────────────────────────────
+
+
+def test_a_project_has_no_stops_until_one_is_added_and_counts_them_after(pg_client, world):
+    assert _stops(pg_client, world)["stops"] == []
+    one = _stop(pg_client, world, "Stop 1 – Hamburg")
+    two = _stop(pg_client, world, "Stop 2 – Köln")
+    assert (one["position"], two["position"]) == (1, 2)
+    listed = _stops(pg_client, world)
+    assert [s["name"] for s in listed["stops"]] == ["Stop 1 – Hamburg", "Stop 2 – Köln"]
+    project = pg_client.get(f"/projects/{_project(world)}", headers=_h(world)).json()
+    assert project["stop_count"] == 2
+
+
+def test_a_stops_dates_come_from_its_strips_and_nowhere_else(pg_client, world):
+    stop = _stop(pg_client, world)
+    assert (stop["start_date"], stop["end_date"]) == (None, None)
+    from datetime import date
+
+    project = _row(world["db"], __import__("apps.api.models.project", fromlist=["Project"]).Project, _project(world))
+    first = make_project_block(world["db"], world["company"], project, start_date=date(2026, 7, 6), end_date=date(2026, 7, 9))
+    second = make_project_block(world["db"], world["company"], project, start_date=date(2026, 7, 13), end_date=date(2026, 7, 14), type="post")
+    world["db"].commit()
+    _move(pg_client, world, "strip", [str(first.id), str(second.id)], to=stop["id"])
+    shown = _stops(pg_client, world)["stops"][0]
+    assert (shown["start_date"], shown["end_date"]) == ("2026-07-06", "2026-07-14")
+    assert shown["counts"]["strips"] == 2
+
+
+def test_an_empty_name_is_refused_with_a_sentence(pg_client, world):
+    response = pg_client.post(f"/projects/{_project(world)}/stops", headers=_h(world), json={"name": "   "})
+    assert response.status_code == 409
+    assert "name of the stop" in response.json()["detail"]
+
+
+def test_a_stop_can_have_its_own_customer_and_only_one_of_this_company(pg_client, world):
+    stop = _stop(pg_client, world, client_party_id=str(world["hamburg"].id))
+    assert stop["client_name"] == "Hamburg Media GmbH"
+    foreign = pg_client.post(
+        f"/projects/{_project(world)}/stops", headers=_h(world),
+        json={"name": "Stolen", "client_party_id": str(world["other_customer"].id)},
+    )
+    assert foreign.status_code == 404
+
+
+def test_renaming_and_changing_status_are_audited(pg_client, world):
+    stop = _stop(pg_client, world)
+    response = pg_client.patch(
+        f"/projects/{_project(world)}/stops/{stop['id']}", headers=_h(world), json={"name": "Stop 1 – Wien", "status": "confirmed"}
+    )
+    assert response.status_code == 200 and response.json()["status"] == "confirmed"
+    world["db"].expire_all()
+    actions = [e.action for e in world["db"].query(AuditEvent).filter(AuditEvent.entity_id == uuid.UUID(stop["id"]))]
+    assert sorted(actions) == ["project_stop.created", "project_stop.updated"]
+    bad = pg_client.patch(f"/projects/{_project(world)}/stops/{stop['id']}", headers=_h(world), json={"status": "finished"})
+    assert bad.status_code == 422
+
+
+def test_the_stop_label_is_a_project_setting_and_an_empty_one_goes_back_to_the_default(pg_client, world):
+    path = f"/projects/{_project(world)}"
+    response = pg_client.patch(path, headers=_h(world), json={"stop_label": "Drehblock", "stop_label_plural": "Drehblöcke"})
+    assert response.status_code == 200, response.text
+    assert (response.json()["stop_label"], response.json()["stop_label_plural"]) == ("Drehblock", "Drehblöcke")
+    assert _stops(pg_client, world)["stop_label_plural"] == "Drehblöcke"
+    cleared = pg_client.patch(path, headers=_h(world), json={"stop_label": "  ", "stop_label_plural": ""}).json()
+    assert (cleared["stop_label"], cleared["stop_label_plural"]) == (None, None)
+
+
+# ─── The first stop: what moves into it ─────────────────────────────────────
+
+
+def test_the_first_stop_moves_only_what_the_dialog_chose(pg_client, world, s3, gotenberg_stub):
+    db = world["db"]
+    budget = _budget(pg_client, world, "Estimate")
+    quote = _finalized_quote(pg_client, world, _factors_budget(pg_client, world))
+    from apps.api.models.project import Project
+
+    strip = make_project_block(db, world["company"], _row(db, Project, _project(world)), label="Shoot")
+    db.commit()
+
+    listed = _stops(pg_client, world)
+    assert listed["project_level"]["strips"] == 1
+    assert listed["project_level"]["budgets"] == 2
+    assert listed["project_level"]["quotes"] == 1
+
+    stop = _stop(pg_client, world, "Stop 1", move={"strips": True, "budgets": True, "quotes": False, "invoices": False})
+    assert _stop_of(db, ProjectBlock, strip.id) == stop["id"]
+    assert _stop_of(db, Budget, budget["id"]) == stop["id"]
+    assert _stop_of(db, Document, quote["id"]) is None  # the overall quote stays at project level
+    assert _stops(pg_client, world)["project_level"]["quotes"] == 1
+    # one event per moved row, none for the quote
+    assert len(_moves(db, strip.id)) == 1 and len(_moves(db, budget["id"])) == 1
+    assert _moves(db, quote["id"]) == []
+
+
+def test_choosing_quotes_in_the_first_stop_dialog_moves_a_finalized_quote_untouched(pg_client, world, s3, gotenberg_stub):
+    db = world["db"]
+    quote = _finalized_quote(pg_client, world)
+    before = _frozen(db, quote["id"])
+    stop = _stop(pg_client, world, "Stop 1", move={"quotes": True})
+    assert _stop_of(db, Document, quote["id"]) == stop["id"]
+    assert _frozen(db, quote["id"]) == before
+
+
+# ─── Moving, in every direction ─────────────────────────────────────────────
+
+
+def test_a_preview_changes_nothing_and_says_what_would_move(pg_client, world, s3, gotenberg_stub):
+    db = world["db"]
+    quote = _finalized_quote(pg_client, world)
+    stop = _stop(pg_client, world)
+    preview = _move(pg_client, world, "document", [quote["id"]], to=stop["id"], confirm=False)
+    assert preview["moved"] is False and preview["changed"] == 1
+    assert preview["to_stop_name"] == "Stop 1"
+    assert [i["label"] for i in preview["items"]] == [f"Quote {quote['number']}"]
+    assert preview["items"][0]["finalized"] is True
+    assert any("Finalized documents keep their content" in n for n in preview["notes"])
+    assert _stop_of(db, Document, quote["id"]) is None
+    assert _moves(db, quote["id"]) == []
+
+
+def test_a_finalized_invoice_moves_in_every_direction_and_is_never_rewritten(pg_client, world, s3, gotenberg_stub):
+    db = world["db"]
+    invoice = _final_invoice(pg_client, world)
+    frozen = _frozen(db, invoice["id"])
+    one, two = _stop(pg_client, world, "Stop 1"), _stop(pg_client, world, "Stop 2")
+
+    for target, expected in ((one["id"], one["id"]), (two["id"], two["id"]), (None, None), (one["id"], one["id"])):
+        result = _move(pg_client, world, "document", [invoice["id"]], to=target)
+        assert result["moved"] is True and result["changed"] == 1
+        assert _stop_of(db, Document, invoice["id"]) == expected
+        assert _frozen(db, invoice["id"]) == frozen
+
+    events = sorted(_moves(db, invoice["id"]), key=lambda e: e.created_at)
+    assert len(events) == 4
+    assert [(e.changes["stop_id"][0], e.changes["stop_id"][1]) for e in events] == [
+        (None, one["id"]), (one["id"], two["id"]), (two["id"], None), (None, one["id"]),
+    ]
+
+
+def test_moving_to_where_a_row_already_is_changes_nothing_and_writes_nothing(pg_client, world, s3, gotenberg_stub):
+    db = world["db"]
+    quote = _finalized_quote(pg_client, world)
+    stop = _stop(pg_client, world)
+    _move(pg_client, world, "document", [quote["id"]], to=stop["id"])
+    again = _move(pg_client, world, "document", [quote["id"]], to=stop["id"])
+    assert again["changed"] == 0 and again["items"][0]["unchanged"] is True
+    assert len(_moves(db, quote["id"])) == 1
+
+
+def test_a_credit_note_always_travels_with_its_invoice_and_back(pg_client, world, s3, gotenberg_stub):
+    db = world["db"]
+    invoice = _final_invoice(pg_client, world)
+    note = _credit(pg_client, world, invoice["id"])
+    stop = _stop(pg_client, world)
+    # asking for the credit note moves the invoice too, and says so
+    preview = _move(pg_client, world, "document", [note["id"]], to=stop["id"], confirm=False)
+    assert sorted(i["label"].split()[0] for i in preview["items"]) == ["Credit", "Invoice"]
+    assert [i["follows"] for i in preview["items"] if i["id"] == invoice["id"]] == [True]
+    _move(pg_client, world, "document", [note["id"]], to=stop["id"])
+    assert _stop_of(db, Document, invoice["id"]) == stop["id"] == _stop_of(db, Document, note["id"])
+    _move(pg_client, world, "document", [invoice["id"]], to=None)
+    assert _stop_of(db, Document, invoice["id"]) is None and _stop_of(db, Document, note["id"]) is None
+
+
+def test_every_revision_of_a_quote_travels_together_but_a_new_version_is_its_own_quote(pg_client, world, s3, gotenberg_stub):
+    db = world["db"]
+    first = _finalized_quote(pg_client, world)
+    # r2 shares the number and the chain, so it is the same quote
+    response = pg_client.post(f"/quotes/{first['id']}/revise", headers=_h(world), json={"reason": "Customer changed the days"})
+    assert response.status_code == 201, response.text
+    second = response.json()
+    # "New version" (V2) is an independent quote, and stays where it is
+    other = pg_client.post(f"/quotes/{first['id']}/new-version", headers=_h(world), json={})
+    assert other.status_code in (200, 201), other.text
+    stop = _stop(pg_client, world)
+    result = _move(pg_client, world, "document", [second["id"]], to=stop["id"])
+    assert result["changed"] == 2
+    assert _stop_of(db, Document, first["id"]) == stop["id"] == _stop_of(db, Document, second["id"])
+    assert _stop_of(db, Document, other.json()["id"]) is None
+
+
+def test_invoices_made_from_a_quote_stay_put_and_the_window_says_so(pg_client, world, s3, gotenberg_stub):
+    db = world["db"]
+    quote = _finalized_quote(pg_client, world)
+    invoice = _invoice_from(pg_client, world, quote)
+    stop = _stop(pg_client, world)
+    preview = _move(pg_client, world, "document", [quote["id"]], to=stop["id"], confirm=False)
+    assert any("1 invoice(s) made from these quotes stay where they are" in n for n in preview["notes"])
+    _move(pg_client, world, "document", [quote["id"]], to=stop["id"])
+    assert _stop_of(db, Document, invoice["id"]) is None
+
+
+def test_a_strip_takes_its_call_sheets_note_with_it(pg_client, world):
+    db = world["db"]
+    from apps.api.models.project import Project
+
+    strip = make_project_block(db, world["company"], _row(db, Project, _project(world)), label="Shoot")
+    db.commit()
+    stop = _stop(pg_client, world)
+    preview = _move(pg_client, world, "strip", [str(strip.id)], to=stop["id"], confirm=False)
+    assert any("takes its crew, equipment" in n for n in preview["notes"])
+
+
+def test_a_move_names_a_stop_of_this_project_that_is_in_use(pg_client, world, s3, gotenberg_stub):
+    quote = _finalized_quote(pg_client, world)
+    stop = _stop(pg_client, world)
+    # a stop that does not exist, and one that exists but is retired
+    missing = pg_client.post(
+        f"/projects/{_project(world)}/stops/move", headers=_h(world),
+        json={"kind": "document", "ids": [quote["id"]], "to_stop_id": str(uuid.uuid4()), "confirm": True},
+    )
+    assert missing.status_code == 404
+    pg_client.post(f"/projects/{_project(world)}/stops/{stop['id']}/retire", headers=_h(world))
+    retired = pg_client.post(
+        f"/projects/{_project(world)}/stops/move", headers=_h(world),
+        json={"kind": "document", "ids": [quote["id"]], "to_stop_id": stop["id"], "confirm": True},
+    )
+    assert retired.status_code == 409 and "retired" in retired.json()["detail"]
+
+
+def test_a_row_of_another_project_cannot_be_moved_through_this_one(pg_client, world, s3, gotenberg_stub):
+    other = pg_client.post(
+        "/projects", headers=_h(world), json={"name": "Other job", "start_date": "2026-09-01"}
+    ).json()
+    budget = pg_client.post(f"/projects/{other['id']}/budgets", headers=_h(world), json={"name": "Elsewhere"}).json()
+    stop = _stop(pg_client, world)
+    response = pg_client.post(
+        f"/projects/{_project(world)}/stops/move", headers=_h(world),
+        json={"kind": "budget", "ids": [budget["id"]], "to_stop_id": stop["id"], "confirm": True},
+    )
+    assert response.status_code == 404
+    assert _stop_of(world["db"], Budget, budget["id"]) is None
+
+
+# ─── Retiring ───────────────────────────────────────────────────────────────
+
+
+def test_a_stop_with_an_open_document_cannot_be_retired_and_the_sentence_names_it(pg_client, world, s3, gotenberg_stub):
+    invoice = _final_invoice(pg_client, world)  # finalized and unpaid: open
+    stop = _stop(pg_client, world)
+    _move(pg_client, world, "document", [invoice["id"]], to=stop["id"])
+    refused = pg_client.post(f"/projects/{_project(world)}/stops/{stop['id']}/retire", headers=_h(world))
+    assert refused.status_code == 409
+    detail = refused.json()["detail"]
+    assert invoice["number"] in detail and "Stop 1 still has 1 open document" in detail
+    assert _stops(pg_client, world)["stops"][0]["is_active"] is True
+
+
+def test_a_paid_stop_can_be_retired_restored_and_left_out_of_the_list_while_retired(pg_client, world, s3, gotenberg_stub):
+    from .test_invoices_api import _pay
+
+    invoice = _final_invoice(pg_client, world)
+    stop = _stop(pg_client, world)
+    _move(pg_client, world, "document", [invoice["id"]], to=stop["id"])
+    _pay(pg_client, world, invoice["id"], invoice["totals"]["gross"])
+    done = pg_client.post(f"/projects/{_project(world)}/stops/{stop['id']}/retire", headers=_h(world))
+    assert done.status_code == 200 and done.json()["is_active"] is False
+    assert _stops(pg_client, world)["stops"] == []
+    assert [s["id"] for s in _stops(pg_client, world, include_retired=True)["stops"]] == [stop["id"]]
+    back = pg_client.post(f"/projects/{_project(world)}/stops/{stop['id']}/restore", headers=_h(world))
+    assert back.json()["is_active"] is True
+
+
+def test_a_draft_listed_under_a_stop_blocks_retiring_it(pg_client, world, s3, gotenberg_stub):
+    draft = _create(pg_client, world, _factors_budget(pg_client, world))
+    stop = _stop(pg_client, world)
+    _move(pg_client, world, "document", [draft["id"]], to=stop["id"])
+    assert pg_client.post(f"/projects/{_project(world)}/stops/{stop['id']}/retire", headers=_h(world)).status_code == 409
+
+
+# ─── Who may ────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("role", VIEW_ROLES)
+def test_everyone_who_sees_projects_sees_stops(pg_client, world, role):
+    _stop(pg_client, world)
+    assert len(_stops(pg_client, world, role=role)["stops"]) == 1
+
+
+@pytest.mark.parametrize("role", [r.value for r in CompanyRole if r.value not in EDIT_ROLES])
+def test_only_the_edit_roles_add_change_retire_or_move(pg_client, world, role, s3, gotenberg_stub):
+    stop = _stop(pg_client, world)
+    quote = _finalized_quote(pg_client, world)
+    base = f"/projects/{_project(world)}/stops"
+    headers = _h(world, role)
+    assert pg_client.post(base, headers=headers, json={"name": "Nope"}).status_code == 404
+    assert pg_client.patch(f"{base}/{stop['id']}", headers=headers, json={"name": "Nope"}).status_code == 404
+    assert pg_client.post(f"{base}/{stop['id']}/retire", headers=headers).status_code == 404
+    assert pg_client.post(
+        f"{base}/move", headers=headers, json={"kind": "document", "ids": [quote["id"]], "to_stop_id": stop["id"], "confirm": True}
+    ).status_code == 404
+    assert _stop_of(world["db"], Document, quote["id"]) is None
+
+
+def test_a_company_of_another_owner_sees_none_of_it(pg_client, world):
+    _stop(pg_client, world)
+    response = pg_client.get(f"/projects/{_project(world)}/stops", headers=_h(world, "stranger"))
+    assert response.status_code == 404
+
+
+def test_there_is_no_delete_route_under_stops(client):
+    from fastapi.openapi.utils import get_openapi
+
+    from apps.api.main import app
+
+    schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+    deletes = [
+        path for path, item in schema["paths"].items() if "/stops" in path and "delete" in item
+    ]
+    assert deletes == []
+    assert any("/stops" in path for path in schema["paths"])  # the check looked at something
+
+
+# ─── New rows are created in the stop they are made in ──────────────────────
+
+
+def test_a_budget_and_a_strip_can_be_created_in_a_stop_and_say_so(pg_client, world):
+    stop = _stop(pg_client, world)
+    budget = pg_client.post(
+        f"/projects/{_project(world)}/budgets", headers=_h(world), json={"name": "Hamburg", "stop_id": stop["id"]}
+    )
+    assert budget.status_code == 201, budget.text
+    assert budget.json()["stop_id"] == stop["id"]
+    strip = pg_client.post(
+        f"/projects/{_project(world)}/blocks", headers=_h(world),
+        json={"type": "shoot", "start_date": "2026-07-06", "end_date": "2026-07-08", "stop_id": stop["id"]},
+    )
+    assert strip.status_code == 201, strip.text
+    calendar = pg_client.get(f"/projects/{_project(world)}/calendar", headers=_h(world)).json()
+    assert [s["stop_id"] for s in calendar["strips"]] == [stop["id"]]
+    assert _stops(pg_client, world)["stops"][0]["counts"]["budgets"] == 1
+
+
+def test_a_stop_of_another_project_or_a_retired_one_is_refused_for_a_new_budget(pg_client, world):
+    other = pg_client.post("/projects", headers=_h(world), json={"name": "Other job", "start_date": "2026-09-01"}).json()
+    foreign = pg_client.post(
+        f"/projects/{other['id']}/stops", headers=_h(world), json={"name": "Not ours"}
+    ).json()
+    refused = pg_client.post(
+        f"/projects/{_project(world)}/budgets", headers=_h(world), json={"name": "X", "stop_id": foreign["id"]}
+    )
+    assert refused.status_code == 404
+    stop = _stop(pg_client, world)
+    pg_client.post(f"/projects/{_project(world)}/stops/{stop['id']}/retire", headers=_h(world))
+    retired = pg_client.post(
+        f"/projects/{_project(world)}/budgets", headers=_h(world), json={"name": "X", "stop_id": stop["id"]}
+    )
+    assert retired.status_code == 409 and "retired" in retired.json()["detail"]
+
+
+def test_a_quote_an_invoice_a_credit_note_and_a_revision_stay_in_the_stop_of_what_they_come_from(
+    pg_client, world, s3, gotenberg_stub
+):
+    db = world["db"]
+    stop = _stop(pg_client, world, "Stop 1 – Hamburg")
+    budget = _factors_budget(pg_client, world)
+    _move(pg_client, world, "budget", [budget["id"]], to=stop["id"])
+    quote = _create(pg_client, world, budget)
+    assert quote["stop_id"] == stop["id"] and quote["stop_name"] == "Stop 1 – Hamburg"
+    quote = _fin_quote(pg_client, world, quote["id"])
+    invoice = _invoice_from(pg_client, world, quote)
+    assert invoice["stop_id"] == stop["id"]
+    _patch(pg_client, world, invoice["id"], SERVICE_PERIOD)
+    invoice = _fin(pg_client, world, invoice["id"])
+    note = _credit(pg_client, world, invoice["id"])
+    assert note["stop_id"] == stop["id"]
+    revised = pg_client.post(f"/quotes/{quote['id']}/revise", headers=_h(world), json={"reason": "Customer changed the days"})
+    # an invoice was made from the quote, so it cannot be revised: the other copy is a new version
+    assert revised.status_code in (201, 409)
+    version = pg_client.post(f"/quotes/{quote['id']}/new-version", headers=_h(world), json={}).json()
+    assert version["stop_id"] == stop["id"]
+    listed = pg_client.get("/quotes", headers=_h(world), params={"project_id": _project(world)}).json()["quotes"]
+    assert {q["stop_name"] for q in listed} == {"Stop 1 – Hamburg"}
+
+
+def test_a_quote_without_a_budget_can_be_created_in_a_stop_of_its_project(pg_client, world):
+    stop = _stop(pg_client, world)
+    created = pg_client.post(
+        "/quotes", headers=_h(world),
+        json={"party_id": str(world["orf"].id), "project_id": _project(world), "stop_id": stop["id"]},
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["stop_id"] == stop["id"]
+    no_project = pg_client.post(
+        "/quotes", headers=_h(world), json={"party_id": str(world["orf"].id), "stop_id": stop["id"]}
+    )
+    assert no_project.status_code == 422 and "belongs to a project" in no_project.json()["detail"]
