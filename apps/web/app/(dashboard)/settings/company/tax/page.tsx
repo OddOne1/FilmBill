@@ -12,6 +12,9 @@ import Link from 'next/link'
 import { CompanySection, Field } from '@/components/settings/company-section'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
+import { CodeText } from '@/components/shared/code-text'
+import { useLocale, useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type {
   NoTaxCategoryOption,
   TaxIdCheckPolicy,
@@ -54,52 +57,44 @@ type Tab = 'codes' | 'test' | 'id-checks'
 /** The override kinds the screen offers, with the sentence that explains each. */
 const OVERRIDE_CHOICES: {
   value: '' | TaxOverrideKind
-  label: string
-  help: string
+  label: MessageKey
+  help: MessageKey | null
 }[] = [
-  { value: '', label: 'None', help: '' },
-  {
-    value: 'domestic_for_foreign_business',
-    label: 'Domestic rate for foreign business buyers',
-    help: 'SCOPE §6.3’s studio case: “Austrian VAT whatever the customer.” It does nothing on a domestic sale or for a private buyer — there the rules already answer the domestic rate.',
-  },
-  {
-    value: 'code',
-    label: 'Always this tax code',
-    help: 'Pins one code regardless of where the customer is.',
-  },
+  { value: '', label: 'tx.ov.none', help: null },
+  { value: 'domestic_for_foreign_business', label: 'tx.ov.domestic', help: 'tx.ov.domesticHelp' },
+  { value: 'code', label: 'tx.ov.code', help: 'tx.ov.codeHelp' },
 ]
 
 export default function TaxPage() {
+  const t = useT()
   // UI-3 part 5: the tab is held in the address.
   const [tab, setTab] = useUrlParam<Tab>('tab', 'codes', { allowed: ['codes', 'test', 'id-checks'] })
 
   return (
     <CompanySection
-      title="Tax"
+      title={t('tx.title')}
       group="accounting-tax"
       tab="/settings/company/tax"
       width="wide"
-      description="Tax codes, classes and rules for"
+      description={t('tx.desc')}
       // Reading is `company.view`; the Codes tab gates its own editing.
       permission="company.view"
     >
       <p className="rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary">
-        FilmBill <em>proposes</em> the tax and you decide. The rates and the
-        rules below arrived from a region pack and are yours to change — none
-        of them has been reviewed by a tax advisor.
+        {t('tx.intro1')} <em>{t('tx.intro2')}</em>
+        {t('tx.intro3')}
       </p>
 
       <div
         role="tablist"
-        aria-label="Tax"
+        aria-label={t('tx.title')}
         className="mt-5 flex gap-1 border-b border-border"
       >
         {(
           [
-            ['codes', 'Codes'],
-            ['test', 'Test a case'],
-            ['id-checks', 'ID checks'],
+            ['codes', t('tx.tab.codes')],
+            ['test', t('tx.tab.test')],
+            ['id-checks', t('tx.tab.ids')],
           ] as [Tab, string][]
         ).map(([value, label]) => (
           <button
@@ -141,6 +136,7 @@ function needsARate(code: TaxCode): boolean {
 }
 
 function CodesTab() {
+  const t = useT()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   const { can } = usePermissions()
   const canEdit = can('company.settings.edit')
@@ -170,12 +166,12 @@ function CodesTab() {
       setError(null)
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.detail : 'Could not load the tax codes',
+        err instanceof ApiError ? err.detail : t('tx.loadFailed'),
       )
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   React.useEffect(() => {
     void refresh(true)
@@ -202,7 +198,7 @@ function CodesTab() {
     return (
       <div className="mt-6 flex items-center gap-2 p-4 text-sm text-text-tertiary">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Loading…
+        {t('common.loading')}
       </div>
     )
   }
@@ -226,12 +222,11 @@ function CodesTab() {
         data-testid="tax-codes-empty"
         className="mt-6 rounded-md border border-border px-3 py-4 text-sm text-text-secondary"
       >
-        Your company has no tax codes yet because it has no country. Set it in{' '}
+        {t('tx.noCodes1')}{' '}
         <Link href="/settings/company" className="text-accent underline">
-          Settings → Company
+          {t('tx.noCodesLink')}
         </Link>{' '}
-        and its rates are installed — Austria, Germany, or two blank rates you
-        fill in yourself.
+        {t('tx.noCodes2')}
       </p>
     )
   }
@@ -240,15 +235,14 @@ function CodesTab() {
     <div className="mt-6 space-y-8">
       {!canEdit && (
         <p className="rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary">
-          You can read these but not change them — adding or changing a rate
-          needs the company settings permission.
+          {t('tx.readOnly')}
         </p>
       )}
 
       <section>
         <SectionHeader
-          title="Rates"
-          hint="What an item is labelled with. Each rate is a tax class and the code that carries its percentage."
+          title={t('tx.rates')}
+          hint={t('tx.ratesHint')}
           action={
             canEdit ? (
               <button
@@ -257,7 +251,7 @@ function CodesTab() {
                 onClick={() => setAdding('rate')}
                 className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-sm text-text-primary hover:bg-bg-hover"
               >
-                <Plus className="h-3.5 w-3.5" /> Add rate
+                <Plus className="h-3.5 w-3.5" /> {t('tx.addRate')}
               </button>
             ) : null
           }
@@ -281,8 +275,8 @@ function CodesTab() {
 
       <section>
         <SectionHeader
-          title="No-tax cases"
-          hint="Reverse charge, exports, exemptions. Not a property of an item — picked per customer, per item or per document."
+          title={t('tx.noTax')}
+          hint={t('tx.noTaxHint')}
           action={
             canEdit ? (
               <button
@@ -291,7 +285,7 @@ function CodesTab() {
                 onClick={() => setAdding('no-tax')}
                 className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-sm text-text-primary hover:bg-bg-hover"
               >
-                <Plus className="h-3.5 w-3.5" /> Add no-tax case
+                <Plus className="h-3.5 w-3.5" /> {t('tx.addNoTax')}
               </button>
             ) : null
           }
@@ -369,6 +363,7 @@ function ActivityButton({
   onToggle: (next: boolean) => Promise<void>
   testId: string
 }) {
+  const t = useT()
   const [busy, setBusy] = React.useState(false)
   return (
     <button
@@ -385,7 +380,7 @@ function ActivityButton({
       }}
       className="rounded-md border border-border px-2 py-1 text-xs text-text-secondary hover:bg-bg-hover disabled:opacity-50"
     >
-      {busy ? '…' : active ? 'Deactivate' : 'Activate'}
+      {busy ? '…' : active ? t('tx.deactivate') : t('tx.activate')}
     </button>
   )
 }
@@ -401,6 +396,7 @@ function RateRow({
   canEdit: boolean
   onSaved: () => Promise<void>
 }) {
+  const t = useT()
   const [open, setOpen] = React.useState(false)
   const [label, setLabel] = React.useState(taxClass.label)
   const [rate, setRate] = React.useState(code.rate)
@@ -437,7 +433,7 @@ function RateRow({
       await onSaved()
     } catch (err) {
       setMessage(
-        err instanceof ApiError ? err.detail : 'Could not save this rate',
+        err instanceof ApiError ? err.detail : t('tx.rateSaveFailed'),
       )
     } finally {
       setSaving(false)
@@ -457,7 +453,7 @@ function RateRow({
       setMessage(
         err instanceof ApiError
           ? err.detail
-          : 'Could not change whether this rate is active',
+          : t('tx.rateActiveFailed'),
       )
     }
   }
@@ -471,7 +467,7 @@ function RateRow({
         <span className="flex-1 truncate text-sm text-text-secondary">
           {taxClass.label}
           {taxClass.is_custom && (
-            <span className="ml-2 text-xs text-text-tertiary">added here</span>
+            <span className="ml-2 text-xs text-text-tertiary">{t('tx.addedHere')}</span>
           )}
         </span>
         <span className="w-20 text-right font-mono text-sm text-text-primary">
@@ -479,9 +475,9 @@ function RateRow({
         </span>
         <span className="w-24 text-right text-xs">
           {taxClass.is_active ? (
-            <span className="text-text-tertiary">Active</span>
+            <span className="text-text-tertiary">{t('tx.active')}</span>
           ) : (
-            <span className="text-status-warning">Inactive</span>
+            <span className="text-status-warning">{t('tx.inactive')}</span>
           )}
         </span>
         {canEdit && (
@@ -491,7 +487,7 @@ function RateRow({
               onClick={() => setOpen(!open)}
               className="rounded-md border border-border px-2 py-1 text-xs text-text-secondary hover:bg-bg-hover"
             >
-              Edit
+              {t('tx.edit')}
             </button>
             <ActivityButton
               active={taxClass.is_active}
@@ -508,9 +504,7 @@ function RateRow({
           data-testid={`tax-code-needs-rate-${code.code}`}
           className="border-t border-border bg-status-warning/10 px-3 py-2 text-xs text-status-warning"
         >
-          Set your rate. This rate is 0 % and switched off, so nothing can be
-          proposed from it until you enter the percentage for your country and
-          activate it.
+          {t('tx.needsRate')}
         </p>
       )}
 
@@ -535,13 +529,13 @@ function RateRow({
       {open && canEdit && (
         <div className="space-y-4 border-t border-border p-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name" hint="What the item picker shows.">
+            <Field label={t('tx.name')} hint={t('tx.nameHint')}>
               <Input
                 value={label}
                 onChange={(event) => setLabel(event.target.value)}
               />
             </Field>
-            <Field label="Rate (%)" hint="A percent, not a factor: 20 means 20 %.">
+            <Field label={t('tx.rateLabel')} hint={t('tx.rateHint')}>
               <Input
                 value={rate}
                 inputMode="decimal"
@@ -550,9 +544,7 @@ function RateRow({
             </Field>
           </div>
           <p className="text-xs text-text-tertiary">
-            The code <span className="font-mono">{code.code}</span> cannot be
-            changed. Documents that used it keep a copy, so renaming it would
-            restate invoices that are already issued.
+            <CodeText text={t('tx.codeFixed', { code: code.code })} />
           </p>
           <button
             type="button"
@@ -560,7 +552,7 @@ function RateRow({
             disabled={saving || !dirty}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
           >
-            {saving ? 'Saving…' : dirty ? 'Save' : 'No changes'}
+            {saving ? t('settings.saving') : dirty ? t('tx.save') : t('tx.noChanges')}
           </button>
         </div>
       )}
@@ -579,6 +571,8 @@ function NoTaxRow({
   canEdit: boolean
   onSaved: () => Promise<void>
 }) {
+  const t = useT()
+  const language = useLocale()
   const [open, setOpen] = React.useState(false)
   const [name, setName] = React.useState(code.name)
   const [notes, setNotes] = React.useState<Record<string, string>>(() => ({
@@ -613,7 +607,7 @@ function NoTaxRow({
       await onSaved()
     } catch (err) {
       setMessage(
-        err instanceof ApiError ? err.detail : 'Could not save this case',
+        err instanceof ApiError ? err.detail : t('tx.caseSaveFailed'),
       )
     } finally {
       setSaving(false)
@@ -629,7 +623,7 @@ function NoTaxRow({
       setMessage(
         err instanceof ApiError
           ? err.detail
-          : 'Could not change whether this case is active',
+          : t('tx.caseActiveFailed'),
       )
     }
   }
@@ -644,26 +638,26 @@ function NoTaxRow({
           {code.name}
         </span>
         <span className="w-56 truncate text-xs text-text-tertiary">
-          {kind ? (kind.labels.en ?? code.category) : code.category}
+          {kind ? (kind.labels[language] ?? kind.labels.en ?? code.category) : code.category}
         </span>
         <span className="w-36 text-right text-xs">
           {Object.keys(code.legal_notes).length === 0 ? (
-            <span className="text-text-tertiary">No legal note</span>
+            <span className="text-text-tertiary">{t('tx.noNote')}</span>
           ) : code.notes_reviewed ? (
             <span className="inline-flex items-center gap-1 text-status-success">
-              <Check className="h-3 w-3" /> Note reviewed
+              <Check className="h-3 w-3" /> {t('tx.noteReviewed')}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 text-status-warning">
-              <AlertTriangle className="h-3 w-3" /> Note not reviewed
+              <AlertTriangle className="h-3 w-3" /> {t('tx.noteNotReviewed')}
             </span>
           )}
         </span>
         <span className="w-20 text-right text-xs">
           {code.is_active ? (
-            <span className="text-text-tertiary">Active</span>
+            <span className="text-text-tertiary">{t('tx.active')}</span>
           ) : (
-            <span className="text-status-warning">Inactive</span>
+            <span className="text-status-warning">{t('tx.inactive')}</span>
           )}
         </span>
         {canEdit && (
@@ -673,7 +667,7 @@ function NoTaxRow({
               onClick={() => setOpen(!open)}
               className="rounded-md border border-border px-2 py-1 text-xs text-text-secondary hover:bg-bg-hover"
             >
-              Edit
+              {t('tx.edit')}
             </button>
             <ActivityButton
               active={code.is_active}
@@ -690,9 +684,7 @@ function NoTaxRow({
           data-testid={`tax-code-needs-rate-${code.code}`}
           className="border-t border-border bg-status-warning/10 px-3 py-2 text-xs text-status-warning"
         >
-          Set your rate. This rate is 0 % and switched off, so nothing can be
-          proposed from it until you enter the percentage for your country and
-          activate it.
+          {t('tx.needsRate')}
         </p>
       )}
 
@@ -708,26 +700,24 @@ function NoTaxRow({
 
       {open && canEdit && (
         <div className="space-y-4 border-t border-border p-4">
-          <Field label="Name">
+          <Field label={t('tx.name')}>
             <Input
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
           </Field>
           <p className="text-xs text-text-tertiary">
-            The kind (<span className="font-mono">{code.category}</span>) and
-            the code cannot be changed. Both go into e-invoices, where a
-            recipient&rsquo;s system validates them.
+            <CodeText text={t('tx.kindFixed', { category: code.category })} />
           </p>
           <div className="space-y-2">
             <p className="text-xs font-medium text-text-secondary">
-              Legal note, per language
+              {t('tx.legalNote')}
             </p>
             {languages.map((lang) => (
               <Field key={lang} label={lang.toUpperCase()}>
                 <Input
                   value={notes[lang] ?? ''}
-                  placeholder="No note in this language"
+                  placeholder={t('tx.noNotePh')}
                   onChange={(event) => {
                     const next = { ...notes }
                     if (event.target.value === '') delete next[lang]
@@ -746,10 +736,9 @@ function NoTaxRow({
               className="mt-0.5"
             />
             <span>
-              This note has been reviewed
+              {t('tx.reviewed')}
               <span className="block text-xs text-text-tertiary">
-                The wording is yours and yours to be right about. Check it
-                with your tax advisor, then tick this.
+                {t('tx.reviewedHelp')}
               </span>
             </span>
           </label>
@@ -759,7 +748,7 @@ function NoTaxRow({
             disabled={saving || !dirty}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
           >
-            {saving ? 'Saving…' : dirty ? 'Save' : 'No changes'}
+            {saving ? t('settings.saving') : dirty ? t('tx.save') : t('tx.noChanges')}
           </button>
         </div>
       )}
@@ -778,6 +767,7 @@ function AddPanel({
   children: React.ReactNode
   onClose: () => void
 }) {
+  const t = useT()
   return (
     <div
       role="dialog"
@@ -791,7 +781,7 @@ function AddPanel({
           onClick={onClose}
           className="rounded-md border border-border px-2 py-1 text-xs text-text-secondary hover:bg-bg-hover"
         >
-          Cancel
+          {t('tx.cancel')}
         </button>
       </div>
       <div className="mt-4 space-y-4">{children}</div>
@@ -806,6 +796,7 @@ function AddRateDialog({
   onClose: () => void
   onCreated: () => Promise<void>
 }) {
+  const t = useT()
   const [label, setLabel] = React.useState('')
   const [rate, setRate] = React.useState('')
   const [code, setCode] = React.useState('')
@@ -824,7 +815,7 @@ function AddRateDialog({
       await onCreated()
     } catch (err) {
       setMessage(
-        err instanceof ApiError ? err.detail : 'Could not add this rate',
+        err instanceof ApiError ? err.detail : t('tx.addRateFailed'),
       )
     } finally {
       setSaving(false)
@@ -832,25 +823,22 @@ function AddRateDialog({
   }
 
   return (
-    <AddPanel title="Add rate" onClose={onClose}>
+    <AddPanel title={t('tx.addRate')} onClose={onClose}>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Name" hint="What the item picker shows.">
+        <Field label={t('tx.name')} hint={t('tx.nameHint')}>
           <Input
             value={label}
             onChange={(event) => setLabel(event.target.value)}
           />
         </Field>
-        <Field label="Rate (%)" hint="Above 0 and below 100.">
+        <Field label={t('tx.rateLabel')} hint={t('tx.rateAboveZero')}>
           <Input
             value={rate}
             inputMode="decimal"
             onChange={(event) => setRate(event.target.value)}
           />
         </Field>
-        <Field
-          label="Code (optional)"
-          hint="Left empty, the server names it after your country and the rate."
-        >
+        <Field label={t('tx.codeOptional')} hint={t('tx.codeRateHint')}>
           <Input
             value={code}
             onChange={(event) => setCode(event.target.value.toUpperCase())}
@@ -858,9 +846,7 @@ function AddRateDialog({
         </Field>
       </div>
       <p className="text-xs text-text-tertiary">
-        A rate is a tax class plus its code, created together. It is a
-        standard-rated code (<span className="font-mono">S</span>) whatever
-        the percentage — that is what a reduced rate is.
+        <CodeText text={t('tx.rateExplain')} />
       </p>
       {message && (
         <p
@@ -878,7 +864,7 @@ function AddRateDialog({
         disabled={saving || !label.trim() || !rate.trim()}
         className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
       >
-        {saving ? 'Adding…' : 'Add rate'}
+        {saving ? t('tx.adding') : t('tx.addRate')}
       </button>
     </AddPanel>
   )
@@ -893,6 +879,8 @@ function AddNoTaxCaseDialog({
   onClose: () => void
   onCreated: () => Promise<void>
 }) {
+  const t = useT()
+  const language = useLocale()
   const [category, setCategory] = React.useState<string>('')
   const [label, setLabel] = React.useState('')
   const [code, setCode] = React.useState('')
@@ -915,7 +903,7 @@ function AddNoTaxCaseDialog({
       await onCreated()
     } catch (err) {
       setMessage(
-        err instanceof ApiError ? err.detail : 'Could not add this case',
+        err instanceof ApiError ? err.detail : t('tx.addCaseFailed'),
       )
     } finally {
       setSaving(false)
@@ -923,21 +911,18 @@ function AddNoTaxCaseDialog({
   }
 
   return (
-    <AddPanel title="Add no-tax case" onClose={onClose}>
-      <Field
-        label="Kind"
-        hint="One of six. These go into e-invoices, where the recipient's system validates them — which is why the list is fixed."
-      >
+    <AddPanel title={t('tx.addNoTax')} onClose={onClose}>
+      <Field label={t('tx.kind')} hint={t('tx.kindHint')}>
         <select
-          aria-label="Kind"
+          aria-label={t('tx.kind')}
           value={category}
           onChange={(event) => setCategory(event.target.value)}
           className="w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
         >
-          <option value="">Choose a kind…</option>
+          <option value="">{t('tx.chooseKind')}</option>
           {categories.map((entry) => (
             <option key={entry.category} value={entry.category}>
-              {entry.category} — {entry.labels.en}
+              {entry.category} — {entry.labels[language] ?? entry.labels.en}
             </option>
           ))}
         </select>
@@ -947,24 +932,21 @@ function AddNoTaxCaseDialog({
           data-testid="tax-no-tax-kind-help"
           className="rounded-md border border-border bg-bg-primary px-3 py-2 text-xs text-text-secondary"
         >
-          <span className="block">{chosen.labels.en}</span>
+          <span className="block">{chosen.labels[language] ?? chosen.labels.en}</span>
           <span className="mt-1 block text-text-tertiary">
-            {chosen.labels.de}
+            {language === 'de' ? chosen.labels.en : chosen.labels.de}
           </span>
         </p>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name" hint="What you will recognise in a picker.">
+        <Field label={t('tx.name')} hint={t('tx.caseNameHint')}>
           <Input
             value={label}
             onChange={(event) => setLabel(event.target.value)}
           />
         </Field>
-        <Field
-          label="Code (optional)"
-          hint="Left empty, the server names it after your country and the kind."
-        >
+        <Field label={t('tx.codeOptional')} hint={t('tx.codeCaseHint')}>
           <Input
             value={code}
             onChange={(event) => setCode(event.target.value.toUpperCase())}
@@ -974,13 +956,13 @@ function AddNoTaxCaseDialog({
 
       <div className="space-y-2">
         <p className="text-xs font-medium text-text-secondary">
-          Legal note, per language
+          {t('tx.legalNote')}
         </p>
         {['de', 'en'].map((lang) => (
           <Field key={lang} label={lang.toUpperCase()}>
             <Input
               value={notes[lang] ?? ''}
-              placeholder="The sentence printed beside the amount"
+              placeholder={t('tx.printedPh')}
               onChange={(event) => {
                 const next = { ...notes }
                 if (event.target.value === '') delete next[lang]
@@ -996,9 +978,7 @@ function AddNoTaxCaseDialog({
         data-testid="tax-no-tax-responsibility"
         className="rounded-md border border-status-warning/40 bg-status-warning/10 px-3 py-2 text-xs text-status-warning"
       >
-        This wording is yours and yours to be right about. FilmBill does not
-        check it and cannot — have it confirmed by your tax advisor before you
-        send an invoice carrying it.
+        {t('tx.responsibility')}
       </p>
 
       {message && (
@@ -1017,7 +997,7 @@ function AddNoTaxCaseDialog({
         disabled={saving || !label.trim() || !category}
         className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
       >
-        {saving ? 'Adding…' : 'Add no-tax case'}
+        {saving ? t('tx.adding') : t('tx.addNoTax')}
       </button>
     </AddPanel>
   )
@@ -1049,6 +1029,26 @@ const EMPTY_CASE: CaseDraft = {
   party_override_code: '',
 }
 
+/** A translated sentence with **bold** spans and `code` spans. */
+function RichText({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/)
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.startsWith('**') ? (
+          <strong key={index}>{part.slice(2, -2)}</strong>
+        ) : part.startsWith('`') ? (
+          <span key={index} className="font-mono">
+            {part.slice(1, -1)}
+          </span>
+        ) : (
+          <React.Fragment key={index}>{part}</React.Fragment>
+        ),
+      )}
+    </>
+  )
+}
+
 function overrideBody(
   kind: '' | TaxOverrideKind,
   code: string,
@@ -1059,6 +1059,7 @@ function overrideBody(
 }
 
 function TestTab() {
+  const t = useT()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   const [draft, setDraft] = React.useState<CaseDraft>(EMPTY_CASE)
   // P1b: take the buyer from a real party instead of typing one.
@@ -1087,11 +1088,11 @@ function TestTab() {
         setError(
           err instanceof ApiError
             ? err.detail
-            : 'Could not load this company’s tax configuration',
+            : t('tx.t.loadFailed'),
         )
       }
     })()
-  }, [activeCompanyId])
+  }, [activeCompanyId, t])
 
   // The party list, for the "take the buyer from" selector. Loaded once —
   // a company has tens of customers, not thousands, and the selector is a
@@ -1135,11 +1136,11 @@ function TestTab() {
         setError(
           err instanceof ApiError
             ? err.detail
-            : 'That contact’s details could not be read. Try again.',
+            : t('tx.t.contactFailed'),
         )
       }
     })()
-  }, [fromPartyId])
+  }, [fromPartyId, t])
 
   // The proposal, from the API, debounced. Every option change asks the
   // server — there is no local evaluation to fall back on, by design.
@@ -1168,14 +1169,14 @@ function TestTab() {
       } catch (err) {
         setProposal(null)
         setError(
-          err instanceof ApiError ? err.detail : 'Could not propose a tax',
+          err instanceof ApiError ? err.detail : t('tx.t.proposeFailed'),
         )
       } finally {
         setPending(false)
       }
     }, 250)
     return () => clearTimeout(handle)
-  }, [draft, activeCompanyId])
+  }, [draft, activeCompanyId, t])
 
   function set<K extends keyof CaseDraft>(key: K, value: CaseDraft[K]) {
     setDraft((current) => ({ ...current, [key]: value }))
@@ -1205,31 +1206,25 @@ function TestTab() {
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-2">
       <div className="space-y-4">
-        <Field
-          label="Seller country"
-          hint="Your company’s country, from the Company screen. It cannot be changed here — a proposal for a company you are not would be a rate somebody could invoice."
-        >
+        <Field label={t('tx.t.seller')} hint={t('tx.t.sellerHint')}>
           <Input
-            aria-label="Seller country"
+            aria-label={t('tx.t.seller')}
             value={countryLabel(proposal?.seller_country)}
-            placeholder="Not set"
+            placeholder={t('tx.t.notSet')}
             readOnly
             disabled
           />
         </Field>
 
         {parties.length > 0 && (
-          <Field
-            label="Take buyer from a contact"
-            hint="Fills the buyer fields from what a document to that contact would actually use — inheritance included."
-          >
+          <Field label={t('tx.t.fromContact')} hint={t('tx.t.fromContactHint')}>
             <select
-              aria-label="Take buyer from a contact"
+              aria-label={t('tx.t.fromContact')}
               value={fromPartyId}
               onChange={(event) => setFromPartyId(event.target.value)}
               className="w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
             >
-              <option value="">Type the buyer by hand</option>
+              <option value="">{t('tx.t.byHand')}</option>
               {parties.map((entry) => (
                 <option key={entry.id} value={entry.id}>
                   {entry.name} ({entry.type})
@@ -1240,15 +1235,11 @@ function TestTab() {
         )}
 
         <Field
-          label="Buyer country"
-          hint={
-            resolved
-              ? undefined
-              : 'Type the name or its code, e.g. Germany or DEU.'
-          }
+          label={t('tx.t.buyerCountry')}
+          hint={resolved ? undefined : t('tx.t.buyerCountryHint')}
         >
           <CountrySelect
-            aria-label="Buyer country"
+            aria-label={t('tx.t.buyerCountry')}
             allowEmpty
             value={draft.buyer_country}
             disabled={resolved !== null}
@@ -1260,20 +1251,23 @@ function TestTab() {
             data-testid="tax-buyer-from-party"
             className="rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary"
           >
-            From <strong>{String(resolved.names.organisation ?? resolved.names[resolved.own_level])}</strong>:
-            country {countryLabel(resolved.tax_country.value as string | null) || '—'} (from{' '}
-            {resolved.tax_country.source ?? 'nowhere'}), VAT ID{' '}
-            {String(resolved.vat_id.value ?? '—')} (from{' '}
-            {resolved.vat_id.source ?? 'nowhere'}),{' '}
-            {resolved.vat_verified.value ? 'verified' : 'not verified'},
-            treated as {resolved.buyer_type}. The fields are read-only while a
-            contact is chosen.
+            <RichText
+              text={t('tx.t.fromParty', {
+                name: String(resolved.names.organisation ?? resolved.names[resolved.own_level]),
+                country: countryLabel(resolved.tax_country.value as string | null) || '—',
+                countrySource: resolved.tax_country.source ?? t('tx.t.nowhere'),
+                vatId: String(resolved.vat_id.value ?? '—'),
+                vatSource: resolved.vat_id.source ?? t('tx.t.nowhere'),
+                verified: resolved.vat_verified.value ? t('tx.t.verified') : t('tx.t.notVerified'),
+                buyerType: resolved.buyer_type,
+              })}
+            />
           </p>
         )}
 
-        <Field label="Buyer">
+        <Field label={t('tx.t.buyer')}>
           <select
-            aria-label="Buyer"
+            aria-label={t('tx.t.buyer')}
             value={draft.buyer_type}
             disabled={resolved !== null}
             onChange={(event) =>
@@ -1281,8 +1275,8 @@ function TestTab() {
             }
             className="w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
           >
-            <option value="business">Business</option>
-            <option value="private">Private</option>
+            <option value="business">{t('tx.t.business')}</option>
+            <option value="private">{t('tx.t.private')}</option>
           </select>
         </Field>
 
@@ -1295,35 +1289,32 @@ function TestTab() {
             className="mt-0.5"
           />
           <span>
-            VAT ID verified
+            {t('tx.t.vatVerified')}
             <span className="block text-xs text-text-tertiary">
               {draft.buyer_type === 'business'
-                ? 'Only a verified ID gets a reverse charge proposed.'
-                : 'A private buyer has no VAT ID to verify.'}
+                ? t('tx.t.vatNeeds')
+                : t('tx.t.vatPrivate')}
             </span>
           </span>
         </label>
 
-        <Field label="Supply">
+        <Field label={t('tx.t.supply')}>
           <select
-            aria-label="Supply"
+            aria-label={t('tx.t.supply')}
             value={draft.supply_kind}
             onChange={(event) =>
               set('supply_kind', event.target.value as 'goods' | 'services')
             }
             className="w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
           >
-            <option value="services">Services</option>
-            <option value="goods">Goods</option>
+            <option value="services">{t('tx.t.services')}</option>
+            <option value="goods">{t('tx.t.goods')}</option>
           </select>
         </Field>
 
-        <Field
-          label="Item tax class"
-          hint="What the item points at. The domestic rate comes from here."
-        >
+        <Field label={t('tx.t.itemClass')} hint={t('tx.t.itemClassHint')}>
           <select
-            aria-label="Item tax class"
+            aria-label={t('tx.t.itemClass')}
             value={draft.item_class}
             onChange={(event) => set('item_class', event.target.value)}
             className="w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
@@ -1340,7 +1331,7 @@ function TestTab() {
         </Field>
 
         <OverrideField
-          label="Item override"
+          label={t('tx.t.itemOverride')}
           kind={draft.item_override}
           code={draft.item_override_code}
           codes={activeCodes}
@@ -1348,7 +1339,7 @@ function TestTab() {
           onCode={(value) => set('item_override_code', value)}
         />
         <OverrideField
-          label="Contact override"
+          label={t('tx.t.contactOverride')}
           kind={draft.party_override}
           code={draft.party_override_code}
           codes={activeCodes}
@@ -1369,7 +1360,7 @@ function TestTab() {
         {!error && proposal === null && (
           <div className="flex items-center gap-2 p-4 text-sm text-text-tertiary">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Asking the server…
+            {t('tx.t.asking')}
           </div>
         )}
         {proposal && (
@@ -1399,10 +1390,11 @@ function OverrideField({
   onKind: (value: '' | TaxOverrideKind) => void
   onCode: (value: string) => void
 }) {
+  const t = useT()
   const choice = OVERRIDE_CHOICES.find((entry) => entry.value === kind)
   return (
     <div className="space-y-2">
-      <Field label={label} hint={choice?.help || undefined}>
+      <Field label={label} hint={choice?.help ? t(choice.help) : undefined}>
         <select
           aria-label={label}
           value={kind}
@@ -1411,20 +1403,20 @@ function OverrideField({
         >
           {OVERRIDE_CHOICES.map((entry) => (
             <option key={entry.value} value={entry.value}>
-              {entry.label}
+              {t(entry.label)}
             </option>
           ))}
         </select>
       </Field>
       {kind === 'code' && (
-        <Field label={`${label} — tax code`}>
+        <Field label={t('tx.t.taxCode', { label })}>
           <select
-            aria-label={`${label} — tax code`}
+            aria-label={t('tx.t.taxCode', { label })}
             value={code}
             onChange={(event) => onCode(event.target.value)}
             className="w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
           >
-            <option value="">Pick a code…</option>
+            <option value="">{t('tx.t.pickCode')}</option>
             {codes.map((entry) => (
               <option key={entry.id} value={entry.code}>
                 {entry.code} — {entry.name}
@@ -1446,6 +1438,7 @@ function ProposalPanel({
   pending: boolean
   ruleByPosition: Map<number, TaxRule>
 }) {
+  const t = useT()
   const rule =
     proposal.applied_rule_position === null ||
     proposal.applied_rule_position === undefined
@@ -1467,7 +1460,7 @@ function ProposalPanel({
           className="flex items-start gap-2 text-sm font-medium text-status-error"
         >
           <ShieldQuestion className="mt-0.5 h-4 w-4 shrink-0" />
-          Nothing can be proposed for this case.
+          {t('tx.t.blocked')}
         </p>
       ) : (
         <>
@@ -1490,7 +1483,7 @@ function ProposalPanel({
             (warning) => warning.code === TAX_WARNING_NOTE_NOT_REVIEWED,
           ) && (
             <span className="mt-1 block text-xs text-status-warning">
-              Not reviewed
+              {t('tx.t.notReviewed')}
             </span>
           )}
         </p>
@@ -1499,18 +1492,18 @@ function ProposalPanel({
       {proposal.applied_rule && (
         <p className="mt-3 text-sm text-text-secondary">
           {proposal.applied_rule.startsWith('override:') ? (
-            <>
-              Decided by the{' '}
-              <strong>
-                {proposal.applied_rule === 'override:item' ? 'item' : 'contact'}
-              </strong>{' '}
-              override.
-            </>
+            <RichText
+              text={t('tx.t.decidedBy', {
+                which: proposal.applied_rule === 'override:item' ? t('tx.t.itemWord') : t('tx.t.contactWord'),
+              })}
+            />
           ) : (
-            <>
-              Decided by rule {proposal.applied_rule_position}:{' '}
-              <strong>{rule?.name ?? proposal.applied_rule}</strong>
-            </>
+            <RichText
+              text={t('tx.t.decidedRule', {
+                position: String(proposal.applied_rule_position),
+                name: rule?.name ?? proposal.applied_rule ?? '',
+              })}
+            />
           )}
         </p>
       )}
@@ -1521,17 +1514,20 @@ function ProposalPanel({
           className="mt-3 rounded-md border border-status-warning/40 bg-status-warning/10 px-3 py-2 text-sm text-status-warning"
         >
           <p className="font-medium">
-            Without the override this would have been{' '}
-            <span className="font-mono">
-              {proposal.would_have_applied.code}
-            </span>{' '}
-            at {proposal.would_have_applied.rate} % —{' '}
-            {proposal.would_have_applied.treatment_label}.
+            <RichText
+              text={t('tx.t.without', {
+                code: proposal.would_have_applied.code ?? '',
+                rate: proposal.would_have_applied.rate ?? '',
+                label: proposal.would_have_applied.treatment_label ?? '',
+              })}
+            />
           </p>
           {proposal.would_have_applied.applied_rule_position !== null && (
             <p className="mt-0.5 text-xs">
-              Rule {proposal.would_have_applied.applied_rule_position}:{' '}
-              {proposal.would_have_applied.applied_rule}
+              {t('tx.t.ruleLine', {
+                position: proposal.would_have_applied.applied_rule_position ?? '',
+                name: proposal.would_have_applied.applied_rule ?? '',
+              })}
             </p>
           )}
         </div>
@@ -1558,7 +1554,7 @@ function ProposalPanel({
       {proposal.reasons.length > 0 && (
         <>
           <p className="mt-4 text-xs font-medium uppercase tracking-wide text-text-tertiary">
-            How it got there
+            {t('tx.t.how')}
           </p>
           <ol className="mt-1 space-y-1 text-sm text-text-secondary">
             {proposal.reasons.map((reason, index) => (
@@ -1588,6 +1584,7 @@ function ProposalPanel({
  * guessing which half to change.
  */
 function IdChecksTab() {
+  const t = useT()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   const canEdit = usePermissions().can('company.settings.edit')
 
@@ -1617,10 +1614,10 @@ function IdChecksTab() {
       setError(null)
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.detail : 'Could not load the policy',
+        err instanceof ApiError ? err.detail : t('tx.i.loadFailed'),
       )
     }
-  }, [])
+  }, [t])
 
   React.useEffect(() => {
     void load()
@@ -1646,7 +1643,7 @@ function IdChecksTab() {
       setPolicy(body)
       setSaved(true)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not save')
+      setError(err instanceof ApiError ? err.detail : t('tx.i.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -1660,7 +1657,7 @@ function IdChecksTab() {
             {error}
           </p>
         ) : (
-          <p className="text-sm text-text-tertiary">Loading…</p>
+          <p className="text-sm text-text-tertiary">{t('common.loading')}</p>
         )}
       </div>
     )
@@ -1678,21 +1675,18 @@ function IdChecksTab() {
   return (
     <div className="mt-6 max-w-xl space-y-5" data-testid="id-checks-tab">
       <p className="text-sm text-text-secondary">
-        A new or changed identifier is checked several times in its first
-        days, then at an interval. The first days matter because a{' '}
-        <strong>newly registered</strong> business is often not in the
-        registry yet, and a single check would record that as a finding about
-        the customer.
+        {t('tx.i.intro1')} <strong>{t('tx.i.intro2')}</strong>
+        {t('tx.i.intro3')}
       </p>
 
       <Field
-        label="Checks in the first days"
-        hint={`Day offsets, comma-separated. Default ${
-          (defaults.initial_check_offsets as number[])?.join(', ') ?? '0, 1, 7'
-        } — when it is entered, again the next day, and again a week later.`}
+        label={t('tx.i.first')}
+        hint={t('tx.i.firstHint', {
+          default: (defaults.initial_check_offsets as number[])?.join(', ') ?? '0, 1, 7',
+        })}
       >
         <Input
-          aria-label="Checks in the first days"
+          aria-label={t('tx.i.first')}
           value={offsets}
           disabled={!canEdit}
           onChange={(event) => setOffsets(event.target.value)}
@@ -1700,11 +1694,11 @@ function IdChecksTab() {
       </Field>
 
       <Field
-        label="Re-check every"
-        hint={`Default ${defaults.recheck_interval_days ?? 90} days. Off is a legitimate choice: an installation with no outbound internet has nothing to ask.`}
+        label={t('tx.i.every')}
+        hint={t('tx.i.everyHint', { days: String(defaults.recheck_interval_days ?? 90) })}
       >
         <select
-          aria-label="Re-check every"
+          aria-label={t('tx.i.every')}
           value={interval}
           disabled={!canEdit}
           onChange={(event) => setInterval(event.target.value)}
@@ -1712,21 +1706,21 @@ function IdChecksTab() {
         >
           {choices.map((choice) => (
             <option key={String(choice)} value={choice === null ? 'off' : String(choice)}>
-              {choice === null ? 'Off' : `${choice} days`}
+              {choice === null ? t('tx.i.off') : t('tx.i.days', { count: choice })}
             </option>
           ))}
         </select>
       </Field>
 
       <Field
-        label="A check counts for"
-        hint={`Days. Default ${defaults.max_check_age_days ?? 180} — twice the interval, so one missed cycle un-verifies nobody and two do. Empty means for ever.`}
+        label={t('tx.i.counts')}
+        hint={t('tx.i.countsHint', { days: String(defaults.max_check_age_days ?? 180) })}
       >
         <Input
-          aria-label="A check counts for"
+          aria-label={t('tx.i.counts')}
           value={maxAge}
           disabled={!canEdit}
-          placeholder="for ever"
+          placeholder={t('tx.i.forever')}
           onChange={(event) => setMaxAge(event.target.value)}
         />
       </Field>
@@ -1742,7 +1736,7 @@ function IdChecksTab() {
       )}
       {saved && !error && (
         <p data-testid="id-checks-saved" className="text-sm text-status-success">
-          Saved.
+          {t('settings.saved')}
         </p>
       )}
 
@@ -1754,12 +1748,11 @@ function IdChecksTab() {
           disabled={saving}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
         >
-          {saving ? 'Saving…' : 'Save'}
+          {saving ? t('settings.saving') : t('tx.save')}
         </button>
       ) : (
         <p className="text-xs text-text-secondary">
-          You can read this but not change it — editing company settings needs
-          the settings permission.
+          {t('tx.i.readOnly')}
         </p>
       )}
     </div>
