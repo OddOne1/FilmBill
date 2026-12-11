@@ -6,6 +6,7 @@
 * **The three widgets that matter first: To-dos, Calendar and Budget overview**, each for **one project or the whole company**.
 * **Every person and every company has their own dashboard**, fully configurable as widgets.
 * For the open questions the recommendations stand: derived "Needs attention" to-dos first (manual tasks later, if still wanted), preset widths, **an item may be hidden for a week**, no named dashboards yet, company-wide defaults by an admin later, **crew see only their own items**.
+* **Shortcuts was removed after the first test (D291):** the sidebar covers navigation, so the Shortcuts rows below are history. Sizes now work as written here, a widget set to one project carries its name in its title, and the page has no maximum width.
 * **Changes to this text while building:** sizes are **Small, Medium, Large** (a third, two thirds, the whole row; "Full" and "Large" were the same on three columns). The "Quick actions" widget is called **Shortcuts**, because it links and does not create. A widget setting can be a **project** (or "all projects"); that is how To-dos, Calendar and Budget overview switch between one project and the whole company.
 
 ## 1. What exists today
@@ -39,7 +40,6 @@ The dashboard is a page of **widgets**. Each widget is one small, read-mostly su
 | **Notifications** | Latest unread, mark read | `/me/notifications` | nothing | everyone |
 | **Recent activity** | What changed lately in the company | `activity_log` / audit | one query, filtered by permission | owner, admin |
 | **Mail problems** | Documents whose email failed | mail log | one query | `company.settings.edit` |
-| **Shortcuts** | New project, new quote, new invoice, plus today's three shortcuts | none | nothing | by permission |
 | **Money in** (later) | Payments received this month vs last | payments | totals endpoint | `reports.view` |
 | **My to-dos** (later) | Manual tasks assigned to me (see §6b) | new `tasks` table | table + API | everyone |
 
