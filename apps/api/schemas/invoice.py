@@ -176,6 +176,8 @@ class BillingItemIn(_Strict):
     amount: Optional[str] = None
     trigger: Literal["manual", "on_acceptance", "date", "on_delivery"] = "manual"
     due_on: Optional[date] = None
+    #: Multi-stop projects: list this milestone's invoice under a stop of the quote's project.
+    stop_id: Optional[uuid.UUID] = None
 
 
 class BillingPlanIn(_Strict):
@@ -188,6 +190,8 @@ class BillingItemPatch(_Strict):
     amount: Optional[str] = None
     trigger: Optional[Literal["manual", "on_acceptance", "date", "on_delivery"]] = None
     due_on: Optional[date] = None
+    #: Send null to take the milestone off its stop.
+    stop_id: Optional[uuid.UUID] = None
 
 
 class BillingItemOut(BaseModel):
@@ -199,6 +203,8 @@ class BillingItemOut(BaseModel):
     amount: Optional[str] = None
     trigger: str
     due_on: Optional[date] = None
+    stop_id: Optional[uuid.UUID] = None
+    stop_name: Optional[str] = None
     #: The invoice made for this milestone, if any.
     invoice: Optional[DocumentRef] = None
     #: Why no invoice can be made for it now (also the disabled button's reason).

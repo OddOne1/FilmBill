@@ -200,7 +200,10 @@ def check_items(items: list[dict], service_net: Optional[Decimal] = None) -> lis
         else:
             percent = _percent(raw.get("percent"), label)
             total += percent
-        out.append({"label": label, "kind": kind, "percent": percent, "amount": amount, "trigger": trigger, "due_on": due_on})
+        out.append({
+            "label": label, "kind": kind, "percent": percent, "amount": amount, "trigger": trigger, "due_on": due_on,
+            "stop_id": raw.get("stop_id"),
+        })
     if total >= HUNDRED:
         raise PlanError(
             f"The invoices before the final one add up to {total.normalize():f} percent. They must add up to less than 100, "
@@ -231,6 +234,35 @@ def creation_refusal(db: Session, quote_row: Document) -> Optional[str]:
     return None
 
 
+def _sid(value) -> Optional[str]:
+    return str(value) if value is not None else None
+
+
+def _check_stops(db: Session, quote_row: Document, rows: list[dict]) -> None:
+    """A milestone may name a stop: of this quote's project, and not retired."""
+    from ..models.project import ProjectStop
+
+    wanted = {r.get("stop_id") for r in rows if r.get("stop_id")}
+    if not wanted:
+        return
+    if quote_row.project_id is None:
+        raise PlanError("This quote is not part of a project, so its invoices cannot be listed under a stop.")
+    found = {
+        row.id: row
+        for row in db.query(ProjectStop).filter(
+            ProjectStop.id.in_(wanted),
+            ProjectStop.company_id == quote_row.company_id,
+            ProjectStop.project_id == quote_row.project_id,
+        )
+    }
+    for stop_id in wanted:
+        stop = found.get(stop_id)
+        if stop is None:
+            raise PlanError("One of the invoices names a stop that does not belong to this project. Choose one of its stops.")
+        if not stop.is_active:
+            raise PlanError(f"{stop.name} is retired. Restore it first, or choose another stop.")
+
+
 def save_plan(db: Session, membership, quote_row: Document, items: list[dict], *, actor: audit.Actor) -> BillingPlan:
     """Make the plan, or replace its list while no invoice exists for it."""
     quote_row = q._lock(db, quote_row)
@@ -238,6 +270,7 @@ def save_plan(db: Session, membership, quote_row: Document, items: list[dict], *
     if refusal:
         raise q.QuoteConflict(refusal)
     clean = check_items(items, _service_net(quote_row))
+    _check_stops(db, quote_row, clean)
     plan = plan_of(db, quote_row)
     before = None
     if plan is not None:
@@ -247,7 +280,10 @@ def save_plan(db: Session, membership, quote_row: Document, items: list[dict], *
                 "An invoice of this plan already exists, so the list cannot be replaced. "
                 "Change the invoices that are not made yet one by one, or discard the draft first."
             )
-        before = [{"label": i.label, "kind": i.kind, "percent": q._s(i.percent), "amount": q._s(i.amount)} for i in existing]
+        before = [
+            {"label": i.label, "kind": i.kind, "percent": q._s(i.percent), "amount": q._s(i.amount), "stop_id": _sid(i.stop_id)}
+            for i in existing
+        ]
         for old in existing:
             db.delete(old)
         db.flush()
@@ -260,7 +296,10 @@ def save_plan(db: Session, membership, quote_row: Document, items: list[dict], *
     db.flush()
     audit.record(
         db, actor, quote_row, "quote.billing_plan_saved", {"items": before},
-        {"items": [{"label": r["label"], "kind": r["kind"], "percent": q._s(r["percent"]), "amount": q._s(r["amount"])} for r in clean]},
+        {"items": [
+            {"label": r["label"], "kind": r["kind"], "percent": q._s(r["percent"]), "amount": q._s(r["amount"]), "stop_id": _sid(r["stop_id"])}
+            for r in clean
+        ]},
     )
     return plan
 
@@ -277,11 +316,14 @@ def update_item(db: Session, quote_row: Document, item_id: uuid.UUID, changes: d
     if invoice_of(db, item) is not None:
         raise q.QuoteConflict(f"“{item.label}” already has an invoice and can no longer be changed.")
     rows = [
-        {"label": i.label, "kind": i.kind, "percent": i.percent, "amount": i.amount, "trigger": i.trigger, "due_on": i.due_on}
+        {
+            "label": i.label, "kind": i.kind, "percent": i.percent, "amount": i.amount, "trigger": i.trigger,
+            "due_on": i.due_on, "stop_id": i.stop_id,
+        }
         for i in items
     ]
     index = items.index(item)
-    for key in ("label", "percent", "amount", "trigger", "due_on"):
+    for key in ("label", "percent", "amount", "trigger", "due_on", "stop_id"):
         if key in changes:
             if key in ("percent", "amount") and item.kind == "final":
                 raise PlanError("The final invoice has no share and no amount: it bills what is left.")
@@ -292,18 +334,19 @@ def update_item(db: Session, quote_row: Document, item_id: uuid.UUID, changes: d
     if changes.get("amount") not in (None, "") and "percent" not in changes:
         rows[index]["percent"] = None
     clean = check_items(rows, _service_net(quote_row))
+    _check_stops(db, quote_row, [clean[index]])
     before = {
         "label": item.label, "percent": q._s(item.percent), "amount": q._s(item.amount), "trigger": item.trigger,
-        "due_on": item.due_on.isoformat() if item.due_on else None,
+        "due_on": item.due_on.isoformat() if item.due_on else None, "stop_id": _sid(item.stop_id),
     }
     row = clean[index]
-    item.label, item.percent, item.amount, item.trigger, item.due_on = (
-        row["label"], row["percent"], row["amount"], row["trigger"], row["due_on"],
+    item.label, item.percent, item.amount, item.trigger, item.due_on, item.stop_id = (
+        row["label"], row["percent"], row["amount"], row["trigger"], row["due_on"], row["stop_id"],
     )
     db.flush()
     audit.record(
         db, actor, quote_row, "quote.billing_plan_item_changed", before,
-        {"label": item.label, "percent": q._s(item.percent), "amount": q._s(item.amount)},
+        {"label": item.label, "percent": q._s(item.percent), "amount": q._s(item.amount), "stop_id": _sid(item.stop_id)},
     )
     return item
 
@@ -366,6 +409,10 @@ def create_invoice(db: Session, membership, quote_row: Document, item_id: uuid.U
     if reason:
         raise q.QuoteConflict(reason)
     doc = inv.create_from_quote(db, membership, quote_row, actor=actor, language=language, billing_item=item)
+    if item.stop_id is not None and doc.stop_id != item.stop_id:
+        # The milestone names its stop: the invoice is listed there, not where the quote is.
+        doc.stop_id = item.stop_id
+        db.flush()
     return doc
 
 

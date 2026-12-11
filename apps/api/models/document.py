@@ -437,6 +437,12 @@ class BillingPlanItem(CompanyScoped, Base):
     amount: Mapped[Optional[Any]] = mapped_column(AmountColumn(), nullable=True)
     trigger: Mapped[str] = mapped_column(String(16), nullable=False, server_default="manual")
     due_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    #: Multi-stop projects: the stop the invoice of this milestone is listed
+    #: under. NULL = the quote's own place (a plan on an overall quote bills
+    #: part of it per stop).
+    stop_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("project_stops.id", ondelete="RESTRICT"), nullable=True
+    )
 
     __table_args__ = (
         CheckConstraint(_in("kind", BILLING_KINDS), name="ck_billing_plan_items_kind"),
@@ -448,6 +454,7 @@ class BillingPlanItem(CompanyScoped, Base):
         ),
         UniqueConstraint("plan_id", "position", name="uq_billing_plan_items_position"),
         Index("ix_billing_plan_items_plan", "plan_id"),
+        Index("ix_billing_plan_items_stop", "stop_id"),
     )
 
 

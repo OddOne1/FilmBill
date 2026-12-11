@@ -10109,6 +10109,8 @@ export interface components {
             label: string;
             /** Percent */
             percent?: string | null;
+            /** Stop Id */
+            stop_id?: string | null;
             /**
              * Trigger
              * @default manual
@@ -10145,6 +10147,10 @@ export interface components {
             percent?: string | null;
             /** Position */
             position: number;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Stop Name */
+            stop_name?: string | null;
             /** Trigger */
             trigger: string;
         };
@@ -10158,6 +10164,8 @@ export interface components {
             label?: string | null;
             /** Percent */
             percent?: string | null;
+            /** Stop Id */
+            stop_id?: string | null;
             /** Trigger */
             trigger?: ("manual" | "on_acceptance" | "date" | "on_delivery") | null;
         };

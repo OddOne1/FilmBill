@@ -98,7 +98,7 @@ describe('message catalogues', () => {
       'quote.details', 'quote.versionLabel', 'qd.versionPart',
       'dashboard.widgetTodos', 'dashboard.calDay',
       // Multi-stop projects: "Name", "Status" and the placeholders that are the stop's own word.
-      'stops.default.word', 'stops.default.words', 'stops.nameLabel', 'stops.title', 'stops.status', 'stops.stopColumn', 'stops.figures.colBudget',
+      'stops.default.word', 'stops.default.words', 'stops.nameLabel', 'stops.title', 'stops.status', 'stops.stopColumn', 'stops.figures.colBudget', 'bp.stopIn',
     ])
     const untranslated = Object.keys(english).filter(
       (key) => !sameOnPurpose.has(key) && english[key] === german[key],

@@ -2324,5 +2324,8 @@
   "stops.duplicateNameFirst": "Give the new {word} a name first.",
   "stops.duplicateDateFirst": "Choose the day the first strip should start; the other strips keep their distance to it.",
   "stops.duplicateGo": "Duplicate",
-  "stops.duplicated": "{name} was created. Strips copied: {strips}, budgets copied: {budgets}."
+  "stops.duplicated": "{name} was created. Strips copied: {strips}, budgets copied: {budgets}.",
+  "bp.stopOf": "{word} of invoice {n}",
+  "bp.stopSame": "Where the quote is",
+  "bp.stopIn": "in {name}"
 }
