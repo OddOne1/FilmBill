@@ -23,6 +23,7 @@ import { LocationsTab } from './locations-tab'
 import { CallSheetsList } from '@/components/callsheet/call-sheets-list'
 import { CreateQuoteButton, QuotesTable } from '@/components/quotes/quotes-list'
 import { InvoicesTable, NewInvoiceButton } from '@/components/invoices/invoices-list'
+import { DeliverablesTab } from '@/components/deliverables/deliverables-tab'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
 
@@ -41,7 +42,7 @@ import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
  * "somebody corrected the name".
  */
 
-type Tab = 'overview' | 'calendar' | 'crew' | 'gear' | 'locations' | 'callsheets' | 'budgets' | 'quotes' | 'invoices'
+type Tab = 'overview' | 'calendar' | 'crew' | 'gear' | 'locations' | 'callsheets' | 'budgets' | 'quotes' | 'invoices' | 'deliverables'
 
 /** Project → Invoices: this project's invoices and credit notes, and New invoice for it. */
 function ProjectInvoices({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
@@ -98,6 +99,8 @@ const TABS: {
   { key: 'quotes', label: 'Quotes', needsQuotes: true },
   // The project's invoices and credit notes; `invoices.view` is what the sidebar entry needs too.
   { key: 'invoices', label: 'Invoices', needsInvoices: true },
+  // D278. What the project owes the customer and where each piece stands; anyone who sees the project reads it.
+  { key: 'deliverables', label: 'Deliverables' },
 ]
 
 export default function ProjectDetailPage() {
@@ -241,6 +244,7 @@ export default function ProjectDetailPage() {
           )}
           {tab === 'budgets' && <BudgetsTab project={project} />}
           {tab === 'quotes' && can('quotes.view') && <ProjectQuotes projectId={project.id} canEdit={can('quotes.edit')} />}
+          {tab === 'deliverables' && <DeliverablesTab projectId={project.id} canEdit={access.canEdit} />}
           {tab === 'invoices' && can('invoices.view') && <ProjectInvoices projectId={project.id} canEdit={can('invoices.edit')} />}
         </>
       )}

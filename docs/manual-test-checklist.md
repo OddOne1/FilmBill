@@ -203,3 +203,11 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 - [ ] 20.4 Finalize that draft the usual way. *Expect* it gets the next number like any invoice.
 - [ ] 20.5 An invoice of a billing plan and a draft invoice have no Repeat… button.
 
+## 21. Deliverables and review rounds (new, 2026-12-11)
+- [ ] 21.1 Open a project → **Deliverables**. Click **Add deliverable…**, type a name, a format and a due date, Save. *Expect* a card with "Planned", the format and "Due …". With the name empty, Save is dead and the window says why.
+- [ ] 21.2 Click **Send for review…**, keep today, set "Feedback wanted by" to a day in the past, Save. *Expect* status "Waiting for feedback", a line "Round 1 · sent …" with "Feedback is overdue.". **Send for review…** and **Mark as delivered…** are now dead and the card says "A round is waiting for the customer's answer. Close it first."
+- [ ] 21.3 Click **Write down the answer…**, choose "Changes wanted", type a comment, Save. *Expect* "Changes in progress" and the comment under round 1. Send round 2, then answer "Approved". *Expect* "Approved" and two rounds listed.
+- [ ] 21.4 Click **Mark as delivered…**, Save. *Expect* "Delivered" and the date; nothing can be sent for review any more, and the card says it is final.
+- [ ] 21.5 Give a deliverable a due date in the past. *Expect* a red "Late" tag; after delivery the tag is gone.
+- [ ] 21.6 **Edit…** → untick Active → Save. *Expect* the card disappears; **Show archived** brings it back. With a staff login: the tab is there, the list is readable, every change control is dead and says why.
+

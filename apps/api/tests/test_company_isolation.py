@@ -151,6 +151,8 @@ _SCOPED_PREFIXES = (
     "/dunning",
     # D277. Recurring invoices: another top-level path.
     "/recurring-invoices",
+    # D278. Deliverables: another top-level path.
+    "/deliverables",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
@@ -928,6 +930,13 @@ CASES: dict[str, object] = {
     # D276: payment reminders. The two settings routes and the list name no row; the
     # draft and the send name B's invoice.
     "GET /dunning/overdue": {"body": None},
+    # D278: deliverables and review rounds. B's project and B's deliverable.
+    "GET /projects/{project_id}/deliverables": {"body": None},
+    "POST /projects/{project_id}/deliverables": {"body": {"name": "Stolen"}},
+    "PATCH /deliverables/{deliverable_id}": {"body": {"name": "Stolen"}},
+    "POST /deliverables/{deliverable_id}/rounds": {"body": {"sent_on": "2030-01-01"}},
+    "POST /deliverables/{deliverable_id}/rounds/{number}/close": {"body": {"outcome": "approved", "closed_on": "2030-01-02"}},
+    "POST /deliverables/{deliverable_id}/delivered": {"body": {"delivered_on": "2030-01-02"}},
     # D277: recurring invoices. The list names no row; a schedule and an invoice are B's.
     "GET /recurring-invoices": {"body": None},
     "POST /invoices/{doc_id}/recurring": {"body": {"every_months": 1, "first_run": "2030-01-01"}},
@@ -1010,6 +1019,7 @@ OTHER_COMPANY_ROWS = {
     "{doc_id}": "invoice_in_b",
     "{payment_id}": "payment_in_b",
     "{schedule_id}": "recurring_in_b",
+    "{deliverable_id}": "deliverable_in_b",
     # Not a row id: a revision NUMBER. B's sheet has a revision 1, so the
     # number names a real revision — of a sheet A must not reach.
     "{number}": "revision_number_in_b",
@@ -1257,8 +1267,16 @@ def two_companies(pg_db):
         company_id=company_b.id, source_document_id=invoice_in_b.id, every_months=1, next_run=date(2030, 1, 1),
     )
     pg_db.add(recurring_in_b)
+    # D278: B's project has a deliverable with a round, so the round number names a real row.
+    from apps.api.models.deliverable import Deliverable, DeliverableRound
+
+    deliverable_in_b = Deliverable(company_id=company_b.id, project_id=project_in_b.id, name="Their film", status="in_review")
+    pg_db.add(deliverable_in_b)
+    pg_db.flush()
+    pg_db.add(DeliverableRound(company_id=company_b.id, deliverable_id=deliverable_in_b.id, number=1, sent_on=date(2030, 1, 1), outcome="open"))
     pg_db.commit()
     return {
+        "deliverable_in_b": deliverable_in_b,
         "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,
         "invoice_in_b": invoice_in_b,
