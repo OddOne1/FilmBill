@@ -302,6 +302,14 @@ def resolve_recipient(db: Session, company: Company, party_row: Party) -> dict:
         "payment_terms_days": resolved.payment_terms_days.value,
         "payment_terms_text": resolved.payment_terms_text.value,
         "tax_id_evidence": inputs["tax_id_evidence"],
+        # Structured, for the e-invoice (the printed `lines` above are for people).
+        "address": (
+            {"street": address.street, "street2": address.street2, "zip": address.zip, "city": address.city, "country": address.country}
+            if address is not None
+            else None
+        ),
+        "email": resolved.email.value or None,
+        "einvoice_routing": dict(resolved.einvoice_routing.value or {}) or None,
     }
 
 
@@ -2100,14 +2108,18 @@ def print_data(
     number: Optional[str] = None,
     document_date: Optional[date] = None,
     computed: Optional[Computed] = None,
+    recipient: Optional[dict] = None,
 ) -> dict:
     """Everything the PDF prints, as plain data. Stored as the snapshot at
-    finalize. Price side only: no cost, no margin, by construction."""
+    finalize. Price side only: no cost, no margin, by construction.
+
+    `recipient` is the customer as finalize is about to freeze them; the
+    finalize dialog passes today's, the stored draft's is used otherwise."""
     company = db.get(Company, doc.company_id)
     project_row = db.get(Project, doc.project_id) if doc.project_id else None
     tables = tax_tables(db, doc.company_id)
     computed = computed or compute(db, doc, tables=tables)
-    recipient = doc.recipient or {}
+    recipient = recipient if recipient is not None else (doc.recipient or {})
     data = {
         "schema": 1,
         "type": doc.type,
@@ -2174,6 +2186,10 @@ def print_data(
             "date": source.document_date.isoformat() if source.document_date else None,
             "reason": doc.credit_reason if doc.type == CREDIT_NOTE else None,
         }
+    if doc.type in (INVOICE, CREDIT_NOTE) and not draft:
+        from . import einvoice_service
+
+        data["einvoice"] = einvoice_service.block(db, doc, data, computed, tables, recipient)
     return data
 
 
@@ -2353,17 +2369,38 @@ def finalize(
     computed = compute(db, locked)
     data = print_data(db, locked, draft=False, number=locked.number, document_date=when, computed=computed)
     rendered = render_data(db, locked.company_id, data)
-    pdf = pdf_from_rendered(rendered)
+    e_invoice = None
+    if locked.type in (INVOICE, CREDIT_NOTE):
+        # E-invoice: a PDF/A-3 with the structured data inside (and XRechnung
+        # beside it for customers that need it).
+        from . import einvoice_service
+
+        e_invoice = einvoice_service.render(rendered, data)
+        pdf = e_invoice.pdf
+    else:
+        pdf = pdf_from_rendered(rendered)
     digest = hashlib.sha256(pdf).hexdigest()
     folder = {QUOTE: "quotes", INVOICE: "invoices", CREDIT_NOTE: "credit-notes"}[locked.type]
-    key = f"documents/{locked.company_id}/{folder}/{locked.chain_id}/v{locked.version}-{digest[:16]}.pdf"
+    stem = f"documents/{locked.company_id}/{folder}/{locked.chain_id}/v{locked.version}-{digest[:16]}"
+    key = f"{stem}.pdf"
     s3_service.put_object(key, pdf, content_type="application/pdf")
-    db.add(
-        DocumentVersion(
-            company_id=locked.company_id, document_id=locked.id, version=locked.version, number=locked.number,
-            snapshot=data, pdf_key=key, pdf_sha256=digest, pdf_bytes=len(pdf), created_by=actor.user_id,
-        )
+    version_row = DocumentVersion(
+        company_id=locked.company_id, document_id=locked.id, version=locked.version, number=locked.number,
+        snapshot=data, pdf_key=key, pdf_sha256=digest, pdf_bytes=len(pdf), created_by=actor.user_id,
     )
+    if e_invoice is not None:
+        version_row.pdf_conformance = e_invoice.conformance
+        version_row.einvoice_note = e_invoice.note
+        if e_invoice.xml is not None:
+            version_row.einvoice_profile = "en16931"
+            version_row.einvoice_xml_key = f"{stem}-factur-x.xml"
+            version_row.einvoice_xml_sha256 = hashlib.sha256(e_invoice.xml).hexdigest()
+            s3_service.put_object(version_row.einvoice_xml_key, e_invoice.xml, content_type="application/xml")
+        if e_invoice.xrechnung is not None:
+            version_row.xrechnung_key = f"{stem}-xrechnung.xml"
+            version_row.xrechnung_sha256 = hashlib.sha256(e_invoice.xrechnung).hexdigest()
+            s3_service.put_object(version_row.xrechnung_key, e_invoice.xrechnung, content_type="application/xml")
+    db.add(version_row)
     locked.totals = computed.totals
     locked.status = "finalized"
     locked.finalized_at = datetime.now(timezone.utc)
@@ -2374,7 +2411,16 @@ def finalize(
     db.flush()
     audit.record(
         db, actor, locked, act(locked, "finalized"), {"status": "draft"},
-        {"status": "finalized", "number": locked.number, "version": locked.version, "sha256": digest, "net": computed.totals["net"], "gross": computed.totals["gross"]},
+        {"status": "finalized", "number": locked.number, "version": locked.version, "sha256": digest, "net": computed.totals["net"], "gross": computed.totals["gross"]}
+        | (
+            {
+                "pdf": e_invoice.conformance,
+                "e_invoice": "factur-x (EN 16931)" if e_invoice.xml is not None else "none",
+                "xrechnung": e_invoice.xrechnung is not None,
+            }
+            if e_invoice is not None
+            else {}
+        ),
     )
     return locked
 

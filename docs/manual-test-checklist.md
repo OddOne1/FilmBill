@@ -226,3 +226,12 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 - [ ] 23.9 Make a throw-away project with a day, a budget and a draft quote. Overview → **Delete project…**. *Expect* a window listing what goes with it. Delete it. *Expect* you land on Projects and it is gone, together with its draft quote. The customer is still in Contacts.
 - [ ] 23.10 On a project with a **finalized** quote or invoice: **Delete project…**. *Expect* a window that names the finalized document, has no Delete button, and offers **Archive instead**. Press it. *Expect* the project is archived.
 - [ ] 23.11 Settings → Audit log. *Expect* entries for what you deleted (`quote.discarded`, `invoice.discarded`, `call_sheet.discarded`, `project.deleted`).
+
+## 24. E-invoice and PDF/A (new, P5)
+Needs the test server updated (migration, new images). Use a customer and company that have a country and a VAT ID.
+- [ ] 24.1 Finalize an invoice. *Expect* a button **E-invoice XML** next to Download PDF. Click it: a file `AR-…-factur-x.xml` downloads and opens as readable XML with your invoice number and totals.
+- [ ] 24.2 Download the invoice PDF and open it in Adobe Reader or Preview. *Expect* it looks like before. In Adobe Reader the paperclip panel lists `factur-x.xml`.
+- [ ] 24.3 Upload the PDF to an online Factur-X checker (any; optional). *Expect* valid, profile EN 16931.
+- [ ] 24.4 Finalize a credit note. *Expect* the same button; the XML is a credit note with positive amounts and your invoice's number as the reference.
+- [ ] 24.5 Remove your company's VAT ID and tax number in Settings → Company, then finalize an invoice. *Expect* a note in the finalize window (not a block) that the structured data cannot be made, the invoice is finalized, and the page says why instead of showing the XML button. Put the VAT ID back.
+- [ ] 24.6 Public sector: there is no screen for the Leitweg-ID yet; skip unless you want to set `einvoice_routing` on a contact through the API.
