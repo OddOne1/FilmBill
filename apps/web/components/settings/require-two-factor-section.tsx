@@ -4,6 +4,8 @@ import * as React from "react";
 import { ShieldCheck } from "lucide-react";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/components/shared/i18n-provider";
+import { SlotText, SLOT } from "@/components/shared/slot-text";
 
 /**
  * The instance-wide "require 2FA" switch, for admin settings.
@@ -20,6 +22,7 @@ import { Button } from "@/components/ui/button";
  * save/saved/error handling.
  */
 export function RequireTwoFactorSection() {
+  const t = useT();
   const { requireTwoFactor, updateRequireTwoFactor } = useSiteSettings();
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -33,7 +36,7 @@ export function RequireTwoFactorSection() {
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to update the 2FA requirement");
+      setError(err instanceof Error ? err.message : t("adm.req.failed"));
     } finally {
       setSaving(false);
     }
@@ -44,14 +47,11 @@ export function RequireTwoFactorSection() {
       <div className="flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 text-text-tertiary" />
         <h2 className="text-sm font-semibold text-text-primary">
-          Require two-factor authentication
+          {t("adm.req.title")}
         </h2>
       </div>
       <p className="text-xs text-text-secondary">
-        Nobody is locked out when you turn this on: users who have not set up a second
-        factor are walked through it at their next sign-in, rather than refused. Users who
-        already chose 2FA for themselves keep it if you turn this back off. While it is on,
-        magic-code sign-in is unavailable and everyone signs in with an email and password.
+        {t("adm.req.desc")}
       </p>
       <div className="flex items-center gap-2">
         <Button
@@ -61,12 +61,15 @@ export function RequireTwoFactorSection() {
           loading={saving}
           className="h-8 px-3 text-xs"
         >
-          {requireTwoFactor ? "Turn off" : "Turn on"}
+          {requireTwoFactor ? t("adm.req.turnOff") : t("adm.req.turnOn")}
         </Button>
         <span className="text-xs text-text-tertiary">
-          Currently <strong>{requireTwoFactor ? "required" : "optional"}</strong> for every user.
+          <SlotText
+            text={t("adm.req.now", { state: SLOT })}
+            slot={<strong>{requireTwoFactor ? t("adm.req.required") : t("adm.req.optional")}</strong>}
+          />
         </span>
-        {saved && <span className="text-xs text-status-success">Saved</span>}
+        {saved && <span className="text-xs text-status-success">{t("adm.saved")}</span>}
       </div>
       {error && <p className="text-xs text-status-error">{error}</p>}
     </section>

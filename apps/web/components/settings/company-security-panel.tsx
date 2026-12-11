@@ -3,9 +3,12 @@
 import * as React from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
+import { SlotText, SLOT } from '@/components/shared/slot-text'
 import { SaveRow } from '@/components/settings/company-section'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { Company, CompanyMember, CompanyRole } from '@/types'
 
 /**
@@ -37,15 +40,16 @@ import type { Company, CompanyMember, CompanyRole } from '@/types'
  * routinely held by someone outside the company.
  */
 
-const ROLES: { value: CompanyRole; label: string }[] = [
-  { value: 'owner', label: 'Owner' },
-  { value: 'admin', label: 'Administrator' },
-  { value: 'accountant', label: 'Accountant' },
-  { value: 'producer', label: 'Producer' },
-  { value: 'staff', label: 'Staff' },
+const ROLES: { value: CompanyRole; label: MessageKey }[] = [
+  { value: 'owner', label: 'mb.role.owner' },
+  { value: 'admin', label: 'mb.role.admin' },
+  { value: 'accountant', label: 'mb.role.accountant' },
+  { value: 'producer', label: 'mb.role.producer' },
+  { value: 'staff', label: 'mb.role.staff' },
 ]
 
 export function CompanySecurityPanel() {
+  const t = useT()
   const { can, loaded, active } = usePermissions()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
 
@@ -77,14 +81,14 @@ export function CompanySecurityPanel() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.detail : 'Could not load the company')
+          setError(err instanceof ApiError ? err.detail : t('adm.sec.loadFailed'))
         }
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [allowed, canSeeMembers, activeCompanyId])
+  }, [allowed, canSeeMembers, activeCompanyId, t])
 
   const stored = company?.require_2fa_roles ?? []
   const added = roles.filter((role) => !stored.includes(role))
@@ -125,20 +129,19 @@ export function CompanySecurityPanel() {
         setMembers(await api.get<CompanyMember[]>('/company/members'))
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not save')
+      setError(err instanceof ApiError ? err.detail : t('adm.sec.saveFailed'))
     } finally {
       setSaving(false)
     }
   }
 
   if (!loaded) {
-    return <p className="text-sm text-text-tertiary">Loading…</p>
+    return <p className="text-sm text-text-tertiary">{t('common.loading')}</p>
   }
   if (!allowed) {
     return (
       <p className="text-sm text-text-secondary">
-        Your role in {active?.display_name ?? 'this company'} does not include
-        this.
+        {t('adm.sec.noPermission', { company: active?.display_name ?? t('adm.sec.thisCompanyNo') })}
       </p>
     )
   }
@@ -146,18 +149,18 @@ export function CompanySecurityPanel() {
   return (
     <section className="max-w-3xl" data-testid="company-security">
       <h2 className="text-sm font-semibold text-text-primary">
-        Two-factor rules for {active?.display_name ?? 'this company'}
+        {t('adm.sec.title', { company: active?.display_name ?? t('adm.sec.thisCompany') })}
       </h2>
       <p className="mt-1 mb-5 text-sm text-text-secondary">
-        Who must have two-factor authentication in this company.
+        {t('adm.sec.intro')}
       </p>
       {!company ? (
-        <p className="text-sm text-text-tertiary">{error ?? 'Loading…'}</p>
+        <p className="text-sm text-text-tertiary">{error ?? t('common.loading')}</p>
       ) : (
         <form onSubmit={save} className="space-y-6">
           <fieldset className="space-y-2">
             <legend className="text-xs font-medium text-text-secondary">
-              Roles that must use two-factor authentication
+              {t('adm.sec.legend')}
             </legend>
 
             {ROLES.map((role) => (
@@ -167,18 +170,18 @@ export function CompanySecurityPanel() {
                   checked={roles.includes(role.value)}
                   onChange={(e) => toggle(role.value, e.target.checked)}
                 />
-                <span className="text-sm text-text-primary">{role.label}</span>
+                <span className="text-sm text-text-primary">{t(role.label)}</span>
               </label>
             ))}
 
             <label
               className="flex items-center gap-2 opacity-70"
-              title="A tax advisor always needs two-factor authentication — this cannot be turned off."
+              title={t('adm.sec.taxTitle')}
             >
               <input type="checkbox" checked disabled readOnly />
-              <span className="text-sm text-text-primary">Tax advisor</span>
+              <span className="text-sm text-text-primary">{t('mb.role.tax_advisor')}</span>
               <span className="text-[11px] text-text-tertiary">
-                always required — an external role
+                {t('adm.sec.taxAlways')}
               </span>
             </label>
           </fieldset>
@@ -193,42 +196,38 @@ export function CompanySecurityPanel() {
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" />
               <div className="space-y-1.5 text-xs text-text-secondary">
                 <p className="font-medium text-text-primary">
-                  Saving this will force two-factor setup on the next login.
+                  {t('adm.sec.forceTitle')}
                 </p>
                 <p>
-                  Anyone holding{' '}
-                  {added
-                    .map((role) => ROLES.find((r) => r.value === role)?.label ?? role)
-                    .join(', ')}{' '}
-                  will have to enrol before they can use FilmBill again, and
-                  will not be able to turn it off afterwards.
+                  {t('adm.sec.forceBody', {
+                    roles: added
+                      .map((role) => {
+                        const known = ROLES.find((r) => r.value === role)
+                        return known ? t(known.label) : role
+                      })
+                      .join(', '),
+                  })}
                 </p>
                 {canSeeMembers ? (
                   affected.length > 0 ? (
                     <p>
-                      That affects{' '}
-                      <strong className="text-text-primary">
-                        {affected.map((member) => member.name).join(', ')}
-                      </strong>
-                      . Make sure they can receive email at their sign-in
-                      address, or have an authenticator app — otherwise they
-                      will be locked out and a FilmBill administrator will have
-                      to reset them.
+                      <SlotText
+                        text={t('adm.sec.affects', { names: SLOT })}
+                        slot={
+                          <strong className="text-text-primary">
+                            {affected.map((member) => member.name).join(', ')}
+                          </strong>
+                        }
+                      />
                     </p>
                   ) : (
                     <p>
-                      Everyone currently holding{' '}
-                      {added.length === 1 ? 'that role' : 'those roles'} already
-                      has two-factor authentication, so nobody is locked out
-                      today. It will still apply to anyone added later.
+                      {t('adm.sec.noneAffected', { count: added.length })}
                     </p>
                   )
                 ) : (
                   <p>
-                    Check who holds{' '}
-                    {added.length === 1 ? 'that role' : 'those roles'} before
-                    saving — anyone who cannot receive mail and has no
-                    authenticator will be locked out.
+                    {t('adm.sec.check', { count: added.length })}
                   </p>
                 )}
               </div>
@@ -247,12 +246,10 @@ export function CompanySecurityPanel() {
             />
             <span className="flex flex-col">
               <span className="text-xs font-medium text-text-secondary">
-                A tax advisor may also see reports and download exports
+                {t('adm.sec.advisorReports')}
               </span>
               <span className="text-[11px] text-text-tertiary">
-                Off by default. The archive is what an advisor needs to do the
-                books; reports are this company&apos;s own analysis of itself,
-                which is a separate decision.
+                {t('adm.sec.advisorReportsHint')}
               </span>
             </span>
           </label>
@@ -261,7 +258,7 @@ export function CompanySecurityPanel() {
             saving={saving}
             saved={saved}
             error={error}
-            label={added.length > 0 ? 'Save and require two-factor' : 'Save changes'}
+            label={added.length > 0 ? t('adm.sec.saveForce') : t('settings.saveChanges')}
           />
         </form>
       )}
