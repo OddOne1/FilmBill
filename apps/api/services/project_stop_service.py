@@ -519,3 +519,14 @@ def duplicate_stop(
         reason=f"Copied from {source.name}",
     )
     return DuplicateResult(stop=new, strips=len(strips), budgets=budgets, notes=notes)
+
+
+# ─── Names that carry the stop ──────────────────────────────────────────────
+
+
+def display_name(project_name: str, stop_name: Optional[str]) -> str:
+    """"Series – Stop 3 – Köln" for a document or sheet that belongs to a stop,
+    the project's own name otherwise. One place, so a subject line, a default
+    title and a call sheet title always say the same thing."""
+    stop_name = (stop_name or "").strip()
+    return f"{project_name} – {stop_name}" if stop_name else project_name

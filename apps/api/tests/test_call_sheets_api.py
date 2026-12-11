@@ -792,3 +792,19 @@ def test_the_released_pdf_text_has_no_hidden_phone_and_no_draft_mark(pg_client, 
     assert PHONES["Ben Huber"] not in text_
     assert "Revision 1" in text_ and "DRAFT" not in text_
     assert "not verified".upper() in text_.upper()
+
+
+def test_a_sheet_of_a_strip_in_a_stop_carries_the_stop_in_its_title(pg_client, world):
+    from .company_factories import make_project_stop
+
+    db = world["db"]
+    stop = make_project_stop(db, world["company"], world["project"], name="Stop 3 – Köln")
+    world["strip"].stop_id = stop.id
+    db.commit()
+    sheet = _create(pg_client, world, days=["2026-07-14"])
+    html = _preview(pg_client, world, sheet["id"])["html"]
+    assert "1000m – Stop 3 – Köln · Call sheet" in html
+    # A strip outside any stop keeps the plain title.
+    world["strip"].stop_id = None
+    db.commit()
+    assert "1000m · Call sheet" in _preview(pg_client, world, sheet["id"])["html"]

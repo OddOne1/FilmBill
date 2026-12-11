@@ -915,3 +915,30 @@ def test_a_milestone_cannot_name_a_retired_stop_or_one_of_another_project(pg_cli
     unknown = pg_client.put(f"/quotes/{quote['id']}/billing-plan", headers=_h(world), json={"items": stray})
     assert unknown.status_code in (409, 422) and "does not belong to this project" in unknown.text
     assert one["id"]  # a real stop of the project is accepted (the tests above)
+
+
+# ─── The stop in names (slice 5) ────────────────────────────────────────────
+
+
+def _project_name(client, world):
+    return client.get(f"/projects/{_project(world)}", headers=_h(world)).json()["name"]
+
+
+def test_a_new_quote_in_a_stop_gets_a_subject_with_the_stop_and_a_typed_one_wins(pg_client, world):
+    stop = _stop(pg_client, world, "Stop 3 – Köln")
+    name = _project_name(pg_client, world)
+    made = _create(pg_client, world, _factors_budget(pg_client, world), stop_id=stop["id"])
+    assert made["title"] == f"{name} – Stop 3 – Köln"
+    typed = _create(pg_client, world, _factors_budget(pg_client, world), stop_id=stop["id"], title="Köln, the second weekend")
+    assert typed["title"] == "Köln, the second weekend"
+
+
+def test_the_email_subject_of_a_document_in_a_stop_names_the_stop(pg_client, world, s3, gotenberg_stub):
+    quote = _finalized_quote(pg_client, world)
+    name = _project_name(pg_client, world)
+    plain = pg_client.get(f"/quotes/{quote['id']}/email-draft", headers=_h(world)).json()["subject"]
+    assert plain.endswith(f"– {name}")
+    stop = _stop(pg_client, world, "Stop 3 – Köln")
+    _move(pg_client, world, "document", [quote["id"]], to=stop["id"])
+    staged = pg_client.get(f"/quotes/{quote['id']}/email-draft", headers=_h(world)).json()["subject"]
+    assert staged.endswith(f"– {name} – Stop 3 – Köln")

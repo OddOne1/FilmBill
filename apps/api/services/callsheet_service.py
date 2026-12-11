@@ -1250,11 +1250,20 @@ def _header(ctx: _Context, block: dict, resolved: Resolved) -> dict:
         _drop_hidden_details(entry, phone=bool(pick.get("hide_phone") or typed.get("hide_phone")), email=False)
         contacts.append(entry)
     return {
-        "title": f"{ctx.project.name} · {label('call_sheet', lang)}",
+        "title": f"{_project_title(ctx)} · {label('call_sheet', lang)}",
         "subtitle": fmt_date_range(ctx.days, lang),
         "language": lang,
         "contacts": contacts,
     }
+
+
+def _project_title(ctx: "_Context") -> str:
+    """The project's name, with the stop of the sheet's strip after it."""
+    from ..models.project import ProjectStop
+    from .project_stop_service import display_name
+
+    stop = ctx.db.get(ProjectStop, ctx.strip.stop_id) if ctx.strip.stop_id else None
+    return display_name(ctx.project.name, stop.name if stop is not None else None)
 
 
 def resolve_call_sheet(db: Session, sheet_row: CallSheet, *, rows: Optional[list] = None) -> Resolved:
