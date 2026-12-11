@@ -60,3 +60,7 @@ The calendar tab (month grid, new-strip form, booked days, strip panel with loca
 ## Slice 11: Locations
 
 The project's Locations tab (sections, guests with nights, restaurant bookings, booking confirmations, the hospital finder), the location form, the location picker and the map-link merge dialog in German. Keys `pl.*` (tab), `lf.*` (form), `lp.*` (picker), `lm.*` (merge dialog). `usesText(uses, t)`, `usageText(use, t)` and `placeUseWord(use, t)` take the translate function. Test: `projects/__tests__/locations-german.test.tsx`.
+
+## Slice 12: call sheets
+
+The project's call sheet list, the new-sheet window, the editor's toolbar, warnings, revisions, events, release and mark-as-sent windows, and the data panel under a selected block (`bound-data.tsx`). Keys `cs.*` (list, window, editor) and `cb.*` (data panel). `shortDay(iso, locale)` takes the screen's language. The layout designer inside the editor (`components/design/*`) is shared with Settings → Design and follows with the settings slice; the sheet's PDF follows its own language (D243), not this setting. Test: `components/callsheet/__tests__/call-sheets-german.test.tsx`.

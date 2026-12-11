@@ -14,20 +14,20 @@ import type { components } from '@/types/api.gen'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
 import { api } from '@/lib/api'
 import { matchesStop } from '@/lib/stops'
+import { useIntlLocale, useT, type TranslateFn } from '@/components/shared/i18n-provider'
+import { useCalendarWords } from '@/app/(dashboard)/projects/[id]/calendar/shared'
 
 type Strip = components['schemas']['CalendarStripResponse']
 
-const EDIT_REASON = 'Making call sheets needs the call sheet editing permission (owner, admin or producer).'
-
-function datesText(days: string[]): string {
+function datesText(days: string[], t: TranslateFn, locale: string): string {
   if (days.length === 0) return '—'
-  if (days.length === 1) return shortDay(days[0])
-  return `${shortDay(days[0])} – ${shortDay(days[days.length - 1])} (${days.length} days)`
+  if (days.length === 1) return shortDay(days[0], locale)
+  return `${shortDay(days[0], locale)} – ${shortDay(days[days.length - 1], locale)} (${t('cs.days', { count: days.length })})`
 }
 
-function when(iso: string): string {
+function when(iso: string, locale: string): string {
   const d = new Date(iso)
-  return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleString(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 /**
@@ -48,6 +48,9 @@ export function CallSheetsList({
   stopFilter?: string
 }) {
   const router = useRouter()
+  const t = useT()
+  const intl = useIntlLocale()
+  const EDIT_REASON = t('cs.editReason')
   const [allSheets, setSheets] = React.useState<CallSheetSummary[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [creating, setCreating] = React.useState(false)
@@ -59,11 +62,11 @@ export function CallSheetsList({
     api
       .get<{ strips: Strip[] }>(`/projects/${projectId}/calendar`)
       .then((r) => live && setStripStops(Object.fromEntries(r.strips.map((s) => [s.id, s.stop_id ?? null]))))
-      .catch((e) => live && setError(errorText(e, 'The call sheets could not be filtered. Reload the page.')))
+      .catch((e) => live && setError(errorText(e, t('cs.filterFailed'))))
     return () => {
       live = false
     }
-  }, [projectId, stopFilter])
+  }, [projectId, stopFilter, t])
   // While the strips' stops are still loading, nothing is shown rather than the wrong sheets.
   const sheets =
     allSheets && stopFilter
@@ -77,20 +80,20 @@ export function CallSheetsList({
     callSheetApi
       .list(projectId)
       .then((r) => live && setSheets(r.call_sheets))
-      .catch((e) => live && setError(errorText(e, 'The call sheets could not be loaded. Reload the page.')))
+      .catch((e) => live && setError(errorText(e, t('cs.loadFailed'))))
     return () => {
       live = false
     }
-  }, [projectId])
+  }, [projectId, t])
 
   return (
-    <section className="mt-5 space-y-3" aria-label="Call sheets">
+    <section className="mt-5 space-y-3" aria-label={t('cs.section')}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-semibold text-text-primary">Call sheets</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('cs.title')}</h2>
         <div className="ml-auto flex items-center gap-2">
           {!canEdit && <span className="text-xs text-text-tertiary">{EDIT_REASON}</span>}
           <Button size="sm" onClick={() => setCreating(true)} disabled={!canEdit} title={canEdit ? undefined : EDIT_REASON}>
-            <Plus className="h-3.5 w-3.5" /> New call sheet
+            <Plus className="h-3.5 w-3.5" /> {t('cs.new')}
           </Button>
         </div>
       </div>
@@ -100,17 +103,17 @@ export function CallSheetsList({
         </p>
       )}
       {sheets && sheets.length === 0 && (
-        <p className="text-sm text-text-secondary">No call sheets yet. A call sheet is made from a strip: its crew, days, places and hotels.</p>
+        <p className="text-sm text-text-secondary">{t('cs.empty')}</p>
       )}
       {sheets && sheets.length > 0 && (
         <table className="w-full text-sm" data-testid="call-sheet-list">
           <thead>
             <tr className="border-b border-border text-left text-xs text-text-tertiary">
-              <th className="py-1.5">Name</th>
-              <th>Strip</th>
-              <th>Days</th>
-              <th>Language</th>
-              <th>Latest release</th>
+              <th className="py-1.5">{t('cs.col.name')}</th>
+              <th>{t('cs.col.strip')}</th>
+              <th>{t('cs.col.days')}</th>
+              <th>{t('cs.col.language')}</th>
+              <th>{t('cs.col.release')}</th>
             </tr>
           </thead>
           <tbody>
@@ -122,18 +125,18 @@ export function CallSheetsList({
                   </Link>
                 </td>
                 <td>{sheet.strip_name}</td>
-                <td>{datesText(sheet.days)}</td>
-                <td>{sheet.language === 'de' ? 'German' : 'English'}</td>
+                <td>{datesText(sheet.days, t, intl)}</td>
+                <td>{sheet.language === 'de' ? t('cs.lang.de') : t('cs.lang.en')}</td>
                 <td>
                   {sheet.latest_revision ? (
                     <>
-                      Revision {sheet.latest_revision.number} · {when(sheet.latest_revision.released_at)}
+                      {t('cs.revision', { number: sheet.latest_revision.number, when: when(sheet.latest_revision.released_at, intl) })}
                       {sheet.draft_changed && (
-                        <span className="ml-2 rounded bg-status-warning/15 px-1 text-[11px] text-status-warning">Draft changed since</span>
+                        <span className="ml-2 rounded bg-status-warning/15 px-1 text-[11px] text-status-warning">{t('cs.draftChanged')}</span>
                       )}
                     </>
                   ) : (
-                    <span className="text-text-tertiary">Not released yet</span>
+                    <span className="text-text-tertiary">{t('cs.notReleased')}</span>
                   )}
                 </td>
               </tr>
@@ -162,6 +165,9 @@ export function NewCallSheetDialog({
   projectId: string
   onCreated: (id: string) => void
 }) {
+  const t = useT()
+  const intl = useIntlLocale()
+  const { typeLabel } = useCalendarWords()
   const [strips, setStrips] = React.useState<Strip[] | null>(null)
   const [layouts, setLayouts] = React.useState<LayoutSummary[]>([])
   const [stripId, setStripId] = React.useState('')
@@ -183,13 +189,13 @@ export function NewCallSheetDialog({
         setStrips(real)
         if (real.length > 0) setStripId((current) => current || real[0].id)
       })
-      .catch((e) => setError(errorText(e, 'The strips could not be loaded. Close this and try again.')))
+      .catch((e) => setError(errorText(e, t('cs.d.stripsFailed'))))
     // Only the company's sheet layouts; without them, the standard sheet.
     designApi
       .layouts()
       .then((r) => setLayouts(r.layouts.filter((l) => l.kind === 'sheet')))
       .catch(() => setLayouts([]))
-  }, [open, projectId])
+  }, [open, projectId, t])
 
   const strip = strips?.find((s) => s.id === stripId)
   const days = strip?.days ?? []
@@ -201,10 +207,10 @@ export function NewCallSheetDialog({
 
   const why = !strip
     ? strips && strips.length === 0
-      ? 'This project has no strips yet. Add one on the Calendar tab first.'
-      : 'Choose a strip.'
+      ? t('cs.d.noStrips')
+      : t('cs.d.pickStrip')
     : !allDays && ticked.length === 0
-      ? 'Tick at least one day.'
+      ? t('cs.d.tickDay')
       : null
 
   const create = async () => {
@@ -222,7 +228,7 @@ export function NewCallSheetDialog({
       onOpenChange(false)
       onCreated(sheet.id)
     } catch (e) {
-      setError(errorText(e, 'The call sheet could not be made. Try again.'))
+      setError(errorText(e, t('cs.d.makeFailed')))
     } finally {
       setBusy(false)
     }
@@ -234,30 +240,30 @@ export function NewCallSheetDialog({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(34rem,94vw)] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-lg border border-border bg-bg-primary p-4 shadow-xl">
           <div className="flex items-center gap-2">
-            <Dialog.Title className="text-sm font-semibold text-text-primary">New call sheet</Dialog.Title>
-            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label="Close">
+            <Dialog.Title className="text-sm font-semibold text-text-primary">{t('cs.d.title')}</Dialog.Title>
+            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label={t('cs.d.close')}>
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>
           <Dialog.Description className="text-xs text-text-secondary">
-            The sheet is made from the strip: its crew, days, places and hotels. Every value can be changed on the sheet afterwards.
+            {t('cs.d.desc')}
           </Dialog.Description>
-          <Field label="Strip">
+          <Field label={t('cs.d.strip')}>
             <select className={fieldClass} value={stripId} onChange={(e) => setStripId(e.target.value)} disabled={!strips || strips.length === 0}>
               {(strips ?? []).map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.label || s.type} · {shortDay(s.start_date)} – {shortDay(s.end_date)}
+                  {s.label || typeLabel(s.type)} · {shortDay(s.start_date, intl)} – {shortDay(s.end_date, intl)}
                 </option>
               ))}
             </select>
           </Field>
           <div className="space-y-1 text-xs text-text-secondary">
-            <span className="font-medium">Days</span>
+            <span className="font-medium">{t('cs.d.days')}</span>
             <label className="flex items-center gap-1.5">
-              <input type="radio" name="days" checked={allDays} onChange={() => setAllDays(true)} /> All working days of the strip
+              <input type="radio" name="days" checked={allDays} onChange={() => setAllDays(true)} /> {t('cs.d.allDays')}
             </label>
             <label className="flex items-center gap-1.5">
-              <input type="radio" name="days" checked={!allDays} onChange={() => setAllDays(false)} /> Only these days
+              <input type="radio" name="days" checked={!allDays} onChange={() => setAllDays(false)} /> {t('cs.d.onlyDays')}
             </label>
             {!allDays && (
               <div className="flex flex-wrap gap-2 pl-5" data-testid="day-ticks">
@@ -265,20 +271,20 @@ export function NewCallSheetDialog({
                   <label key={d.date} className="flex items-center gap-1">
                     <input
                       type="checkbox"
-                      aria-label={shortDay(d.date)}
+                      aria-label={shortDay(d.date, intl)}
                       checked={ticked.includes(d.date)}
                       onChange={(e) => setTicked(e.target.checked ? [...ticked, d.date] : ticked.filter((x) => x !== d.date))}
                     />
-                    {shortDay(d.date)}
-                    {d.type !== strip?.type && <span className="text-text-tertiary">({d.type})</span>}
+                    {shortDay(d.date, intl)}
+                    {d.type !== strip?.type && <span className="text-text-tertiary">({typeLabel(d.type)})</span>}
                   </label>
                 ))}
               </div>
             )}
           </div>
-          <Field label="Layout" hint={layouts.length === 0 ? 'Your company has no sheet layouts yet, so the standard call sheet is used.' : undefined}>
+          <Field label={t('cs.d.layout')} hint={layouts.length === 0 ? t('cs.d.noLayouts') : undefined}>
             <select className={fieldClass} value={layoutId} onChange={(e) => setLayoutId(e.target.value)}>
-              <option value="">Standard call sheet</option>
+              <option value="">{t('cs.d.standard')}</option>
               {layouts.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
@@ -286,15 +292,15 @@ export function NewCallSheetDialog({
               ))}
             </select>
           </Field>
-          <Field label="Language" hint="For the words the sheet prints itself: days, months, TBD, column titles.">
+          <Field label={t('cs.d.language')} hint={t('cs.d.languageHint')}>
             <select className={fieldClass} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-              <option value="en">English</option>
-              <option value="de">German</option>
+              <option value="en">{t('cs.lang.en')}</option>
+              <option value="de">{t('cs.lang.de')}</option>
             </select>
           </Field>
           <label className="flex items-center gap-1.5 text-xs text-text-secondary">
             <input type="checkbox" checked={includeScheduled} onChange={(e) => setIncludeScheduled(e.target.checked)} />
-            Include people who are scheduled but not booked yet (marked tentative)
+            {t('cs.d.scheduled')}
           </label>
           {error && (
             <p role="alert" className="text-xs text-status-error">
@@ -304,7 +310,7 @@ export function NewCallSheetDialog({
           <div className="flex items-center justify-end gap-2">
             {why && <span className={cn('text-xs text-text-tertiary')}>{why}</span>}
             <Button size="sm" onClick={create} disabled={busy || !!why} title={why ?? undefined}>
-              {busy ? 'Making it…' : 'Make the call sheet'}
+              {busy ? t('cs.d.making') : t('cs.d.make')}
             </Button>
           </div>
         </Dialog.Content>

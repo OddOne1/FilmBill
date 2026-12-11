@@ -2153,4 +2153,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 11 — Locations** (2026-12-11). `projects/[id]/locations-tab.tsx` (`pl.*`), `components/locations/location-form.tsx` (`lf.*`), `location-picker.tsx` (`lp.*`), `link-merge-dialog.tsx` (`lm.*`). `usesText`, `usageText` and the new `placeUseWord` take the translate function. Dates in the tab come from `useCalendarWords()`; nights from `sc.nights`. The text the API sends (the refusal of a map link, hospital search errors) is still English.
 
+**Slice 12 — call sheets** (2026-12-11). `components/callsheet/call-sheets-list.tsx` and `call-sheet-editor.tsx` (`cs.*`), `bound-data.tsx` (`cb.*`); `shortDay(iso, locale)`. The layout designer inside the editor (`components/design/*`) stays English until the settings slice. Warnings, change sentences and error `detail` from the API are still English.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

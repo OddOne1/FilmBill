@@ -100,9 +100,11 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /** `Tue 14 Jul` for an ISO date, without the browser's time zone moving it. */
-export function shortDay(iso: string): string {
+export function shortDay(iso: string, locale = 'en'): string {
   const [y, m, d] = iso.split('-').map(Number)
   const day = new Date(Date.UTC(y, m - 1, d))
+  // The screen's language; the sheet itself prints in its own language.
+  if (locale.startsWith('de')) return day.toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
   return `${WEEKDAYS[day.getUTCDay()]} ${d} ${MONTHS[m - 1]}`
 }
 
