@@ -219,6 +219,8 @@ def _document_cases(prefix: str) -> dict:
         f"GET {item}/finalize-check": {"body": None},
         f"POST {item}/finalize": {"body": {}},
         f"GET {item}/pdf": {"body": None},
+        f"GET {item}/e-invoice.xml": {"body": None},
+        f"GET {item}/xrechnung.xml": {"body": None},
         f"POST {item}/mark-sent": {"body": {"note": "Stolen"}},
         f"GET {item}/email-draft": {"body": None},
         f"POST {item}/send-email": {"body": {"to": ["stolen@example.com"], "subject": "Stolen", "body": "Stolen"}},
