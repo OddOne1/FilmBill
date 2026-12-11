@@ -126,7 +126,7 @@ def test_missing_company_data_finalizes_the_invoice_without_the_xml_and_says_why
     assert response.status_code == 409 and "neither a VAT ID" in response.json()["detail"]
 
 
-def test_the_customers_missing_street_and_city_are_named_as_the_customers_problem(pg_client, world, s3, gotenberg_stub):
+def test_a_customer_address_without_a_country_is_named_as_the_customers_problem(pg_client, world, s3, gotenberg_stub):
     from apps.api.models.party import PartyAddress
 
     quote = _finalized_quote(pg_client, world)

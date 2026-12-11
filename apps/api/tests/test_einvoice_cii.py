@@ -108,6 +108,8 @@ def test_a_line_discount_is_a_line_allowance_and_the_unit_price_stays_the_one_th
     assert one(runner, ".//ram:BilledQuantity") == "6"
     assert runner.xpath(".//ram:BilledQuantity/@unitCode", namespaces=NS) == ["DAY"]
     assert one(runner, ".//ram:SpecifiedTradeAllowanceCharge/ram:ActualAmount") == "81.00"
+    # false = allowance (a discount); a true here would turn the customer's discount into a surcharge.
+    assert one(runner, ".//ram:SpecifiedTradeAllowanceCharge/ram:ChargeIndicator/udt:Indicator") == "false"
     assert one(runner, ".//ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount") == "999.00"
 
 

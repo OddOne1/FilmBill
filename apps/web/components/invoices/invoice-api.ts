@@ -33,6 +33,10 @@ export function invoiceApiFor(kind: DocKind) {
       api.get<InvoiceFinalizeCheck>(`${prefix}/${id}/finalize-check${documentDate ? `?document_date=${documentDate}` : ''}`),
     finalize: (id: string, body: S['InvoiceFinalizeRequest']) => api.post<InvoiceDetail>(`${prefix}/${id}/finalize`, body),
     copy: (id: string) => api.post<InvoiceDetail>(`${prefix}/${id}/copy`, {}),
+    /** P5: the structured invoice stored with the PDF (Factur-X, EN 16931), exactly the bytes inside it. */
+    eInvoiceXml: (id: string) => api.download(`${prefix}/${id}/e-invoice.xml`),
+    /** P5: the separate XRechnung file, only for a customer with a Leitweg-ID. */
+    xrechnungXml: (id: string) => api.download(`${prefix}/${id}/xrechnung.xml`),
     /** I2: the composer's starting point. Sends nothing. */
     emailDraft: (id: string) => api.get<S['EmailDraft']>(`${prefix}/${id}/email-draft`),
     /** I2: queue the stored PDF for sending; the answer's `emails` say what happened. */

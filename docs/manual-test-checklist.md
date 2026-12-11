@@ -188,3 +188,12 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 - [ ] 18.1 Open a project that has invoices. *Expect* a tab **Invoices** after Quotes, listing only this project's invoices, then its credit notes, with no Project column. Click a row: the invoice opens.
 - [ ] 18.2 Click **New invoice** on that tab. *Expect* the window has this project already chosen.
 - [ ] 18.3 With a role that may not see invoices (staff). *Expect* the tab is not there.
+
+## 19. E-invoice and PDF/A (new, P5)
+Needs the test server updated (migration, new images). Use a customer and company that have a country and a VAT ID.
+- [ ] 19.1 Finalize an invoice. *Expect* a button **E-invoice XML** next to Download PDF. Click it: a file `AR-…-factur-x.xml` downloads and opens as readable XML with your invoice number and totals.
+- [ ] 19.2 Download the invoice PDF and open it in Adobe Reader or Preview. *Expect* it looks like before. In Adobe Reader the paperclip panel lists `factur-x.xml`.
+- [ ] 19.3 Upload the PDF to an online Factur-X checker (any; optional). *Expect* valid, profile EN 16931.
+- [ ] 19.4 Finalize a credit note. *Expect* the same button; the XML is a credit note with positive amounts and your invoice's number as the reference.
+- [ ] 19.5 Remove your company's VAT ID and tax number in Settings → Company, then finalize an invoice. *Expect* a note in the finalize window (not a block) that the structured data cannot be made, the invoice is finalized, and the page says why instead of showing the XML button. Put the VAT ID back.
+- [ ] 19.6 Public sector: there is no screen for the Leitweg-ID yet; skip unless you want to set `einvoice_routing` on a contact through the API.

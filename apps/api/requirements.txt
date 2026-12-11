@@ -96,8 +96,9 @@ nh3==0.3.8
 
 # Reading a rendered PDF back in tests (tests/test_documents_gotenberg.py):
 # page count and the text of each page, to prove the contacts table's header
-# row repeats on page 2 and a free container is never split. Nothing in the
-# app imports it; no PDF text tool was declared before D1. Pure Python.
+# row repeats on page 2 and a free container is never split. The app imports
+# it too since P5: services/pdfa.py rewrites the PDF's catalogue and metadata
+# to make it PDF/A-3b (BSD-3, pure Python).
 pypdf==7.2.0
 
 # E-invoice (billing/einvoice, services/einvoice_service.py).

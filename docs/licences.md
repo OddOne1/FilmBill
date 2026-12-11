@@ -108,11 +108,14 @@ Resolved from `apps/api/requirements.txt` in a clean virtualenv with `pip-licens
 | tzdata | 2024.2 | Apache-2.0 |
 | pyotp | 2.9.0 | MIT |
 | qrcode | 7.4.2 | BSD |
-| Pillow | 13.0.0 | MIT-CMU (HPND) |
+| Pillow | 13.0.0 | MIT-CMU (HPND). Since P5 also builds the sRGB colour profile of the PDF/A files (`ImageCms`, LittleCMS inside, MIT) |
+| lxml | 6.2.1 | BSD-3-Clause. Builds the e-invoice XML (P5). Links libxml2 and libxslt (MIT), bundled in the wheel |
+| drafthorse | 2025.2.0 | Apache-2.0 (pretix). Declared **only** for the official Factur-X XSD files it ships (FNFE-MPE, free to use); none of its code is called (P5) |
 | zxcvbn | 4.5.0 | MIT |
 | PyYAML | 6.0.4 | MIT |
 | nh3 | 0.3.8 | MIT |
-| pytest, pytest-asyncio, pypdf (tests only) | 8.4.2, 0.26.0, 7.2.0 | MIT, Apache-2.0, BSD-3-Clause |
+| pytest, pytest-asyncio | 8.4.2, 0.26.0 | MIT, Apache-2.0 |
+| pypdf | 7.2.0 | BSD-3-Clause. Tests, and since P5 the app: `services/pdfa.py` makes the PDF/A-3b |
 
 ### Notes on the transitive set
 
@@ -192,6 +195,14 @@ Both public instances have fair-use policies (Nominatim: about one request per s
 These are official registers, so no open-source substitute exists for their data. They are plain HTTPS calls with no SDK. The ABR call needs a registration GUID that the user supplies. Treat as acceptable unless Mathias says otherwise. Whether both fail soft when unreachable was not checked in this audit.
 
 ---
+
+### Test and CI tooling that is not in the app (P5)
+
+| Tool | Version | Licence | Use |
+|---|---|---|---|
+| Mustang CLI | 2.27.0 | Apache-2.0 | Validates the e-invoice PDF and XML in `tests/test_einvoice_validator.py`; CI downloads the jar from Maven Central and checks its sha256. Never runs in the app. |
+| veraPDF (bundled in Mustang) | — | GPL-3.0 or MPL-2.0 (dual) | PDF/A rules. Used by running Mustang, not linked into FilmBill. |
+| OpenJDK | CI image | GPL-2.0 with Classpath Exception | Runs the jar in CI only. |
 
 ## 5. Infrastructure outside the code
 
