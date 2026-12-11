@@ -1,7 +1,7 @@
 """Dashboards: one layout per person per company.
 
-Revision ID: 0050_user_dashboards
-Revises: 0049_billing_amounts_additions
+Revision ID: 0051_user_dashboards
+Revises: 0050_dunning
 """
 from typing import Sequence, Union
 
@@ -9,8 +9,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0050_user_dashboards"
-down_revision: Union[str, Sequence[str], None] = "0049_billing_amounts_additions"
+revision: str = "0051_user_dashboards"
+down_revision: Union[str, Sequence[str], None] = "0050_dunning"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
