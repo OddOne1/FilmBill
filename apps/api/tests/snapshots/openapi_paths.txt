@@ -121,6 +121,7 @@ GET /projects/{project_id}/calendar
 GET /projects/{project_id}/call-sheets
 GET /projects/{project_id}/crew
 GET /projects/{project_id}/days
+GET /projects/{project_id}/deliverables
 GET /projects/{project_id}/gear
 GET /projects/{project_id}/hospital-suggestions
 GET /projects/{project_id}/locations
@@ -174,6 +175,7 @@ PATCH /credit-notes/{doc_id}
 PATCH /credit-notes/{doc_id}/adjustments/{adjustment_id}
 PATCH /credit-notes/{doc_id}/groups/{group_id}
 PATCH /credit-notes/{doc_id}/lines/{line_id}
+PATCH /deliverables/{deliverable_id}
 PATCH /devices/{device_id}
 PATCH /devices/{device_id}/alternatives/{alternative_id}
 PATCH /devices/{device_id}/dependencies/{association_id}
@@ -310,6 +312,9 @@ POST /credit-notes/{doc_id}/send-email
 POST /crew
 POST /crew/import
 POST /crew/import/preview
+POST /deliverables/{deliverable_id}/delivered
+POST /deliverables/{deliverable_id}/rounds
+POST /deliverables/{deliverable_id}/rounds/{number}/close
 POST /devices
 POST /devices/import
 POST /devices/import/preview
@@ -410,6 +415,7 @@ POST /projects/{project_id}/crew/{assignment_id}/status
 POST /projects/{project_id}/days
 POST /projects/{project_id}/days/range
 POST /projects/{project_id}/days/{day_id}/remove
+POST /projects/{project_id}/deliverables
 POST /projects/{project_id}/gear/status
 POST /projects/{project_id}/gear/{booking_id}/remove
 POST /projects/{project_id}/gear/{booking_id}/status
