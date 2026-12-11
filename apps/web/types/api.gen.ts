@@ -4227,6 +4227,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/todos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Todos
+         * @description What needs this person, most urgent first, worked out from the
+         *     documents and bookings they may see. `project_id` limits it to one
+         *     project; a project this person may not see answers 404 like any other.
+         */
+        get: operations["get_dashboard_todos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/todos/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide Todo
+         * @description Hide one item for a week. It comes back by itself.
+         */
+        post: operations["hide_dashboard_todo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/todos/show-hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show Hidden Todos
+         * @description Bring every hidden item back at once.
+         */
+        post: operations["show_hidden_dashboard_todos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/deliverables/{deliverable_id}": {
         parameters: {
             query?: never;
@@ -12509,12 +12571,21 @@ export interface components {
         };
         /** CatalogueSetting */
         CatalogueSetting: {
-            /** Choices */
+            /**
+             * Choices
+             * @default []
+             */
             choices: (number | string)[];
             /** Default */
             default: number | string;
             /** Key */
             key: string;
+            /**
+             * Kind
+             * @default choice
+             * @enum {string}
+             */
+            kind: "choice" | "project";
         };
         /** ChangesResponse */
         ChangesResponse: {
@@ -22116,6 +22187,46 @@ export interface components {
                 [key: string]: components["schemas"]["TextStyle"];
             } | null;
         };
+        /** TodoHide */
+        TodoHide: {
+            /** Key */
+            key: string;
+        };
+        /**
+         * TodoItem
+         * @description One thing that needs a person. The page writes the sentence from
+         *     `kind` and these facts, in the person's language.
+         */
+        TodoItem: {
+            /** Days */
+            days?: number | null;
+            /** Detail */
+            detail?: string | null;
+            /** Doc Type */
+            doc_type?: ("quote" | "invoice" | "credit_note") | null;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "invoice_overdue" | "invoice_due_soon" | "quote_expiring" | "quote_unanswered" | "draft_stale" | "crew_unconfirmed" | "crew_declined";
+            /** Link */
+            link: string;
+            /** Project Id */
+            project_id?: string | null;
+            /** Project Name */
+            project_name?: string | null;
+            /** Subject */
+            subject?: string | null;
+        };
+        /** TodoList */
+        TodoList: {
+            /** Hidden */
+            hidden: number;
+            /** Items */
+            items: components["schemas"]["TodoItem"][];
+        };
         /** TokenResponse */
         TokenResponse: {
             /** Access Token */
@@ -29859,6 +29970,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DashboardResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_todos: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodoList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hide_dashboard_todo: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TodoHide"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_hidden_dashboard_todos: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

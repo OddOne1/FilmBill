@@ -1,9 +1,10 @@
 import type * as React from 'react'
-import { Bell, CalendarDays, LayoutGrid } from 'lucide-react'
+import { Bell, CalendarDays, LayoutGrid, ListChecks } from 'lucide-react'
 import type { MessageKey } from '@/lib/i18n/keys'
 import { MyScheduleWidget } from '@/components/dashboard/widgets/my-schedule'
 import { NotificationsWidget } from '@/components/dashboard/widgets/notifications'
 import { ShortcutsWidget } from '@/components/dashboard/widgets/shortcuts'
+import { TodosWidget } from '@/components/dashboard/widgets/todos'
 
 export interface WidgetView {
   /** The title and the one-sentence description are catalogue keys: the
@@ -21,6 +22,12 @@ export interface WidgetView {
  * box it cannot fill.
  */
 export const WIDGET_VIEWS: Record<string, WidgetView> = {
+  todos: {
+    title: 'dashboard.widgetTodos',
+    description: 'dashboard.widgetTodosText',
+    icon: ListChecks,
+    Component: TodosWidget,
+  },
   shortcuts: {
     title: 'dashboard.widgetShortcuts',
     description: 'dashboard.widgetShortcutsText',
@@ -44,4 +51,5 @@ export const WIDGET_VIEWS: Record<string, WidgetView> = {
 /** Setting keys the edit controls know how to name. */
 export const SETTING_LABELS: Record<string, MessageKey> = {
   rows: 'dashboard.settingRows',
+  project: 'dashboard.settingProject',
 }

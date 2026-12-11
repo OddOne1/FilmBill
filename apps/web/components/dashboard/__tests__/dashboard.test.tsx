@@ -46,6 +46,8 @@ vi.mock('@/lib/api', () => {
           return server.notifications
         }
         if (path === '/me/schedule') return server.schedule
+        if (path === '/projects?limit=200') return { projects: [{ id: 'p1', name: 'Spot Sommer' }, { id: 'p2', name: 'Zweites' }], total: 2 }
+        if (path.startsWith('/dashboard/todos')) return { items: [], hidden: 0 }
         throw new Error(`unexpected GET ${path}`)
       }),
       put: vi.fn(async (_path: string, body: unknown) => {
@@ -70,13 +72,14 @@ import { Dashboard } from '../dashboard'
 
 const CATALOGUE = [
   { type: 'shortcuts', sizes: ['S', 'M', 'L'], default_size: 'S', settings: [] },
-  { type: 'notifications', sizes: ['S', 'M', 'L'], default_size: 'S', settings: [{ key: 'rows', choices: [3, 5, 10], default: 5 }] },
-  { type: 'my_schedule', sizes: ['S', 'M', 'L'], default_size: 'M', settings: [{ key: 'rows', choices: [3, 5, 10], default: 5 }] },
+  { type: 'notifications', sizes: ['S', 'M', 'L'], default_size: 'S', settings: [{ key: 'rows', kind: 'choice', choices: [3, 5, 10], default: 5 }] },
+  { type: 'todos', sizes: ['S', 'M', 'L'], default_size: 'M', settings: [{ key: 'rows', kind: 'choice', choices: [3, 5, 10, 20], default: 5 }, { key: 'project', kind: 'project', choices: [], default: 'all' }] },
+  { type: 'my_schedule', sizes: ['S', 'M', 'L'], default_size: 'M', settings: [{ key: 'rows', kind: 'choice', choices: [3, 5, 10], default: 5 }] },
 ]
 
 function layout(types: string[], is_default = true) {
   return {
-    widgets: types.map((type, i) => ({ id: `w${i + 1}`, type, size: 'M', settings: type === 'shortcuts' ? {} : { rows: 5 } })),
+    widgets: types.map((type, i) => ({ id: `w${i + 1}`, type, size: 'M', settings: type === 'shortcuts' ? {} : type === 'todos' ? { rows: 5, project: 'all' } : { rows: 5 } })),
     is_default,
     catalogue: CATALOGUE,
   }
@@ -206,7 +209,7 @@ describe('the dashboard', () => {
     await user.click(screen.getByRole('button', { name: 'Customize' }))
     await user.click(screen.getByRole('button', { name: 'Add widget' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(4)
     await user.click(within(dialog).getByRole('button', { name: 'Add Notifications' }))
     expect(order()).toEqual(['Notifications', 'My schedule', 'Shortcuts', 'Notifications'])
     await user.click(screen.getByRole('button', { name: 'Done' }))
@@ -278,6 +281,38 @@ describe('the dashboard', () => {
       'notifications',
       'future_widget',
     ])
+  })
+})
+
+describe('the project option', () => {
+  it('lists the projects, defaults to all of them, and is sent as chosen', async () => {
+    const user = userEvent.setup()
+    server.layout = layout(['todos'], false)
+    view(<Dashboard />)
+    await screen.findByRole('region', { name: 'To-dos' })
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    const select = await screen.findByLabelText('Project: To-dos')
+    expect(select).toHaveValue('all')
+    await waitFor(() => expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['All projects', 'Spot Sommer', 'Zweites']))
+    await user.selectOptions(select, 'p2')
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(calls.put).toHaveLength(1))
+    expect((calls.put[0] as { widgets: { settings: Record<string, unknown> }[] }).widgets[0].settings).toEqual({ rows: 5, project: 'p2' })
+  })
+
+  it('keeps a project that is no longer in the list as an option instead of silently switching to all', async () => {
+    const user = userEvent.setup()
+    server.layout = {
+      ...layout(['todos'], false),
+      widgets: [{ id: 'w1', type: 'todos', size: 'M', settings: { rows: 5, project: 'gone' } }],
+    }
+    view(<Dashboard />)
+    await screen.findByRole('region', { name: 'To-dos' })
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    const select = await screen.findByLabelText('Project: To-dos')
+    await waitFor(() => expect(within(select).getAllByRole('option')).toHaveLength(4))
+    expect(select).toHaveValue('gone')
+    expect(within(select).getByRole('option', { name: 'A project that is no longer available' })).toBeInTheDocument()
   })
 })
 

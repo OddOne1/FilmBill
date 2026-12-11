@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from ..models.company import CompanyRole
 from ..models.dashboard import UserDashboard
+from ..models.project import Project
 from .permissions import scoped
 
 #: Three widths on a three-column grid: a third, two thirds, the whole row.
@@ -41,13 +42,20 @@ class DashboardError(ValueError):
     """A layout that cannot be saved. The message is shown to the person."""
 
 
+#: A project setting's value when the widget is not limited to one project.
+ALL_PROJECTS = "all"
+
+
 @dataclass(frozen=True)
 class Setting:
-    """One option of a widget. A choice from a short list, never free text."""
+    """One option of a widget: a choice from a short list (`choice`), or
+    one project of the company, or `all` of them (`project`). Never free
+    text."""
 
     key: str
-    choices: tuple[Any, ...]
-    default: Any
+    choices: tuple[Any, ...] = ()
+    default: Any = None
+    kind: str = "choice"
 
 
 @dataclass(frozen=True)
@@ -61,6 +69,7 @@ class Widget:
 
 
 _ROWS = Setting("rows", (3, 5, 10), 5)
+_PROJECT = Setting("project", default=ALL_PROJECTS, kind="project")
 
 #: Every widget there is. New widgets are added here, with their endpoint.
 REGISTRY: dict[str, Widget] = {
@@ -69,6 +78,7 @@ REGISTRY: dict[str, Widget] = {
         Widget("shortcuts", "company.view", default_size="S"),
         Widget("notifications", "company.view", default_size="S", settings=(_ROWS,)),
         Widget("my_schedule", "company.view", default_size="M", settings=(_ROWS,)),
+        Widget("todos", "company.view", default_size="M", settings=(Setting("rows", (3, 5, 10, 20), 5), _PROJECT)),
     )
 }
 
@@ -76,10 +86,10 @@ REGISTRY: dict[str, Widget] = {
 #: dropped, so one list can serve a role whose permissions differ by company
 #: settings. Roles missing here start with `_FALLBACK`.
 _DEFAULTS: dict[CompanyRole, tuple[str, ...]] = {
-    CompanyRole.owner: ("my_schedule", "notifications", "shortcuts"),
-    CompanyRole.admin: ("my_schedule", "notifications", "shortcuts"),
-    CompanyRole.producer: ("my_schedule", "notifications", "shortcuts"),
-    CompanyRole.accountant: ("notifications", "shortcuts"),
+    CompanyRole.owner: ("todos", "my_schedule", "notifications", "shortcuts"),
+    CompanyRole.admin: ("todos", "my_schedule", "notifications", "shortcuts"),
+    CompanyRole.producer: ("todos", "my_schedule", "notifications", "shortcuts"),
+    CompanyRole.accountant: ("todos", "notifications", "shortcuts"),
     CompanyRole.staff: ("my_schedule", "notifications"),
     CompanyRole.tax_advisor: ("notifications",),
 }
@@ -96,8 +106,34 @@ def _settings_with_defaults(widget: Widget, given: Optional[dict]) -> dict:
     out = {}
     for setting in widget.settings:
         value = given.get(setting.key, setting.default)
-        out[setting.key] = value if value in setting.choices else setting.default
+        if setting.kind == "project":
+            out[setting.key] = value if _is_project_value(value) else setting.default
+        else:
+            out[setting.key] = value if value in setting.choices else setting.default
     return out
+
+
+def _is_project_value(value: Any) -> bool:
+    """`all`, or something shaped like a project id. Whether the project
+    exists and may be seen is decided where it matters: on save, and by the
+    widget's own endpoint."""
+    if value == ALL_PROJECTS:
+        return True
+    if not isinstance(value, str):
+        return False
+    try:
+        uuid.UUID(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _project_visible(db: Session, membership, value: str) -> bool:
+    if value == ALL_PROJECTS:
+        return True
+    if not membership.can("projects.view"):
+        return False
+    return scoped(db.query(Project.id), membership).filter(Project.id == uuid.UUID(value)).first() is not None
 
 
 def _entry(widget: Widget, *, id: str, size: Optional[str] = None, settings: Optional[dict] = None) -> dict:
@@ -172,7 +208,15 @@ def save_layout(db: Session, membership, widgets: list[dict]) -> dict:
             raise DashboardError("One widget has a size it cannot take. Choose small, medium or large.")
         given = raw.get("settings") or {}
         for setting in widget.settings:
-            if setting.key in given and given[setting.key] not in setting.choices:
+            if setting.key not in given:
+                continue
+            value = given[setting.key]
+            if setting.kind == "project":
+                if not _is_project_value(value):
+                    raise DashboardError("One widget has an option it cannot take. Choose one from its list.")
+                if not _project_visible(db, membership, value):
+                    raise DashboardError("One widget points at a project you cannot see. Choose another project, or all projects.")
+            elif value not in setting.choices:
                 raise DashboardError("One widget has an option it cannot take. Choose one from its list.")
         out.append(_entry(widget, id=widget_id, size=raw["size"], settings=given))
     layout = {"widgets": out}
