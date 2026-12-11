@@ -196,3 +196,10 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 - [ ] 19.4 Open **Reminder times and interest**, type a yearly interest (for example 9,2), save. Open reminder 2 for a late invoice. *Expect* the text names the interest on what is open; reminder 1 never does. With the interest field empty, no reminder names interest. **Please check the German wording and whether you want the 7-day deadline in it.**
 - [ ] 19.5 As a producer: the times are visible but cannot be changed, and the button says why. As staff: no Overdue list.
 
+## 20. Recurring invoices (new, 2026-12-11)
+- [ ] 20.1 Open a finalized invoice. *Expect* a line under the buttons with **Repeat…**. Click it, choose "Every month", a first date of today and no end date, Save. *Expect* the line now reads "Every month, next draft on …".
+- [ ] 20.2 Open Invoices → **Repeating**. *Expect* the schedule with the invoice number, customer, "Every month", the next date and "Drafts made 0". **Pause** it: the date shows "Paused". **Resume** it.
+- [ ] 20.3 Wait for the next full hour (the task runs hourly), or ask me to run it. *Expect* a new **draft** invoice (no number, not sent) with the same lines and the service period moved on by one month; a notification "Draft invoice made from …"; the schedule's next date one month later. Nothing was emailed.
+- [ ] 20.4 Finalize that draft the usual way. *Expect* it gets the next number like any invoice.
+- [ ] 20.5 An invoice of a billing plan and a draft invoice have no Repeat… button.
+
