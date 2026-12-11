@@ -143,7 +143,7 @@ From `pnpm licenses list` on the lockfile, installed on Linux: **525 packages in
 
 ### Direct dependencies
 
-- **MIT:** all `@radix-ui/*`, `@zxcvbn-ts/*`, `clsx`, `cmdk`, `next`, `react`, `react-dom`, `swr`, `tailwind-merge`, `zustand`, and the dev tools (`vitest`, `eslint`, `jsdom`, `tailwindcss`, `postcss`, `autoprefixer`, `openapi-typescript`, `@testing-library/*`, `@vitejs/plugin-react`, `@types/*`).
+- **MIT:** all `@radix-ui/*`, all `@dnd-kit/*` (dashboard drag, checked in the installed `package.json` files 2026-12-10), `@zxcvbn-ts/*`, `clsx`, `cmdk`, `next`, `react`, `react-dom`, `swr`, `tailwind-merge`, `zustand`, and the dev tools (`vitest`, `eslint`, `jsdom`, `tailwindcss`, `postcss`, `autoprefixer`, `openapi-typescript`, `@testing-library/*`, `@vitejs/plugin-react`, `@types/*`).
 - **Apache-2.0:** `class-variance-authority`, `typescript` (dev).
 - **ISC:** `lucide-react`.
 

@@ -601,3 +601,10 @@ export type HospitalSuggestions = Schemas['HospitalSuggestions']
 export type HospitalOffer = Schemas['HospitalOfferResponse']
 export type CrewHotelStay = Schemas['CrewHotelStay']
 export type GuestSuggestion = Schemas['GuestSuggestion']
+
+// Dashboard (D1): the layout of one person in one company, and the widgets
+// they may add.
+export type DashboardLayout = Schemas['DashboardResponse']
+export type DashboardWidgetEntry = Schemas['DashboardWidget']
+export type DashboardCatalogueEntry = Schemas['CatalogueEntry']
+export type DashboardSize = Schemas['DashboardWidget']['size']
