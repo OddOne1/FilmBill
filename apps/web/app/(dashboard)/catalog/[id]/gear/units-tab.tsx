@@ -3,11 +3,11 @@
 import * as React from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api, ApiError } from "@/lib/api";
-import { useT } from "@/components/shared/i18n-provider";
+import { useT, type TranslateFn } from "@/components/shared/i18n-provider";
+import type { MessageKey } from "@/lib/i18n/keys";
 import {
   deviceCountsSentence,
   isRemoved,
-  UNIT_STATUS_LABELS,
 } from "@/lib/device-counts";
 import { formatMoney } from "@/lib/money";
 import type {
@@ -18,7 +18,7 @@ import type {
   PartyPage,
 } from "@/types";
 import {
-  AMBIGUOUS_AMOUNT,
+  ambiguousAmountText,
   amountForApi,
   amountIsAmbiguous,
 } from "../../equipment/gear-chrome";
@@ -29,6 +29,11 @@ import {
  * popup. The popup replaced B2b's single text box: one input per serial
  * number, the purchase details typed once for all of them, one request.
  */
+const unitStatus = (status: string, t: TranslateFn) =>
+  ['active','needs_check','in_repair','lost','retired','sold'].includes(status) ? t(`ut.st.${status}` as MessageKey) : status;
+const unitStatusLc = (status: string, t: TranslateFn) =>
+  ['active','needs_check','in_repair','lost','retired','sold'].includes(status) ? t(`ut.stLc.${status}` as MessageKey) : status;
+
 export function UnitsTab({
   device,
   canEdit,
@@ -64,7 +69,7 @@ export function UnitsTab({
           checked={showRemoved}
           onChange={(event) => setShowRemoved(event.target.checked)}
         />
-        Show removed units ({removedCount})
+        {t("ut.showRemoved", { count: removedCount })}
       </label>
       <UnitsTable
         device={device}
@@ -81,12 +86,12 @@ export function UnitsTab({
           onClick={() => setAdding(true)}
           className="mt-4 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
         >
-          Add new item(s)
+          {t("ut.addOpen")}
         </button>
       )}
       {canEdit && !device.is_active && (
         <p className="mt-4 text-xs text-text-tertiary">
-          This device is archived. Reactivate it to add units.
+          {t("ut.archived")}
         </p>
       )}
       {skipped.length > 0 && (
@@ -96,7 +101,7 @@ export function UnitsTab({
         >
           {skipped.map((entry) => (
             <li key={`${entry.reason}-${entry.serial_number}`}>
-              Skipped: {entry.detail}
+              {t("ut.skipped", { detail: entry.detail })}
             </li>
           ))}
         </ul>
@@ -110,10 +115,7 @@ export function UnitsTab({
           setAdding(false);
           setSkipped(result.skipped ?? []);
           const n = result.created.length;
-          onDevice(
-            result.device,
-            `${n} ${n === 1 ? "unit" : "units"} added. The quantity owned is still ${result.device.quantity_owned}.`,
-          );
+          onDevice(result.device, t("ut.added", { count: n, qty: result.device.quantity_owned }));
         }}
       />
     </section>
@@ -163,6 +165,7 @@ function AddUnitsDialog({
   canPickSeller: boolean;
   onAdded: (result: DeviceUnitsAddResult) => void;
 }) {
+  const t = useT();
   const counter = React.useRef(1);
   const nextKey = () => ++counter.current;
   const [rows, setRows] = React.useState<Row[]>([{ key: 1, serial: "" }]);
@@ -203,13 +206,12 @@ function AddUnitsDialog({
       const key = serialKey(row.serial);
       if (!key) return null;
       if (recorded.has(key))
-        return `${recorded.get(key)} is already recorded on ${device.name}; it will be skipped.`;
-      if (seen.has(key))
-        return "This serial number is already in the list; it will be added once.";
+        return t("ut.flag.recorded", { serial: recorded.get(key) ?? "", name: device.name });
+      if (seen.has(key)) return t("ut.flag.dup");
       seen.add(key);
       return null;
     });
-  }, [rows, recorded, device.name]);
+  }, [rows, recorded, device.name, t]);
 
   const serials = rows.map((row) => row.serial.trim()).filter(Boolean);
   const toAdd = rows.filter(
@@ -218,11 +220,11 @@ function AddUnitsDialog({
   const ambiguous = device.price_visible && amountIsAmbiguous(purchase.price);
   const why =
     serials.length === 0
-      ? "Type at least one serial number."
+      ? t("ut.why.none")
       : toAdd === 0
-        ? "Every serial number here is already recorded on this device."
+        ? t("ut.why.all")
         : ambiguous
-          ? AMBIGUOUS_AMOUNT
+          ? ambiguousAmountText(t)
           : null;
 
   const addRow = () => {
@@ -247,7 +249,7 @@ function AddUnitsDialog({
       setError(
         err instanceof ApiError
           ? err.detail
-          : "The units could not be added. Try again.",
+          : t("ut.addFailed"),
       );
     } finally {
       setBusy(false);
@@ -265,11 +267,10 @@ function AddUnitsDialog({
           className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-full max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-bg-secondary p-6 shadow-xl"
         >
           <Dialog.Title className="text-sm font-semibold text-text-primary">
-            Add new item(s) to {device.name}
+            {t("ut.dlgTitle", { name: device.name })}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-xs text-text-tertiary">
-            One serial number per row. Pasting a list into a row spreads it over
-            rows. The quantity owned does not change.
+            {t("ut.dlgDesc")}
           </Dialog.Description>
 
           <ol className="mt-4 space-y-2">
@@ -277,7 +278,7 @@ function AddUnitsDialog({
               <li key={row.key} data-testid="units-add-row">
                 <div className="flex items-center gap-2">
                   <input
-                    aria-label={`Serial number ${index + 1}`}
+                    aria-label={t("ut.serialAria", { n: index + 1 })}
                     data-testid="units-add-serial"
                     ref={(element) => {
                       if (element) inputs.current.set(row.key, element);
@@ -313,7 +314,7 @@ function AddUnitsDialog({
                     <button
                       type="button"
                       data-testid="units-add-remove-row"
-                      aria-label={`Remove serial number ${index + 1}`}
+                      aria-label={t("ut.removeRowAria", { n: index + 1 })}
                       onClick={() =>
                         setRows((current) =>
                           current.filter((entry) => entry.key !== row.key),
@@ -321,7 +322,7 @@ function AddUnitsDialog({
                       }
                       className="text-xs text-text-secondary underline"
                     >
-                      Remove
+                      {t("ut.remove")}
                     </button>
                   )}
                 </div>
@@ -342,13 +343,12 @@ function AddUnitsDialog({
             onClick={addRow}
             className="mt-2 text-sm text-accent underline"
           >
-            Add another serial
+            {t("ut.another")}
           </button>
 
           <div className="mt-5 border-t border-border pt-4">
             <p className="mb-2 text-xs text-text-tertiary">
-              Bought together? What you enter here goes on every serial number
-              above — all optional, and each unit can be changed later.
+              {t("ut.together")}
             </p>
             {device.price_visible && (
               <PurchaseFields
@@ -359,7 +359,7 @@ function AddUnitsDialog({
               />
             )}
             <label className="mt-3 block text-xs text-text-secondary">
-              Bought on
+              {t("ut.boughtOn")}
               <input
                 type="date"
                 data-testid="units-add-date"
@@ -378,14 +378,14 @@ function AddUnitsDialog({
               onClick={() => void save()}
               className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
             >
-              Add {toAdd || ""} {toAdd === 1 ? "unit" : "units"}
+              {toAdd === 0 ? t("ut.addNone") : t("ut.addN", { count: toAdd })}
             </button>
             <Dialog.Close asChild>
               <button
                 type="button"
                 className="text-sm text-text-secondary hover:text-text-primary"
               >
-                Cancel
+                {t("ut.cancel")}
               </button>
             </Dialog.Close>
             {why && (
@@ -462,24 +462,25 @@ function PurchaseFields({
   suppliers: { id: string; name: string }[];
   canPickSeller: boolean;
 }) {
+  const t = useT();
   const field =
     "mt-1 h-8 w-full rounded-md border border-border bg-bg-secondary px-2 text-sm text-text-primary";
   return (
     <div className="grid gap-3 sm:grid-cols-4">
       <label className="text-xs text-text-secondary">
-        Price of this unit (net)
+        {t("ut.p.price")}
         <input
           data-testid="purchase-price"
           inputMode="decimal"
           value={value.price}
-          placeholder="Empty: the device's price"
+          placeholder={t("ut.p.pricePh")}
           onChange={(e) => onChange({ ...value, price: e.target.value })}
           className={field}
         />
       </label>
       {canPickSeller && (
         <label className="text-xs text-text-secondary">
-          Seller on file
+          {t("ut.p.sellerOnFile")}
           <select
             data-testid="purchase-seller-party"
             value={value.sellerPartyId}
@@ -488,7 +489,7 @@ function PurchaseFields({
             }
             className={field}
           >
-            <option value="">— not on file —</option>
+            <option value="">{t("ut.p.notOnFile")}</option>
             {suppliers.map((supplier) => (
               <option key={supplier.id} value={supplier.id}>
                 {supplier.name}
@@ -499,7 +500,7 @@ function PurchaseFields({
       )}
       {!value.sellerPartyId && (
         <label className="text-xs text-text-secondary">
-          Seller{canPickSeller ? " (if not on file)" : ""}
+          {canPickSeller ? t("ut.p.sellerIf") : t("ut.p.seller")}
           <input
             data-testid="purchase-seller-name"
             value={value.sellerName}
@@ -509,7 +510,7 @@ function PurchaseFields({
         </label>
       )}
       <label className="text-xs text-text-secondary">
-        Invoice or order number
+        {t("ut.p.ref")}
         <input
           data-testid="purchase-reference"
           value={value.reference}
@@ -540,6 +541,7 @@ function UnitsTable({
   showRemoved: boolean;
   onChanged: (result: DeviceUnitChangeResult, message: string) => void;
 }) {
+  const t = useT();
   const [open, setOpen] = React.useState<Panel | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const showPurchase = device.price_visible;
@@ -551,11 +553,8 @@ function UnitsTable({
   if (units.length === 0) {
     return (
       <p data-testid="units-empty" className="mt-3 text-sm text-text-secondary">
-        {all.length === 0
-          ? "No serial numbers recorded yet."
-          : "No units in hand — the removed ones are hidden."}
-        {device.quantity_owned > 0 &&
-          ` That is fine: the ${device.quantity_owned} owned can be booked all the same.`}
+        {all.length === 0 ? t("ut.t.noneYet") : t("ut.t.noneHand")}
+        {device.quantity_owned > 0 && t("ut.t.fine", { qty: device.quantity_owned })}
       </p>
     );
   }
@@ -570,13 +569,10 @@ function UnitsTable({
         `/devices/${device.id}/units/${unit.id}`,
         { status },
       );
-      onChanged(
-        result,
-        `${unit.serial_number} is now: ${UNIT_STATUS_LABELS[status].toLowerCase()}.`,
-      );
+      onChanged(result, t("ut.t.now", { serial: unit.serial_number, status: unitStatusLc(status, t) }));
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.detail : "That did not work. Try again.",
+        err instanceof ApiError ? err.detail : t("ut.t.retry"),
       );
     }
   };
@@ -593,17 +589,17 @@ function UnitsTable({
       <table className="mt-3 w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
-            <th className="py-2 pr-3 font-medium">Serial number</th>
-            <th className="py-2 pr-3 font-medium">Status</th>
+            <th className="py-2 pr-3 font-medium">{t("ut.t.serial")}</th>
+            <th className="py-2 pr-3 font-medium">{t("ut.t.status")}</th>
             {showPurchase && (
-              <th className="py-2 pr-3 text-right font-medium">Price</th>
+              <th className="py-2 pr-3 text-right font-medium">{t("ut.t.price")}</th>
             )}
-            {showPurchase && <th className="py-2 pr-3 font-medium">Seller</th>}
+            {showPurchase && <th className="py-2 pr-3 font-medium">{t("ut.t.seller")}</th>}
             {showPurchase && (
-              <th className="py-2 pr-3 font-medium">Invoice number</th>
+              <th className="py-2 pr-3 font-medium">{t("ut.t.invoice")}</th>
             )}
-            <th className="py-2 pr-3 font-medium">Bought on</th>
-            <th className="py-2 pr-3 font-medium">Notes</th>
+            <th className="py-2 pr-3 font-medium">{t("ut.t.bought")}</th>
+            <th className="py-2 pr-3 font-medium">{t("ut.t.notes")}</th>
             {canEdit && <th className="py-2 pr-3 font-medium" />}
           </tr>
         </thead>
@@ -622,7 +618,7 @@ function UnitsTable({
                     {unit.serial_number}
                   </td>
                   <td className="py-2 pr-3 text-text-secondary">
-                    {UNIT_STATUS_LABELS[unit.status] ?? unit.status}
+                    {unitStatus(unit.status, t)}
                     {removed && (
                       <span
                         data-testid="unit-removed-reason"
@@ -639,9 +635,9 @@ function UnitsTable({
                       ) : (
                         <span
                           className="text-text-tertiary"
-                          title="No price of its own: the device's price applies"
+                          title={t("ut.t.asDeviceTip")}
                         >
-                          as device
+                          {t("ut.t.asDevice")}
                         </span>
                       )}
                     </td>
@@ -674,7 +670,7 @@ function UnitsTable({
                           onClick={() => void setStatus(unit, "active")}
                           className={button}
                         >
-                          Back to active
+                          {t("ut.t.back")}
                         </button>
                       )}
                       {unit.status === "active" && (
@@ -684,7 +680,7 @@ function UnitsTable({
                           onClick={() => void setStatus(unit, "needs_check")}
                           className={button}
                         >
-                          Needs check
+                          {t("ut.t.check")}
                         </button>
                       )}
                       {(unit.status === "active" ||
@@ -695,7 +691,7 @@ function UnitsTable({
                           onClick={() => void setStatus(unit, "in_repair")}
                           className={button}
                         >
-                          In repair
+                          {t("ut.t.repair")}
                         </button>
                       )}
                       {!removed && (
@@ -707,7 +703,7 @@ function UnitsTable({
                           }
                           className={button}
                         >
-                          Remove…
+                          {t("ut.t.removeBtn")}
                         </button>
                       )}
                       {removed && (
@@ -719,7 +715,7 @@ function UnitsTable({
                           }
                           className={button}
                         >
-                          Back to active…
+                          {t("ut.t.backBtn")}
                         </button>
                       )}
                       {showPurchase && (
@@ -731,7 +727,7 @@ function UnitsTable({
                           }
                           className="underline"
                         >
-                          Purchase…
+                          {t("ut.t.purchaseBtn")}
                         </button>
                       )}
                     </td>
@@ -750,8 +746,9 @@ function UnitsTable({
                             onChanged(
                               result,
                               quantityMessage(
-                                `${unit.serial_number} is ${UNIT_STATUS_LABELS[result.unit.status].toLowerCase()}.`,
+                                t("ut.t.removedMsg", { serial: unit.serial_number, status: unitStatusLc(result.unit.status, t) }),
                                 result,
+                                t,
                               ),
                             );
                           }}
@@ -767,8 +764,9 @@ function UnitsTable({
                             onChanged(
                               result,
                               quantityMessage(
-                                `${unit.serial_number} is active again.`,
+                                t("ut.t.activeAgain", { serial: unit.serial_number }),
                                 result,
+                                t,
                               ),
                             );
                           }}
@@ -784,7 +782,7 @@ function UnitsTable({
                             setOpen(null);
                             onChanged(
                               result,
-                              `The purchase details of ${unit.serial_number} are saved.`,
+                              t("ut.t.purchaseSaved", { serial: unit.serial_number }),
                             );
                           }}
                         />
@@ -804,10 +802,11 @@ function UnitsTable({
 function quantityMessage(
   first: string,
   result: DeviceUnitChangeResult,
+  t: TranslateFn,
 ): string {
   return result.quantity_before === result.quantity_after
-    ? `${first} The quantity owned stays ${result.quantity_after}.`
-    : `${first} The quantity owned went from ${result.quantity_before} to ${result.quantity_after}.`;
+    ? t("ut.q.same", { first, n: result.quantity_after })
+    : t("ut.q.changed", { first, from: result.quantity_before, to: result.quantity_after });
 }
 
 function RemovePanel({
@@ -821,6 +820,7 @@ function RemovePanel({
   onCancel: () => void;
   onDone: (result: DeviceUnitChangeResult) => void;
 }) {
+  const t = useT();
   const [status, setStatus] = React.useState<"retired" | "lost" | "sold">(
     "retired",
   );
@@ -851,7 +851,7 @@ function RemovePanel({
       setError(
         err instanceof ApiError
           ? err.detail
-          : "The unit could not be removed. Try again.",
+          : t("ut.r.failed"),
       );
       setBusy(false);
     }
@@ -863,7 +863,7 @@ function RemovePanel({
       className="rounded-md border border-border bg-bg-secondary p-3 text-sm"
     >
       <p className="font-medium text-text-primary">
-        Remove {unit.serial_number} from use
+        {t("ut.r.title", { serial: unit.serial_number })}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-text-secondary">
         {(["retired", "lost", "sold"] as const).map((value) => (
@@ -875,11 +875,11 @@ function RemovePanel({
               checked={status === value}
               onChange={() => setStatus(value)}
             />
-            {UNIT_STATUS_LABELS[value]}
+            {unitStatus(value, t)}
           </label>
         ))}
         <label>
-          On{" "}
+          {t("ut.r.on")}{" "}
           <input
             type="date"
             data-testid="remove-date"
@@ -890,12 +890,12 @@ function RemovePanel({
         </label>
       </div>
       <label className="mt-3 block text-xs text-text-secondary">
-        What happened, exactly
+        {t("ut.r.what")}
         <textarea
           data-testid="remove-reason"
           rows={2}
           value={reason}
-          placeholder="Fell off the crane on the 1000m shoot, 14 January — insurance claim 2026-118"
+          placeholder={t("ut.r.ph")}
           onChange={(event) => setReason(event.target.value)}
           className="mt-1 w-full rounded-md border border-border bg-bg-secondary px-2 py-1 text-sm text-text-primary"
         />
@@ -908,13 +908,12 @@ function RemovePanel({
           disabled={device.quantity_owned === 0}
           onChange={(event) => setReduce(event.target.checked)}
         />
-        Also reduce the quantity owned by 1 (from {device.quantity_owned} to{" "}
-        {Math.max(0, device.quantity_owned - 1)})
+        {t("ut.r.reduce", { from: device.quantity_owned, to: Math.max(0, device.quantity_owned - 1) })}
       </label>
       <p className="mt-1 text-xs text-text-tertiary">
         {device.quantity_owned === 0
-          ? "The quantity owned is already 0, so there is nothing to reduce."
-          : "A unit that is gone cannot be booked. Untick this if the quantity is already right."}
+          ? t("ut.r.zero")
+          : t("ut.r.hint")}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button
@@ -924,18 +923,18 @@ function RemovePanel({
           onClick={() => void confirm()}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          Remove
+          {t("ut.remove")}
         </button>
         <button
           type="button"
           onClick={onCancel}
           className="text-sm text-text-secondary hover:text-text-primary"
         >
-          Cancel
+          {t("ut.cancel")}
         </button>
         {!reason.trim() && (
           <span data-testid="remove-why" className="text-xs text-text-tertiary">
-            Say what happened before removing the unit — it stays on record.
+            {t("ut.r.why")}
           </span>
         )}
       </div>
@@ -959,6 +958,7 @@ function ReactivatePanel({
   onCancel: () => void;
   onDone: (result: DeviceUnitChangeResult) => void;
 }) {
+  const t = useT();
   const [raise, setRaise] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -979,7 +979,7 @@ function ReactivatePanel({
       setError(
         err instanceof ApiError
           ? err.detail
-          : "The unit could not be brought back. Try again.",
+          : t("ut.a.failed"),
       );
       setBusy(false);
     }
@@ -991,10 +991,10 @@ function ReactivatePanel({
       className="rounded-md border border-border bg-bg-secondary p-3 text-sm"
     >
       <p className="font-medium text-text-primary">
-        Bring {unit.serial_number} back to active
+        {t("ut.a.title", { serial: unit.serial_number })}
       </p>
       <p className="mt-1 text-xs text-text-tertiary">
-        Why it was removed stays in the audit log.
+        {t("ut.a.hint")}
       </p>
       <label className="mt-2 flex items-center gap-2 text-sm text-text-primary">
         <input
@@ -1003,8 +1003,7 @@ function ReactivatePanel({
           checked={raise}
           onChange={(event) => setRaise(event.target.checked)}
         />
-        Also raise the quantity owned by 1 (from {device.quantity_owned} to{" "}
-        {device.quantity_owned + 1})
+        {t("ut.a.raise", { from: device.quantity_owned, to: device.quantity_owned + 1 })}
       </label>
       <div className="mt-3 flex gap-3">
         <button
@@ -1014,14 +1013,14 @@ function ReactivatePanel({
           onClick={() => void confirm()}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          Back to active
+          {t("ut.t.back")}
         </button>
         <button
           type="button"
           onClick={onCancel}
           className="text-sm text-text-secondary hover:text-text-primary"
         >
-          Cancel
+          {t("ut.cancel")}
         </button>
       </div>
       {error && (
@@ -1046,6 +1045,7 @@ function PurchasePanel({
   onCancel: () => void;
   onDone: (result: DeviceUnitChangeResult) => void;
 }) {
+  const t = useT();
   const [purchase, setPurchase] = React.useState<Purchase>({
     price: unit.purchase_price ? unit.purchase_price.replace(".", ",") : "",
     sellerPartyId: unit.seller_party_id ?? "",
@@ -1076,7 +1076,7 @@ function PurchasePanel({
       setError(
         err instanceof ApiError
           ? err.detail
-          : "The purchase details could not be saved. Try again.",
+          : t("ut.u.failed"),
       );
       setBusy(false);
     }
@@ -1088,11 +1088,10 @@ function PurchasePanel({
       className="rounded-md border border-border bg-bg-secondary p-3 text-sm"
     >
       <p className="font-medium text-text-primary">
-        Purchase of {unit.serial_number}
+        {t("ut.u.title", { serial: unit.serial_number })}
       </p>
       <p className="mt-1 text-xs text-text-tertiary">
-        For a repair, a return or an insurance claim. The price is only needed
-        when it differs from the device&rsquo;s.
+        {t("ut.u.hint")}
       </p>
       <div className="mt-2">
         <PurchaseFields
@@ -1103,7 +1102,7 @@ function PurchasePanel({
         />
       </div>
       <label className="mt-3 block text-xs text-text-secondary">
-        Bought on{" "}
+        {t("ut.boughtOn")}{" "}
         <input
           type="date"
           data-testid="purchase-date"
@@ -1120,17 +1119,17 @@ function PurchasePanel({
           onClick={() => void save()}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          Save
+          {t("ut.u.save")}
         </button>
         <button
           type="button"
           onClick={onCancel}
           className="text-sm text-text-secondary hover:text-text-primary"
         >
-          Cancel
+          {t("ut.cancel")}
         </button>
         {ambiguous && (
-          <span className="text-xs text-text-tertiary">{AMBIGUOUS_AMOUNT}</span>
+          <span className="text-xs text-text-tertiary">{ambiguousAmountText(t)}</span>
         )}
       </div>
       {error && (

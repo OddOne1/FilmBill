@@ -4,6 +4,7 @@ import * as React from 'react'
 import { api, ApiError } from '@/lib/api'
 import { resolveApiMediaUrl } from '@/lib/utils'
 import type { Item } from '@/types'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * UI-2: the item's ONE picture, on its Details tab — for every item, owned
@@ -24,6 +25,7 @@ export function ItemPicture({
   canEdit: boolean
   onChanged: (next: Item, message: string) => void
 }) {
+  const t = useT()
   const input = React.useRef<HTMLInputElement>(null)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -36,9 +38,9 @@ export function ItemPicture({
     const form = new FormData()
     form.append('file', file)
     try {
-      onChanged(await api.upload<Item>(`/catalog/items/${item.id}/image`, form), 'Picture saved.')
+      onChanged(await api.upload<Item>(`/catalog/items/${item.id}/image`, form), t('cip.saved'))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The picture could not be uploaded. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('cip.uploadFailed'))
     } finally {
       setBusy(false)
       if (input.current) input.current.value = ''
@@ -49,9 +51,9 @@ export function ItemPicture({
     setBusy(true)
     setError(null)
     try {
-      onChanged(await api.post<Item>(`/catalog/items/${item.id}/image/remove`, {}), 'Picture removed.')
+      onChanged(await api.post<Item>(`/catalog/items/${item.id}/image/remove`, {}), t('cip.removed'))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The picture could not be removed. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('cip.removeFailed'))
     } finally {
       setBusy(false)
     }
@@ -70,12 +72,12 @@ export function ItemPicture({
       data-testid="item-picture-placeholder"
       className="flex h-32 w-32 items-center justify-center rounded-md border border-dashed border-border text-center text-xs text-text-tertiary"
     >
-      {canEdit ? 'Drop a picture here' : 'No picture'}
+      {canEdit ? t('cip.drop') : t('cip.noPicture')}
     </div>
   )
 
   return (
-    <section data-testid="item-picture" aria-label="Picture" className="flex flex-col gap-2">
+    <section data-testid="item-picture" aria-label={t('cip.aria')} className="flex flex-col gap-2">
       {canEdit ? (
         <div
           data-testid="item-picture-drop"
@@ -119,9 +121,9 @@ export function ItemPicture({
             onClick={() => input.current?.click()}
             className="self-start rounded-md border border-border px-2.5 py-1 text-sm text-text-primary hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
           >
-            {busy ? 'Uploading…' : item.image_url ? 'Replace picture' : 'Upload picture'}
+            {busy ? t('cip.uploading') : item.image_url ? t('cip.replace') : t('cip.upload')}
           </button>
-          <span className="text-text-tertiary">JPEG, PNG or WebP, at most 5 MB.</span>
+          <span className="text-text-tertiary">{t('cip.hint')}</span>
           {item.image_url && (
             <button
               type="button"
@@ -130,7 +132,7 @@ export function ItemPicture({
               onClick={() => void remove()}
               className="self-start text-text-secondary underline disabled:opacity-50"
             >
-              Remove picture
+              {t('cip.remove')}
             </button>
           )}
         </div>
