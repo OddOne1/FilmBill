@@ -6,6 +6,7 @@ import { formatAmount, NO_VALUE } from '@/lib/money'
 import type { BudgetCalculated, BudgetLine, BudgetSheet, ExtraFigures } from '@/types'
 import { Term } from './budget-glossary-ui'
 import { toApiAmount } from './budget-tracking'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * Extras — charges agreed after the quote (B1.1 part 4).
@@ -45,9 +46,10 @@ const STATUS_STYLE: Record<ExtraFigures['status'], string> = {
 }
 
 function StatusChip({ status }: { status: ExtraFigures['status'] }) {
+  const t = useT()
   return (
     <span data-testid="extra-status" className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${STATUS_STYLE[status]}`}>
-      {status}
+      {t(`bx.status.${status}`)}
     </span>
   )
 }
@@ -75,10 +77,11 @@ function ExtraForm({
   onSubmit: (draft: Draft) => Promise<void>
   onCancel: () => void
 }) {
+  const t = useT()
   const [draft, setDraft] = React.useState<Draft>(initial)
   const missing: string[] = []
-  if (!draft.description.trim()) missing.push('a description')
-  if (!draft.unit_price.trim()) missing.push('a price')
+  if (!draft.description.trim()) missing.push(t('bx.needDescription'))
+  if (!draft.unit_price.trim()) missing.push(t('bx.needPrice'))
   const field = (key: 'description' | 'unit_price' | 'unit_cost' | 'note', label: string, wide = false) => (
     <label className={`flex flex-col text-xs text-text-secondary ${wide ? 'flex-1' : 'w-32'}`}>
       {label}
@@ -100,19 +103,19 @@ function ExtraForm({
       className="mt-3 space-y-2 rounded-md border border-border p-3"
     >
       <div className="flex flex-wrap gap-2">
-        {field('description', 'What it is', true)}
-        {field('unit_price', 'Price (net)')}
-        {field('unit_cost', 'Cost (net)')}
+        {field('description', t('bx.what'), true)}
+        {field('unit_price', t('bx.price'))}
+        {field('unit_cost', t('bx.cost'))}
       </div>
-      {field('note', 'What the customer was told', true)}
+      {field('note', t('bx.told'), true)}
       <label className="flex items-center gap-1.5 text-xs text-text-secondary">
         <input
           type="checkbox"
-          aria-label="Add production fee"
+          aria-label={t('bx.feeAria')}
           checked={draft.apply_production_fee}
           onChange={(event) => setDraft({ ...draft, apply_production_fee: event.target.checked })}
         />
-        Add production fee — untick to bill this extra at its own price
+        {t('bx.fee')}
       </label>
       <div className="flex items-center gap-2">
         <button
@@ -124,11 +127,11 @@ function ExtraForm({
           {submitLabel}
         </button>
         <button type="button" onClick={onCancel} className="rounded-md border border-border px-3 py-1.5 text-xs">
-          Cancel
+          {t('bx.cancel')}
         </button>
         {missing.length > 0 && (
           <span data-testid="extra-missing" className="text-xs text-text-tertiary">
-            Needs {missing.join(' and ')}.
+            {t('bx.needs', { list: missing.join(t('bx.and')) })}
           </span>
         )}
       </div>
@@ -149,6 +152,7 @@ export function ExtrasTab({
   closed: boolean
   onChange: () => Promise<void> | void
 }) {
+  const t = useT()
   const budgetId = sheet.budget.id
   const [adding, setAdding] = React.useState(false)
   const [editing, setEditing] = React.useState<string | null>(null)
@@ -193,17 +197,16 @@ export function ExtrasTab({
   return (
     <section data-testid="extras-tab" className="mt-4 max-w-4xl">
       <p className="text-xs text-text-secondary">
-        Extra charges agreed with the client after the quote. A proposed or declined extra counts in no total; an accepted one
-        is added to the budget, and costs can be booked on it. Extras stay editable on a locked budget.
+        {t('bx.intro')}
       </p>
       {!canEdit && (
         <p data-testid="extras-read-only" className="mt-2 text-xs text-text-secondary">
-          You can read the extras but not propose, accept or decline them — that needs the budget edit permission.
+          {t('bx.readOnly')}
         </p>
       )}
       {canEdit && closed && (
         <p data-testid="extras-closed" className="mt-2 text-xs text-text-secondary">
-          This budget is closed, so no extra can be proposed, changed, accepted or declined. Reopen it first.
+          {t('bx.closed')}
         </p>
       )}
       {error && (
@@ -214,17 +217,17 @@ export function ExtrasTab({
 
       {extras.length === 0 ? (
         <p data-testid="extras-empty" className="mt-4 text-sm text-text-tertiary">
-          No extras yet.
+          {t('bx.none')}
         </p>
       ) : (
         <table data-testid="extras-table" className="mt-3 w-full text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs text-text-tertiary">
-              <th className="py-2 pr-3 font-medium">Extra</th>
-              <th className="py-2 pr-3 font-medium">Status</th>
-              <th className="py-2 pr-3 text-right font-medium">Price</th>
-              <th className="py-2 pr-3 text-right font-medium">Cost</th>
-              <th className="py-2 pr-3 text-right font-medium">Margin</th>
+              <th className="py-2 pr-3 font-medium">{t('bx.col.extra')}</th>
+              <th className="py-2 pr-3 font-medium">{t('bx.col.status')}</th>
+              <th className="py-2 pr-3 text-right font-medium">{t('bx.col.price')}</th>
+              <th className="py-2 pr-3 text-right font-medium">{t('bx.col.cost')}</th>
+              <th className="py-2 pr-3 text-right font-medium">{t('bx.col.margin')}</th>
               <th className="py-2" />
             </tr>
           </thead>
@@ -237,12 +240,12 @@ export function ExtrasTab({
                     {row.note && <div className="text-xs text-text-tertiary">{row.note}</div>}
                     {lines.get(row.line_id)?.apply_production_fee === false && (
                       <div data-testid="extra-no-fee" className="text-[11px] text-text-tertiary">
-                        no production fee
+                        {t('bx.noFee')}
                       </div>
                     )}
                     {row.decided_on && (
                       <div className="text-[11px] text-text-tertiary">
-                        {row.status} on {row.decided_on}
+                        {t('bx.decided', { status: t(`bx.status.${row.status}`), date: row.decided_on })}
                       </div>
                     )}
                   </td>
@@ -262,15 +265,15 @@ export function ExtrasTab({
                             type="button"
                             data-testid="extra-accept"
                             onClick={() =>
-                              void run(() => api.post(`/budgets/${budgetId}/extras/${row.line_id}/accept`, {}), 'Could not accept it')
+                              void run(() => api.post(`/budgets/${budgetId}/extras/${row.line_id}/accept`, {}), t('bx.acceptFailed'))
                             }
                             className="hover:underline"
                           >
-                            Accept
+                            {t('bx.accept')}
                           </button>
                         )}
                         <button type="button" data-testid="extra-edit" onClick={() => setEditing(row.line_id)} className="hover:underline">
-                          Edit
+                          {t('bx.edit')}
                         </button>
                         <button
                           type="button"
@@ -281,7 +284,7 @@ export function ExtrasTab({
                           }}
                           className="text-danger hover:underline"
                         >
-                          Decline
+                          {t('bx.decline')}
                         </button>
                       </span>
                     )}
@@ -292,10 +295,10 @@ export function ExtrasTab({
                     <td colSpan={6} className="pb-2">
                       <div data-testid="decline-form" className="flex flex-wrap items-center gap-2 rounded-md border border-border p-2 text-xs">
                         <input
-                          aria-label={`Why “${row.description}” is declined`}
+                          aria-label={t('bx.declineAria', { name: row.description })}
                           data-testid="decline-note"
                           value={declineNote}
-                          placeholder="What the customer said, or why it is withdrawn"
+                          placeholder={t('bx.declinePh')}
                           onChange={(event) => setDeclineNote(event.target.value)}
                           className="w-80 rounded border border-border bg-transparent px-2 py-1"
                         />
@@ -306,17 +309,17 @@ export function ExtrasTab({
                           onClick={() =>
                             void run(
                               () => api.post(`/budgets/${budgetId}/extras/${row.line_id}/decline`, { note: declineNote.trim() }),
-                              'Could not decline it',
+                              t('bx.declineFailed'),
                             ).then((ok) => ok && setDeclining(null))
                           }
                           className="rounded-md border border-border px-2 py-1 disabled:opacity-50"
                         >
-                          Decline
+                          {t('bx.decline')}
                         </button>
                         <button type="button" onClick={() => setDeclining(null)} className="rounded-md border border-border px-2 py-1">
-                          Cancel
+                          {t('bx.cancel')}
                         </button>
-                        {!declineNote.trim() && <span className="text-text-tertiary">Declining needs a note.</span>}
+                        {!declineNote.trim() && <span className="text-text-tertiary">{t('bx.declineNeedsNote')}</span>}
                       </div>
                     </td>
                   </tr>
@@ -326,12 +329,12 @@ export function ExtrasTab({
                     <td colSpan={6}>
                       <ExtraForm
                         initial={draftOf(lines.get(row.line_id))}
-                        submitLabel={row.status === 'accepted' ? 'Save (recorded as changed after acceptance)' : 'Save'}
+                        submitLabel={row.status === 'accepted' ? t('bx.saveChanged') : t('bx.save')}
                         onCancel={() => setEditing(null)}
                         onSubmit={async (draft) => {
                           const ok = await run(
                             () => api.patch(`/budgets/${budgetId}/extras/${row.line_id}`, body(draft)),
-                            'Could not save the extra',
+                            t('bx.saveFailed'),
                           )
                           if (ok) setEditing(null)
                         }}
@@ -349,10 +352,10 @@ export function ExtrasTab({
         (adding ? (
           <ExtraForm
             initial={EMPTY}
-            submitLabel="Propose"
+            submitLabel={t('bx.propose')}
             onCancel={() => setAdding(false)}
             onSubmit={async (draft) => {
-              const ok = await run(() => api.post(`/budgets/${budgetId}/extras`, body(draft)), 'Could not propose the extra')
+              const ok = await run(() => api.post(`/budgets/${budgetId}/extras`, body(draft)), t('bx.proposeFailed'))
               if (ok) setAdding(false)
             }}
           />
@@ -363,7 +366,7 @@ export function ExtrasTab({
             onClick={() => setAdding(true)}
             className="mt-3 rounded-md border border-border px-3 py-1.5 text-xs"
           >
-            + Propose an extra
+            {t('bx.proposeBtn')}
           </button>
         ))}
     </section>
