@@ -2135,4 +2135,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 5 — quote and invoice lists** (2026-12-11). Documents → Quotes and Invoices pages (tabs, filters, table heads, status words, empty states), the Create/New quote and New invoice dialogs, and the reason sentences (`useQuoteWords()`, `useInvoiceWords()`; the English constants stay for code without a screen). Counts with plural forms use `_one`/`_other` keys (`quotes.extrasNotice`). **Not yet German:** the quote and invoice editors and dialogs (detail screens, lines, email, billing plan), the Overdue and Repeating tabs, payments.
 
+**Slice 6 — the quote screen** (2026-12-11). `quote-detail.tsx`: header, action buttons and their reasons, details form, payment terms, project field, budget/invoice links, totals, history, preview frame; the shared `LanguageSelect`, `Totals` and `ScaledPreview`. Dates in the history follow the interface language (`useIntlLocale`). Keys `quote.*`. **Not yet German:** the quote's line editor (`quote-lines.tsx`), its dialogs (finalize, revise, withdraw, decision), the email composer and mail panel, the billing-plan panel, and the whole invoice screen.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

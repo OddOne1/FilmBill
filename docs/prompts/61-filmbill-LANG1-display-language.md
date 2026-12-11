@@ -32,3 +32,7 @@ Project list, page header and tabs, Overview, Delete project, notices, shared De
 ## Slice 5: quote and invoice lists
 
 Pages, lists, filters, create dialogs, status and reason words. Keys `quotes.*`, `invoices.*`, `docs.*` (shared column and field words). Reasons are read through `useQuoteWords()` / `useInvoiceWords()`.
+
+## Slice 6: the quote screen
+
+`quote-detail.tsx` in full except what it embeds from other files (lines, dialogs, email, billing plan). Keys `quote.*`. The history's dates use the interface locale.
