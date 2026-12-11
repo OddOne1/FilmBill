@@ -10,6 +10,8 @@
 import { api } from '@/lib/api'
 import type { components } from '@/types/api.gen'
 import { documentApi } from '../quotes/quote-api'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { EmailApi } from '../quotes/quote-email'
 
 type S = components['schemas']
@@ -101,6 +103,19 @@ export const INVOICE_EDIT_REASON = 'Changing invoices needs the invoice editing 
 export const INVOICE_FINALIZED_REASON = 'This document is finalized and cannot be changed. To correct an invoice, make a credit note.'
 export const PAYMENT_REASON = 'Recording payments needs the payment permission (owner, admin, accountant or producer).'
 export const INVOICE_FINALIZE_REASON = 'Finalizing needs the permission to finalize documents (owner, admin or producer).'
+
+/** The same words in the reader's language (screens use these). */
+export function useInvoiceWords() {
+  const t = useT()
+  return {
+    status: (status: string) =>
+      status in INVOICE_STATUS_LABELS ? t(`invoices.status.${status}` as MessageKey) : status,
+    editReason: t('invoices.editReason'),
+    finalizedReason: t('invoices.finalizedReason'),
+    paymentReason: t('invoices.paymentReason'),
+    finalizeReason: t('invoices.finalizeReason'),
+  }
+}
 
 export function documentNumber(d: { number?: string | null }, kind: DocKind): string {
   return d.number ?? (kind === 'credit_note' ? 'Draft credit note' : 'Draft invoice')

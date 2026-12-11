@@ -24,3 +24,11 @@ Catalogue parity (every English key in German, same placeholders, nothing left u
 ## Slice 3: profile, two-factor, notifications
 
 Profile page, two-factor settings, code-confirm dialog, avatar cropper, notifications list and notification settings. Keys `profile.*`, `tfa.*`, `cc.*`, `cropper.*`, `notifs.*`; text already in the catalogue is reused (`auth.*`, `bemail.*`, `setup.*`). English wording is unchanged, so the existing English tests still pass.
+
+## Slice 4: projects, list and page shell
+
+Project list, page header and tabs, Overview, Delete project, notices, shared DeleteDialog. Keys `projects.*`, `budgets.*`, `common.delete/close/retry`. Status and day-type words come from `useProjectLabels()`; day types in a count ("3 shoot") use the `projects.dayLc.*` keys because German nouns keep their capital.
+
+## Slice 5: quote and invoice lists
+
+Pages, lists, filters, create dialogs, status and reason words. Keys `quotes.*`, `invoices.*`, `docs.*` (shared column and field words). Reasons are read through `useQuoteWords()` / `useInvoiceWords()`.

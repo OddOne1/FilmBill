@@ -85,6 +85,9 @@ describe('message catalogues', () => {
       'crumb.design', 'settings.nav.design', 'crumb.budgets', 'crumb.equipment',
       'crumb.import', 'crumb.members', 'settings.nav.team', 'appearance.themeSystem',
       'nav.collapseShort', 'palette.groupNavigation', 'palette.title', 'setup.optional',
+      'projects.colName', 'projects.colStatus', 'projects.colBudgets', 'projects.fName',
+      'projects.fStatus', 'projects.tab.crew', 'projects.tab.budgets',
+      'docs.colBudget', 'docs.colStatus', 'docs.colVersion', 'docs.optional',
     ])
     const untranslated = Object.keys(english).filter(
       (key) => !sameOnPurpose.has(key) && english[key] === german[key],

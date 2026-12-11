@@ -14,18 +14,20 @@ import { formatMoney, NO_VALUE } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import type { PartyPage, ProjectPage } from '@/types'
 import {
-  EDIT_REASON,
   quoteApi,
   quoteNumber,
-  STATUS_LABELS,
+  useQuoteWords,
   type BudgetOption,
   type Language,
   type QuoteOptions,
   type QuoteSummary,
 } from './quote-api'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
+import { useT } from '@/components/shared/i18n-provider'
 
 export function StatusBadge({ status, withdrawn }: { status: string; withdrawn?: boolean }) {
+  const words = useQuoteWords()
+  const t = useT()
   const tone =
     status === 'accepted'
       ? 'bg-status-success/15 text-status-success'
@@ -37,9 +39,9 @@ export function StatusBadge({ status, withdrawn }: { status: string; withdrawn?:
   return (
     <span className="inline-flex items-center gap-1">
       <span data-testid="quote-status" className={cn('rounded px-1.5 py-0.5 text-[11px] font-medium', tone)}>
-        {STATUS_LABELS[status] ?? status}
+        {words.status(status)}
       </span>
-      {withdrawn && <span className="rounded bg-status-warning/15 px-1.5 py-0.5 text-[11px] text-status-warning">Withdrawn</span>}
+      {withdrawn && <span className="rounded bg-status-warning/15 px-1.5 py-0.5 text-[11px] text-status-warning">{t('quotes.status.withdrawn')}</span>}
     </span>
   )
 }
@@ -68,6 +70,8 @@ export function QuotesTable({
   showProject?: boolean
   emptyText: string
 }) {
+  const t = useT()
+  const words = useQuoteWords()
   const [quotes, setQuotes] = React.useState<QuoteSummary[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [q, setQ] = React.useState('')
@@ -84,13 +88,13 @@ export function QuotesTable({
           setQuotes(r.quotes)
           setError(null)
         })
-        .catch((e) => live && setError(errorText(e, 'The quotes could not be loaded. Reload the page.')))
+        .catch((e) => live && setError(errorText(e, t('quotes.loadFailed'))))
     }, q ? 250 : 0)
     return () => {
       live = false
       clearTimeout(timer)
     }
-  }, [projectId, q, status, withoutBudget])
+  }, [projectId, q, status, withoutBudget, t])
 
   const filtered = q.trim() !== '' || status !== '' || withoutBudget
   return (
@@ -99,28 +103,28 @@ export function QuotesTable({
         <label className="relative block">
           <Search className="pointer-events-none absolute left-2 top-2 h-4 w-4 text-text-tertiary" />
           <input
-            aria-label="Search quotes"
-            placeholder="Search number, customer, project"
+            aria-label={t('quotes.search')}
+            placeholder={t('docs.search')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className={cn(fieldClass, 'pl-8')}
           />
         </label>
-        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={fieldClass}>
+        <select aria-label={t('docs.colStatus')} value={status} onChange={(e) => setStatus(e.target.value)} className={fieldClass}>
           {FILTERS.map((f) => (
             <option key={f} value={f}>
-              {f === '' ? 'All statuses' : f === 'withdrawn' ? 'Withdrawn' : STATUS_LABELS[f]}
+              {f === '' ? t('docs.allStatuses') : words.status(f)}
             </option>
           ))}
         </select>
         <select
-          aria-label="Budget"
+          aria-label={t('docs.colBudget')}
           value={withoutBudget ? 'none' : ''}
           onChange={(e) => setWithoutBudget(e.target.value === 'none')}
           className={fieldClass}
         >
-          <option value="">With or without a budget</option>
-          <option value="none">Only quotes without a budget</option>
+          <option value="">{t('quotes.budgetFilter')}</option>
+          <option value="none">{t('quotes.onlyNoBudget')}</option>
         </select>
       </FormGrid>
       {error && (
@@ -130,7 +134,7 @@ export function QuotesTable({
       )}
       {quotes && quotes.length === 0 && (
         <p className="text-sm text-text-secondary" data-testid="quotes-empty">
-          {filtered ? 'No quote matches. Clear the search or the filters.' : emptyText}
+          {filtered ? t('quotes.noMatch') : emptyText}
         </p>
       )}
       {quotes && quotes.length > 0 && (
@@ -138,15 +142,15 @@ export function QuotesTable({
         <table className="w-full text-sm" data-testid="quote-list">
           <thead>
             <tr className="border-b border-border text-left text-xs text-text-tertiary">
-              <th className="py-1.5">Number</th>
-              <th>Customer</th>
-              {showProject && <th>Project</th>}
-              <th>Budget</th>
-              <th>Status</th>
-              <th className="text-right">Net</th>
-              <th className="text-right">Gross</th>
-              <th className="pl-4">Valid until</th>
-              <th>Version</th>
+              <th className="py-1.5">{t('docs.colNumber')}</th>
+              <th>{t('docs.colCustomer')}</th>
+              {showProject && <th>{t('docs.colProject')}</th>}
+              <th>{t('docs.colBudget')}</th>
+              <th>{t('docs.colStatus')}</th>
+              <th className="text-right">{t('docs.colNet')}</th>
+              <th className="text-right">{t('docs.colGross')}</th>
+              <th className="pl-4">{t('docs.colValidUntil')}</th>
+              <th>{t('docs.colVersion')}</th>
             </tr>
           </thead>
           <tbody>
@@ -154,12 +158,12 @@ export function QuotesTable({
               <tr key={quote.id} className={`border-b border-border ${ROW}`} data-testid="quote-row">
                 <td className="py-1.5">
                   <Link href={`/quotes/${quote.id}`} className={`inline-flex items-center gap-1 text-accent hover:underline ${ROW_LINK}`}>
-                    <FileText className="h-3.5 w-3.5" /> {quote.number ?? 'Draft'}
+                    <FileText className="h-3.5 w-3.5" /> {quote.number ?? t('docs.draft')}
                   </Link>
                 </td>
                 <td>{quote.customer_name ?? NO_VALUE}</td>
                 {showProject && <td>{quote.project_name ?? NO_VALUE}</td>}
-                <td data-testid="quote-budget">{quote.budget_id ? quote.budget_name ?? NO_VALUE : <span className="text-text-tertiary">{NO_BUDGET}</span>}</td>
+                <td data-testid="quote-budget">{quote.budget_id ? quote.budget_name ?? NO_VALUE : <span className="text-text-tertiary">{t('quotes.noBudget')}</span>}</td>
                 <td>
                   <StatusBadge status={quote.display_status} withdrawn={quote.withdrawn} />
                 </td>
@@ -179,6 +183,8 @@ export function QuotesTable({
 
 /** "Quotes from this budget: AN-2026-014 (sent), …" on the budget sheet. */
 export function BudgetQuotesLine({ budgetId }: { budgetId: string }) {
+  const t = useT()
+  const words = useQuoteWords()
   const [quotes, setQuotes] = React.useState<QuoteSummary[] | null>(null)
   React.useEffect(() => {
     let live = true
@@ -193,15 +199,15 @@ export function BudgetQuotesLine({ budgetId }: { budgetId: string }) {
   if (!quotes || quotes.length === 0) return null
   return (
     <p className="mt-3 text-sm text-text-secondary" data-testid="budget-quotes">
-      Quotes from this budget:{' '}
+      {t('quotes.fromBudget')}{' '}
       {quotes.map((quote, index) => (
         <React.Fragment key={quote.id}>
           {index > 0 && ', '}
           <Link href={`/quotes/${quote.id}`} className="text-accent hover:underline">
             {quoteNumber(quote)}
           </Link>{' '}
-          ({(STATUS_LABELS[quote.display_status] ?? quote.display_status).toLowerCase()}
-          {quote.withdrawn ? ', withdrawn' : ''})
+          ({words.status(quote.display_status).toLowerCase()}
+          {quote.withdrawn ? t('quotes.withdrawnSuffix') : ''})
         </React.Fragment>
       ))}
     </p>
@@ -221,15 +227,17 @@ export function CreateQuoteButton({
   /** A reason this budget cannot be quoted, said beside the button (17c). */
   disabledReason?: string | null
 }) {
+  const t = useT()
+  const words = useQuoteWords()
   const router = useRouter()
   const [open, setOpen] = React.useState(false)
-  const why = !canEdit ? EDIT_REASON : disabledReason ?? null
+  const why = !canEdit ? words.editReason : disabledReason ?? null
   return (
     <>
       <span className="inline-flex items-center gap-2">
         {why && <span className="text-xs text-text-tertiary" data-testid="create-quote-reason">{why}</span>}
         <Button size="sm" onClick={() => setOpen(true)} disabled={!!why} title={why ?? undefined} data-testid="create-quote">
-          <Plus className="h-3.5 w-3.5" /> Create quote
+          <Plus className="h-3.5 w-3.5" /> {t('quotes.create')}
         </Button>
       </span>
       <CreateQuoteDialog
@@ -256,6 +264,7 @@ export function CreateQuoteDialog({
   budgetId?: string
   onCreated: (id: string) => void
 }) {
+  const t = useT()
   const [options, setOptions] = React.useState<QuoteOptions | null>(null)
   const [customers, setCustomers] = React.useState<{ id: string; name: string }[]>([])
   const [chosenBudget, setChosenBudget] = React.useState('')
@@ -279,7 +288,7 @@ export function CreateQuoteDialog({
         const preferred = o.budgets.find((b) => b.id === budgetId) ?? o.budgets[0]
         setChosenBudget(preferred?.id ?? '')
       })
-      .catch((e) => live && setError(errorText(e, 'The budgets could not be loaded. Close this and try again.')))
+      .catch((e) => live && setError(errorText(e, t('quotes.noBudgetsError'))))
     api
       .get<PartyPage>('/parties?role=customer&limit=200')
       .then((page) => live && setCustomers(page.parties.map((p) => ({ id: p.id, name: p.name }))))
@@ -287,17 +296,17 @@ export function CreateQuoteDialog({
     return () => {
       live = false
     }
-  }, [open, projectId, budgetId])
+  }, [open, projectId, budgetId, t])
 
   const budget: BudgetOption | undefined = options?.budgets.find((b) => b.id === chosenBudget)
   const why = !options
     ? null
     : options.budgets.length === 0
-      ? 'This project has no budget a quote can be made from. Make a budget primary or lock one first.'
+      ? t('quotes.noBudgetToQuote')
       : !budget
-        ? 'Choose a budget.'
+        ? t('quotes.chooseBudget')
         : !partyId
-          ? 'Choose the customer.'
+          ? t('docs.chooseCustomer')
           : null
 
   const create = async () => {
@@ -309,7 +318,7 @@ export function CreateQuoteDialog({
       onOpenChange(false)
       onCreated(quote.id)
     } catch (e) {
-      setError(errorText(e, 'The quote could not be made. Try again.'))
+      setError(errorText(e, t('quotes.makeFailed')))
     } finally {
       setBusy(false)
     }
@@ -321,33 +330,33 @@ export function CreateQuoteDialog({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(34rem,94vw)] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-lg border border-border bg-bg-primary p-4 shadow-xl">
           <div className="flex items-center gap-2">
-            <Dialog.Title className="text-sm font-semibold text-text-primary">Create quote</Dialog.Title>
-            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label="Close">
+            <Dialog.Title className="text-sm font-semibold text-text-primary">{t('quotes.create')}</Dialog.Title>
+            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label={t('common.close')}>
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>
           <Dialog.Description className="text-xs text-text-secondary">
-            The quote copies the budget&rsquo;s prices, groups and discounts. It does not copy costs. After that it is a document of its own: change it freely while it is a draft.
+            {t('quotes.createText')}
           </Dialog.Description>
-          <Field label="Budget" hint="The primary budget, or a locked one.">
-            <select aria-label="Budget" className={fieldClass} value={chosenBudget} onChange={(e) => setChosenBudget(e.target.value)} disabled={!options || options.budgets.length === 0}>
+          <Field label={t('docs.colBudget')} hint={t('quotes.budgetHint')}>
+            <select aria-label={t('docs.colBudget')} className={fieldClass} value={chosenBudget} onChange={(e) => setChosenBudget(e.target.value)} disabled={!options || options.budgets.length === 0}>
               {(options?.budgets ?? []).map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
-                  {b.is_primary ? ' (primary)' : ''}
-                  {b.locked ? ' (locked)' : ''} · {formatMoney(b.net, b.currency)}
+                  {b.is_primary ? t('quotes.primary') : ''}
+                  {b.locked ? t('quotes.locked') : ''} · {formatMoney(b.net, b.currency)}
                 </option>
               ))}
             </select>
           </Field>
           {budget && budget.extras_count > 0 && (
             <p data-testid="extras-notice" className="rounded-md border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary">
-              This budget has {budget.extras_count} {budget.extras_count === 1 ? 'extra' : 'extras'} that {budget.extras_count === 1 ? 'is' : 'are'} not on the quote. Extras are charged on the invoice.
+              {t('quotes.extrasNotice', { count: budget.extras_count })}
             </p>
           )}
-          <Field label="Customer" hint="The project's client is chosen for you.">
-            <select aria-label="Customer" className={fieldClass} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
-              <option value="">Choose…</option>
+          <Field label={t('docs.customer')} hint={t('quotes.customerHint')}>
+            <select aria-label={t('docs.customer')} className={fieldClass} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
+              <option value="">{t('docs.choose')}</option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -356,16 +365,16 @@ export function CreateQuoteDialog({
             </select>
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Language" hint="The customer's language, else your company's.">
-              <select aria-label="Language" className={fieldClass} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-                <option value="de">German</option>
-                <option value="en">English</option>
+            <Field label={t('docs.language')} hint={t('quotes.languageHint')}>
+              <select aria-label={t('docs.language')} className={fieldClass} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+                <option value="de">{t('docs.german')}</option>
+                <option value="en">{t('docs.english')}</option>
               </select>
             </Field>
-            <Field label="Show" hint="Every line, or one line per group.">
-              <select aria-label="Show" className={fieldClass} value={viewMode} onChange={(e) => setViewMode(e.target.value as 'lines' | 'groups')}>
-                <option value="lines">Lines</option>
-                <option value="groups">Groups only</option>
+            <Field label={t('quotes.show')} hint={t('quotes.showHint')}>
+              <select aria-label={t('quotes.show')} className={fieldClass} value={viewMode} onChange={(e) => setViewMode(e.target.value as 'lines' | 'groups')}>
+                <option value="lines">{t('quotes.showLines')}</option>
+                <option value="groups">{t('quotes.showGroups')}</option>
               </select>
             </Field>
           </div>
@@ -377,7 +386,7 @@ export function CreateQuoteDialog({
           <div className="flex items-center justify-end gap-2">
             {why && <span className="text-xs text-text-tertiary" data-testid="create-why">{why}</span>}
             <Button size="sm" onClick={create} disabled={busy || !options || !!why} title={why ?? undefined}>
-              {busy ? 'Making it…' : 'Make the quote'}
+              {busy ? t('docs.making') : t('quotes.make')}
             </Button>
           </div>
         </Dialog.Content>
@@ -388,9 +397,11 @@ export function CreateQuoteDialog({
 
 /** "New quote" on Documents → Quotes (Q2 Part 4): a quote without a budget. */
 export function NewQuoteButton({ canEdit }: { canEdit: boolean }) {
+  const t = useT()
+  const words = useQuoteWords()
   const router = useRouter()
   const [open, setOpen] = React.useState(false)
-  const why = canEdit ? null : EDIT_REASON
+  const why = canEdit ? null : words.editReason
   return (
     <>
       <span className="inline-flex flex-wrap items-center gap-2">
@@ -400,7 +411,7 @@ export function NewQuoteButton({ canEdit }: { canEdit: boolean }) {
           </span>
         )}
         <Button size="sm" onClick={() => setOpen(true)} disabled={!!why} title={why ?? undefined} data-testid="new-quote">
-          <Plus className="h-3.5 w-3.5" /> New quote
+          <Plus className="h-3.5 w-3.5" /> {t('quotes.new')}
         </Button>
       </span>
       <NewQuoteDialog open={open} onOpenChange={setOpen} onCreated={(id) => router.push(`/quotes/${id}`)} />
@@ -423,6 +434,7 @@ export function NewQuoteDialog({
   onOpenChange: (open: boolean) => void
   onCreated: (id: string) => void
 }) {
+  const t = useT()
   const [customers, setCustomers] = React.useState<{ id: string; name: string }[] | null>(null)
   const [projects, setProjects] = React.useState<{ id: string; name: string }[]>([])
   const [partyId, setPartyId] = React.useState('')
@@ -466,11 +478,11 @@ export function NewQuoteDialog({
   }, [open, projectId])
 
   const why = customers !== null && customers.length === 0
-    ? 'There is no customer yet. Add one under Contacts first.'
+    ? t('docs.noCustomer')
     : !partyId
-      ? 'Choose the customer.'
+      ? t('docs.chooseCustomer')
       : !title.trim()
-        ? 'Type a subject, for example the name of the shoot.'
+        ? t('docs.needSubject')
         : null
 
   const create = async () => {
@@ -482,7 +494,7 @@ export function NewQuoteDialog({
       onOpenChange(false)
       onCreated(quote.id)
     } catch (e) {
-      setError(errorText(e, 'The quote could not be made. Try again.'))
+      setError(errorText(e, t('quotes.makeFailed')))
     } finally {
       setBusy(false)
     }
@@ -494,18 +506,18 @@ export function NewQuoteDialog({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(46rem,94vw)] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-lg border border-border bg-bg-primary p-4 shadow-xl">
           <div className="flex items-center gap-2">
-            <Dialog.Title className="text-sm font-semibold text-text-primary">New quote</Dialog.Title>
-            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label="Close">
+            <Dialog.Title className="text-sm font-semibold text-text-primary">{t('quotes.new')}</Dialog.Title>
+            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label={t('common.close')}>
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>
           <Dialog.Description className="text-xs text-text-secondary">
-            A quote without a budget starts empty. Add lines, groups, entries from the catalog and fees on the quote itself. To quote a budget, open the project&rsquo;s budget and choose Create quote there.
+            {t('quotes.newText')}
           </Dialog.Description>
           <FormGrid data-testid="new-quote-grid">
-            <Field label="Customer">
-              <select aria-label="Customer" className={fieldClass} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
-                <option value="">Choose…</option>
+            <Field label={t('docs.customer')}>
+              <select aria-label={t('docs.customer')} className={fieldClass} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
+                <option value="">{t('docs.choose')}</option>
                 {(customers ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -513,9 +525,9 @@ export function NewQuoteDialog({
                 ))}
               </select>
             </Field>
-            <Field label="Project" hint="Optional. A budget can be made from the quote later, in this project.">
-              <select aria-label="Project" className={fieldClass} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-                <option value="">No project</option>
+            <Field label={t('docs.project')} hint={t('quotes.projectHintNew')}>
+              <select aria-label={t('docs.project')} className={fieldClass} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+                <option value="">{t('docs.noProject')}</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -523,14 +535,14 @@ export function NewQuoteDialog({
                 ))}
               </select>
             </Field>
-            <Field label="Language" hint="The language of the PDF.">
-              <select aria-label="Language" className={fieldClass} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-                <option value="de">German</option>
-                <option value="en">English</option>
+            <Field label={t('docs.language')} hint={t('docs.languageHintPdf')}>
+              <select aria-label={t('docs.language')} className={fieldClass} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+                <option value="de">{t('docs.german')}</option>
+                <option value="en">{t('docs.english')}</option>
               </select>
             </Field>
-            <Field label="Subject">
-              <input aria-label="Subject" className={fieldClass} value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Field label={t('docs.subject')}>
+              <input aria-label={t('docs.subject')} className={fieldClass} value={title} onChange={(e) => setTitle(e.target.value)} />
             </Field>
           </FormGrid>
           {error && (
@@ -545,7 +557,7 @@ export function NewQuoteDialog({
               </span>
             )}
             <Button size="sm" onClick={() => void create()} disabled={busy || !!why} title={why ?? undefined}>
-              {busy ? 'Making it…' : 'Make the quote'}
+              {busy ? t('docs.making') : t('quotes.make')}
             </Button>
           </div>
         </Dialog.Content>
