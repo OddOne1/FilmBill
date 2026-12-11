@@ -32,6 +32,9 @@ import { PeopleTab } from './people-tab'
 import { useItemNameLanguages } from '@/hooks/use-item-name-languages'
 import { ItemPicture } from '../item-picture'
 import { ItemNameFields, nameProblem } from '../item-name-fields'
+import { useT } from '@/components/shared/i18n-provider'
+import { kindLabel, ITEM_KINDS } from '@/lib/item-kinds'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * One catalog item: what it is, and what it costs — and, for equipment, what
@@ -49,20 +52,7 @@ import { ItemNameFields, nameProblem } from '../item-name-fields'
  * money string (rule 1) — "1.200,00" and "1200.00" are a server decision.
  */
 
-const KIND_LABELS: Record<string, string> = {
-  labor: 'Crew & labour',
-  equipment_rental: 'Equipment rental',
-  space_rental: 'Space rental',
-  travel: 'Travel',
-  per_diem: 'Per diem',
-  storage: 'Storage',
-  product: 'Product',
-  software_license: 'Software licence',
-  fee: 'Fee',
-  other: 'Other',
-}
-
-const KINDS = Object.keys(KIND_LABELS) as ItemKind[]
+const KINDS = ITEM_KINDS as ItemKind[]
 const RATE_TYPES: RateType[] = ['bill', 'cost']
 const PERIOD_UNITS: PeriodUnit[] = [
   'hour',
@@ -90,6 +80,7 @@ const GEAR_TABS: { key: OwnedGearTab; label: string }[] = [
 ]
 
 export default function ItemDetailPage() {
+  const t = useT()
   const params = useParams<{ id: string }>()
   const itemId = params?.id
   const { loaded, canEdit, refused } = useCatalogAccess()
@@ -113,11 +104,11 @@ export default function ItemDetailPage() {
       setItem(await api.get<Item>(`/catalog/items/${itemId}`))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not load the item')
+      setError(err instanceof ApiError ? err.detail : t('cit.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [itemId])
+  }, [itemId, t])
 
   React.useEffect(() => {
     if (!loaded) return
@@ -149,12 +140,12 @@ export default function ItemDetailPage() {
     })()
   }, [loaded])
 
-  if (refused) return <CatalogNoAccess title="Item" />
+  if (refused) return <CatalogNoAccess title={t('cit.item')} />
 
   if (loading) {
     return (
       <div className="flex items-center gap-2 p-8 text-sm text-text-secondary">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading&hellip;
+        <Loader2 className="h-4 w-4 animate-spin" /> {t('cit.loading')}
       </div>
     )
   }
@@ -166,10 +157,10 @@ export default function ItemDetailPage() {
           href="/catalog"
           className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-accent"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Catalog
+          <ArrowLeft className="h-3.5 w-3.5" /> {t('cit.back')}
         </Link>
         <p role="alert" className="mt-4 text-sm text-danger">
-          {error ?? 'That item does not exist in this company.'}
+          {error ?? t('cit.notFound')}
         </p>
       </div>
     )
@@ -185,10 +176,10 @@ export default function ItemDetailPage() {
   const ownership = item.ownership ?? null
   const isEquipment = item.kind === 'equipment_rental'
   const tabs: { key: ItemTab; label: string }[] = [
-    { key: 'details', label: 'Details' },
-    { key: 'rates', label: 'Rates' },
+    { key: 'details', label: t('cit.tab.details') },
+    { key: 'rates', label: t('cit.tab.rates') },
     ...(isEquipment && item.ownership_visible
-      ? GEAR_TABS.filter(
+      ? GEAR_TABS.map((entry) => ({ ...entry, label: t(`cit.tab.${entry.key}` as MessageKey) })).filter(
           (entry) =>
             entry.key === 'ownership' ||
             (ownership !== null && (entry.key !== 'bookings' || can('projects.view'))),
@@ -197,7 +188,7 @@ export default function ItemDetailPage() {
     // A crew role: who has it. Only with the crew permission (D111) — the
     // API answers 404 without it, so the tab is not there to be dead.
     ...(item.kind === 'labor' && can('parties.view')
-      ? [{ key: 'people' as ItemTab, label: `People${item.people_count != null ? ` (${item.people_count})` : ''}` }]
+      ? [{ key: 'people' as ItemTab, label: item.people_count != null ? t('cit.tab.peopleN', { count: item.people_count }) : t('cit.tab.people') }]
       : []),
   ]
   const shown = tabs.some((entry) => entry.key === tab) ? tab : 'details'
@@ -209,7 +200,7 @@ export default function ItemDetailPage() {
         data-testid="item-back"
         className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-accent"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> {home.label}
+        <ArrowLeft className="h-3.5 w-3.5" /> {t(home.key)}
       </Link>
 
       {/* UI-2: the Catalog's own tabs come first, so they read as the
@@ -224,14 +215,14 @@ export default function ItemDetailPage() {
               {item.display_name}
             </h1>
             <p className="mt-1 text-sm text-text-secondary">
-              {KIND_LABELS[item.kind] ?? item.kind}
+              {kindLabel(item.kind, t)}
               {item.sku ? ` · ${item.sku}` : ''}
               {item.category_path ? ` · ${item.category_path}` : ''}
-              {item.is_active ? '' : ' · retired'}
+              {item.is_active ? '' : t('cit.retiredTag')}
               {isEquipment && item.ownership_visible
                 ? ownership?.is_active
-                  ? ` · ${ownership.quantity_owned} owned`
-                  : ' · renting in'
+                  ? t('cit.ownedTag', { count: ownership.quantity_owned })
+                  : t('cit.rentingTag')
                 : ''}
             </p>
           </div>
@@ -247,17 +238,17 @@ export default function ItemDetailPage() {
                   await api.post<Item>(`/catalog/items/${item.id}/${action}`),
                 )
                 announce(
-                  item.is_active ? 'Item retired.' : 'Item back in the list.',
+                  item.is_active ? t('cit.retiredMsg') : t('cit.reactivatedMsg'),
                 )
               } catch (err) {
                 setError(
-                  err instanceof ApiError ? err.detail : 'Could not change that',
+                  err instanceof ApiError ? err.detail : t('cit.changeFailed'),
                 )
               }
             }}
             className="rounded-md border border-border px-3 py-1.5 text-sm text-text-secondary"
           >
-            {item.is_active ? 'Retire item' : 'Reactivate item'}
+            {item.is_active ? t('cit.retire') : t('cit.reactivate')}
           </button>
         )}
       </div>
@@ -275,7 +266,7 @@ export default function ItemDetailPage() {
         </p>
       )}
 
-      <nav aria-label="Item" role="tablist" className="mt-5 flex flex-wrap gap-1 border-b border-border">
+      <nav aria-label={t('cit.nav')} role="tablist" className="mt-5 flex flex-wrap gap-1 border-b border-border">
         {tabs.map((entry) => (
           <button
             key={entry.key}
@@ -308,7 +299,7 @@ export default function ItemDetailPage() {
         ) : (
           <NotOwned item={item} canOwn={can('devices.edit')} onOwned={(next) => {
             setItem(next)
-            announce('You own this item now.')
+            announce(t('cit.nowOwn'))
           }} onError={setError} />
         )
       )}
@@ -334,7 +325,7 @@ export default function ItemDetailPage() {
             taxClasses={taxClasses}
             onSaved={(next) => {
               setItem(next)
-              announce('Item saved.')
+              announce(t('cit.saved'))
             }}
             onError={setError}
           />
@@ -348,7 +339,7 @@ export default function ItemDetailPage() {
         canEdit={canEdit}
         onSaved={(rates) => {
           setItem({ ...item, rates })
-          announce('Rates saved.')
+          announce(t('cit.ratesSaved'))
         }}
         onError={setError}
       />
@@ -370,20 +361,18 @@ function NotOwned({
   onOwned: (next: Item) => void
   onError: (message: string) => void
 }) {
+  const t = useT()
   const [quantity, setQuantity] = React.useState('1')
   const [busy, setBusy] = React.useState(false)
   const valid = /^\d+$/.test(quantity.trim())
   return (
     <section data-testid="item-not-owned" className="mt-5 rounded-md border border-border p-4 text-sm">
-      <p className="text-text-primary">You do not own this item.</p>
-      <p className="mt-1 text-text-secondary">
-        It can still be priced and used in budgets — renting it in. When you own it, say how many: its serial
-        numbers, dependencies, alternatives and bookings then live here.
-      </p>
+      <p className="text-text-primary">{t('cit.no.title')}</p>
+      <p className="mt-1 text-text-secondary">{t('cit.no.body')}</p>
       {canOwn ? (
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <label className="text-xs text-text-secondary">
-            Quantity owned
+            {t('cit.no.qty')}
             <Input
               data-testid="item-own-quantity"
               inputMode="numeric"
@@ -405,25 +394,24 @@ function NotOwned({
                   }),
                 )
               } catch (err) {
-                onError(err instanceof ApiError ? err.detail : 'That did not work. Try again.')
+                onError(err instanceof ApiError ? err.detail : t('cit.no.retry'))
               } finally {
                 setBusy(false)
               }
             }}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
           >
-            I own this
+            {t('cit.no.own')}
           </button>
           {!valid && (
             <span data-testid="item-own-why" className="text-xs text-text-tertiary">
-              The quantity you own is a whole number — 0 is fine.
+              {t('cit.no.whole')}
             </span>
           )}
         </div>
       ) : (
         <p data-testid="item-own-not-allowed" className="mt-3 text-xs text-text-tertiary">
-          Recording what you own needs the gear edit permission. An owner or administrator can grant it under
-          Settings → Company → Members.
+          {t('cit.no.notAllowed')}
         </p>
       )}
     </section>
@@ -449,6 +437,7 @@ function ItemFields({
   onSaved: (item: Item) => void
   onError: (message: string) => void
 }) {
+  const t = useT()
   const [draft, setDraft] = React.useState({
     sku: item.sku ?? '',
     name_en: item.name_en,
@@ -472,6 +461,7 @@ function ItemFields({
     nameEn: draft.name_en,
     nameDe: draft.name_de,
     germanRequired: germanRequired && !!(item.name_de ?? '').trim(),
+    t,
   })
 
   const submit = async (event: React.FormEvent) => {
@@ -496,7 +486,7 @@ function ItemFields({
         }),
       )
     } catch (err) {
-      onError(err instanceof ApiError ? err.detail : 'Could not save the item')
+      onError(err instanceof ApiError ? err.detail : t('cit.f.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -509,7 +499,7 @@ function ItemFields({
 
   return (
     <form onSubmit={submit} data-testid="item-fields" className="mt-6">
-      <h2 className="text-sm font-semibold text-text-primary">Details</h2>
+      <h2 className="text-sm font-semibold text-text-primary">{t('cit.f.title')}</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <ItemNameFields
           nameEn={draft.name_en}
@@ -520,7 +510,7 @@ function ItemFields({
           disabled={!canEdit}
         />
         <label className="text-xs text-text-secondary">
-          SKU
+          {t('cit.f.sku')}
           <Input
             value={draft.sku}
             disabled={!canEdit}
@@ -529,7 +519,7 @@ function ItemFields({
           />
         </label>
         <label className="text-xs text-text-secondary">
-          Kind
+          {t('cit.f.kind')}
           <select
             value={draft.kind}
             disabled={!canEdit}
@@ -538,20 +528,20 @@ function ItemFields({
           >
             {KINDS.map((value) => (
               <option key={value} value={value}>
-                {KIND_LABELS[value]}
+                {kindLabel(value, t)}
               </option>
             ))}
           </select>
         </label>
         <label className="text-xs text-text-secondary">
-          Category
+          {t('cit.f.category')}
           <select
             value={draft.category_id}
             disabled={!canEdit}
             onChange={(event) => set('category_id', event.target.value)}
             className="mt-1 w-full rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
           >
-            <option value="">None</option>
+            <option value="">{t('cit.f.none')}</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.path || category.name}
@@ -560,14 +550,14 @@ function ItemFields({
           </select>
         </label>
         <label className="text-xs text-text-secondary">
-          Unit
+          {t('cit.f.unit')}
           <select
             value={draft.unit_id}
             disabled={!canEdit}
             onChange={(event) => set('unit_id', event.target.value)}
             className="mt-1 w-full rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
           >
-            <option value="">None</option>
+            <option value="">{t('cit.f.none')}</option>
             {units.map((unit) => (
               <option key={unit.id} value={unit.id}>
                 {unit.label}
@@ -576,7 +566,7 @@ function ItemFields({
           </select>
         </label>
         <label className="text-xs text-text-secondary">
-          Rental factor table
+          {t('cit.f.factor')}
           <select
             value={draft.rental_factor_group_id}
             disabled={!canEdit}
@@ -585,7 +575,7 @@ function ItemFields({
             }
             className="mt-1 w-full rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
           >
-            <option value="">None — billed per unit</option>
+            <option value="">{t('cit.f.factorNone')}</option>
             {groups.map((group) => (
               <option key={group.id} value={group.id}>
                 {group.name}
@@ -594,14 +584,14 @@ function ItemFields({
           </select>
         </label>
         <label className="text-xs text-text-secondary">
-          Default tax class
+          {t('cit.f.tax')}
           <select
             value={draft.default_tax_class}
             disabled={!canEdit}
             onChange={(event) => set('default_tax_class', event.target.value)}
             className="mt-1 w-full rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
           >
-            <option value="">From the document</option>
+            <option value="">{t('cit.f.taxNone')}</option>
             {taxClasses.map((key) => (
               <option key={key} value={key}>
                 {key}
@@ -610,7 +600,7 @@ function ItemFields({
           </select>
         </label>
         <label className="text-xs text-text-secondary">
-          Revenue account
+          {t('cit.f.revenue')}
           <Input
             value={draft.revenue_account}
             disabled={!canEdit}
@@ -619,7 +609,7 @@ function ItemFields({
           />
         </label>
         <label className="text-xs text-text-secondary">
-          Expense account
+          {t('cit.f.expense')}
           <Input
             value={draft.expense_account}
             disabled={!canEdit}
@@ -637,12 +627,12 @@ function ItemFields({
             disabled={!canEdit}
             onChange={(event) => set('rebilled_cost', event.target.checked)}
           />
-          Rebilled cost — passed on to the client at what it cost us
+          {t('cit.f.rebilled')}
         </label>
       )}
 
       <label className="mt-3 block text-xs text-text-secondary">
-        Text on the document
+        {t('cit.f.docText')}
         <textarea
           value={draft.description_customer}
           disabled={!canEdit}
@@ -652,7 +642,7 @@ function ItemFields({
         />
       </label>
       <label className="mt-3 block text-xs text-text-secondary">
-        Internal notes
+        {t('cit.f.notes')}
         <textarea
           value={draft.notes}
           disabled={!canEdit}
@@ -669,7 +659,7 @@ function ItemFields({
           disabled={saving || why !== null}
           className="mt-4 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          {saving ? 'Saving…' : 'Save details'}
+          {saving ? t('cit.f.saving') : t('cit.f.save')}
         </button>
       )}
       {canEdit && why && (
@@ -693,6 +683,7 @@ function RateTable({
   onSaved: (rates: ItemRate[]) => void
   onError: (message: string) => void
 }) {
+  const t = useT()
   const [rows, setRows] = React.useState<RateDraft[]>(
     (item.rates ?? []).map((rate) => ({
       rate_type: rate.rate_type as RateType,
@@ -717,7 +708,7 @@ function RateTable({
         ),
       )
     } catch (err) {
-      onError(err instanceof ApiError ? err.detail : 'Could not save the rates')
+      onError(err instanceof ApiError ? err.detail : t('cit.r.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -725,24 +716,21 @@ function RateTable({
 
   return (
     <section data-testid="item-rates" className="mt-8">
-      <h2 className="text-sm font-semibold text-text-primary">Rates</h2>
-      <p className="mt-1 text-xs text-text-secondary">
-        A bill rate is what the client pays; a cost rate is what it costs
-        us. Both are optional, and an item can carry one of each per period.
-      </p>
+      <h2 className="text-sm font-semibold text-text-primary">{t('cit.r.title')}</h2>
+      <p className="mt-1 text-xs text-text-secondary">{t('cit.r.intro')}</p>
 
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-text-secondary">
-          No rates — this item gets its price on the document.
+          {t('cit.r.none')}
         </p>
       ) : (
         <table className="mt-3 w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
-              <th className="py-2 pr-3 font-medium">Type</th>
-              <th className="py-2 pr-3 font-medium">Per</th>
-              <th className="py-2 pr-3 font-medium">Amount</th>
-              <th className="py-2 pr-3 font-medium">Currency</th>
+              <th className="py-2 pr-3 font-medium">{t('cit.r.type')}</th>
+              <th className="py-2 pr-3 font-medium">{t('cit.r.per')}</th>
+              <th className="py-2 pr-3 font-medium">{t('cit.r.amount')}</th>
+              <th className="py-2 pr-3 font-medium">{t('cit.r.currency')}</th>
               <th />
             </tr>
           </thead>
@@ -751,7 +739,7 @@ function RateTable({
               <tr key={index} data-testid="rate-row" className="border-b border-border/60">
                 <td className="py-2 pr-3">
                   <select
-                    aria-label="Rate type"
+                    aria-label={t('cit.r.typeAria')}
                     value={row.rate_type}
                     disabled={!canEdit}
                     onChange={(event) =>
@@ -770,14 +758,14 @@ function RateTable({
                   >
                     {RATE_TYPES.map((value) => (
                       <option key={value} value={value}>
-                        {value === 'bill' ? 'Bill' : 'Cost'}
+                        {value === 'bill' ? t('cit.r.bill') : t('cit.r.cost')}
                       </option>
                     ))}
                   </select>
                 </td>
                 <td className="py-2 pr-3">
                   <select
-                    aria-label="Period"
+                    aria-label={t('cit.r.periodAria')}
                     value={row.period_unit}
                     disabled={!canEdit}
                     onChange={(event) =>
@@ -796,14 +784,14 @@ function RateTable({
                   >
                     {PERIOD_UNITS.map((value) => (
                       <option key={value} value={value}>
-                        {value}
+                        {t(`ql.unit.${value}` as MessageKey)}
                       </option>
                     ))}
                   </select>
                 </td>
                 <td className="py-2 pr-3">
                   <Input
-                    aria-label="Amount"
+                    aria-label={t('cit.r.amount')}
                     value={row.amount}
                     disabled={!canEdit}
                     onChange={(event) =>
@@ -825,13 +813,13 @@ function RateTable({
                   {canEdit && (
                     <button
                       type="button"
-                      aria-label="Remove rate"
+                      aria-label={t('cit.r.removeAria')}
                       onClick={() =>
                         setRows(rows.filter((_, i) => i !== index))
                       }
                       className="text-xs text-text-secondary hover:text-danger"
                     >
-                      Remove
+                      {t('cit.r.remove')}
                     </button>
                   )}
                 </td>
@@ -854,7 +842,7 @@ function RateTable({
             }
             className="rounded-md border border-border px-3 py-1.5 text-sm text-text-secondary"
           >
-            Add a rate
+            {t('cit.r.add')}
           </button>
           <button
             type="button"
@@ -863,7 +851,7 @@ function RateTable({
             onClick={() => void save()}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
           >
-            {saving ? 'Saving…' : 'Save rates'}
+            {saving ? t('cit.r.saving') : t('cit.r.save')}
           </button>
         </div>
       )}

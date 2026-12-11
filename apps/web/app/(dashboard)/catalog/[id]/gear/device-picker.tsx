@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { api } from "@/lib/api";
+import { useT } from "@/components/shared/i18n-provider";
 import type { DevicePage } from "@/types";
 import { DeviceThumb } from "../../equipment/gear-chrome";
 
@@ -35,6 +36,7 @@ export function DevicePicker({
   chosen: string | null;
   onChoose: (id: string) => void;
 }) {
+  const t = useT();
   const [search, setSearch] = React.useState("");
   const needle = search.trim().toLowerCase();
   const shown = devices.filter(
@@ -43,16 +45,16 @@ export function DevicePicker({
   return (
     <>
       <input
-        aria-label="Find a device"
+        aria-label={t("dpk.find")}
         data-testid="device-picker-search"
         value={search}
-        placeholder="Find a device"
+        placeholder={t("dpk.find")}
         onChange={(event) => setSearch(event.target.value)}
         className="mt-4 h-8 w-full rounded-md border border-border bg-bg-secondary px-2 text-sm text-text-primary"
       />
       <ul
         role="listbox"
-        aria-label="Devices"
+        aria-label={t("dpk.devices")}
         className="mt-2 max-h-48 overflow-y-auto rounded-md border border-border"
       >
         {shown.map((row) => (
@@ -81,7 +83,7 @@ export function DevicePicker({
         ))}
         {shown.length === 0 && (
           <li className="px-2 py-1.5 text-sm text-text-tertiary">
-            No device matches.
+            {t("dpk.none")}
           </li>
         )}
       </ul>

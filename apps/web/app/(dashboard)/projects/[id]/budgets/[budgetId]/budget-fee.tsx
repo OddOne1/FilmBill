@@ -3,7 +3,8 @@
 import * as React from 'react'
 import { api, ApiError } from '@/lib/api'
 import { formatAmount } from '@/lib/money'
-import { ITEM_KIND_LABELS, ITEM_KINDS, kindShort } from '@/lib/item-kinds'
+import { ITEM_KINDS, kindLabel, kindShortLabel } from '@/lib/item-kinds'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
 import type { BudgetCalculated, BudgetSheet, ItemKind, ProductionFee, ProductionFeeWrite } from '@/types'
 import { toApiDecimal, trimZeros } from './budget-sheet'
 
@@ -17,8 +18,10 @@ import { toApiDecimal, trimZeros } from './budget-sheet'
  * `differs_from_preset` is the server's comparison, not this file's.
  */
 
-const describe = (percent: string | null | undefined, kinds: string[]) =>
-  percent == null ? 'no fee' : `${trimZeros(percent)} % · ${kinds.length ? kinds.map(kindShort).join(', ') : 'all kinds'}`
+const describe = (percent: string | null | undefined, kinds: string[], t: TranslateFn) =>
+  percent == null
+    ? t('bf.noFee')
+    : `${trimZeros(percent)} % · ${kinds.length ? kinds.map((kind) => kindShortLabel(kind, t)).join(', ') : t('bf.allKinds')}`
 
 export function ProductionFeeControl({
   sheet,
@@ -33,6 +36,7 @@ export function ProductionFeeControl({
   onChange: () => Promise<void> | void
   onError: (message: string | null) => void
 }) {
+  const t = useT()
   const fee: ProductionFee = sheet.production_fee
   const budgetId = sheet.budget.id
   const stored = {
@@ -64,15 +68,15 @@ export function ProductionFeeControl({
         onlyKinds !== stored.kinds.length > 0 ||
         sentKinds.slice().sort().join() !== stored.kinds.slice().sort().join()))
   const why = !changed
-    ? 'Nothing changed.'
+    ? t('bf.nothing')
     : enabled && !percent.trim()
-      ? 'A percent.'
+      ? t('bf.needPercent')
       : enabled && onlyKinds && kinds.length === 0
-        ? 'At least one kind, or “everything”.'
+        ? t('bf.needKind')
         : null
 
   const applied = calc?.result.adjustments.find((row) => row.label === 'Production fee')?.amount
-  const preset = fee.preset_percent == null ? 'no preset' : `preset: ${describe(fee.preset_percent, fee.preset_kinds ?? [])}`
+  const preset = fee.preset_percent == null ? t('bf.noPreset') : t('bf.preset', { value: describe(fee.preset_percent, fee.preset_kinds ?? [], t) })
 
   const send = async (call: () => Promise<unknown>, failure: string) => {
     setBusy(true)
@@ -91,36 +95,36 @@ export function ProductionFeeControl({
     const body: ProductionFeeWrite = enabled
       ? { enabled: true, percent: toApiDecimal(percent), kinds: sentKinds }
       : { enabled: false, kinds: [] }
-    void send(() => api.put(`/budgets/${budgetId}/production-fee`, body), 'The production fee could not be saved')
+    void send(() => api.put(`/budgets/${budgetId}/production-fee`, body), t('bf.saveFailed'))
   }
 
   return (
     <section data-testid="production-fee" className="mt-4 rounded-md border border-border p-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <h2 className="font-medium text-text-primary">Production fee</h2>
+        <h2 className="font-medium text-text-primary">{t('bf.title')}</h2>
         {editable ? (
           <>
             <label className="flex items-center gap-1 text-xs text-text-secondary">
-              <input type="checkbox" aria-label="Production fee on" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-              on
+              <input type="checkbox" aria-label={t('bf.onAria')} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+              {t('bf.on')}
             </label>
             {enabled && (
               <>
                 <input
-                  aria-label="Production fee percent"
+                  aria-label={t('bf.percentAria')}
                   value={percent}
                   onChange={(e) => setPercent(e.target.value)}
                   className="w-14 rounded border border-border bg-bg-primary px-1 text-right tabular-nums"
                 />
                 <span className="text-xs text-text-secondary">%</span>
                 <select
-                  aria-label="Production fee on kinds"
+                  aria-label={t('bf.kindsAria')}
                   value={onlyKinds ? 'kinds' : 'all'}
                   onChange={(e) => setOnlyKinds(e.target.value === 'kinds')}
                   className="rounded border border-border bg-bg-primary text-xs"
                 >
-                  <option value="all">on everything</option>
-                  <option value="kinds">on certain kinds</option>
+                  <option value="all">{t('bf.everything')}</option>
+                  <option value="kinds">{t('bf.certain')}</option>
                 </select>
               </>
             )}
@@ -130,13 +134,13 @@ export function ProductionFeeControl({
               disabled={busy || why !== null}
               className="rounded bg-accent px-2 py-0.5 text-xs text-white disabled:opacity-50"
             >
-              Save
+              {t('bf.save')}
             </button>
             {why && changed && <span className="text-[10px] text-text-tertiary">{why}</span>}
           </>
         ) : (
           <span data-testid="production-fee-value" className="text-text-primary">
-            {fee.enabled ? describe(fee.percent, fee.kinds ?? []) : 'none'}
+            {fee.enabled ? describe(fee.percent, fee.kinds ?? [], t) : t('bf.none')}
           </span>
         )}
         {applied && (
@@ -154,7 +158,7 @@ export function ProductionFeeControl({
                 checked={kinds.includes(kind)}
                 onChange={() => setKinds((prev) => (prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind]))}
               />
-              {ITEM_KIND_LABELS[kind]}
+              {kindLabel(kind, t)}
             </label>
           ))}
         </div>
@@ -163,7 +167,7 @@ export function ProductionFeeControl({
         <span data-testid="production-fee-preset">{preset}</span>
         {fee.differs_from_preset && (
           <span data-testid="production-fee-differs" className="text-status-warning">
-            This budget differs from the preset.
+            {t('bf.differs')}
           </span>
         )}
         {editable && fee.differs_from_preset && (
@@ -171,16 +175,16 @@ export function ProductionFeeControl({
             type="button"
             disabled={busy}
             onClick={() =>
-              void send(() => api.post(`/budgets/${budgetId}/production-fee/reset`), 'The production fee could not be reset')
+              void send(() => api.post(`/budgets/${budgetId}/production-fee/reset`), t('bf.resetFailed'))
             }
             className="text-accent underline disabled:opacity-50"
           >
-            Reset to preset
+            {t('bf.reset')}
           </button>
         )}
       </p>
       <p className="mt-1 text-[11px] text-text-tertiary">
-        Charged on the price only; the cost is not touched. Changing it here changes this budget only.
+        {t('bf.note')}
       </p>
     </section>
   )

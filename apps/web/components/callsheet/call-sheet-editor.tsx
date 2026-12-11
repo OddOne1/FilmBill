@@ -9,6 +9,8 @@ import { DeleteDialog } from '@/components/ui/delete-dialog'
 import { cn, resolveApiMediaUrl } from '@/lib/utils'
 import { usePermissions } from '@/hooks/use-permissions'
 import { Field, fieldClass } from '@/components/design/fields'
+import { useIntlLocale, useT, type TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import { EmailComposer } from '@/components/quotes/quote-email'
 import { LayoutEditor, type SheetMode } from '@/components/design/layout-editor'
 import { designApi, errorText, type Catalog, type ThemeResponse } from '@/components/design/design-api'
@@ -30,21 +32,16 @@ import {
   type SentVia,
 } from './callsheet-api'
 
-const NO_EDIT =
-  'You can look at this call sheet but not change it: changing call sheets needs the call sheet editing permission (owner, admin or producer).'
-const ARCHIVED = 'This call sheet is archived. Restore it to change it.'
+const EVENT_KINDS = ['created', 'released', 'downloaded', 'marked_sent', 'reopened_draft', 'duplicated']
 
-const EVENT_WORDS: Record<string, string> = {
-  created: 'Created',
-  released: 'Released',
-  downloaded: 'PDF downloaded',
-  marked_sent: 'Marked as sent',
-  reopened_draft: 'Draft reopened',
-  duplicated: 'Duplicated',
+/** How a revision went out, in the reader's language. */
+function sentViaLabel(value: string, t: TranslateFn): string {
+  const known = SENT_VIA.find((v) => v.value === value)
+  return known ? t(`cs.via.${known.value}` as MessageKey) : value
 }
 
-function when(iso: string): string {
-  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+function when(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 /**
@@ -55,6 +52,10 @@ function when(iso: string): string {
  */
 export function CallSheetEditor({ sheetId }: { sheetId: string }) {
   const router = useRouter()
+  const t = useT()
+  const intl = useIntlLocale()
+  const NO_EDIT = t('cs.e.noEdit')
+  const ARCHIVED = t('cs.e.archived')
   const { can, loaded } = usePermissions()
   const [deleting, setDeleting] = React.useState(false)
   const [sheet, setSheet] = React.useState<CallSheet | null>(null)
@@ -105,16 +106,16 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
         accept(s)
         setCatalog(cat)
       })
-      .catch((e) => live && setError(errorText(e, 'The call sheet could not be loaded. Reload the page.')))
+      .catch((e) => live && setError(errorText(e, t('cs.e.loadFailed'))))
     designApi
       .themes()
       .then((t) => live && setThemes(t.themes))
       .catch(() => undefined)
-    refreshData().catch((e) => live && setError(errorText(e, "The call sheet's data could not be loaded. Reload the page.")))
+    refreshData().catch((e) => live && setError(errorText(e, t('cs.e.dataFailed'))))
     return () => {
       live = false
     }
-  }, [sheetId, refreshData])
+  }, [sheetId, refreshData, t])
 
   const run = async (what: () => Promise<CallSheet>, fallback: string) => {
     setMessage(null)
@@ -127,13 +128,13 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
   }
 
   const patch = (body: Parameters<typeof callSheetApi.update>[1]) =>
-    run(() => callSheetApi.update(sheetId, { ...body, expected_version: version.current }), 'The call sheet could not be changed. Try again.')
+    run(() => callSheetApi.update(sheetId, { ...body, expected_version: version.current }), t('cs.e.changeFailed'))
 
   const actionsFor = (blockId: string): BoundActions => ({
     stored: ((sheet?.overrides ?? {}) as Record<string, any>)[blockId] ?? {},
-    override: (key, field, value) => run(() => callSheetApi.override(sheetId, { block_id: blockId, key, field, value }), 'That value could not be saved. Try again.'),
-    reset: (key, field) => run(() => callSheetApi.reset(sheetId, { block_id: blockId, key, field }), 'That value could not be reset. Try again.'),
-    hide: (key, what, hidden) => run(() => callSheetApi.hide(sheetId, { block_id: blockId, key, what, hidden }), 'That could not be hidden. Try again.'),
+    override: (key, field, value) => run(() => callSheetApi.override(sheetId, { block_id: blockId, key, field, value }), t('cs.e.overrideFailed')),
+    reset: (key, field) => run(() => callSheetApi.reset(sheetId, { block_id: blockId, key, field }), t('cs.e.resetFailed')),
+    hide: (key, what, hidden) => run(() => callSheetApi.hide(sheetId, { block_id: blockId, key, what, hidden }), t('cs.e.hideFailed')),
   })
 
   const crew = React.useMemo(() => {
@@ -147,8 +148,8 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
   }, [resolved])
 
   const marks = React.useMemo(
-    () => Object.fromEntries((changes?.changed_blocks ?? []).map((id) => [id, 'Changed'])),
-    [changes],
+    () => Object.fromEntries((changes?.changed_blocks ?? []).map((id) => [id, t('cs.e.changed')])),
+    [changes, t],
   )
   const source = React.useMemo(() => previewSource(sheetId), [sheetId])
 
@@ -159,11 +160,11 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
       </p>
     )
   }
-  if (!sheet || !catalog) return <p className="mt-6 text-sm text-text-secondary">Loading the call sheet…</p>
+  if (!sheet || !catalog) return <p className="mt-6 text-sm text-text-secondary">{t('cs.e.loading')}</p>
 
   const latest = revisions[0] ?? null
   const nextNumber = (latest?.number ?? 0) + 1
-  const releaseBlocked = !canEdit ? readOnlyReason ?? NO_EDIT : dirty ? 'Save the layout first: a release prints the saved sheet.' : null
+  const releaseBlocked = !canEdit ? readOnlyReason ?? NO_EDIT : dirty ? t('cs.e.saveFirst') : null
 
   const mode: SheetMode = {
     toolbar: (
@@ -185,7 +186,7 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
     previewSource: source,
     refreshToken: `${sheet.draft_version}:${stamp}`,
     readOnlyReason,
-    dayOptions: sheet.days.map((d) => ({ value: d, label: shortDay(d) })),
+    dayOptions: sheet.days.map((d) => ({ value: d, label: shortDay(d, intl) })),
     marks,
     selectRequest,
     blockExtras: (block, edit) => (
@@ -198,12 +199,12 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
     <div className="mt-4 space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-text-secondary" data-testid="draft-status">
-          {latest ? `Draft after revision ${latest.number}` : 'Draft — not released yet'}
+          {latest ? t('cs.e.draftAfter', { number: latest.number }) : t('cs.e.draftNew')}
         </span>
         <div className="ml-auto flex items-center gap-2">
           {releaseBlocked && <span className="text-xs text-text-tertiary">{releaseBlocked}</span>}
           <Button size="sm" onClick={() => setReleasing(true)} disabled={!!releaseBlocked} title={releaseBlocked ?? undefined}>
-            Release revision {nextNumber}
+            {t('cs.e.release', { number: nextNumber })}
           </Button>
           {/* Never released: delete it. Released: the crew may hold a copy, so archive it (and bring it back). */}
           {!latest ? (
@@ -212,22 +213,22 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
               variant="secondary"
               className="text-status-error"
               disabled={!can('callsheets.edit')}
-              title={!can('callsheets.edit') ? NO_EDIT : 'Delete this call sheet. It was never released, so nobody has a copy.'}
+              title={!can('callsheets.edit') ? NO_EDIT : t('cs.e.deleteHint')}
               onClick={() => setDeleting(true)}
               data-testid="delete-call-sheet"
             >
-              Delete call sheet…
+              {t('cs.e.delete')}
             </Button>
           ) : sheet.is_active ? (
             <Button
               size="sm"
               variant="secondary"
               disabled={!can('callsheets.edit')}
-              title={!can('callsheets.edit') ? NO_EDIT : 'It leaves the list and can be restored. A released call sheet is not deleted, because the crew may hold a copy.'}
-              onClick={() => void run(() => callSheetApi.archive(sheetId), 'The call sheet could not be archived. Try again.')}
+              title={!can('callsheets.edit') ? NO_EDIT : t('cs.e.archiveHint')}
+              onClick={() => void run(() => callSheetApi.archive(sheetId), t('cs.e.archiveFailed'))}
               data-testid="archive-call-sheet"
             >
-              Archive
+              {t('cs.e.archive')}
             </Button>
           ) : (
             <Button
@@ -235,10 +236,10 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
               variant="secondary"
               disabled={!can('callsheets.edit')}
               title={!can('callsheets.edit') ? NO_EDIT : undefined}
-              onClick={() => void run(() => callSheetApi.restore(sheetId), 'The call sheet could not be restored. Try again.')}
+              onClick={() => void run(() => callSheetApi.restore(sheetId), t('cs.e.restoreFailed'))}
               data-testid="restore-call-sheet"
             >
-              Restore
+              {t('cs.e.restore')}
             </Button>
           )}
         </div>
@@ -251,15 +252,15 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
 
       <Warnings resolved={resolved} onJump={jump} />
       {changes?.base_revision && changes.sentences.length > 0 && (
-        <section className="rounded border border-status-warning/40 bg-status-warning/5 p-2 text-xs" aria-label="Changes since the last release" data-testid="changes-panel">
-          <h3 className="mb-1 font-semibold text-text-primary">What changed since revision {changes.base_revision}</h3>
+        <section className="rounded border border-status-warning/40 bg-status-warning/5 p-2 text-xs" aria-label={t('cs.e.changesAria')} data-testid="changes-panel">
+          <h3 className="mb-1 font-semibold text-text-primary">{t('cs.e.changesTitle', { number: changes.base_revision })}</h3>
           <ul className="space-y-0.5">
             {changes.sentences.map((sentence, i) => (
               <li key={sentence}>
                 {sentence}{' '}
                 {changes.changed_blocks[i] && (
                   <button type="button" className="text-accent hover:underline" onClick={() => jump(changes.changed_blocks[i])}>
-                    Show
+                    {t('cs.e.show')}
                   </button>
                 )}
               </li>
@@ -274,7 +275,7 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
         catalog={catalog}
         themes={themes}
         canEdit={canEdit}
-        onSaved={() => setMessage({ kind: 'ok', text: 'Layout saved.' })}
+        onSaved={() => setMessage({ kind: 'ok', text: t('cs.e.saved') })}
         onDirtyChange={setDirty}
         sheet={mode}
       />
@@ -296,7 +297,7 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
             await refreshData()
           } catch (e) {
             target?.close()
-            setMessage({ kind: 'error', text: errorText(e, 'The PDF could not be opened. Try again.') })
+            setMessage({ kind: 'error', text: errorText(e, t('cs.e.pdfFailed')) })
           }
         }}
         onMarkSent={setSendingFor}
@@ -307,8 +308,8 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
       <DeleteDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`Delete “${sheet.name}”?`}
-        description="This call sheet was never released, so nobody has a copy. It is deleted for good; the crew, days and places it shows stay in the project. The deletion is recorded in the audit log."
+        title={t('cs.e.deleteTitle', { name: sheet.name })}
+        description={t('cs.e.deleteDesc')}
         onConfirm={async () => {
           await callSheetApi.discard(sheetId)
           router.push(`/projects/${sheet.project_id}?tab=callsheets`)
@@ -320,7 +321,7 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
         sheetId={sheetId}
         number={nextNumber}
         onReleased={async (n) => {
-          setMessage({ kind: 'ok', text: `Revision ${n} released. Review and send it, or download it below and mark it as sent once it has gone out.` })
+          setMessage({ kind: 'ok', text: t('cs.e.released', { number: n }) })
           accept(await callSheetApi.get(sheetId))
           await refreshData()
           setEmailing(n)
@@ -329,18 +330,18 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
       {emailing !== null && (
         <EmailComposer
           key={emailing}
-          quote={{ id: sheetId, number: `revision ${emailing}` }}
+          quote={{ id: sheetId, number: t('cs.e.emailNumber', { number: emailing }) }}
           open
           onOpenChange={(o) => !o && setEmailing(null)}
           noun="call sheet"
           emailApi={revisionEmailApi(emailing)}
           withCc={false}
           addAll
-          toHint="Each address gets its own message; nobody sees who else received it. Type an address and press Enter to add it; click × to remove one."
+          toHint={t('cs.e.toHint')}
           onQueued={async () => {
             const n = emailing
             setEmailing(null)
-            setMessage({ kind: 'ok', text: `Revision ${n} is queued for sending. The Events list shows it once the mail server has accepted it.` })
+            setMessage({ kind: 'ok', text: t('cs.e.queued', { number: n ?? 0 }) })
             await refreshData()
           }}
         />
@@ -351,7 +352,7 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
         onSend={async (body) => {
           await callSheetApi.markSent(sheetId, sendingFor!, body)
           setSendingFor(null)
-          setMessage({ kind: 'ok', text: `Revision ${sendingFor} marked as sent.` })
+          setMessage({ kind: 'ok', text: t('cs.e.markedSent', { number: sendingFor ?? 0 }) })
           await refreshData()
         }}
       />
@@ -374,6 +375,8 @@ function SheetToolbar({
   onIncludeScheduled: (value: boolean) => void
   onDays: (days: string[]) => void
 }) {
+  const t = useT()
+  const intl = useIntlLocale()
   const [name, setName] = React.useState(sheet.name)
   React.useEffect(() => setName(sheet.name), [sheet.name])
   const [days, setDays] = React.useState<string[]>(sheet.days)
@@ -381,7 +384,7 @@ function SheetToolbar({
   const daysChanged = JSON.stringify([...days].sort()) !== JSON.stringify(sheet.days)
   return (
     <div className="flex w-full flex-wrap items-end gap-3" data-testid="sheet-toolbar">
-      <Field label="Call sheet" className="min-w-[14rem] flex-1">
+      <Field label={t('cs.t.callSheet')} className="min-w-[14rem] flex-1">
         <input
           className={fieldClass}
           value={name}
@@ -390,32 +393,32 @@ function SheetToolbar({
           onBlur={() => name.trim() && name.trim() !== sheet.name && onName(name.trim())}
         />
       </Field>
-      <Field label="Language">
+      <Field label={t('cs.t.language')}>
         <select className={cn(fieldClass, 'w-28')} value={sheet.language} disabled={readOnly} onChange={(e) => onLanguage(e.target.value as Language)}>
-          <option value="en">English</option>
-          <option value="de">German</option>
+          <option value="en">{t('cs.lang.en')}</option>
+          <option value="de">{t('cs.lang.de')}</option>
         </select>
       </Field>
       <label className="flex h-8 items-center gap-1.5 text-xs text-text-secondary">
         <input type="checkbox" checked={sheet.include_scheduled} disabled={readOnly} onChange={(e) => onIncludeScheduled(e.target.checked)} />
-        Include scheduled (tentative)
+        {t('cs.t.scheduled')}
       </label>
       <details className="text-xs text-text-secondary">
         <summary className="cursor-pointer">
-          {sheet.strip_name}: {sheet.days.length} day{sheet.days.length === 1 ? '' : 's'}
+          {t('cs.t.summary', { strip: sheet.strip_name, count: sheet.days.length })}
         </summary>
         <div className="mt-1 flex flex-wrap gap-2">
           {sheet.strip_days.map((d) => (
             <label key={d.date} className="flex items-center gap-1">
               <input
                 type="checkbox"
-                aria-label={`Day ${shortDay(d.date)}`}
+                aria-label={t('cs.t.dayAria', { day: shortDay(d.date, intl) })}
                 disabled={readOnly}
                 checked={days.includes(d.date)}
                 onChange={(e) => setDays(e.target.checked ? [...days, d.date] : days.filter((x) => x !== d.date))}
               />
-              {shortDay(d.date)}
-              {d.type === 'off' && <span className="text-text-tertiary">(off)</span>}
+              {shortDay(d.date, intl)}
+              {d.type === 'off' && <span className="text-text-tertiary">{t('cs.t.off')}</span>}
             </label>
           ))}
         </div>
@@ -425,25 +428,26 @@ function SheetToolbar({
             variant="secondary"
             className="mt-1 h-7 px-2 text-xs"
             disabled={!daysChanged || days.length === 0}
-            title={days.length === 0 ? 'Tick at least one day.' : !daysChanged ? 'Tick or untick a day first.' : undefined}
+            title={days.length === 0 ? t('cs.t.tickOne') : !daysChanged ? t('cs.t.tickFirst') : undefined}
             onClick={() => onDays([...days].sort())}
           >
-            Use these days
+            {t('cs.t.useDays')}
           </Button>
         )}
-        <p className="mt-1 text-[11px] text-text-tertiary">A new day gets no section by itself: add a container bound to it, or make a new sheet.</p>
+        <p className="mt-1 text-[11px] text-text-tertiary">{t('cs.t.newDay')}</p>
       </details>
     </div>
   )
 }
 
 function Warnings({ resolved, onJump }: { resolved: Resolved | null; onJump: (id: string) => void }) {
+  const t = useT()
   const warnings = resolved?.warnings ?? []
   if (warnings.length === 0) return null
   return (
-    <section className="rounded border border-status-warning/40 bg-status-warning/5 p-2 text-xs" aria-label="Warnings" data-testid="warnings-panel">
+    <section className="rounded border border-status-warning/40 bg-status-warning/5 p-2 text-xs" aria-label={t('cs.w.title')} data-testid="warnings-panel">
       <h3 className="mb-1 flex items-center gap-1 font-semibold text-text-primary">
-        <AlertTriangle className="h-3.5 w-3.5 text-status-warning" /> Check before you release
+        <AlertTriangle className="h-3.5 w-3.5 text-status-warning" /> {t('cs.w.check')}
       </h3>
       <ul className="space-y-0.5">
         {warnings.map((w) => (
@@ -451,7 +455,7 @@ function Warnings({ resolved, onJump }: { resolved: Resolved | null; onJump: (id
             {w.message}{' '}
             {w.block_id && (
               <button type="button" className="text-accent hover:underline" onClick={() => onJump(w.block_id!)}>
-                Show the block
+                {t('cs.w.showBlock')}
               </button>
             )}
           </li>
@@ -462,33 +466,35 @@ function Warnings({ resolved, onJump }: { resolved: Resolved | null; onJump: (id
 }
 
 function Revisions({ revisions, canEdit, onDownload, onMarkSent, onEmail }: { revisions: Revision[]; canEdit: boolean; onDownload: (n: number) => void; onMarkSent: (n: number) => void; onEmail: (n: number) => void }) {
+  const t = useT()
+  const intl = useIntlLocale()
   return (
-    <section className="space-y-2" aria-label="Revisions">
-      <h3 className="text-sm font-semibold text-text-primary">Revisions</h3>
+    <section className="space-y-2" aria-label={t('cs.r.title')}>
+      <h3 className="text-sm font-semibold text-text-primary">{t('cs.r.title')}</h3>
       {revisions.length === 0 ? (
-        <p className="text-xs text-text-secondary">Nothing released yet. Releasing makes revision 1: a PDF that is kept as it went out.</p>
+        <p className="text-xs text-text-secondary">{t('cs.r.none')}</p>
       ) : (
         <ul className="space-y-2" data-testid="revisions">
           {revisions.map((r) => (
             <li key={r.number} className="rounded border border-border p-2 text-xs" data-testid="revision">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-text-primary">Revision {r.number}</span>
+                <span className="font-semibold text-text-primary">{t('cs.r.revision', { number: r.number })}</span>
                 <span className="text-text-secondary">
-                  {when(r.released_at)}
+                  {when(r.released_at, intl)}
                   {r.released_by_name ? ` · ${r.released_by_name}` : ''}
                 </span>
                 <span className="ml-auto flex gap-1">
                   <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" onClick={() => onDownload(r.number)}>
-                    <Download className="h-3.5 w-3.5" /> Download PDF
+                    <Download className="h-3.5 w-3.5" /> {t('cs.r.download')}
                   </Button>
                   {canEdit && (
                     <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" onClick={() => onEmail(r.number)} data-testid="review-and-send">
-                      <Send className="h-3.5 w-3.5" /> Review and send…
+                      <Send className="h-3.5 w-3.5" /> {t('cs.r.review')}
                     </Button>
                   )}
                   {canEdit && (
                     <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" onClick={() => onMarkSent(r.number)}>
-                      <Send className="h-3.5 w-3.5" /> Mark as sent
+                      <Send className="h-3.5 w-3.5" /> {t('cs.r.markSent')}
                     </Button>
                   )}
                 </span>
@@ -510,20 +516,22 @@ function Revisions({ revisions, canEdit, onDownload, onMarkSent, onEmail }: { re
 }
 
 function Events({ events }: { events: CallSheetEvent[] }) {
+  const t = useT()
+  const intl = useIntlLocale()
   if (events.length === 0) return null
   return (
-    <section className="space-y-1" aria-label="Events">
-      <h3 className="text-sm font-semibold text-text-primary">Events</h3>
+    <section className="space-y-1" aria-label={t('cs.ev.title')}>
+      <h3 className="text-sm font-semibold text-text-primary">{t('cs.ev.title')}</h3>
       <ul className="space-y-0.5 text-xs text-text-secondary" data-testid="events">
         {events.map((e, i) => (
           <li key={`${e.at}-${i}`}>
-            {when(e.at)} · {EVENT_WORDS[e.kind] ?? e.kind}
-            {e.revision_number ? ` (revision ${e.revision_number})` : ''}
+            {when(e.at, intl)} · {EVENT_KINDS.includes(e.kind) ? t(`cs.ev.${e.kind}` as MessageKey) : e.kind}
+            {e.revision_number ? ` ${t('cs.ev.revisionNo', { number: e.revision_number })}` : ''}
             {e.actor_name ? ` · ${e.actor_name}` : ''}
             {e.kind === 'marked_sent' && (
               <>
                 {' '}
-                · via {SENT_VIA.find((v) => v.value === e.payload.via)?.label ?? String(e.payload.via)} to {String(e.payload.recipients ?? '')}
+                · {t('cs.ev.via', { via: sentViaLabel(String(e.payload.via), t), to: String(e.payload.recipients ?? '') })}
                 {e.payload.note ? ` — ${String(e.payload.note)}` : ''}
               </>
             )}
@@ -547,6 +555,7 @@ function ReleaseDialog({
   number: number
   onReleased: (n: number) => Promise<void>
 }) {
+  const t = useT()
   const [changes, setChanges] = React.useState<Changes | null>(null)
   const [note, setNote] = React.useState('')
   const [busy, setBusy] = React.useState(false)
@@ -558,8 +567,8 @@ function ReleaseDialog({
     callSheetApi
       .changes(sheetId)
       .then(setChanges)
-      .catch((e) => setError(errorText(e, 'What changed could not be worked out. You can still release.')))
-  }, [open, sheetId])
+      .catch((e) => setError(errorText(e, t('cs.f.changesFailed'))))
+  }, [open, sheetId, t])
 
   const release = async () => {
     setBusy(true)
@@ -570,7 +579,7 @@ function ReleaseDialog({
       onOpenChange(false)
       await onReleased(revision.number)
     } catch (e) {
-      setError(errorText(e, 'The revision could not be released. Try again.'))
+      setError(errorText(e, t('cs.f.failed')))
     } finally {
       setBusy(false)
     }
@@ -582,24 +591,24 @@ function ReleaseDialog({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(34rem,94vw)] -translate-x-1/2 -translate-y-1/2 space-y-3 rounded-lg border border-border bg-bg-primary p-4 shadow-xl">
           <div className="flex items-center gap-2">
-            <Dialog.Title className="text-sm font-semibold text-text-primary">Release revision {number}</Dialog.Title>
-            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label="Close">
+            <Dialog.Title className="text-sm font-semibold text-text-primary">{t('cs.f.title', { number })}</Dialog.Title>
+            <Dialog.Close className="ml-auto rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label={t('cs.d.close')}>
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>
           <Dialog.Description className="text-xs text-text-secondary">
-            The PDF is made now and kept exactly as it is; later changes go into the next revision.
+            {t('cs.f.desc')}
           </Dialog.Description>
           <div className="text-xs" data-testid="release-changes">
             {number === 1 ? (
-              <p className="text-text-secondary">This is the first release.</p>
+              <p className="text-text-secondary">{t('cs.f.first')}</p>
             ) : changes === null ? (
-              <p className="text-text-tertiary">Working out what changed…</p>
+              <p className="text-text-tertiary">{t('cs.f.working')}</p>
             ) : (
               <>
-                <h4 className="font-semibold text-text-primary">What changed since revision {number - 1}</h4>
+                <h4 className="font-semibold text-text-primary">{t('cs.e.changesTitle', { number: number - 1 })}</h4>
                 {changes.sentences.length === 0 ? (
-                  <p className="text-text-secondary">Nothing has changed since revision {number - 1}.</p>
+                  <p className="text-text-secondary">{t('cs.f.nothing', { number: number - 1 })}</p>
                 ) : (
                   <ul className="list-disc pl-4 text-text-secondary">
                     {changes.sentences.map((s) => (
@@ -610,7 +619,7 @@ function ReleaseDialog({
               </>
             )}
           </div>
-          <Field label="Note (optional)">
+          <Field label={t('cs.f.note')}>
             <textarea className="h-16 w-full rounded border border-border bg-bg-primary p-1.5 text-sm" value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
           {error && (
@@ -620,7 +629,7 @@ function ReleaseDialog({
           )}
           <div className="flex justify-end">
             <Button size="sm" onClick={release} disabled={busy}>
-              {busy ? 'Making the PDF…' : `Release revision ${number}`}
+              {busy ? t('cs.f.making') : t('cs.f.title', { number })}
             </Button>
           </div>
         </Dialog.Content>
@@ -638,31 +647,32 @@ function MarkSentDialog({
   onClose: () => void
   onSend: (body: { via: SentVia; recipients: string; note: string | null }) => Promise<void>
 }) {
+  const t = useT()
   const [via, setVia] = React.useState<SentVia>('email')
   const [recipients, setRecipients] = React.useState('')
   const [note, setNote] = React.useState('')
   const [error, setError] = React.useState<string | null>(null)
-  const why = recipients.trim() ? null : 'Say who it was sent to.'
+  const why = recipients.trim() ? null : t('cs.m.who')
   return (
     <Dialog.Root open={number !== null} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(28rem,94vw)] -translate-x-1/2 -translate-y-1/2 space-y-3 rounded-lg border border-border bg-bg-primary p-4 shadow-xl">
-          <Dialog.Title className="text-sm font-semibold text-text-primary">Mark revision {number} as sent</Dialog.Title>
-          <Dialog.Description className="text-xs text-text-secondary">FilmBill sends nothing itself; this records how you sent it.</Dialog.Description>
-          <Field label="Sent via">
+          <Dialog.Title className="text-sm font-semibold text-text-primary">{t('cs.m.title', { number: number ?? 0 })}</Dialog.Title>
+          <Dialog.Description className="text-xs text-text-secondary">{t('cs.m.desc')}</Dialog.Description>
+          <Field label={t('cs.m.via')}>
             <select className={fieldClass} value={via} onChange={(e) => setVia(e.target.value as SentVia)}>
               {SENT_VIA.map((v) => (
                 <option key={v.value} value={v.value}>
-                  {v.label}
+                  {sentViaLabel(v.value, t)}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="To">
-            <input className={fieldClass} value={recipients} placeholder="Crew group, Anna, Ben" onChange={(e) => setRecipients(e.target.value)} />
+          <Field label={t('cs.m.to')}>
+            <input className={fieldClass} value={recipients} placeholder={t('cs.m.toPh')} onChange={(e) => setRecipients(e.target.value)} />
           </Field>
-          <Field label="Note (optional)">
+          <Field label={t('cs.m.note')}>
             <input className={fieldClass} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
           {error && (
@@ -683,11 +693,11 @@ function MarkSentDialog({
                   setRecipients('')
                   setNote('')
                 } catch (e) {
-                  setError(errorText(e, 'It could not be marked as sent. Try again.'))
+                  setError(errorText(e, t('cs.m.failed')))
                 }
               }}
             >
-              Mark as sent
+              {t('cs.r.markSent')}
             </Button>
           </div>
         </Dialog.Content>

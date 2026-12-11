@@ -1,4 +1,5 @@
 import type { DeviceCounts } from '@/types'
+import type { TranslateFn } from '@/components/shared/i18n-provider'
 
 /**
  * A device's two numbers in words: "3 owned · 2 serial numbers recorded ·
@@ -9,26 +10,16 @@ import type { DeviceCounts } from '@/types'
  * on file). The counts are the API's; this only phrases them — nothing here
  * adds, subtracts or corrects.
  */
-export function deviceCountsSentence(counts: DeviceCounts): string {
-  const parts = [`${counts.owned} owned`]
-  parts.push(
-    counts.recorded === 0
-      ? 'no serial numbers recorded'
-      : `${counts.recorded} serial ${counts.recorded === 1 ? 'number' : 'numbers'} recorded`,
-  )
-  if (counts.needs_check) parts.push(`${counts.needs_check} to be checked`)
-  if (counts.in_repair) parts.push(`${counts.in_repair} in repair`)
-  if (counts.lost) parts.push(`${counts.lost} lost`)
-  if (counts.retired) parts.push(`${counts.retired} retired`)
-  if (counts.sold) parts.push(`${counts.sold} sold`)
-  if (counts.not_yet_recorded) parts.push(`${counts.not_yet_recorded} not yet recorded`)
-  if (counts.beyond_quantity) {
-    parts.push(
-      `${counts.beyond_quantity} more serial ${
-        counts.beyond_quantity === 1 ? 'number' : 'numbers'
-      } than owned`,
-    )
-  }
+export function deviceCountsSentence(counts: DeviceCounts, t: TranslateFn): string {
+  const parts = [t('dc.owned', { count: counts.owned })]
+  parts.push(counts.recorded === 0 ? t('dc.none') : t('dc.recorded', { count: counts.recorded }))
+  if (counts.needs_check) parts.push(t('dc.check', { count: counts.needs_check }))
+  if (counts.in_repair) parts.push(t('dc.repair', { count: counts.in_repair }))
+  if (counts.lost) parts.push(t('dc.lost', { count: counts.lost }))
+  if (counts.retired) parts.push(t('dc.retired', { count: counts.retired }))
+  if (counts.sold) parts.push(t('dc.sold', { count: counts.sold }))
+  if (counts.not_yet_recorded) parts.push(t('dc.notYet', { count: counts.not_yet_recorded }))
+  if (counts.beyond_quantity) parts.push(t('dc.beyond', { count: counts.beyond_quantity }))
   return parts.join(' · ')
 }
 

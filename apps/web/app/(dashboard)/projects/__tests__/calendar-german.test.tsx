@@ -1,7 +1,7 @@
 /**
  * The project calendar in German: the month grid, the new-strip form, the
  * side panel of a strip, and the strip's crew section — through the real
- * provider and the real German catalogue. ("Strip" is "Abschnitt".)
+ * provider and the real German catalogue. ("Strip" is "Zeitraum"; a budget section stays "Abschnitt".)
  */
 import * as React from 'react'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -162,8 +162,8 @@ describe('the calendar, in German', () => {
     render(
       german(<CreateStripForm initial={{ from: '2026-07-06', to: '2026-07-06' }} busy={false} onCreate={vi.fn()} onCancel={vi.fn()} />),
     )
-    expect(screen.getByRole('form', { name: 'Neuer Abschnitt' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Art des neuen Abschnitts')).toBeInTheDocument()
+    expect(screen.getByRole('form', { name: 'Neuer Zeitraum' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Art des neuen Zeitraums')).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Reise' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Anlegen' })).toBeEnabled()
   })
@@ -189,11 +189,11 @@ describe('a strip panel, in German', () => {
   it('names the fields, the day chips and the actions in German', () => {
     render(german(<StripPanel projectId="p1" strip={SHOOT} canEdit actions={ACTIONS} onClose={vi.fn()} />))
     const panel = screen.getByTestId('strip-panel')
-    expect(panel).toHaveAttribute('aria-label', 'Abschnitt Dreh')
+    expect(panel).toHaveAttribute('aria-label', 'Zeitraum Dreh')
     expect(screen.getByTestId('strip-counts')).toHaveTextContent('2 Dreh · 1 Reise')
-    expect(screen.getByLabelText('Bezeichnung des Abschnitts')).toBeInTheDocument()
+    expect(screen.getByLabelText('Bezeichnung des Zeitraums')).toBeInTheDocument()
     expect(screen.getByLabelText('Standard-Beginnzeit')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Abschnitt entfernen' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Zeitraum entfernen' })).toBeInTheDocument()
     // The chips: weekday letter in German (Monday = M, Tuesday = D).
     const chips = screen.getAllByTestId('day-chip')
     expect(chips[0]).toHaveAttribute('aria-label', '6. Juli 2026, Dreh')
@@ -230,7 +230,7 @@ describe('the crew of a strip, in German', () => {
         <StripCrew projectId="p1" strip={SHOOT} crew={CREW} canEdit={false} canSeeRates={false} currency="EUR" onChanged={vi.fn()} />,
       ),
     )
-    expect(screen.getByTestId('strip-crew-read-only')).toHaveTextContent('Sie sehen, wer in diesem Abschnitt eingeplant ist')
+    expect(screen.getByTestId('strip-crew-read-only')).toHaveTextContent('Sie sehen, wer in diesem Zeitraum eingeplant ist')
   })
 })
 
@@ -249,7 +249,7 @@ describe('the gear of a strip, in German', () => {
     } as unknown as ProjectGearStrip
     render(german(<StripGear projectId="p1" strip={SHOOT} gear={gear} canEdit onChanged={vi.fn()} />))
     expect(screen.getByTestId('strip-gear-counts')).toHaveTextContent('2 gebucht · 1 geplant')
-    expect(screen.getByText('In diesem Abschnitt ist noch kein Equipment. Fügen Sie Equipment hinzu, um zu planen, was an diesen Tagen rausgeht.')).toBeInTheDocument()
+    expect(screen.getByText('In diesem Zeitraum ist noch kein Equipment. Fügen Sie Equipment hinzu, um zu planen, was an diesen Tagen rausgeht.')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Equipment hinzufügen' })).toBeInTheDocument()
   })
 })

@@ -3,6 +3,8 @@
 import * as React from 'react'
 import { api, ApiError } from '@/lib/api'
 import type { BudgetImportPreview, BudgetImportResult } from '@/types'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * Import lines from a CSV: preview, then apply the same file with the
@@ -10,12 +12,6 @@ import type { BudgetImportPreview, BudgetImportResult } from '@/types'
  * the preview showed, so what is applied is exactly the table on screen. It
  * never deletes a line, and an unknown section code is an error row.
  */
-
-const ACTION_LABELS: Record<string, string> = {
-  create: 'New line',
-  update: 'Updates a line',
-  error: 'Refused',
-}
 
 export function BudgetImport({
   budgetId,
@@ -26,6 +22,7 @@ export function BudgetImport({
   onApplied: () => Promise<void> | void
   onClose: () => void
 }) {
+  const t = useT()
   const [file, setFile] = React.useState<File | null>(null)
   const [preview, setPreview] = React.useState<BudgetImportPreview | null>(null)
   const [applied, setApplied] = React.useState<BudgetImportResult | null>(null)
@@ -42,7 +39,7 @@ export function BudgetImport({
     try {
       setPreview(await api.upload<BudgetImportPreview>(`/budgets/${budgetId}/import/preview`, form))
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not read that file')
+      setError(err instanceof ApiError ? err.detail : t('bi.readFailed'))
     } finally {
       setBusy(false)
     }
@@ -63,7 +60,7 @@ export function BudgetImport({
       )
       await onApplied()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The import was refused')
+      setError(err instanceof ApiError ? err.detail : t('bi.refused'))
     } finally {
       setBusy(false)
     }
@@ -76,7 +73,7 @@ export function BudgetImport({
     <section data-testid="budget-import" className="mt-4 rounded-md border border-border bg-bg-secondary p-4">
       <div className="flex items-start justify-between gap-3">
         <label className="text-xs text-text-secondary">
-          Import lines from a CSV
+          {t('bi.title')}
           <input
             type="file"
             accept=".csv,text/csv,text/plain"
@@ -90,16 +87,14 @@ export function BudgetImport({
           />
         </label>
         <button type="button" onClick={onClose} className="text-xs text-text-secondary">
-          Close
+          {t('bi.close')}
         </button>
       </div>
       <p className="mt-2 text-xs text-text-tertiary">
-        Columns as in the export. A line is found by <code>section_code</code> (or{' '}
-        <code>section_name</code> for a sub-section without a code) and <code>description</code>;
-        a blank number keeps what the line has. Write numbers with a decimal comma (
-        <code>2,5</code>) or without separators (<code>10000</code>) — <code>10.000</code> is
-        refused because it could mean ten or ten thousand. <code>period_global</code> /{' '}
-        <code>quantity_global</code> name the global a line follows; empty means it follows none.
+        {t('bi.h1')}<code>section_code</code>{t('bi.h2')}
+        <code>section_name</code>{t('bi.h3')}<code>description</code>{t('bi.h4')}
+        <code>2,5</code>{t('bi.h5')}<code>10000</code>{t('bi.h6')}<code>10.000</code>{t('bi.h7')}
+        <code>period_global</code> / <code>quantity_global</code>{t('bi.h8')}
       </p>
 
       {error && (
@@ -111,17 +106,17 @@ export function BudgetImport({
       {result && (
         <>
           <p data-testid="budget-import-summary" className="mt-3 text-sm text-text-primary">
-            {applied ? 'Applied: ' : 'This file would make '}
-            {result.creates} new, {result.updates} updated, {result.errors} refused.
+            {applied ? t('bi.applied') : t('bi.would')}
+            {t('bi.counts', { creates: result.creates, updates: result.updates, errors: result.errors })}
           </p>
           <table className="mt-2 w-full text-xs">
             <thead>
               <tr className="border-b border-border text-left text-text-tertiary">
-                <th className="py-1 pr-2 font-medium">Row</th>
-                <th className="py-1 pr-2 font-medium">Section</th>
-                <th className="py-1 pr-2 font-medium">Description</th>
-                <th className="py-1 pr-2 font-medium">What happens</th>
-                <th className="py-1 font-medium">Detail</th>
+                <th className="py-1 pr-2 font-medium">{t('bi.col.row')}</th>
+                <th className="py-1 pr-2 font-medium">{t('bi.col.section')}</th>
+                <th className="py-1 pr-2 font-medium">{t('bi.col.description')}</th>
+                <th className="py-1 pr-2 font-medium">{t('bi.col.what')}</th>
+                <th className="py-1 font-medium">{t('bi.col.detail')}</th>
               </tr>
             </thead>
             <tbody>
@@ -131,7 +126,7 @@ export function BudgetImport({
                   <td className="py-1 pr-2 font-mono">{row.section_code}</td>
                   <td className="py-1 pr-2">{row.description}</td>
                   <td className={`py-1 pr-2 ${row.action === 'error' ? 'text-danger' : ''}`}>
-                    {ACTION_LABELS[row.action] ?? row.action}
+                    {row.action === 'create' || row.action === 'update' || row.action === 'error' ? t(`bi.action.${row.action}` as MessageKey) : row.action}
                   </td>
                   <td className="py-1 text-text-secondary">{row.message}</td>
                 </tr>
@@ -147,10 +142,10 @@ export function BudgetImport({
                 onClick={() => void apply()}
                 className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
               >
-                Apply {actionable} row{actionable === 1 ? '' : 's'}
+                {t('bi.apply', { count: actionable })}
               </button>
               {actionable === 0 && (
-                <span className="text-xs text-text-tertiary">Nothing in this file can be applied.</span>
+                <span className="text-xs text-text-tertiary">{t('bi.nothing')}</span>
               )}
             </div>
           )}

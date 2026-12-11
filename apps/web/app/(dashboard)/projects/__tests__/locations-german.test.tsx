@@ -132,7 +132,7 @@ describe('Locations in German', () => {
     expect(within(hotels).getByRole('heading', { name: 'Hotels' })).toBeInTheDocument()
     expect(within(hotels).getByText('Gäste')).toBeInTheDocument()
     expect(within(hotels).getByTestId('hotel-guest-nights')).toHaveTextContent('3 Nächte')
-    expect(within(hotels).getByText('Abschnitt Dreh', { exact: false })).toBeInTheDocument()
+    expect(within(hotels).getByText('Zeitraum Dreh', { exact: false })).toBeInTheDocument()
     expect(within(hotels).getByText(/Notruf \+43 1 144/)).toBeInTheDocument()
     expect(await screen.findByText('Nächstgelegene Krankenhäuser (OpenStreetMap)')).toBeInTheDocument()
     expect(await screen.findByText('In der Nähe von Hotel Sacher')).toBeInTheDocument()

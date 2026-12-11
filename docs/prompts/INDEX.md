@@ -2154,4 +2154,18 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 11 — Locations** (2026-12-11). `projects/[id]/locations-tab.tsx` (`pl.*`), `components/locations/location-form.tsx` (`lf.*`), `location-picker.tsx` (`lp.*`), `link-merge-dialog.tsx` (`lm.*`). `usesText`, `usageText` and the new `placeUseWord` take the translate function. Dates in the tab come from `useCalendarWords()`; nights from `sc.nights`. The text the API sends (the refusal of a map link, hospital search errors) is still English.
 
+**Slice 12 — call sheets** (2026-12-11). `components/callsheet/call-sheets-list.tsx` and `call-sheet-editor.tsx` (`cs.*`), `bound-data.tsx` (`cb.*`); `shortDay(iso, locale)`. The layout designer inside the editor (`components/design/*`) stays English until the settings slice. Warnings, change sentences and error `detail` from the API are still English.
+
+**Slice 13 — deliverables and budget list** (2026-12-11). `components/deliverables/deliverables-tab.tsx` (`dl.*`), `projects/[id]/budgets-tab.tsx` (`bl.*`). The budget sheet (`budgets/[budgetId]/*`) is not yet translated.
+
+**Slice 14 — budget screens** (2026-12-11). All of `projects/[id]/budgets/[budgetId]/*` (`bg`, `bf`, `bi`, `bc`, `gl`, `ik`, `iks`, `bt`, `qc`, `bx`, `gp`, `ap`, `bs`, `cost`). Not yet German: the call-sheet layout designer (`components/design/*`), the catalogue picker, company settings, admin.
+
+**Slice 15 — my schedule and my crew profile** (2026-12-11). `my/schedule/page.tsx` (`mys.*`), `my/crew-profile/page.tsx` (`myc.*`); day types via `useProjectLabels()`, dates via the person's locale (English keeps the browser format).
+
+**Slice 16 — catalog list and shared helpers** (2026-12-11). `catalog-chrome.tsx` (`cat.*`), `items-list.tsx` (`cil.*`), `new-item-panel.tsx` (`cnp.*`), `item-name-fields.tsx` (`cnf.*`, `nameProblem` takes `t`), `gear-chrome.tsx` (`gc.*`), `lib/device-counts.ts` (`dc.*`, `deviceCountsSentence(counts, t)`), `gear-planner.tsx` (`gpl.*`, `lightWord`), `components/shared/catalog-picker.tsx` (`cpk.*`). Still English: the item page (`catalog/[id]`), its gear tabs, the Settings pages.
+
+**Slice 17 — the catalog item page, its gear tabs and the Settings pages** (2026-12-11). `catalog/[id]/page.tsx` (`cit.*`), people (`cpp.*`), picture (`cip.*`), ownership (`og.*`), units (`ut.*`, German "Exemplare"), dependencies (`dp.*`), alternatives (`alt.*`), bookings (`bkg.*`), device picker (`dpk.*`); Settings: categories (`cgp.*`), units (`cun.*`), rental factors (`crf.*`), import / export (`cim.*`, `gim.*`) and the engine page (`calc.*`). New `components/shared/code-text.tsx` renders `` `code` `` spans inside a translated sentence. Rows and notices the API sends (an import row's message, a refused move) stay in the API's language until the API-messages slice. Still English: company settings, admin.
+
+**Slice 18 — company settings** (2026-12-11). General (`cg.*`), bank accounts (`ba.*`), accounting (`ac.*`), number series (`ns.*`), document texts (`dtx.*`), team and crew cell (`mb.*`, `tc.*`; `stopSentence(name, result, t)`), audit log (`al.*`), new company (`nc.*`), tax (`tx.*`, three tabs), the country picker's own words (`csel.*`) and `SaveRow` (`settings.saving`, `settings.saved`, `settings.saveChanges`). Country names themselves stay English (the list is shared with the API). Austrian bookkeeping terms (Einnahmen-Ausgaben-Rechnung, Soll-/Ist-Versteuerung) keep their names in both languages. The no-tax kind labels come from the API in both languages and the screen picks the reader's. Still English: Admin, Branding, Design.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

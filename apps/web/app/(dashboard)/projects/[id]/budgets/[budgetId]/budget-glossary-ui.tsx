@@ -3,7 +3,8 @@
 import * as React from 'react'
 import { HelpCircle } from 'lucide-react'
 import { formatAmount } from '@/lib/money'
-import { glossary, varianceWords, WORKED_EXAMPLE, type GlossaryId } from '@/lib/budget-glossary'
+import { glossary, varianceWords, workedExample, type GlossaryId } from '@/lib/budget-glossary'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * UI-3 part 3 (D200): hover information instead of ⓘ icons.
@@ -47,7 +48,8 @@ export function GlossaryFocusProvider({ children }: { children: React.ReactNode 
  * captured, so a button inside counts — and so does hovering for the delay.
  */
 export function HoverInfo({ id, children, className }: { id: GlossaryId; children: React.ReactNode; className?: string }) {
-  const entry = glossary(id)
+  const t = useT()
+  const entry = glossary(id, t)
   const { setActive } = React.useContext(ActiveTermContext)
   const [open, setOpen] = React.useState(false)
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -112,13 +114,14 @@ export function HoverInfo({ id, children, className }: { id: GlossaryId; childre
 /** "finished" beside a line, in every phase (B1.1). The words are the
  *  glossary's; whether a line is finished is the API's `finished` flag. */
 export function FinishedMarker() {
+  const t = useT()
   return (
     <span
       data-testid="line-finished"
-      title={glossary('finished').explanation}
+      title={glossary('finished', t).explanation}
       className="ml-1.5 shrink-0 rounded bg-status-success/10 px-1 text-[10px] font-medium text-status-success"
     >
-      finished
+      {t('gl.finishedMarker')}
     </span>
   )
 }
@@ -126,6 +129,7 @@ export function FinishedMarker() {
 /** A term's label. Focusable, so the keyboard reaches its explanation;
  *  dotted underline, so the pointer knows there is one. No icon (D200). */
 export function Term({ id, suffix }: { id: GlossaryId; suffix?: string }) {
+  const t = useT()
   return (
     <HoverInfo id={id}>
       <span
@@ -133,7 +137,7 @@ export function Term({ id, suffix }: { id: GlossaryId; suffix?: string }) {
         data-testid={`term-${id}`}
         className="inline-flex cursor-help items-center whitespace-nowrap underline decoration-dotted decoration-text-tertiary underline-offset-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
       >
-        {glossary(id).label}
+        {glossary(id, t).label}
         {suffix ?? ''}
       </span>
     </HoverInfo>
@@ -146,8 +150,9 @@ export const INFO_LINE_DEFAULT = 'Point at a term, or move to it with Tab, to re
 /** Beside "How to read this": the explanation of the term the pointer or
  *  the focus is on, at once. */
 export function InfoLine() {
+  const t = useT()
   const { active } = React.useContext(ActiveTermContext)
-  const entry = active ? glossary(active) : null
+  const entry = active ? glossary(active, t) : null
   return (
     <p data-testid="info-line" aria-live="polite" className="min-w-0 flex-1 text-xs text-text-tertiary">
       {entry ? (
@@ -155,7 +160,7 @@ export function InfoLine() {
           <span className="font-medium text-text-secondary">{entry.label}:</span> {entry.explanation}
         </>
       ) : (
-        INFO_LINE_DEFAULT
+        t('gl.info')
       )}
     </p>
   )
@@ -164,6 +169,8 @@ export function InfoLine() {
 /** "How to read this": one worked example, every figure from the JSON the
  *  API's test checks against the real tracking module. */
 export function HowToRead() {
+  const t = useT()
+  const example = workedExample(t)
   const [open, setOpen] = React.useState(false)
   return (
     <div className="mt-3">
@@ -175,27 +182,27 @@ export function HowToRead() {
           onClick={() => setOpen(!open)}
           className="inline-flex shrink-0 items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
         >
-          <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" /> How to read this
+          <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" /> {t('gl.how')}
         </button>
         <InfoLine />
       </div>
       {open && (
         <div data-testid="how-to-read-panel" className="mt-2 max-w-xl rounded-md border border-border p-3 text-xs text-text-secondary">
-          <p>{WORKED_EXAMPLE.intro} The columns then show:</p>
+          <p>{t('gl.columns', { intro: example.intro })}</p>
           <table className="mt-2 w-full">
             <tbody>
-              {WORKED_EXAMPLE.rows.map(([id, value, why]) => (
+              {example.rows.map(([id, value, why]) => (
                 <tr key={id} data-testid="how-to-read-row" data-term={id} className="border-b border-border/60">
-                  <td className="py-1 pr-2 font-medium text-text-primary">{glossary(id).label}</td>
+                  <td className="py-1 pr-2 font-medium text-text-primary">{glossary(id, t).label}</td>
                   <td className="py-1 pr-2 text-right tabular-nums text-text-primary">
-                    {id === 'variance' ? varianceWords(value) : formatAmount(value)}
+                    {id === 'variance' ? varianceWords(value, t) : formatAmount(value)}
                   </td>
                   <td className="py-1">{why}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-2">{WORKED_EXAMPLE.finished}</p>
+          <p className="mt-2">{example.finished}</p>
         </div>
       )}
     </div>

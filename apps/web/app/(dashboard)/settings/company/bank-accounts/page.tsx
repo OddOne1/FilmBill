@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { CompanySection, Field } from '@/components/settings/company-section'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
+import { useT } from '@/components/shared/i18n-provider'
 import type { CompanyBankAccount } from '@/types'
 
 /**
@@ -28,6 +29,7 @@ import type { CompanyBankAccount } from '@/types'
  */
 
 export default function BankAccountsPage() {
+  const t = useT()
   const { can, loaded } = usePermissions()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
 
@@ -50,11 +52,11 @@ export default function BankAccountsPage() {
       setAccounts(await api.get<CompanyBankAccount[]>('/company/bank-accounts'))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not load bank accounts')
+      setError(err instanceof ApiError ? err.detail : t('ba.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   React.useEffect(() => {
     if (!allowed) {
@@ -86,7 +88,7 @@ export default function BankAccountsPage() {
       // The server's own sentence, verbatim — "The check digits do not match.
       // One character is probably wrong — compare it against your bank
       // statement." Rewriting it here would be a second copy of the reason.
-      setAddError(err instanceof ApiError ? err.detail : 'Could not add that account')
+      setAddError(err instanceof ApiError ? err.detail : t('ba.addFailed'))
     } finally {
       setAdding(false)
     }
@@ -98,7 +100,7 @@ export default function BankAccountsPage() {
       await api.patch(`/company/bank-accounts/${account.id}`, { is_default: true })
       await refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not change the default')
+      setError(err instanceof ApiError ? err.detail : t('ba.defaultFailed'))
     }
   }
 
@@ -108,23 +110,23 @@ export default function BankAccountsPage() {
       await api.delete(`/company/bank-accounts/${account.id}`)
       await refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not remove that account')
+      setError(err instanceof ApiError ? err.detail : t('ba.removeFailed'))
     }
   }
 
   return (
     <CompanySection
-      title="Bank accounts"
+      title={t('ba.title')}
       group="company"
       tab="/settings/company/bank-accounts"
-      description="Where this company is paid —"
+      description={t('ba.desc')}
     >
       <form
         onSubmit={add}
         className="space-y-3 rounded-lg border border-border bg-bg-secondary p-4"
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="IBAN" hint="Spaces are fine — paste it as printed.">
+          <Field label="IBAN" hint={t('ba.ibanHint')}>
             <Input
               required
               value={iban}
@@ -134,10 +136,10 @@ export default function BankAccountsPage() {
               spellCheck={false}
             />
           </Field>
-          <Field label="Label" hint="Optional. “Production”, “Payroll” …">
+          <Field label={t('ba.label')} hint={t('ba.labelHint')}>
             <Input value={label} onChange={(e) => setLabel(e.target.value)} />
           </Field>
-          <Field label="BIC" hint="Optional — a SEPA transfer does not need it.">
+          <Field label="BIC" hint={t('ba.bicHint')}>
             <Input
               value={bic}
               onChange={(e) => setBic(e.target.value)}
@@ -145,7 +147,7 @@ export default function BankAccountsPage() {
               spellCheck={false}
             />
           </Field>
-          <Field label="Bank" hint="Optional.">
+          <Field label={t('ba.bank')} hint={t('ba.optional')}>
             <Input value={bankName} onChange={(e) => setBankName(e.target.value)} />
           </Field>
         </div>
@@ -165,7 +167,7 @@ export default function BankAccountsPage() {
             ) : (
               <Plus className="h-4 w-4" />
             )}
-            {adding ? 'Checking…' : 'Add account'}
+            {adding ? t('ba.checking') : t('ba.add')}
           </button>
           {addError && (
             <span className="text-xs text-status-error" role="alert">
@@ -188,20 +190,19 @@ export default function BankAccountsPage() {
         {loading ? (
           <div className="flex items-center gap-2 p-4 text-sm text-text-tertiary">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Loading…
+            {t('common.loading')}
           </div>
         ) : accounts.length === 0 ? (
           <p className="p-4 text-sm text-text-tertiary">
-            No bank account yet. Documents will have no account number on them
-            until there is one.
+            {t('ba.none')}
           </p>
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-bg-secondary text-left text-xs text-text-tertiary">
               <tr>
-                <th className="px-3 py-2 font-medium">Account</th>
-                <th className="px-3 py-2 font-medium">Bank</th>
-                <th className="px-3 py-2 font-medium">Default</th>
+                <th className="px-3 py-2 font-medium">{t('ba.h.account')}</th>
+                <th className="px-3 py-2 font-medium">{t('ba.bank')}</th>
+                <th className="px-3 py-2 font-medium">{t('ba.h.default')}</th>
                 <th className="px-3 py-2" />
               </tr>
             </thead>
@@ -228,7 +229,7 @@ export default function BankAccountsPage() {
                     {account.is_default ? (
                       <span className="inline-flex items-center gap-1 text-xs text-text-primary">
                         <Star className="h-3.5 w-3.5 fill-current" />
-                        Default
+                        {t('ba.default')}
                       </span>
                     ) : (
                       <button
@@ -236,7 +237,7 @@ export default function BankAccountsPage() {
                         onClick={() => makeDefault(account)}
                         className="text-xs text-text-tertiary underline-offset-2 hover:text-text-primary hover:underline"
                       >
-                        Make default
+                        {t('ba.makeDefault')}
                       </button>
                     )}
                   </td>
@@ -244,11 +245,11 @@ export default function BankAccountsPage() {
                     <button
                       type="button"
                       onClick={() => remove(account)}
-                      title="Remove this account"
+                      title={t('ba.removeTip')}
                       className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-text-tertiary transition-colors hover:bg-bg-hover hover:text-status-error"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      Remove
+                      {t('ba.remove')}
                     </button>
                   </td>
                 </tr>

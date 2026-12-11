@@ -13,7 +13,9 @@ import {
 } from '@/components/settings/company-section'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
-import { ITEM_KIND_LABELS, ITEM_KINDS } from '@/lib/item-kinds'
+import { ITEM_KINDS, kindLabel } from '@/lib/item-kinds'
+import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { Company, CompanyProductionFee, CompanyUpdate, CountryChangePlan, ItemKind } from '@/types'
 
 /**
@@ -30,24 +32,24 @@ import type { Company, CompanyProductionFee, CompanyUpdate, CountryChangePlan, I
  * full page load, which reads as the save not having worked.
  */
 
-const FIELDS: { key: keyof CompanyUpdate; label: string; hint?: string }[] = [
-  { key: 'legal_name', label: 'Legal name', hint: 'As it appears on the register. This goes on your invoices.' },
-  { key: 'trading_name', label: 'Trading name', hint: 'Only if it differs from the legal name.' },
-  { key: 'legal_form', label: 'Legal form', hint: 'OG, GmbH, e.U. …' },
-  { key: 'register_number', label: 'Register number', hint: 'Firmenbuchnummer, e.g. FN 123456a.' },
-  { key: 'register_court', label: 'Register court', hint: 'e.g. Handelsgericht Wien.' },
-  { key: 'managing_directors', label: 'Managing directors', hint: 'Printed in the footer of quotes and invoices, e.g. Anna Berger, Ben Huber.' },
-  { key: 'vat_id', label: 'VAT ID', hint: 'UID-Nummer, e.g. ATU12345678.' },
-  { key: 'tax_number', label: 'Tax number', hint: 'Steuernummer.' },
-  { key: 'address_street', label: 'Street' },
-  { key: 'address_zip', label: 'Postcode' },
-  { key: 'address_city', label: 'City' },
-  { key: 'email', label: 'Email' },
-  { key: 'phone', label: 'Phone' },
-  { key: 'website', label: 'Website' },
-  { key: 'default_currency', label: 'Default currency', hint: 'Three-letter ISO code, e.g. EUR.' },
-  { key: 'default_language', label: 'Default language', hint: 'Two-letter code, e.g. de.' },
-  { key: 'timezone', label: 'Timezone', hint: 'IANA name, e.g. Europe/Vienna.' },
+const FIELDS: { key: keyof CompanyUpdate; hint?: boolean }[] = [
+  { key: 'legal_name', hint: true },
+  { key: 'trading_name', hint: true },
+  { key: 'legal_form', hint: true },
+  { key: 'register_number', hint: true },
+  { key: 'register_court', hint: true },
+  { key: 'managing_directors', hint: true },
+  { key: 'vat_id', hint: true },
+  { key: 'tax_number', hint: true },
+  { key: 'address_street' },
+  { key: 'address_zip' },
+  { key: 'address_city' },
+  { key: 'email' },
+  { key: 'phone' },
+  { key: 'website' },
+  { key: 'default_currency', hint: true },
+  { key: 'default_language', hint: true },
+  { key: 'timezone', hint: true },
 ]
 
 //: The columns the API declares NOT NULL. Blanking one of these is a
@@ -59,12 +61,16 @@ const NOT_NULL = new Set([
   'timezone',
 ])
 
-const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-]
+/** The twelve month names in the reader's language; the value stays 1–12. */
+function monthNames(locale: string): string[] {
+  return Array.from({ length: 12 }, (_, index) =>
+    new Date(2000, index, 1).toLocaleDateString(locale, { month: 'long' }),
+  )
+}
 
 export default function CompanyGeneralPage() {
+  const t = useT()
+  const locale = useIntlLocale()
   const { can, loaded } = usePermissions()
   const reload = useCompanyStore((state) => state.load)
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
@@ -110,7 +116,7 @@ export default function CompanyGeneralPage() {
         setAlsoGerman(company.item_name_languages === 'en+de')
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.detail : 'Could not load the company')
+          setError(err instanceof ApiError ? err.detail : t('cg.loadFailed'))
         }
       }
     })()
@@ -121,7 +127,7 @@ export default function CompanyGeneralPage() {
     // would leave the previous company's VAT ID in the form, which is the one
     // mistake on this screen that nobody would notice until an invoice went
     // out.
-  }, [allowed, activeCompanyId])
+  }, [allowed, activeCompanyId, t])
 
   async function save(event: React.FormEvent) {
     event.preventDefault()
@@ -157,7 +163,7 @@ export default function CompanyGeneralPage() {
       // The switcher shows the trading or legal name, so it has to be told.
       await reload(activeCompanyId)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not save')
+      setError(err instanceof ApiError ? err.detail : t('cg.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -165,15 +171,19 @@ export default function CompanyGeneralPage() {
 
   return (
     <CompanySection
-      title="Company"
+      title={t('cg.title')}
       group="company"
       tab="/settings/company"
-      description="What goes on this company's invoices —"
+      description={t('cg.desc')}
     >
       <form onSubmit={save} className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2">
-          {FIELDS.map(({ key, label, hint }) => (
-            <Field key={key as string} label={label} hint={hint}>
+          {FIELDS.map(({ key, hint }) => (
+            <Field
+              key={key as string}
+              label={t(`cg.f.${key as string}` as MessageKey)}
+              hint={hint ? t(`cg.h.${key as string}` as MessageKey) : undefined}
+            >
               <Input
                 value={values[key as string] ?? ''}
                 onChange={(e) =>
@@ -191,15 +201,12 @@ export default function CompanyGeneralPage() {
               and every invoice carried the wrong one. It now goes through a
               dialog that shows exactly what will happen first. */}
           {country || !companyLoaded ? (
-            <Field
-              label="Country"
-              hint="Decides which tax rates your company uses. Change… is a button and not a field because it changes those rates: it opens a dialog that shows exactly what will happen first."
-            >
+            <Field label={t('cg.country')} hint={t('cg.countryHint')}>
               <div className="flex items-center gap-2">
                 <Input
-                  aria-label="Country"
+                  aria-label={t('cg.country')}
                   value={countryLabel(country)}
-                  placeholder="Not set"
+                  placeholder={t('cg.notSet')}
                   readOnly
                   disabled
                 />
@@ -214,18 +221,15 @@ export default function CompanyGeneralPage() {
                   }}
                   className="shrink-0 rounded-md border border-border px-2.5 py-1.5 text-sm text-text-primary hover:bg-bg-hover"
                 >
-                  Change…
+                  {t('cg.change')}
                 </button>
                 )}
               </div>
             </Field>
           ) : (
-            <Field
-              label="Country"
-              hint="Your company has no country yet. Choose it here; the next step shows which tax rates it installs before anything is saved."
-            >
+            <Field label={t('cg.country')} hint={t('cg.countryFirstHint')}>
               <CountrySelect
-                aria-label="Country"
+                aria-label={t('cg.country')}
                 allowEmpty
                 value={firstChoice}
                 onChange={(code) => {
@@ -237,43 +241,34 @@ export default function CompanyGeneralPage() {
             </Field>
           )}
 
-          <Field
-            label="Fiscal year starts"
-            hint="January in Austria. April in the UK — hence a setting."
-          >
+          <Field label={t('cg.fiscal')} hint={t('cg.fiscalHint')}>
             <select
               value={fiscalMonth}
               onChange={(e) => setFiscalMonth(Number(e.target.value))}
               className="h-9 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
             >
-              {MONTHS.map((month, index) => (
-                <option key={month} value={index + 1}>
+              {monthNames(locale).map((month, index) => (
+                <option key={index} value={index + 1}>
                   {month}
                 </option>
               ))}
             </select>
           </Field>
 
-          <Field
-            label="Quotes are valid for"
-            hint="Days from today, for a new quote. Each quote's own date can be changed on it."
-          >
+          <Field label={t('cg.validFor')} hint={t('cg.validHint')}>
             <div className="flex items-center gap-2">
               <Input
-                aria-label="Quotes are valid for"
+                aria-label={t('cg.validFor')}
                 inputMode="numeric"
                 value={quoteDays}
                 onChange={(e) => setQuoteDays(e.target.value)}
                 className="w-24"
               />
-              <span className="text-sm text-text-secondary">days</span>
+              <span className="text-sm text-text-secondary">{t('cg.days')}</span>
             </div>
           </Field>
 
-          <Field
-            label="Item names"
-            hint="Documents in German use the German name; without one they use the English name."
-          >
+          <Field label={t('cg.itemNames')} hint={t('cg.itemNamesHint')}>
             <label className="flex items-center gap-2 text-sm text-text-primary">
               <input
                 type="checkbox"
@@ -281,7 +276,7 @@ export default function CompanyGeneralPage() {
                 checked={alsoGerman}
                 onChange={(e) => setAlsoGerman(e.target.checked)}
               />
-              Also name items in German
+              {t('cg.alsoGerman')}
             </label>
           </Field>
         </div>
@@ -291,9 +286,7 @@ export default function CompanyGeneralPage() {
             P4's, with the document layout work it exists for, and SCOPE keeps
             it there deliberately. */}
         <p className="rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-tertiary">
-          The company logo and document colours arrive with the layout work in
-          P4. Until then documents use the instance branding from Settings →
-          Branding.
+          {t('cg.logoNote')}
         </p>
 
         <SaveRow saving={saving} saved={saved} error={error} />
@@ -352,6 +345,7 @@ function ChangeCountryDialog({
   onClose: () => void
   onChanged: (country: string) => Promise<void>
 }) {
+  const t = useT()
   const [next, setNext] = React.useState(initial)
   const [mode, setMode] = React.useState<'apply_pack' | 'country_only'>(
     'apply_pack',
@@ -382,12 +376,12 @@ function ChangeCountryDialog({
         setError(
           err instanceof ApiError
             ? err.detail
-            : 'Could not work out what this would change',
+            : t('cg.d.planFailed'),
         )
       }
     }, 250)
     return () => clearTimeout(handle)
-  }, [next, mode, ready])
+  }, [next, mode, ready, t])
 
   async function confirm() {
     setBusy(true)
@@ -400,7 +394,7 @@ function ChangeCountryDialog({
       await onChanged(applied.to_country)
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.detail : 'Could not change the country',
+        err instanceof ApiError ? err.detail : t('cg.d.changeFailed'),
       )
     } finally {
       setBusy(false)
@@ -416,7 +410,7 @@ function ChangeCountryDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
         <Dialog.Content
-          aria-label="Change country"
+          aria-label={t('cg.d.aria')}
           aria-describedby={undefined}
           data-testid="change-country-dialog"
           onCloseAutoFocus={(event) => {
@@ -429,38 +423,30 @@ function ChangeCountryDialog({
         >
       <div className="flex items-center justify-between">
         <Dialog.Title className="text-sm font-semibold text-text-primary">
-          {current ? `Change country from ${countryLabel(current)}` : 'Set the country'}
+          {current ? t('cg.d.titleFrom', { country: countryLabel(current) }) : t('cg.d.titleSet')}
         </Dialog.Title>
         <button
           type="button"
           onClick={onClose}
           className="rounded-md border border-border px-2 py-1 text-xs text-text-secondary hover:bg-bg-hover"
         >
-          Cancel
+          {t('cg.d.cancel')}
         </button>
       </div>
 
       <div className="mt-4 space-y-4">
-        <Field label="New country" hint="Type the name or its code, e.g. Germany or DEU.">
-          <CountrySelect aria-label="New country" value={next} onChange={(code) => setNext(code ?? '')} />
+        <Field label={t('cg.d.newCountry')} hint={t('cg.d.newHint')}>
+          <CountrySelect aria-label={t('cg.d.newCountry')} value={next} onChange={(code) => setNext(code ?? '')} />
         </Field>
 
         <fieldset className="space-y-2">
           <legend className="text-xs font-medium text-text-secondary">
-            What to do with the tax configuration
+            {t('cg.d.mode')}
           </legend>
           {(
             [
-              [
-                'apply_pack',
-                'Install the new country’s rates (recommended)',
-                'Adds what is missing, moves the standard and reduced rates to the new country’s codes, and switches off the old country’s unused ones. Nothing is deleted and nothing you edited or created is touched.',
-              ],
-              [
-                'country_only',
-                'Change the country only',
-                'For a company that has already set its rates by hand. The tax configuration is left exactly as it is, which may still be the previous country’s.',
-              ],
+              ['apply_pack', t('cg.d.packLabel'), t('cg.d.packHelp')],
+              ['country_only', t('cg.d.onlyLabel'), t('cg.d.onlyHelp')],
             ] as ['apply_pack' | 'country_only', string, string][]
           ).map(([value, label, help]) => (
             <label key={value} className="flex items-start gap-2 text-sm text-text-secondary">
@@ -496,7 +482,7 @@ function ChangeCountryDialog({
             className="rounded-md border border-border bg-bg-primary px-3 py-2"
           >
             <p className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
-              What will happen
+              {t('cg.d.what')}
             </p>
             <ul className="mt-1 space-y-1 text-sm text-text-secondary">
               {plan.sentences.map((sentence, index) => (
@@ -520,8 +506,7 @@ function ChangeCountryDialog({
         )}
 
         <p className="text-xs text-text-tertiary">
-          Documents you have already finalised are unaffected: each one keeps
-          a copy of the tax code and rate it was issued with.
+          {t('cg.d.finalised')}
         </p>
 
         <button
@@ -532,10 +517,10 @@ function ChangeCountryDialog({
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
         >
           {busy
-            ? 'Changing…'
+            ? t('cg.d.changing')
             : plan === null
-              ? 'Enter a country'
-              : `Confirm — change to ${next.trim().toUpperCase()}`}
+              ? t('cg.d.enter')
+              : t('cg.d.confirm', { code: next.trim().toUpperCase() })}
         </button>
       </div>
         </Dialog.Content>
@@ -552,6 +537,7 @@ function ChangeCountryDialog({
  * budget — each budget has its own fee and a "Reset to preset" action.
  */
 function DefaultProductionFee({ companyId }: { companyId: string | null }) {
+  const t = useT()
   const [percent, setPercent] = React.useState('')
   const [kinds, setKinds] = React.useState<ItemKind[]>([])
   const [onlyKinds, setOnlyKinds] = React.useState(false)
@@ -569,13 +555,13 @@ function DefaultProductionFee({ companyId }: { companyId: string | null }) {
         setKinds((preset.kinds ?? []) as ItemKind[])
         setOnlyKinds((preset.kinds ?? []).length > 0)
       } catch (err) {
-        if (!cancelled) setError(err instanceof ApiError ? err.detail : 'Could not load the default production fee')
+        if (!cancelled) setError(err instanceof ApiError ? err.detail : t('cg.fee.loadFailed'))
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [companyId])
+  }, [companyId, t])
 
   async function save(event: React.FormEvent) {
     event.preventDefault()
@@ -590,7 +576,7 @@ function DefaultProductionFee({ companyId }: { companyId: string | null }) {
       })
       setSaved(true)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not save')
+      setError(err instanceof ApiError ? err.detail : t('cg.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -598,28 +584,27 @@ function DefaultProductionFee({ companyId }: { companyId: string | null }) {
 
   return (
     <form onSubmit={save} data-testid="default-production-fee" className="mt-8 space-y-3 border-t border-border pt-6">
-      <h2 className="text-sm font-medium text-text-primary">Default production fee</h2>
+      <h2 className="text-sm font-medium text-text-primary">{t('cg.fee.title')}</h2>
       <p className="text-xs text-text-tertiary">
-        Where a new budget starts. Each budget keeps its own fee afterwards, so changing this changes no
-        existing budget. Leave it empty for no fee.
+        {t('cg.fee.intro')}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          aria-label="Default production fee percent"
+          aria-label={t('cg.fee.percentAria')}
           value={percent}
-          placeholder="none"
+          placeholder={t('cg.fee.none')}
           onChange={(e) => setPercent(e.target.value)}
           className="w-24"
         />
         <span className="text-sm text-text-secondary">%</span>
         <select
-          aria-label="Default production fee on kinds"
+          aria-label={t('cg.fee.kindsAria')}
           value={onlyKinds ? 'kinds' : 'all'}
           onChange={(e) => setOnlyKinds(e.target.value === 'kinds')}
           className="h-9 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
         >
-          <option value="all">on everything</option>
-          <option value="kinds">on certain kinds</option>
+          <option value="all">{t('cg.fee.all')}</option>
+          <option value="kinds">{t('cg.fee.some')}</option>
         </select>
       </div>
       {onlyKinds && (
@@ -631,12 +616,12 @@ function DefaultProductionFee({ companyId }: { companyId: string | null }) {
                 checked={kinds.includes(kind)}
                 onChange={() => setKinds((prev) => (prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind]))}
               />
-              {ITEM_KIND_LABELS[kind]}
+              {kindLabel(kind, t)}
             </label>
           ))}
         </div>
       )}
-      <SaveRow saving={saving} saved={saved} error={error} label="Save default fee" />
+      <SaveRow saving={saving} saved={saved} error={error} label={t('cg.fee.save')} />
     </form>
   )
 }

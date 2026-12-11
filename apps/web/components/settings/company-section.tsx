@@ -130,13 +130,14 @@ export function SaveRow({
   saving,
   saved,
   error,
-  label = 'Save changes',
+  label,
 }: {
   saving: boolean
   saved: boolean
   error: string | null
   label?: string
 }) {
+  const t = useT()
   return (
     <div className="flex items-center gap-3">
       <button
@@ -145,10 +146,10 @@ export function SaveRow({
         className="inline-flex h-9 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-accent-foreground transition-all hover:bg-accent-hover disabled:opacity-50"
       >
         {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-        {saving ? 'Saving…' : label}
+        {saving ? t('settings.saving') : (label ?? t('settings.saveChanges'))}
       </button>
       {saved && !error && (
-        <span className="text-xs text-text-secondary">Saved.</span>
+        <span className="text-xs text-text-secondary">{t('settings.saved')}</span>
       )}
       {error && (
         <span className="text-xs text-status-error" role="alert">

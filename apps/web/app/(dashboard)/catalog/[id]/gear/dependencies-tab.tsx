@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api, ApiError } from "@/lib/api";
+import { useT } from "@/components/shared/i18n-provider";
 import type {
   DependencyHint,
   DeviceDependencies,
@@ -28,6 +29,7 @@ export function DependenciesTab({
   device: DeviceDetail;
   canEdit: boolean;
 }) {
+  const t = useT();
   const [data, setData] = React.useState<DeviceDependencies | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [adding, setAdding] = React.useState(false);
@@ -42,10 +44,10 @@ export function DependenciesTab({
       setError(
         err instanceof ApiError
           ? err.detail
-          : "The dependencies could not be loaded. Try again.",
+          : t("dp.loadFailed"),
       );
     }
-  }, [device.id]);
+  }, [device.id, t]);
 
   React.useEffect(() => {
     void load();
@@ -65,7 +67,7 @@ export function DependenciesTab({
       );
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.detail : "That did not work. Try again.",
+        err instanceof ApiError ? err.detail : t("dp.retry"),
       );
     }
   };
@@ -81,7 +83,7 @@ export function DependenciesTab({
       );
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.detail : "That did not work. Try again.",
+        err instanceof ApiError ? err.detail : t("dp.retry"),
       );
     }
   };
@@ -89,9 +91,7 @@ export function DependenciesTab({
   return (
     <section data-testid="dependencies-tab" className="mt-5">
       <p className="text-xs text-text-tertiary">
-        What goes out with {device.name} when it is booked. Only one level is
-        followed: a dependency&rsquo;s own dependencies come along only if they
-        are listed here too.
+        {t("dp.intro", { name: device.name })}
       </p>
       {error && (
         <p
@@ -103,27 +103,27 @@ export function DependenciesTab({
         </p>
       )}
       <h2 className="mt-4 text-sm font-semibold text-text-primary">
-        This device needs
+        {t("dp.needs")}
       </h2>
       {!data ? (
-        <p className="mt-2 text-sm text-text-secondary">Loading…</p>
+        <p className="mt-2 text-sm text-text-secondary">{t("dp.loading")}</p>
       ) : data.needs.length === 0 ? (
         <p
           data-testid="dependencies-empty"
           className="mt-2 text-sm text-text-secondary"
         >
-          No dependencies yet.
+          {t("dp.none")}
         </p>
       ) : (
         <table className="mt-2 w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
-              <th className="py-2 pr-3 font-medium">Device</th>
-              <th className="py-2 pr-3 font-medium">Per {device.name}</th>
-              <th className="py-2 pr-3 font-medium">Booked</th>
-              <th className="py-2 pr-3 font-medium">Price</th>
-              <th className="py-2 pr-3 font-medium">On documents</th>
-              <th className="py-2 pr-3 font-medium">Note</th>
+              <th className="py-2 pr-3 font-medium">{t("dp.h.device")}</th>
+              <th className="py-2 pr-3 font-medium">{t("dp.h.per", { name: device.name })}</th>
+              <th className="py-2 pr-3 font-medium">{t("dp.h.booked")}</th>
+              <th className="py-2 pr-3 font-medium">{t("dp.h.price")}</th>
+              <th className="py-2 pr-3 font-medium">{t("dp.h.docs")}</th>
+              <th className="py-2 pr-3 font-medium">{t("dp.h.note")}</th>
               {canEdit && <th className="py-2 pr-3 font-medium" />}
             </tr>
           </thead>
@@ -147,19 +147,19 @@ export function DependenciesTab({
           onClick={() => setAdding(true)}
           className="mt-3 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
         >
-          Add dependency
+          {t("dp.add")}
         </button>
       )}
 
       <h2 className="mt-8 text-sm font-semibold text-text-primary">
-        Used as a dependency by
+        {t("dp.usedBy")}
       </h2>
       {data && data.used_by.length === 0 ? (
         <p
           data-testid="used-by-empty"
           className="mt-2 text-sm text-text-secondary"
         >
-          No other device needs {device.name}.
+          {t("dp.usedByNone", { name: device.name })}
         </p>
       ) : (
         <ul data-testid="used-by" className="mt-2 space-y-1 text-sm">
@@ -177,7 +177,7 @@ export function DependenciesTab({
                 {link.parent.name}
               </Link>
               <span className="text-text-secondary">
-                needs {link.quantity_per_parent} × {device.name}
+                {t("dp.needsQty", { qty: link.quantity_per_parent, name: device.name })}
               </span>
             </li>
           ))}
@@ -209,6 +209,7 @@ function DependencyRow({
   onChange: (link: DeviceDependency, body: Record<string, unknown>) => void;
   onRemove: (link: DeviceDependency) => void;
 }) {
+  const t = useT();
   const [quantity, setQuantity] = React.useState(
     String(link.quantity_per_parent),
   );
@@ -245,7 +246,7 @@ function DependencyRow({
             data-testid="dependency-origin"
             className="block text-xs text-text-tertiary"
           >
-            added via {link.origin_device_name}
+            {t("dp.via", { name: link.origin_device_name })}
           </span>
         )}
       </td>
@@ -253,7 +254,7 @@ function DependencyRow({
         <>
           <td className="py-2 pr-3">
             <input
-              aria-label={`Quantity of ${link.associated.name}`}
+              aria-label={t("dp.qtyAria", { name: link.associated.name })}
               data-testid="dependency-quantity"
               inputMode="numeric"
               value={quantity}
@@ -273,7 +274,7 @@ function DependencyRow({
           </td>
           <td className="py-2 pr-3">
             <select
-              aria-label={`How ${link.associated.name} is booked`}
+              aria-label={t("dp.modeAria", { name: link.associated.name })}
               data-testid="dependency-mode"
               value={link.booking_mode}
               onChange={(event) =>
@@ -281,13 +282,13 @@ function DependencyRow({
               }
               className={field}
             >
-              <option value="always">Always</option>
-              <option value="ask">Ask when booking</option>
+              <option value="always">{t("dp.always")}</option>
+              <option value="ask">{t("dp.ask")}</option>
             </select>
           </td>
           <td className="py-2 pr-3">
             <select
-              aria-label={`Price of ${link.associated.name}`}
+              aria-label={t("dp.priceAria", { name: link.associated.name })}
               data-testid="dependency-pricing"
               value={link.pricing}
               onChange={(event) =>
@@ -295,14 +296,14 @@ function DependencyRow({
               }
               className={field}
             >
-              <option value="included">Included</option>
-              <option value="charged">Charged</option>
+              <option value="included">{t("dp.included")}</option>
+              <option value="charged">{t("dp.charged")}</option>
             </select>
           </td>
           <td className="py-2 pr-3">
             <input
               type="checkbox"
-              aria-label={`Show ${link.associated.name} on documents`}
+              aria-label={t("dp.showAria", { name: link.associated.name })}
               checked={link.show_on_documents}
               onChange={(event) =>
                 onChange(link, { show_on_documents: event.target.checked })
@@ -311,7 +312,7 @@ function DependencyRow({
           </td>
           <td className="py-2 pr-3">
             <input
-              aria-label={`Note on ${link.associated.name}`}
+              aria-label={t("dp.noteAria", { name: link.associated.name })}
               value={note}
               onChange={(event) => setNote(event.target.value)}
               onBlur={() =>
@@ -328,7 +329,7 @@ function DependencyRow({
               onClick={() => onRemove(link)}
               className="text-xs underline"
             >
-              Remove
+              {t("dp.remove")}
             </button>
           </td>
         </>
@@ -338,13 +339,13 @@ function DependencyRow({
             {link.quantity_per_parent}
           </td>
           <td className="py-2 pr-3 text-text-secondary">
-            {link.booking_mode === "always" ? "Always" : "Ask when booking"}
+            {link.booking_mode === "always" ? t("dp.always") : t("dp.ask")}
           </td>
           <td className="py-2 pr-3 text-text-secondary">
-            {link.pricing === "included" ? "Included" : "Charged"}
+            {link.pricing === "included" ? t("dp.included") : t("dp.charged")}
           </td>
           <td className="py-2 pr-3 text-text-secondary">
-            {link.show_on_documents ? "Shown" : "Hidden"}
+            {link.show_on_documents ? t("dp.shown") : t("dp.hidden")}
           </td>
           <td className="py-2 pr-3 text-xs text-text-secondary">
             {link.note ?? ""}
@@ -372,6 +373,7 @@ function AddDependencyDialog({
   taken: Set<string>;
   onAdded: (next: DeviceDependencies) => void;
 }) {
+  const t = useT();
   const devices = useOtherDevices(open, device.id);
   const [chosen, setChosen] = React.useState<string | null>(null);
   const [quantity, setQuantity] = React.useState("1");
@@ -437,11 +439,11 @@ function AddDependencyDialog({
 
   const chosenName = devices.find((row) => row.id === chosen)?.name;
   const why = !chosen
-    ? "Pick the device it needs."
+    ? t("dp.d.why.pick")
     : taken.has(chosen)
-      ? `${device.name} already depends on ${chosenName}. Change the quantity in that row instead.`
+      ? t("dp.d.why.taken", { name: device.name, other: chosenName ?? "" })
       : !quantityValid
-        ? "The quantity is a whole number, 1 or more."
+        ? t("dp.d.why.qty")
         : null;
 
   const save = async () => {
@@ -486,7 +488,7 @@ function AddDependencyDialog({
       setError(
         err instanceof ApiError
           ? err.detail
-          : "The dependency could not be added. Try again.",
+          : t("dp.d.failed"),
       );
     } finally {
       setBusy(false);
@@ -504,10 +506,10 @@ function AddDependencyDialog({
           className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-full max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-bg-secondary p-6 shadow-xl"
         >
           <Dialog.Title className="text-sm font-semibold text-text-primary">
-            Add a dependency to {device.name}
+            {t("dp.d.title", { name: device.name })}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-xs text-text-tertiary">
-            A device that goes out with {device.name}, such as its batteries.
+            {t("dp.d.desc", { name: device.name })}
           </Dialog.Description>
 
           <DevicePicker
@@ -518,7 +520,7 @@ function AddDependencyDialog({
 
           <div className="mt-4 flex flex-wrap items-end gap-3 text-xs text-text-secondary">
             <label>
-              How many per {device.name}
+              {t("dp.d.howMany", { name: device.name })}
               <input
                 data-testid="dependency-add-quantity"
                 inputMode="numeric"
@@ -528,7 +530,7 @@ function AddDependencyDialog({
               />
             </label>
             <label>
-              Booked
+              {t("dp.d.booked")}
               <select
                 data-testid="dependency-add-mode"
                 value={mode}
@@ -537,12 +539,12 @@ function AddDependencyDialog({
                 }
                 className={`${field} mt-1 block`}
               >
-                <option value="always">Always</option>
-                <option value="ask">Ask when booking</option>
+                <option value="always">{t("dp.always")}</option>
+                <option value="ask">{t("dp.ask")}</option>
               </select>
             </label>
             <label>
-              Price
+              {t("dp.d.price")}
               <select
                 data-testid="dependency-add-pricing"
                 value={pricing}
@@ -551,8 +553,8 @@ function AddDependencyDialog({
                 }
                 className={`${field} mt-1 block`}
               >
-                <option value="included">Included</option>
-                <option value="charged">Charged</option>
+                <option value="included">{t("dp.included")}</option>
+                <option value="charged">{t("dp.charged")}</option>
               </select>
             </label>
             <label className="inline-flex items-center gap-1.5 pb-2">
@@ -561,11 +563,11 @@ function AddDependencyDialog({
                 checked={show}
                 onChange={(event) => setShow(event.target.checked)}
               />
-              Show on documents
+              {t("dp.d.show")}
             </label>
           </div>
           <label className="mt-3 block text-xs text-text-secondary">
-            Note
+            {t("dp.d.note")}
             <input
               value={note}
               onChange={(event) => setNote(event.target.value)}
@@ -579,15 +581,19 @@ function AddDependencyDialog({
               className="mt-4 rounded-md border border-border bg-bg-primary p-3 text-sm"
             >
               <p className="text-text-primary">
-                {hint.associated.name} has its own dependencies:{" "}
-                {hint.rows
-                  .map(
-                    (row) =>
-                      `${row.device.name} (${row.quantity_per_associated} per ${hint.associated.name})`,
-                  )
-                  .join(", ")}
-                . They will not be booked through {device.name} unless you add
-                them here.
+                {t("dp.d.hint", {
+                  name: hint.associated.name,
+                  list: hint.rows
+                    .map((row) =>
+                      t("dp.d.hintItem", {
+                        name: row.device.name,
+                        qty: row.quantity_per_associated,
+                        assoc: hint.associated.name,
+                      }),
+                    )
+                    .join(", "),
+                  device: device.name,
+                })}
               </p>
               <ul className="mt-2 space-y-1">
                 {hint.rows.map((row) => {
@@ -603,7 +609,7 @@ function AddDependencyDialog({
                     >
                       <input
                         type="checkbox"
-                        aria-label={`Also add ${row.device.name}`}
+                        aria-label={t("dp.d.alsoAdd", { name: row.device.name })}
                         data-testid="dependency-hint-tick"
                         disabled={row.blocked_reason !== null}
                         checked={choice.ticked && row.blocked_reason === null}
@@ -621,7 +627,7 @@ function AddDependencyDialog({
                         {row.device.name}
                       </span>
                       <input
-                        aria-label={`How many ${row.device.name} per ${device.name}`}
+                        aria-label={t("dp.d.howManyHint", { name: row.device.name, device: device.name })}
                         data-testid="dependency-hint-quantity"
                         inputMode="numeric"
                         disabled={row.blocked_reason !== null}
@@ -638,7 +644,7 @@ function AddDependencyDialog({
                         className={`${field} w-16`}
                       />
                       <span className="text-xs text-text-tertiary">
-                        per {device.name}
+                        {t("dp.d.perDevice", { name: device.name })}
                       </span>
                       {row.blocked_reason && (
                         <span
@@ -663,14 +669,14 @@ function AddDependencyDialog({
               onClick={() => void save()}
               className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
             >
-              Add dependency
+              {t("dp.add")}
             </button>
             <Dialog.Close asChild>
               <button
                 type="button"
                 className="text-sm text-text-secondary hover:text-text-primary"
               >
-                Cancel
+                {t("dp.d.cancel")}
               </button>
             </Dialog.Close>
             {why && (

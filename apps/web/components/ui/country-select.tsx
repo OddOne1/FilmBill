@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { countryLabel, searchCountries } from '@/lib/countries'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * The one country picker (B1.2). Every place a country is entered uses it.
@@ -33,10 +34,11 @@ export function CountrySelect({
   'aria-label': ariaLabel,
   id,
   disabled,
-  placeholder = 'Type a country or its code',
+  placeholder,
   allowEmpty = false,
   className,
 }: CountrySelectProps) {
+  const t = useT()
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState('')
   const [active, setActive] = React.useState(0)
@@ -44,7 +46,7 @@ export function CountrySelect({
 
   const matches = searchCountries(query)
   const options: { code: string | null; label: string }[] = [
-    ...(allowEmpty && !query.trim() ? [{ code: null, label: 'No country' }] : []),
+    ...(allowEmpty && !query.trim() ? [{ code: null, label: t('csel.none') }] : []),
     ...matches.map((country) => ({ code: country.alpha2, label: `${country.name} (${country.alpha3})` })),
   ]
 
@@ -64,7 +66,7 @@ export function CountrySelect({
         aria-controls={listId}
         aria-autocomplete="list"
         disabled={disabled}
-        placeholder={value ? undefined : placeholder}
+        placeholder={value ? undefined : (placeholder ?? t('csel.placeholder'))}
         value={open ? query : countryLabel(value)}
         onFocus={() => {
           setOpen(true)
@@ -103,10 +105,10 @@ export function CountrySelect({
         <ul
           id={listId}
           role="listbox"
-          aria-label={`${ariaLabel} options`}
+          aria-label={t('csel.options', { label: ariaLabel })}
           className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-md border border-border bg-bg-primary py-1 text-sm shadow-lg"
         >
-          {options.length === 0 && <li className="px-3 py-1.5 text-text-tertiary">No country matches “{query}”.</li>}
+          {options.length === 0 && <li className="px-3 py-1.5 text-text-tertiary">{t('csel.noMatch', { query })}</li>}
           {options.map((option, index) => (
             <li
               key={option.code ?? 'none'}

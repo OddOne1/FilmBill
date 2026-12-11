@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api, ApiError } from "@/lib/api";
+import { useT } from "@/components/shared/i18n-provider";
 import type {
   DeviceAlternative,
   DeviceAlternatives,
@@ -26,6 +27,7 @@ export function AlternativesTab({
   device: DeviceDetail;
   canEdit: boolean;
 }) {
+  const t = useT();
   const [data, setData] = React.useState<DeviceAlternatives | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
@@ -42,10 +44,10 @@ export function AlternativesTab({
         setError(
           err instanceof ApiError
             ? err.detail
-            : "The alternatives could not be loaded. Try again.",
+            : t("alt.loadFailed"),
         ),
       );
-  }, [device.id]);
+  }, [device.id, t]);
 
   const send = async (request: Promise<DeviceAlternatives>) => {
     setError(null);
@@ -54,7 +56,7 @@ export function AlternativesTab({
       setData(await request);
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.detail : "That did not work. Try again.",
+        err instanceof ApiError ? err.detail : t("alt.retry"),
       );
     }
   };
@@ -64,8 +66,7 @@ export function AlternativesTab({
   return (
     <section data-testid="alternatives-tab" className="mt-5">
       <p className="text-xs text-text-tertiary">
-        Offered in this order when {device.name} is overbooked or somebody wants
-        something similar. Never booked by themselves.
+        {t("alt.intro", { name: device.name })}
       </p>
       {error && (
         <p
@@ -86,16 +87,16 @@ export function AlternativesTab({
         </p>
       )}
       <h2 className="mt-4 text-sm font-semibold text-text-primary">
-        Alternatives for {device.name}
+        {t("alt.for", { name: device.name })}
       </h2>
       {!data ? (
-        <p className="mt-2 text-sm text-text-secondary">Loading…</p>
+        <p className="mt-2 text-sm text-text-secondary">{t("alt.loading")}</p>
       ) : rows.length === 0 ? (
         <p
           data-testid="alternatives-empty"
           className="mt-2 text-sm text-text-secondary"
         >
-          No alternatives yet.
+          {t("alt.none")}
         </p>
       ) : (
         <ol className="mt-2 space-y-2">
@@ -126,19 +127,19 @@ export function AlternativesTab({
           onClick={() => setAdding(true)}
           className="mt-3 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
         >
-          Add alternative
+          {t("alt.add")}
         </button>
       )}
 
       <h2 className="mt-8 text-sm font-semibold text-text-primary">
-        Offered as an alternative by
+        {t("alt.offeredBy")}
       </h2>
       {data && data.offered_by.length === 0 ? (
         <p
           data-testid="offered-by-empty"
           className="mt-2 text-sm text-text-secondary"
         >
-          No other device offers {device.name} as an alternative.
+          {t("alt.offeredByNone", { name: device.name })}
         </p>
       ) : (
         <ul data-testid="offered-by" className="mt-2 space-y-1 text-sm">
@@ -170,10 +171,10 @@ export function AlternativesTab({
           setAdding(false);
           setNotice(
             reverse === true
-              ? `${name} added, and ${device.name} is now an alternative for ${name} too.`
+              ? t("alt.addedReverse", { name, device: device.name })
               : reverse === false
-                ? `${name} added. It already listed ${device.name}, so nothing else changed.`
-                : `${name} added. ${name}'s own list is unchanged.`,
+                ? t("alt.addedListed", { name, device: device.name })
+                : t("alt.addedOnly", { name }),
           );
         }}
       />
@@ -198,6 +199,7 @@ function AlternativeRow({
   onChange: (body: Record<string, unknown>) => void;
   onRemove: () => void;
 }) {
+  const t = useT();
   const [note, setNote] = React.useState(row.note ?? "");
   const [hint, setHint] = React.useState(row.price_hint ?? "");
   React.useEffect(() => setNote(row.note ?? ""), [row.note]);
@@ -224,10 +226,10 @@ function AlternativeRow({
       {canEdit ? (
         <>
           <input
-            aria-label={`Note on ${name}`}
+            aria-label={t("alt.noteAria", { name })}
             data-testid="alternative-note"
             value={note}
-            placeholder="Note, such as needs a different mount"
+            placeholder={t("alt.notePh")}
             onChange={(event) => setNote(event.target.value)}
             onBlur={() =>
               note !== (row.note ?? "") && onChange({ note: note || null })
@@ -235,10 +237,10 @@ function AlternativeRow({
             className={`${field} min-w-[12rem] flex-1`}
           />
           <input
-            aria-label={`Price hint for ${name}`}
+            aria-label={t("alt.hintAria", { name })}
             data-testid="alternative-hint"
             value={hint}
-            placeholder="Price hint, such as about +150 per day"
+            placeholder={t("alt.hintPh")}
             onChange={(event) => setHint(event.target.value)}
             onBlur={() =>
               hint !== (row.price_hint ?? "") &&
@@ -250,22 +252,22 @@ function AlternativeRow({
             <button
               type="button"
               data-testid="alternative-up"
-              aria-label={`Move ${name} up`}
+              aria-label={t("alt.upAria", { name })}
               disabled={index === 0}
               onClick={() => onMove("up")}
               className="underline disabled:opacity-40"
             >
-              Up
+              {t("alt.up")}
             </button>
             <button
               type="button"
               data-testid="alternative-down"
-              aria-label={`Move ${name} down`}
+              aria-label={t("alt.downAria", { name })}
               disabled={last}
               onClick={() => onMove("down")}
               className="underline disabled:opacity-40"
             >
-              Down
+              {t("alt.down")}
             </button>
             <button
               type="button"
@@ -273,7 +275,7 @@ function AlternativeRow({
               onClick={onRemove}
               className="underline"
             >
-              Remove
+              {t("alt.remove")}
             </button>
           </span>
         </>
@@ -303,6 +305,7 @@ function AddAlternativeDialog({
     reverse: boolean | null | undefined,
   ) => void;
 }) {
+  const t = useT();
   const devices = useOtherDevices(open, device.id);
   const [chosen, setChosen] = React.useState<string | null>(null);
   const [note, setNote] = React.useState("");
@@ -322,9 +325,9 @@ function AddAlternativeDialog({
 
   const name = devices.find((row) => row.id === chosen)?.name ?? "";
   const why = !chosen
-    ? "Pick the device to offer instead."
+    ? t("alt.d.pick")
     : taken.has(chosen)
-      ? `${name} is already an alternative for ${device.name}.`
+      ? t("alt.d.taken", { name, device: device.name })
       : null;
 
   const save = async () => {
@@ -346,7 +349,7 @@ function AddAlternativeDialog({
       setError(
         err instanceof ApiError
           ? err.detail
-          : "The alternative could not be added. Try again.",
+          : t("alt.d.failed"),
       );
     } finally {
       setBusy(false);
@@ -364,10 +367,10 @@ function AddAlternativeDialog({
           className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-full max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-bg-secondary p-6 shadow-xl"
         >
           <Dialog.Title className="text-sm font-semibold text-text-primary">
-            Add an alternative for {device.name}
+            {t("alt.d.title", { name: device.name })}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-xs text-text-tertiary">
-            It goes to the end of the list; move it up afterwards.
+            {t("alt.d.desc")}
           </Dialog.Description>
           <DevicePicker
             devices={devices}
@@ -375,21 +378,21 @@ function AddAlternativeDialog({
             onChoose={setChosen}
           />
           <label className="mt-3 block text-xs text-text-secondary">
-            Note
+            {t("alt.d.note")}
             <input
               data-testid="alternative-add-note"
               value={note}
-              placeholder="needs a different mount"
+              placeholder={t("alt.d.notePh")}
               onChange={(event) => setNote(event.target.value)}
               className={field}
             />
           </label>
           <label className="mt-3 block text-xs text-text-secondary">
-            Price hint
+            {t("alt.d.hint")}
             <input
               data-testid="alternative-add-hint"
               value={hint}
-              placeholder="about +150 per day"
+              placeholder={t("alt.d.hintPh")}
               onChange={(event) => setHint(event.target.value)}
               className={field}
             />
@@ -401,8 +404,8 @@ function AddAlternativeDialog({
               checked={reverse}
               onChange={(event) => setReverse(event.target.checked)}
             />
-            Also add the reverse
-            {name ? ` — ${device.name} as an alternative for ${name}` : ""}
+            {t("alt.d.reverse")}
+            {name ? t("alt.d.reverseWith", { device: device.name, name }) : ""}
           </label>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
@@ -412,14 +415,14 @@ function AddAlternativeDialog({
               onClick={() => void save()}
               className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
             >
-              Add alternative
+              {t("alt.add")}
             </button>
             <Dialog.Close asChild>
               <button
                 type="button"
                 className="text-sm text-text-secondary hover:text-text-primary"
               >
-                Cancel
+                {t("alt.d.cancel")}
               </button>
             </Dialog.Close>
             {why && (

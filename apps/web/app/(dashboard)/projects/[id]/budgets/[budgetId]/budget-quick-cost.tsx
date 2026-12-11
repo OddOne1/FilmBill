@@ -11,6 +11,7 @@ import type {
   BudgetLine,
 } from '@/types'
 import type { EntryKind } from './budget-costs'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * UI-3 part 2 (D199): a cost in one step, on the line it belongs to.
@@ -81,9 +82,10 @@ export function QuickCostCell({
   canEdit: boolean
   onSaved: () => Promise<void> | void
 }) {
+  const t = useT()
   const [editing, setEditing] = React.useState(false)
   const [listOpen, setListOpen] = React.useState(false)
-  const word = kind === 'commitment' ? 'Ordered' : 'Spent'
+  const word = kind === 'commitment' ? t('qc.ordered') : t('qc.spent')
 
   return (
     <div className="relative inline-flex flex-col items-end" onClick={(event) => event.stopPropagation()}>
@@ -102,7 +104,7 @@ export function QuickCostCell({
           type="button"
           data-testid="quick-cost-cell"
           data-kind={kind}
-          aria-label={`${word} on ${line.description}: ${value}. Add an amount`}
+          aria-label={t('qc.cellAria', { word, name: line.description, value })}
           onClick={() => setEditing(true)}
           className="rounded px-1 tabular-nums hover:bg-accent/10 hover:underline focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
@@ -121,7 +123,7 @@ export function QuickCostCell({
           onClick={() => setListOpen(!listOpen)}
           className="text-[10px] text-text-tertiary hover:text-text-primary hover:underline"
         >
-          {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
+          {t('qc.entries', { count: entries.length })}
         </button>
       )}
       {listOpen && (
@@ -149,6 +151,7 @@ function QuickCostForm({
   kind: EntryKind
   onDone: (saved: boolean) => Promise<void> | void
 }) {
+  const t = useT()
   const [amount, setAmount] = React.useState('')
   const [details, setDetails] = React.useState(false)
   const [payee, setPayee] = React.useState('')
@@ -161,7 +164,7 @@ function QuickCostForm({
 
   const save = async () => {
     if (!amount.trim()) {
-      setError('Type an amount first, then press Enter.')
+      setError(t('qc.needAmount'))
       return
     }
     setBusy(true)
@@ -182,7 +185,7 @@ function QuickCostForm({
       )
       await onDone(true)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The amount could not be saved. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('qc.saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -198,18 +201,17 @@ function QuickCostForm({
     }
   }
 
-  const word = kind === 'commitment' ? 'ordered' : 'spent'
   return (
     <div data-testid="quick-cost-form" className="flex w-56 flex-col items-end gap-1 text-left">
       <div className="flex items-center gap-1">
         <input
           ref={input}
-          aria-label={`Amount ${word} on ${line.description}, net`}
+          aria-label={kind === 'commitment' ? t('qc.amountAria.commitment', { name: line.description }) : t('qc.amountAria.actual', { name: line.description })}
           data-testid="quick-cost-amount"
           inputMode="decimal"
           value={amount}
           disabled={busy}
-          placeholder="Net amount"
+          placeholder={t('qc.amountPh')}
           onChange={(event) => setAmount(event.target.value)}
           onKeyDown={onKeyDown}
           className="h-7 w-28 rounded border border-accent bg-bg-primary px-1.5 text-right text-xs tabular-nums"
@@ -221,23 +223,23 @@ function QuickCostForm({
           onClick={() => setDetails(!details)}
           className="whitespace-nowrap text-[11px] text-text-tertiary hover:text-text-primary"
         >
-          {details ? '− details' : '+ details'}
+          {details ? t('qc.lessDetails') : t('qc.moreDetails')}
         </button>
       </div>
       {details && (
         <div className="flex w-full flex-col gap-1">
           {(
             [
-              ['Payee', payee, setPayee, 'quick-cost-payee'],
-              ['Description', description, setDescription, 'quick-cost-description'],
-              ['PO / agreement no.', reference, setReference, 'quick-cost-reference'],
+              [t('qc.payee'), payee, setPayee, 'quick-cost-payee'],
+              [t('qc.description'), description, setDescription, 'quick-cost-description'],
+              [t('qc.reference'), reference, setReference, 'quick-cost-reference'],
             ] as const
           ).map(([label, value, set, testId]) => (
             <input
               key={label}
               aria-label={label}
               data-testid={testId}
-              placeholder={`${label} (optional)`}
+              placeholder={t('qc.optional', { label })}
               value={value}
               onChange={(event) => set(event.target.value)}
               onKeyDown={onKeyDown}
@@ -246,7 +248,7 @@ function QuickCostForm({
           ))}
         </div>
       )}
-      <span className="text-[10px] text-text-tertiary">Enter adds it, dated today · Esc cancels</span>
+      <span className="text-[10px] text-text-tertiary">{t('qc.hint')}</span>
       {error && (
         <span role="alert" data-testid="quick-cost-error" className="text-[11px] text-danger">
           {error}
@@ -273,13 +275,14 @@ function LineEntries({
   onClose: () => void
   onChanged: () => Promise<void> | void
 }) {
+  const t = useT()
   const [voiding, setVoiding] = React.useState<string | null>(null)
   const [reason, setReason] = React.useState('')
   const [error, setError] = React.useState<string | null>(null)
 
   const confirmVoid = async (entry: LineEntry) => {
     if (!reason.trim()) {
-      setError('Say why it is voided: the reason stays in the ledger.')
+      setError(t('qc.needReason'))
       return
     }
     setError(null)
@@ -291,7 +294,7 @@ function LineEntries({
       setReason('')
       await onChanged()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The entry could not be voided. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('qc.voidFailed'))
     }
   }
 
@@ -299,14 +302,14 @@ function LineEntries({
     <div
       data-testid="quick-cost-entries"
       role="dialog"
-      aria-label={`Entries on ${line.description}`}
+      aria-label={t('qc.entriesAria', { name: line.description })}
       onKeyDown={(event) => event.key === 'Escape' && onClose()}
       className="absolute right-0 top-full z-30 mt-1 w-80 rounded-md border border-border bg-bg-primary p-2 text-left text-xs shadow-lg"
     >
       <div className="mb-1 flex items-center justify-between">
         <span className="font-medium text-text-primary">{line.description}</span>
         <button type="button" onClick={onClose} className="text-text-tertiary hover:text-text-primary">
-          Close
+          {t('qc.close')}
         </button>
       </div>
       <ul className="divide-y divide-border/60">
@@ -327,18 +330,18 @@ function LineEntries({
                   }}
                   className="text-danger hover:underline"
                 >
-                  Void
+                  {t('qc.void')}
                 </button>
               )}
             </div>
             {voiding === entry.id && (
               <div className="mt-1 flex items-center gap-1">
                 <input
-                  aria-label="Why is it voided"
+                  aria-label={t('qc.reasonAria')}
                   data-testid="quick-cost-void-reason"
                   autoFocus
                   value={reason}
-                  placeholder="Why? e.g. typed twice"
+                  placeholder={t('qc.reasonPh')}
                   onChange={(event) => setReason(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') void confirmVoid(entry)
@@ -351,7 +354,7 @@ function LineEntries({
                   onClick={() => void confirmVoid(entry)}
                   className="rounded border border-danger/50 px-1.5 py-0.5 text-danger"
                 >
-                  Void it
+                  {t('qc.voidIt')}
                 </button>
               </div>
             )}
