@@ -473,6 +473,7 @@ CASES: dict[str, object] = {
     "PATCH /projects/{project_id}/stops/{stop_id}": {"body": {"name": "Stolen"}},
     "POST /projects/{project_id}/stops/{stop_id}/retire": {"body": None},
     "POST /projects/{project_id}/stops/{stop_id}/restore": {"body": None},
+    "POST /projects/{project_id}/stops/{stop_id}/duplicate": {"body": {"name": "Stolen"}},
     "POST /projects/{project_id}/stops/move": {
         "body": {"kind": "budget", "ids": ["00000000-0000-4000-8000-000000000001"], "confirm": True},
     },

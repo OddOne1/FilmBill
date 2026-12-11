@@ -320,3 +320,88 @@ describe('The stop filter', () => {
     expect(matchesStop('s1', null)).toBe(false)
   })
 })
+
+describe('Duplicate stop', () => {
+  function open(stopOverrides: Partial<ProjectStop> = {}, reload = async () => {}) {
+    render(
+      <StopsPanel
+        project={makeProject()}
+        words={WORDS}
+        list={list([stop(stopOverrides)])}
+        failed={false}
+        canEdit
+        canViewParties
+        showRetired={false}
+        onShowRetired={() => {}}
+        reload={reload}
+      />,
+    )
+    fireEvent.click(screen.getByTestId('stop-duplicate'))
+  }
+
+  it('says why it cannot start yet, and needs a date only because the stop has strips', async () => {
+    open()
+    const go = await screen.findByTestId('stop-duplicate-go')
+    expect(go).toBeDisabled()
+    expect(go).toHaveAttribute('title', expect.stringContaining('name'))
+    fireEvent.change(screen.getByLabelText('Name of the new Stop'), { target: { value: 'Stop 2 – Köln' } })
+    expect(go).toBeDisabled()
+    expect(go).toHaveAttribute('title', expect.stringContaining('first strip should start'))
+    fireEvent.change(screen.getByTestId('stop-duplicate-start'), { target: { value: '2026-08-03' } })
+    expect(go).toBeEnabled()
+  })
+
+  it('needs no date for a stop without strips', async () => {
+    open({ counts: { strips: 0, budgets: 0, quotes: 0, invoices: 0, call_sheets: 0 } })
+    fireEvent.change(await screen.findByLabelText('Name of the new Stop'), { target: { value: 'Stop 2' } })
+    expect(screen.getByTestId('stop-duplicate-go')).toBeEnabled()
+  })
+
+  it('sends the name and date, and then says what was copied and what was not', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce({
+      stop: stop({ id: 's9', name: 'Stop 2 – Köln' }),
+      strips: 2,
+      budgets: 1,
+      notes: ['Crew, gear, hotel stays and call sheets were not copied. Book them for the new dates.'],
+    } as never)
+    const reload = vi.fn(async () => {})
+    open({}, reload)
+    fireEvent.change(await screen.findByLabelText('Name of the new Stop'), { target: { value: 'Stop 2 – Köln' } })
+    fireEvent.change(screen.getByTestId('stop-duplicate-start'), { target: { value: '2026-08-03' } })
+    fireEvent.click(screen.getByTestId('stop-duplicate-go'))
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/projects/p1/stops/s1/duplicate', { name: 'Stop 2 – Köln', start_date: '2026-08-03' }),
+    )
+    const info = await screen.findByTestId('stop-info')
+    expect(info).toHaveTextContent('Strips copied: 2, budgets copied: 1')
+    expect(info).toHaveTextContent('were not copied')
+    expect(reload).toHaveBeenCalled()
+  })
+
+  it("shows the API's sentence when it refuses and keeps the window open", async () => {
+    vi.mocked(api.post).mockRejectedValueOnce(new ApiError(409, 'Stop 1 has strips, so the copy needs a start date.'))
+    open()
+    fireEvent.change(await screen.findByLabelText('Name of the new Stop'), { target: { value: 'Stop 2' } })
+    fireEvent.change(screen.getByTestId('stop-duplicate-start'), { target: { value: '2026-08-03' } })
+    fireEvent.click(screen.getByTestId('stop-duplicate-go'))
+    expect(await screen.findByTestId('stop-duplicate-error')).toHaveTextContent('needs a start date')
+    expect(screen.getByTestId('stop-duplicate-dialog')).toBeInTheDocument()
+  })
+
+  it('is not offered to a reader', () => {
+    render(
+      <StopsPanel
+        project={makeProject()}
+        words={WORDS}
+        list={list([stop()])}
+        failed={false}
+        canEdit={false}
+        canViewParties
+        showRetired={false}
+        onShowRetired={() => {}}
+        reload={async () => {}}
+      />,
+    )
+    expect(screen.queryByTestId('stop-duplicate')).toBeNull()
+  })
+})

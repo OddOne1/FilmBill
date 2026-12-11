@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { StopFiguresTable } from '@/components/stops/stop-figures'
 import { useT } from '@/components/shared/i18n-provider'
 import { writeUrlParams } from '@/lib/use-url-state'
-import type { Party, PartyPage, Project, ProjectStop, ProjectStopList, StopCounts } from '@/types'
+import type { Party, PartyPage, Project, ProjectStop, ProjectStopList, StopCounts, StopDuplicateResponse } from '@/types'
 import type { TranslateFn } from '@/components/shared/i18n-provider'
 import type { StopWords } from '@/lib/stops'
 
@@ -57,6 +57,8 @@ export function StopsPanel({
   const t = useT()
   const [adding, setAdding] = React.useState(false)
   const [editing, setEditing] = React.useState<ProjectStop | null>(null)
+  const [duplicating, setDuplicating] = React.useState<ProjectStop | null>(null)
+  const [info, setInfo] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
 
   const stops = list?.stops ?? []
@@ -93,6 +95,11 @@ export function StopsPanel({
       {failed && (
         <p role="alert" className="mt-3 text-sm text-danger">
           {t('stops.loadFailed', { words: words.words })}
+        </p>
+      )}
+      {info && (
+        <p role="status" data-testid="stop-info" className="mt-3 text-sm text-text-secondary">
+          {info}
         </p>
       )}
       {error && (
@@ -142,6 +149,9 @@ export function StopsPanel({
                   <button type="button" data-testid="stop-edit" onClick={() => setEditing(stop)} className="hover:text-text-primary">
                     {t('stops.edit')}
                   </button>
+                  <button type="button" data-testid="stop-duplicate" onClick={() => setDuplicating(stop)} className="hover:text-text-primary">
+                    {t('stops.duplicate')}
+                  </button>
                   <button type="button" data-testid="stop-retire" onClick={() => void retire(stop, 'retire')} className="hover:text-text-primary">
                     {t('stops.retire')}
                   </button>
@@ -178,6 +188,19 @@ export function StopsPanel({
           onClose={() => setAdding(false)}
           onAdded={async () => {
             setAdding(false)
+            await reload()
+          }}
+        />
+      )}
+      {duplicating && (
+        <DuplicateStopDialog
+          project={project}
+          stop={duplicating}
+          words={words}
+          onClose={() => setDuplicating(null)}
+          onDone={async (message) => {
+            setDuplicating(null)
+            setInfo(message)
             await reload()
           }}
         />
@@ -453,6 +476,117 @@ export function EditStopDialog({
               className="rounded-md bg-accent px-3 py-1.5 font-medium text-white disabled:opacity-50"
             >
               {t('stops.save')}
+            </button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
+
+/**
+ * Start a new stop from an existing one: the strips move to the new start
+ * date, the newest budget is copied. What is not copied is said in the dialog
+ * before and in the answer after.
+ */
+export function DuplicateStopDialog({
+  project,
+  stop,
+  words,
+  onClose,
+  onDone,
+}: {
+  project: Project
+  stop: ProjectStop
+  words: StopWords
+  onClose: () => void
+  onDone: (message: string) => void | Promise<void>
+}) {
+  const t = useT()
+  const needsDate = stop.counts.strips > 0
+  const [name, setName] = React.useState('')
+  const [start, setStart] = React.useState('')
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const blocked = !name.trim()
+    ? t('stops.duplicateNameFirst', { word: words.word })
+    : needsDate && !start
+      ? t('stops.duplicateDateFirst')
+      : null
+
+  const go = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await api.post<StopDuplicateResponse>(`/projects/${project.id}/stops/${stop.id}/duplicate`, {
+        name: name.trim(),
+        ...(start ? { start_date: start } : {}),
+      })
+      const done = t('stops.duplicated', {
+        name: result.stop.name,
+        strips: result.strips,
+        budgets: result.budgets,
+      })
+      await onDone([done, ...result.notes].join(' '))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.detail : t('stops.moveFailed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
+        <Dialog.Content
+          data-testid="stop-duplicate-dialog"
+          className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-bg-secondary p-5 text-sm shadow-xl"
+        >
+          <Dialog.Title className="font-semibold text-text-primary">
+            {t('stops.duplicateTitle', { word: words.word, name: stop.name })}
+          </Dialog.Title>
+          <Dialog.Description className="mt-1 text-xs text-text-secondary">{t('stops.duplicateHint')}</Dialog.Description>
+          <div className="mt-3 grid gap-3">
+            <label className="text-xs text-text-secondary">
+              {t('stops.duplicateName', { word: words.word })}
+              <Input
+                aria-label={t('stops.duplicateName', { word: words.word })}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label className="text-xs text-text-secondary">
+              {t('stops.duplicateStart')}
+              <Input
+                type="date"
+                aria-label={t('stops.duplicateStart')}
+                data-testid="stop-duplicate-start"
+                value={start}
+                onChange={(e) => setStart(e.target.value)}
+              />
+            </label>
+          </div>
+          {error && (
+            <p role="alert" data-testid="stop-duplicate-error" className="mt-3 text-danger">
+              {error}
+            </p>
+          )}
+          <div className="mt-5 flex items-center justify-end gap-2">
+            {blocked && <span className="mr-auto text-xs text-text-tertiary">{blocked}</span>}
+            <button type="button" onClick={onClose} className="rounded-md border border-border px-3 py-1.5">
+              {t('stops.cancel')}
+            </button>
+            <button
+              type="button"
+              data-testid="stop-duplicate-go"
+              disabled={busy || !!blocked}
+              title={blocked ?? undefined}
+              onClick={() => void go()}
+              className="rounded-md bg-accent px-3 py-1.5 font-medium text-white disabled:opacity-50"
+            >
+              {t('stops.duplicateGo')}
             </button>
           </div>
         </Dialog.Content>
