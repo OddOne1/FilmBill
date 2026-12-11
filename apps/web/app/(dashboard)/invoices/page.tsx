@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { usePermissions } from '@/hooks/use-permissions'
 import { InvoicesTable, NewInvoiceButton } from '@/components/invoices/invoices-list'
+import { OverdueTab } from '@/components/invoices/overdue-tab'
 import { cn } from '@/lib/utils'
 
 /**
@@ -12,7 +13,7 @@ import { cn } from '@/lib/utils'
  */
 export default function InvoicesPage() {
   const { can, loaded } = usePermissions()
-  const [tab, setTab] = React.useState<'invoice' | 'credit_note'>('invoice')
+  const [tab, setTab] = React.useState<'invoice' | 'credit_note' | 'overdue'>('invoice')
   if (loaded && !can('invoices.view')) {
     return (
       <div className="p-8">
@@ -39,6 +40,7 @@ export default function InvoicesPage() {
           [
             ['invoice', 'Invoices'],
             ['credit_note', 'Credit notes'],
+            ['overdue', 'Overdue'],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -56,7 +58,8 @@ export default function InvoicesPage() {
           </button>
         ))}
       </div>
-      {loaded && <InvoicesTable key={tab} kind={tab} />}
+      {loaded && tab === 'overdue' && <OverdueTab />}
+      {loaded && tab !== 'overdue' && <InvoicesTable key={tab} kind={tab} />}
     </div>
   )
 }

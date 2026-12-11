@@ -188,3 +188,11 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 - [ ] 18.1 Open a project that has invoices. *Expect* a tab **Invoices** after Quotes, listing only this project's invoices, then its credit notes, with no Project column. Click a row: the invoice opens.
 - [ ] 18.2 Click **New invoice** on that tab. *Expect* the window has this project already chosen.
 - [ ] 18.3 With a role that may not see invoices (staff). *Expect* the tab is not there.
+
+## 19. Payment reminders (new, 2026-12-10)
+- [ ] 19.1 Open Invoices → **Overdue**. *Expect* every invoice past its due date with an open amount, longest first, with days late, what is open and "No reminder yet". An invoice paid in full or credited in full is not there. A "Reminder N is due" tag shows when the time has come (default 7, 21, 35 days after the due date).
+- [ ] 19.2 Click **Send reminder 1…** (or the number it offers) on one. *Expect* the review window: the invoice's PDF on the left, the reminder wording on the right, To holding the customer's address. Press **Send**. *Expect* the window closes and, after a few seconds, the list shows "Reminder 1 sent · date". Mailpit shows one message with the invoice PDF attached.
+- [ ] 19.3 Click the button again for the same level. *Expect* the window warns "already emailed" and Send needs the **Send again** tick.
+- [ ] 19.4 Open **Reminder times and interest**, type a yearly interest (for example 9,2), save. Open reminder 2 for a late invoice. *Expect* the text names the interest on what is open; reminder 1 never does. With the interest field empty, no reminder names interest. **Please check the German wording and whether you want the 7-day deadline in it.**
+- [ ] 19.5 As a producer: the times are visible but cannot be changed, and the button says why. As staff: no Overdue list.
+

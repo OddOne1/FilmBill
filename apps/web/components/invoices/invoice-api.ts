@@ -10,6 +10,7 @@
 import { api } from '@/lib/api'
 import type { components } from '@/types/api.gen'
 import { documentApi } from '../quotes/quote-api'
+import type { EmailApi } from '../quotes/quote-email'
 
 type S = components['schemas']
 
@@ -111,4 +112,35 @@ export function shortDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   const [y, m, d] = iso.slice(0, 10).split('-')
   return `${d}.${m}.${y}`
+}
+
+// ─── Payment reminders (D276) ───────────────────────────────────────────────
+
+export type OverdueInvoice = S['OverdueInvoice']
+export type DunningSettings = S['DunningSettingsOut']
+
+export const dunningApi = {
+  overdue: () => api.get<S['OverdueList']>('/dunning/overdue'),
+  settings: () => api.get<DunningSettings>('/dunning/settings'),
+  saveSettings: (body: S['DunningSettingsIn']) => api.put<DunningSettings>('/dunning/settings', body),
+}
+
+/** What the review-and-send window needs to know about the invoice a reminder is for. */
+export type ReminderTarget = { id: string; number?: string | null }
+
+/**
+ * The review-and-send window's calls for one reminder level: the same window
+ * as an invoice's own email, with the reminder's words, and the invoice's
+ * stored PDF attached.
+ */
+export function reminderEmailApi(level: number): EmailApi<ReminderTarget> {
+  return {
+    emailDraft: (id) => api.get<S['EmailDraft']>(`/invoices/${id}/reminder-draft?level=${level}`),
+    sendEmail: async (id, body) => {
+      await api.post<S['ReminderQueued']>(`/invoices/${id}/send-reminder`, { ...body, level })
+      return { id }
+    },
+    pdf: (id) => invoiceApi.pdf(id),
+    viewPdf: (id) => invoiceApi.viewPdf(id),
+  }
 }
