@@ -4187,6 +4187,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/deliverables/{deliverable_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Deliverable */
+        patch: operations["update_deliverable_deliverables__deliverable_id__patch"];
+        trace?: never;
+    };
+    "/deliverables/{deliverable_id}/delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Delivered */
+        post: operations["mark_delivered_deliverables__deliverable_id__delivered_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deliverables/{deliverable_id}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Round */
+        post: operations["send_round_deliverables__deliverable_id__rounds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deliverables/{deliverable_id}/rounds/{number}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close Round */
+        post: operations["close_round_deliverables__deliverable_id__rounds__number__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices": {
         parameters: {
             query?: never;
@@ -7503,6 +7571,24 @@ export interface paths {
         get: operations["delete_check_projects__project_id__delete_check_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/deliverables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Deliverables */
+        get: operations["list_deliverables_projects__project_id__deliverables_get"];
+        put?: never;
+        /** Create Deliverable */
+        post: operations["create_deliverable_projects__project_id__deliverables_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13580,6 +13666,85 @@ export interface components {
             /** Locked Budget */
             locked_budget?: string | null;
             quote: components["schemas"]["QuoteDetail"];
+        };
+        /** DeliverableCreate */
+        DeliverableCreate: {
+            /** Due Date */
+            due_date?: string | null;
+            /** Format */
+            format?: string | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** DeliverableList */
+        DeliverableList: {
+            /** Deliverables */
+            deliverables: components["schemas"]["DeliverableOut"][];
+        };
+        /** DeliverableOut */
+        DeliverableOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Delivered On */
+            delivered_on?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Format */
+            format?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Late */
+            late: boolean;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Rounds */
+            rounds: components["schemas"]["RoundOut"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "in_progress" | "in_review" | "approved" | "delivered";
+        };
+        /** DeliverableUpdate */
+        DeliverableUpdate: {
+            /** Due Date */
+            due_date?: string | null;
+            /** Format */
+            format?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** DeliveredRequest */
+        DeliveredRequest: {
+            /**
+             * Delivered On
+             * Format: date
+             */
+            delivered_on: string;
         };
         /** DependencyCreate */
         DependencyCreate: {
@@ -20291,6 +20456,61 @@ export interface components {
             variance: string;
             /** Variance Percent */
             variance_percent?: string | null;
+        };
+        /** RoundClose */
+        RoundClose: {
+            /**
+             * Closed On
+             * Format: date
+             */
+            closed_on: string;
+            /** Feedback */
+            feedback?: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "changes" | "approved";
+        };
+        /** RoundOut */
+        RoundOut: {
+            /** Closed On */
+            closed_on?: string | null;
+            /** Feedback */
+            feedback?: string | null;
+            /** Feedback Due */
+            feedback_due?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Number */
+            number: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "open" | "changes" | "approved";
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
+            /**
+             * Waiting Late
+             * @default false
+             */
+            waiting_late: boolean;
+        };
+        /** RoundSend */
+        RoundSend: {
+            /** Feedback Due */
+            feedback_due?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
         };
         /** SendEmailRequest */
         SendEmailRequest: {
@@ -29002,6 +29222,155 @@ export interface operations {
             };
         };
     };
+    update_deliverable_deliverables__deliverable_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                deliverable_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliverableUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverableOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_delivered_deliverables__deliverable_id__delivered_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                deliverable_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveredRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverableOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_round_deliverables__deliverable_id__rounds_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                deliverable_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverableOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_round_deliverables__deliverable_id__rounds__number__close_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                deliverable_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundClose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverableOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_devices_devices_get: {
         parameters: {
             query?: {
@@ -35428,6 +35797,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectDeleteCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_deliverables_projects__project_id__deliverables_get: {
+        parameters: {
+            query?: {
+                include_archived?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverableList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_deliverable_projects__project_id__deliverables_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliverableCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverableOut"];
                 };
             };
             /** @description Validation Error */

@@ -7,18 +7,15 @@ makes the history permanent; revisions are still never deletable, and updates
 are never allowed. Projects that never issued anything can be deleted on the
 same terms.
 
-Revision ID: 0052_call_sheet_discard
-Revises: 0051_recurring_invoices, 0050_user_dashboards
-
-Also the merge of the open branches: until the dashboard migration is renumbered
-main has two heads (0050_user_dashboards beside dunning and recurring invoices).
+Revision ID: 0054_call_sheet_discard
+Revises: 0053_deliverables
 """
 from typing import Sequence, Union
 
 from alembic import op
 
-revision: str = "0052_call_sheet_discard"
-down_revision: Union[str, Sequence[str], None] = ("0051_recurring_invoices", "0050_user_dashboards")
+revision: str = "0054_call_sheet_discard"
+down_revision: Union[str, Sequence[str], None] = "0053_deliverables"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

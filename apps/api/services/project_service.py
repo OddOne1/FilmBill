@@ -422,6 +422,8 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     "dunning_notices",
     # A schedule repeats a finalized invoice (recurring_service refuses a draft), which blocks first.
     "recurring_invoices",
+    # Working material of the project, no stored files: they go with it.
+    "deliverables", "deliverable_rounds",
 })
 
 
@@ -497,6 +499,7 @@ def delete_check(db: Session, project: Project) -> DeleteCheck:
         ("days", "calendar day", "calendar days", n("project_days")),
         ("crew", "crew booking", "crew bookings", n("crew_assignments")),
         ("gear", "gear booking", "gear bookings", n("gear_bookings")),
+        ("deliverables", "deliverable", "deliverables", n("deliverables")),
     ):
         if count:
             removes.append(_plural(count, one, many))

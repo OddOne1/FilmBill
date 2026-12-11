@@ -46,6 +46,7 @@ from .document_design import DocumentAsset, DocumentLayout, DocumentTheme
 from .call_sheet import CallSheet, CallSheetEvent, CallSheetRevision
 from .dunning import DunningNotice, DunningSettings
 from .recurring import RecurringInvoice
+from .deliverable import Deliverable, DeliverableRound
 from .document import (
     BillingPlan,
     BillingPlanItem,
@@ -140,4 +141,6 @@ __all__ = [
     "DunningNotice",
     "DunningSettings",
     "RecurringInvoice",
+    "Deliverable",
+    "DeliverableRound",
 ]
