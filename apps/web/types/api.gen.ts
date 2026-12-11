@@ -4227,6 +4227,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/budget-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Budget Overview
+         * @description How the budgets of one project, or of the whole company, stand against
+         *     their estimates. The figures are the budgets' own cost view; totals are
+         *     per currency.
+         */
+        get: operations["get_dashboard_budget_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/calendar": {
         parameters: {
             query?: never;
@@ -11548,6 +11570,132 @@ export interface components {
             name: string;
             /** Net */
             net: string;
+        };
+        /** BudgetOverviewResponse */
+        BudgetOverviewResponse: {
+            /** Rows */
+            rows: components["schemas"]["BudgetOverviewRow"][];
+            /** Totals */
+            totals: components["schemas"]["BudgetOverviewTotal"][];
+            /** Truncated */
+            truncated: boolean;
+            /** Unavailable */
+            unavailable: number;
+        };
+        /**
+         * BudgetOverviewRow
+         * @description One budget's money against its estimate. Every figure is the cost
+         *     view's own (`GET /budgets/{id}/tracking`); none is the browser's.
+         */
+        BudgetOverviewRow: {
+            /**
+             * Actual
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            actual: string;
+            /** Actual Percent */
+            actual_percent?: string | null;
+            /**
+             * Budget Id
+             * Format: uuid
+             */
+            budget_id: string;
+            /** Closed */
+            closed: boolean;
+            /** Currency */
+            currency: string;
+            /**
+             * Efc
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            efc: string;
+            /**
+             * Estimate Cost
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            estimate_cost: string;
+            /**
+             * Exposure
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            exposure: string;
+            /** Forecast Margin */
+            forecast_margin?: string | null;
+            /** Forecast Margin Percent */
+            forecast_margin_percent?: string | null;
+            /** Name */
+            name: string;
+            /** Over Budget */
+            over_budget: boolean;
+            /** Price */
+            price?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /**
+             * Variance
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            variance: string;
+        };
+        /**
+         * BudgetOverviewTotal
+         * @description The budgets of one currency, rolled up.
+         */
+        BudgetOverviewTotal: {
+            /**
+             * Actual
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            actual: string;
+            /** Actual Percent */
+            actual_percent?: string | null;
+            /** Budgets */
+            budgets: number;
+            /** Currency */
+            currency: string;
+            /**
+             * Efc
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            efc: string;
+            /**
+             * Estimate Cost
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            estimate_cost: string;
+            /**
+             * Exposure
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            exposure: string;
+            /** Forecast Margin */
+            forecast_margin?: string | null;
+            /** Forecast Margin Percent */
+            forecast_margin_percent?: string | null;
+            /** Over Budget */
+            over_budget: number;
+            /** Price */
+            price?: string | null;
+            /**
+             * Variance
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            variance: string;
         };
         /**
          * BudgetReopenRequest
@@ -30065,6 +30213,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_budget_overview: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetOverviewResponse"];
                 };
             };
             /** @description Validation Error */

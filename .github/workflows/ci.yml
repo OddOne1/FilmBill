@@ -224,6 +224,8 @@ jobs:
           # the `-z` check below can print anything useful.
           PASSED=$(grep -oE '[0-9]+ passed' test-output.txt | grep -oE '[0-9]+' | head -1 || true)
           echo "Tests passed: ${PASSED:-0}"
+          # 5149, set at DASH4's close (2026-12-11): CI's own run of the calendar step
+          # passed 5308 (the budget overview adds about 17 more), × 0.97 rounded up.
           # 5054, set at P5's close (2026-12-11): the suite collects 5210 (+196 with the other open work merged first: the
           # e-invoice builder, API and validator tests), and CI counts every one as
           # passed (it fails, not skips, without the validator jar), × 0.97 rounded up.
@@ -269,8 +271,8 @@ jobs:
           # It will NOT notice ten tests going missing; nothing this shape
           # can. It notices a collapse, which is what it is for. Per
           # CLAUDE.md, the closing commit of every phase moves it back up.
-          if [ -z "$PASSED" ] || [ "$PASSED" -lt 5054 ]; then
-            echo "::error::Expected at least 5054 passing tests, got ${PASSED:-0}."
+          if [ -z "$PASSED" ] || [ "$PASSED" -lt 5149 ]; then
+            echo "::error::Expected at least 5149 passing tests, got ${PASSED:-0}."
             exit 1
           fi
 
@@ -295,6 +297,8 @@ jobs:
           PASSED=$(grep -oE '[0-9]+ passed' realdb-output.txt | grep -oE '[0-9]+' | head -1 || true)
           SKIPPED=$(grep -oE '[0-9]+ skipped' realdb-output.txt | grep -oE '[0-9]+' | head -1 || true)
           echo "Real-database tests passed: ${PASSED:-0}, skipped: ${SKIPPED:-0}"
+          # 3236, set at DASH4's close (2026-12-11): CI's own run of the calendar step
+          # passed 3336 real-database tests, × 0.97 rounded up.
           # 3140, set at P5's close (2026-12-11): `-m realdb` collects 3237, × 0.97
           # rounded up.
           # 2952, set at P3b's close (2026-12-10): `-m realdb` collects 3055; about
@@ -313,8 +317,8 @@ jobs:
           # floor in the step above — and with the same history: this was
           # 120 while the real count was 931, so seven eighths of the
           # real-database suite could have stopped running unnoticed.
-          if [ -z "$PASSED" ] || [ "$PASSED" -lt 3140 ]; then
-            echo "::error::Expected at least 3140 passing real-database tests, got ${PASSED:-0}. A real-database check that does not RUN is not a check."
+          if [ -z "$PASSED" ] || [ "$PASSED" -lt 3236 ]; then
+            echo "::error::Expected at least 3236 passing real-database tests, got ${PASSED:-0}. A real-database check that does not RUN is not a check."
             exit 1
           fi
           if [ -n "$SKIPPED" ] && [ "$SKIPPED" -gt 0 ]; then

@@ -320,6 +320,17 @@ def _percent(part: Decimal, whole: Optional[Decimal]) -> Optional[Decimal]:
         return quantize_amount(multiply(divide(part, whole), HUNDRED))
 
 
+def percent_of(part: Decimal, whole: Optional[Decimal]) -> Optional[Decimal]:
+    """`part / whole × 100` rounded once; `None` when there is no whole. The
+    one percentage the cost screens and the dashboard share."""
+    return _percent(part, whole)
+
+
+def total_of(values: Sequence[Decimal]) -> Decimal:
+    """A sum of amounts, rounded to the cent, for rolling several budgets up."""
+    return _sum(values)
+
+
 def committed_open_of(
     commitments: Sequence[Commitment], actuals: Sequence[Actual]
 ) -> Decimal:

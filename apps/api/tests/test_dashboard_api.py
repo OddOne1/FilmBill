@@ -72,7 +72,7 @@ def _types(body):
 def test_a_person_who_never_customized_gets_the_default_of_their_role(pg_client, world):
     owner = _get(pg_client, world)
     assert owner["is_default"] is True
-    assert _types(owner) == ["todos", "calendar", "my_schedule", "notifications", "shortcuts"]
+    assert _types(owner) == ["todos", "calendar", "budget_overview", "my_schedule", "notifications", "shortcuts"]
 
     advisor = _get(pg_client, world, user=_member(world, CompanyRole.tax_advisor))
     assert advisor["is_default"] is True
@@ -96,6 +96,10 @@ def test_the_catalogue_lists_every_widget_the_person_may_add_with_its_options(pg
         {"key": "project", "kind": "project", "choices": [], "default": "all"},
         {"key": "days", "kind": "choice", "choices": ["on", "off"], "default": "on"},
         {"key": "due", "kind": "choice", "choices": ["on", "off"], "default": "on"},
+    ]
+    assert catalogue["budget_overview"]["settings"] == [
+        {"key": "rows", "kind": "choice", "choices": [3, 5, 10], "default": 5},
+        {"key": "project", "kind": "project", "choices": [], "default": "all"},
     ]
     assert catalogue["shortcuts"]["settings"] == []
 
@@ -133,7 +137,7 @@ def test_reset_returns_to_the_default_and_removes_the_row(pg_client, world):
     response = pg_client.delete("/dashboard", headers=_h(world))
     assert response.status_code == 200, response.text
     assert response.json()["is_default"] is True
-    assert _types(response.json()) == ["todos", "calendar", "my_schedule", "notifications", "shortcuts"]
+    assert _types(response.json()) == ["todos", "calendar", "budget_overview", "my_schedule", "notifications", "shortcuts"]
     assert world["db"].query(UserDashboard).count() == 0
 
 
@@ -176,6 +180,15 @@ def test_a_person_outside_the_company_gets_404_on_every_verb(pg_client, world):
 
 
 # ─── A saved layout grants nothing ──────────────────────────────────────────
+
+
+def test_the_budget_overview_is_for_people_who_may_open_budgets_in_the_real_registry(pg_client, world):
+    for role in (CompanyRole.staff, CompanyRole.tax_advisor):
+        person = _member(world, role)
+        body = _put(pg_client, world, [_w("a", "budget_overview")], expect=422, user=person)
+        assert body["detail"] == "One widget is not available to you. Remove it and save again."
+    accountant = _member(world, CompanyRole.accountant)
+    assert _put(pg_client, world, [_w("a", "budget_overview")], user=accountant)["widgets"][0]["type"] == "budget_overview"
 
 
 @pytest.fixture

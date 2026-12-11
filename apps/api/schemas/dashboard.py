@@ -6,6 +6,8 @@ from typing import Literal, Union
 
 from pydantic import BaseModel, Field
 
+from ..core.money import Money
+
 WidgetSize = Literal["S", "M", "L"]
 SettingValue = Union[int, str]
 
@@ -108,3 +110,53 @@ class CalendarEvent(BaseModel):
 
 class CalendarResponse(BaseModel):
     events: list[CalendarEvent]
+
+
+class BudgetOverviewRow(BaseModel):
+    """One budget's money against its estimate. Every figure is the cost
+    view's own (`GET /budgets/{id}/tracking`); none is the browser's."""
+
+    budget_id: uuid.UUID
+    project_id: uuid.UUID
+    project_name: str
+    name: str
+    currency: str
+    closed: bool
+    estimate_cost: Money
+    actual: Money
+    #: Spent plus what is ordered and not yet invoiced.
+    exposure: Money
+    #: Estimate at completion: what the budget is expected to cost in the end.
+    efc: Money
+    #: Estimate minus EFC; negative means over.
+    variance: Money
+    over_budget: bool
+    #: Spent as a share of the estimate; none when the estimate is zero.
+    actual_percent: Money | None = None
+    price: Money | None = None
+    forecast_margin: Money | None = None
+    forecast_margin_percent: Money | None = None
+
+
+class BudgetOverviewTotal(BaseModel):
+    """The budgets of one currency, rolled up."""
+
+    currency: str
+    budgets: int
+    over_budget: int
+    estimate_cost: Money
+    actual: Money
+    exposure: Money
+    efc: Money
+    variance: Money
+    actual_percent: Money | None = None
+    price: Money | None = None
+    forecast_margin: Money | None = None
+    forecast_margin_percent: Money | None = None
+
+
+class BudgetOverviewResponse(BaseModel):
+    totals: list[BudgetOverviewTotal]
+    rows: list[BudgetOverviewRow]
+    truncated: bool
+    unavailable: int
