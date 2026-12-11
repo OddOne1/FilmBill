@@ -66,6 +66,7 @@ export function makeProject(overrides: Partial<Project> = {}): Project {
     notes: null,
     day_counts: { shoot: 3, prep: 1 },
     budget_count: 1,
+    stop_count: 0,
     created_at: '2026-11-24T00:00:00Z',
     updated_at: '2026-11-24T00:00:00Z',
     ...overrides,

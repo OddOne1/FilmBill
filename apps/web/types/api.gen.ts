@@ -7789,6 +7789,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/stops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Stops */
+        get: operations["list_stops_projects__project_id__stops_get"];
+        put?: never;
+        /**
+         * Create Stop
+         * @description Add a stop. With `move`, what already hangs on the project at project
+         *     level moves into it in the same transaction (the first-stop dialog).
+         */
+        post: operations["create_stop_projects__project_id__stops_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/stops/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move To Stop
+         * @description Preview (default) or carry out a move, in any direction: project level
+         *     into a stop, a stop into the project level, stop to stop.
+         */
+        post: operations["move_to_stop_projects__project_id__stops_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/stops/{stop_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Stop */
+        patch: operations["update_stop_projects__project_id__stops__stop_id__patch"];
+        trace?: never;
+    };
+    "/projects/{project_id}/stops/{stop_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Stop */
+        post: operations["restore_stop_projects__project_id__stops__stop_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/stops/{stop_id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire Stop
+         * @description Take a stop out of use. Refused, with the documents named, while an
+         *     open one is listed under it. Its rows stay; they are not deleted.
+         */
+        post: operations["retire_stop_projects__project_id__stops__stop_id__retire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quote-options": {
         parameters: {
             query?: never;
@@ -9707,6 +9805,8 @@ export interface components {
              * Format: date
              */
             start_date: string;
+            /** Stop Id */
+            stop_id?: string | null;
             /**
              * Type
              * @default shoot
@@ -10490,6 +10590,8 @@ export interface components {
             name: string;
             /** Notes */
             notes?: string | null;
+            /** Stop Id */
+            stop_id?: string | null;
         };
         /** BudgetDuplicateRequest */
         BudgetDuplicateRequest: {
@@ -11058,6 +11160,8 @@ export interface components {
              * @default 0
              */
             section_count: number;
+            /** Stop Id */
+            stop_id?: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -11758,6 +11862,8 @@ export interface components {
              * Format: date
              */
             start_date: string;
+            /** Stop Id */
+            stop_id?: string | null;
             /** Type */
             type: string;
         };
@@ -15753,6 +15859,10 @@ export interface components {
             source?: components["schemas"]["DocumentRef"] | null;
             /** Status */
             status: string;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Stop Name */
+            stop_name?: string | null;
             /** Tax Codes */
             tax_codes: components["schemas"]["TaxCodeOption"][];
             /** Tax Override Code */
@@ -15883,6 +15993,10 @@ export interface components {
             project_name?: string | null;
             /** Status */
             status: string;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Stop Name */
+            stop_name?: string | null;
             /**
              * Type
              * @enum {string}
@@ -17291,6 +17405,32 @@ export interface components {
             /** Expires At */
             expires_at?: string | null;
             role?: components["schemas"]["CompanyRole"] | null;
+        };
+        /**
+         * MoveIntoNew
+         * @description The first-stop choices: what already on the project moves into the new stop.
+         */
+        MoveIntoNew: {
+            /**
+             * Budgets
+             * @default false
+             */
+            budgets: boolean;
+            /**
+             * Invoices
+             * @default false
+             */
+            invoices: boolean;
+            /**
+             * Quotes
+             * @default false
+             */
+            quotes: boolean;
+            /**
+             * Strips
+             * @default false
+             */
+            strips: boolean;
         };
         /** MoveRequest */
         MoveRequest: {
@@ -19241,6 +19381,15 @@ export interface components {
             /** Status */
             status: string;
             /**
+             * Stop Count
+             * @default 0
+             */
+            stop_count: number;
+            /** Stop Label */
+            stop_label?: string | null;
+            /** Stop Label Plural */
+            stop_label_plural?: string | null;
+            /**
              * Updated At
              * Format: date-time
              */
@@ -19278,6 +19427,10 @@ export interface components {
             notes?: string | null;
             /** Start Date */
             start_date?: string | null;
+            /** Stop Label */
+            stop_label?: string | null;
+            /** Stop Label Plural */
+            stop_label_plural?: string | null;
         };
         /** QuoteCreate */
         QuoteCreate: {
@@ -19292,6 +19445,8 @@ export interface components {
             party_id: string;
             /** Project Id */
             project_id?: string | null;
+            /** Stop Id */
+            stop_id?: string | null;
             /** Title */
             title?: string | null;
             /** View Mode */
@@ -19411,6 +19566,10 @@ export interface components {
             service_period_start?: string | null;
             /** Status */
             status: string;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Stop Name */
+            stop_name?: string | null;
             /** Tax Codes */
             tax_codes: components["schemas"]["TaxCodeOption"][];
             /** Tax Override Code */
@@ -19516,6 +19675,10 @@ export interface components {
             project_name?: string | null;
             /** Status */
             status: string;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Stop Name */
+            stop_name?: string | null;
             /** Valid Until */
             valid_until?: string | null;
             /** Version */
@@ -20270,6 +20433,190 @@ export interface components {
             reason: string;
             /** Serial Number */
             serial_number: string;
+        };
+        /** StopCounts */
+        StopCounts: {
+            /**
+             * Budgets
+             * @default 0
+             */
+            budgets: number;
+            /**
+             * Call Sheets
+             * @default 0
+             */
+            call_sheets: number;
+            /**
+             * Invoices
+             * @default 0
+             */
+            invoices: number;
+            /**
+             * Quotes
+             * @default 0
+             */
+            quotes: number;
+            /**
+             * Strips
+             * @default 0
+             */
+            strips: number;
+        };
+        /** StopCreate */
+        StopCreate: {
+            /** Client Party Id */
+            client_party_id?: string | null;
+            move?: components["schemas"]["MoveIntoNew"] | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Status
+             * @default planning
+             * @enum {string}
+             */
+            status: "planning" | "confirmed" | "done" | "cancelled";
+        };
+        /** StopList */
+        StopList: {
+            project_level?: components["schemas"]["StopCounts"];
+            /** Stop Label */
+            stop_label?: string | null;
+            /** Stop Label Plural */
+            stop_label_plural?: string | null;
+            /** Stops */
+            stops: components["schemas"]["StopResponse"][];
+        };
+        /** StopMoveItem */
+        StopMoveItem: {
+            /**
+             * Finalized
+             * @default false
+             */
+            finalized: boolean;
+            /**
+             * Follows
+             * @default false
+             */
+            follows: boolean;
+            /** From Stop Id */
+            from_stop_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** To Stop Id */
+            to_stop_id?: string | null;
+            /**
+             * Unchanged
+             * @default false
+             */
+            unchanged: boolean;
+        };
+        /**
+         * StopMoveRequest
+         * @description Preview a move, or carry it out.
+         *
+         *     `confirm` is false by default: a request without it changes nothing and
+         *     returns the plan, which is what the confirmation window shows. The second,
+         *     explicit request with `confirm: true` is the move.
+         */
+        StopMoveRequest: {
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /** Ids */
+            ids: string[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "strip" | "budget" | "document";
+            /** Reason */
+            reason?: string | null;
+            /** To Stop Id */
+            to_stop_id?: string | null;
+        };
+        /** StopMoveResponse */
+        StopMoveResponse: {
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /** Items */
+            items: components["schemas"]["StopMoveItem"][];
+            /** Moved */
+            moved: boolean;
+            /** Notes */
+            notes?: string[];
+            /** To Stop Id */
+            to_stop_id?: string | null;
+            /** To Stop Name */
+            to_stop_name?: string | null;
+        };
+        /** StopResponse */
+        StopResponse: {
+            /** Client Name */
+            client_name?: string | null;
+            /** Client Party Id */
+            client_party_id?: string | null;
+            counts?: components["schemas"]["StopCounts"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /** Position */
+            position: number;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Start Date */
+            start_date?: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** StopUpdate */
+        StopUpdate: {
+            /** Client Party Id */
+            client_party_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Position */
+            position?: number | null;
+            /** Status */
+            status?: ("planning" | "confirmed" | "done" | "cancelled") | null;
         };
         /** StripDay */
         StripDay: {
@@ -35656,6 +36003,221 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectLocations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_stops_projects__project_id__stops_get: {
+        parameters: {
+            query?: {
+                include_retired?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_stop_projects__project_id__stops_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_to_stop_projects__project_id__stops_move_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopMoveResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_stop_projects__project_id__stops__stop_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                stop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_stop_projects__project_id__stops__stop_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                stop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retire_stop_projects__project_id__stops__stop_id__retire_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                stop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopResponse"];
                 };
             };
             /** @description Validation Error */
