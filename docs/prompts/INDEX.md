@@ -2161,4 +2161,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 15 — my schedule and my crew profile** (2026-12-11). `my/schedule/page.tsx` (`mys.*`), `my/crew-profile/page.tsx` (`myc.*`); day types via `useProjectLabels()`, dates via the person's locale (English keeps the browser format).
 
+**Slice 16 — catalog list and shared helpers** (2026-12-11). `catalog-chrome.tsx` (`cat.*`), `items-list.tsx` (`cil.*`), `new-item-panel.tsx` (`cnp.*`), `item-name-fields.tsx` (`cnf.*`, `nameProblem` takes `t`), `gear-chrome.tsx` (`gc.*`), `lib/device-counts.ts` (`dc.*`, `deviceCountsSentence(counts, t)`), `gear-planner.tsx` (`gpl.*`, `lightWord`), `components/shared/catalog-picker.tsx` (`cpk.*`). Still English: the item page (`catalog/[id]`), its gear tabs, the Settings pages.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.

@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { Input } from '@/components/ui/input'
+import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
 
 /**
  * UI-2: an item's two names — English required, German optional unless the
@@ -15,24 +16,23 @@ export function nameProblem({
   nameEn,
   nameDe,
   germanRequired,
-  subject = 'the item',
+  t,
 }: {
   nameEn: string
   nameDe: string
   germanRequired: boolean
-  subject?: string
+  t: TranslateFn
 }): string | null {
-  if (!nameEn.trim()) return `Give ${subject} an English name — it is what the lists and pickers show.`
-  if (germanRequired && !nameDe.trim()) {
-    return `Your company names items in German too. Give ${subject} a German name, or switch German off under Settings → Company.`
-  }
+  if (!nameEn.trim()) return t('cnf.needEn')
+  if (germanRequired && !nameDe.trim()) return t('cnf.needDe')
   return null
 }
 
 function Mark({ required, testId }: { required: boolean; testId: string }) {
+  const t = useT()
   return (
     <span data-testid={testId} className={required ? 'ml-1 text-text-secondary' : 'ml-1 text-text-tertiary'}>
-      ({required ? 'required' : 'optional'})
+      ({required ? t('cnf.required') : t('cnf.optional')})
     </span>
   )
 }
@@ -54,10 +54,11 @@ export function ItemNameFields({
   disabled?: boolean
   testIdPrefix?: string
 }) {
+  const t = useT()
   return (
     <>
       <label className="text-xs text-text-secondary">
-        Name (English)
+        {t('cnf.nameEn')}
         <Mark required testId={`${testIdPrefix}-en-mark`} />
         <Input
           data-testid={`${testIdPrefix}-en`}
@@ -69,7 +70,7 @@ export function ItemNameFields({
         />
       </label>
       <label className="text-xs text-text-secondary">
-        Name (German)
+        {t('cnf.nameDe')}
         <Mark required={germanRequired} testId={`${testIdPrefix}-de-mark`} />
         <Input
           data-testid={`${testIdPrefix}-de`}

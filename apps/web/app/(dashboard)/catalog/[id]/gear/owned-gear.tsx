@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { api, ApiError } from "@/lib/api";
+import { useT } from "@/components/shared/i18n-provider";
 import { deviceCountsSentence } from "@/lib/device-counts";
 import { formatMoney } from "@/lib/money";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -56,6 +57,7 @@ export function OwnedGear({
   /** The item after "I no longer own this" or an ownership save. */
   onItem?: (next: Item) => void;
 }) {
+  const t = useT();
   const { can, active } = usePermissions();
   const currency = active?.default_currency ?? "EUR";
   const { loaded, canView, canEdit } = useGearAccess();
@@ -127,7 +129,7 @@ export function OwnedGear({
               className="text-sm text-text-secondary"
             >
               {device.is_active
-                ? deviceCountsSentence(device.counts)
+                ? deviceCountsSentence(device.counts, t)
                 : "You no longer own this item. Its serial numbers, dependencies and bookings are kept."}
             </p>
           </div>

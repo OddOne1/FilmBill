@@ -25,7 +25,7 @@ import type {
   ProjectGearStrip,
 } from '@/types'
 import { DeviceThumb } from '../../../catalog/equipment/gear-chrome'
-import { LIGHT_CLASS, LIGHT_WORD, type GearLight } from '../../../catalog/equipment/gear-planner'
+import { LIGHT_CLASS, lightWord, type GearLight } from '../../../catalog/equipment/gear-planner'
 import { daysRangeText } from './strip-crew'
 
 /**
@@ -1168,7 +1168,7 @@ export function OverbookingDialog({
                           <li key={alt.alternative_id} data-testid="gear-overbooking-alternative" data-light={light} className="flex items-center gap-3 py-2">
                             <span
                               data-testid="gear-overbooking-alternative-light"
-                              title={LIGHT_WORD[light]}
+                              title={lightWord(light, t)}
                               className={cn('h-2.5 w-2.5 shrink-0 rounded-full', LIGHT_CLASS[light])}
                             />
                             <DeviceThumb url={alt.thumbnail_url} name={alt.name} size={24} />

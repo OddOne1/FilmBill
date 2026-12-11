@@ -10,6 +10,8 @@ import { useUrlParam } from "@/lib/use-url-state";
 import { PlannerGrid } from "@/components/shared/planner-grid";
 import type { DeviceAvailability, GearAvailability, GearDay } from "@/types";
 import { DeviceThumb } from "./gear-chrome";
+import { useIntlLocale, useT, type TranslateFn } from "@/components/shared/i18n-provider";
+import type { MessageKey } from "@/lib/i18n/keys";
 
 /**
  * Catalog → Equipment → Planner (B2c-2; CAT-1 moved it from Gear): devices
@@ -47,19 +49,32 @@ export const LIGHT_WORD: Record<GearLight, string> = {
   red: "overbooked",
 };
 
+/** The light's words in the reader's language (the map above is English). */
+export function lightWord(light: GearLight, t: TranslateFn): string {
+  return t(`gpl.light.${light}` as MessageKey);
+}
+
 /** "Camera A · 4 Dec: you own 3, 2 booked, 1 scheduled, 0 available". */
-export function gearDaySentence(name: string, day: GearDay): string {
-  const tail = day.overbooked ? `short by ${day.shortage}` : `${day.available} available`;
-  return `${name} · ${dayLabel(day.date)}: you own ${day.owned}, ${day.booked} booked, ${day.scheduled} scheduled, ${tail}`;
+export function gearDaySentence(name: string, day: GearDay, t: TranslateFn, locale = "en-GB"): string {
+  const tail = day.overbooked ? t("gpl.short", { count: day.shortage }) : t("gpl.avail", { count: day.available });
+  return t("gpl.day", {
+    name,
+    date: dayLabel(day.date, false, locale),
+    owned: day.owned,
+    booked: day.booked,
+    scheduled: day.scheduled,
+    tail,
+  });
 }
 
 export function LightLegend({ className }: { className?: string }) {
+  const t = useT();
   return (
     <span data-testid="gear-light-legend" className={cn("flex flex-wrap gap-3 text-[11px] text-text-tertiary", className)}>
       {(["green", "amber", "red"] as const).map((light) => (
         <span key={light} className="inline-flex items-center gap-1">
           <span className={cn("h-2.5 w-2.5 rounded-full", LIGHT_CLASS[light])} />
-          {LIGHT_WORD[light]}
+          {lightWord(light, t)}
         </span>
       ))}
     </span>
@@ -76,6 +91,8 @@ export function GearPlanner({
   initialCategory?: string;
   search?: string;
 }) {
+  const t = useT();
+  const locale = useIntlLocale();
   const [from, setFrom] = React.useState<IsoDate>(() => todayIso());
   const [span, setSpan] = React.useState(7);
   const [categoryParam, setCategory] = useUrlParam<string>("gear_category", "");
@@ -97,44 +114,44 @@ export function GearPlanner({
           setError(null);
         })
         .catch((err) =>
-          setError(err instanceof ApiError ? err.detail : "The planner could not be loaded. Try again."),
+          setError(err instanceof ApiError ? err.detail : t("gpl.loadFailed")),
         );
     }, 150);
     return () => clearTimeout(handle);
-  }, [from, to, category, search]);
+  }, [from, to, category, search, t]);
 
   return (
     <div data-testid="gear-planner" className="mt-5">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <button type="button" aria-label="Earlier" onClick={() => setFrom(addDays(from, -span))} className="rounded border border-border p-1">
+        <button type="button" aria-label={t("gpl.earlier")} onClick={() => setFrom(addDays(from, -span))} className="rounded border border-border p-1">
           <ChevronLeft className="h-3.5 w-3.5" />
         </button>
         <input
           type="date"
-          aria-label="From"
+          aria-label={t("gpl.from")}
           data-testid="gear-planner-from"
           value={from}
           onChange={(event) => event.target.value && setFrom(event.target.value)}
           className="h-8 rounded-md border border-border bg-bg-secondary px-2"
         />
-        <button type="button" aria-label="Later" onClick={() => setFrom(addDays(from, span))} className="rounded border border-border p-1">
+        <button type="button" aria-label={t("gpl.later")} onClick={() => setFrom(addDays(from, span))} className="rounded border border-border p-1">
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
-        <select aria-label="Days shown" value={span} onChange={(event) => setSpan(Number(event.target.value))} className="h-8 rounded-md border border-border bg-bg-secondary px-1">
+        <select aria-label={t("gpl.daysShown")} value={span} onChange={(event) => setSpan(Number(event.target.value))} className="h-8 rounded-md border border-border bg-bg-secondary px-1">
           {SPANS.map((n) => (
             <option key={n} value={n}>
-              {n} days
+              {t("gpl.days", { count: n })}
             </option>
           ))}
         </select>
         <select
-          aria-label="Category"
+          aria-label={t("gpl.category")}
           data-testid="gear-planner-category"
           value={category}
           onChange={(event) => setCategory(event.target.value)}
           className="h-8 rounded-md border border-border bg-bg-secondary px-1"
         >
-          <option value="">All categories</option>
+          <option value="">{t("gpl.allCats")}</option>
           {categories.map((name) => (
             <option key={name} value={name}>
               {name}
@@ -151,7 +168,7 @@ export function GearPlanner({
       )}
       {data && data.devices.length === 0 && (
         <p data-testid="gear-planner-empty" className="mt-4 text-sm text-text-secondary">
-          No devices in this category. Choose another category, or add gear first.
+          {t("gpl.empty")}
         </p>
       )}
       {data && data.devices.length > 0 && (
@@ -159,7 +176,7 @@ export function GearPlanner({
           dates={(data.devices[0]?.days ?? []).map((day) => day.date)}
           rows={data.devices}
           rowKey={(device) => device.device_id}
-          rowLabel="Device"
+          rowLabel={t("gpl.device")}
           rowTestId="gear-planner-row"
           rowHeader={(device) => (
             <span className="inline-flex items-center gap-1.5">
@@ -172,7 +189,7 @@ export function GearPlanner({
           cell={(device, index) => {
             const day = device.days[index];
             const light = gearLight(day);
-            const sentence = gearDaySentence(device.name, day);
+            const sentence = gearDaySentence(device.name, day, t, locale);
             return (
               <button
                 type="button"
@@ -208,6 +225,8 @@ function GearDayPopup({
   y: number;
   onClose: () => void;
 }) {
+  const t = useT();
+  const locale = useIntlLocale();
   const panel = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     panel.current?.focus();
@@ -228,19 +247,19 @@ function GearDayPopup({
       ref={panel}
       tabIndex={-1}
       role="dialog"
-      aria-label={`${device.name}, ${dayLabel(day.date, true)}`}
+      aria-label={`${device.name}, ${dayLabel(day.date, true, locale)}`}
       data-testid="gear-day-popup"
       style={{ left: Math.max(8, left), top: y + 4 }}
       className="fixed z-50 w-80 rounded-md border border-border bg-bg-primary p-3 text-xs shadow-lg outline-none"
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="font-medium text-text-primary">{gearDaySentence(device.name, day)}</p>
-        <button type="button" aria-label="Close" onClick={onClose} className="text-text-tertiary hover:text-text-primary">
+        <p className="font-medium text-text-primary">{gearDaySentence(device.name, day, t, locale)}</p>
+        <button type="button" aria-label={t("gpl.close")} onClick={onClose} className="text-text-tertiary hover:text-text-primary">
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
       {day.holders.length === 0 ? (
-        <p className="mt-2 text-text-secondary">Nothing holds it on this day.</p>
+        <p className="mt-2 text-text-secondary">{t("gpl.nothing")}</p>
       ) : (
         <ul className="mt-2 divide-y divide-border">
           {day.holders.map((holder) => (
@@ -256,7 +275,7 @@ function GearDayPopup({
                 href={`/projects/${holder.project_id}?tab=calendar&strip=${holder.block_id}`}
                 className="text-accent hover:underline"
               >
-                Open the strip →
+                {t("gpl.openStrip")}
               </Link>
             </li>
           ))}

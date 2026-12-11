@@ -6,6 +6,9 @@ import Link from 'next/link'
 import { Loader2, Plus, Search } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
+import { useT } from '@/components/shared/i18n-provider'
+import { kindLabel } from '@/lib/item-kinds'
+import type { MessageKey } from '@/lib/i18n/keys'
 import { useCompanyStore } from '@/stores/company-store'
 import type { ItemCategory, ItemKind, ItemPage, Unit } from '@/types'
 import {
@@ -15,7 +18,7 @@ import {
   CatalogTabs,
   useCatalogAccess,
 } from './catalog-chrome'
-import { KIND_LABELS, NewItemPanel } from './new-item-panel'
+import { NewItemPanel } from './new-item-panel'
 import { useItemNameLanguages } from '@/hooks/use-item-name-languages'
 import { usePermissions } from '@/hooks/use-permissions'
 import { deviceCountsSentence } from '@/lib/device-counts'
@@ -56,14 +59,15 @@ function rateOf(
 
 export type CatalogTab = 'crew' | 'equipment' | 'spaces' | 'other'
 
-const TAB_COPY: Record<CatalogTab, { empty: string; add: string }> = {
-  crew: { empty: 'No crew roles yet. Add one — "Producer", "Gaffer" — with its typical rates.', add: 'New role' },
-  equipment: { empty: 'No equipment yet. Add an item, with "I own this" for gear you own.', add: 'New equipment' },
-  spaces: { empty: 'No spaces yet. Add a studio, an office or a location you rent.', add: 'New space' },
-  other: { empty: 'Nothing here yet: travel, per diem, storage, products, licences and fees go on this tab.', add: 'New item' },
+const TAB_COPY: Record<CatalogTab, { empty: MessageKey; add: MessageKey }> = {
+  crew: { empty: 'cil.empty.crew', add: 'cil.add.crew' },
+  equipment: { empty: 'cil.empty.equipment', add: 'cil.add.equipment' },
+  spaces: { empty: 'cil.empty.spaces', add: 'cil.add.spaces' },
+  other: { empty: 'cil.empty.other', add: 'cil.add.other' },
 }
 
 export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
+  const t = useT()
   const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   const { loaded, canEdit, refused } = useCatalogAccess()
   const { can, active } = usePermissions()
@@ -134,7 +138,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
         setPage(await api.get<ItemPage>(`/catalog/items?${params.toString()}`))
         setError(null)
       } catch (err) {
-        setError(err instanceof ApiError ? err.detail : 'Could not load the catalog')
+        setError(err instanceof ApiError ? err.detail : t('cil.loadFailed'))
       } finally {
         setLoading(false)
       }
@@ -179,11 +183,8 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
     <div className="max-w-6xl p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-text-primary">Catalog</h1>
-          <p className="mt-1 text-sm text-text-secondary">
-            What you sell and what it costs you — crew, equipment, space,
-            travel, fees — and the gear you own.
-          </p>
+          <h1 className="text-lg font-semibold text-text-primary">{t('cat.title')}</h1>
+          <p className="mt-1 text-sm text-text-secondary">{t('cil.intro')}</p>
         </div>
         {canEdit && (
           <button
@@ -192,7 +193,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
             onClick={() => setAdding(true)}
             className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
           >
-            <Plus className="h-3.5 w-3.5" /> {copy.add}
+            <Plus className="h-3.5 w-3.5" /> {t(copy.add)}
           </button>
         )}
       </div>
@@ -203,7 +204,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
 
       {hasPlanner && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <div role="tablist" aria-label="View" className="inline-flex rounded-md border border-border p-0.5 text-xs">
+          <div role="tablist" aria-label={t('cil.viewAria')} className="inline-flex rounded-md border border-border p-0.5 text-xs">
             {(['list', 'planner'] as const).map((key) => {
               const blocked = key === 'planner' && !(tab === 'crew' ? canSeeCrew : canPlanGear)
               return (
@@ -221,7 +222,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                       : 'px-2 py-1 text-text-secondary disabled:opacity-50'
                   }
                 >
-                  {key === 'list' ? 'List' : 'Planner'}
+                  {key === 'list' ? t('cil.view.list') : t('cil.view.planner')}
                 </button>
               )
             })}
@@ -229,13 +230,12 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
           {tab === 'crew' && !canSeeCrew && (
             // 17c: the Planner is there and dead, so the screen says why.
             <span data-testid="catalog-planner-why" className="text-xs text-text-tertiary">
-              The planner shows the crew&rsquo;s days, which your role cannot see. An owner or administrator can
-              change that under Settings → Company → Members.
+              {t('cil.whyCrew')}
             </span>
           )}
           {tab === 'equipment' && !canPlanGear && (
             <span data-testid="catalog-planner-why" className="text-xs text-text-tertiary">
-              The planner shows bookings on projects, which your role cannot see.
+              {t('cil.whyGear')}
             </span>
           )}
         </div>
@@ -262,9 +262,9 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
         <div className="relative min-w-[16rem] flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-text-tertiary" />
           <Input
-            aria-label="Search the catalog"
+            aria-label={t('cil.searchAria')}
             value={search}
-            placeholder="SKU, German or English name"
+            placeholder={t('cil.searchPh')}
             onChange={(event) => {
               setOffset(0)
               setSearch(event.target.value)
@@ -273,7 +273,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
           />
         </div>
         <select
-          aria-label="Filter by category"
+          aria-label={t('cil.catAria')}
           value={categoryId}
           onChange={(event) => {
             setOffset(0)
@@ -281,7 +281,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
           }}
           className="rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
         >
-          <option value="">All categories</option>
+          <option value="">{t('cil.allCats')}</option>
           {tabCategories.map((category) => (
             <option key={category.id} value={category.id}>
               {category.path || category.name}
@@ -290,7 +290,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
         </select>
         {tab === 'equipment' && canSeeOwnership && (
           <select
-            aria-label="Owned or not"
+            aria-label={t('cil.ownedAria')}
             data-testid="catalog-owned-filter"
             value={owned}
             onChange={(event) => {
@@ -299,13 +299,13 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
             }}
             className="rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
           >
-            <option value="">Owned and not owned</option>
-            <option value="true">Owned</option>
-            <option value="false">Not owned (renting in)</option>
+            <option value="">{t('cil.ownedAll')}</option>
+            <option value="true">{t('cil.owned')}</option>
+            <option value="false">{t('cil.notOwned')}</option>
           </select>
         )}
         <select
-          aria-label="Sort"
+          aria-label={t('cil.sortAria')}
           data-testid="catalog-sort"
           value={sort}
           onChange={(event) => {
@@ -314,10 +314,10 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
           }}
           className="rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
         >
-          {tab === 'other' && <option value="kind">By kind</option>}
-          <option value="name">By name</option>
-          <option value="category">By category</option>
-          {tab === 'equipment' && canSeeOwnership && <option value="owned">Most owned first</option>}
+          {tab === 'other' && <option value="kind">{t('cil.sort.kind')}</option>}
+          <option value="name">{t('cil.sort.name')}</option>
+          <option value="category">{t('cil.sort.category')}</option>
+          {tab === 'equipment' && canSeeOwnership && <option value="owned">{t('cil.sort.owned')}</option>}
         </select>
         <label className="flex items-center gap-2 whitespace-nowrap text-xs text-text-secondary">
           <input
@@ -328,7 +328,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
               setIncludeInactive(event.target.checked)
             }}
           />
-          {tab === 'equipment' ? 'Show inactive' : 'Show retired'}
+          {tab === 'equipment' ? t('cil.showInactive') : t('cil.showRetired')}
         </label>
         {(germanRequired || germanMissing) && (
           <label className="flex items-center gap-2 whitespace-nowrap text-xs text-text-secondary">
@@ -341,14 +341,14 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                 setGermanMissing(event.target.checked)
               }}
             />
-            German name missing
+            {t('cil.germanMissing')}
           </label>
         )}
       </div>
 
       {tabKinds.length > 1 && (
-        <div role="group" aria-label="Kind" className="mt-3 flex flex-wrap gap-1">
-          {[{ value: '', label: 'All' }, ...tabKinds.map((value) => ({ value, label: KIND_LABELS[value] }))].map(
+        <div role="group" aria-label={t('cil.kindAria')} className="mt-3 flex flex-wrap gap-1">
+          {[{ value: '', label: t('cil.all') }, ...tabKinds.map((value) => ({ value, label: kindLabel(value, t) }))].map(
             (chip) => (
               <button
                 key={chip.value || 'all'}
@@ -393,37 +393,36 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
 
       {loading ? (
         <div className="mt-8 flex items-center gap-2 text-sm text-text-secondary">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading the price
-          list&hellip;
+          <Loader2 className="h-4 w-4 animate-spin" /> {t('cil.loading')}
         </div>
       ) : rows.length === 0 ? (
         <p className="mt-8 text-sm text-text-secondary">
           {search || kind || categoryId
-            ? 'Nothing on this tab matches that. Clear the search or the filters to see everything.'
-            : copy.empty}
+            ? t('cil.noMatch')
+            : t(copy.empty)}
         </p>
       ) : (
         <>
           <table className="mt-5 w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
-                {tab === 'equipment' && <th className="w-10 py-2 pr-3 font-medium"><span className="sr-only">Picture</span></th>}
-                {tab !== 'equipment' && <th className="py-2 pr-3 font-medium">SKU</th>}
-                <th className="py-2 pr-3 font-medium">Name</th>
-                {tab === 'other' && <th className="py-2 pr-3 font-medium">Kind</th>}
-                <th className="py-2 pr-3 font-medium">Category</th>
+                {tab === 'equipment' && <th className="w-10 py-2 pr-3 font-medium"><span className="sr-only">{t('cil.col.picture')}</span></th>}
+                {tab !== 'equipment' && <th className="py-2 pr-3 font-medium">{t('cil.col.sku')}</th>}
+                <th className="py-2 pr-3 font-medium">{t('cil.col.name')}</th>
+                {tab === 'other' && <th className="py-2 pr-3 font-medium">{t('cil.col.kind')}</th>}
+                <th className="py-2 pr-3 font-medium">{t('cil.col.category')}</th>
                 {tab === 'equipment' && canSeeOwnership && (
                   <>
-                    <th className="py-2 pr-3 font-medium">Owned</th>
-                    <th className="py-2 pr-3 text-right font-medium">Available today</th>
+                    <th className="py-2 pr-3 font-medium">{t('cil.col.owned')}</th>
+                    <th className="py-2 pr-3 text-right font-medium">{t('cil.col.available')}</th>
                   </>
                 )}
-                {tab !== 'equipment' && <th className="py-2 pr-3 font-medium">Unit</th>}
-                {canSeeRates && tab !== 'crew' && <th className="py-2 pr-3 text-right font-medium">Rate / day</th>}
-                {canSeeRates && tab !== 'equipment' && <th className="py-2 pr-3 text-right font-medium">Cost / day</th>}
-                {canSeeRates && tab === 'crew' && <th className="py-2 pr-3 text-right font-medium">Rate / day</th>}
-                {tab === 'crew' && can('parties.view') && <th className="py-2 pr-3 text-right font-medium">People</th>}
-                {tab === 'equipment' && <th className="py-2 pr-3 font-medium">Status</th>}
+                {tab !== 'equipment' && <th className="py-2 pr-3 font-medium">{t('cil.col.unit')}</th>}
+                {canSeeRates && tab !== 'crew' && <th className="py-2 pr-3 text-right font-medium">{t('cil.col.rate')}</th>}
+                {canSeeRates && tab !== 'equipment' && <th className="py-2 pr-3 text-right font-medium">{t('cil.col.cost')}</th>}
+                {canSeeRates && tab === 'crew' && <th className="py-2 pr-3 text-right font-medium">{t('cil.col.rate')}</th>}
+                {tab === 'crew' && can('parties.view') && <th className="py-2 pr-3 text-right font-medium">{t('cil.col.people')}</th>}
+                {tab === 'equipment' && <th className="py-2 pr-3 font-medium">{t('cil.col.status')}</th>}
               </tr>
             </thead>
             <tbody>
@@ -465,18 +464,18 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                     )}
                     {!item.is_active && (
                       <span className="ml-2 rounded bg-bg-secondary px-1.5 py-0.5 text-xs text-text-tertiary">
-                        retired
+                        {t('cil.retired')}
                       </span>
                     )}
                     {tab === 'equipment' && ownedNow && summary && (
                       <span data-testid="catalog-row-counts" className="block text-xs text-text-tertiary">
-                        {deviceCountsSentence(summary.counts)}
+                        {deviceCountsSentence(summary.counts, t)}
                       </span>
                     )}
                   </td>
                   {tab === 'other' && (
                     <td className="py-2 pr-3 text-text-secondary">
-                      {KIND_LABELS[item.kind] ?? item.kind}
+                      {kindLabel(item.kind, t)}
                     </td>
                   )}
                   <td className="py-2 pr-3 text-text-secondary">
@@ -485,7 +484,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                   {tab === 'equipment' && canSeeOwnership && (
                     <>
                       <td data-testid="catalog-row-owned" className="py-2 pr-3 text-text-secondary">
-                        {ownedNow ? summary!.quantity_owned : 'renting in'}
+                        {ownedNow ? summary!.quantity_owned : t('cil.rentingIn')}
                       </td>
                       <td data-testid="catalog-row-available" className="py-2 pr-3 text-right text-text-secondary">
                         {ownedNow ? summary!.available_today : '—'}
@@ -525,7 +524,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                   )}
                   {tab === 'equipment' && (
                     <td data-testid="catalog-row-status" className="py-2 pr-3 text-xs text-text-secondary">
-                      {!item.is_active ? 'retired' : summary && !summary.is_active ? 'no longer owned' : 'active'}
+                      {!item.is_active ? t('cil.retired') : summary && !summary.is_active ? t('cil.st.noLonger') : t('cil.st.active')}
                     </td>
                   )}
                 </tr>
@@ -535,14 +534,13 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
           </table>
           {tab === 'crew' && canEdit && (
             <p data-testid="catalog-crew-rates-help" className="mt-3 text-xs text-text-tertiary">
-              A role&rsquo;s cost per day is the typical rate its people cost unless they have their own. Open a
-              role and change it on its Rates tab.
+              {t('cil.crewHelp')}
             </p>
           )}
 
           <div className="mt-4 flex items-center justify-between text-xs text-text-secondary">
             <span data-testid="catalog-total">
-              {page?.total} item{page?.total === 1 ? '' : 's'}
+              {t('cil.total', { count: page?.total ?? 0 })}
             </span>
             <div className="flex gap-2">
               <button
@@ -551,7 +549,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                 onClick={() => setOffset(Math.max(0, offset - limit))}
                 className="rounded border border-border px-2 py-1 disabled:opacity-40"
               >
-                Previous
+                {t('cil.prev')}
               </button>
               <button
                 type="button"
@@ -559,7 +557,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                 onClick={() => setOffset(offset + limit)}
                 className="rounded border border-border px-2 py-1 disabled:opacity-40"
               >
-                Next
+                {t('cil.next')}
               </button>
             </div>
           </div>
@@ -567,7 +565,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
       )}
       {tab === 'spaces' && (
         <p data-testid="catalog-spaces-later" className="mt-6 text-sm text-text-secondary">
-          A planner for spaces comes later.
+          {t('cil.spacesLater')}
         </p>
       )}
       </>

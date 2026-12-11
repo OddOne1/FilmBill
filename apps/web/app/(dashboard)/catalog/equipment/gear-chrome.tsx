@@ -2,6 +2,7 @@
 
 import { usePermissions } from "@/hooks/use-permissions";
 import { resolveApiMediaUrl } from "@/lib/utils";
+import { useT, type TranslateFn } from "@/components/shared/i18n-provider";
 
 /**
  * What every gear screen shares: who may do what, and the sentences that say
@@ -20,30 +21,29 @@ export function useGearAccess() {
   };
 }
 
-export function GearNoAccess({ title = "Equipment" }: { title?: string }) {
+export function GearNoAccess({ title }: { title?: string }) {
+  const t = useT();
   return (
     <div className="p-8">
-      <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
+      <h1 className="text-lg font-semibold text-text-primary">{title ?? t("gc.title")}</h1>
       <p
         data-testid="gear-no-access"
         className="mt-2 text-sm text-text-secondary"
       >
-        You do not have access to this company&rsquo;s gear list. An owner or
-        administrator can change that under Settings → Company → Members.
+        {t("gc.noAccess")}
       </p>
     </div>
   );
 }
 
 export function GearReadOnlyNotice() {
+  const t = useT();
   return (
     <p
       data-testid="gear-read-only"
       className="mt-4 rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary"
     >
-      You can see what you own but not change it — the quantity, serial numbers
-      and the rest of the ownership need the gear edit permission. An owner or administrator can grant it
-      under Settings → Company → Members.
+      {t("gc.readOnly")}
     </p>
   );
 }
@@ -63,6 +63,11 @@ export function amountForApi(text: string): string | null {
  *  Refused with a sentence rather than guessed, as the CSV imports do. */
 export function amountIsAmbiguous(text: string): boolean {
   return /^-?\d{1,3}(\.\d{3})+$/.test(text.replace(/\s/g, ""));
+}
+
+/** The same sentence in the reader's language. */
+export function ambiguousAmountText(t: TranslateFn): string {
+  return t("gc.ambiguous");
 }
 
 export const AMBIGUOUS_AMOUNT =

@@ -3,6 +3,7 @@
 import * as React from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api, ApiError } from "@/lib/api";
+import { useT } from "@/components/shared/i18n-provider";
 import {
   deviceCountsSentence,
   isRemoved,
@@ -41,6 +42,7 @@ export function UnitsTab({
   currency: string;
   onDevice: (next: DeviceDetail, message: string) => void;
 }) {
+  const t = useT();
   const [showRemoved, setShowRemoved] = React.useState(false);
   const [adding, setAdding] = React.useState(false);
   const [skipped, setSkipped] = React.useState<DeviceUnitsAddResult["skipped"]>(
@@ -53,7 +55,7 @@ export function UnitsTab({
   return (
     <section data-testid="units-tab" className="mt-5">
       <p data-testid="units-counts" className="text-sm text-text-secondary">
-        {deviceCountsSentence(device.counts)}
+        {deviceCountsSentence(device.counts, t)}
       </p>
       <label className="mt-2 inline-flex items-center gap-2 text-xs text-text-secondary">
         <input

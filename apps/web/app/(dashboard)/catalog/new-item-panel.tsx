@@ -3,9 +3,11 @@
 import * as React from 'react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
+import { useT } from '@/components/shared/i18n-provider'
+import { kindLabel } from '@/lib/item-kinds'
 import { usePermissions } from '@/hooks/use-permissions'
 import type { ItemCategory, ItemKind, Unit } from '@/types'
-import { AMBIGUOUS_AMOUNT, amountForApi, amountIsAmbiguous } from './equipment/gear-chrome'
+import { ambiguousAmountText, amountForApi, amountIsAmbiguous } from './equipment/gear-chrome'
 import { useItemNameLanguages } from '@/hooks/use-item-name-languages'
 import { ItemNameFields, nameProblem } from './item-name-fields'
 
@@ -44,6 +46,7 @@ export function NewItemPanel({
   onClose: () => void
   onCreated: () => Promise<void>
 }) {
+  const t = useT()
   const [nameEn, setNameEn] = React.useState('')
   const [nameDe, setNameDe] = React.useState('')
   const { germanRequired } = useItemNameLanguages()
@@ -64,11 +67,11 @@ export function NewItemPanel({
   const [saving, setSaving] = React.useState(false)
 
   const ownable = kind === 'equipment_rental' && canOwn
-  const why = nameProblem({ nameEn, nameDe, germanRequired })
+  const why = nameProblem({ nameEn, nameDe, germanRequired, t })
     ?? (ownable && owned && !/^\d+$/.test(quantity.trim())
-      ? 'The quantity you own is a whole number — 0 is fine.'
+      ? t('cnp.qtyWhole')
       : ownable && owned && canSeePrice && amountIsAmbiguous(purchasePrice)
-        ? AMBIGUOUS_AMOUNT
+        ? ambiguousAmountText(t)
         : null)
 
   const submit = async (event: React.FormEvent) => {
@@ -108,7 +111,7 @@ export function NewItemPanel({
       })
       await onCreated()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not save the item')
+      setError(err instanceof ApiError ? err.detail : t('cnp.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -120,7 +123,7 @@ export function NewItemPanel({
       data-testid="catalog-new-item-form"
       className="mt-5 rounded-md border border-border bg-bg-secondary p-4"
     >
-      <h2 className="text-sm font-semibold text-text-primary">New item</h2>
+      <h2 className="text-sm font-semibold text-text-primary">{t('cnp.title')}</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <ItemNameFields
           nameEn={nameEn}
@@ -131,7 +134,7 @@ export function NewItemPanel({
           testIdPrefix="catalog-new-item-name"
         />
         <label className="text-xs text-text-secondary">
-          SKU <span className="text-text-tertiary">(optional)</span>
+          {t('cnp.sku')} <span className="text-text-tertiary">{t('cnp.optional')}</span>
           <Input
             value={sku}
             onChange={(event) => setSku(event.target.value)}
@@ -139,7 +142,7 @@ export function NewItemPanel({
           />
         </label>
         <label className="text-xs text-text-secondary">
-          Kind
+          {t('cnp.kind')}
           <select
             value={kind}
             onChange={(event) => setKind(event.target.value as ItemKind)}
@@ -147,19 +150,19 @@ export function NewItemPanel({
           >
             {KINDS.map((value) => (
               <option key={value} value={value}>
-                {KIND_LABELS[value]}
+                {kindLabel(value, t)}
               </option>
             ))}
           </select>
         </label>
         <label className="text-xs text-text-secondary">
-          Category
+          {t('cnp.category')}
           <select
             value={categoryId}
             onChange={(event) => setCategoryId(event.target.value)}
             className="mt-1 w-full rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
           >
-            <option value="">None</option>
+            <option value="">{t('cnp.none')}</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.path || category.name}
@@ -168,13 +171,13 @@ export function NewItemPanel({
           </select>
         </label>
         <label className="text-xs text-text-secondary">
-          Unit
+          {t('cnp.unit')}
           <select
             value={unitId}
             onChange={(event) => setUnitId(event.target.value)}
             className="mt-1 w-full rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
           >
-            <option value="">None</option>
+            <option value="">{t('cnp.none')}</option>
             {units.map((unit) => (
               <option key={unit.id} value={unit.id}>
                 {unit.label}
@@ -184,7 +187,7 @@ export function NewItemPanel({
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="text-xs text-text-secondary">
-            Rate / day
+            {t('cnp.rate')}
             <Input
               value={billRate}
               onChange={(event) => setBillRate(event.target.value)}
@@ -193,7 +196,7 @@ export function NewItemPanel({
             />
           </label>
           <label className="text-xs text-text-secondary">
-            Cost / day
+            {t('cnp.cost')}
             <Input
               value={costRate}
               onChange={(event) => setCostRate(event.target.value)}
@@ -213,12 +216,12 @@ export function NewItemPanel({
               checked={owned}
               onChange={(event) => setOwned(event.target.checked)}
             />
-            I own this
+            {t('cnp.own')}
           </label>
           {owned ? (
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <label className="text-xs text-text-secondary">
-                Quantity owned
+                {t('cnp.qty')}
                 <Input
                   data-testid="catalog-new-item-quantity"
                   inputMode="numeric"
@@ -229,7 +232,7 @@ export function NewItemPanel({
               </label>
               {canSeePrice && (
                 <label className="text-xs text-text-secondary">
-                  Purchase price (net, each)
+                  {t('cnp.price')}
                   <Input
                     data-testid="catalog-new-item-purchase-price"
                     inputMode="decimal"
@@ -240,7 +243,7 @@ export function NewItemPanel({
                 </label>
               )}
               <label className="text-xs text-text-secondary">
-                Purchased on
+                {t('cnp.date')}
                 <Input
                   type="date"
                   data-testid="catalog-new-item-purchase-date"
@@ -252,7 +255,7 @@ export function NewItemPanel({
             </div>
           ) : (
             <p data-testid="catalog-new-item-renting-in" className="mt-2 text-xs text-text-tertiary">
-              Renting in: the item can be priced and used in budgets; nothing is recorded as owned.
+              {t('cnp.rentingIn')}
             </p>
           )}
         </fieldset>
@@ -271,14 +274,14 @@ export function NewItemPanel({
           disabled={saving || why !== null}
           className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          {saving ? 'Saving…' : 'Save item'}
+          {saving ? t('cnp.saving') : t('cnp.save')}
         </button>
         <button
           type="button"
           onClick={onClose}
           className="rounded-md border border-border px-3 py-1.5 text-sm text-text-secondary"
         >
-          Cancel
+          {t('cnp.cancel')}
         </button>
       </div>
       {why && (

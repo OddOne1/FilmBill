@@ -80,3 +80,7 @@ Everything under `projects/[id]/budgets/[budgetId]/`: the page and top sheet (`b
 ## Vocabulary decision: strip = Zeitraum
 
 Mathias chose "Zeitraum" (2026-12-11) for the calendar's strip. A budget section stays "Abschnitt", so the two words no longer collide. All strip keys (`cal.*`, `sp.*`, `sl.*`, `sc.*`, `sg.*`, `pc.*`, `pg.*`, `dt.*`, `ca.*`, `pl.*`, `lf.*`, `cs.*`, `cb.*`) say Zeitraum.
+
+## Slice 16: catalog list and shared helpers
+
+The five catalog tabs and their list, the new-item form, the item name fields, the gear no-access/read-only notices, the owned-device counts sentence, the gear planner (traffic-light words via `lightWord(light, t)`; the English `LIGHT_WORD` map stays) and the shared catalogue picker window. German for item kinds reuses `ik.*`. `AMBIGUOUS_AMOUNT` stays for the files not yet translated; new code uses `ambiguousAmountText(t)`. Tests: `catalog/__tests__/catalog-german.test.tsx`, `lib/__tests__/device-counts.test.ts`.

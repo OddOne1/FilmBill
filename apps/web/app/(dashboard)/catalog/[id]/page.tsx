@@ -32,6 +32,7 @@ import { PeopleTab } from './people-tab'
 import { useItemNameLanguages } from '@/hooks/use-item-name-languages'
 import { ItemPicture } from '../item-picture'
 import { ItemNameFields, nameProblem } from '../item-name-fields'
+import { useT } from '@/components/shared/i18n-provider'
 
 /**
  * One catalog item: what it is, and what it costs — and, for equipment, what
@@ -449,6 +450,7 @@ function ItemFields({
   onSaved: (item: Item) => void
   onError: (message: string) => void
 }) {
+  const t = useT()
   const [draft, setDraft] = React.useState({
     sku: item.sku ?? '',
     name_en: item.name_en,
@@ -472,6 +474,7 @@ function ItemFields({
     nameEn: draft.name_en,
     nameDe: draft.name_de,
     germanRequired: germanRequired && !!(item.name_de ?? '').trim(),
+    t,
   })
 
   const submit = async (event: React.FormEvent) => {
