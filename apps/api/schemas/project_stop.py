@@ -87,6 +87,16 @@ class StopUpdate(BaseModel):
     position: Optional[int] = Field(default=None, ge=0)
 
 
+class StopDuplicate(BaseModel):
+    """Start a new stop from an existing one. `start_date` is where the first
+    strip of the copy begins; required when the stop has strips."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=255)
+    start_date: Optional[dt.date] = None
+
+
 class StopMoveRequest(BaseModel):
     """Preview a move, or carry it out.
 
@@ -193,3 +203,10 @@ class ProjectFigures(BaseModel):
     overall_quoted_net: Optional[Money] = None
     stops_quoted_net: Optional[Money] = None
     difference_net: Optional[Money] = None
+
+
+class StopDuplicateResponse(BaseModel):
+    stop: StopResponse
+    strips: int
+    budgets: int
+    notes: list[str]

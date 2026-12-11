@@ -4475,5 +4475,14 @@
   "tx.i.countsHint": "Tage. Standard {days} – das Doppelte des Intervalls, sodass ein verpasster Zyklus niemanden aus der Prüfung nimmt, zwei aber schon. Leer bedeutet für immer.",
   "tx.i.forever": "für immer",
   "tx.i.readOnly": "Sie können das lesen, aber nicht ändern – das Bearbeiten der Unternehmenseinstellungen erfordert die Berechtigung für die Einstellungen.",
-  "tx.i.readOnly@du": "Du kannst das lesen, aber nicht ändern – das Bearbeiten der Unternehmenseinstellungen erfordert die Berechtigung für die Einstellungen."
+  "tx.i.readOnly@du": "Du kannst das lesen, aber nicht ändern – das Bearbeiten der Unternehmenseinstellungen erfordert die Berechtigung für die Einstellungen.",
+  "stops.duplicate": "Duplizieren …",
+  "stops.duplicateTitle": "Neuen Eintrag ({word}) aus {name} anlegen",
+  "stops.duplicateHint": "Die Streifen wandern auf das neue Startdatum und behalten ihren Abstand. Das neueste Budget wird ohne Extras kopiert. Crew, Equipment, Hotels und Callsheets werden nicht kopiert.",
+  "stops.duplicateName": "Name des neuen Eintrags ({word})",
+  "stops.duplicateStart": "Erster Streifen beginnt am",
+  "stops.duplicateNameFirst": "Zuerst einen Namen für den neuen Eintrag ({word}) eingeben.",
+  "stops.duplicateDateFirst": "Zuerst den Tag wählen, an dem der erste Streifen beginnen soll; die anderen Streifen behalten ihren Abstand dazu.",
+  "stops.duplicateGo": "Duplizieren",
+  "stops.duplicated": "{name} wurde angelegt. Streifen kopiert: {strips}, Budgets kopiert: {budgets}."
 }

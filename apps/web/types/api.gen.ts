@@ -8228,6 +8228,28 @@ export interface paths {
         patch: operations["update_stop_projects__project_id__stops__stop_id__patch"];
         trace?: never;
     };
+    "/projects/{project_id}/stops/{stop_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Duplicate Stop
+         * @description A new stop that starts from this one: its strips shifted to the new
+         *     start date and a copy of its newest budget (only when the caller may edit
+         *     budgets). Crew, gear, hotel stays, call sheets and documents stay behind.
+         */
+        post: operations["duplicate_stop_projects__project_id__stops__stop_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/stops/{stop_id}/restore": {
         parameters: {
             query?: never;
@@ -21336,6 +21358,27 @@ export interface components {
              * @enum {string}
              */
             status: "planning" | "confirmed" | "done" | "cancelled";
+        };
+        /**
+         * StopDuplicate
+         * @description Start a new stop from an existing one. `start_date` is where the first
+         *     strip of the copy begins; required when the stop has strips.
+         */
+        StopDuplicate: {
+            /** Name */
+            name: string;
+            /** Start Date */
+            start_date?: string | null;
+        };
+        /** StopDuplicateResponse */
+        StopDuplicateResponse: {
+            /** Budgets */
+            budgets: number;
+            /** Notes */
+            notes: string[];
+            stop: components["schemas"]["StopResponse"];
+            /** Strips */
+            strips: number;
         };
         /**
          * StopFigures
@@ -37752,6 +37795,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StopResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_stop_projects__project_id__stops__stop_id__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                stop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopDuplicate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopDuplicateResponse"];
                 };
             };
             /** @description Validation Error */

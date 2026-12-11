@@ -425,3 +425,97 @@ def apply_move(db: Session, membership, plan: MovePlan, *, actor: audit.Actor, r
         )
         changed += 1
     return changed
+
+
+# ─── Duplicate a stop ───────────────────────────────────────────────────────
+
+STOP_DUPLICATED = "project_stop.duplicated"
+
+
+@dataclass
+class DuplicateResult:
+    stop: ProjectStop
+    strips: int
+    budgets: int
+    notes: list[str] = field(default_factory=list)
+
+
+def duplicate_stop(
+    db: Session,
+    membership,
+    project: Project,
+    source: ProjectStop,
+    *,
+    name: str,
+    start_date: Optional[date],
+    actor: audit.Actor,
+    copy_budget: bool,
+) -> DuplicateResult:
+    """A new stop that starts from `source`: its strips and their days shifted
+    so the first one starts on `start_date`, and a copy of its newest budget.
+
+    Not copied, and the result says so: crew bookings (a person is booked for
+    dates, and the new dates are somebody else's question), gear bookings,
+    hotel stays and call sheets, and the documents, which belong to the stop
+    they were made in. The copy of the budget is unlocked and has no extras
+    (`budget_service.duplicate`).
+    """
+    from . import budget_service, calendar_service
+
+    strips = (
+        scoped(db.query(ProjectBlock), membership)
+        .filter(
+            ProjectBlock.project_id == project.id,
+            ProjectBlock.stop_id == source.id,
+            ProjectBlock.is_active.is_(True),
+        )
+        .order_by(ProjectBlock.start_date, ProjectBlock.position)
+        .all()
+    )
+    if strips and start_date is None:
+        raise StopError(
+            f"{source.name} has strips, so the copy needs a start date. Choose the day its first strip should start."
+        )
+    new = create_stop(
+        db, membership, project, name=name, status="planning", client_party_id=source.client_party_id, notes=source.notes
+    )
+    audit.record(
+        db, actor, new, STOP_CREATED, None, audit.snapshot(new, STOP_AUDITED), fields=STOP_AUDITED,
+        reason=f"Copied from {source.name}",
+    )
+    first = strips[0].start_date if strips else None
+    for strip in strips:
+        # `duplicate_block` shifts every strip by the same offset: the new start of
+        # this strip is its old start plus the distance between the first strips.
+        shifted = strip.start_date + (start_date - first)
+        copy, _ = calendar_service.duplicate_block(db, membership, project, strip, shifted, actor=actor)
+        copy.stop_id = new.id
+    db.flush()
+
+    budgets = 0
+    notes: list[str] = []
+    if copy_budget:
+        newest = (
+            scoped(db.query(Budget), membership)
+            .filter(Budget.project_id == project.id, Budget.stop_id == source.id, Budget.is_active.is_(True))
+            .order_by(Budget.created_at.desc())
+            .first()
+        )
+        if newest is not None:
+            clone = budget_service.duplicate(db, membership, newest, name=newest.name)
+            clone.stop_id = new.id
+            db.flush()
+            audit.record(
+                db, actor, clone, budget_service.BUDGET_DUPLICATED, None,
+                {"copied_from": str(newest.id), "copied_from_name": newest.name, "name": clone.name},
+            )
+            budgets = 1
+    else:
+        notes.append("The budget was not copied: you may not edit budgets.")
+    notes.append("Crew, gear, hotel stays and call sheets were not copied. Book them for the new dates.")
+    audit.record(
+        db, actor, new, STOP_DUPLICATED, None,
+        {"copied_from": str(source.id), "copied_from_name": source.name, "strips": len(strips), "budgets": budgets},
+        reason=f"Copied from {source.name}",
+    )
+    return DuplicateResult(stop=new, strips=len(strips), budgets=budgets, notes=notes)
