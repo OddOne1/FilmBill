@@ -15,7 +15,9 @@ import {
   minDate,
   type IsoDate,
 } from '@/lib/calendar-dates'
-import { dateAtPointer, dayByDate, stripName, typeColour, typeLabel, typeText } from './shared'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
+import { dateAtPointer, dayByDate, typeColour, typeText, useCalendarWords } from './shared'
 import { crewCountsText } from './strip-crew'
 import { gearCountsText } from './strip-gear'
 
@@ -70,6 +72,7 @@ export interface MonthGridProps {
 
 export function MonthGrid(props: MonthGridProps) {
   const { month, weeks, strips, canEdit } = props
+  const t = useT()
   const [drag, setDrag] = React.useState<Drag | null>(null)
   const dragRef = React.useRef<Drag | null>(null)
   // The click that follows a finished drag is not a click on what it ended
@@ -147,12 +150,12 @@ export function MonthGrid(props: MonthGridProps) {
   const draggingId = drag && drag.kind !== 'create' && drag.moved ? drag.strip.id : null
 
   return (
-    <div data-testid="month-grid" role="grid" aria-label="Calendar" className="select-none overflow-hidden rounded-md border border-border">
+    <div data-testid="month-grid" role="grid" aria-label={t('cal.grid')} className="select-none overflow-hidden rounded-md border border-border">
       <div role="row" className="grid grid-cols-[2.75rem_repeat(7,minmax(0,1fr))] border-b border-border bg-bg-secondary text-[11px] font-medium text-text-tertiary">
-        <div role="columnheader" className="px-1 py-1.5 text-center">Wk</div>
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name, index) => (
+        <div role="columnheader" className="px-1 py-1.5 text-center">{t('cal.week')}</div>
+        {['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((name, index) => (
           <div key={name} role="columnheader" className={cn('px-2 py-1.5', index >= 5 && 'text-text-tertiary')}>
-            {name}
+            {t(`cal.wd.${name}` as MessageKey)}
           </div>
         ))}
       </div>
@@ -225,12 +228,12 @@ export function MonthGrid(props: MonthGridProps) {
                     </span>
                     {date === props.projectStart && (
                       <span data-testid="project-start-mark" className="rounded bg-bg-tertiary px-1 text-[10px] text-text-secondary">
-                        Start
+                        {t('cal.start')}
                       </span>
                     )}
                     {props.projectEnd && date === props.projectEnd && (
                       <span data-testid="project-end-mark" className="rounded bg-bg-tertiary px-1 text-[10px] text-text-secondary">
-                        End
+                        {t('cal.end')}
                       </span>
                     )}
                   </div>
@@ -312,6 +315,8 @@ function StripBar({
   onPointerDown: (event: React.PointerEvent, kind: 'move' | 'start' | 'end') => void
   onOpen: (date: IsoDate | null) => void
 }) {
+  const t = useT()
+  const { typeLabel, stripName } = useCalendarWords()
   const { strip, startCol, endCol, lane, continuesLeft, continuesRight } = segment
   const days = dayByDate(strip)
   const dates = datesBetween(week[startCol], week[endCol])
@@ -327,7 +332,7 @@ function StripBar({
       data-strip-id={strip.id}
       data-kind={strip.kind}
       data-lane={lane}
-      aria-label={`${name}${where}, ${strip.start_date} to ${strip.end_date}`}
+      aria-label={t('cal.barAria', { name, where, from: strip.start_date, to: strip.end_date })}
       aria-pressed={selected}
       onPointerDown={(event) => onPointerDown(event, 'move')}
       onClick={(event) => {
@@ -371,7 +376,7 @@ function StripBar({
             )}
           >
             {day?.type === 'travel' && (
-              <Plane aria-label="Travel day" className="absolute right-0.5 top-1/2 h-3 w-3 -translate-y-1/2 text-white" />
+              <Plane aria-label={t('cal.travelDay')} className="absolute right-0.5 top-1/2 h-3 w-3 -translate-y-1/2 text-white" />
             )}
           </span>
         )
@@ -382,22 +387,22 @@ function StripBar({
             {name}
             {strip.location && <span className="font-normal opacity-90">{where}</span>}
           </span>
-          {strip.kind === 'day' && <span className="sr-only"> ({typeLabel(strip.type)} day)</span>}
+          {strip.kind === 'day' && <span className="sr-only"> {t('cal.srDay', { type: typeLabel(strip.type) })}</span>}
           {crew && (crew.booked > 0 || crew.scheduled > 0) && (
             <span data-testid="strip-crew-badge" className="ml-1.5 shrink-0 rounded bg-black/25 px-1 font-normal">
-              {crewCountsText(crew)}
+              {crewCountsText(crew, t)}
             </span>
           )}
           {crew && crew.with_clashes > 0 && (
-            <AlertTriangle data-testid="strip-crew-clash-marker" aria-label="Crew clash" className="ml-1 h-3 w-3 shrink-0" />
+            <AlertTriangle data-testid="strip-crew-clash-marker" aria-label={t('cal.crewClash')} className="ml-1 h-3 w-3 shrink-0" />
           )}
           {gear && (gear.booked > 0 || gear.scheduled > 0) && (
             <span data-testid="strip-gear-badge" className="ml-1.5 shrink-0 rounded bg-black/25 px-1 font-normal">
-              Gear: {gearCountsText(gear)}
+              {t('cal.gearBadge', { counts: gearCountsText(gear, t) })}
             </span>
           )}
           {gear && gear.overbooked > 0 && (
-            <AlertTriangle data-testid="strip-gear-overbooked-marker" aria-label="Gear overbooked" className="ml-1 h-3 w-3 shrink-0 text-status-error" />
+            <AlertTriangle data-testid="strip-gear-overbooked-marker" aria-label={t('cal.gearOverbooked')} className="ml-1 h-3 w-3 shrink-0 text-status-error" />
           )}
         </span>
       )}

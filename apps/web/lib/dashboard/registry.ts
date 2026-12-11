@@ -1,6 +1,7 @@
 import type * as React from 'react'
-import { Bell, CalendarDays, LayoutGrid, ListChecks } from 'lucide-react'
+import { Bell, CalendarDays, CalendarRange, LayoutGrid, ListChecks } from 'lucide-react'
 import type { MessageKey } from '@/lib/i18n/keys'
+import { CalendarWidget } from '@/components/dashboard/widgets/calendar'
 import { MyScheduleWidget } from '@/components/dashboard/widgets/my-schedule'
 import { NotificationsWidget } from '@/components/dashboard/widgets/notifications'
 import { ShortcutsWidget } from '@/components/dashboard/widgets/shortcuts'
@@ -40,6 +41,12 @@ export const WIDGET_VIEWS: Record<string, WidgetView> = {
     icon: Bell,
     Component: NotificationsWidget,
   },
+  calendar: {
+    title: 'dashboard.widgetCalendar',
+    description: 'dashboard.widgetCalendarText',
+    icon: CalendarRange,
+    Component: CalendarWidget,
+  },
   my_schedule: {
     title: 'dashboard.widgetMySchedule',
     description: 'dashboard.widgetMyScheduleText',
@@ -52,4 +59,13 @@ export const WIDGET_VIEWS: Record<string, WidgetView> = {
 export const SETTING_LABELS: Record<string, MessageKey> = {
   rows: 'dashboard.settingRows',
   project: 'dashboard.settingProject',
+  days: 'dashboard.settingDays',
+  due: 'dashboard.settingDue',
+}
+
+/** Option names of settings that are a choice between words. A number is its
+ *  own name and needs none. */
+export const CHOICE_LABELS: Record<string, MessageKey> = {
+  on: 'dashboard.choiceOn',
+  off: 'dashboard.choiceOff',
 }

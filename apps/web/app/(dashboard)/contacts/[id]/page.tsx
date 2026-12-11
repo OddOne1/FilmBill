@@ -21,6 +21,8 @@ import { CountrySelect } from '@/components/ui/country-select'
 import { countryLabel } from '@/lib/countries'
 import { CompanyCountryLink } from '@/components/settings/company-country-link'
 import { usePermissions } from '@/hooks/use-permissions'
+import { useT, useIntlLocale, type TranslateFn } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type {
   Party,
   PartyTaxId,
@@ -49,50 +51,40 @@ import type {
 
 type Tab = 'basics' | 'addresses' | 'contacts' | 'hierarchy' | 'tax' | 'banking'
 
-const TABS: [Tab, string][] = [
-  ['basics', 'Basics'],
-  ['addresses', 'Addresses'],
+const TABS: Tab[] = [
+  'basics',
+  'addresses',
   // P1b-4: "Contacts" is the whole screen now; this tab holds emails and phones.
-  ['contacts', 'Phone & email'],
-  ['hierarchy', 'Hierarchy'],
-  ['tax', 'Tax'],
-  ['banking', 'Banking'],
+  'contacts',
+  'hierarchy',
+  'tax',
+  'banking',
 ]
 
-/** The sentence beside each derivation reason, in the server's own terms. */
-/** What each kind of identifier is called, in words. */
-const TAX_ID_LABELS: Record<string, string> = {
-  vat: 'VAT identification number',
-  uid_ch: 'Swiss UID',
-  abn: 'Australian Business Number',
-  ein: 'US EIN',
-  tax_number: 'tax number',
-  company_register: 'company register number',
-  other: 'identifier',
+/** What each kind of identifier is called, in words: `cd.taxid.<kind>`. */
+const TAX_ID_KINDS = ['vat', 'uid_ch', 'abn', 'ein', 'tax_number', 'company_register', 'other']
+
+/** The words for a kind of identifier. */
+function taxIdKindLabel(t: TranslateFn, kind: string): string {
+  return TAX_ID_KINDS.includes(kind) ? t(`cd.taxid.${kind}` as MessageKey) : kind
 }
 
 /** Mirrors `vat_like_kinds` in the tax-ID data: the kinds one of which is
  *  THE number a document uses. Only decides whether the direct field shows. */
 const VAT_LIKE_KINDS = ['vat', 'uid_ch', 'abn']
 
-const BUYER_REASONS: Record<string, string> = {
-  explicit: 'set by hand on this contact',
-  organisation: 'an organisation, or somebody inside one',
-  person_with_vat_id: 'a person with a VAT ID — a sole trader',
-  sole_proprietor: 'a person who also works as a business (sole proprietor)',
-  explicit_without_tax_id:
-    'set explicitly as a business, with no tax identifier on file',
-  person: 'a person with no VAT ID',
-}
+/** Why a contact counts as a business or private: `cd.buyer.<reason>`. */
+const BUYER_REASONS = ['explicit', 'organisation', 'person_with_vat_id', 'sole_proprietor', 'explicit_without_tax_id', 'person']
 
 export default function PartyDetailPage() {
+  const t = useT()
   const params = useParams<{ id: string }>()
   const partyId = params?.id
   const { can, loaded } = usePermissions()
   const canEdit = can('parties.edit')
 
   // UI-3 part 5: the tab is held in the address (`?tab=tax`).
-  const [tab, setTab] = useUrlParam<Tab>('tab', 'basics', { allowed: TABS.map(([key]) => key) })
+  const [tab, setTab] = useUrlParam<Tab>('tab', 'basics', { allowed: TABS })
   const [party, setParty] = React.useState<Party | null>(null)
   const [resolved, setResolved] = React.useState<ResolvedRecipient | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -112,13 +104,13 @@ export default function PartyDetailPage() {
         setError(null)
       } catch (err) {
         setError(
-          err instanceof ApiError ? err.detail : 'This contact could not be loaded. Try again.',
+          err instanceof ApiError ? err.detail : t('cd.loadFailed'),
         )
       } finally {
         setLoading(false)
       }
     },
-    [partyId],
+    [partyId, t],
   )
 
   React.useEffect(() => {
@@ -130,7 +122,7 @@ export default function PartyDetailPage() {
     return (
       <div className="flex items-center gap-2 p-8 text-sm text-text-tertiary">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Loading…
+        {t('common.loading')}
       </div>
     )
   }
@@ -142,10 +134,10 @@ export default function PartyDetailPage() {
           role="alert"
           className="rounded-md border border-status-error/40 bg-status-error/10 px-3 py-2 text-sm text-status-error"
         >
-          {error ?? 'This contact could not be loaded. Try again.'}
+          {error ?? t('cd.loadFailed')}
         </p>
         <Link href="/contacts" className="mt-4 inline-block text-sm text-accent">
-          Back to contacts
+          {t('cd.back')}
         </Link>
       </div>
     )
@@ -154,7 +146,7 @@ export default function PartyDetailPage() {
   return (
     <div className="max-w-5xl p-8">
       <Link href="/contacts" className="text-xs text-text-tertiary hover:text-text-primary">
-        ← Contacts
+        {t('cd.backArrow')}
       </Link>
       <div className="mt-2 flex items-start justify-between gap-4">
         <div>
@@ -171,9 +163,9 @@ export default function PartyDetailPage() {
             </p>
           )}
           <p className="mt-1 text-sm text-text-secondary">
-            {party.type}
+            {['organisation', 'department', 'person'].includes(party.type) ? t(`ct.type.${party.type}` as MessageKey) : party.type}
             {party.party_number && ` · ${party.party_number}`}
-            {!party.is_active && ' · archived'}
+            {!party.is_active && t('cd.archivedSuffix')}
           </p>
         </div>
         {canEdit && (
@@ -183,9 +175,7 @@ export default function PartyDetailPage() {
 
       {!canEdit && (
         <p className="mt-4 rounded-md border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary">
-          You can read this contact but not change it — editing needs
-          permission to edit contacts. An owner or administrator can grant it
-          under Settings → Company → Members.
+          {t('cd.readOnly')}
         </p>
       )}
 
@@ -195,11 +185,8 @@ export default function PartyDetailPage() {
           data-testid="party-name-not-split"
           className="mt-4 rounded-md border border-status-warning/40 bg-status-warning/10 px-3 py-2 text-xs text-status-warning"
         >
-          Name not split into first and last yet. This person is stored as
-          “{party.name}”.{' '}
-          {canEdit
-            ? 'Enter the first, middle and last name on the Basics tab; the displayed name follows.'
-            : 'Somebody who can edit contacts can enter the parts.'}
+          {t('cd.notSplit', { name: party.name })}{' '}
+          {canEdit ? t('cd.notSplitEdit') : t('cd.notSplitRead')}
         </p>
       )}
 
@@ -213,15 +200,15 @@ export default function PartyDetailPage() {
             >
               {entry.detail}{' '}
               <Link href={`/contacts/${entry.party_id}`} className="underline">
-                Open it
+                {t('cd.openIt')}
               </Link>
             </li>
           ))}
         </ul>
       )}
 
-      <div role="tablist" aria-label="Contact" className="mt-5 flex gap-1 border-b border-border">
-        {TABS.map(([value, label]) => (
+      <div role="tablist" aria-label={t('cd.contactAria')} className="mt-5 flex gap-1 border-b border-border">
+        {TABS.map((value) => (
           <button
             key={value}
             role="tab"
@@ -234,7 +221,7 @@ export default function PartyDetailPage() {
                 : 'border-b-2 border-transparent px-3 py-2 text-sm text-text-secondary hover:text-text-primary'
             }
           >
-            {label}
+            {t(`cd.tab.${value}` as MessageKey)}
           </button>
         ))}
       </div>
@@ -292,6 +279,7 @@ function Inherited({
   names: Record<string, unknown>
   children?: React.ReactNode
 }) {
+  const t = useT()
   const inherited = field.source !== null && field.source !== ownLevel
   if (!inherited) return <>{children}</>
   const from = field.source ? String(names[field.source] ?? field.source) : ''
@@ -302,7 +290,7 @@ function Inherited({
     >
       {children}{' '}
       <span className="text-[11px]">
-        (from {from} — {field.source})
+        {t('cd.from', { from, source: ['organisation', 'department', 'person'].includes(field.source ?? '') ? t(`cd.level.${field.source}` as MessageKey) : String(field.source) })}
       </span>
     </span>
   )
@@ -328,6 +316,7 @@ function BasicsTab({
   canEdit: boolean
   onSaved: () => Promise<void>
 }) {
+  const t = useT()
   const [draft, setDraft] = React.useState({
     name: party.name,
     first_name: party.first_name ?? '',
@@ -416,7 +405,7 @@ function BasicsTab({
       })
       await onSaved()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not save')
+      setError(err instanceof ApiError ? err.detail : t('cd.b.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -425,47 +414,47 @@ function BasicsTab({
   if (!canEdit) {
     return (
       <div>
-        <Row label="Name">{party.name}</Row>
+        <Row label={t('cd.b.name')}>{party.name}</Row>
         {isPerson ? (
           <>
-            <Row label="Title">{party.title ?? '—'}</Row>
-            <Row label="Position">{party.position ?? '—'}</Row>
+            <Row label={t('cd.b.title')}>{party.title ?? '—'}</Row>
+            <Row label={t('cd.b.position')}>{party.position ?? '—'}</Row>
             {party.is_sole_proprietor && (
-              <Row label="Sole proprietor">
+              <Row label={t('cd.b.sole')}>
                 {party.business_name
-                  ? `Yes, trading as ${party.business_name}`
-                  : 'Yes, under their own name'}
+                  ? t('cd.b.soleTrading', { name: party.business_name })
+                  : t('cd.b.soleOwn')}
               </Row>
             )}
           </>
         ) : (
           <>
-            <Row label="Additional line">{party.name_addition ?? '—'}</Row>
-            <Row label="Trading name">{party.trading_name ?? '—'}</Row>
+            <Row label={t('cd.b.addition')}>{party.name_addition ?? '—'}</Row>
+            <Row label={t('cd.b.trading')}>{party.trading_name ?? '—'}</Row>
           </>
         )}
-        <Row label="Roles">
+        <Row label={t('cd.b.roles')}>
           {[
-            party.is_customer && 'customer',
-            party.is_supplier && 'supplier',
-            party.is_partner && 'partner',
-            party.is_crew && 'crew',
+            party.is_customer && t('ct.role.customer'),
+            party.is_supplier && t('ct.role.supplier'),
+            party.is_partner && t('ct.role.partner'),
+            party.is_crew && t('ct.role.crew'),
           ]
             .filter(Boolean)
             .join(', ') || '—'}
         </Row>
         {party.is_crew && (
-          <Row label="Crew roles">{(party.tags ?? []).join(', ') || '—'}</Row>
+          <Row label={t('cd.b.crewRoles')}>{(party.tags ?? []).join(', ') || '—'}</Row>
         )}
-        <Row label="Number">{party.party_number ?? '—'}</Row>
-        <Row label="Payment terms">
+        <Row label={t('cd.b.number')}>{party.party_number ?? '—'}</Row>
+        <Row label={t('cd.b.terms')}>
           <Inherited
             field={resolved.payment_terms_days}
             ownLevel={resolved.own_level}
             names={resolved.names as Record<string, unknown>}
           >
             {resolved.payment_terms_days.value
-              ? `${resolved.payment_terms_days.value} days`
+              ? t('cd.b.days', { count: Number(resolved.payment_terms_days.value) })
               : '—'}
           </Inherited>
         </Row>
@@ -478,11 +467,11 @@ function BasicsTab({
       {isPerson ? (
         <>
           <label className="block text-xs font-medium text-text-secondary">
-            Title (optional)
+            {t('cd.b.titleField')}
             <Input
-              aria-label="Title"
+              aria-label={t('cd.b.title')}
               value={draft.title}
-              placeholder="Dr., Mag."
+              placeholder={t('ct.new.titleHint')}
               onChange={(event) => setDraft({ ...draft, title: event.target.value })}
               className="mt-1"
             />
@@ -498,15 +487,14 @@ function BasicsTab({
                 data-testid="party-basics-old-name"
                 className="mt-1 text-[11px] text-text-tertiary"
               >
-                Stored today as “{party.name}”. Enter the parts in the right
-                boxes — the order of names in the old one may be surname first.
+                {t('cd.b.storedAs', { name: party.name })}
               </p>
             )}
           </div>
           <label className="block text-xs font-medium text-text-secondary">
-            Position
+            {t('cd.b.position')}
             <Input
-              aria-label="Position"
+              aria-label={t('cd.b.position')}
               value={draft.position}
               onChange={(event) =>
                 setDraft({ ...draft, position: event.target.value })
@@ -523,7 +511,7 @@ function BasicsTab({
                 setDraft({ ...draft, is_sole_proprietor: event.target.checked })
               }
             />
-            Also works as a business (sole proprietor / Einzelunternehmen)
+            {t('cd.b.soleLabel')}
           </label>
           {draft.is_sole_proprietor && (
             <div
@@ -531,11 +519,11 @@ function BasicsTab({
               className="space-y-3 rounded-md border border-border p-3"
             >
               <label className="block text-xs font-medium text-text-secondary">
-                Business name (optional)
+                {t('cd.b.businessName')}
                 <Input
-                  aria-label="Business name"
+                  aria-label={t('cd.b.businessNameAria')}
                   value={draft.business_name}
-                  placeholder="Leave empty to invoice under the person's own name"
+                  placeholder={t('cd.b.businessHint')}
                   onChange={(event) =>
                     setDraft({ ...draft, business_name: event.target.value })
                   }
@@ -543,9 +531,9 @@ function BasicsTab({
                 />
               </label>
               <label className="block text-xs font-medium text-text-secondary">
-                Legal form
+                {t('cd.b.legalForm')}
                 <Input
-                  aria-label="Legal form"
+                  aria-label={t('cd.b.legalForm')}
                   list="party-legal-form-suggestions"
                   value={draft.legal_form}
                   placeholder="Einzelunternehmen"
@@ -560,9 +548,9 @@ function BasicsTab({
                 </datalist>
               </label>
               <label className="block text-xs font-medium text-text-secondary">
-                Register number (optional)
+                {t('cd.b.registerNumber')}
                 <Input
-                  aria-label="Register number"
+                  aria-label={t('cd.b.registerNumberAria')}
                   value={draft.register_number}
                   placeholder="FN 123456a"
                   onChange={(event) =>
@@ -572,9 +560,7 @@ function BasicsTab({
                 />
               </label>
               <p className="text-[11px] text-text-tertiary">
-                The VAT ID and other tax numbers go on the Tax tab, exactly as
-                for an organisation. A sole proprietor counts as a business
-                for tax unless you set it otherwise there.
+                {t('cd.b.soleHelp')}
               </p>
             </div>
           )}
@@ -582,20 +568,20 @@ function BasicsTab({
       ) : (
         <>
           <label className="block text-xs font-medium text-text-secondary">
-            Name
+            {t('cd.b.name')}
             <Input
-              aria-label="Name"
+              aria-label={t('cd.b.name')}
               value={draft.name}
               onChange={(event) => setDraft({ ...draft, name: event.target.value })}
               className="mt-1"
             />
           </label>
           <label className="block text-xs font-medium text-text-secondary">
-            Additional line (optional)
+            {t('cd.b.additionOpt')}
             <Input
-              aria-label="Additional line"
+              aria-label={t('cd.b.addition')}
               value={draft.name_addition}
-              placeholder="Marketing department, Studio Vienna, c/o …"
+              placeholder={t('ct.new.additionHint')}
               onChange={(event) =>
                 setDraft({ ...draft, name_addition: event.target.value })
               }
@@ -603,9 +589,9 @@ function BasicsTab({
             />
           </label>
           <label className="block text-xs font-medium text-text-secondary">
-            Trading name
+            {t('cd.b.trading')}
             <Input
-              aria-label="Trading name"
+              aria-label={t('cd.b.trading')}
               value={draft.trading_name}
               onChange={(event) =>
                 setDraft({ ...draft, trading_name: event.target.value })
@@ -617,16 +603,16 @@ function BasicsTab({
       )}
       <fieldset className="space-y-1">
         <legend className="text-xs font-medium text-text-secondary">
-          Roles — a contact can be several at once
+          {t('cd.b.rolesLegend')}
         </legend>
         {(
           [
-            ['is_customer', 'Customer'],
-            ['is_supplier', 'Supplier'],
-            ['is_partner', 'Partner'],
+            ['is_customer', t('ct.role.customer')],
+            ['is_supplier', t('ct.role.supplier')],
+            ['is_partner', t('ct.role.partner')],
             // B2b. Bookable on a production; listed under Crew. Gives no
             // number — only customer and supplier do.
-            ['is_crew', 'Crew'],
+            ['is_crew', t('ct.role.crew')],
           ] as ['is_customer' | 'is_supplier' | 'is_partner' | 'is_crew', string][]
         ).map(([key, label]) => (
           <label key={key} className="flex items-center gap-2 text-sm text-text-secondary">
@@ -641,7 +627,7 @@ function BasicsTab({
       </fieldset>
       {draft.is_crew && (
         <div className="text-xs font-medium text-text-secondary">
-          <label htmlFor="party-crew-roles">Crew roles</label>
+          <label htmlFor="party-crew-roles">{t('cd.b.crewRoles')}</label>
           <div className="mt-1">
             <RolePicker
               id="party-crew-roles"
@@ -653,11 +639,11 @@ function BasicsTab({
         </div>
       )}
       <label className="block text-xs font-medium text-text-secondary">
-        Number
+        {t('cd.b.number')}
         <Input
-          aria-label="Number"
+          aria-label={t('cd.b.number')}
           value={draft.party_number}
-          placeholder="Allocated when you make this a customer or supplier"
+          placeholder={t('cd.b.numberHint')}
           onChange={(event) =>
             setDraft({ ...draft, party_number: event.target.value })
           }
@@ -681,7 +667,7 @@ function BasicsTab({
         disabled={saving}
         className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
       >
-        {saving ? 'Saving…' : 'Save'}
+        {saving ? t('quote.saving') : t('common.save')}
       </button>
     </div>
   )
@@ -698,6 +684,7 @@ function AddressesTab({
   canEdit: boolean
   onSaved: () => Promise<void>
 }) {
+  const t = useT()
   const [draft, setDraft] = React.useState({
     kind: 'billing',
     street: '',
@@ -723,7 +710,7 @@ function AddressesTab({
       setDraft({ ...draft, street: '', zip: '', city: '' })
       await onSaved()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not add the address')
+      setError(err instanceof ApiError ? err.detail : t('cd.a.addFailed'))
     } finally {
       setSaving(false)
     }
@@ -735,7 +722,7 @@ function AddressesTab({
     <div className="space-y-4">
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
-          Billing address a document would use
+          {t('cd.a.billingUsed')}
         </p>
         <p className="mt-1 text-sm" data-testid="party-billing-resolved">
           <Inherited
@@ -752,7 +739,7 @@ function AddressesTab({
                 ]
                   .filter(Boolean)
                   .join(', ')
-              : 'None anywhere in the hierarchy'}
+              : t('cd.a.none')}
           </Inherited>
         </p>
       </div>
@@ -760,12 +747,12 @@ function AddressesTab({
       {party.addresses.length > 0 && (
         <div>
           {party.addresses.map((address) => (
-            <Row key={address.id} label={address.kind}>
+            <Row key={address.id} label={['billing', 'delivery', 'postal'].includes(address.kind) ? t(`cd.a.kind.${address.kind}` as MessageKey) : address.kind}>
               {[address.street, address.zip, address.city, countryLabel(address.country)]
                 .filter(Boolean)
                 .join(', ')}
               {address.is_default && (
-                <span className="ml-2 text-[11px] text-text-tertiary">default</span>
+                <span className="ml-2 text-[11px] text-text-tertiary">{t('cd.a.default')}</span>
               )}
             </Row>
           ))}
@@ -774,38 +761,38 @@ function AddressesTab({
 
       {canEdit && (
         <div className="space-y-2 rounded-md border border-border p-3">
-          <p className="text-xs font-medium text-text-secondary">Add an address</p>
+          <p className="text-xs font-medium text-text-secondary">{t('cd.a.addTitle')}</p>
           <select
-            aria-label="Address kind"
+            aria-label={t('cd.a.kindAria')}
             value={draft.kind}
             onChange={(event) => setDraft({ ...draft, kind: event.target.value })}
             className="w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
           >
-            <option value="billing">Billing</option>
-            <option value="delivery">Delivery</option>
-            <option value="postal">Postal</option>
+            <option value="billing">{t('cd.a.optBilling')}</option>
+            <option value="delivery">{t('cd.a.optDelivery')}</option>
+            <option value="postal">{t('cd.a.optPostal')}</option>
           </select>
           <Input
-            aria-label="Street"
-            placeholder="Street"
+            aria-label={t('cd.a.street')}
+            placeholder={t('cd.a.street')}
             value={draft.street}
             onChange={(event) => setDraft({ ...draft, street: event.target.value })}
           />
           <div className="flex gap-2">
             <Input
-              aria-label="Postcode"
-              placeholder="Postcode"
+              aria-label={t('cd.a.zip')}
+              placeholder={t('cd.a.zip')}
               value={draft.zip}
               onChange={(event) => setDraft({ ...draft, zip: event.target.value })}
             />
             <Input
-              aria-label="City"
-              placeholder="City"
+              aria-label={t('cd.a.city')}
+              placeholder={t('cd.a.city')}
               value={draft.city}
               onChange={(event) => setDraft({ ...draft, city: event.target.value })}
             />
             <CountrySelect
-              aria-label="Country"
+              aria-label={t('cd.a.country')}
               allowEmpty
               value={draft.country}
               onChange={(code) => setDraft({ ...draft, country: code ?? '' })}
@@ -820,7 +807,7 @@ function AddressesTab({
                 setDraft({ ...draft, is_default: event.target.checked })
               }
             />
-            Use this one by default
+            {t('cd.a.useDefault')}
           </label>
           {error && (
             <p
@@ -838,7 +825,7 @@ function AddressesTab({
             disabled={saving}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
           >
-            {saving ? 'Adding…' : 'Add address'}
+            {saving ? t('cd.a.adding') : t('cd.a.add')}
           </button>
         </div>
       )}
@@ -855,6 +842,7 @@ function ContactsTab({
   canEdit: boolean
   onSaved: () => Promise<void>
 }) {
+  const t = useT()
   const [draft, setDraft] = React.useState({
     kind: 'email',
     value: '',
@@ -872,7 +860,7 @@ function ContactsTab({
       setDraft({ ...draft, value: '' })
       await onSaved()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'This could not be added. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('ct.h.addFailed'))
     } finally {
       setSaving(false)
     }
@@ -881,43 +869,43 @@ function ContactsTab({
   return (
     <div className="space-y-4">
       {party.contact_points.map((contact) => (
-        <Row key={contact.id} label={`${contact.kind} · ${contact.purpose}`}>
+        <Row key={contact.id} label={`${['email', 'phone'].includes(contact.kind) ? t(`cd.cp.kind.${contact.kind}` as MessageKey) : contact.kind} · ${['general', 'invoice'].includes(contact.purpose) ? t(`cd.cp.purpose.${contact.purpose}` as MessageKey) : contact.purpose}`}>
           {contact.value}
           {contact.is_primary && (
-            <span className="ml-2 text-[11px] text-text-tertiary">primary</span>
+            <span className="ml-2 text-[11px] text-text-tertiary">{t('cd.cp.primary')}</span>
           )}
         </Row>
       ))}
       {party.contact_points.length === 0 && (
-        <p className="text-sm text-text-tertiary">No phone number or email yet.</p>
+        <p className="text-sm text-text-tertiary">{t('cd.cp.none')}</p>
       )}
 
       {canEdit && (
         <div className="space-y-2 rounded-md border border-border p-3">
-          <p className="text-xs font-medium text-text-secondary">Add a phone number or email</p>
+          <p className="text-xs font-medium text-text-secondary">{t('cd.cp.addTitle')}</p>
           <div className="flex gap-2">
             <select
-              aria-label="Contact kind"
+              aria-label={t('cd.cp.kindAria')}
               value={draft.kind}
               onChange={(event) => setDraft({ ...draft, kind: event.target.value })}
               className="rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
             >
-              <option value="email">Email</option>
-              <option value="phone">Phone</option>
+              <option value="email">{t('cd.cp.optEmail')}</option>
+              <option value="phone">{t('cd.cp.optPhone')}</option>
             </select>
             <select
-              aria-label="Contact purpose"
+              aria-label={t('cd.cp.purposeAria')}
               value={draft.purpose}
               onChange={(event) =>
                 setDraft({ ...draft, purpose: event.target.value })
               }
               className="rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
             >
-              <option value="general">General</option>
-              <option value="invoice">Invoices</option>
+              <option value="general">{t('cd.cp.optGeneral')}</option>
+              <option value="invoice">{t('cd.cp.optInvoices')}</option>
             </select>
             <Input
-              aria-label="Contact value"
+              aria-label={t('cd.cp.valueAria')}
               value={draft.value}
               onChange={(event) => setDraft({ ...draft, value: event.target.value })}
             />
@@ -934,7 +922,7 @@ function ContactsTab({
             disabled={saving || !draft.value.trim()}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
           >
-            {saving ? 'Adding…' : 'Add'}
+            {saving ? t('cd.a.adding') : t('cd.cp.add')}
           </button>
         </div>
       )}
@@ -949,18 +937,12 @@ function ContactsTab({
  *  not a statement about somebody's number, and a chip that said "failed" or
  *  showed a red cross would have users chasing their customers over a
  *  government service having a bad afternoon. */
-const CHECK_CHIPS: Record<
-  string,
-  { label: string; tone: string; icon?: React.ReactNode }
-> = {
-  valid: { label: 'Confirmed', tone: 'success' },
-  invalid: { label: 'Not valid', tone: 'error' },
-  unavailable: {
-    label: 'No answer',
-    tone: 'warning',
-  },
-  not_configured: { label: 'Not set up', tone: 'neutral' },
-  not_checkable: { label: 'Not checkable', tone: 'neutral' },
+const CHECK_CHIPS: Record<string, { label: MessageKey; tone: string; icon?: React.ReactNode }> = {
+  valid: { label: 'ct.check.valid', tone: 'success' },
+  invalid: { label: 'ct.check.invalid', tone: 'error' },
+  unavailable: { label: 'ct.check.unavailable', tone: 'warning' },
+  not_configured: { label: 'ct.check.not_configured', tone: 'neutral' },
+  not_checkable: { label: 'ct.check.not_checkable', tone: 'neutral' },
 }
 
 const TONES: Record<string, string> = {
@@ -971,20 +953,17 @@ const TONES: Record<string, string> = {
 }
 
 /** What each plain-words explanation is, per state. */
-const CHECK_SENTENCES: Record<string, string> = {
-  unavailable:
-    'Could not reach the registry. This is not a finding about the number — it will be tried again.',
-  not_configured:
-    'This registry needs a credential the server has not been given. Nothing about the number is in doubt.',
-  not_checkable:
-    'There is no register FilmBill can query for this kind. Confirm it by hand instead.',
+const CHECK_SENTENCES: Record<string, MessageKey> = {
+  unavailable: 'cd.chip.unavailable',
+  not_configured: 'cd.chip.not_configured',
+  not_checkable: 'cd.chip.not_checkable',
 }
 
-const NAME_MATCH_CHIPS: Record<string, { label: string; tone: string }> = {
-  match: { label: 'Name agrees', tone: 'success' },
-  partial: { label: 'Name is close', tone: 'warning' },
-  mismatch: { label: 'Name differs', tone: 'error' },
-  unknown: { label: 'No name given', tone: 'neutral' },
+const NAME_MATCH_CHIPS: Record<string, { label: MessageKey; tone: string }> = {
+  match: { label: 'cd.chip.nameMatch', tone: 'success' },
+  partial: { label: 'cd.chip.namePartial', tone: 'warning' },
+  mismatch: { label: 'cd.chip.nameMismatch', tone: 'error' },
+  unknown: { label: 'cd.chip.nameUnknown', tone: 'neutral' },
 }
 
 function Chip({
@@ -1008,9 +987,10 @@ function Chip({
   )
 }
 
-function formatDate(value?: string | null): string {
-  if (!value) return '—'
-  return new Date(value).toLocaleDateString()
+/** A date in the person's language (`de-AT`: 24.12.2026). */
+function useFormatDate(): (value?: string | null) => string {
+  const intl = useIntlLocale()
+  return (value) => (value ? new Date(value).toLocaleDateString(intl) : '—')
 }
 
 /**
@@ -1034,6 +1014,7 @@ function TaxTab({
   canEdit: boolean
   onSaved: () => Promise<void>
 }) {
+  const t = useT()
   const [taxCountry, setTaxCountry] = React.useState(party.tax_country ?? '')
   const [businessStatus, setBusinessStatus] = React.useState(party.business_status)
   const [statusNote, setStatusNote] = React.useState(party.tax_status_note ?? '')
@@ -1123,7 +1104,7 @@ function TaxTab({
       })
       await onSaved()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not save')
+      setError(err instanceof ApiError ? err.detail : t('cd.b.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -1135,9 +1116,9 @@ function TaxTab({
       {canEdit && !hasVatLike && (
         <div data-testid="tax-id-direct" className="space-y-2">
           <label className="block text-xs font-medium text-text-secondary">
-            VAT / tax ID (optional)
+            {t('cd.t.directLabel')}
             <Input
-              aria-label="VAT / tax ID"
+              aria-label={t('cd.t.directAria')}
               data-testid="tax-id-direct-value"
               value={directValue}
               placeholder={party.tax_id_example ?? undefined}
@@ -1149,24 +1130,23 @@ function TaxTab({
               className="mt-1"
             />
             <span className="mt-1 block text-[11px] font-normal text-text-tertiary">
-              Saved with the button below and checked straight away. The kind
-              of number is worked out from the country for tax and its format.
+              {t('cd.t.directHelp')}
             </span>
           </label>
           {directKinds.length > 0 && (
             <label className="block text-xs font-medium text-text-secondary">
-              What kind of number is this?
+              {t('cd.t.whatKind')}
               <select
-                aria-label="What kind of number is this?"
+                aria-label={t('cd.t.whatKind')}
                 data-testid="tax-id-direct-kind"
                 value={directKind}
                 onChange={(event) => setDirectKind(event.target.value)}
                 className="mt-1 w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
               >
-                <option value="">Choose…</option>
+                <option value="">{t('cd.t.choose')}</option>
                 {directKinds.map((kind) => (
                   <option key={kind} value={kind}>
-                    {TAX_ID_LABELS[kind] ?? kind}
+                    {taxIdKindLabel(t, kind)}
                   </option>
                 ))}
               </select>
@@ -1178,7 +1158,7 @@ function TaxTab({
       {/* ── What a document would use ─────────────────────────────── */}
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
-          Tax identifier a document would use
+          {t('cd.t.docUses')}
         </p>
         <p className="mt-1 text-sm" data-testid="party-resolved-tax-id">
           <Inherited
@@ -1191,13 +1171,12 @@ function TaxTab({
                 <span className="font-mono">{String(resolved.vat_id.value)}</span>
                 {resolved.tax_id_kind.value ? (
                   <span className="ml-2 text-xs text-text-tertiary">
-                    {TAX_ID_LABELS[String(resolved.tax_id_kind.value)] ??
-                      String(resolved.tax_id_kind.value)}
+                    {taxIdKindLabel(t, String(resolved.tax_id_kind.value))}
                   </span>
                 ) : null}
               </>
             ) : (
-              'None anywhere in the hierarchy'
+              t('cd.a.none')
             )}
           </Inherited>
         </p>
@@ -1208,8 +1187,8 @@ function TaxTab({
           className="mt-1 text-xs text-text-tertiary"
         >
           {party.vat_verified
-            ? 'Verified for tax purposes: a reverse charge can be proposed.'
-            : 'Not verified for tax purposes.'}
+            ? t('cd.t.verified')
+            : t('cd.t.notVerified')}
         </p>
       </div>
 
@@ -1219,9 +1198,9 @@ function TaxTab({
       {/* ── The buyer position ────────────────────────────────────── */}
       <div className="space-y-3 border-t border-border pt-5">
         <label className="block text-xs font-medium text-text-secondary">
-          Country for tax
+          {t('cd.t.taxCountry')}
           <CountrySelect
-            aria-label="Country for tax"
+            aria-label={t('cd.t.taxCountry')}
             allowEmpty
             value={taxCountry}
             disabled={!canEdit}
@@ -1230,30 +1209,37 @@ function TaxTab({
           />
         </label>
         <label className="block text-xs font-medium text-text-secondary">
-          Business or private
+          {t('cd.t.bizOrPrivate')}
           <select
-            aria-label="Business or private"
+            aria-label={t('cd.t.bizOrPrivate')}
             value={businessStatus}
             disabled={!canEdit}
             onChange={(event) => setBusinessStatus(event.target.value)}
             className="mt-1 w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
           >
-            <option value="auto">Work it out automatically</option>
-            <option value="business">Business</option>
-            <option value="private">Private</option>
+            <option value="auto">{t('cd.t.auto')}</option>
+            <option value="business">{t('cd.t.business')}</option>
+            <option value="private">{t('cd.t.private')}</option>
           </select>
         </label>
         <p data-testid="party-buyer-type" className="text-xs text-text-tertiary">
-          Treated as <strong>{party.buyer_type}</strong> —{' '}
-          {BUYER_REASONS[party.buyer_type_reason ?? ''] ??
-            party.buyer_type_reason}
+          {t('cd.t.treatedAs')}{' '}
+          <strong>
+            {party.buyer_type === 'business' || party.buyer_type === 'private'
+              ? t(`cd.t.buyerType.${party.buyer_type}` as MessageKey)
+              : party.buyer_type}
+          </strong>{' '}
+          —{' '}
+          {party.buyer_type_reason && BUYER_REASONS.includes(party.buyer_type_reason)
+            ? t(`cd.buyer.${party.buyer_type_reason}` as MessageKey)
+            : party.buyer_type_reason}
           .
         </p>
         {showNote && (
           <label className="block text-xs font-medium text-text-secondary">
-            Why there is no VAT ID (optional)
+            {t('cd.t.noteLabel')}
             <Input
-              aria-label="Why there is no VAT ID"
+              aria-label={t('cd.t.noteAria')}
               data-testid="party-tax-status-note"
               value={statusNote}
               disabled={!canEdit}
@@ -1262,8 +1248,7 @@ function TaxTab({
               className="mt-1"
             />
             <span className="mt-1 block text-[11px] font-normal text-text-tertiary">
-              A note for you and your accountant, for example a business below
-              the small-business threshold. It changes no tax calculation.
+              {t('cd.t.noteHelp')}
             </span>
           </label>
         )}
@@ -1285,7 +1270,7 @@ function TaxTab({
             disabled={saving}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
           >
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? t('cd.t.saving') : t('cd.t.save')}
           </button>
         )}
       </div>
@@ -1296,16 +1281,16 @@ function TaxTab({
           className="rounded-md border border-border p-3"
         >
           <p className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
-            What a services invoice would carry today
+            {t('cd.t.previewTitle')}
           </p>
           {preview.blocking ? (
             <p className="mt-1 flex items-start gap-2 text-sm text-status-error">
               <ShieldQuestion className="mt-0.5 h-4 w-4 shrink-0" />
-              Nothing can be proposed yet.
+              {t('cd.t.nothingProposed')}
             </p>
           ) : (
             <p className="mt-1 text-sm text-text-primary">
-              <span className="font-mono">{preview.code}</span> at {preview.rate}{' '}
+              <span className="font-mono">{preview.code}</span> {t('cd.t.at')} {preview.rate}{' '}
               % — {preview.treatment_label}
             </p>
           )}
@@ -1335,13 +1320,14 @@ function TaxIdList({
   canEdit: boolean
   onChanged: () => Promise<void>
 }) {
+  const t = useT()
   const [adding, setAdding] = React.useState(false)
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
-          Tax identifiers
+          {t('cd.t.identifiers')}
         </p>
         {canEdit && (
           <button
@@ -1350,7 +1336,7 @@ function TaxIdList({
             onClick={() => setAdding((open) => !open)}
             className="rounded-md border border-border px-2.5 py-1.5 text-xs text-text-primary hover:bg-bg-hover"
           >
-            {adding ? 'Cancel' : 'Add another identifier'}
+            {adding ? t('cd.t.cancel') : t('cd.t.addAnother')}
           </button>
         )}
       </div>
@@ -1367,8 +1353,7 @@ function TaxIdList({
 
       {party.tax_ids.length === 0 ? (
         <p data-testid="tax-ids-empty" className="text-sm text-text-tertiary">
-          No tax identifier on file. That is not necessarily wrong — a
-          business below the small-business threshold holds none.
+          {t('cd.t.none')}
         </p>
       ) : (
         <ul className="space-y-2">
@@ -1399,6 +1384,8 @@ function TaxIdRow({
   canEdit: boolean
   onChanged: () => Promise<void>
 }) {
+  const t = useT()
+  const formatDate = useFormatDate()
   const [busy, setBusy] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [historyOpen, setHistoryOpen] = React.useState(false)
@@ -1411,14 +1398,14 @@ function TaxIdRow({
     ? NAME_MATCH_CHIPS[check.name_match]
     : null
 
-  async function act(path: string, label: string) {
+  async function act(path: string, label: string, failed: string) {
     setBusy(label)
     setError(null)
     try {
       await api.post(`/parties/${party.id}/tax-ids/${taxId.id}/${path}`, {})
       await onChanged()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : `Could not ${label}`)
+      setError(err instanceof ApiError ? err.detail : failed)
     } finally {
       setBusy(null)
     }
@@ -1434,17 +1421,17 @@ function TaxIdRow({
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm text-text-primary">{taxId.value}</span>
         <span className="text-xs text-text-tertiary">
-          {TAX_ID_LABELS[taxId.kind] ?? taxId.kind}
+          {taxIdKindLabel(t, taxId.kind)}
           {taxId.country && ` · ${countryLabel(taxId.country)}`}
         </span>
         {taxId.is_primary && (
           <Chip tone="neutral" testid={`tax-id-primary-${taxId.id}`}>
-            Primary
+            {t('cd.t.primary')}
           </Chip>
         )}
         {!taxId.is_active && (
           <Chip tone="warning" testid={`tax-id-retired-${taxId.id}`}>
-            Retired
+            {t('cd.t.retired')}
           </Chip>
         )}
         {/* Manual confirmations are their own chip, never the registry's.
@@ -1452,7 +1439,7 @@ function TaxIdRow({
             would be the most expensive kind of mistake here. */}
         {manual ? (
           <Chip tone="neutral" testid={`tax-id-status-manual-${taxId.id}`}>
-            Confirmed by hand
+            {t('cd.t.byHand')}
           </Chip>
         ) : (
           chip && (
@@ -1460,7 +1447,7 @@ function TaxIdRow({
               tone={chip.tone}
               testid={`tax-id-status-${check!.status}-${taxId.id}`}
             >
-              {chip.label}
+              {t(chip.label)}
             </Chip>
           )
         )}
@@ -1469,7 +1456,7 @@ function TaxIdRow({
             tone={nameChip.tone}
             testid={`tax-id-name-${check!.name_match}-${taxId.id}`}
           >
-            {nameChip.label}
+            {t(nameChip.label)}
           </Chip>
         )}
       </div>
@@ -1477,14 +1464,14 @@ function TaxIdRow({
       {/* When and when next. */}
       <p className="mt-1 text-xs text-text-tertiary">
         {check
-          ? `Checked ${formatDate(check.checked_at)}`
-          : 'Never checked'}
+          ? t('cd.t.checked', { date: formatDate(check.checked_at) })
+          : t('cd.t.never')}
         {taxId.next_check_at
-          ? ` · next check ${formatDate(taxId.next_check_at)}`
+          ? t('cd.t.next', { date: formatDate(taxId.next_check_at) })
           : taxId.verifiable
-            ? ' · no further check scheduled'
-            : ' · no register to check it against'}
-        {check?.qualified && ' · qualified consultation'}
+            ? t('cd.t.noFurther')
+            : t('cd.t.noRegister')}
+        {check?.qualified && t('cd.t.qualifiedConsult')}
       </p>
 
       {/* The plain-words explanation, for the states that are not findings. */}
@@ -1493,7 +1480,7 @@ function TaxIdRow({
           data-testid={`tax-id-plain-${check.status}-${taxId.id}`}
           className="mt-1 text-xs text-text-secondary"
         >
-          {CHECK_SENTENCES[check.status]}
+          {t(CHECK_SENTENCES[check.status])}
         </p>
       )}
 
@@ -1501,17 +1488,17 @@ function TaxIdRow({
       {check?.registered_name && (
         <p className="mt-1 text-xs text-text-secondary">
           <span data-testid={`tax-id-registry-name-${taxId.id}`}>
-            registry says: <strong>{check.registered_name}</strong>
+            {t('cd.t.registrySays')} <strong>{check.registered_name}</strong>
           </span>
           {' · '}
           <span data-testid={`tax-id-party-name-${taxId.id}`}>
-            party says: <strong>{party.name}</strong>
+            {t('cd.t.contactSays')} <strong>{party.name}</strong>
           </span>
         </p>
       )}
       {check?.consultation_ref && (
         <p className="mt-1 text-[11px] text-text-tertiary">
-          Consultation reference {check.consultation_ref}
+          {t('cd.t.consultRef', { ref: check.consultation_ref })}
         </p>
       )}
       {manual && check?.manual_note && (
@@ -1546,15 +1533,15 @@ function TaxIdRow({
           <button
             type="button"
             data-testid={`tax-id-check-${taxId.id}`}
-            onClick={() => void act('check', 'check this')}
+            onClick={() => void act('check', 'check this', t('cd.t.checkFailed'))}
             disabled={busy !== null || !taxId.verifiable}
             className="rounded-md border border-border px-2 py-1 text-xs text-text-primary hover:bg-bg-hover disabled:opacity-50"
           >
             {busy === 'check this'
-              ? 'Checking…'
+              ? t('cd.t.checking')
               : taxId.verifiable
-                ? 'Check now'
-                : 'No register to check'}
+                ? t('cd.t.checkNow')
+                : t('cd.t.noRegisterBtn')}
           </button>
         )}
         {canEdit && taxId.is_active && !taxId.verifiable && (
@@ -1564,7 +1551,7 @@ function TaxIdRow({
             onClick={() => setConfirming((open) => !open)}
             className="rounded-md border border-border px-2 py-1 text-xs text-text-primary hover:bg-bg-hover"
           >
-            {confirming ? 'Cancel' : 'Confirm manually'}
+            {confirming ? t('cd.t.cancel') : t('cd.t.confirmManually')}
           </button>
         )}
         <button
@@ -1573,7 +1560,7 @@ function TaxIdRow({
           onClick={() => setHistoryOpen((open) => !open)}
           className="rounded-md border border-border px-2 py-1 text-xs text-text-secondary hover:bg-bg-hover"
         >
-          {historyOpen ? 'Hide history' : 'History'}
+          {historyOpen ? t('cd.t.hideHistory') : t('cd.t.history')}
         </button>
         {canEdit && (
           <button
@@ -1583,12 +1570,13 @@ function TaxIdRow({
               void act(
                 taxId.is_active ? 'retire' : 'reactivate',
                 taxId.is_active ? 'retire this' : 'use this again',
+                taxId.is_active ? t('cd.t.retireFailed') : t('cd.t.reactivateFailed'),
               )
             }
             disabled={busy !== null}
             className="rounded-md border border-border px-2 py-1 text-xs text-text-secondary hover:bg-bg-hover disabled:opacity-50"
           >
-            {taxId.is_active ? 'Retire' : 'Use again'}
+            {taxId.is_active ? t('cd.t.retire') : t('cd.t.useAgain')}
           </button>
         )}
       </div>
@@ -1619,6 +1607,7 @@ function AcknowledgePanel({
   canEdit: boolean
   onDone: () => Promise<void>
 }) {
+  const t = useT()
   const [note, setNote] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -1633,7 +1622,7 @@ function AcknowledgePanel({
       )
       await onDone()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not acknowledge')
+      setError(err instanceof ApiError ? err.detail : t('cd.t.ackFailed'))
     } finally {
       setBusy(false)
     }
@@ -1651,9 +1640,9 @@ function AcknowledgePanel({
       {canEdit && (
         <>
           <Input
-            aria-label="Acknowledgement note"
+            aria-label={t('cd.t.ackAria')}
             value={note}
-            placeholder="What did you find out?"
+            placeholder={t('cd.t.ackPlaceholder')}
             onChange={(event) => setNote(event.target.value)}
           />
           {error && (
@@ -1669,10 +1658,10 @@ function AcknowledgePanel({
             className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white disabled:opacity-60"
           >
             {busy
-              ? 'Saving…'
+              ? t('cd.t.saving')
               : note.trim().length < 3
-                ? 'Add a note first'
-                : 'Acknowledge'}
+                ? t('cd.t.ackAddNote')
+                : t('cd.t.ack')}
           </button>
         </>
       )}
@@ -1689,6 +1678,7 @@ function ManualConfirmPanel({
   taxId: PartyTaxId
   onDone: () => Promise<void>
 }) {
+  const t = useT()
   const [note, setNote] = React.useState('')
   const [reference, setReference] = React.useState('')
   const [busy, setBusy] = React.useState(false)
@@ -1704,7 +1694,7 @@ function ManualConfirmPanel({
       )
       await onDone()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not record that')
+      setError(err instanceof ApiError ? err.detail : t('cd.t.manualFailed'))
     } finally {
       setBusy(false)
     }
@@ -1716,19 +1706,18 @@ function ManualConfirmPanel({
       className="mt-2 space-y-2 rounded-md border border-border bg-bg-secondary p-2"
     >
       <p className="text-xs text-text-secondary">
-        Recording your own confirmation. It is stored as exactly that — who,
-        when, and what you wrote — and is never shown as a registry check.
+        {t('cd.t.manualExplain')}
       </p>
       <Input
-        aria-label="Confirmation note"
+        aria-label={t('cd.t.confirmAria')}
         value={note}
-        placeholder="How did you confirm it?"
+        placeholder={t('cd.t.confirmPlaceholder')}
         onChange={(event) => setNote(event.target.value)}
       />
       <Input
-        aria-label="Evidence reference"
+        aria-label={t('cd.t.evidenceAria')}
         value={reference}
-        placeholder="Where the evidence is filed (optional)"
+        placeholder={t('cd.t.evidencePlaceholder')}
         onChange={(event) => setReference(event.target.value)}
       />
       {error && (
@@ -1744,10 +1733,10 @@ function ManualConfirmPanel({
         className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white disabled:opacity-60"
       >
         {busy
-          ? 'Saving…'
+          ? t('cd.t.saving')
           : note.trim().length < 3
-            ? 'Say how you confirmed it'
-            : 'Record confirmation'}
+            ? t('cd.t.sayHow')
+            : t('cd.t.record')}
       </button>
     </div>
   )
@@ -1761,6 +1750,8 @@ function HistoryDrawer({
   party: Party
   taxId: PartyTaxId
 }) {
+  const t = useT()
+  const formatDate = useFormatDate()
   const [rows, setRows] = React.useState<PartyVatCheck[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
 
@@ -1773,10 +1764,10 @@ function HistoryDrawer({
           ),
         )
       } catch (err) {
-        setError(err instanceof ApiError ? err.detail : 'Could not load the history')
+        setError(err instanceof ApiError ? err.detail : t('cd.t.historyFailed'))
       }
     })()
-  }, [party.id, taxId.id])
+  }, [party.id, taxId.id, t])
 
   if (error) {
     return (
@@ -1787,7 +1778,7 @@ function HistoryDrawer({
   }
   if (rows === null) {
     return (
-      <p className="mt-2 text-xs text-text-tertiary">Loading the history…</p>
+      <p className="mt-2 text-xs text-text-tertiary">{t('cd.t.historyLoading')}</p>
     )
   }
   if (rows.length === 0) {
@@ -1796,7 +1787,7 @@ function HistoryDrawer({
         data-testid={`tax-id-history-empty-${taxId.id}`}
         className="mt-2 text-xs text-text-tertiary"
       >
-        Nothing has been checked or confirmed yet.
+        {t('cd.t.historyEmpty')}
       </p>
     )
   }
@@ -1811,12 +1802,14 @@ function HistoryDrawer({
           <span className="text-text-tertiary">{formatDate(row.checked_at)}</span>{' '}
           <strong>
             {row.provider === 'manual'
-              ? 'confirmed by hand'
-              : (CHECK_CHIPS[row.status]?.label ?? row.status)}
+              ? t('cd.t.handLower')
+              : CHECK_CHIPS[row.status]
+                ? t(CHECK_CHIPS[row.status].label)
+                : row.status}
           </strong>{' '}
           <span className="text-text-tertiary">
             · {row.provider} · {row.trigger_kind} ·{' '}
-            {row.qualified ? 'qualified' : 'simple'}
+            {row.qualified ? t('cd.t.qualified') : t('cd.t.simple')}
           </span>
           {row.consultation_ref && (
             <span className="text-text-tertiary"> · {row.consultation_ref}</span>
@@ -1824,7 +1817,7 @@ function HistoryDrawer({
           {row.registered_name && (
             <span className="text-text-tertiary">
               {' '}
-              · registry: {row.registered_name}
+              · {t('cd.t.registryName', { name: row.registered_name })}
             </span>
           )}
         </li>
@@ -1840,6 +1833,7 @@ function NewTaxIdPanel({
   party: Party
   onDone: () => Promise<void>
 }) {
+  const t = useT()
   const [kind, setKind] = React.useState('vat')
   const [value, setValue] = React.useState('')
   const [country, setCountry] = React.useState('')
@@ -1858,7 +1852,7 @@ function NewTaxIdPanel({
       setValue('')
       await onDone()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not add that')
+      setError(err instanceof ApiError ? err.detail : t('cd.t.newFailed'))
     } finally {
       setBusy(false)
     }
@@ -1870,28 +1864,28 @@ function NewTaxIdPanel({
       className="space-y-2 rounded-md border border-border p-3"
     >
       <select
-        aria-label="Kind of identifier"
+        aria-label={t('cd.t.kindAria')}
         value={kind}
         onChange={(event) => setKind(event.target.value)}
         className="w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm"
       >
-        {Object.entries(TAX_ID_LABELS).map(([key, label]) => (
+        {TAX_ID_KINDS.map((key) => (
           <option key={key} value={key}>
-            {label}
+            {taxIdKindLabel(t, key)}
           </option>
         ))}
       </select>
       <div className="flex gap-2">
         <Input
-          aria-label="Identifier"
+          aria-label={t('cd.t.identifierAria')}
           value={value}
           placeholder="ATU12345678"
           onChange={(event) => setValue(event.target.value)}
         />
         <CountrySelect
-          aria-label="Identifier country"
+          aria-label={t('cd.t.countryAria')}
           allowEmpty
-          placeholder="From the number"
+          placeholder={t('cd.t.fromNumber')}
           value={country}
           onChange={(code) => setCountry(code ?? '')}
           className="min-w-[12rem]"
@@ -1913,7 +1907,7 @@ function NewTaxIdPanel({
         disabled={busy || !value.trim()}
         className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
       >
-        {busy ? 'Adding…' : 'Add'}
+        {busy ? t('cd.t.adding') : t('cd.t.add')}
       </button>
     </div>
   )
@@ -1929,6 +1923,7 @@ function BankingTab({
   canEdit: boolean
   onSaved: () => Promise<void>
 }) {
+  const t = useT()
   const [iban, setIban] = React.useState('')
   const [label, setLabel] = React.useState('')
   const [saving, setSaving] = React.useState(false)
@@ -1947,7 +1942,7 @@ function BankingTab({
       setLabel('')
       await onSaved()
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not add the account')
+      setError(err instanceof ApiError ? err.detail : t('cd.bk.addFailed'))
     } finally {
       setSaving(false)
     }
@@ -1956,20 +1951,20 @@ function BankingTab({
   return (
     <div className="space-y-4">
       {party.bank_accounts.map((account) => (
-        <Row key={account.id} label={account.label ?? 'Account'}>
+        <Row key={account.id} label={account.label ?? t('cd.bk.account')}>
           <span className="font-mono">{account.iban}</span>
           {account.is_default && (
-            <span className="ml-2 text-[11px] text-text-tertiary">default</span>
+            <span className="ml-2 text-[11px] text-text-tertiary">{t('cd.a.default')}</span>
           )}
         </Row>
       ))}
       {party.bank_accounts.length === 0 && (
-        <p className="text-sm text-text-tertiary">No account on file.</p>
+        <p className="text-sm text-text-tertiary">{t('cd.bk.none')}</p>
       )}
 
       {canEdit && (
         <div className="space-y-2 rounded-md border border-border p-3">
-          <p className="text-xs font-medium text-text-secondary">Add an account</p>
+          <p className="text-xs font-medium text-text-secondary">{t('cd.bk.addTitle')}</p>
           <Input
             aria-label="IBAN"
             placeholder="AT61 1904 3002 3457 3201"
@@ -1977,8 +1972,8 @@ function BankingTab({
             onChange={(event) => setIban(event.target.value)}
           />
           <Input
-            aria-label="Account label"
-            placeholder="What to call it"
+            aria-label={t('cd.bk.labelAria')}
+            placeholder={t('cd.bk.labelPlaceholder')}
             value={label}
             onChange={(event) => setLabel(event.target.value)}
           />
@@ -1994,7 +1989,7 @@ function BankingTab({
             disabled={saving || !iban.trim()}
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
           >
-            {saving ? 'Adding…' : 'Add account'}
+            {saving ? t('cd.t.adding') : t('cd.bk.add')}
           </button>
         </div>
       )}
@@ -2014,6 +2009,7 @@ function ResolvedPanel({
   party: Party
   resolved: ResolvedRecipient
 }) {
+  const t = useT()
   const address = resolved.billing_address.value as Record<string, string> | null
 
   return (
@@ -2022,16 +2018,16 @@ function ResolvedPanel({
       className="h-fit rounded-md border border-border bg-bg-secondary p-4"
     >
       <h2 className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
-        What a document would use
+        {t('cd.rp.title')}
       </h2>
       <dl className="mt-3 space-y-3 text-sm">
-        <Resolved label="Made out to" field={resolved.invoice_name} resolved={resolved} />
+        <Resolved label={t('cd.rp.madeOutTo')} field={resolved.invoice_name} resolved={resolved} />
         {resolved.owner_name?.value ? (
-          <Resolved label="Owner" field={resolved.owner_name} resolved={resolved} />
+          <Resolved label={t('cd.rp.owner')} field={resolved.owner_name} resolved={resolved} />
         ) : null}
-        <Resolved label="Attention of" field={resolved.contact_name} resolved={resolved} />
+        <Resolved label={t('cd.rp.attention')} field={resolved.contact_name} resolved={resolved} />
         <div>
-          <dt className="text-xs text-text-tertiary">Billing address</dt>
+          <dt className="text-xs text-text-tertiary">{t('cd.rp.billingAddress')}</dt>
           <dd className="text-text-primary">
             <Inherited
               field={resolved.billing_address}
@@ -2046,17 +2042,20 @@ function ResolvedPanel({
             </Inherited>
           </dd>
         </div>
-        <Resolved label="VAT ID" field={resolved.vat_id} resolved={resolved} />
-        <Resolved label="Country for tax" field={resolved.tax_country} resolved={resolved} format={countryLabel} />
-        <Resolved label="Email" field={resolved.email} resolved={resolved} />
+        <Resolved label={t('cd.rp.vatId')} field={resolved.vat_id} resolved={resolved} />
+        <Resolved label={t('cd.t.taxCountry')} field={resolved.tax_country} resolved={resolved} format={countryLabel} />
+        <Resolved label={t('cd.rp.email')} field={resolved.email} resolved={resolved} />
         <div>
-          <dt className="text-xs text-text-tertiary">Treated as</dt>
-          <dd className="text-text-primary">{resolved.buyer_type}</dd>
+          <dt className="text-xs text-text-tertiary">{t('cd.t.treatedAs')}</dt>
+          <dd className="text-text-primary">
+            {resolved.buyer_type === 'business' || resolved.buyer_type === 'private'
+              ? t(`cd.t.buyerType.${resolved.buyer_type}` as MessageKey)
+              : resolved.buyer_type}
+          </dd>
         </div>
       </dl>
       <p className="mt-3 text-[11px] text-text-tertiary">
-        A finalised document keeps a copy of all of this, so changing it later
-        never restates an invoice already issued.
+        {t('cd.rp.copy')}
       </p>
     </aside>
   )
@@ -2099,6 +2098,7 @@ function ArchiveButton({
   party: Party
   onDone: () => Promise<void>
 }) {
+  const t = useT()
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
 
@@ -2115,7 +2115,7 @@ function ArchiveButton({
       setError(
         err instanceof ApiError
           ? err.detail
-          : 'Whether this contact is active could not be changed. Try again.',
+          : t('cd.ar.failed'),
       )
     } finally {
       setBusy(false)
@@ -2131,7 +2131,7 @@ function ArchiveButton({
         disabled={busy}
         className="rounded-md border border-border px-2.5 py-1.5 text-sm text-text-primary hover:bg-bg-hover disabled:opacity-50"
       >
-        {busy ? '…' : party.is_active ? 'Archive' : 'Reactivate'}
+        {busy ? '…' : party.is_active ? t('cd.ar.archive') : t('cd.ar.reactivate')}
       </button>
       {error && (
         <p

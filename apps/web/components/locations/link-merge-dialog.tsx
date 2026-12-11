@@ -4,6 +4,8 @@ import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { MapLinkResolved } from '@/types'
 
 /**
@@ -88,6 +90,8 @@ export function LinkMergeDialog({
   onApply: (values: Partial<LinkValues>) => void
   onKeepAll: () => void
 }) {
+  const t = useT()
+  const fieldLabel = (field: LinkField) => t(`lm.${field}` as MessageKey)
   const [choice, setChoice] = React.useState<Record<string, 'mine' | 'link'>>(() =>
     // "Use the link's" is preselected only where the form's field is
     // empty — which a conflict never is — so every row starts on Keep mine.
@@ -109,23 +113,23 @@ export function LinkMergeDialog({
           data-testid="link-merge-dialog"
           className="fixed left-1/2 top-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-bg-secondary p-5 shadow-xl"
         >
-          <Dialog.Title className="text-sm font-semibold text-text-primary">The map link differs from what you have</Dialog.Title>
+          <Dialog.Title className="text-sm font-semibold text-text-primary">{t('lm.title')}</Dialog.Title>
           <Dialog.Description className="mt-1 text-xs text-text-secondary">
-            Choose per field what to keep. Nothing changes until you choose; empty fields are filled from the link.
+            {t('lm.desc')}
           </Dialog.Description>
           <table className="mt-3 w-full text-xs">
             <thead>
               <tr className="text-left text-text-tertiary">
-                <th className="py-1 font-medium">Field</th>
-                <th className="py-1 font-medium">What you have</th>
-                <th className="py-1 font-medium">From the link</th>
-                <th className="py-1 font-medium">Keep</th>
+                <th className="py-1 font-medium">{t('lm.field')}</th>
+                <th className="py-1 font-medium">{t('lm.have')}</th>
+                <th className="py-1 font-medium">{t('lm.fromLink')}</th>
+                <th className="py-1 font-medium">{t('lm.keep')}</th>
               </tr>
             </thead>
             <tbody>
               {comparison.conflicts.map((c) => (
                 <tr key={c.field} data-testid="link-merge-row" data-field={c.field} className="border-t border-border/60 align-top">
-                  <td className="py-1.5 pr-2 text-text-secondary">{LINK_FIELD_LABEL[c.field]}</td>
+                  <td className="py-1.5 pr-2 text-text-secondary">{fieldLabel(c.field)}</td>
                   <td className="py-1.5 pr-2 text-text-primary">{show(c.field, c.mine)}</td>
                   <td className="py-1.5 pr-2 text-text-primary">
                     {show(c.field, c.theirs)}
@@ -137,17 +141,17 @@ export function LinkMergeDialog({
                   </td>
                   <td className="py-1.5">
                     <fieldset className="flex flex-col gap-0.5">
-                      <legend className="sr-only">{LINK_FIELD_LABEL[c.field]}</legend>
+                      <legend className="sr-only">{fieldLabel(c.field)}</legend>
                       {(['mine', 'link'] as const).map((value) => (
                         <label key={value} className="inline-flex items-center gap-1 whitespace-nowrap">
                           <input
                             type="radio"
                             name={`link-merge-${c.field}`}
-                            aria-label={`${LINK_FIELD_LABEL[c.field]}: ${value === 'mine' ? 'Keep mine' : 'Use the link’s'}`}
+                            aria-label={t('lm.radioAria', { field: fieldLabel(c.field), choice: value === 'mine' ? t('lm.mine') : t('lm.theirs') })}
                             checked={choice[c.field] === value}
                             onChange={() => setChoice((current) => ({ ...current, [c.field]: value }))}
                           />
-                          {value === 'mine' ? 'Keep mine' : 'Use the link’s'}
+                          {value === 'mine' ? t('lm.mine') : t('lm.theirs')}
                         </label>
                       ))}
                     </fieldset>
@@ -158,19 +162,18 @@ export function LinkMergeDialog({
           </table>
           {Object.keys(comparison.fills).length > 0 && (
             <p data-testid="link-merge-fills" className="mt-2 text-2xs text-text-tertiary">
-              Also filled, because your field is empty:{' '}
-              {(Object.keys(comparison.fills) as LinkField[]).map((f) => LINK_FIELD_LABEL[f]).join(', ')}.
+              {t('lm.fills', { fields: (Object.keys(comparison.fills) as LinkField[]).map((f) => fieldLabel(f)).join(', ') })}
             </p>
           )}
           <div className={cn('mt-4 flex flex-wrap items-center justify-end gap-2')}>
             <Button variant="secondary" size="sm" data-testid="link-merge-keep-all" onClick={onKeepAll}>
-              Keep all of mine
+              {t('lm.keepAll')}
             </Button>
             <Button variant="secondary" size="sm" data-testid="link-merge-use-all" onClick={() => apply('all')}>
-              Use all from the link
+              {t('lm.useAll')}
             </Button>
             <Button size="sm" data-testid="link-merge-apply" onClick={() => apply('chosen')}>
-              Apply my choices
+              {t('lm.apply')}
             </Button>
           </div>
         </Dialog.Content>

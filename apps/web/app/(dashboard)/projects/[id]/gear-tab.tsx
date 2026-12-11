@@ -3,9 +3,11 @@
 import * as React from 'react'
 import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
-import { dayLabel } from '@/lib/calendar-dates'
+import { useT } from '@/components/shared/i18n-provider'
+import { useCalendarWords } from './calendar/shared'
 import type { Project, ProjectCalendar, ProjectGear } from '@/types'
 import { StripGear } from './calendar/strip-gear'
+import type { TranslateFn } from '@/components/shared/i18n-provider'
 import { useUrlParam } from '@/lib/use-url-state'
 import { cn } from '@/lib/utils'
 
@@ -18,10 +20,10 @@ import { cn } from '@/lib/utils'
  * weights and counts are the API's (`GET /projects/{id}/gear`, with the
  * removed bookings for the fold); nothing is added up here. No prices.
  */
-export function weightText(totalKg: string, missing: number): string {
+export function weightText(totalKg: string, missing: number, t: TranslateFn): string {
   // The API's string as it is, as the device page shows a weight.
   const total = `${totalKg} kg`
-  return missing > 0 ? `${total} · ${missing} ${missing === 1 ? 'item' : 'items'} without weight` : total
+  return missing > 0 ? t('pg.noWeight', { weight: total, count: missing }) : total
 }
 
 export function GearTab({
@@ -33,6 +35,8 @@ export function GearTab({
   canEdit: boolean
   onOpenStrip: (stripId: string) => void
 }) {
+  const t = useT()
+  const { dayLabel } = useCalendarWords()
   const [gear, setGear] = React.useState<ProjectGear | null>(null)
   const [calendar, setCalendar] = React.useState<ProjectCalendar | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -46,17 +50,17 @@ export function GearTab({
       setGear(await api.get<ProjectGear>(`/projects/${project.id}/gear?include_cancelled=true`))
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'The gear could not be loaded. Try again.')
+      setError(err instanceof ApiError ? err.detail : t('pg.loadFailed'))
     }
-  }, [project.id])
+  }, [project.id, t])
 
   React.useEffect(() => {
     void loadGear()
     api
       .get<ProjectCalendar>(`/projects/${project.id}/calendar`)
       .then(setCalendar)
-      .catch((err) => setError(err instanceof ApiError ? err.detail : 'The strips could not be loaded. Try again.'))
-  }, [project.id, loadGear])
+      .catch((err) => setError(err instanceof ApiError ? err.detail : t('pc.stripsFailed')))
+  }, [project.id, loadGear, t])
 
   const ready = Boolean(gear && calendar)
   React.useEffect(() => {
@@ -73,14 +77,14 @@ export function GearTab({
   if (!gear || !calendar) {
     return (
       <p className="mt-6 flex items-center gap-2 text-sm text-text-secondary">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading the gear…
+        <Loader2 className="h-4 w-4 animate-spin" /> {t('pg.loading')}
       </p>
     )
   }
   if (gear.strips.length === 0) {
     return (
       <p data-testid="project-gear-empty" className="mt-6 text-sm text-text-secondary">
-        This project has no strips yet. Add a strip on the Calendar tab, then add gear to it here.
+        {t('pg.empty')}
       </p>
     )
   }
@@ -88,7 +92,7 @@ export function GearTab({
   return (
     <div data-testid="project-gear" className="mt-6 space-y-5">
       <p data-testid="project-gear-total" className="text-sm text-text-secondary">
-        Total weight {weightText(gear.total_weight_kg, gear.items_without_weight)}
+        {t('pg.total', { weight: weightText(gear.total_weight_kg, gear.items_without_weight, t) })}
       </p>
       {gear.strips.map((entry) => {
         const strip = calendar.strips.find((candidate) => candidate.kind === 'strip' && candidate.id === entry.block_id)
@@ -106,7 +110,7 @@ export function GearTab({
                 {dayLabel(entry.start_date, true)} – {dayLabel(entry.end_date, true)}
               </span>
               <span data-testid="project-gear-weight" className="text-xs text-text-tertiary">
-                {weightText(entry.total_weight_kg, entry.items_without_weight)}
+                {weightText(entry.total_weight_kg, entry.items_without_weight, t)}
               </span>
               <button
                 type="button"
@@ -114,7 +118,7 @@ export function GearTab({
                 onClick={() => onOpenStrip(entry.block_id)}
                 className="ml-auto text-xs text-accent hover:underline"
               >
-                Open on the calendar
+                {t('pc.open')}
               </button>
             </div>
             {strip ? (
@@ -128,7 +132,7 @@ export function GearTab({
                 focusPicker={entry.block_id === selectedStrip}
               />
             ) : (
-              <p className="mt-2 text-xs text-text-secondary">This strip could not be loaded. Reload the page.</p>
+              <p className="mt-2 text-xs text-text-secondary">{t('pc.stripFailed')}</p>
             )}
           </section>
         )

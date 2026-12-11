@@ -8,10 +8,11 @@ import { Input } from '@/components/ui/input'
 import { InheritedTime } from '@/components/shared/inherited-time'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { cn } from '@/lib/utils'
-import { datesBetween, dayLabel, weekdayLetter, type IsoDate } from '@/lib/calendar-dates'
+import { datesBetween, type IsoDate } from '@/lib/calendar-dates'
+import { useT } from '@/components/shared/i18n-provider'
 import type { BlockChange, BlockUpdate, CalendarDay, CalendarStrip, ProjectDayUpdate } from '@/types'
 import { DAY_TYPES } from '../../projects-chrome'
-import { countsSentence, dayByDate, stripName, typeColour, typeLabel, typeText } from './shared'
+import { dayByDate, typeColour, typeText, useCalendarWords } from './shared'
 import { DayLocation, StripLocationSection } from './strip-locations'
 
 /**
@@ -54,6 +55,8 @@ export function StripPanel({
   /** B2c-1/B2c-2: the strip's Crew and Gear sections, drawn at the panel's end. */
   children?: React.ReactNode
 }) {
+  const t = useT()
+  const { typeLabel, stripName, countsSentence, dayLabel, weekdayLetter } = useCalendarWords()
   const base = `/projects/${projectId}/blocks/${strip.id}`
   const [selected, setSelected] = React.useState<Set<IsoDate>>(new Set())
   const [anchor, setAnchor] = React.useState<IsoDate | null>(null)
@@ -83,10 +86,10 @@ export function StripPanel({
   }, [onClose])
 
   const patch = (body: BlockUpdate) =>
-    actions.run(() => api.patch<BlockChange>(base, body), 'The strip could not be saved')
+    actions.run(() => api.patch<BlockChange>(base, body), t('sp.saveFailed'))
 
   const setTypes = (entries: { date: IsoDate; type: string | null }[]) =>
-    actions.run(() => api.put<BlockChange>(`${base}/days`, { days: entries }), 'The days could not be changed')
+    actions.run(() => api.put<BlockChange>(`${base}/days`, { days: entries }), t('sp.daysFailed'))
 
   const chooseChip = (date: IsoDate, event: React.MouseEvent) => {
     if (event.shiftKey && anchor) {
@@ -125,7 +128,7 @@ export function StripPanel({
   return (
     <aside
       data-testid="strip-panel"
-      aria-label={`Strip ${stripName(strip)}`}
+      aria-label={t('sp.aria', { name: stripName(strip) })}
       className="w-full shrink-0 rounded-md border border-border bg-bg-primary p-4 text-sm lg:w-[26rem]"
     >
       <div className="flex items-start gap-2">
@@ -136,17 +139,17 @@ export function StripPanel({
             {dayLabel(strip.start_date, true)} – {dayLabel(strip.end_date, true)}
           </p>
           <p data-testid="strip-counts" className="mt-0.5 text-xs text-text-tertiary">
-            {countsSentence(strip.counts ?? {}, DAY_TYPES) || 'No days in this strip.'}
+            {countsSentence(strip.counts ?? {}, DAY_TYPES) || t('sp.noDays')}
           </p>
         </div>
-        <button type="button" aria-label="Close panel" onClick={onClose} className="rounded p-1 text-text-tertiary hover:text-text-primary">
+        <button type="button" aria-label={t('sp.close')} onClick={onClose} className="rounded p-1 text-text-tertiary hover:text-text-primary">
           <X className="h-4 w-4" />
         </button>
       </div>
 
       {!isStrip && (
         <div className="mt-3 rounded bg-bg-secondary px-2 py-1.5 text-xs text-text-secondary">
-          <p>This day was added on its own, outside any strip. Edit it below.</p>
+          <p>{t('sp.single')}</p>
           {canEdit && strip.days[0] && (
             <button
               type="button"
@@ -157,12 +160,12 @@ export function StripPanel({
                   await actions.reload()
                   onClose()
                 } catch (err) {
-                  actions.onError(err instanceof ApiError ? err.detail : 'The day could not be removed')
+                  actions.onError(err instanceof ApiError ? err.detail : t('sp.dayRemoveFailed'))
                 }
               }}
               className="mt-1 inline-flex items-center gap-1 text-status-error hover:underline"
             >
-              <Trash2 className="h-3 w-3" /> Remove this day
+              <Trash2 className="h-3 w-3" /> {t('sp.removeDay')}
             </button>
           )}
         </div>
@@ -170,18 +173,18 @@ export function StripPanel({
 
       {isStrip && (
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <Field label="Label" className="col-span-2">
+          <Field label={t('sp.label')} className="col-span-2">
             <TextInput
-              label="Strip label"
+              label={t('sp.labelAria')}
               value={strip.label ?? ''}
               canEdit={canEdit}
               onSave={(value) => patch({ label: value || null })}
             />
           </Field>
-          <Field label="Type">
+          <Field label={t('sp.type')}>
             {canEdit ? (
               <select
-                aria-label="Strip type"
+                aria-label={t('sp.typeAria')}
                 value={strip.type}
                 onChange={(event) => void patch({ type: event.target.value as BlockUpdate['type'] })}
                 className="h-9 w-full rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
@@ -196,45 +199,45 @@ export function StripPanel({
               <span>{typeLabel(strip.type)}</span>
             )}
           </Field>
-          <Field label="Start">
+          <Field label={t('sp.start')}>
             <TextInput
-              label="Strip start"
+              label={t('sp.startAria')}
               type="date"
               value={strip.start_date}
               canEdit={canEdit}
               onSave={(value) => value && actions.resize(strip, value, strip.end_date)}
             />
           </Field>
-          <Field label="End">
+          <Field label={t('sp.end')}>
             <TextInput
-              label="Strip end"
+              label={t('sp.endAria')}
               type="date"
               value={strip.end_date}
               canEdit={canEdit}
               onSave={(value) => value && actions.resize(strip, strip.start_date, value)}
             />
           </Field>
-          <Field label="Default start time">
+          <Field label={t('sp.defStart')}>
             <TextInput
-              label="Default start time"
+              label={t('sp.defStart')}
               type="time"
               value={strip.default_call_time?.slice(0, 5) ?? ''}
               canEdit={canEdit}
               onSave={(value) => patch({ default_call_time: value || null })}
             />
           </Field>
-          <Field label="Default end time">
+          <Field label={t('sp.defEnd')}>
             <TextInput
-              label="Default end time"
+              label={t('sp.defEnd')}
               type="time"
               value={strip.default_wrap_time?.slice(0, 5) ?? ''}
               canEdit={canEdit}
               onSave={(value) => patch({ default_wrap_time: value || null })}
             />
           </Field>
-          <Field label="Notes" className="col-span-2">
+          <Field label={t('sp.notes')} className="col-span-2">
             <TextInput
-              label="Strip notes"
+              label={t('sp.notesAria')}
               value={strip.notes ?? ''}
               canEdit={canEdit}
               onSave={(value) => patch({ notes: value || null })}
@@ -250,13 +253,13 @@ export function StripPanel({
       )}
 
       <div className="mt-4">
-        <p className="text-xs font-medium text-text-secondary">Days</p>
+        <p className="text-xs font-medium text-text-secondary">{t('sp.days')}</p>
         {canEdit && isStrip && (
           <p className="text-[11px] text-text-tertiary">
-            Click a day to select it, shift-click for a range, {isMac() ? '⌘' : 'Ctrl'}-click to add one.
+            {t('sp.clickHint', { key: isMac() ? '⌘' : 'Ctrl' })}
           </p>
         )}
-        <div data-testid="day-chips" role="listbox" aria-multiselectable="true" aria-label="Days of the strip" className="mt-1.5 flex flex-wrap gap-1">
+        <div data-testid="day-chips" role="listbox" aria-multiselectable="true" aria-label={t('sp.daysAria')} className="mt-1.5 flex flex-wrap gap-1">
           {dates.map((date) => {
             const day = days.get(date)
             const isSelected = selected.has(date)
@@ -266,7 +269,7 @@ export function StripPanel({
                 type="button"
                 role="option"
                 aria-selected={isSelected}
-                aria-label={`${dayLabel(date, true)}, ${day ? typeLabel(day.type) : 'no day'}`}
+                aria-label={t('sp.chipAria', { day: dayLabel(date, true), type: day ? typeLabel(day.type) : t('sp.noDay') })}
                 data-testid="day-chip"
                 data-date={date}
                 data-type={day?.type ?? 'gap'}
@@ -294,11 +297,11 @@ export function StripPanel({
           <div data-testid="day-type-control" className="mt-3 space-y-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <label className="text-xs text-text-secondary" htmlFor={`day-type-${strip.id}`}>
-                Day type
+                {t('sp.dayType')}
               </label>
               <select
                 id={`day-type-${strip.id}`}
-                aria-label="Day type"
+                aria-label={t('sp.dayType')}
                 data-testid="day-type-select"
                 value={dayType}
                 disabled={noSelection}
@@ -306,12 +309,12 @@ export function StripPanel({
                 className="h-8 rounded-md border border-border bg-bg-primary px-2 text-xs text-text-primary disabled:opacity-60"
               >
                 <option value="" disabled>
-                  {noSelection ? 'Select days first' : 'Choose…'}
+                  {noSelection ? t('sp.selectFirst') : t('sp.choose')}
                 </option>
                 {DAY_TYPES.map((type) => (
                   <option key={type} value={type}>
                     {typeLabel(type)}
-                    {type === strip.type ? ' (the strip’s type)' : ''}
+                    {type === strip.type ? t('sp.stripsType') : ''}
                   </option>
                 ))}
               </select>
@@ -319,16 +322,16 @@ export function StripPanel({
                 disabled={noSelection || !dayType}
                 onClick={() => void markSelected(dayType === strip.type ? null : dayType)}
               >
-                Apply
+                {t('sp.apply')}
               </ActionButton>
             </div>
             {noSelection ? (
               <p data-testid="selection-hint" className="text-[11px] text-text-tertiary">
-                Select one or more days above to change their type.
+                {t('sp.selectHint')}
               </p>
             ) : !dayType ? (
               <p data-testid="day-type-hint" className="text-[11px] text-text-tertiary">
-                The selected days have different types. Choose the one they should all have, then Apply.
+                {t('sp.mixedHint')}
               </p>
             ) : null}
           </div>
@@ -336,7 +339,7 @@ export function StripPanel({
 
         {!single && strip.days.length > 0 && (
           <p data-testid="day-edit-hint" className="mt-2 text-[11px] text-text-tertiary">
-            Click one day to edit its type, location, start and end time and notes.
+            {t('sp.editHint')}
           </p>
         )}
         {single && (
@@ -368,15 +371,15 @@ export function StripPanel({
             onSubmit={(event) => {
               event.preventDefault()
               if (!moveTo) return
-              void actions.run(() => api.post<BlockChange>(`${base}/move`, { start_date: moveTo }), 'The strip could not be moved')
+              void actions.run(() => api.post<BlockChange>(`${base}/move`, { start_date: moveTo }), t('sp.moveFailed'))
             }}
           >
             <label className="text-xs text-text-secondary">
-              Move to start on
-              <Input aria-label="Move to start on" type="date" value={moveTo} onFocus={fillFrom(moveTo, strip.start_date, setMoveTo)} onChange={(event) => setMoveTo(event.target.value)} className="h-8" />
+              {t('sp.moveTo')}
+              <Input aria-label={t('sp.moveTo')} type="date" value={moveTo} onFocus={fillFrom(moveTo, strip.start_date, setMoveTo)} onChange={(event) => setMoveTo(event.target.value)} className="h-8" />
             </label>
             <ActionButton type="submit" disabled={!moveTo}>
-              Move
+              {t('sp.move')}
             </ActionButton>
           </form>
           <form
@@ -386,39 +389,39 @@ export function StripPanel({
               if (!duplicateTo) return
               void actions.run(
                 () => api.post<BlockChange>(`${base}/duplicate`, { start_date: duplicateTo }),
-                'The strip could not be duplicated',
+                t('sp.dupFailed'),
               )
             }}
           >
             <label className="text-xs text-text-secondary">
-              Duplicate to start on
-              <Input aria-label="Duplicate to start on" type="date" value={duplicateTo} onFocus={fillFrom(duplicateTo, strip.end_date, setDuplicateTo)} onChange={(event) => setDuplicateTo(event.target.value)} className="h-8" />
+              {t('sp.dupTo')}
+              <Input aria-label={t('sp.dupTo')} type="date" value={duplicateTo} onFocus={fillFrom(duplicateTo, strip.end_date, setDuplicateTo)} onChange={(event) => setDuplicateTo(event.target.value)} className="h-8" />
             </label>
             <ActionButton type="submit" disabled={!duplicateTo}>
-              <Copy className="h-3 w-3" /> Duplicate
+              <Copy className="h-3 w-3" /> {t('sp.dup')}
             </ActionButton>
           </form>
           {(!moveTo || !duplicateTo) && (
-            <p className="text-[11px] text-text-tertiary">Pick a date to move or duplicate the strip to.</p>
+            <p className="text-[11px] text-text-tertiary">{t('sp.pickDate')}</p>
           )}
           <button
             type="button"
             onClick={() => setConfirmRemove(true)}
             className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-status-error hover:bg-bg-secondary"
           >
-            <Trash2 className="h-3 w-3" /> Remove strip
+            <Trash2 className="h-3 w-3" /> {t('sp.remove')}
           </button>
           <ConfirmDialog
             open={confirmRemove}
             onOpenChange={setConfirmRemove}
-            title={`Remove ${stripName(strip)}?`}
-            description={`Its ${strip.days.length} day${strip.days.length === 1 ? '' : 's'} leave the plan and stop counting in the budget. They are kept in the history, not deleted.`}
-            confirmLabel="Remove strip"
+            title={t('sp.removeTitle', { name: stripName(strip) })}
+            description={t('sp.removeDesc', { count: strip.days.length })}
+            confirmLabel={t('sp.remove')}
             variant="danger"
             onConfirm={async () => {
               const change = await actions.run(
                 () => api.post<BlockChange>(`${base}/remove`),
-                'The strip could not be removed',
+                t('sp.removeFailed'),
               )
               if (change) actions.onRemoved(change)
             }}
@@ -545,6 +548,8 @@ function DayDetails({
   canEdit: boolean
   actions: StripActions
 }) {
+  const t = useT()
+  const { typeLabel, dayLabel } = useCalendarWords()
   const [open, setOpen] = React.useState(true)
   const isStrip = strip.kind === 'strip'
   /** A strip's day changes type through the strip (one audited action that
@@ -555,7 +560,7 @@ function DayDetails({
           () => api.put<BlockChange>(`/projects/${projectId}/blocks/${strip.id}/days`, {
             days: [{ date: day.date, type: type === strip.type ? null : type }],
           }),
-          'The day could not be changed',
+          t('sp.dayChangeFailed'),
         )
       : save({ type: type as ProjectDayUpdate['type'] })
   const save = async (body: ProjectDayUpdate) => {
@@ -564,7 +569,7 @@ function DayDetails({
       await api.patch(`/projects/${projectId}/days/${day.id}`, body)
       await actions.reload()
     } catch (err) {
-      actions.onError(err instanceof ApiError ? err.detail : 'The day could not be saved')
+      actions.onError(err instanceof ApiError ? err.detail : t('sp.daySaveFailed'))
     }
   }
   return (
@@ -580,10 +585,10 @@ function DayDetails({
       </button>
       {open && (
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <Field label="Type" className="col-span-2">
+          <Field label={t('sp.type')} className="col-span-2">
             {canEdit ? (
               <select
-                aria-label={`Type ${day.date}`}
+                aria-label={t('sp.typeDate', { date: day.date })}
                 value={day.type}
                 onChange={(event) => void setType(event.target.value)}
                 className="h-9 w-full rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
@@ -598,12 +603,12 @@ function DayDetails({
               <span className="block text-sm text-text-primary">{typeLabel(day.type)}</span>
             )}
           </Field>
-          <Field label="Location" className="col-span-2">
+          <Field label={t('sp.location')} className="col-span-2">
             <DayLocation projectId={projectId} day={day} canEdit={canEdit} actions={actions} />
           </Field>
-          <Field label="Start time">
+          <Field label={t('sp.startTime')}>
             <InheritedTime
-              label={`Start time ${day.date}`}
+              label={t('sp.startTimeDate', { date: day.date })}
               testId="day-call"
               own={day.call_time}
               inherited={day.inherited_call_time ?? strip.default_call_time}
@@ -612,9 +617,9 @@ function DayDetails({
               onChange={(value) => save({ call_time: value })}
             />
           </Field>
-          <Field label="End time">
+          <Field label={t('sp.endTime')}>
             <InheritedTime
-              label={`End time ${day.date}`}
+              label={t('sp.endTimeDate', { date: day.date })}
               testId="day-wrap"
               own={day.wrap_time}
               inherited={day.inherited_wrap_time ?? strip.default_wrap_time}
@@ -623,9 +628,9 @@ function DayDetails({
               onChange={(value) => save({ wrap_time: value })}
             />
           </Field>
-          <Field label="Notes" className="col-span-2">
+          <Field label={t('sp.notes')} className="col-span-2">
             <TextInput
-              label={`Notes ${day.date}`}
+              label={t('sp.notesDate', { date: day.date })}
               value={day.notes ?? ''}
               canEdit={canEdit}
               onSave={(value) => save({ notes: value || null })}

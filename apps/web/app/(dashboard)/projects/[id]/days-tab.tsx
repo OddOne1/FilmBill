@@ -8,7 +8,6 @@ import { cn } from '@/lib/utils'
 import {
   maxDate,
   minDate,
-  monthLabel,
   monthGridFor,
   shiftMonth,
   todayIso,
@@ -27,7 +26,7 @@ import { MonthGrid } from './calendar/month-grid'
 import { StripPanel, type StripActions } from './calendar/strip-panel'
 import { StripCrew } from './calendar/strip-crew'
 import { StripGearSummary } from './calendar/strip-gear'
-import { countsSentence, typeColour, typeLabel } from './calendar/shared'
+import { typeColour, useCalendarWords } from './calendar/shared'
 
 /**
  * The Calendar tab (called Days until UI-3): the project calendar (B2a).
@@ -80,6 +79,7 @@ export function DaysTab({
 }) {
   const t = useT()
   const stopWord = words ?? stopWords(project, t)
+  const { typeLabel, countsSentence, monthLabel } = useCalendarWords()
   const [calendar, setCalendar] = React.useState<ProjectCalendar | null>(null)
   // The month in the address wins; without one, the month the calendar
   // opens on by itself (the open strip's, today's, or the first planned).
@@ -159,9 +159,9 @@ export function DaysTab({
         return opened ? opened.start_date.slice(0, 7) : initialMonth(fetched, today)
       })
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Could not load the calendar')
+      setError(err instanceof ApiError ? err.detail : t('dt.loadFailed'))
     }
-  }, [project.id, today])
+  }, [project.id, today, t])
 
   React.useEffect(() => {
     void load()
@@ -223,16 +223,16 @@ export function DaysTab({
         apply(change)
         onChanged()
       } catch (err) {
-        setError(err instanceof ApiError ? err.detail : 'The strip could not be resized')
+        setError(err instanceof ApiError ? err.detail : t('dt.resizeFailed'))
       }
     },
-    [apply, onChanged, project.id],
+    [apply, onChanged, project.id, t],
   )
 
   const move = (strip: CalendarStrip, start: IsoDate) =>
     void run(
       () => api.post<BlockChange>(`/projects/${project.id}/blocks/${strip.id}/move`, { start_date: start }),
-      'The strip could not be moved',
+      t('dt.moveFailed'),
     )
 
   const create = async (plain: BlockCreate) => {
@@ -241,7 +241,7 @@ export function DaysTab({
       stopFilter && stopFilter !== STOP_NONE ? { ...plain, stop_id: stopFilter } : plain
     const change = await run(
       () => api.post<BlockChange>(`/projects/${project.id}/blocks`, body),
-      'The strip could not be created',
+      t('dt.createFailed'),
     )
     if (change?.strip) {
       setCreating(false)
@@ -277,27 +277,27 @@ export function DaysTab({
         <div className="mt-6 flex items-center gap-2 text-sm text-text-secondary">
           {error ? null : (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading the calendar…
+              <Loader2 className="h-4 w-4 animate-spin" /> {t('dt.loading')}
             </>
           )}
         </div>
       ) : (
         <>
           <div ref={gridTop} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <button type="button" aria-label="Previous month" onClick={() => setMonth(shiftMonth(shownMonth, -1))} className="rounded-md border border-border p-1 hover:bg-bg-secondary">
+            <button type="button" aria-label={t('dt.prev')} onClick={() => setMonth(shiftMonth(shownMonth, -1))} className="rounded-md border border-border p-1 hover:bg-bg-secondary">
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button type="button" onClick={() => setMonth(today.slice(0, 7))} className="rounded-md border border-border px-2.5 py-0.5 text-sm hover:bg-bg-secondary">
-              Today
+              {t('dt.today')}
             </button>
-            <button type="button" aria-label="Next month" onClick={() => setMonth(shiftMonth(shownMonth, 1))} className="rounded-md border border-border p-1 hover:bg-bg-secondary">
+            <button type="button" aria-label={t('dt.next')} onClick={() => setMonth(shiftMonth(shownMonth, 1))} className="rounded-md border border-border p-1 hover:bg-bg-secondary">
               <ChevronRight className="h-4 w-4" />
             </button>
             <h2 data-testid="calendar-month" className="ml-1 text-base font-semibold text-text-primary">
               {monthLabel(shownMonth)}
             </h2>
             <p data-testid="day-counts" className="ml-3 text-sm font-medium text-text-primary">
-              {countsSentence(calendar.counts, DAY_TYPES) || 'No days planned yet.'}
+              {countsSentence(calendar.counts, DAY_TYPES) || t('dt.noDays')}
             </p>
             <div className="ml-auto flex items-center gap-3">
               <p className="flex flex-wrap gap-3 text-[11px] text-text-tertiary">
@@ -317,11 +317,11 @@ export function DaysTab({
                   }}
                   className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1 text-sm font-medium text-white"
                 >
-                  <Plus className="h-4 w-4" /> Add strip
+                  <Plus className="h-4 w-4" /> {t('dt.add')}
                 </button>
               ) : (
                 <span data-testid="calendar-read-only" className="text-xs text-text-tertiary">
-                  You can look at the calendar but not change it — that needs the project edit permission.
+                  {t('dt.readOnly')}
                 </span>
               )}
             </div>
@@ -403,7 +403,7 @@ export function DaysTab({
                   days strip come first (UI-3 part 5). */}
               {canEdit && !creating && !pick && (
                 <p data-testid="calendar-hint" className="mt-2 text-[11px] text-text-tertiary">
-                  Drag across days to add a strip, or click a day and shift-click another. Click a day in a strip to edit it. Drag a strip to move it, its edges to change its dates.
+                  {t('dt.hint')}
                 </p>
               )}
               {dayOpen && (
@@ -481,9 +481,9 @@ export function DaysTab({
         onOpenChange={(open) => {
           if (!open) setPending(null)
         }}
-        title="Take out days that have details?"
+        title={t('dt.confirmTitle')}
         description={pending?.detail}
-        confirmLabel="Take them out"
+        confirmLabel={t('dt.confirmBtn')}
         variant="danger"
         onConfirm={async () => {
           if (pending) await resize(pending.strip, pending.start, pending.end, true)
