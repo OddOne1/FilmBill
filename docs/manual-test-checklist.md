@@ -196,3 +196,18 @@ Update first: this build has **migration 0049**. Use a finalized quote with a to
 - [ ] 19.4 Open **Reminder times and interest**, type a yearly interest (for example 9,2), save. Open reminder 2 for a late invoice. *Expect* the text names the interest on what is open; reminder 1 never does. With the interest field empty, no reminder names interest. **Please check the German wording and whether you want the 7-day deadline in it.**
 - [ ] 19.5 As a producer: the times are visible but cannot be changed, and the button says why. As staff: no Overdue list.
 
+## 20. Recurring invoices (new, 2026-12-11)
+- [ ] 20.1 Open a finalized invoice. *Expect* a line under the buttons with **Repeat…**. Click it, choose "Every month", a first date of today and no end date, Save. *Expect* the line now reads "Every month, next draft on …".
+- [ ] 20.2 Open Invoices → **Repeating**. *Expect* the schedule with the invoice number, customer, "Every month", the next date and "Drafts made 0". **Pause** it: the date shows "Paused". **Resume** it.
+- [ ] 20.3 Wait for the next full hour (the task runs hourly), or ask me to run it. *Expect* a new **draft** invoice (no number, not sent) with the same lines and the service period moved on by one month; a notification "Draft invoice made from …"; the schedule's next date one month later. Nothing was emailed.
+- [ ] 20.4 Finalize that draft the usual way. *Expect* it gets the next number like any invoice.
+- [ ] 20.5 An invoice of a billing plan and a draft invoice have no Repeat… button.
+
+## 22. Deliverables and review rounds (new, 2026-12-11)
+- [ ] 22.1 Open a project → **Deliverables**. Click **Add deliverable…**, type a name, a format and a due date, Save. *Expect* a card with "Planned", the format and "Due …". With the name empty, Save is dead and the window says why.
+- [ ] 22.2 Click **Send for review…**, keep today, set "Feedback wanted by" to a day in the past, Save. *Expect* status "Waiting for feedback", a line "Round 1 · sent …" with "Feedback is overdue.". **Send for review…** and **Mark as delivered…** are now dead and the card says "A round is waiting for the customer's answer. Close it first."
+- [ ] 22.3 Click **Write down the answer…**, choose "Changes wanted", type a comment, Save. *Expect* "Changes in progress" and the comment under round 1. Send round 2, then answer "Approved". *Expect* "Approved" and two rounds listed.
+- [ ] 22.4 Click **Mark as delivered…**, Save. *Expect* "Delivered" and the date; nothing can be sent for review any more, and the card says it is final.
+- [ ] 22.5 Give a deliverable a due date in the past. *Expect* a red "Late" tag; after delivery the tag is gone.
+- [ ] 22.6 **Edit…** → untick Active → Save. *Expect* the card disappears; **Show archived** brings it back. With a staff login: the tab is there, the list is readable, every change control is dead and says why.
+
