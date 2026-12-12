@@ -346,4 +346,69 @@ describe('the billing plan panel in a project with stops', () => {
     expect(within(items[0]).getByTestId('plan-item-stop')).toHaveTextContent('in Stop 1 – Hamburg')
     expect(within(items[1]).queryByTestId('plan-item-stop')).toBeNull()
   })
+
+  describe('splitting the rest by stop', () => {
+    const SPLIT = {
+      items: [
+        { label: 'Anzahlung 50 %', kind: 'advance', percent: '50', amount: null, trigger: 'manual', due_on: null, stop_id: null },
+        { label: 'Teilrechnung – Stop 1 – Hamburg', kind: 'partial', percent: '12.5', amount: null, trigger: 'manual', due_on: null, stop_id: 's1' },
+        { label: 'Schlussrechnung – Stop 2 – Köln', kind: 'final', percent: null, amount: null, trigger: 'manual', due_on: null, stop_id: 's2' },
+      ],
+      shares: [
+        { stop_id: 's1', stop_name: 'Stop 1 – Hamburg', source: 'group', source_name: 'Stop 1 – Hamburg', net: '1000.00', share_percent: '25.0000' },
+        { stop_id: 's2', stop_name: 'Stop 2 – Köln', source: 'quotes', source_name: '2', net: '3000.00', share_percent: '75.0000' },
+      ],
+      notes: ['Stop 4 is left out: it has neither a group nor a quote.'],
+    }
+
+    it('shows the server’s proposal first, and only a click puts it into the plan', async () => {
+      vi.mocked(api.post).mockResolvedValue(SPLIT as never)
+      panel(NO_PLAN, true, STOPS)
+      fireEvent.click(await screen.findByTestId('plan-start'))
+      await screen.findAllByTestId('plan-row')
+      fireEvent.click(screen.getByTestId('plan-split'))
+      await waitFor(() =>
+        expect(api.post).toHaveBeenCalledWith('/quotes/q1/billing-plan/split-by-stop', {
+          items: [expect.objectContaining({ kind: 'advance', percent: '50' }), expect.objectContaining({ kind: 'final' })],
+        }),
+      )
+      const preview = await screen.findByTestId('plan-split-preview')
+      const shares = within(preview).getAllByTestId('plan-split-share')
+      expect(shares[0]).toHaveTextContent('Group “Stop 1 – Hamburg”')
+      expect(shares[0]).toHaveTextContent('25.0000 % of what is left')
+      expect(shares[1]).toHaveTextContent('Its own quotes (2)')
+      expect(within(preview).getByTestId('plan-split-note')).toHaveTextContent('Stop 4 is left out')
+      // Still the two rows of the editor until the proposal is accepted.
+      expect(screen.getAllByTestId('plan-row')).toHaveLength(2)
+      fireEvent.click(within(preview).getByTestId('plan-split-use'))
+      await waitFor(() => expect(screen.getAllByTestId('plan-row')).toHaveLength(3))
+      expect(screen.queryByTestId('plan-split-preview')).toBeNull()
+      expect(screen.getAllByTestId('plan-stop').map((s) => (s as HTMLSelectElement).value)).toEqual(['', 's1', 's2'])
+      // The rows are saved as they came: the web app computed nothing.
+      vi.mocked(api.put).mockResolvedValue(NO_PLAN as never)
+      fireEvent.click(screen.getByTestId('plan-save'))
+      await waitFor(() => expect(api.put).toHaveBeenCalled())
+      expect(vi.mocked(api.put).mock.calls[0][1]).toEqual({ items: SPLIT.items })
+    })
+
+    it('says why it could not split, in the server’s words', async () => {
+      const { ApiError } = await import('@/lib/api')
+      const error = new (ApiError as unknown as new () => Error)() as Error & { status: number; detail: string }
+      error.detail = 'Fewer than two stops have a group named like the stop.'
+      vi.mocked(api.post).mockRejectedValue(error)
+      panel(NO_PLAN, true, STOPS)
+      fireEvent.click(await screen.findByTestId('plan-start'))
+      await screen.findAllByTestId('plan-row')
+      fireEvent.click(screen.getByTestId('plan-split'))
+      expect((await screen.findByTestId('plan-error')).textContent).toContain('Fewer than two stops')
+      expect(screen.queryByTestId('plan-split-preview')).toBeNull()
+    })
+
+    it('is not offered when the project has fewer than two active stops', async () => {
+      panel(NO_PLAN, true, { stops: [STOPS.stops[0], STOPS.stops[2]], stop_label: null, stop_label_plural: null })
+      fireEvent.click(await screen.findByTestId('plan-start'))
+      await screen.findAllByTestId('plan-row')
+      expect(screen.queryByTestId('plan-split')).toBeNull()
+    })
+  })
 })

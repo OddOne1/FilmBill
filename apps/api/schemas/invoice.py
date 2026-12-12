@@ -182,6 +182,31 @@ class BillingPlanIn(_Strict):
     items: list[BillingItemIn] = Field(max_length=20)
 
 
+class BillingSplitIn(_Strict):
+    #: The plan as it stands in the editor. Its final invoice is replaced; the
+    #: invoices before it stay and the rest is split. Empty: the usual 50 / 50.
+    items: list[BillingItemIn] = Field(default_factory=list, max_length=20)
+
+
+class BillingSplitShare(BaseModel):
+    stop_id: uuid.UUID
+    stop_name: str
+    #: "group": a group of the quote named like the stop. "quotes": the stop's own quotes.
+    source: Literal["group", "quotes"]
+    #: The group's title, or the number of quotes counted.
+    source_name: str
+    #: The net the share is proportional to.
+    net: str
+    #: This stop's share of what is left, in percent.
+    share_percent: str
+
+
+class BillingSplitOut(BaseModel):
+    items: list[BillingItemIn]
+    shares: list[BillingSplitShare]
+    notes: list[str] = []
+
+
 class BillingItemPatch(_Strict):
     label: Optional[str] = Field(default=None, max_length=255)
     percent: Optional[str] = None

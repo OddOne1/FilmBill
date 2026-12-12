@@ -8648,6 +8648,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quotes/{quote_id}/billing-plan/split-by-stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Split Billing Plan By Stop
+         * @description Propose the rest of the plan split by stop, in proportion to the
+         *     stops' own figures. Nothing is saved.
+         */
+        post: operations["split_billing_plan_by_stop_quotes__quote_id__billing_plan_split_by_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quotes/{quote_id}/create-budget": {
         parameters: {
             query?: never;
@@ -10359,6 +10380,44 @@ export interface components {
              * @default []
              */
             suggestion: components["schemas"]["BillingItemIn"][];
+        };
+        /** BillingSplitIn */
+        BillingSplitIn: {
+            /** Items */
+            items?: components["schemas"]["BillingItemIn"][];
+        };
+        /** BillingSplitOut */
+        BillingSplitOut: {
+            /** Items */
+            items: components["schemas"]["BillingItemIn"][];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Shares */
+            shares: components["schemas"]["BillingSplitShare"][];
+        };
+        /** BillingSplitShare */
+        BillingSplitShare: {
+            /** Net */
+            net: string;
+            /** Share Percent */
+            share_percent: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "group" | "quotes";
+            /** Source Name */
+            source_name: string;
+            /**
+             * Stop Id
+             * Format: uuid
+             */
+            stop_id: string;
+            /** Stop Name */
+            stop_name: string;
         };
         /**
          * BlockChangeResponse
@@ -39252,6 +39311,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    split_billing_plan_by_stop_quotes__quote_id__billing_plan_split_by_stop_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingSplitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSplitOut"];
                 };
             };
             /** @description Validation Error */

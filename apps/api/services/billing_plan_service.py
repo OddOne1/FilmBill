@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from ..billing.calc import CalcError, TaxRefTotal, VatResult, balance_after, billed_amount, billed_share
 from ..core.i18n import localised
-from ..core.rounding import quantize_amount, quantize_qty
+from ..core.rounding import divide, multiply, percent_of, quantize_amount, quantize_qty
 from ..models.document import (
     BILLING_KINDS, BILLING_TRIGGERS, BillingPlan, BillingPlanItem, Document, DocumentGroup, DocumentLine,
 )
@@ -755,3 +755,139 @@ def lines_state(db: Session, doc: Document) -> dict:
         )
         out["plan_quote_net"] = quote_net
     return out
+
+
+# ─── Splitting the rest by stop ─────────────────────────────────────────────
+
+
+def _basis_by_stop(db: Session, quote_row: Document, stops: list) -> tuple[dict, list[str]]:
+    """What each stop's share of the rest is proportional to.
+
+    The group of this quote that is named like the stop, if there is one
+    (Mathias builds an overall quote with one group per stop); otherwise the
+    stop's own finalized quotes. A stop with neither has no basis and is left
+    out. Returns `{stop_id: (net, source, source_name)}` and notes."""
+    notes: list[str] = []
+    computed = q.compute(db, quote_row)
+    t = q.tree(db, quote_row)
+    top = {}
+    for group in t.groups_by_parent.get(None, []):
+        top.setdefault(group.title.strip().casefold(), group)
+    found: dict = {}
+    for stop in stops:
+        group = top.get(stop.name.strip().casefold())
+        if group is not None:
+            net = Decimal((computed.group_numbers.get(str(group.id)) or {}).get("subtotal") or "0")
+            if net > ZERO:
+                found[stop.id] = (net, "group", group.title)
+                continue
+        quotes = (
+            db.query(Document)
+            .filter(
+                Document.company_id == quote_row.company_id, Document.project_id == quote_row.project_id,
+                Document.stop_id == stop.id, Document.type == q.QUOTE, Document.is_active.is_(True),
+                Document.status == "finalized", Document.withdrawn_at.is_(None), Document.superseded_at.is_(None),
+                Document.id != quote_row.id,
+            )
+            .all()
+        )
+        net = ZERO
+        counted = 0
+        for other in quotes:
+            if other.currency != quote_row.currency:
+                notes.append(f"{stop.name}: quote {other.number} is in {other.currency}, not {quote_row.currency}, so it is not counted.")
+                continue
+            value = (other.totals or {}).get("net")
+            if value is not None and Decimal(value) > ZERO:
+                net += Decimal(value)
+                counted += 1
+        if counted:
+            found[stop.id] = (net, "quotes", str(counted))
+    return found, notes
+
+
+def split_by_stop(db: Session, membership, quote_row: Document, items: list[dict]) -> dict:
+    """Replace the final invoice of a plan by one invoice per stop, in
+    proportion to the stops' own figures. Nothing is saved: the person sees
+    the proposal, can change it, and saves the plan as usual.
+
+    What is left after the earlier invoices (`items` without its final one) is
+    shared out; the last stop's invoice is the final one and bills whatever
+    rounding left, so the invoices add up to the quote to the cent."""
+    from ..models.project import ProjectStop
+
+    if quote_row.project_id is None:
+        raise PlanError("This quote is not part of a project, so it has no stops to split by.")
+    service_net = _service_net(quote_row)
+    if service_net is None or service_net <= ZERO:
+        raise PlanError("This quote has nothing to bill, so there is nothing to split.")
+    stops = (
+        db.query(ProjectStop)
+        .filter(
+            ProjectStop.company_id == quote_row.company_id, ProjectStop.project_id == quote_row.project_id,
+            ProjectStop.is_active.is_(True),
+        )
+        .order_by(ProjectStop.position, ProjectStop.id)
+        .all()
+    )
+    if len(stops) < 2:
+        raise PlanError("This project has fewer than two stops, so there is nothing to split by.")
+    basis, notes = _basis_by_stop(db, quote_row, stops)
+    usable = [stop for stop in stops if stop.id in basis]
+    for stop in stops:
+        if stop.id not in basis:
+            notes.append(
+                f"{stop.name} is left out: this quote has no group named “{stop.name}” and the stop has no quote of its own. "
+                "Name a group like the stop, or make a quote in it."
+            )
+    if len(usable) < 2:
+        raise PlanError(
+            "Fewer than two stops have a group in this quote named like the stop, or a quote of their own, so the rest cannot be split. "
+            "Name the groups of this quote like the stops, or make a quote in each stop."
+        )
+
+    earlier = [dict(i) for i in items if i.get("kind") != "final"]
+    words = WORDS.get(quote_row.language, WORDS["en"])
+    percents = sum((Decimal(str(i["percent"])) for i in earlier if i.get("percent") not in (None, "")), ZERO)
+    amounts = sum((Decimal(str(i["amount"])) for i in earlier if i.get("amount") not in (None, "")), ZERO)
+    by_amount = amounts > ZERO
+    if by_amount:
+        rest = service_net - amounts - percent_of(service_net, percents)
+    else:
+        rest = HUNDRED - percents
+    if rest <= ZERO:
+        raise PlanError("The invoices before the final one already bill the whole service, so nothing is left to split. Lower them first.")
+
+    total_basis = sum((basis[stop.id][0] for stop in usable), ZERO)
+    rows: list[dict] = []
+    shares: list[dict] = []
+    for index, stop in enumerate(usable):
+        net, source, source_name = basis[stop.id]
+        share = divide(net, total_basis)
+        last = index == len(usable) - 1
+        row = {
+            "label": f"{words['final' if last else 'partial']} – {stop.name}",
+            "kind": "final" if last else "partial", "percent": None, "amount": None,
+            "trigger": "manual", "due_on": None, "stop_id": stop.id,
+        }
+        if not last:
+            if by_amount:
+                row["amount"] = format(quantize_amount(multiply(rest, share)), "f")
+            else:
+                row["percent"] = format(quantize_qty(multiply(rest, share)), "f")
+            if Decimal(row["amount"] or row["percent"]) <= ZERO:
+                raise PlanError(f"The share of {stop.name} is too small to bill. Leave it out of the split, or change the groups.")
+        rows.append(row)
+        shares.append({
+            "stop_id": stop.id, "stop_name": stop.name, "source": source, "source_name": source_name,
+            "net": format(net, "f"), "share_percent": format(quantize_qty(multiply(share, HUNDRED)), "f"),
+        })
+    proposal = check_items(earlier + rows, service_net)
+    _check_stops(db, quote_row, proposal)
+    out = [
+        {**r, "percent": format(r["percent"], "f") if r["percent"] is not None else None,
+         "amount": format(r["amount"], "f") if r["amount"] is not None else None,
+         "stop_id": r["stop_id"]}
+        for r in proposal
+    ]
+    return {"items": out, "shares": shares, "notes": notes}

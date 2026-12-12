@@ -942,3 +942,116 @@ def test_the_email_subject_of_a_document_in_a_stop_names_the_stop(pg_client, wor
     _move(pg_client, world, "document", [quote["id"]], to=stop["id"])
     staged = pg_client.get(f"/quotes/{quote['id']}/email-draft", headers=_h(world)).json()["subject"]
     assert staged.endswith(f"– {name} – Stop 3 – Köln")
+
+
+# ─── Splitting the rest by stop (proportional) ──────────────────────────────
+
+
+from .test_quotes_api import _rounding_budget  # noqa: E402
+
+
+def _split(client, world, quote, items=None, expect=200, role="owner"):
+    response = client.post(
+        f"/quotes/{quote['id']}/billing-plan/split-by-stop", headers=_h(world, role), json={"items": items or []},
+    )
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _grouped_quote(client, world, sizes):
+    """An overall quote with one group per stop name; each group's net is
+    `size` × 100.00 (one labour line of that quantity)."""
+    from .test_quotes_api import _line, _section
+
+    budget = _budget(client, world, "Season")
+    for name, size in sizes.items():
+        section = _section(client, world, budget["id"], name)
+        _line(client, world, budget["id"], section["id"], f"Crew {name}", quantity=str(size), period_value="1", unit_price="100.00")
+    return _finalized_quote(client, world, budget)
+
+
+def test_the_rest_is_split_in_proportion_to_the_groups_named_like_the_stops(pg_client, world, s3, gotenberg_stub):
+    one, two = _stop(pg_client, world, "Stop 1"), _stop(pg_client, world, "Stop 2")
+    quote = _grouped_quote(pg_client, world, {"Stop 1": 10, "Stop 2": 30})
+    result = _split(pg_client, world, quote, HALF_AND_FINAL)
+    kinds = [(i["kind"], i["percent"], i["stop_id"]) for i in result["items"]]
+    # 50 % up front stays; the other 50 % is shared 1 : 3, the last stop's invoice is the final one.
+    assert kinds[0] == ("advance", "50", None)
+    assert kinds[1][0] == "partial" and Decimal(kinds[1][1]) == Decimal("12.5") and kinds[1][2] == one["id"]
+    assert kinds[2] == ("final", None, two["id"])
+    shares = {s["stop_name"]: s for s in result["shares"]}
+    assert shares["Stop 1"]["source"] == "group" and shares["Stop 1"]["source_name"] == "Stop 1"
+    assert Decimal(shares["Stop 1"]["net"]) == Decimal("1000") and Decimal(shares["Stop 2"]["net"]) == Decimal("3000")
+    assert Decimal(shares["Stop 1"]["share_percent"]) == Decimal("25") and Decimal(shares["Stop 2"]["share_percent"]) == Decimal("75")
+    # Nothing was saved by asking.
+    assert _get_plan(pg_client, world, quote)["exists"] is False
+    # The proposal is a plan the normal save accepts, and the invoices name their stops.
+    plan = _plan(pg_client, world, quote, [{k: v for k, v in i.items() if k != "id"} for i in result["items"]])
+    assert [i["stop_name"] for i in plan["items"]] == [None, "Stop 1", "Stop 2"]
+
+
+def test_without_groups_the_stops_own_quotes_are_the_basis(pg_client, world, s3, gotenberg_stub):
+    one, two = _stop(pg_client, world, "Stop 1"), _stop(pg_client, world, "Stop 2")
+    overall = _finalized_quote(pg_client, world)
+    small = _finalized_quote(pg_client, world, _rounding_budget(pg_client, world))
+    big = _finalized_quote(pg_client, world)
+    _move(pg_client, world, "document", [small["id"]], to=one["id"])
+    _move(pg_client, world, "document", [big["id"]], to=two["id"])
+    result = _split(pg_client, world, overall, HALF_AND_FINAL)
+    shares = {s["stop_name"]: s for s in result["shares"]}
+    assert shares["Stop 1"]["source"] == "quotes" and shares["Stop 1"]["source_name"] == "1"
+    a, b = Decimal(small["totals"]["net"]), Decimal(big["totals"]["net"])
+    assert Decimal(shares["Stop 1"]["net"]) == a and Decimal(shares["Stop 2"]["net"]) == b
+    expected = (a / (a + b) * 100).quantize(Decimal("0.0001"))
+    assert Decimal(shares["Stop 1"]["share_percent"]) == expected
+    # The overall quote itself is not counted as a basis of the stop it might be listed in.
+    assert Decimal(result["items"][1]["percent"]) == (Decimal(50) * a / (a + b)).quantize(Decimal("0.0001"))
+
+
+def test_three_stops_that_do_not_divide_evenly_still_add_up(pg_client, world, s3, gotenberg_stub):
+    for name in ("Stop 1", "Stop 2", "Stop 3"):
+        _stop(pg_client, world, name)
+    quote = _grouped_quote(pg_client, world, {"Stop 1": 10, "Stop 2": 10, "Stop 3": 10})
+    result = _split(pg_client, world, quote, HALF_AND_FINAL)
+    percents = [Decimal(i["percent"]) for i in result["items"] if i["percent"] is not None]
+    assert percents == [Decimal("50"), Decimal("16.6667"), Decimal("16.6667")]
+    assert result["items"][-1]["kind"] == "final" and result["items"][-1]["percent"] is None
+    assert sum(percents) < 100  # the final invoice bills what is left, 16.6666
+    _plan(pg_client, world, quote, [{k: v for k, v in i.items() if k != "id"} for i in result["items"]])
+
+
+def test_a_fixed_advance_makes_the_stop_invoices_fixed_amounts_too(pg_client, world, s3, gotenberg_stub):
+    _stop(pg_client, world, "Stop 1"), _stop(pg_client, world, "Stop 2")
+    quote = _grouped_quote(pg_client, world, {"Stop 1": 10, "Stop 2": 30})  # net 4 000.00
+    advance = {"label": "Anzahlung", "kind": "advance", "amount": "1000", "trigger": "manual"}
+    result = _split(pg_client, world, quote, [advance, HALF_AND_FINAL[1]])
+    assert [i["amount"] for i in result["items"]] == ["1000", "750.00", None]  # 3 000 left, split 1 : 3
+    assert all(i["percent"] is None for i in result["items"])
+
+
+def test_a_stop_without_a_group_or_a_quote_is_left_out_and_said_so(pg_client, world, s3, gotenberg_stub):
+    for name in ("Stop 1", "Stop 2", "Stop 3"):
+        _stop(pg_client, world, name)
+    quote = _grouped_quote(pg_client, world, {"Stop 1": 10, "Stop 2": 30})
+    result = _split(pg_client, world, quote, HALF_AND_FINAL)
+    assert [s["stop_name"] for s in result["shares"]] == ["Stop 1", "Stop 2"]
+    assert any("Stop 3 is left out" in note for note in result["notes"])
+
+
+def test_nothing_to_split_by_is_said_in_words(pg_client, world, s3, gotenberg_stub):
+    quote = _finalized_quote(pg_client, world)
+    refused = _split(pg_client, world, quote, expect=422)
+    assert "fewer than two stops" in refused["detail"]
+    _stop(pg_client, world, "Stop 1"), _stop(pg_client, world, "Stop 2")
+    refused = _split(pg_client, world, quote, expect=422)
+    assert "Name the groups of this quote like the stops" in refused["detail"]
+
+
+def test_a_retired_stop_is_not_part_of_the_split_and_someone_without_invoice_rights_gets_a_404(pg_client, world, s3, gotenberg_stub):
+    one, two, three = (_stop(pg_client, world, name) for name in ("Stop 1", "Stop 2", "Stop 3"))
+    assert pg_client.post(f"/projects/{_project(world)}/stops/{three['id']}/retire", headers=_h(world)).status_code == 200
+    quote = _grouped_quote(pg_client, world, {"Stop 1": 10, "Stop 2": 30, "Stop 3": 60})
+    result = _split(pg_client, world, quote, HALF_AND_FINAL)
+    assert [s["stop_name"] for s in result["shares"]] == ["Stop 1", "Stop 2"]
+    for role in ("accountant", "staff"):
+        _split(pg_client, world, quote, HALF_AND_FINAL, expect=404, role=role)
