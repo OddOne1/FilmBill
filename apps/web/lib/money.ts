@@ -24,6 +24,8 @@
  * constructed.
  */
 
+import { getActiveIntlLocale } from '@/lib/i18n/active-locale'
+
 /** Places the API uses for money (`NUMERIC(18,2)`). */
 const AMOUNT_PLACES = 2
 /** Places the API uses for quantities and rates (`NUMERIC(18,4)`). */
@@ -87,7 +89,7 @@ export function formatMoney(
 ): string {
   if (!isDecimalString(amount)) return NO_VALUE
   try {
-    return new Intl.NumberFormat(locale, {
+    return new Intl.NumberFormat(locale ?? getActiveIntlLocale(), {
       style: 'currency',
       currency,
       minimumFractionDigits: AMOUNT_PLACES,
@@ -110,7 +112,7 @@ export function formatAmount(
   locale?: string,
 ): string {
   if (!isDecimalString(amount)) return NO_VALUE
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(locale ?? getActiveIntlLocale(), {
     minimumFractionDigits: AMOUNT_PLACES,
     maximumFractionDigits: AMOUNT_PLACES,
   }).format(asIntlValue(amount.trim()))
@@ -129,7 +131,7 @@ export function formatQuantity(
   locale?: string,
 ): string {
   if (!isDecimalString(quantity)) return NO_VALUE
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(locale ?? getActiveIntlLocale(), {
     minimumFractionDigits: 0,
     maximumFractionDigits: QTY_PLACES,
   }).format(asIntlValue(quantity.trim()))

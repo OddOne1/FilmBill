@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { api, setActiveLanguage } from '@/lib/api'
+import { setActiveIntlLocale } from '@/lib/i18n/active-locale'
 import {
   DEFAULT_FORMALITY,
   FORMALITY_COOKIE,
@@ -69,7 +70,13 @@ export function I18nProvider({
   // server, so nothing there reads this; and it is set during render rather
   // than in an effect because children's effects (their first fetches) run
   // BEFORE this component's.
-  if (typeof window !== 'undefined') setActiveLanguage(locale)
+  if (typeof window !== 'undefined') {
+    setActiveLanguage(locale)
+    // Numbers: German amounts are written 1.234,50 like the PDFs the API
+    // makes. `de-AT` would group with a space (and put the € in front), so
+    // numbers use `de-DE`; dates keep `de-AT` (useIntlLocale).
+    setActiveIntlLocale(locale === 'de' ? 'de-DE' : intlLocale(locale))
+  }
 
   return (
     <I18nContext.Provider value={value}>

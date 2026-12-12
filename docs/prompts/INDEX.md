@@ -2178,4 +2178,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 20 — the API's own sentences in German** (API only, no migration): `Accept-Language` read by `core/i18n.py`; German catalogue `core/messages/de.json` (118 sentences: the quote, invoice, Zahlungsplan, recurring and call-sheet refusals and the quote/invoice errors, written without Sie/du); every HTTP error detail and every `*_refusal` goes through it. Everything not in the catalogue stays English. Open: the rest of the API's messages, date/number formats.
 
+**Slice 21 — number formats** (web only): amounts follow the screen's language (German `1.234,50`), set once by `I18nProvider`; planner weekday letters in German.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.
