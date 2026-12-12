@@ -1,6 +1,6 @@
 # Calendar sync — exploration and design
 
-**Status: exploration, answers from Mathias folded in (2026-12-12), nothing built.** Written from Mathias's queued ask (2026-12-11): FilmBill pushes its bookings and calendar strips to his calendar(s) as a real sync; the other way, his calendar only shows **busy times** so booking collisions get flagged; later an **Import** button lists upcoming calendar entries so he can bring one into FilmBill by hand. Standing rule (2026-12-10): everything open source or self-built, no proprietary APIs or SDKs. This extends **D210** (recorded, not built: an ICS subscription feed).
+**Status: exploration, answers and decisions from Mathias folded in (2026-12-12), nothing built.** Written from Mathias's queued ask (2026-12-11): FilmBill pushes its bookings and calendar strips to his calendar(s) as a real sync; the other way, his calendar only shows **busy times** so booking collisions get flagged; later an **Import** button lists upcoming calendar entries so he can bring one into FilmBill by hand. Standing rule (2026-12-10): everything open source or self-built, no proprietary APIs or SDKs. This extends **D210** (recorded, not built: an ICS subscription feed).
 
 Confidence tags: **[Certain]** read in this repo or a standard; **[Likely]** strong reference, not tested here; **[Guessing]** filling a gap.
 
@@ -17,7 +17,8 @@ Confidence tags: **[Certain]** read in this repo or a standard; **[Likely]** str
 3. **FilmBill → calendar must not be delayed** (my reading, relayed by the coordinator). That **rules out the ICS feed as the main path**: Google re-reads a feed about every 12–24 h. The feed stays as a fallback for people who connect nothing. **Calendar → FilmBill (busy times) may be delayed**: "not ideal" but fine, so polling every ~15 minutes is enough.
 4. **Everyone can connect their own calendar if they want** — every member, crew included, on their own consent. Nothing about anybody's calendar is read or written until they connect it.
 5. **Sync scope is a setting: one global choice per person, and a per-project override** ("I follow everything, but on this project I only want due dates, so that is all that gets connected"). Design in §2a.
-6. **Question 6 was about busy times:** whether entries in *his calendar* (all-day ones such as holidays or birthdays, and "tentative" ones) should count as busy when FilmBill checks a booking for a collision. Not a decision he has to make now: they become **two switches per connection with defaults** (§4), changeable any time.
+6. **Question 6 was about busy times:** whether entries in *his calendar* (all-day ones such as holidays or birthdays, and "tentative" ones) count as busy when FilmBill checks a booking for a collision. **Decided: yes, both count** ("ok, in that case yes"). They stay **two switches per connection, both on by default**, so a person with many birthdays in their calendar can switch all-day off for themselves (§4).
+7. **Decided later the same day: wait with Microsoft and other provider logins, stay open source for now.** No Microsoft Graph and no Google OAuth client for the time being. Outlook/365 and Google calendars are served by the **ICS feed out and the secret-ICS-address in** (with the providers' own delay, §3D); iCloud, Nextcloud and other CalDAV servers get the real, instant sync with an app password. The Graph and Google items stay in §3D and §8 as parked, not as plans.
 
 ## 1. What exists today (read from the repo)
 
@@ -64,7 +65,7 @@ Costs: **stores a credential that can read and write the whole calendar** (encry
 ### C. FilmBill as a CalDAV *server* — not recommended
 Calendar apps would add FilmBill as an account. It is real two-way sync and open, but means implementing RFC 4791/6638 (principals, discovery, REPORT, sync-collection, scheduling) or running a sidecar such as Radicale with its own store, users and permissions, a second source of truth beside Postgres. Rule 6 (everything company-scoped) would need re-proving inside a foreign server. **Far more than the ask, and the ask only needs "FilmBill → calendar".**
 
-### D. Microsoft login / Google login — what is possible, and what it costs (needs Mathias's decision)
+### D. Microsoft login / Google login — what is possible, and what it costs (**parked by Mathias, 2026-12-12**)
 
 Mathias asked for "an actual login connection with Microsoft". Yes, it is possible: each member clicks **Connect Microsoft calendar**, signs in at Microsoft, and FilmBill gets a token for that person's calendar; no password is typed into FilmBill. Facts per provider **[Likely]** (searched, not tested):
 
@@ -81,18 +82,18 @@ Mathias asked for "an actual login connection with Microsoft". Yes, it is possib
 
 **Each self-hosted FilmBill needs its own app registration** (AGPL, no shared client secret in the repository): the admin enters a client ID and secret in Settings → Admin once. For Mathias this is one registration per provider.
 
-**The choice (see §9, Q1):**
-* **Strict:** no Graph. Microsoft users get the ICS feed (delay: Outlook/Google hours to a day) and read their busy times through an ICS address. It breaks Mathias's "no delay" for his Outlook calendar.
-* **One named exception:** an optional Microsoft Graph connector, off until an admin registers an app, isolated behind the same adapter interface as CalDAV, built last, removable without touching the rest. Everything else stays open. This meets his requirement and costs one recorded deviation from the rule.
+**The choice — decided 2026-12-12: strict, wait.** The two options were:
+* **Strict (chosen for now):** no Graph, no Google OAuth. Microsoft users get the ICS feed (delay: Outlook/Google hours to a day) and read their busy times through an ICS address. It breaks Mathias's "no delay" for his Outlook calendar.
+* **One named exception (parked, may be reopened):** an optional Microsoft Graph connector, off until an admin registers an app, isolated behind the same adapter interface as CalDAV, built last, removable without touching the rest. Everything else stays open. This meets his requirement and costs one recorded deviation from the rule.
 
 ### Recommendation
 
-**Connectors behind one adapter interface** (`push(entries)`, `delete(entries)`, `read_busy(range)`, `list_upcoming(range)` for Import) with these implementations, in this order:
+**Connectors behind one adapter interface** (`push(entries)`, `delete(entries)`, `read_busy(range)`, `list_upcoming(range)` for Import), so a parked provider can be added later without touching the rest. Implemented now, in this order:
 1. **ICS feed out** — universal fallback, read-only, tiny, no credentials (§3A). Also the answer for anyone who connects nothing, and for LAN-only calendars.
-2. **CalDAV** — iCloud, Nextcloud and every CalDAV server, with an app password; push and busy-in. **Google joins here** with an OAuth bearer token instead of a password (to be proven on a real Google account before it is promised).
-3. **Microsoft Graph** — only if Mathias grants the exception; the same four operations.
+2. **CalDAV** — iCloud, Nextcloud and every CalDAV server, with an app password; push and busy-in.
+3. *Parked:* Google over CalDAV + OAuth and Microsoft Graph, same four operations, when Mathias reopens it.
 
-Skip C (FilmBill as a CalDAV server). Push is **event-driven**: a booking changes → a Celery task writes to the calendar within seconds (retrying, idempotent), plus a nightly full reconcile that repairs drift. That, not the feed, is what meets "no delay".
+Skip C (FilmBill as a CalDAV server). Push is **event-driven**: a booking changes → a Celery task writes to the calendar within seconds (retrying, idempotent), plus a nightly full reconcile that repairs drift. That, not the feed, is what meets "no delay" — **for CalDAV calendars. For Outlook/365 and Google the feed's delay stays until the parked connectors are decided; that is the cost of staying strict, and the settings screen says so next to those calendars.**
 
 ## 4. Inbound — busy times only, for collisions
 
@@ -100,7 +101,7 @@ The ask is a flag, not a mirror: "this person/this date is busy elsewhere". So *
 
 * **How we read the calendar:** through the **same connection as the push** (CalDAV `REPORT` with a time-range query and sync-token/ctag, or Graph delta) — the delay is only our polling interval, **every ~15 minutes** (Mathias: a delay is "not ideal" but acceptable in this direction), plus **Refresh now** on the settings screen and a fresh read when someone books a person (planner action, a few seconds, falls back to the cache on failure) [Guessing]. Without a connection, the calendar's **secret ICS address** can be fetched the same way; the provider's own re-publishing lag then applies (Google/Outlook hours) **[Likely]**.
 * **Cache table** `external_busy` (user, source id, start, end, all-day flag, `fetched_at`): intervals for the next ~120 days, replaced wholesale per source each fetch. Titles are dropped in memory before storing.
-* **What counts as busy:** `TRANSP:OPAQUE` and not `STATUS:CANCELLED`; `TRANSPARENT` ("free") ignored; two **switches per connection**, changeable at any time: *all-day entries count as busy* (default **off**: a birthday should not block a shoot) and *tentative entries count as busy* (default **on**) [Guessing]. Mathias's question 6 was exactly this; the defaults mean he does not have to decide before the build.
+* **What counts as busy:** `TRANSP:OPAQUE` and not `STATUS:CANCELLED`; `TRANSPARENT` ("free") ignored; two **switches per connection**, changeable at any time, **both on by default (Mathias, 2026-12-12)**: *all-day entries count as busy* and *tentative entries count as busy*. A person whose calendar is full of birthdays switches all-day off for themselves. `TRANSPARENT` ("free") entries never count.
 * **Loop prevention (must-have):** the user subscribes to FilmBill's feed in the same calendar they import busy times from. Events FilmBill exported carry a UID `…@filmbill` (feed) or an `X-FILMBILL` property (CalDAV push); the importer **drops them**, or every booking would collide with itself. Needs a test that makes the loop real, not a mock of it (rule 17b).
 * **Where a collision shows:** exactly like crew clashes and unavailability today — **warn, never block** (D133): on the person's crew row, in the crew availability grid as a hatched "busy elsewhere" with no detail, and on the dashboard calendar for the signed-in member. Text names the subject: "Felix has another entry in their calendar on 12 Mar" (rule 17f), never the entry's title.
 * **Whose calendar:** **any member who connects theirs** (Mathias: "everyone can connect their calendars if they want"), matched to the person's crew contact (`linked_contact`) so the warning lands on that contact's booking. A person who has not connected has no data and no warning, and the screen says "calendar not connected" rather than implying they are free. Disconnecting deletes the cached intervals and, for push, offers to remove the FilmBill-owned events.
@@ -120,7 +121,7 @@ A dialog on Projects → New / a strip: "Import from calendar" lists upcoming en
 
 ## 7. Data model sketch (nothing migrated yet)
 
-* `calendar_connections` — company, member, kind (`caldav`/`google_caldav`/`msgraph`/`ics_url`), encrypted credentials or tokens (`secrets_service`; OAuth refresh tokens likewise), target calendar id, `use_for_busy`, `all_day_busy`, `tentative_busy`, `last_ok_at`, `last_error` (shown on the screen; a dead connection never silently stops warning).
+* `calendar_connections` — company, member, kind (`caldav`/`ics_url`; `google_caldav`/`msgraph` parked), encrypted credentials or tokens (`secrets_service`; OAuth refresh tokens likewise), target calendar id, `use_for_busy`, `all_day_busy`, `tentative_busy` (both default true), `last_ok_at`, `last_error` (shown on the screen; a dead connection never silently stops warning).
 * `calendar_sync_prefs` — company, member, categories (set; JSON of the six names in §2a).
 * `calendar_project_overrides` — company, member, project, mode (`none`/`only`), categories (for `only`); no row = follow global. Unique (member, project).
 * `calendar_feed_tokens` — company, member, scope (`mine`/`company`/`project`), project (nullable), `token_hash`, `created_at`, `last_fetched_at`, `revoked_at`.
@@ -133,22 +134,21 @@ A dialog on Projects → New / a strip: "Import from calendar" lists upcoming en
 
 1. **CAL1 — Scope and feeds out.** The scope tables and screens (§2a), the one resolver, ICS feed with hashed tokens (three scopes), RFC 5545 output with `VTIMEZONE` from `companies.timezone` (all-day as `VALUE=DATE` with exclusive end), stable UIDs, `STATUS:CANCELLED` for removed bookings, ETag. Tests parse the output with a **second, independent parser** (rule 17b) and assert zone and all-day end dates. Ships alone: it is useful immediately for every calendar.
 2. **CAL2 — CalDAV push.** Connections, adapter interface, sync-items, event-driven push and nightly reconcile, removal when scope shrinks. Tested against a **real CalDAV server in the dev stack** (Radicale in Docker, test-only), not a mock (rule 17b). iCloud and Nextcloud checked by Mathias on his accounts.
-3. **CAL3 — Busy times in.** Polling, `external_busy`, switches, collision warnings (crew row, availability grid, dashboard), the **self-collision loop test** against the real server of CAL2.
-4. **CAL4 — Google over CalDAV + OAuth.** Needs his Google Cloud client and a real token-lifetime test. Not promised before that test.
-5. **CAL5 — Microsoft Graph connector,** only if he grants the exception (§3D).
-6. **CAL6 — Import button** (§5), on top of whichever connections exist.
+3. **CAL3 — Busy times in.** Polling (CalDAV or secret ICS address), `external_busy`, the two switches (both on), collision warnings (crew row, availability grid, dashboard), the **self-collision loop test** against the real server of CAL2.
+4. **CAL4 — Import button** (§5), on top of the CalDAV and ICS connections that exist.
+5. **Parked until Mathias reopens it:** Google over CalDAV + OAuth (needs a Google Cloud client and a real token-lifetime test) and the Microsoft Graph connector (needs the exception to the open-source rule, §3D).
 
 Each phase is a normal prompt (`docs/prompts/Pn-*.md`) with one migration at the next free number (parallel threads: rebase, next free number, single head) and manual-checklist entries for what Mathias must see on his phone and desktop — a calendar's first sync is exactly what a laptop test cannot show.
 
 ## 9. What is still open for Mathias
 
-1. **Microsoft Graph: allow one named exception to the open-source rule, or stay strict?** (§3D.) Recommendation: **allow it**, as an optional, isolated connector built last, because it is the only way to push to an Outlook/365 calendar without delay. If strict: Outlook gets the ICS feed and its delay.
-2. **Google:** are you willing to create a Google Cloud OAuth client (about ten minutes in Google's console, free) so FilmBill can use Google's CalDAV with a login? If not, Google gets the ICS feed only.
-3. **First proof calendar:** which one should CAL2 be checked against first — iCloud, or a Nextcloud/other CalDAV server? (Both are built; this is only the order you test them in.)
-4. **Import button (CAL6):** may it read titles of upcoming entries from the connected calendars live (not stored)? Recommended yes, only for the signed-in person's own calendars.
+Decided 2026-12-12: all four calendar kinds are in scope; tunnel stays public; push without delay; busy checks with a ~15 minute delay; everyone may connect their own; global scope plus project override; **all-day and tentative entries count as busy**; **Microsoft and other provider logins wait, stay open source**.
 
-Already settled by the answers above and not asked again: all four calendar kinds, public tunnel, push without delay, busy checks with a ~15 minute delay, everyone may connect, global scope plus project override, busy switches with defaults.
+Left, none of it blocking CAL1:
+1. **First proof calendar for CAL2:** iCloud or a Nextcloud/other CalDAV server? Both are built; this is only the order Mathias checks them in.
+2. **Import button (CAL4):** may it read titles of upcoming entries live (not stored) from the person's own connected calendars? Recommended yes.
+3. **Reopen later:** Google OAuth and Microsoft Graph (§3D) — revisit when Outlook/Google delay hurts in practice.
 
 ## 10. What this document is not
 
-No decision is recorded in SCOPE.md yet; D210 stays "recorded, not built" until Mathias answers the open points in §9 and a `D`-number is taken at build time. No migration, route or dependency was added by this change.
+No decision is recorded in SCOPE.md yet; D210 stays "recorded, not built" until the first build takes a `D`-number (the open points in §9 do not block it). No migration, route or dependency was added by this change.
