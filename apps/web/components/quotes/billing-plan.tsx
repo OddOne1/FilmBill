@@ -19,6 +19,7 @@ type S = components['schemas']
 type Plan = S['BillingPlanOut']
 type ItemIn = S['BillingItemIn']
 type StopList = S['StopList']
+type Split = S['BillingSplitOut']
 
 const KINDS: ItemIn['kind'][] = ['advance', 'partial', 'final']
 const TRIGGERS = ['manual', 'on_acceptance', 'date', 'on_delivery']
@@ -53,6 +54,7 @@ export function BillingPlanPanel({
   const stops = (stopList?.stops ?? []).filter((stop) => stop.is_active)
   const words = stopWords({ stop_label: stopList?.stop_label, stop_label_plural: stopList?.stop_label_plural }, t)
   const [rows, setRows] = React.useState<ItemIn[] | null>(null)
+  const [split, setSplit] = React.useState<Split | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
 
@@ -78,7 +80,10 @@ export function BillingPlanPanel({
   }
 
   const editing = rows !== null
-  const startEditing = () => setRows((plan.exists ? plan.items : plan.suggestion).map((i) => ({ kind: i.kind, label: i.label, percent: i.percent ?? null, amount: i.amount ?? null, trigger: i.trigger as ItemIn['trigger'], due_on: i.due_on ?? null, stop_id: i.stop_id ?? null })))
+  const startEditing = () => {
+    setSplit(null)
+    setRows((plan.exists ? plan.items : plan.suggestion).map((i) => ({ kind: i.kind, label: i.label, percent: i.percent ?? null, amount: i.amount ?? null, trigger: i.trigger as ItemIn['trigger'], due_on: i.due_on ?? null, stop_id: i.stop_id ?? null })))
+  }
 
   const setRow = (index: number, patch: Partial<ItemIn>) => setRows((current) => (current ?? []).map((r, i) => (i === index ? { ...r, ...patch } : r)))
 
@@ -231,6 +236,29 @@ export function BillingPlanPanel({
             >
               {t('bp.add')}
             </Button>
+            {stops.length >= 2 && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                title={t('bp.splitHelp', { word: words.word })}
+                onClick={() => {
+                  setBusy(true)
+                  setError(null)
+                  api
+                    .post<Split>(`/quotes/${quoteId}/billing-plan/split-by-stop`, { items: rows })
+                    .then(setSplit)
+                    .catch((e) => {
+                      setSplit(null)
+                      setError(errorText(e, t('bp.splitFailed')))
+                    })
+                    .finally(() => setBusy(false))
+                }}
+                data-testid="plan-split"
+              >
+                {t('bp.split', { word: words.word })}
+              </Button>
+            )}
             <Button
               size="sm"
               disabled={busy}
@@ -245,6 +273,44 @@ export function BillingPlanPanel({
               {t('common.cancel')}
             </Button>
           </div>
+          {split && (
+            <div className="space-y-1 rounded-md border border-border-subtle p-2" data-testid="plan-split-preview">
+              <p className="text-xs text-text-secondary">{t('bp.splitHelp', { word: words.word })}</p>
+              <ul className="space-y-0.5 text-sm">
+                {split.shares.map((share) => (
+                  <li key={share.stop_id} data-testid="plan-split-share">
+                    <span className="font-medium text-text-primary">{share.stop_name}</span>
+                    {' · '}
+                    {share.source === 'group'
+                      ? t('bp.splitFromGroup', { name: share.source_name, net: money(share.net) })
+                      : t('bp.splitFromQuotes', { count: share.source_name, net: money(share.net) })}
+                    {' · '}
+                    {t('bp.splitShare', { share: share.share_percent })}
+                  </li>
+                ))}
+              </ul>
+              {split.notes.map((note, i) => (
+                <p key={i} className="text-xs text-text-secondary" data-testid="plan-split-note">
+                  {note}
+                </p>
+              ))}
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setRows(split.items.map((i) => ({ ...i, percent: i.percent ?? null, amount: i.amount ?? null, stop_id: i.stop_id ?? null })))
+                    setSplit(null)
+                  }}
+                  data-testid="plan-split-use"
+                >
+                  {t('bp.splitUse')}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setSplit(null)}>
+                  {t('common.cancel')}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

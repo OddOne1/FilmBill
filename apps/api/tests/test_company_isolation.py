@@ -990,6 +990,7 @@ CASES: dict[str, object] = {
     ]}},
     "PATCH /quotes/{quote_id}/billing-plan/items/{item_id}": {"body": {"label": "Stolen"}},
     "POST /quotes/{quote_id}/billing-plan/remove": {"body": {}},
+    "POST /quotes/{quote_id}/billing-plan/split-by-stop": {"body": {"items": []}},
     "POST /quotes/{quote_id}/billing-plan/items/{item_id}/invoice": {"body": {}},
     "POST /invoices/{doc_id}/credit-note": {"body": {"reason": "Stolen"}},
     "POST /invoices/{doc_id}/payments": {"body": {"paid_on": "2026-12-01", "amount": "1.00"}},

@@ -39,6 +39,8 @@ from ..schemas.invoice import (
     BillingItemOut,
     BillingItemPatch,
     BillingPlanIn,
+    BillingSplitIn,
+    BillingSplitOut,
     BillingPlanOut,
     CreditNoteCreate,
     DocumentRef,
@@ -535,6 +537,14 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
         row = plan_quote(db, membership, quote_id)
         base._run(db, lambda: plans.save_plan(db, membership, row, [i.model_dump() for i in body.items], actor=base._actor(request, membership)))
         return _plan_out(db, membership, row)
+
+    @router.post("/quotes/{quote_id}/billing-plan/split-by-stop", response_model=BillingSplitOut, name="split_billing_plan_by_stop")
+    def split_billing_plan_by_stop(quote_id: uuid.UUID, body: BillingSplitIn, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+        """Propose the rest of the plan split by stop, in proportion to the
+        stops' own figures. Nothing is saved."""
+        row = plan_quote(db, membership, quote_id)
+        items = [i.model_dump() for i in body.items] or plans.default_items(row.language)
+        return base._run(db, lambda: plans.split_by_stop(db, membership, row, items))
 
     @router.patch("/quotes/{quote_id}/billing-plan/items/{item_id}", response_model=BillingPlanOut, name="update_billing_item")
     def update_billing_item(quote_id: uuid.UUID, item_id: uuid.UUID, body: BillingItemPatch, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):

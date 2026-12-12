@@ -461,6 +461,7 @@ POST /quotes/{quote_id}/adjustments
 POST /quotes/{quote_id}/adjustments/{adjustment_id}/remove
 POST /quotes/{quote_id}/billing-plan/items/{item_id}/invoice
 POST /quotes/{quote_id}/billing-plan/remove
+POST /quotes/{quote_id}/billing-plan/split-by-stop
 POST /quotes/{quote_id}/create-budget
 POST /quotes/{quote_id}/decline
 POST /quotes/{quote_id}/discard
