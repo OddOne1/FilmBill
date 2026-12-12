@@ -184,6 +184,10 @@ def _project_response(
         notes=project.notes,
         stop_label=project.stop_label,
         stop_label_plural=project.stop_label_plural,
+        base_hours=project.base_hours,
+        overtime_all_in=project.overtime_all_in,
+        default_break_minutes=project.default_break_minutes,
+        overtime_factor=project.overtime_factor,
         stop_count=stop_count,
         day_counts=day_counts or {},
         budget_count=budget_count,
@@ -333,6 +337,11 @@ def update_project(
     changes = body.model_dump(exclude_unset=True)
     if "client_party_id" in changes:
         _check_client(db, membership, changes["client_party_id"])
+
+    for required in ("base_hours", "overtime_all_in", "default_break_minutes", "overtime_factor"):
+        # These columns cannot be empty; a null from the screen means "leave as it is".
+        if required in changes and changes[required] is None:
+            del changes[required]
 
     for label_field in ("stop_label", "stop_label_plural"):
         # An emptied field goes back to the app's default word.

@@ -480,6 +480,20 @@ CASES: dict[str, object] = {
     "POST /projects/{project_id}/stops/move": {
         "body": {"kind": "budget", "ids": ["00000000-0000-4000-8000-000000000001"], "confirm": True},
     },
+    # TT1. The time tracker. `{entry_id}` is B's entry on B's project; the
+    # entry and quote bodies name B's assignment too, so a handler that
+    # checked only the path would still write B's hours.
+    "GET /projects/{project_id}/time/day": {"body": None, "query": {"date": "2026-07-06"}},
+    "GET /projects/{project_id}/time/summary": {"body": None},
+    "GET /projects/{project_id}/time/overtime": {"body": None},
+    "PUT /projects/{project_id}/time/entries": {
+        "body": {"work_date": "2026-07-06", "start_time": "08:00:00", "end_time": "18:00:00"},
+        "body_rows": {"assignment_id": "crew_assignment_in_b"},
+    },
+    "POST /projects/{project_id}/time/entries/{entry_id}/remove": {"body": None},
+    "POST /projects/{project_id}/time/overtime/quote": {
+        "body": {"lines": [{"assignment_id": "00000000-0000-4000-8000-000000000001", "hourly_rate": "50.00"}]},
+    },
     "POST /projects/{project_id}/blocks/{block_id}/move": {
         "body": {"start_date": "2026-08-03"}
     },
@@ -1044,6 +1058,7 @@ OTHER_COMPANY_ROWS = {
     "{payment_id}": "payment_in_b",
     "{schedule_id}": "recurring_in_b",
     "{deliverable_id}": "deliverable_in_b",
+    "{entry_id}": "time_entry_in_b",
     # Not a row id: a revision NUMBER. B's sheet has a revision 1, so the
     # number names a real revision — of a sheet A must not reach.
     "{number}": "revision_number_in_b",
@@ -1299,8 +1314,19 @@ def two_companies(pg_db):
     pg_db.add(deliverable_in_b)
     pg_db.flush()
     pg_db.add(DeliverableRound(company_id=company_b.id, deliverable_id=deliverable_in_b.id, number=1, sent_on=date(2030, 1, 1), outcome="open"))
+    # TT1: B's person worked a day on B's strip.
+    from datetime import time as _time
+
+    from apps.api.models.time_entry import TimeEntry
+
+    time_entry_in_b = TimeEntry(
+        company_id=company_b.id, project_id=project_in_b.id, assignment_id=crew_assignment_in_b.id,
+        work_date=block_in_b.start_date, start_time=_time(8, 0), end_time=_time(18, 0), worked_minutes=600,
+    )
+    pg_db.add(time_entry_in_b)
     pg_db.commit()
     return {
+        "time_entry_in_b": time_entry_in_b,
         "deliverable_in_b": deliverable_in_b,
         "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,

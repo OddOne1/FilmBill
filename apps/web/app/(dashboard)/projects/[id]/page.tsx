@@ -27,6 +27,8 @@ import { CreateQuoteButton, QuotesTable } from '@/components/quotes/quotes-list'
 import { InvoicesTable, NewInvoiceButton } from '@/components/invoices/invoices-list'
 import { DeliverablesTab } from '@/components/deliverables/deliverables-tab'
 import { usePermissions } from '@/hooks/use-permissions'
+import { TimeTab } from '@/components/time/time-tab'
+import { ProjectSettings } from '@/components/time/project-settings'
 import { StopsPanel } from '@/components/stops/stops-panel'
 import { StopPicker, useStopFilter } from '@/components/stops/stop-picker'
 import { useProjectStops } from '@/components/stops/use-project-stops'
@@ -51,7 +53,7 @@ import type { MessageKey } from '@/lib/i18n/keys'
  * "somebody corrected the name".
  */
 
-type Tab = 'overview' | 'calendar' | 'crew' | 'gear' | 'locations' | 'callsheets' | 'budgets' | 'quotes' | 'invoices' | 'deliverables'
+type Tab = 'overview' | 'calendar' | 'crew' | 'time' | 'gear' | 'locations' | 'callsheets' | 'budgets' | 'quotes' | 'invoices' | 'deliverables' | 'settings'
 
 /** Project → Invoices: this project's invoices and credit notes, and New invoice for it. */
 function ProjectInvoices({
@@ -116,6 +118,8 @@ const TABS: {
   { key: 'overview', label: 'projects.tab.overview' },
   { key: 'calendar', label: 'projects.tab.calendar' },
   { key: 'crew', label: 'projects.tab.crew', needsParties: true },
+  // TT1. Who worked when: it names crew, so it needs the same right as the Crew tab.
+  { key: 'time', label: 'projects.tab.time', needsParties: true },
   { key: 'gear', label: 'projects.tab.gear', needsDevices: true },
   // L1b. Where the project happens, where the crew sleep, the hospitals.
   { key: 'locations', label: 'projects.tab.locations', needsLocations: true },
@@ -129,6 +133,8 @@ const TABS: {
   { key: 'invoices', label: 'projects.tab.invoices', needsInvoices: true },
   // D284. What the project owes the customer and where each piece stands; anyone who sees the project reads it.
   { key: 'deliverables', label: 'projects.tab.deliverables' },
+  // TT1. The project's own settings (working hours today); everybody who sees the project may read them.
+  { key: 'settings', label: 'projects.tab.settings' },
 ]
 
 export default function ProjectDetailPage() {
@@ -292,6 +298,7 @@ export default function ProjectDetailPage() {
               onOpenStrip={openOnCalendar}
             />
           )}
+          {tab === 'time' && access.canViewParties && <TimeTab project={project} canEdit={access.canEdit} />}
           {tab === 'gear' && access.canViewDevices && (
             <GearTab
               project={project}
@@ -330,6 +337,7 @@ export default function ProjectDetailPage() {
             />
           )}
           {tab === 'deliverables' && <DeliverablesTab projectId={project.id} canEdit={access.canEdit} />}
+          {tab === 'settings' && <ProjectSettings project={project} canEdit={access.canEdit} onSaved={setProject} />}
         </>
       )}
     </div>

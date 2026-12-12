@@ -25,6 +25,7 @@ nothing until the second request lands.
 
 import datetime as dt
 import uuid
+from decimal import Decimal
 from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -155,6 +156,12 @@ class ProjectResponse(BaseModel):
     #: What this project calls its stops; None = the app's default word.
     stop_label: Optional[str] = None
     stop_label_plural: Optional[str] = None
+    #: Time tracker (TT1): the project's normal working day; what is worked
+    #: beyond it is overtime unless the contracts are all-in.
+    base_hours: Decimal
+    overtime_all_in: bool
+    default_break_minutes: int
+    overtime_factor: Decimal
     stop_count: int = 0
     day_counts: dict[str, int] = Field(default_factory=dict)
     budget_count: int = 0
@@ -203,6 +210,10 @@ class ProjectUpdate(BaseModel):
     notes: Optional[str] = None
     stop_label: Optional[str] = Field(default=None, max_length=40)
     stop_label_plural: Optional[str] = Field(default=None, max_length=40)
+    base_hours: Optional[Decimal] = Field(default=None, gt=0, le=24, max_digits=5, decimal_places=2)
+    overtime_all_in: Optional[bool] = None
+    default_break_minutes: Optional[int] = Field(default=None, ge=0, le=480)
+    overtime_factor: Optional[Decimal] = Field(default=None, ge=1, le=5, max_digits=5, decimal_places=2)
 
 
 class ProjectStatusRequest(BaseModel):
