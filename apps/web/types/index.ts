@@ -642,3 +642,8 @@ export type CalendarSettings = Schemas['CalendarSettings']
 export type CalendarFeedCreated = Schemas['CalendarFeedCreated']
 export type ProjectCalendarSync = Schemas['ProjectCalendarSync']
 export type CalendarCategory = CalendarSettings['available'][number]
+
+// ─── Calendar sync, connected calendars (CAL2) ──────────────────────────────
+
+export type CalendarConnections = Schemas['CalendarConnections']
+export type CalendarConnection = Schemas['CalendarConnectionOut']

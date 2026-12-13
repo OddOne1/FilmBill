@@ -17,10 +17,10 @@ decides what a person may choose, the feed re-checks on every request).
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -86,3 +86,59 @@ class CalendarFeedToken(CompanyScoped, Base):
     language: Mapped[str] = mapped_column(String(8), nullable=False, server_default="en")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     last_fetched_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CalendarConnection(CompanyScoped, Base):
+    """A calendar FilmBill pushes this person's entries into (CAL2).
+
+    `google` holds an OAuth refresh token, `caldav` an app password; both are
+    stored encrypted (`services/secrets_service`) and never leave the server.
+    `calendar_url` is the CalDAV collection the entries are written to.
+    """
+
+    __tablename__ = "calendar_connections"
+    __table_args__ = (
+        UniqueConstraint("user_id", "company_id", "calendar_url", name="uq_calendar_connections_user_company_url"),
+        CheckConstraint("provider IN ('google', 'caldav')", name="ck_calendar_connections_provider"),
+        CheckConstraint("status IN ('active', 'needs_reconnect', 'error')", name="ck_calendar_connections_status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: What the person sees: the Google address or the CalDAV user name.
+    account: Mapped[str] = mapped_column(String(320), nullable=False)
+    calendar_url: Mapped[str] = mapped_column(String(1024), nullable=False)
+    secret_enc: Mapped[str] = mapped_column(Text, nullable=False)
+    language: Mapped[str] = mapped_column(String(8), nullable=False, server_default="en")
+    #: `active`: pushing. `needs_reconnect`: the provider refused our credentials.
+    #: `error`: something else failed last time; the next run tries again.
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="active")
+    #: A short sentence for the person (no secrets, no stack traces).
+    last_error: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    last_synced_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class CalendarEventLink(Base):
+    """One entry FilmBill has written to one connected calendar.
+
+    The link is how a later run knows what to update and what to delete. Not
+    company-scoped on its own: it is reached only through its connection.
+    """
+
+    __tablename__ = "calendar_event_links"
+    __table_args__ = (UniqueConstraint("connection_id", "uid", name="uq_calendar_event_links_connection_uid"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("calendar_connections.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    uid: Mapped[str] = mapped_column(String(255), nullable=False)
+    #: SHA-256 of what was written (without the stamp), so an unchanged entry is not written again.
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: Last day of the entry: one that has aged out of the window is forgotten, not deleted from the calendar.
+    ends_on: Mapped[date] = mapped_column(Date, nullable=False)
+    pushed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

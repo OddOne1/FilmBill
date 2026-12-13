@@ -153,3 +153,27 @@ Left, none of it blocking CAL1:
 ## 10. What this document is not
 
 No decision is recorded in SCOPE.md yet; D210 stays "recorded, not built" until the first build takes a `D`-number (the open points in §9 do not block it). No migration, route or dependency was added by this change.
+
+## 11. CAL2 as built (D295), and setting up Google
+
+**What it does.** A person connects a calendar; from then on FilmBill writes their entries (the same ones the ICS feed would hold, chosen the same way) into it, within seconds of a change, and keeps it right: changed entries are rewritten, entries that went are deleted, nothing else in the calendar is touched. Google is first; the engine speaks plain CalDAV, so iCloud and Nextcloud only need their connect screen (next step).
+
+**When it runs.** A change committed in FilmBill (a strip, a day, a booking, a due date, a person's choice, a membership) queues one run for that company 3 seconds later; changes in between join it. Every five minutes a run over all connections catches what the listener cannot see and retries what failed. A run never deletes an entry because it is old, only because it went or the choice no longer allows it.
+
+**What a person sees.** Settings → Calendars → Connected calendars: each calendar with its state (**Connected**; **Needs to be connected again** when Google dropped the permission; **Last update failed, trying again** when the server was busy), a sentence saying what is wrong, **Update now**, **Disconnect** (with a tick box to take FilmBill's entries out of the calendar).
+
+**Honest limits.**
+- The calendar is the person's primary Google calendar. Choosing another one comes with the CalDAV screen.
+- FilmBill overwrites its own entries on every change: an entry edited inside Google Calendar is set back at the next change of that entry. FilmBill is the source of truth for what it wrote.
+- Not checked against real Google in the build (a test cannot reach it): the Google endpoints are played in the tests, the CalDAV side is checked against a real Radicale. The first real connection is Mathias's test (checklist 28).
+
+### Setting up Google (once, about 15 minutes) [Likely: from Google's current documentation; menu names move]
+
+1. Open https://console.cloud.google.com and make a **new project** (name: FilmBill).
+2. **APIs & Services → Library**: enable **CalDAV API** and **Google Calendar API**.
+3. **APIs & Services → OAuth consent screen**: user type **External**, app name FilmBill, your address as support and developer contact. Scopes: add `.../auth/calendar`, `openid`, `email`. Under **Test users** add every Google address that will connect.
+4. **Publishing status: set it to "In production"** (button "Publish app"). While it says "Testing", Google ends every permission after 7 days and the calendar stops until it is connected again. "In production" without Google's verification shows an "unverified app" warning on connect; for your own team that is fine: Advanced → Go to FilmBill.
+5. **APIs & Services → Credentials → Create credentials → OAuth client ID**: application type **Web application**. Under **Authorized redirect URIs** enter exactly `https://filmbill.yon.studio/api/calendar/oauth/google/callback` (your public address + `/api/calendar/oauth/google/callback`). Google refuses `http://192.168…` addresses, so this only works through the public address.
+6. Google shows a **Client ID** and a **Client secret**. The secret is a password: never paste it in a chat, a ticket or the repository.
+7. On the server put both into `.env.server-test`, next to the other settings (`GOOGLE_OAUTH_CLIENT_ID=…`, `GOOGLE_OAUTH_CLIENT_SECRET=…`) and make sure `PUBLIC_URL=https://filmbill.yon.studio` is set there too. Then update the server as usual (the two commands `build --no-cache` and `up -d` stay separate).
+8. In FilmBill: Settings → Calendars → **Connect Google Calendar**.

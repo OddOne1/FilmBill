@@ -84,16 +84,23 @@ def _utc(value: datetime) -> str:
     return value.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
-def render(events: list[IcsEvent], *, name: str, stamp: datetime, refresh_minutes: int = 15) -> str:
+def render(
+    events: list[IcsEvent], *, name: str, stamp: datetime, refresh_minutes: int = 15, feed: bool = True
+) -> str:
+    """`feed=False` writes the calendar object a CalDAV server stores for one entry:
+    no name and no refresh hints, which belong to a subscribed feed only."""
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
         f"PRODID:{PRODID}",
         "CALSCALE:GREGORIAN",
-        f"X-WR-CALNAME:{escape_text(name)}",
-        f"REFRESH-INTERVAL;VALUE=DURATION:PT{refresh_minutes}M",
-        f"X-PUBLISHED-TTL:PT{refresh_minutes}M",
     ]
+    if feed:
+        lines += [
+            f"X-WR-CALNAME:{escape_text(name)}",
+            f"REFRESH-INTERVAL;VALUE=DURATION:PT{refresh_minutes}M",
+            f"X-PUBLISHED-TTL:PT{refresh_minutes}M",
+        ]
     for event in events:
         lines += ["BEGIN:VEVENT", f"UID:{event.uid}", f"DTSTAMP:{_utc(stamp)}"]
         if isinstance(event.start, datetime):

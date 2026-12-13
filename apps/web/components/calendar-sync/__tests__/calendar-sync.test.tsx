@@ -75,6 +75,7 @@ beforeEach(() => {
   current = settings()
   vi.mocked(api.get).mockImplementation((async (url: string) => {
     if (url === '/me/calendar') return current
+    if (url === '/me/calendar/connections') return { connections: [], google_available: true, google_redirect_uri: 'https://x/api/cb' }
     return {}
   }) as never)
 })
