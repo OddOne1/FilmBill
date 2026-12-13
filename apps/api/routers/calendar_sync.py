@@ -28,9 +28,7 @@ from ..core import i18n
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, current_membership, require
 from ..models.calendar_sync import CalendarFeedToken, CalendarProjectOverride, CalendarSyncPrefs
-from ..models.company import Company
 from ..models.project import Project
-from ..models.user import User
 from ..schemas.calendar_sync import (
     CalendarCategoriesWrite,
     CalendarFeedCreated,
@@ -43,8 +41,8 @@ from ..schemas.calendar_sync import (
 from ..services import audit
 from ..services import calendar_feed_service as feed
 from ..services import calendar_scope as scope_service
-from ..services import redis_service, team_crew_service
-from ..services.permissions import active_membership_in, scoped
+from ..services import redis_service
+from ..services.permissions import scoped
 from .projects import _project_or_404
 
 router = APIRouter(tags=["calendar"])
@@ -288,18 +286,9 @@ def read_feed(token: str, request: Request, db: Session = Depends(get_db)):
         if not allowed:
             raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many requests.")
         _feed_not_found()
-    user = db.get(User, row.user_id)
-    record = active_membership_in(db, user, row.company_id) if user is not None else None
-    company = db.get(Company, row.company_id)
-    if (
-        user is None
-        or record is None
-        or not team_crew_service.login_is_active(user)
-        or company is None
-        or company.archived_at is not None
-    ):
+    membership = feed.membership_for(db, row.user_id, row.company_id)
+    if membership is None:
         _feed_not_found()
-    membership = Membership(user=user, company=company, record=record)
     today = date.today()
     events = feed.collect(db, membership, language=row.language, today=today)
     body = feed.render_feed(events, language=row.language, today=today)

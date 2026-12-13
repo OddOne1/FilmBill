@@ -4,6 +4,7 @@
 DELETE /company/bank-accounts/{bank_account_id}
 DELETE /company/members/{membership_id}
 DELETE /dashboard
+DELETE /me/calendar/connections/{connection_id}
 DELETE /users/{user_id}
 GET /admin/users
 GET /auth/invite/{token}
@@ -109,6 +110,7 @@ GET /locations/{location_id}
 GET /locations/{location_id}/usage
 GET /mail-log
 GET /me/calendar
+GET /me/calendar/connections
 GET /me/crew
 GET /me/notifications
 GET /me/schedule
@@ -394,6 +396,8 @@ POST /locations/resolve-link
 POST /locations/{location_id}/archive
 POST /locations/{location_id}/restore
 POST /locations/{location_id}/verify
+POST /me/calendar/connections/google/start
+POST /me/calendar/connections/{connection_id}/sync
 POST /me/calendar/feed
 POST /me/calendar/feed/revoke
 POST /me/notifications/read-all

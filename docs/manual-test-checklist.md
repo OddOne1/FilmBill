@@ -271,3 +271,16 @@ Needs the test server updated (migration, new images). Use a customer and compan
 - [ ] 27.6 **Only these** with nothing ticked: *Expect* Save is dead and the sentence next to it says to choose one or choose "Nothing from this project".
 - [ ] 27.7 **Replace address**, confirm. *Expect* a new address shown once; opening the old one in a browser gives "not found" and the calendar stops updating. **Remove address**, confirm: the new one stops too.
 - [ ] 27.8 As a crew member whose login is linked to a contact: *Expect* **My bookings** only. Days you are pencilled in show as tentative, booked days as confirmed, with call and wrap; nobody else's bookings and no prices appear. A declined or cancelled booking is gone.
+
+## 28. Calendar sync, push to Google (new, 2026-12-13)
+Before you start: the Google client must be in the server settings (design doc, section "Setting up Google"); without it the Google button is off and says so.
+- [ ] 28.1 Settings → **Calendars** → **Connected calendars**. *Expect* the button **Connect Google Calendar**. If the server has no Google client the button is off and the sentence beside it says so and shows the redirect address.
+- [ ] 28.2 Click **Connect Google Calendar**, choose your Google account, allow. *Expect* you land back on the Calendars page with "Google Calendar is connected. The first update is running." and one calendar listed with your address and **Connected**.
+- [ ] 28.3 Wait up to a minute, open Google Calendar on the web. *Expect* your FilmBill project phases (all-day bars) in your main calendar, with the project and label in the title.
+- [ ] 28.4 In FilmBill change the end date of a strip. *Expect* the bar in Google Calendar changes within about 10 seconds (reload Google Calendar), and no second bar appears.
+- [ ] 28.5 Remove that strip (or give the project "Nothing from this project" under Project → Settings → Calendar). *Expect* its bar disappears from Google Calendar within about 10 seconds.
+- [ ] 28.6 Add your own appointment in Google Calendar. *Expect* FilmBill never touches or deletes it.
+- [ ] 28.7 Click **Update now**. *Expect* "Update started" and, after a few seconds, a new "Last updated" time.
+- [ ] 28.8 In your Google account (myaccount.google.com → Security → Third-party access) remove FilmBill, then click **Update now**. *Expect* within a few minutes the calendar shows **Needs to be connected again** with a sentence saying so, and **Connect again** instead of Update now. Connect again: it works and there is still only one calendar in the list.
+- [ ] 28.9 **Disconnect** with the box ticked. *Expect* FilmBill's bars leave Google Calendar within a minute, your own appointments stay. Connect again, then **Disconnect** with the box unticked: the bars stay in Google Calendar.
+- [ ] 28.10 Google shows an "unverified app" warning on first connect: that is expected for your own client; continue. If the connection stops after 7 days, the Google project is still in "Testing": set its publishing status to "In production" (design doc).

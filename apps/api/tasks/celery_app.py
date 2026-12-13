@@ -15,6 +15,7 @@ celery_app = Celery(
         "apps.api.tasks.email_tasks",
         "apps.api.tasks.tax_id_tasks",
         "apps.api.tasks.recurring_tasks",
+        "apps.api.tasks.calendar_tasks",
     ],
 )
 
@@ -111,6 +112,12 @@ celery_app.conf.update(
         "mail_log.prune": {"queue": "maintenance"},
         # D277: makes drafts, sends nothing; the maintenance worker is enough.
         "recurring_invoices.run_due": {"queue": "maintenance"},
+        # CAL2: network-bound writes to a person's calendar; short, so the
+        # maintenance worker keeps up, and never in front of a login code.
+        "calendar_push.sync_company": {"queue": "maintenance"},
+        "calendar_push.sync_connection": {"queue": "maintenance"},
+        "calendar_push.run_all": {"queue": "maintenance"},
+        "calendar_push.cleanup": {"queue": "maintenance"},
     },
     # Rate limiting for email queues (SES limits)
     task_annotations={
@@ -148,6 +155,14 @@ celery_app.conf.beat_schedule = {
         "task": "recurring_invoices.run_due",
         "schedule": 3600.0,
         "options": {"expires": 3000},
+    },
+    # CAL2: every connected calendar, every five minutes. A change in FilmBill
+    # is pushed within seconds by the commit listener; this run is the net
+    # under it (what the listener cannot see) and the retry of what failed.
+    "calendar-push-run-all": {
+        "task": "calendar_push.run_all",
+        "schedule": 300.0,
+        "options": {"expires": 280},
     },
 }
 

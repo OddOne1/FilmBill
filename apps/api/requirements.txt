@@ -18,6 +18,11 @@ pytest-asyncio==0.26.0
 # mistake in services/ics.py is not marked right by the code that made it
 # (CLAUDE.md 17b). BSD-2-Clause; see docs/licences.md.
 icalendar==7.3.3
+# TESTS ONLY: a real CalDAV server (run as its own process, never imported) for
+# the calendar push to write into, so the CalDAV client is checked against an
+# independent implementation of RFC 4791 and not against a double of our own.
+# GPL-3.0, compatible with this project's AGPL-3.0; see docs/licences.md.
+radicale==3.9.3
 email-validator==2.3.0
 jinja2==3.1.6
 # Pinned explicitly rather than relying on python-jose[cryptography] to pull

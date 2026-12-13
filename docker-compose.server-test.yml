@@ -62,6 +62,11 @@ x-api-env: &api_env
   # wins when set; empty means the LAN URL. CORS no longer matters for the
   # browser itself: the proxy serves the API on the page's own origin.
   FRONTEND_URL: ${PUBLIC_URL:-http://${LAN_IP}:${WEB_PORT}}
+  # CAL2: the Google client for "connect Google Calendar" (Settings -> Calendars).
+  # Both empty = the button is off and says why. The redirect address Google
+  # must allow is FRONTEND_URL + /api/calendar/oauth/google/callback.
+  GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+  GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
   S3_STORAGE: minio
   S3_ACCESS_KEY: ${MINIO_ROOT_USER}
   S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}

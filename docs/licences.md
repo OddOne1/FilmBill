@@ -235,3 +235,4 @@ Not dependencies of FilmBill, but part of how it is built and run. Listed for co
 | Date | Item | Licence | Where |
 |------|------|---------|-------|
 | 2026-12-13 | `icalendar` 7.3.3 (Plone Foundation) | BSD-2-Clause (read from the installed package's metadata) | **Tests only**, pinned in `apps/api/requirements.txt`: reads the calendar feed back so `services/ics.py` is not marked right by its own writer. The feed itself is written by hand. |
+| 2026-12-13 | `Radicale` 3.9.3 (Unrud and contributors) | GPL-3.0 (read from the installed package's metadata; compatible with this project's AGPL-3.0) | **Tests only**, pinned in `apps/api/requirements.txt` and run as a **separate process** (`tests/radicale_server.py`), never imported: a real CalDAV server for the calendar push to talk to. Its own dependencies (vobject Apache, passlib, defusedxml PSFL, bcrypt Apache) come with it. |

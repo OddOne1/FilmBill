@@ -64,3 +64,34 @@ class ProjectCalendarSync(BaseModel):
 class ProjectCalendarSyncWrite(BaseModel):
     mode: Literal["follow", "none", "only"]
     categories: list[Category] = Field(default_factory=list)
+
+
+class CalendarConnectionOut(BaseModel):
+    id: uuid.UUID
+    provider: Literal["google", "caldav"]
+    #: The Google address or the CalDAV user name.
+    account: str
+    status: Literal["active", "needs_reconnect", "error"]
+    #: A sentence for the person, never a technical message.
+    last_error: Optional[str] = None
+    last_synced_at: Optional[dt.datetime] = None
+    #: Entries FilmBill has written to this calendar.
+    entries: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CalendarConnections(BaseModel):
+    connections: list[CalendarConnectionOut]
+    #: False until the server has a Google client (then the screen says so instead of a dead button).
+    google_available: bool
+    #: What must be entered as "Authorized redirect URI" in the Google project.
+    google_redirect_uri: str
+
+
+class GoogleStart(BaseModel):
+    url: str
+
+
+class SyncQueued(BaseModel):
+    queued: bool

@@ -314,3 +314,30 @@ def render_feed(events: list[IcsEvent], *, language: str, today: date) -> str:
     # is byte-for-byte the same and the ETag holds.
     stamp = datetime.combine(today, time.min, tzinfo=timezone.utc)
     return render(events, name=words(language)["calendar"], stamp=stamp)
+
+
+def membership_for(db: Session, user_id: uuid.UUID, company_id: uuid.UUID):
+    """The person's live context in one company, or None when they may not see it.
+
+    One answer for the feed address and for the pushed calendars: no user, a
+    revoked or expired membership, a login that is switched off or an archived
+    company all mean "nothing may leave". None, never a reason, so a caller
+    cannot tell the cases apart (same rule as `active_membership_in`).
+    """
+    from ..middleware.company import Membership
+    from ..models.company import Company
+    from ..models.user import User
+    from .permissions import active_membership_in
+
+    user = db.get(User, user_id)
+    record = active_membership_in(db, user, company_id) if user is not None else None
+    company = db.get(Company, company_id)
+    if (
+        user is None
+        or record is None
+        or not team_crew_service.login_is_active(user)
+        or company is None
+        or company.archived_at is not None
+    ):
+        return None
+    return Membership(user=user, company=company, record=record)

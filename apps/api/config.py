@@ -39,6 +39,18 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 7
     frontend_url: str = "http://localhost:3100"
 
+    # ── Google Calendar connection (CAL2) ─────────────────────────────────
+    #
+    # The OAuth client the person created in their own Google Cloud project
+    # (docs/design/calendar-sync.md §3). Both empty = "connect Google" is off
+    # and the screen says why. The secret is read from the environment only;
+    # it is never stored in the database or shown anywhere.
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+    #: Address of this installation as Google must call it back, e.g.
+    #: https://filmbill.example. Empty = `frontend_url`.
+    public_url: str = ""
+
     # Worker concurrency settings
     email_concurrency: int = 2  # Number of concurrent email sending jobs
 

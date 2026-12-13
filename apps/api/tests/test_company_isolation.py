@@ -768,6 +768,11 @@ CASES: dict[str, object] = {
     "PUT /me/calendar/categories": {"body": {"categories": []}},
     "POST /me/calendar/feed": {"body": None},
     "POST /me/calendar/feed/revoke": {"body": None},
+    # CAL2. Connected calendars are per person and company; `{connection_id}` is B's.
+    "GET /me/calendar/connections": {"body": None},
+    "POST /me/calendar/connections/google/start": {"body": None},
+    "POST /me/calendar/connections/{connection_id}/sync": {"body": None},
+    "DELETE /me/calendar/connections/{connection_id}": {"body": None},
     "GET /projects/{project_id}/calendar-sync": {"body": None},
     "PUT /projects/{project_id}/calendar-sync": {"body": {"mode": "none", "categories": []}},
     # B2c-2. Gear on B's calendar: B's project, strip, device and booking.
@@ -1070,6 +1075,7 @@ OTHER_COMPANY_ROWS = {
     "{schedule_id}": "recurring_in_b",
     "{deliverable_id}": "deliverable_in_b",
     "{entry_id}": "time_entry_in_b",
+    "{connection_id}": "connection_in_b",
     # Not a row id: a revision NUMBER. B's sheet has a revision 1, so the
     # number names a real revision — of a sheet A must not reach.
     "{number}": "revision_number_in_b",
@@ -1087,6 +1093,16 @@ def _scoped_operations() -> list[str]:
         for method in operations:
             found.append(f"{method.upper()} {path}")
     return sorted(found)
+
+
+@pytest.fixture(autouse=True)
+def _a_google_client_is_set_up(monkeypatch):
+    """CAL2's "connect Google" answers 409 on a server with no Google client; the
+    owner's legitimate request here needs the client to exist."""
+    from apps.api.config import settings
+
+    monkeypatch.setattr(settings, "google_oauth_client_id", "id.example")
+    monkeypatch.setattr(settings, "google_oauth_client_secret", "secret")
 
 
 def test_every_company_endpoint_has_an_isolation_case(client):
@@ -1335,8 +1351,17 @@ def two_companies(pg_db):
         work_date=block_in_b.start_date, start_time=_time(8, 0), end_time=_time(18, 0), worked_minutes=600,
     )
     pg_db.add(time_entry_in_b)
+    # CAL2: B's person has a connected calendar.
+    from apps.api.models.calendar_sync import CalendarConnection
+
+    connection_in_b = CalendarConnection(
+        company_id=company_b.id, user_id=bo.id, provider="caldav", account="b-user",
+        calendar_url="https://calendar.b.example/dav/b-user/film/", secret_enc="not-a-real-secret",
+    )
+    pg_db.add(connection_in_b)
     pg_db.commit()
     return {
+        "connection_in_b": connection_in_b,
         "time_entry_in_b": time_entry_in_b,
         "deliverable_in_b": deliverable_in_b,
         "recurring_in_b": recurring_in_b,
