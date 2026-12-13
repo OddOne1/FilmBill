@@ -2,7 +2,7 @@
  * Settings nav order, grouping and dividers.
  *
  * The order is a P0a decision that outlives P0a (see the comment on
- * settingsNavGroups): Profile · Notifications | Design | the company group |
+ * settingsNavGroups): Profile · Notifications · Calendars | Design | the company group |
  * Admin, with Design present from day one so the navigation never
  * reshuffles under people. Appearance is a part of the Profile page and
  * Branding a tab of Admin (2026-12-11). Since D1 Design is gated on the
@@ -80,12 +80,12 @@ function dividerCount() {
 }
 
 describe('settings nav order', () => {
-  it('puts Design between Notifications and Admin, for a superadmin in a company', () => {
+  it('puts Design between Calendars and Admin, for a superadmin in a company', () => {
     isSuperAdmin = true
     seedCompany(['company.view', 'design.view'])
     renderNav()
 
-    expect(order().slice(0, 3)).toEqual(['Profile', 'Notifications', 'Design'])
+    expect(order().slice(0, 4)).toEqual(['Profile', 'Notifications', 'Calendars', 'Design'])
     // Neither has an entry of its own any more.
     expect(order()).not.toContain('Appearance')
     expect(order()).not.toContain('Branding')
@@ -134,7 +134,7 @@ describe('dividers follow visibility', () => {
     isSuperAdmin = false
     renderNav()
 
-    expect(order()).toEqual(['Profile', 'Notifications'])
+    expect(order()).toEqual(['Profile', 'Notifications', 'Calendars'])
     // Both admin groups collapse away entirely rather than leaving a line
     // with nothing under it.
     expect(groups()).toHaveLength(1)
