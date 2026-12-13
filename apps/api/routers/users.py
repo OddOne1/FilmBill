@@ -97,7 +97,9 @@ def require_superuser(current_user: User = Depends(get_current_user)) -> User:
 @router.post("/invite", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def invite_user(body: InviteRequest, db: Session = Depends(get_db), current_user: User = Depends(require_superuser)):
     if get_user_by_email(db, body.email):
-        raise HTTPException(status_code=400, detail="Email already registered")
+        # 409, not 400: the bulk-invite dialog tells "already registered" from
+        # other failures by this status, not by the (translatable) sentence.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
     
     # Generate invite token
     invite_token = secrets.token_urlsafe(48)
