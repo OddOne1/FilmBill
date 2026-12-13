@@ -5319,5 +5319,12 @@
   "ps.saved": "Einstellungen gespeichert.",
   "ps.saveFailed": "Die Einstellungen konnten nicht gespeichert werden.",
   "ps.readOnly": "Sie können diese Einstellungen sehen, aber nicht ändern. Fragen Sie jemanden, der Projekte bearbeiten darf.",
-  "ps.nothingChanged": "Noch nichts geändert."
+  "ps.nothingChanged": "Noch nichts geändert.",
+  "shell.error.title": "Etwas ist schiefgelaufen",
+  "shell.error.id": "Fehler-ID: ",
+  "shell.error.retry": "Noch einmal versuchen",
+  "shell.notFound.title": "Seite nicht gefunden",
+  "shell.notFound.text": "Die gesuchte Seite gibt es nicht oder sie wurde verschoben.",
+  "shell.notFound.home": "Zurück zur Startseite",
+  "shell.toast.dismiss": "Hinweis schließen"
 }

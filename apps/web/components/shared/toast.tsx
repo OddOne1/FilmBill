@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { CheckCircle, XCircle, AlertCircle, Info, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useT } from '@/components/shared/i18n-provider'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -146,6 +147,7 @@ interface ToastTileProps {
 }
 
 function ToastTile({ toast, onDismiss }: ToastTileProps) {
+  const t = useT()
   const config = TOAST_CONFIG[toast.type]
   const Icon = config.icon
 
@@ -163,7 +165,7 @@ function ToastTile({ toast, onDismiss }: ToastTileProps) {
       <button
         onClick={() => onDismiss(toast.id)}
         className="mt-0.5 shrink-0 rounded p-0.5 text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-primary"
-        aria-label="Dismiss notification"
+        aria-label={t('shell.toast.dismiss')}
       >
         <X className="h-3.5 w-3.5" />
       </button>
