@@ -5383,5 +5383,12 @@
   "cal.project.entries_one": "Aus diesem Projekt steht 1 Eintrag in Ihrem Kalender.",
   "cal.project.entries_other": "Aus diesem Projekt stehen {count} Einträge in Ihrem Kalender.",
   "cal.none": "nichts",
-  "cal.project.entriesNone": "Aus diesem Projekt steht im Moment nichts in Ihrem Kalender."
+  "cal.project.entriesNone": "Aus diesem Projekt steht im Moment nichts in Ihrem Kalender.",
+  "shell.error.title": "Etwas ist schiefgelaufen",
+  "shell.error.id": "Fehler-ID: ",
+  "shell.error.retry": "Noch einmal versuchen",
+  "shell.notFound.title": "Seite nicht gefunden",
+  "shell.notFound.text": "Die gesuchte Seite gibt es nicht oder sie wurde verschoben.",
+  "shell.notFound.home": "Zurück zur Startseite",
+  "shell.toast.dismiss": "Hinweis schließen"
 }

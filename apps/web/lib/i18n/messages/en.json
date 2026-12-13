@@ -5159,5 +5159,12 @@
   "cal.project.entries_one": "1 entry from this project is in your calendar now.",
   "cal.project.entries_other": "{count} entries from this project are in your calendar now.",
   "cal.none": "nothing",
-  "cal.project.entriesNone": "No entries from this project are in your calendar now."
+  "cal.project.entriesNone": "No entries from this project are in your calendar now.",
+  "shell.error.title": "Something went wrong",
+  "shell.error.id": "Error ID: ",
+  "shell.error.retry": "Try again",
+  "shell.notFound.title": "Page not found",
+  "shell.notFound.text": "The page you're looking for doesn't exist or has been moved.",
+  "shell.notFound.home": "Back to home",
+  "shell.toast.dismiss": "Dismiss notification"
 }

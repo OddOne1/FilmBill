@@ -100,8 +100,8 @@ def _load(language: str) -> dict:
 
 @functools.lru_cache(maxsize=None)
 def _patterns(language: str) -> tuple:
-    """Entries with placeholders as (regex, template, german), longest first, so
-    the most specific sentence wins when two could match."""
+    """Entries with placeholders as (regex, template, german), most literal text
+    first, so the most specific sentence wins when two could match."""
     compiled = []
     for template, german in _load(language)["messages"].items():
         if not _PLACEHOLDER.search(template):
@@ -114,7 +114,9 @@ def _patterns(language: str) -> tuple:
             position = match.end()
         regex += re.escape(template[position:])
         compiled.append((re.compile(f"^{regex}$", re.DOTALL), template, german))
-    compiled.sort(key=lambda entry: len(entry[1]), reverse=True)
+    # The most literal text first: "{say} is listed twice for this person" must be tried
+    # before "{say} is listed twice for {device_name}", which would also match it.
+    compiled.sort(key=lambda entry: len(_PLACEHOLDER.sub("", entry[1])), reverse=True)
     return tuple(compiled)
 
 

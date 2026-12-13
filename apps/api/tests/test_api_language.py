@@ -179,3 +179,40 @@ def test_the_language_does_not_leak_from_one_request_to_the_next(client_with_quo
 @pytest.fixture
 def client_with_quote(pg_client, world, s3, gotenberg_stub):
     return pg_client, world, _withdrawn_quote(pg_client, world)
+
+
+# ─── Other screens: sign-in, contacts, the invite status ─────────────────────
+
+
+def test_a_failed_sign_in_says_so_in_german(pg_client, world):
+    body = {"email": "nobody@example.com", "password": "not-the-password-1A!"}
+    english = pg_client.post("/auth/login", json=body)
+    assert english.status_code == 401 and english.json()["detail"] == "Invalid credentials"
+    german_ = pg_client.post("/auth/login", json=body, headers=GERMAN)
+    assert german_.status_code == 401
+    assert german_.json()["detail"] == "E-Mail-Adresse oder Passwort stimmt nicht"
+
+
+def test_a_contact_that_cannot_be_saved_says_why_in_german(pg_client, world):
+    body = {"type": "person", "first_name": "", "last_name": ""}
+    english = pg_client.post("/parties", headers=_h(world), json=body)
+    assert english.status_code in (400, 422), english.text
+    german_ = pg_client.post("/parties", headers={**_h(world), **GERMAN}, json=body)
+    assert german_.status_code == english.status_code
+    assert german_.json()["detail"] == "Diese Person hat keinen Namen. Einen Vor- oder Nachnamen eintragen."
+    assert english.json()["detail"] == "This person has no name. Enter a first or last name."
+
+
+def test_inviting_an_address_that_is_already_registered_is_a_409_in_both_languages(pg_client, world):
+    """The bulk-invite dialog counts these by status, so the sentence can be translated."""
+    from .company_factories import auth_headers, make_superadmin
+
+    admin = make_superadmin(world["db"], "language-admin@example.com")
+    headers = auth_headers(admin)
+    first = pg_client.post("/users/invite", headers=headers, json={"email": "new.person@example.com", "name": "New"})
+    assert first.status_code == 201, first.text
+    again = pg_client.post("/users/invite", headers=headers, json={"email": "new.person@example.com", "name": "New"})
+    assert again.status_code == 409 and again.json()["detail"] == "Email already registered"
+    again_de = pg_client.post("/users/invite", headers={**headers, **GERMAN}, json={"email": "new.person@example.com", "name": "New"})
+    assert again_de.status_code == 409
+    assert again_de.json()["detail"] == "Diese E-Mail-Adresse ist bereits registriert"

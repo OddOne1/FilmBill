@@ -2182,4 +2182,6 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Slice 21 — number formats** (web only): amounts follow the screen's language (German `1.234,50`), set once by `I18nProvider`; planner weekday letters in German.
 
+**Slice 22 — the rest of the shell, and the API's German catalogue grows** (web + API, no migration): error page, not-found page and notification dismiss in German; the catalogue now holds 252 sentences (sign-in, users and admin, contacts, locations, budgets, deliverables, gear and crew planning). `POST /users/invite` answers 409 (was 400) for an address already registered; the bulk-invite dialog counts by status, no longer by the English sentence.
+
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.
