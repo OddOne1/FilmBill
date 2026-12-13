@@ -572,7 +572,9 @@ def test_the_calendar_surface_in_the_walks_is_the_whole_surface(client):
         if ("/blocks" in path and not path.endswith(("/crew", "/gear", "/gear/preview")))
         # The dashboard's calendar widget reads `/dashboard/calendar`; it is
         # walked, per role, in test_dashboard_calendar.py.
-        or (path.endswith("/calendar") and not path.startswith("/dashboard/"))
+        # CAL1's `/me/calendar` is the person's own calendar-sync choice,
+        # walked in test_calendar_sync.py and test_company_isolation.py.
+        or (path.endswith("/calendar") and not path.startswith(("/dashboard/", "/me/")))
     )
     assert len(operations) == len(_every_calendar_request("p", "b")), operations
     assert not [op for op in operations if op.startswith("DELETE")]
