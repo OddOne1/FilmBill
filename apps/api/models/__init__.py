@@ -3,6 +3,7 @@ from .activity import ActivityLog, Notification, NotificationType
 from .site_settings import SiteSettings
 from .email_settings import EmailSettings
 from .mail_log import MailLog
+from .calendar_sync import CalendarFeedToken, CalendarProjectOverride, CalendarSyncPrefs
 from .dashboard import DashboardSnooze, UserDashboard
 # Imported here and not only where they are used: alembic/env.py does
 # `import models` and reads `Base.metadata`, so a model that is not re-exported

@@ -14,6 +14,10 @@ redis==5.1.0
 httpx==0.28.1
 pytest==8.4.2
 pytest-asyncio==0.26.0
+# TESTS ONLY: reads the calendar feed back with a parser that is not ours, so a
+# mistake in services/ics.py is not marked right by the code that made it
+# (CLAUDE.md 17b). BSD-2-Clause; see docs/licences.md.
+icalendar==7.3.3
 email-validator==2.3.0
 jinja2==3.1.6
 # Pinned explicitly rather than relying on python-jose[cryptography] to pull

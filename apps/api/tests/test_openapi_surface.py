@@ -67,6 +67,11 @@ EXPECTED_TAGS = {
     #: show (to-dos, calendar, budget overview in later steps). A tag of its
     #: own because every route under it is about the signed-in person's page.
     "dashboard",
+    #: CAL1. Calendar sync: which categories go into the person's calendar,
+    #: the per-project choice and the secret ICS feed address. A tag of its
+    #: own because it is the one place a route is reachable WITHOUT a login
+    #: (the feed, which is hidden from the schema and guarded by the token).
+    "calendar",
     "calc",
     #: A1. The price list: items, categories, units and rental factor
     #: tables. A top-level PATH rather than `/company/...` for the same

@@ -130,6 +130,8 @@ _SCOPED_PREFIXES = (
     "/team",
     "/me/crew",
     "/me/schedule",
+    # CAL1. What goes into a person's own calendar, per company.
+    "/me/calendar",
     # L1. Locations — an eighth top-level path, for the same reason.
     "/locations",
     # D1. Document design: themes, layouts, images and the preview.
@@ -760,6 +762,14 @@ CASES: dict[str, object] = {
     "PUT /me/crew": {"body": {"is_crew": True}},
     "PUT /me/crew/roles": {"body": {"item_ids": []}},
     "GET /me/schedule": {"body": None},
+    # CAL1. A person's calendar choices and feed address are per company;
+    # `{project_id}` is B's project, which A must not be able to attach a choice to.
+    "GET /me/calendar": {"body": None},
+    "PUT /me/calendar/categories": {"body": {"categories": []}},
+    "POST /me/calendar/feed": {"body": None},
+    "POST /me/calendar/feed/revoke": {"body": None},
+    "GET /projects/{project_id}/calendar-sync": {"body": None},
+    "PUT /projects/{project_id}/calendar-sync": {"body": {"mode": "none", "categories": []}},
     # B2c-2. Gear on B's calendar: B's project, strip, device and booking.
     # Bodies name nil device ids: the project in the PATH is the boundary.
     "GET /projects/{project_id}/gear": {"body": None},

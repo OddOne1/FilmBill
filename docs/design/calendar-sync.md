@@ -132,7 +132,8 @@ A dialog on Projects → New / a strip: "Import from calendar" lists upcoming en
 
 ## 8. Phases
 
-1. **CAL1 — Scope and feeds out.** The scope tables and screens (§2a), the one resolver, ICS feed with hashed tokens (three scopes), RFC 5545 output with `VTIMEZONE` from `companies.timezone` (all-day as `VALUE=DATE` with exclusive end), stable UIDs, `STATUS:CANCELLED` for removed bookings, ETag. Tests parse the output with a **second, independent parser** (rule 17b) and assert zone and all-day end dates. Ships alone: it is useful immediately for every calendar.
+1. **CAL1 — Scope and feeds out.** The scope tables and screens (§2a), the one resolver, ICS feed with hashed tokens, RFC 5545 output (all-day as `VALUE=DATE` with exclusive end), stable UIDs, ETag. Tests parse the output with a **second, independent parser** (`icalendar`, rule 17b) and assert zone and all-day end dates.
+   **As built (D294, 2026-12-13):** one feed address per person and company (not three scopes; what goes in follows the category choice); times are written in UTC (`Z`) instead of `VTIMEZONE`; removed bookings simply disappear from the feed (subscribed calendars drop them on refresh), `STATUS:CANCELLED` is for the CalDAV push in CAL2; hotels and gear are not categories yet; declined bookings are left out. Ships alone: it is useful immediately for every calendar.
 2. **CAL2 — CalDAV push.** Connections, adapter interface, sync-items, event-driven push and nightly reconcile, removal when scope shrinks. Tested against a **real CalDAV server in the dev stack** (Radicale in Docker, test-only), not a mock (rule 17b). iCloud and Nextcloud checked by Mathias on his accounts.
 3. **CAL3 — Busy times in.** Polling (CalDAV or secret ICS address), `external_busy`, the two switches (both on), collision warnings (crew row, availability grid, dashboard), the **self-collision loop test** against the real server of CAL2.
 4. **CAL4 — Import button** (§5), on top of the CalDAV and ICS connections that exist.
@@ -145,7 +146,7 @@ Each phase is a normal prompt (`docs/prompts/Pn-*.md`) with one migration at the
 Decided 2026-12-12: all four calendar kinds are in scope; tunnel stays public; push without delay; busy checks with a ~15 minute delay; everyone may connect their own; global scope plus project override; **all-day and tentative entries count as busy**; **Microsoft and other provider logins wait, stay open source**.
 
 Left, none of it blocking CAL1:
-1. **First proof calendar for CAL2:** iCloud or a Nextcloud/other CalDAV server? Both are built; this is only the order Mathias checks them in.
+1. **First proof calendar for CAL2:** Mathias named a Microsoft or Google calendar (2026-12-12). With Graph and Google OAuth parked, that means the ICS feed (provider lag, Google roughly 12–24 h [Likely]) until Google CalDAV with OAuth is built. iCloud and Nextcloud/CalDAV stay the first real-sync targets.
 2. **Import button (CAL4):** may it read titles of upcoming entries live (not stored) from the person's own connected calendars? Recommended yes.
 3. **Reopen later:** Google OAuth and Microsoft Graph (§3D) — revisit when Outlook/Google delay hurts in practice.
 

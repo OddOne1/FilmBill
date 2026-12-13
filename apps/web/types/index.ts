@@ -635,3 +635,10 @@ export type DashboardCalendarResponse = Schemas['CalendarResponse']
 export type DashboardBudgetOverview = Schemas['BudgetOverviewResponse']
 export type DashboardBudgetOverviewRow = Schemas['BudgetOverviewRow']
 export type DashboardBudgetOverviewTotal = Schemas['BudgetOverviewTotal']
+
+// ─── Calendar sync (CAL1) ───────────────────────────────────────────────────
+
+export type CalendarSettings = Schemas['CalendarSettings']
+export type CalendarFeedCreated = Schemas['CalendarFeedCreated']
+export type ProjectCalendarSync = Schemas['ProjectCalendarSync']
+export type CalendarCategory = CalendarSettings['available'][number]
