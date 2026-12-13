@@ -29,6 +29,7 @@ import { DeliverablesTab } from '@/components/deliverables/deliverables-tab'
 import { usePermissions } from '@/hooks/use-permissions'
 import { TimeTab } from '@/components/time/time-tab'
 import { ProjectSettings } from '@/components/time/project-settings'
+import { ProjectCalendarSync } from '@/components/calendar-sync/project-calendar-sync'
 import { StopsPanel } from '@/components/stops/stops-panel'
 import { StopPicker, useStopFilter } from '@/components/stops/stop-picker'
 import { useProjectStops } from '@/components/stops/use-project-stops'
@@ -337,7 +338,14 @@ export default function ProjectDetailPage() {
             />
           )}
           {tab === 'deliverables' && <DeliverablesTab projectId={project.id} canEdit={access.canEdit} />}
-          {tab === 'settings' && <ProjectSettings project={project} canEdit={access.canEdit} onSaved={setProject} />}
+          {tab === 'settings' && (
+            <div className="space-y-6">
+              <ProjectSettings project={project} canEdit={access.canEdit} onSaved={setProject} />
+              <div className="max-w-2xl">
+                <ProjectCalendarSync projectId={project.id} />
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

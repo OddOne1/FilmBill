@@ -6396,6 +6396,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read My Calendar */
+        get: operations["read_my_calendar_me_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Write My Categories */
+        put: operations["write_my_categories_me_calendar_categories_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make My Feed
+         * @description Make the feed's secret address, or replace it (the old one stops at once).
+         *     The address is in this answer and nowhere else.
+         */
+        post: operations["make_my_feed_me_calendar_feed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar/feed/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke My Feed */
+        post: operations["revoke_my_feed_me_calendar_feed_revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/crew": {
         parameters: {
             query?: never;
@@ -7547,6 +7619,24 @@ export interface paths {
         /** Read Calendar */
         get: operations["read_calendar_projects__project_id__calendar_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/calendar-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Project Sync */
+        get: operations["read_project_sync_projects__project_id__calendar_sync_get"];
+        /** Write Project Sync */
+        put: operations["write_project_sync_projects__project_id__calendar_sync_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -12545,6 +12635,11 @@ export interface components {
             /** Where */
             where?: string | null;
         };
+        /** CalendarCategoriesWrite */
+        CalendarCategoriesWrite: {
+            /** Categories */
+            categories?: ("strips" | "days" | "my_bookings" | "due_dates")[];
+        };
         /**
          * CalendarDayResponse
          * @description One day as the calendar draws it.
@@ -12639,10 +12734,63 @@ export interface components {
             /** Project Id */
             project_id?: string | null;
         };
+        /** CalendarFeedCreated */
+        CalendarFeedCreated: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Url */
+            url: string;
+        };
+        /** CalendarFeedInfo */
+        CalendarFeedInfo: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Fetched At */
+            last_fetched_at?: string | null;
+        };
+        /** CalendarProjectChoice */
+        CalendarProjectChoice: {
+            /** Categories */
+            categories: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "none" | "only";
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+        };
         /** CalendarResponse */
         CalendarResponse: {
             /** Events */
             events: components["schemas"]["CalendarEvent"][];
+        };
+        /** CalendarSettings */
+        CalendarSettings: {
+            /** Available */
+            available: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            /** Categories */
+            categories: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            feed?: components["schemas"]["CalendarFeedInfo"] | null;
+            /** Preview */
+            preview: {
+                [key: string]: number;
+            };
+            /** Projects */
+            projects: components["schemas"]["CalendarProjectChoice"][];
+            /** Total */
+            total: number;
         };
         /**
          * CalendarStripResponse
@@ -20211,6 +20359,41 @@ export interface components {
             range_start?: string | null;
             /** Strips */
             strips: components["schemas"]["CalendarStripResponse"][];
+        };
+        /** ProjectCalendarSync */
+        ProjectCalendarSync: {
+            /** Available */
+            available: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            /** Categories */
+            categories: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            /** Effective */
+            effective: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            /** Global Categories */
+            global_categories: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "follow" | "none" | "only";
+            /** Preview */
+            preview: {
+                [key: string]: number;
+            };
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+        };
+        /** ProjectCalendarSyncWrite */
+        ProjectCalendarSyncWrite: {
+            /** Categories */
+            categories?: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "follow" | "none" | "only";
         };
         /** ProjectCreate */
         ProjectCreate: {
@@ -34905,6 +35088,134 @@ export interface operations {
             };
         };
     };
+    read_my_calendar_me_calendar_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_my_categories_me_calendar_categories_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarCategoriesWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_my_feed_me_calendar_feed_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarFeedCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_my_feed_me_calendar_feed_revoke_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_my_crew_me_crew_get: {
         parameters: {
             query?: never;
@@ -37085,6 +37396,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectCalendarResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_project_sync_projects__project_id__calendar_sync_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectCalendarSync"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_project_sync_projects__project_id__calendar_sync_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCalendarSyncWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectCalendarSync"];
                 };
             };
             /** @description Validation Error */

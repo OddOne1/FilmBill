@@ -108,6 +108,7 @@ GET /locations
 GET /locations/{location_id}
 GET /locations/{location_id}/usage
 GET /mail-log
+GET /me/calendar
 GET /me/crew
 GET /me/notifications
 GET /me/schedule
@@ -125,6 +126,7 @@ GET /projects/{project_id}
 GET /projects/{project_id}/attachments/{attachment_id}/download
 GET /projects/{project_id}/budgets
 GET /projects/{project_id}/calendar
+GET /projects/{project_id}/calendar-sync
 GET /projects/{project_id}/call-sheets
 GET /projects/{project_id}/crew
 GET /projects/{project_id}/days
@@ -392,6 +394,8 @@ POST /locations/resolve-link
 POST /locations/{location_id}/archive
 POST /locations/{location_id}/restore
 POST /locations/{location_id}/verify
+POST /me/calendar/feed
+POST /me/calendar/feed/revoke
 POST /me/notifications/read-all
 POST /me/notifications/{notification_id}/read
 POST /parties
@@ -498,8 +502,10 @@ PUT /company/production-fee
 PUT /dashboard
 PUT /devices/{device_id}/rental
 PUT /dunning/settings
+PUT /me/calendar/categories
 PUT /me/crew
 PUT /me/crew/roles
 PUT /projects/{project_id}/blocks/{block_id}/days
+PUT /projects/{project_id}/calendar-sync
 PUT /projects/{project_id}/time/entries
 PUT /quotes/{quote_id}/billing-plan

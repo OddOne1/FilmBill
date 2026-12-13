@@ -229,3 +229,9 @@ Not dependencies of FilmBill, but part of how it is built and run. Listed for co
 - Docker images: upstream licence files and Dockerfiles, Docker Hub tags. Image contents inside Alpine and Debian base layers were not scanned package by package.
 - Licence classification is mine, not legal advice. Where sources disagree (MinIO archive date, which Redis 7.x versions are affected), I used the primary source (Redis `LICENSE.txt` on the `7.4` branch, Gotenberg `Dockerfile` at the tags named above) or marked the claim.
 - Not run: any swap. This document changes no dependency.
+
+## Added since the audit
+
+| Date | Item | Licence | Where |
+|------|------|---------|-------|
+| 2026-12-13 | `icalendar` 7.3.3 (Plone Foundation) | BSD-2-Clause (read from the installed package's metadata) | **Tests only**, pinned in `apps/api/requirements.txt`: reads the calendar feed back so `services/ics.py` is not marked right by its own writer. The feed itself is written by hand. |

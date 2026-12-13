@@ -7,6 +7,7 @@ import {
   Bell,
   Building2,
   Calculator,
+  CalendarDays,
   FileText,
   Hash,
   LayoutTemplate,
@@ -69,6 +70,8 @@ const settingsNavGroups: SettingsNavItem[][] = [
   [
     { href: '/settings/profile', label: 'settings.nav.profile', icon: User },
     { href: '/settings/notifications', label: 'settings.nav.notifications', icon: Bell },
+    // CAL1: what FilmBill puts in the person's own calendar, and its address.
+    { href: '/settings/calendars', label: 'settings.nav.calendars', icon: CalendarDays },
   ],
   [
     // D1: the company's document designs, so a COMPANY permission —
