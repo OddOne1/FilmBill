@@ -71,6 +71,11 @@ MAILPIT_UI_PORT=${MAILPIT_UI_PORT}
 # Address used in emailed links, e.g. the Cloudflare Tunnel's https URL.
 # Empty = http://LAN_IP:WEB_PORT.
 PUBLIC_URL=
+# Optional: "Connect Google Calendar" (Settings -> Calendars). The OAuth client
+# from your own Google Cloud project; see docs/design/calendar-sync.md,
+# "Setting up Google". Both empty = the button is off. Never share these.
+GOOGLE_OAUTH_CLIENT_ID=
+GOOGLE_OAUTH_CLIENT_SECRET=
 
 DATA_DIR=${DATA_DIR}
 
