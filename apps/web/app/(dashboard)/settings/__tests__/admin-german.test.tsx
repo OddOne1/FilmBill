@@ -20,8 +20,13 @@ vi.mock('@/lib/api', () => ({
   setActiveCompanyId: vi.fn(),
   setActiveLanguage: vi.fn(),
   ApiError: class ApiError extends Error {
-    status = 0
-    detail = ''
+    status: number
+    detail: string
+    constructor(status: number, detail: string) {
+      super(detail)
+      this.status = status
+      this.detail = detail
+    }
   },
 }))
 let requireTwoFactor = false
@@ -35,7 +40,7 @@ vi.mock('@/hooks/use-site-settings', () => ({
   }),
 }))
 
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import de from '@/lib/i18n/messages/de.json'
 import type { Messages } from '@/lib/i18n'
 import { I18nProvider } from '@/components/shared/i18n-provider'
@@ -137,6 +142,22 @@ describe('Admin in German', () => {
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'a@example.com, b@example.com' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Einladungen senden' }))
     expect(await within(dialog).findByText('2 Einladung(en) gesendet')).toBeInTheDocument()
+  })
+
+  it('counts an address that is already registered by the status, whatever language the API answers in', async () => {
+    vi.mocked(api.post).mockImplementation(async (_path: string, body?: unknown) => {
+      const email = (body as { email: string }).email
+      if (email === 'a@example.com') throw new ApiError(409, 'Diese E-Mail-Adresse ist bereits registriert')
+      return {}
+    })
+    render(german(<AdminPage />))
+    fireEvent.click(await screen.findByRole('button', { name: /Mehrere einladen/ }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'a@example.com, b@example.com' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Einladungen senden' }))
+    const done = await within(dialog).findByText(/1 Einladung\(en\) gesendet/)
+    expect(done).toHaveTextContent('1 bereits registriert')
+    expect(done.textContent).not.toMatch(/fehlgeschlagen/)
   })
 
   it('says in German what the company two-factor rules will do before saving', async () => {

@@ -5095,5 +5095,12 @@
   "ps.saved": "Settings saved.",
   "ps.saveFailed": "The settings could not be saved.",
   "ps.readOnly": "You can see these settings but not change them. Ask somebody who may edit projects.",
-  "ps.nothingChanged": "Nothing has changed yet."
+  "ps.nothingChanged": "Nothing has changed yet.",
+  "shell.error.title": "Something went wrong",
+  "shell.error.id": "Error ID: ",
+  "shell.error.retry": "Try again",
+  "shell.notFound.title": "Page not found",
+  "shell.notFound.text": "The page you're looking for doesn't exist or has been moved.",
+  "shell.notFound.home": "Back to home",
+  "shell.toast.dismiss": "Dismiss notification"
 }

@@ -16,7 +16,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ResetTwoFactorButton } from "@/components/settings/reset-two-factor-button";
@@ -68,8 +68,9 @@ function BulkInviteDialog() {
           await api.post("/users/invite", { email, name });
           sent++;
         } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : "";
-          if (msg.toLowerCase().includes("already registered")) {
+          // The API answers 409 for an address that is already registered. The
+          // status, not its sentence: that is translated into the reader's language.
+          if (err instanceof ApiError && err.status === 409) {
             skipped.push(email);
           } else {
             failed.push(email);
