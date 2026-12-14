@@ -30,7 +30,7 @@ jinja2==3.1.6
 # (services/secrets_service.py), so it should not silently disappear if that
 # package ever reorganizes its extras.
 cryptography==43.0.1
-kombu==5.4.2
+kombu==5.7.0
 # Imported DIRECTLY by our own code (botocore in s3_service and email_service,
 # starlette in two middlewares) while only ever arriving as someone else's
 # transitive dependency. Both are bounded today by boto3 and fastapi
