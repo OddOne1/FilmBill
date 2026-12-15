@@ -300,6 +300,9 @@ class RoleAvailabilityRow(BaseModel):
     name: str = ""
     #: How many active crew contacts hold the role.
     capacity: int = 0
+    #: How many of them have nothing on ANY day of the range (no booking in
+    #: any role, no "not available" period): "2 of 3 free" for a strip.
+    free_throughout: int = 0
     days: list[RoleAvailabilityDay] = []
 
 

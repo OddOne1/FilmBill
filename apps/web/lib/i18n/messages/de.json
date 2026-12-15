@@ -2022,6 +2022,7 @@
   "sc.addPersonPh": "Person hinzufügen – Name, Rolle oder Schlagwort eingeben",
   "sc.sort": "Sortierung",
   "sc.anyRole": "Jede Rolle",
+  "sc.roleFree": "{name} · {free} von {capacity} frei",
   "sc.maxRate": "Maximaler Tagessatz",
   "sc.availableOnly": "Nur Verfügbare",
   "sc.loading": "Die Crew wird geladen …",

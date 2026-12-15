@@ -792,7 +792,8 @@ def role_availability(
                     day_type=min(counts, key=lambda k: (-counts[k], k)) if counts else None,
                 )
             )
-        return RoleAvailabilityRow(item_id=item_id, name=name, capacity=len(who), days=days)
+        free_all = sum(1 for pid in who if not any(cells[pid].get(day) for day in dates))
+        return RoleAvailabilityRow(item_id=item_id, name=name, capacity=len(who), free_throughout=free_all, days=days)
 
     out = []
     for item_id, name in items:

@@ -22029,6 +22029,11 @@ export interface components {
              * @default []
              */
             days: components["schemas"]["RoleAvailabilityDay"][];
+            /**
+             * Free Throughout
+             * @default 0
+             */
+            free_throughout: number;
             /** Item Id */
             item_id?: string | null;
             /**

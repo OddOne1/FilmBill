@@ -474,6 +474,14 @@ def test_the_roles_planner_counts_booked_out_of_holders_and_who_is_free(pg_clien
     assert gaffer["2026-07-10"]["available"] == 1
     assert rows[""]["item_id"] is None
     assert {d["date"]: d["scheduled"] for d in rows[""]["days"]}["2026-07-11"] == 1
+    # Over the whole week nobody holding DoP is free throughout (Anna and Cleo are both booked
+    # on some day), and Ben is away or booked; a quiet week has everybody free.
+    assert (rows["DoP"]["free_throughout"], rows["Gaffer"]["free_throughout"]) == (0, 0)
+    quiet = pg_client.get("/crew/role-availability", headers=_h(world), params={"from": "2026-07-13", "to": "2026-07-14"}).json()
+    assert [(r["name"], r["capacity"], r["free_throughout"]) for r in quiet["roles"]] == [("DoP", 2, 2), ("Gaffer", 1, 1)]
+    # 11 and 12 July: Cleo is scheduled on the 11th, Anna is free both days.
+    partly = pg_client.get("/crew/role-availability", headers=_h(world), params={"from": "2026-07-11", "to": "2026-07-12"}).json()
+    assert {r["name"]: r["free_throughout"] for r in partly["roles"]}["DoP"] == 1
     # A search narrows to matching roles and drops the "No role" row.
     only = pg_client.get("/crew/role-availability", headers=_h(world), params={"from": "2026-07-06", "to": "2026-07-12", "search": "gaf"}).json()
     assert [r["name"] for r in only["roles"]] == ["Gaffer"]

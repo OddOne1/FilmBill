@@ -1981,6 +1981,7 @@
   "sc.addPersonPh": "Add person — type a name, role or tag",
   "sc.sort": "Sort",
   "sc.anyRole": "Any role",
+  "sc.roleFree": "{name} · {free} of {capacity} free",
   "sc.maxRate": "Max day rate",
   "sc.availableOnly": "Available only",
   "sc.loading": "Loading the crew…",
