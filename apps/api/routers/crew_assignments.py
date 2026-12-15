@@ -53,6 +53,7 @@ from ..schemas.crew_assignments import (
     CrewAssignmentsCreate,
     CrewAssignmentsCreated,
     CrewAssignmentUpdate,
+    CrewBookingResponse,
     CrewBulkSkipped,
     CrewBulkStatusChange,
     CrewBulkStatusResult,
@@ -60,6 +61,12 @@ from ..schemas.crew_assignments import (
     CrewHotelStay,
     CrewStatusChange,
     CrewStripCounts,
+    PartyBookingsResponse,
+    RoleAvailabilityDay,
+    RoleAvailabilityResponse,
+    RoleAvailabilityRow,
+    RoleBookingsResponse,
+    RolePerson,
     ProjectCrewResponse,
     ProjectCrewStrip,
     UnavailabilityCreate,
@@ -333,6 +340,133 @@ def counts(assignments: list[CrewAssignmentResponse]) -> CrewStripCounts:
     )
 
 
+def booking_responses(db: Session, membership: Membership, rows: list[CrewAssignment]) -> list[CrewBookingResponse]:
+    """Bookings for the Bookings views (a person's, a role's): names, days,
+    each day's production type and the clashes, in a fixed number of queries.
+    Sorted by first day, then project and strip. Never any rate."""
+    if not rows:
+        return []
+    company_id = membership.company_id
+    names = dict(db.query(Party.id, Party.name).filter(Party.id.in_({r.party_id for r in rows})).all())
+    projects = {p.id: p for p in db.query(Project).filter(Project.id.in_({r.project_id for r in rows}))}
+    blocks = {b.id: b for b in db.query(ProjectBlock).filter(ProjectBlock.id.in_({r.block_id for r in rows}))}
+    role_ids = {r.role_item_id for r in rows if r.role_item_id}
+    role_names = (
+        dict(db.query(Item.id, item_names.display_name_sql(Item.name_en, Item.name_de)).filter(Item.id.in_(role_ids)).all())
+        if role_ids
+        else {}
+    )
+    days = service.active_days(db, [r.id for r in rows])
+    types = {
+        (d.block_id, d.date): d.type
+        for d in db.query(ProjectDay).filter(
+            ProjectDay.company_id == company_id,
+            ProjectDay.block_id.in_(set(blocks)),
+            ProjectDay.is_active.is_(True),
+        )
+    }
+    clashes = service.clashes_for(
+        db,
+        company_id,
+        [(r.id, r.party_id, names.get(r.party_id, ""), [d.date for d in days[r.id]]) for r in rows if r.status in OCCUPYING_STATUSES],
+    )
+    out = [
+        CrewBookingResponse(
+            id=row.id,
+            party_id=row.party_id,
+            party_name=names.get(row.party_id, ""),
+            project_id=row.project_id,
+            project_name=projects[row.project_id].name,
+            project_number=projects[row.project_id].project_number,
+            block_id=row.block_id,
+            strip_name=service.strip_name(blocks[row.block_id]),
+            role_item_id=row.role_item_id,
+            role_name=role_names.get(row.role_item_id) if row.role_item_id else None,
+            status=row.status,
+            status_note=row.status_note,
+            dates=[d.date for d in days[row.id]],
+            day_types=[types.get((row.block_id, d.date)) for d in days[row.id]],
+            clashes=[_clash(c) for c in clashes.get(row.id, [])],
+        )
+        for row in rows
+    ]
+    out.sort(key=lambda b: (b.dates[0] if b.dates else date.max, b.project_name.lower(), b.strip_name.lower(), b.party_name.lower()))
+    return out
+
+
+def open_assignments(query):
+    """The assignments a Bookings view lists: scheduled and booked, on a strip
+    that still exists."""
+    return query.join(ProjectBlock, ProjectBlock.id == CrewAssignment.block_id).filter(
+        CrewAssignment.status.in_(OCCUPYING_STATUSES), ProjectBlock.is_active.is_(True)
+    )
+
+
+@router.get("/parties/{party_id}/bookings", response_model=PartyBookingsResponse, tags=["parties"])
+def party_bookings(
+    party_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_view),
+):
+    """A crew person's open bookings in date order, with their own "not
+    available" periods. Needs `projects.view` and `parties.view` (D111)."""
+    party = _party(db, membership, party_id)
+    rows = open_assignments(scoped(db.query(CrewAssignment), membership)).filter(CrewAssignment.party_id == party.id).all()
+    return PartyBookingsResponse(
+        party_id=party.id,
+        bookings=booking_responses(db, membership, rows),
+        unavailability=_periods(db, membership, party).periods,
+    )
+
+
+@router.get("/catalog/items/{item_id}/bookings", response_model=RoleBookingsResponse, tags=["catalog"])
+def role_bookings(
+    item_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_view),
+):
+    """A crew role's Bookings tab: everyone who holds the role, all their open
+    bookings, and their "not available" periods. Needs `catalog.view`,
+    `projects.view` and `parties.view`; 404 for anything but a crew role."""
+    if not membership.can("catalog.view"):
+        _not_found()
+    item = _labor_item(db, membership, item_id)
+    holders = (
+        db.query(Party.id, Party.name)
+        .join(PartyCrewRole, PartyCrewRole.party_id == Party.id)
+        .filter(
+            PartyCrewRole.company_id == membership.company_id,
+            PartyCrewRole.item_id == item.id,
+            PartyCrewRole.is_active.is_(True),
+            Party.company_id == membership.company_id,
+            Party.is_crew.is_(True),
+            Party.is_active.is_(True),
+        )
+        .order_by(func.lower(Party.name), Party.id)
+        .all()
+    )
+    ids = [pid for pid, _ in holders]
+    rows = (
+        open_assignments(scoped(db.query(CrewAssignment), membership)).filter(CrewAssignment.party_id.in_(ids)).all()
+        if ids
+        else []
+    )
+    periods = (
+        scoped(db.query(CrewUnavailability), membership)
+        .filter(CrewUnavailability.party_id.in_(ids), CrewUnavailability.is_active.is_(True))
+        .order_by(CrewUnavailability.start_date)
+        .all()
+        if ids
+        else []
+    )
+    return RoleBookingsResponse(
+        item_id=item.id,
+        people=[RolePerson(party_id=pid, name=name) for pid, name in holders],
+        bookings=booking_responses(db, membership, rows),
+        unavailability=[_period(p) for p in periods],
+    )
+
+
 # ─── Reading ────────────────────────────────────────────────────────────────
 
 
@@ -585,6 +719,95 @@ def remove_crew(
 
 
 # ─── Availability ───────────────────────────────────────────────────────────
+
+
+@router.get("/crew/role-availability", response_model=RoleAvailabilityResponse, tags=["parties"])
+def role_availability(
+    from_: date = Query(alias="from"),
+    to: date = Query(),
+    search: Optional[str] = Query(default=None, max_length=255, description="Only roles whose name contains this."),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_view),
+):
+    """The roles planner: per role title and day, how many people are booked
+    or scheduled as that role out of how many hold it, and how many holders
+    are free. Built from the same grid as the people planner, so the two can
+    never disagree. Roles nobody holds and nobody is booked as in the range
+    are left out. At most 92 days."""
+    try:
+        service.check_range(from_, to)
+    except service.AssignmentError as error:
+        _unprocessable(error)
+    company_id = membership.company_id
+    people = scoped(db.query(Party.id), membership).filter(Party.is_crew.is_(True), Party.is_active.is_(True)).all()
+    ids = [pid for (pid,) in people]
+    cells = service.grid(db, company_id, ids, from_, to)
+    dates = service._dates(from_, to)
+
+    holders: dict[uuid.UUID, set[uuid.UUID]] = {}
+    if ids:
+        for item_id, party_id in db.query(PartyCrewRole.item_id, PartyCrewRole.party_id).filter(
+            PartyCrewRole.company_id == company_id,
+            PartyCrewRole.is_active.is_(True),
+            PartyCrewRole.party_id.in_(ids),
+        ):
+            holders.setdefault(item_id, set()).add(party_id)
+
+    # Who is booked or scheduled as which role on which day, and on what kind of day.
+    booked: dict[tuple, set] = {}
+    scheduled: dict[tuple, set] = {}
+    kinds: dict[tuple, dict[str, int]] = {}
+    for party_id, by_day in cells.items():
+        for day, entries in by_day.items():
+            for e in entries:
+                if e.kind != "assignment":
+                    continue
+                key = (e.role_item_id, day)
+                (booked if e.status == ASSIGNMENT_BOOKED else scheduled).setdefault(key, set()).add(party_id)
+                if e.day_type:
+                    kinds.setdefault(key, {})
+                    kinds[key][e.day_type] = kinds[key].get(e.day_type, 0) + 1
+
+    items = (
+        db.query(Item.id, item_names.display_name_sql(Item.name_en, Item.name_de))
+        .filter(Item.company_id == company_id, Item.kind == "labor", Item.is_active.is_(True))
+        .order_by(func.lower(item_names.display_name_sql(Item.name_en, Item.name_de)), Item.id)
+        .all()
+    )
+    needle = search.strip().lower() if search and search.strip() else None
+
+    def row_for(item_id: Optional[uuid.UUID], name: str) -> RoleAvailabilityRow:
+        who = holders.get(item_id, set()) if item_id else set()
+        days = []
+        for day in dates:
+            key = (item_id, day)
+            counts = kinds.get(key)
+            days.append(
+                RoleAvailabilityDay(
+                    date=day,
+                    booked=len(booked.get(key, ())),
+                    scheduled=len(scheduled.get(key, ())),
+                    available=sum(1 for pid in who if not cells[pid].get(day)),
+                    # The most common type; a tie goes to the type that sorts first.
+                    day_type=min(counts, key=lambda k: (-counts[k], k)) if counts else None,
+                )
+            )
+        free_all = sum(1 for pid in who if not any(cells[pid].get(day) for day in dates))
+        return RoleAvailabilityRow(item_id=item_id, name=name, capacity=len(who), free_throughout=free_all, days=days)
+
+    out = []
+    for item_id, name in items:
+        if needle and needle not in name.lower():
+            continue
+        row = row_for(item_id, name)
+        if row.capacity == 0 and not any(d.booked or d.scheduled for d in row.days):
+            continue
+        out.append(row)
+    if not needle:
+        none_row = row_for(None, "")
+        if any(d.booked or d.scheduled for d in none_row.days):
+            out.append(none_row)
+    return RoleAvailabilityResponse(range_start=from_, range_end=to, days_in_range=len(dates), roles=out)
 
 
 @router.get("/crew/availability", response_model=AvailabilityResponse, tags=["parties"])

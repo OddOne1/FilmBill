@@ -29,6 +29,7 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { DeviceThumb } from '../equipment/gear-chrome'
 import { OwnedGear, type OwnedGearTab } from './gear/owned-gear'
 import { PeopleTab } from './people-tab'
+import { RoleBookingsTab } from './role-bookings-tab'
 import { useItemNameLanguages } from '@/hooks/use-item-name-languages'
 import { ItemPicture } from '../item-picture'
 import { ItemNameFields, nameProblem } from '../item-name-fields'
@@ -190,6 +191,11 @@ export default function ItemDetailPage() {
     ...(item.kind === 'labor' && can('parties.view')
       ? [{ key: 'people' as ItemTab, label: item.people_count != null ? t('cit.tab.peopleN', { count: item.people_count }) : t('cit.tab.people') }]
       : []),
+    // Crew & Roles rework: who holding the role is booked when (and who is
+    // free). Needs the projects too, like the equipment's Bookings tab.
+    ...(item.kind === 'labor' && can('parties.view') && can('projects.view')
+      ? [{ key: 'bookings' as ItemTab, label: t('cit.tab.bookings') }]
+      : []),
   ]
   const shown = tabs.some((entry) => entry.key === tab) ? tab : 'details'
 
@@ -288,7 +294,11 @@ export default function ItemDetailPage() {
 
       {shown === 'people' && <PeopleTab itemId={item.id} currency={active?.default_currency ?? 'EUR'} />}
 
-      {shown !== 'details' && shown !== 'rates' && shown !== 'people' && (
+      {shown === 'bookings' && item.kind === 'labor' && (
+        <RoleBookingsTab itemId={item.id} roleName={item.name_en || item.name_de || ''} />
+      )}
+
+      {shown !== 'details' && shown !== 'rates' && shown !== 'people' && item.kind !== 'labor' && (
         ownership ? (
           <OwnedGear
             deviceId={ownership.device_id}

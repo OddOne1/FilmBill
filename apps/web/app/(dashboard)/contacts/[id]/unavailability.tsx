@@ -12,7 +12,19 @@ import { useT, useIntlLocale } from '@/components/shared/i18n-provider'
  * availability grid as "not available" and produce a clash warning — they
  * never stop anybody being added.
  */
-export function UnavailabilitySection({ partyId, partyName, canEdit }: { partyId: string; partyName: string; canEdit: boolean }) {
+export function UnavailabilitySection({
+  partyId,
+  partyName,
+  canEdit,
+  onChanged,
+}: {
+  partyId: string
+  partyName: string
+  canEdit: boolean
+  /** Called after a period was added, changed or removed, so a timeline
+   *  that draws the periods can read them again. */
+  onChanged?: () => void
+}) {
   const t = useT()
   const intl = useIntlLocale()
   const [data, setData] = React.useState<CrewUnavailabilityList | null>(null)
@@ -35,6 +47,7 @@ export function UnavailabilitySection({ partyId, partyName, canEdit }: { partyId
     setError(null)
     try {
       setData(await call())
+      onChanged?.()
       return true
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : failure)

@@ -7,19 +7,52 @@ import { api, ApiError } from "@/lib/api";
 import { dayLabel } from "@/lib/calendar-dates";
 import { useIntlLocale, useT } from "@/components/shared/i18n-provider";
 import { cn } from "@/lib/utils";
-import type { DeviceBookings, DeviceDetail } from "@/types";
+import {
+  BookingTimeline,
+  useTimelineRange,
+  type TimelineBooking,
+  type TimelineCapacity,
+} from "@/components/shared/booking-timeline";
+import type { DeviceAvailability, DeviceBookings, DeviceDetail } from "@/types";
 
 /**
  * The Bookings tab (B2c-2): where this device is booked, in date order (the
  * first day), by project and strip, with the status and a marker when the
  * booking is overbooked. Read-only here — bookings are made and changed on
  * the project's calendar or its Gear tab. The order is the API's.
+ *
+ * Crew & Roles rework, slice 2: it is the item's own calendar. The planner's
+ * timeline sits on top (one line per booking, the colour of each day's type,
+ * hatched while scheduled) and, for an item owned in more than one piece, a
+ * "free" line per day from the availability endpoint; the dated list stays
+ * below for exact dates.
  */
 export function BookingsTab({ device }: { device: DeviceDetail }) {
   const t = useT();
   const locale = useIntlLocale();
   const [data, setData] = React.useState<DeviceBookings | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [capacity, setCapacity] = React.useState<TimelineCapacity | null>(null);
+  const bars = React.useMemo<TimelineBooking[] | null>(
+    () =>
+      data
+        ? data.bookings.map((booking) => ({
+            key: booking.id,
+            label: booking.project_name,
+            sublabel: [booking.strip_name, booking.quantity > 1 ? `× ${booking.quantity}` : null]
+              .filter(Boolean)
+              .join(" · "),
+            href: `/projects/${booking.project_id}`,
+            status: booking.status,
+            dates: booking.dates,
+            dayTypes: booking.day_types ?? [],
+            quantity: booking.quantity,
+            warning: booking.warning?.message ?? null,
+          }))
+        : null,
+    [data],
+  );
+  const range = useTimelineRange(bars);
 
   React.useEffect(() => {
     api
@@ -36,6 +69,28 @@ export function BookingsTab({ device }: { device: DeviceDetail }) {
         ),
       );
   }, [device.id, t]);
+
+  // The "free" line: only for an item owned in more than one piece, because
+  // for one piece the bars already say it.
+  React.useEffect(() => {
+    let gone = false;
+    api
+      .get<DeviceAvailability>(`/devices/${device.id}/availability?from=${range.from}&to=${range.to}`)
+      .then((loaded) => {
+        if (gone) return;
+        setCapacity(
+          loaded.owned > 1
+            ? { owned: loaded.owned, available: Object.fromEntries(loaded.days.map((day) => [day.date, day.available])) }
+            : null,
+        );
+      })
+      .catch(() => {
+        if (!gone) setCapacity(null);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [device.id, range.from, range.to]);
 
   if (error) {
     return (
@@ -55,7 +110,10 @@ export function BookingsTab({ device }: { device: DeviceDetail }) {
     );
   }
   return (
-    <table data-testid="device-bookings" className="mt-5 w-full border-collapse text-sm">
+    <>
+    <BookingTimeline bookings={bars ?? []} range={range} capacity={capacity} />
+    <h3 className="mt-6 text-sm font-medium text-text-secondary">{t("btl.listTitle")}</h3>
+    <table data-testid="device-bookings" className="mt-2 w-full border-collapse text-sm">
       <thead>
         <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
           <th className="py-2 pr-3 font-medium">{t("bkg.dates")}</th>
@@ -113,5 +171,6 @@ export function BookingsTab({ device }: { device: DeviceDetail }) {
         ))}
       </tbody>
     </table>
+    </>
   );
 }

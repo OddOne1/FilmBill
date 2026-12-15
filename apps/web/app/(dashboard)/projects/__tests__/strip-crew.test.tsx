@@ -546,6 +546,29 @@ describe('the strip panel: the Add person picker', () => {
     }
   })
 
+  it('names each role with how many of its people are free for the whole strip, out of how many hold it', async () => {
+    routeGets([person()])
+    const base = vi.mocked(api.get).getMockImplementation()!
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path.startsWith('/crew/role-availability')) {
+        return {
+          range_start: '2026-07-06', range_end: '2026-07-08', days_in_range: 3,
+          roles: [{ item_id: 'i-dop', name: 'DoP', capacity: 3, free_throughout: 1, days: [] }],
+        } as never
+      }
+      return base(path)
+    })
+    renderCrew([assignment()])
+    await openPicker()
+    const select = screen.getByTestId('crew-picker-role')
+    await waitFor(() => expect(within(select).getByText('DoP · 1 of 3 free')).toBeInTheDocument())
+    // The question was asked for the strip's own days; a role the answer does not mention keeps its plain name.
+    expect(api.get).toHaveBeenCalledWith('/crew/role-availability?from=2026-07-06&to=2026-07-08')
+    expect(within(select).getByText('Gaffer')).toBeInTheDocument()
+    // The value is still the role's id: the label is only a hint.
+    expect(within(select).getByText('DoP · 1 of 3 free')).toHaveValue('i-dop')
+  })
+
   it('sends role, max rate, search and Available only', async () => {
     renderCrew([assignment()])
     const { user } = await openPicker()

@@ -20,6 +20,7 @@ import type {
   CrewAvailabilityPerson,
   CrewClash,
   CrewRoleSuggestions,
+  RoleAvailability,
   CrewStripCounts,
   PartyPage,
   ProjectCrewStrip,
@@ -796,8 +797,33 @@ function CrewPicker({
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [others, setOthers] = React.useState<PartyPage['parties'] | null>(null)
+  // Crew & Roles rework: each role in the filter says how many of its people
+  // are free for the WHOLE strip, out of how many hold it. Only a hint — if
+  // it cannot be read the roles are just named.
+  const [roleFree, setRoleFree] = React.useState<Record<string, { free: number; capacity: number }>>({})
   const container = React.useRef<HTMLDivElement>(null)
   const listId = `crew-picker-list-${strip.id}`
+
+  React.useEffect(() => {
+    if (!open) return
+    let gone = false
+    api
+      .get<RoleAvailability>(`/crew/role-availability?from=${strip.start_date}&to=${strip.end_date}`)
+      .then((loaded) => {
+        if (gone) return
+        setRoleFree(
+          Object.fromEntries(
+            loaded.roles.filter((row) => row.item_id).map((row) => [row.item_id as string, { free: row.free_throughout, capacity: row.capacity }]),
+          ),
+        )
+      })
+      .catch(() => {
+        if (!gone) setRoleFree({})
+      })
+    return () => {
+      gone = true
+    }
+  }, [open, strip.start_date, strip.end_date])
 
   const load = React.useCallback(async () => {
     const params = new URLSearchParams({ from: strip.start_date, to: strip.end_date, sort })
@@ -939,7 +965,7 @@ function CrewPicker({
           <option value="">{t('sc.anyRole')}</option>
           {laborItems.map((item) => (
             <option key={item.item_id} value={item.item_id}>
-              {item.name}
+              {roleFree[item.item_id] ? t('sc.roleFree', { name: item.name, ...roleFree[item.item_id] }) : item.name}
             </option>
           ))}
         </select>

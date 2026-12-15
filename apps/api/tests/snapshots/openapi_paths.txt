@@ -34,6 +34,7 @@ GET /catalog/items
 GET /catalog/items/by-device/{device_id}
 GET /catalog/items/export.csv
 GET /catalog/items/{item_id}
+GET /catalog/items/{item_id}/bookings
 GET /catalog/items/{item_id}/people
 GET /catalog/rental-factor-groups
 GET /catalog/rental-factor-groups/{group_id}/factor
@@ -64,6 +65,7 @@ GET /credit-notes/{doc_id}/xrechnung.xml
 GET /crew
 GET /crew/availability
 GET /crew/export.csv
+GET /crew/role-availability
 GET /crew/roles
 GET /dashboard
 GET /dashboard/budget-overview
@@ -119,6 +121,7 @@ GET /me/notifications
 GET /me/schedule
 GET /parties
 GET /parties/{party_id}
+GET /parties/{party_id}/bookings
 GET /parties/{party_id}/children
 GET /parties/{party_id}/crew-roles
 GET /parties/{party_id}/resolved

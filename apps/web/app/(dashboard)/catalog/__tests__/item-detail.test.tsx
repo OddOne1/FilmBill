@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 
 vi.mock('@/lib/api', () => ({
   api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn(), upload: vi.fn() },
@@ -351,5 +351,61 @@ describe('the address holds the tab (UI-3 part 5)', () => {
     window.history.replaceState(null, '', '/catalog/i1?tab=people')
     render(<ItemDetailPage />)
     await waitFor(() => expect(screen.getByTestId('item-tab-details')).toHaveAttribute('aria-selected', 'true'))
+  })
+})
+
+describe('a crew role’s Bookings tab (Crew & Roles)', () => {
+  const role = () => makeItem({ kind: 'labor', name_de: 'DoP', name_en: 'DoP', sku: null, category_path: null })
+  const bookings = {
+    item_id: 'i1',
+    people: [{ party_id: 'pa', name: 'Anna Huber' }, { party_id: 'pc', name: 'Cleo Lang' }],
+    bookings: [
+      {
+        id: 'a1', party_id: 'pa', party_name: 'Anna Huber', project_id: 'pr1', project_name: 'Sommerdreh', project_number: 'PRJ-1',
+        block_id: 'b1', strip_name: 'Shoot', role_item_id: 'i1', role_name: 'DoP', status: 'booked', status_note: null,
+        dates: ['2099-07-06', '2099-07-07'], day_types: ['travel', 'shoot'], clashes: [],
+      },
+    ],
+    unavailability: [{ id: 'u1', party_id: 'pc', start_date: '2099-07-06', end_date: '2099-07-06', reason: 'holiday', note: null, created_at: '' }],
+  }
+  function mockRole() {
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/catalog/items/i1') return role() as never
+      if (path === '/catalog/items/i1/bookings') return bookings as never
+      if (path === '/company/tax/classes') return TAX_CLASSES as never
+      return [] as never
+    })
+  }
+
+  it('is there with the crew and project permissions, and shows each holder: booked, away, or free', async () => {
+    seedCompany(['catalog.view', 'catalog.edit', 'parties.view', 'projects.view'])
+    mockRole()
+    window.history.replaceState(null, '', '/catalog/i1?tab=bookings')
+    render(<ItemDetailPage />)
+    const view = await screen.findByTestId('role-bookings')
+    const lines = await within(view).findAllByTestId('booking-timeline-row')
+    const text = lines.map((row) => row.textContent)
+    // Anna is booked, Cleo is away on the 6th: both hold the role and both show.
+    expect(text.some((row) => row?.startsWith('Anna Huber') && row.includes('Sommerdreh'))).toBe(true)
+    expect(text.some((row) => row?.startsWith('Cleo Lang') && row.includes('Not available'))).toBe(true)
+    const anna = lines.find((row) => row.textContent?.startsWith('Anna Huber'))!
+    expect(within(anna).getAllByTestId('booking-timeline-cell').map((c) => c.getAttribute('data-type'))).toEqual(['travel', 'shoot'])
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('is not there without the right to see projects', async () => {
+    seedCompany(['catalog.view', 'catalog.edit', 'parties.view'])
+    mockRole()
+    render(<ItemDetailPage />)
+    await screen.findByTestId('item-tab-people')
+    expect(screen.queryByTestId('item-tab-bookings')).toBeNull()
+  })
+
+  it('is not on an equipment item that is not owned', async () => {
+    seedCompany(['catalog.view', 'catalog.edit', 'parties.view', 'projects.view'])
+    mockApi(makeItem())
+    render(<ItemDetailPage />)
+    await screen.findByTestId('item-tab-rates')
+    expect(screen.queryByTestId('item-tab-bookings')).toBeNull()
   })
 })

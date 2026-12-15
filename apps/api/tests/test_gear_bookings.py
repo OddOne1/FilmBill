@@ -478,6 +478,20 @@ def test_the_device_bookings_are_in_date_order(pg_client, pg_db, world):
     ]
 
 
+def test_the_device_bookings_carry_each_days_production_type(pg_client, pg_db, world):
+    # The world's shoot strip has 8 July set to an "off" day; the timeline
+    # colours each booked date by its day's type.
+    _ok(pg_client, world, _entry(world["light"]))
+    booking = pg_client.get(f"/devices/{world['light'].id}/bookings", headers=_h(world)).json()["bookings"][0]
+    assert len(booking["day_types"]) == len(booking["dates"]) > 0
+    expected = {
+        row.date.isoformat(): row.type
+        for row in pg_db.query(ProjectDay).filter(ProjectDay.block_id == world["shoot"].id)
+    }
+    assert dict(zip(booking["dates"], booking["day_types"])) == {d: expected[d] for d in booking["dates"]}
+    assert all(kind for kind in booking["day_types"])
+
+
 def test_the_planner_lists_devices_by_category_and_search(pg_client, pg_db, world):
     _ok(pg_client, world, _entry(world["battery"], 2))
     params = {"from": ISO(6), "to": ISO(8), "category": "power"}

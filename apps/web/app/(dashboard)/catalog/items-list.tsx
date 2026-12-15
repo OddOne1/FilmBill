@@ -24,6 +24,8 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { deviceCountsSentence } from '@/lib/device-counts'
 import { DeviceThumb } from './equipment/gear-chrome'
 import { GearPlanner } from './equipment/gear-planner'
+import { RolesPlanner } from './crew/roles-planner'
+import { CrewPeopleList } from './crew/people-list'
 import { CrewAvailabilityView } from '../contacts/crew-availability'
 import { ROW, ROW_ABOVE, ROW_LINK } from '@/components/shared/row-link'
 
@@ -91,6 +93,12 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
   const [sort, setSortParam] = useUrlParam<string>('sort', tab === 'other' ? 'kind' : 'name')
   // `?view=planner&role=…&person=…` — a role's People tab links here.
   const [plannerPerson, setPlannerPerson] = useUrlParam<string>('person', '')
+  // Crew & Roles: the list and the planner both show role titles or the
+  // people themselves. Unset, the list shows roles and the planner people,
+  // as they always have; once chosen, the choice holds for both.
+  const [byParam, setBy] = useUrlParam<'' | 'roles' | 'people'>('by', '', { allowed: ['', 'roles', 'people'] })
+  const canSeePeople = tab === 'crew' && can('parties.view')
+  const by: 'roles' | 'people' = !canSeePeople ? 'roles' : byParam || (view === 'planner' ? 'people' : 'roles')
 
   const [search, setSearchParam] = useUrlParam<string>('q', '', { mode: 'replace' })
   // Other items: one kind of the tab's, or all of them. `?kind=fee` opens
@@ -227,6 +235,22 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
               )
             })}
           </div>
+          {canSeePeople && (
+            <div role="group" aria-label={t('cil.byAria')} className="inline-flex rounded-md border border-border p-0.5 text-xs">
+              {(['roles', 'people'] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  data-testid={`catalog-by-${key}`}
+                  aria-pressed={by === key}
+                  onClick={() => setBy(key)}
+                  className={by === key ? 'rounded bg-bg-tertiary px-2 py-1 text-text-primary' : 'px-2 py-1 text-text-secondary'}
+                >
+                  {key === 'roles' ? t('cil.by.roles') : t('cil.by.people')}
+                </button>
+              ))}
+            </div>
+          )}
           {tab === 'crew' && !canSeeCrew && (
             // 17c: the Planner is there and dead, so the screen says why.
             <span data-testid="catalog-planner-why" className="text-xs text-text-tertiary">
@@ -241,7 +265,9 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
         </div>
       )}
 
-      {view === 'planner' && tab === 'crew' && canSeeCrew ? (
+      {view === 'planner' && tab === 'crew' && canSeeCrew && by === 'roles' ? (
+        <RolesPlanner search={search} />
+      ) : view === 'planner' && tab === 'crew' && canSeeCrew ? (
         <CrewAvailabilityView
           laborItems={rows.map((item) => ({ item_id: item.id, name: item.display_name }))}
           canSeeRates={canSeeRates}
@@ -256,6 +282,22 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
           initialCategory={tabCategories.find((category) => category.id === categoryId)?.name ?? ''}
           search={search}
         />
+      ) : view === 'list' && tab === 'crew' && by === 'people' ? (
+      <>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[16rem] flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-text-tertiary" />
+          <Input
+            aria-label={t('cil.searchPeopleAria')}
+            value={search}
+            placeholder={t('cil.searchPeoplePh')}
+            onChange={(event) => setSearch(event.target.value)}
+            className="pl-8"
+          />
+        </div>
+      </div>
+      <CrewPeopleList search={search} includeInactive={includeInactive} canSeeRates={canSeeRates} currency={currency} />
+      </>
       ) : (
       <>
       <div className="mt-4 flex flex-wrap items-center gap-3">

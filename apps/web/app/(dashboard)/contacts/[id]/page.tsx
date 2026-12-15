@@ -11,6 +11,7 @@ import { api, ApiError } from '@/lib/api'
 import { HierarchyTab } from '../hierarchy'
 import { CrewRolesSection } from './crew-roles'
 import { UnavailabilitySection } from './unavailability'
+import { PartyBookingsTab } from './bookings-tab'
 import {
   PersonNameFields,
   personNamePayload,
@@ -48,10 +49,12 @@ import type {
  * because it saw a check row, when the check was of a different number.
  */
 
-type Tab = 'basics' | 'addresses' | 'contacts' | 'hierarchy' | 'tax' | 'banking'
+type Tab = 'basics' | 'bookings' | 'addresses' | 'contacts' | 'hierarchy' | 'tax' | 'banking'
 
 const TABS: Tab[] = [
   'basics',
+  // Crew & Roles rework: only for a person who works as crew (and a reader of projects).
+  'bookings',
   'addresses',
   // P1b-4: "Contacts" is the whole screen now; this tab holds emails and phones.
   'contacts',
@@ -142,6 +145,12 @@ export default function PartyDetailPage() {
     )
   }
 
+  // The Bookings tab is only there for crew, and only for someone who may see
+  // projects (the API answers 404 without it, so the tab is not there to be dead).
+  const hasBookings = party.is_crew && can('projects.view')
+  const visibleTabs = TABS.filter((value) => value !== 'bookings' || hasBookings)
+  const shownTab: Tab = visibleTabs.includes(tab) ? tab : 'basics'
+
   return (
     <div className="max-w-5xl p-8">
       <Link href="/contacts" className="text-xs text-text-tertiary hover:text-text-primary">
@@ -207,15 +216,15 @@ export default function PartyDetailPage() {
       )}
 
       <div role="tablist" aria-label={t('cd.contactAria')} className="mt-5 flex gap-1 border-b border-border">
-        {TABS.map((value) => (
+        {visibleTabs.map((value) => (
           <button
             key={value}
             role="tab"
             type="button"
-            aria-selected={tab === value}
+            aria-selected={shownTab === value}
             onClick={() => setTab(value)}
             className={
-              tab === value
+              shownTab === value
                 ? 'border-b-2 border-accent px-3 py-2 text-sm font-medium text-text-primary'
                 : 'border-b-2 border-transparent px-3 py-2 text-sm text-text-secondary hover:text-text-primary'
             }
@@ -227,7 +236,7 @@ export default function PartyDetailPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div>
-          {tab === 'basics' && (
+          {shownTab === 'basics' && (
             <BasicsTab party={party} resolved={resolved} canEdit={canEdit} onSaved={refresh}>
               {/* Roles & rates sit between the fields and Save, so Save is the
                   last thing of the whole form (Mathias, 2026-12-15). */}
@@ -241,22 +250,25 @@ export default function PartyDetailPage() {
               )}
             </BasicsTab>
           )}
-          {tab === 'basics' && party.is_crew && (
+          {shownTab === 'basics' && party.is_crew && !hasBookings && (
             <UnavailabilitySection partyId={party.id} partyName={party.name} canEdit={canEdit} />
           )}
-          {tab === 'addresses' && (
+          {shownTab === 'bookings' && (
+            <PartyBookingsTab partyId={party.id} partyName={party.name} canEdit={canEdit} />
+          )}
+          {shownTab === 'addresses' && (
             <AddressesTab party={party} resolved={resolved} canEdit={canEdit} onSaved={refresh} />
           )}
-          {tab === 'contacts' && (
+          {shownTab === 'contacts' && (
             <ContactsTab party={party} canEdit={canEdit} onSaved={refresh} />
           )}
-          {tab === 'hierarchy' && (
+          {shownTab === 'hierarchy' && (
             <HierarchyTab party={party} canEdit={canEdit} onSaved={refresh} />
           )}
-          {tab === 'tax' && (
+          {shownTab === 'tax' && (
             <TaxTab party={party} resolved={resolved} canEdit={canEdit} onSaved={refresh} />
           )}
-          {tab === 'banking' && (
+          {shownTab === 'banking' && (
             <BankingTab party={party} canEdit={canEdit} onSaved={refresh} />
           )}
         </div>

@@ -2567,6 +2567,28 @@ export interface paths {
         patch: operations["update_item_catalog_items__item_id__patch"];
         trace?: never;
     };
+    "/catalog/items/{item_id}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Role Bookings
+         * @description A crew role's Bookings tab: everyone who holds the role, all their open
+         *     bookings, and their "not available" periods. Needs `catalog.view`,
+         *     `projects.view` and `parties.view`; 404 for anything but a crew role.
+         */
+        get: operations["role_bookings_catalog_items__item_id__bookings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalog/items/{item_id}/deactivate": {
         parameters: {
             query?: never;
@@ -4217,6 +4239,30 @@ export interface paths {
          *     file, and which lines cannot be read. Writes nothing.
          */
         post: operations["preview_crew_import_crew_import_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crew/role-availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Role Availability
+         * @description The roles planner: per role title and day, how many people are booked
+         *     or scheduled as that role out of how many hold it, and how many holders
+         *     are free. Built from the same grid as the people planner, so the two can
+         *     never disagree. Roles nobody holds and nobody is booked as in the range
+         *     are left out. At most 92 days.
+         */
+        get: operations["role_availability_crew_role_availability_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6839,6 +6885,27 @@ export interface paths {
          *     one IBAN written two ways is two rows that look like two accounts.
          */
         post: operations["add_bank_account_parties__party_id__bank_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/parties/{party_id}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Party Bookings
+         * @description A crew person's open bookings in date order, with their own "not
+         *     available" periods. Needs `projects.view` and `parties.view` (D111).
+         */
+        get: operations["party_bookings_parties__party_id__bookings_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14096,6 +14163,69 @@ export interface components {
              */
             clashes: components["schemas"]["CrewClashResponse"][];
         };
+        /**
+         * CrewBookingResponse
+         * @description One person on one strip as the Bookings views show it (Crew & Roles
+         *     rework): who, where, as which role, on which days, and what each day is.
+         *     No rates. `day_types[i]` belongs to `dates[i]` (null where the strip has
+         *     no day row for it). Declined and cancelled entries are not listed.
+         */
+        CrewBookingResponse: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /**
+             * Clashes
+             * @default []
+             */
+            clashes: components["schemas"]["CrewClashResponse"][];
+            /**
+             * Dates
+             * @default []
+             */
+            dates: string[];
+            /**
+             * Day Types
+             * @default []
+             */
+            day_types: (string | null)[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+            /** Party Name */
+            party_name: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Project Number */
+            project_number: string;
+            /** Role Item Id */
+            role_item_id?: string | null;
+            /** Role Name */
+            role_name?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "booked" | "declined" | "cancelled";
+            /** Status Note */
+            status_note?: string | null;
+            /** Strip Name */
+            strip_name: string;
+        };
         /** CrewBulkSkipped */
         CrewBulkSkipped: {
             /**
@@ -14932,10 +15062,99 @@ export interface components {
             /** Worst Day */
             worst_day?: string | null;
         };
+        /**
+         * DeviceBookingResponse
+         * @description A booking on the device's own Bookings tab: what the project's gear
+         *     list shows, plus the production day's type for each of its days (the
+         *     colour of the timeline). `day_types[i]` belongs to `dates[i]`; null where
+         *     the strip has no day row for that date.
+         */
+        DeviceBookingResponse: {
+            /** Added Via Booking Id */
+            added_via_booking_id?: string | null;
+            /** Added Via Device Name */
+            added_via_device_name?: string | null;
+            /** Association Id */
+            association_id?: string | null;
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /** Booked By Name */
+            booked_by_name?: string | null;
+            /** Booked On */
+            booked_on?: string | null;
+            /** Category */
+            category?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Dates
+             * @default []
+             */
+            dates: string[];
+            /**
+             * Day Types
+             * @default []
+             */
+            day_types: (string | null)[];
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Device Name */
+            device_name: string;
+            /**
+             * Follows Parent
+             * @default false
+             */
+            follows_parent: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Overbooking Note */
+            overbooking_note?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Project Number */
+            project_number: string;
+            /** Quantity */
+            quantity: number;
+            /** Quantity Per Parent */
+            quantity_per_parent?: number | null;
+            /** Removal Note */
+            removal_note?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "booked" | "cancelled";
+            /** Status Note */
+            status_note?: string | null;
+            /** Strip Name */
+            strip_name: string;
+            /** Thumbnail Url */
+            thumbnail_url?: string | null;
+            warning?: components["schemas"]["GearWarning"] | null;
+            /** Weight Kg */
+            weight_kg?: string | null;
+        };
         /** DeviceBookingsResponse */
         DeviceBookingsResponse: {
             /** Bookings */
-            bookings: components["schemas"]["GearBookingResponse"][];
+            bookings: components["schemas"]["DeviceBookingResponse"][];
             /**
              * Device Id
              * Format: uuid
@@ -19739,6 +19958,28 @@ export interface components {
             /** Label */
             label?: string | null;
         };
+        /**
+         * PartyBookingsResponse
+         * @description A person's bookings in date order (first day) and their own "not
+         *     available" periods, for the contact's Bookings tab.
+         */
+        PartyBookingsResponse: {
+            /**
+             * Bookings
+             * @default []
+             */
+            bookings: components["schemas"]["CrewBookingResponse"][];
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+            /**
+             * Unavailability
+             * @default []
+             */
+            unavailability: components["schemas"]["UnavailabilityResponse"][];
+        };
         /** PartyChild */
         PartyChild: {
             /**
@@ -21917,6 +22158,123 @@ export interface components {
             released_at: string;
             /** Released By Name */
             released_by_name?: string | null;
+        };
+        /** RoleAvailabilityDay */
+        RoleAvailabilityDay: {
+            /**
+             * Available
+             * @default 0
+             */
+            available: number;
+            /**
+             * Booked
+             * @default 0
+             */
+            booked: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Day Type */
+            day_type?: string | null;
+            /**
+             * Scheduled
+             * @default 0
+             */
+            scheduled: number;
+        };
+        /** RoleAvailabilityResponse */
+        RoleAvailabilityResponse: {
+            /**
+             * Days In Range
+             * @default 0
+             */
+            days_in_range: number;
+            /**
+             * Range End
+             * Format: date
+             */
+            range_end: string;
+            /**
+             * Range Start
+             * Format: date
+             */
+            range_start: string;
+            /**
+             * Roles
+             * @default []
+             */
+            roles: components["schemas"]["RoleAvailabilityRow"][];
+        };
+        /**
+         * RoleAvailabilityRow
+         * @description One role title in the roles planner. `item_id` is null for the row
+         *     "No role": bookings made without one (no capacity, no availability).
+         */
+        RoleAvailabilityRow: {
+            /**
+             * Capacity
+             * @default 0
+             */
+            capacity: number;
+            /**
+             * Days
+             * @default []
+             */
+            days: components["schemas"]["RoleAvailabilityDay"][];
+            /**
+             * Free Throughout
+             * @default 0
+             */
+            free_throughout: number;
+            /** Item Id */
+            item_id?: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
+        /**
+         * RoleBookingsResponse
+         * @description A role's Bookings tab: the people who hold the role (so the free ones
+         *     show too), their open bookings as that or any other role, and their own
+         *     "not available" periods. No rates. A booking of one of them as a
+         *     different role is still theirs: the question this answers is "who is
+         *     free for a DoP", and somebody on a shoot as a gaffer is not.
+         */
+        RoleBookingsResponse: {
+            /**
+             * Bookings
+             * @default []
+             */
+            bookings: components["schemas"]["CrewBookingResponse"][];
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * People
+             * @default []
+             */
+            people: components["schemas"]["RolePerson"][];
+            /**
+             * Unavailability
+             * @default []
+             */
+            unavailability: components["schemas"]["UnavailabilityResponse"][];
+        };
+        /** RolePerson */
+        RolePerson: {
+            /** Name */
+            name: string;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
         };
         /**
          * RollupTrackingResponse
@@ -28175,6 +28533,39 @@ export interface operations {
             };
         };
     };
+    role_bookings_catalog_items__item_id__bookings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleBookingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     deactivate_item_catalog_items__item_id__deactivate_post: {
         parameters: {
             query?: never;
@@ -31150,6 +31541,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CrewImportPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    role_availability_crew_role_availability_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                /** @description Only roles whose name contains this. */
+                search?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAvailabilityResponse"];
                 };
             };
             /** @description Validation Error */
@@ -36234,6 +36661,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    party_bookings_parties__party_id__bookings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyBookingsResponse"];
                 };
             };
             /** @description Validation Error */

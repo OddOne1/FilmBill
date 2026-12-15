@@ -763,3 +763,49 @@ describe('the address holds the tab (UI-3 part 5)', () => {
     expect(new URLSearchParams(window.location.search).get('tab')).toBe('addresses')
   })
 })
+
+describe('the Bookings tab (Crew & Roles)', () => {
+  function crewApi(party: Party) {
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/parties/p-person') return party as never
+      if (path === '/parties/p-person/resolved') return makeResolved() as never
+      if (path === '/parties/p-person/crew-roles')
+        return { party_id: 'p-person', is_crew: true, rates_visible: true, roles: [], tag_suggestions: [] } as never
+      if (path.startsWith('/catalog/items')) return { items: [], total: 0, limit: 200, offset: 0 } as never
+      if (path === '/parties/p-person/unavailability') return { party_id: 'p-person', periods: [] } as never
+      if (path === '/parties/p-person/bookings') return { party_id: 'p-person', bookings: [], unavailability: [] } as never
+      throw new Error(`unexpected GET ${path}`)
+    })
+  }
+
+  it('is there for a crew contact when the member may see projects, and holds “Not available”', async () => {
+    seedCompany(['parties.view', 'parties.edit', 'projects.view'])
+    crewApi(makeParty({ is_crew: true }))
+    render(<PartyDetailPage />)
+    await ready()
+    expect(screen.getByRole('tab', { name: 'Bookings' })).toBeInTheDocument()
+    // Basics no longer carries the time-off block…
+    expect(screen.queryByTestId('crew-unavailability')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Bookings' }))
+    // …the Bookings tab does.
+    expect(await screen.findByTestId('crew-unavailability')).toBeInTheDocument()
+    expect(await screen.findByTestId('party-bookings')).toBeInTheDocument()
+  })
+
+  it('is not there for somebody who does not work as crew', async () => {
+    seedCompany(['parties.view', 'parties.edit', 'projects.view'])
+    mockApi({ party: makeParty({ is_crew: false }) })
+    render(<PartyDetailPage />)
+    await ready()
+    expect(screen.queryByRole('tab', { name: 'Bookings' })).toBeNull()
+  })
+
+  it('is not there without the right to see projects, and “Not available” stays on Basics', async () => {
+    seedCompany(['parties.view', 'parties.edit'])
+    crewApi(makeParty({ is_crew: true }))
+    render(<PartyDetailPage />)
+    await ready()
+    expect(screen.queryByRole('tab', { name: 'Bookings' })).toBeNull()
+    expect(await screen.findByTestId('crew-unavailability')).toBeInTheDocument()
+  })
+})

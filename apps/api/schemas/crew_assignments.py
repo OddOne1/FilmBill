@@ -106,6 +106,38 @@ class CrewHotelStay(BaseModel):
 CrewAssignmentResponse.model_rebuild()
 
 
+class CrewBookingResponse(BaseModel):
+    """One person on one strip as the Bookings views show it (Crew & Roles
+    rework): who, where, as which role, on which days, and what each day is.
+    No rates. `day_types[i]` belongs to `dates[i]` (null where the strip has
+    no day row for it). Declined and cancelled entries are not listed."""
+
+    id: uuid.UUID
+    party_id: uuid.UUID
+    party_name: str
+    project_id: uuid.UUID
+    project_name: str
+    project_number: str
+    block_id: uuid.UUID
+    strip_name: str
+    role_item_id: Optional[uuid.UUID] = None
+    role_name: Optional[str] = None
+    status: AssignmentStatus
+    status_note: Optional[str] = None
+    dates: list[dt.date] = []
+    day_types: list[Optional[str]] = []
+    clashes: list["CrewClashResponse"] = []
+
+
+class PartyBookingsResponse(BaseModel):
+    """A person's bookings in date order (first day) and their own "not
+    available" periods, for the contact's Bookings tab."""
+
+    party_id: uuid.UUID
+    bookings: list[CrewBookingResponse] = []
+    unavailability: list["UnavailabilityResponse"] = []
+
+
 class CrewStripCounts(BaseModel):
     scheduled: int = 0
     booked: int = 0
@@ -246,6 +278,41 @@ class AvailabilityResponse(BaseModel):
     days_in_range: int = 0
 
 
+class RoleAvailabilityDay(BaseModel):
+    date: dt.date
+    #: People booked / only scheduled on this day as this role (a person
+    #: counts once). A person booked as another role does not count here.
+    booked: int = 0
+    scheduled: int = 0
+    #: Holders of the role with nothing on this day: no booking in any role
+    #: and no "not available" period.
+    available: int = 0
+    #: The most common production-day type among those bookings, for the
+    #: cell's colour; null when nobody is booked.
+    day_type: Optional[str] = None
+
+
+class RoleAvailabilityRow(BaseModel):
+    """One role title in the roles planner. `item_id` is null for the row
+    "No role": bookings made without one (no capacity, no availability)."""
+
+    item_id: Optional[uuid.UUID] = None
+    name: str = ""
+    #: How many active crew contacts hold the role.
+    capacity: int = 0
+    #: How many of them have nothing on ANY day of the range (no booking in
+    #: any role, no "not available" period): "2 of 3 free" for a strip.
+    free_throughout: int = 0
+    days: list[RoleAvailabilityDay] = []
+
+
+class RoleAvailabilityResponse(BaseModel):
+    range_start: dt.date
+    range_end: dt.date
+    days_in_range: int = 0
+    roles: list[RoleAvailabilityRow] = []
+
+
 class UnavailabilityResponse(BaseModel):
     id: uuid.UUID
     party_id: uuid.UUID
@@ -277,3 +344,25 @@ class UnavailabilityUpdate(BaseModel):
     end_date: Optional[dt.date] = None
     reason: Optional[str] = Field(default=None, max_length=255)
     note: Optional[str] = None
+
+
+class RolePerson(BaseModel):
+    party_id: uuid.UUID
+    name: str
+
+
+class RoleBookingsResponse(BaseModel):
+    """A role's Bookings tab: the people who hold the role (so the free ones
+    show too), their open bookings as that or any other role, and their own
+    "not available" periods. No rates. A booking of one of them as a
+    different role is still theirs: the question this answers is "who is
+    free for a DoP", and somebody on a shoot as a gaffer is not."""
+
+    item_id: uuid.UUID
+    people: list[RolePerson] = []
+    bookings: list[CrewBookingResponse] = []
+    unavailability: list["UnavailabilityResponse"] = []
+
+
+PartyBookingsResponse.model_rebuild()
+RoleBookingsResponse.model_rebuild()

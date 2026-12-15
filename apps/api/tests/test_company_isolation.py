@@ -414,6 +414,8 @@ CASES: dict[str, object] = {
     "GET /catalog/items/by-device/{device_id}": {"body": None},
     "GET /catalog/items/export.csv": {"body": None},
     "GET /catalog/items/{item_id}/people": {"body": None},
+    # Crew & Roles rework: B's role must not show its holders or their bookings.
+    "GET /catalog/items/{item_id}/bookings": {"body": None},
     # UI-2. B's item's picture. A real PNG, so a refusal cannot be about the
     # content; a 200 would mean A had just replaced B's picture.
     "POST /catalog/items/{item_id}/image": {
@@ -750,6 +752,7 @@ CASES: dict[str, object] = {
         "body": {"status": "booked", "assignment_ids": ["00000000-0000-0000-0000-000000000000"]}
     },
     "GET /crew/availability": {"query": {"from": "2026-07-06", "to": "2026-07-12"}},
+    "GET /crew/role-availability": {"query": {"from": "2026-07-06", "to": "2026-07-12"}},
     # R2. `{user_id}` is B's member Bo: scoped to A, a router that looked
     # him up without the company would find his login and his contact. Ada
     # is linked to a crew contact of A's, so her own `/me` routes are
@@ -795,6 +798,7 @@ CASES: dict[str, object] = {
     "GET /devices/{device_id}/bookings": {"body": None},
     "GET /gear/availability": {"query": {"from": "2026-07-06", "to": "2026-07-12"}},
     "GET /parties/{party_id}/unavailability": {"body": None},
+    "GET /parties/{party_id}/bookings": {"body": None},
     "POST /parties/{party_id}/unavailability": {
         "body": {"start_date": "2026-07-01", "end_date": "2026-07-02"}
     },
