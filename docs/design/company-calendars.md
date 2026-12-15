@@ -1,12 +1,12 @@
 # Company-wide calendars — design and open questions
 
-**Status: proposal, nothing built (2026-12-15).** Written from Mathias's ask: people who may see everything should get more calendars on the dashboard. A company-wide one with every project, a personal one with only what you are booked on, project calendars, and perhaps more company-wide ones: projects and general information, personal bookings, equipment bookings, and spaces. Builds on the dashboard calendar (DASH3, D289, `docs/design/dashboard.md`) and calendar sync (CAL1/CAL2, D294/D295, `docs/design/calendar-sync.md`). Per-item booking calendars on gear, crew and contacts belong to the thread "Rework crew and roles planning"; §6 says where the two meet.
+**Status: Mathias answered all seven questions (2026-12-15, §9); COMP1 is next.** Written from Mathias's ask: people who may see everything should get more calendars on the dashboard. A company-wide one with every project, a personal one with only what you are booked on, project calendars, and perhaps more company-wide ones: projects and general information, personal bookings, equipment bookings, and spaces. Builds on the dashboard calendar (DASH3, D289, `docs/design/dashboard.md`) and calendar sync (CAL1/CAL2, D294/D295, `docs/design/calendar-sync.md`). Per-item booking calendars on gear, crew and contacts belong to the thread "Rework crew and roles planning"; §6 says where the two meet.
 
 Confidence tags: **[Certain]** read in this repo; **[Likely]** strong reference; **[Guessing]** filling a gap.
 
 ## 0. The uncomfortable part first
 
-* **Spaces cannot have a calendar yet.** A space is a catalog item of kind `space_rental`; nothing can book it. D176 and D179 say so on purpose ("no spaces planner, it needs spaces as bookable inventory"). A Spaces calendar needs a booking model first, which is its own piece of work, not a layer. **[Certain]**
+* **Spaces have no calendar yet, and the catalog item is the wrong place to start.** A space is a catalog item of kind `space_rental`; nothing can book it (D176, D179). **Mathias's answer changes the shape:** a space is a **location we control** (our own studio, office, warehouse), booked for a project by choosing it in the location selector on a strip or day. That fits what exists: strips and days already carry a `location_id` (`project_blocks`, `project_days`). So a space needs one flag on the location ("our space", a migration), no booking table, and its calendar is "which project uses it on which day", with a warning when two projects use it on the same day. **[Likely]**, to be confirmed against the Locations screens when COMP4 is designed. Because it needs that flag, COMP1 leaves it out.
 * **"General information" has no data behind it.** Today the only company-level dates are invoice due dates and quote expiries. If you mean things you type in yourself (office closed, team meeting, a deadline with no project), that is a new table. **[Certain]**
 * **Crew and equipment bookings are not visible to everybody.** Crew bookings need `parties.view`, gear bookings `devices.view` (D134, D111). So "a person who may see everything" is not one switch: each calendar shows only the layers its viewer may open, and an empty calendar says why (CLAUDE.md 17c). **[Certain]**
 
@@ -29,7 +29,7 @@ A **calendar** is a named choice of layers and a scope, not a new data store. Th
 | **Projects & info** | project phases and days, invoice due dates, quote expiries (and, if wanted, your own entries, Q3) | `projects.edit` for days; `invoices.view`, `quotes.view` for dates | exists (DASH3) |
 | **People** | crew bookings of everybody, with call and wrap; declined and cancelled left out; `scheduled` drawn as tentative | `parties.view` | `crew_assignments` |
 | **Equipment** | gear bookings by day, with item, quantity and project | `devices.view` | `gear_bookings` |
-| **Spaces** | none yet, see §0 | not offered until it can show something | needs bookable spaces |
+| **Spaces** | days where a strip or day uses one of our spaces (locations flagged "our space") | `projects.edit` | COMP4, needs the flag, see §0 |
 | **Mine** | my own booked days, my hotel stays | everybody with a crew contact | exists (`my_day`, My schedule) |
 | **One project** | every layer of that project | as today | exists (project option) |
 
@@ -71,7 +71,7 @@ That thread owns the per-item **Bookings** tab on equipment items, on crew roles
 | **COMP1** | Presets, `crew` / `gear` / `hotels` layers, widget setting, legend, "and N more", names/titles toggle | no migration; tests for every layer, permission and cross-company 404 |
 | **COMP2** | Sync: the new categories, one feed address per preset, settings screen | migration: `calendar` on `calendar_feed_tokens` |
 | **COMP3** | Manual company entries ("office closed", a meeting), only if Q3 says yes | new table `company_events`, permission, audit |
-| **COMP4** | Spaces: bookable spaces and their calendar | its own design; D176/D179 reopened |
+| **COMP4** | Spaces: "our space" flag on locations, the location selector offers them first, Spaces calendar, same-day warning | migration (one column on `locations`); D176/D179 amended |
 
 Each step ends with the CI floors raised (CLAUDE.md 17e).
 
@@ -82,12 +82,14 @@ Each step ends with the CI floors raised (CLAUDE.md 17e).
 * A shared team calendar that anyone can add anything to.
 * A calendar for time-tracker hours.
 
-## 9. Questions for Mathias
+## 9. Mathias's answers (2026-12-15)
 
-1. **The list.** Are these the calendars you want: Company, Projects & info, People, Equipment, Mine, One project, and Spaces once it can work? Anything to add or drop? *Recommendation: yes, with Spaces listed but not offered until COMP4.*
-2. **Who sees what.** Is "may see everything" the right rule, meaning each person sees the layers their permissions open, and crew see only Mine? Or do you want producers to see the People calendar even without `parties.view` today (D111 is still undecided)? *Recommendation: use the permissions as they are.*
-3. **General information.** Only what the app already knows (invoice due dates, quote expiries), or also entries you type in yourself (office closed, a team meeting, a holiday)? *Recommendation: derived first, typed entries as COMP3 if you miss them.*
-4. **Spaces.** Do you want bookable spaces (studios, offices) as the next step after the calendars, with their own design, or should spaces stay out for now? *Recommendation: after COMP2, as its own design.*
-5. **A Calendar page.** Only widgets on the dashboard, or also a full-screen Calendar page in the sidebar with a switcher between all these calendars, and week and list views? *Recommendation: widgets first; the page when the widgets feel too small.*
-6. **Sync.** One feed address per calendar (separate colours in Google/Apple, recommended), or one address with everything in it as today?
-7. **Names or working titles** on the People calendar: which one is the default? *Recommendation: names for people who may see them, working titles for everybody else.*
+1. **The list:** Mathias said to hold off on this for the next big build. **[Likely]** my reading: the list is fine, and Spaces waits for the next big build (COMP4) rather than being part of COMP1. He added that spaces are locations we control and must be bookable for projects, for example through the location selector (§0).
+2. **Who sees what:** yes, permissions as they are; the detailed permission model is a later topic.
+3. **General information:** derived data first (due dates, expiries); typed entries (COMP3) only if missed.
+4. **Spaces after the calendars:** approved, as its own design (now smaller, §0).
+5. **Widgets first, a Calendar page later:** approved.
+6. **One feed address per calendar:** approved.
+7. **People calendar default:** names for people allowed to see them, working titles for everybody else: approved.
+
+Open: none that blocks COMP1.
