@@ -5,6 +5,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 vi.mock('@/lib/api', () => ({
   api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), delete: vi.fn() },
   setActiveCompanyId: vi.fn(),
+  setActiveLanguage: vi.fn(),
   ApiError: class ApiError extends Error {
     status = 0
     detail = ''
@@ -114,7 +115,7 @@ describe('a person’s Bookings tab', () => {
 })
 
 describe('in German', () => {
-  it('says Zeitraum, Rolle and Nicht verfügbar, never the English left in place', async () => {
+  it('says Zeitraum, Rolle, keine Rolle and gebucht, never the English left in place', async () => {
     answer()
     render(
       <I18nProvider locale="de" messages={de as Messages} formality="sie">
