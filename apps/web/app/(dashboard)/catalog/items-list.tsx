@@ -28,7 +28,7 @@ import { CrewAvailabilityView } from '../contacts/crew-availability'
 import { ROW, ROW_ABOVE, ROW_LINK } from '@/components/shared/row-link'
 
 /**
- * One tab of the Catalog (CAT-1): the items of its kinds — Crew & labour,
+ * One tab of the Catalog (CAT-1): the items of its kinds — Crew & roles,
  * Equipment, Spaces, or Other items with a kind filter. The price list
  * itself, as the single Items list was before.
  *

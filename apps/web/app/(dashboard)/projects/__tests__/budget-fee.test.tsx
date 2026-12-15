@@ -105,7 +105,7 @@ describe('the Production fee control', () => {
     fireEvent.change(screen.getByLabelText('Production fee on kinds'), { target: { value: 'kinds' } })
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(screen.getByText('At least one kind, or “everything”.')).toBeInTheDocument()
-    fireEvent.click(screen.getByLabelText('Crew & labour'))
+    fireEvent.click(screen.getByLabelText('Crew & roles'))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.put).toHaveBeenCalled())
     expect(vi.mocked(api.put).mock.calls[0][1]).toEqual({ enabled: true, percent: '12', kinds: ['labor'] })

@@ -86,7 +86,7 @@ describe('The catalog in German', () => {
     const rows = await screen.findAllByTestId('catalog-row')
     expect(screen.getByRole('heading', { name: 'Katalog' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Katalog' })
-    expect(within(nav).getByText('Crew & Arbeitskraft')).toBeInTheDocument()
+    expect(within(nav).getByText('Crew & Rollen')).toBeInTheDocument()
     expect(within(nav).getByText('Räume')).toBeInTheDocument()
     expect(within(nav).getByText('Einstellungen')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Neues Equipment/ })).toBeInTheDocument()

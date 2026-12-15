@@ -1,6 +1,6 @@
 # Crew & Roles — rework proposal
 
-**Status: proposal, nothing built.** Mathias's brief (2026-12-15): rename Crew & Labour to **Crew & Roles**; a list and a planner that both switch between **role titles** (Audio Engineer, DOP, Editor …) and **actual names**; every role and every person gets the same **Bookings** tab equipment items have, but looking more like the planner; contacts with *Crew* ticked get one too; each piece of equipment's booking page should work as that item's own calendar.
+**Status: proposal. Slice 1 (the rename) is built; slices 2–5 wait for Mathias's answers.** Mathias's brief (2026-12-15): rename Crew & Labour to **Crew & Roles**; a list and a planner that both switch between **role titles** (Audio Engineer, DOP, Editor …) and **actual names**; every role and every person gets the same **Bookings** tab equipment items have, but looking more like the planner; contacts with *Crew* ticked get one too; each piece of equipment's booking page should work as that item's own calendar.
 
 Confidence tags: **[Certain]** read in the code, **[Likely]** strong inference, **[Guessing]** a choice the brief did not make.
 

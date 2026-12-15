@@ -16,7 +16,7 @@ import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * The crew planner (B2c-1; Contacts → Crew → Availability and Catalog →
- * Crew & labour → Planner): people as rows, days as columns.
+ * Crew & roles → Planner): people as rows, days as columns.
  *
  * UI-3 part 6 (D204): it reads like the calendar. A booked day is filled
  * with **the colour of that day's type** (a travel day inside a shoot strip
@@ -73,7 +73,7 @@ export function CrewAvailabilityView({
   canSeeRates: boolean
   /** Kept for the callers; the grid shows no money (UI-3 part 6). */
   currency?: string
-  /** CAT-1: the same grid is Catalog → Crew & labour → Planner, opened on
+  /** CAT-1: the same grid is Catalog → Crew & roles → Planner, opened on
    *  one person (a role's People tab: `?view=planner&role=…&person=…`). */
   partyId?: string
   onClearPerson?: () => void
