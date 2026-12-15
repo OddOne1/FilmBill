@@ -584,11 +584,13 @@ def test_there_is_no_delete_on_the_crew_surface(client):
         if path.startswith("/crew")
     )
     # B2c-1 adds the availability grid, read-only (its own walks are in
-    # test_crew_assignments.py).
+    # test_crew_assignments.py); the Crew & Roles rework adds the same grid
+    # counted per role, also read-only.
     assert crew_operations == [
         "GET /crew",
         "GET /crew/availability",
         "GET /crew/export.csv",
+        "GET /crew/role-availability",
         "GET /crew/roles",
         "POST /crew",
         "POST /crew/import",
