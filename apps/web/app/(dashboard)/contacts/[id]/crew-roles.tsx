@@ -21,6 +21,11 @@ import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
  * A tag that matches a labor item is OFFERED as a role ("Use 'Gaffer' as a
  * role"), one click per tag; nothing is converted by itself.
  */
+/** The API's page size for `/catalog/items` (`le=200`). */
+const LABOR_PAGE = 200
+/** A stop against a runaway loop; no company has this many roles. */
+const LABOR_MAX = 2000
+
 export function CrewRolesSection({
   partyId,
   partyName,
@@ -43,6 +48,7 @@ export function CrewRolesSection({
   const [itemId, setItemId] = React.useState('')
   const [ownRate, setOwnRate] = React.useState('')
   const [busy, setBusy] = React.useState(false)
+  const [itemsError, setItemsError] = React.useState<string | null>(null)
 
   const load = React.useCallback(async () => {
     try {
@@ -59,11 +65,31 @@ export function CrewRolesSection({
 
   React.useEffect(() => {
     if (!canEdit) return
-    api
-      .get<ItemPage>('/catalog/items?kind=labor&limit=500')
-      .then((page) => setItems(page.items))
-      .catch(() => setItems([]))
-  }, [canEdit])
+    // The API serves at most `LABOR_PAGE` items a call (`limit` above that is
+    // a 422, which once left this list silently empty), so page until done.
+    let cancelled = false
+    void (async () => {
+      const all: Item[] = []
+      try {
+        for (let offset = 0; offset < LABOR_MAX; offset += LABOR_PAGE) {
+          const page = await api.get<ItemPage>(
+            `/catalog/items?kind=labor&limit=${LABOR_PAGE}&offset=${offset}`,
+          )
+          all.push(...page.items)
+          if (page.items.length < LABOR_PAGE || all.length >= page.total) break
+        }
+        if (!cancelled) setItems(all)
+      } catch (err) {
+        if (cancelled) return
+        setItems([])
+        // 17c: say so, instead of claiming the catalog is empty.
+        setItemsError(err instanceof ApiError ? err.detail : t('ct.cr.itemsFailed'))
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [canEdit, t])
 
   const act = async (call: () => Promise<PartyCrewRoles>, failure: string, tagsChanged = false) => {
     setBusy(true)
@@ -243,7 +269,9 @@ export function CrewRolesSection({
           {!itemId && (
             // 17c: why the button is dead.
             <span className="text-xs text-text-tertiary">
-              {items.length === 0
+              {itemsError
+                ? itemsError
+                : items.length === 0
                 ? t('ct.cr.noItems')
                 : t('ct.cr.choose')}
             </span>
