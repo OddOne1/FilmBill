@@ -6803,6 +6803,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/parties/{party_id}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Party Bookings
+         * @description A crew person's open bookings in date order, with their own "not
+         *     available" periods. Needs `projects.view` and `parties.view` (D111).
+         */
+        get: operations["party_bookings_parties__party_id__bookings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/parties/{party_id}/children": {
         parameters: {
             query?: never;
@@ -14054,6 +14075,69 @@ export interface components {
              */
             clashes: components["schemas"]["CrewClashResponse"][];
         };
+        /**
+         * CrewBookingResponse
+         * @description One person on one strip as the Bookings views show it (Crew & Roles
+         *     rework): who, where, as which role, on which days, and what each day is.
+         *     No rates. `day_types[i]` belongs to `dates[i]` (null where the strip has
+         *     no day row for it). Declined and cancelled entries are not listed.
+         */
+        CrewBookingResponse: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /**
+             * Clashes
+             * @default []
+             */
+            clashes: components["schemas"]["CrewClashResponse"][];
+            /**
+             * Dates
+             * @default []
+             */
+            dates: string[];
+            /**
+             * Day Types
+             * @default []
+             */
+            day_types: (string | null)[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+            /** Party Name */
+            party_name: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Project Number */
+            project_number: string;
+            /** Role Item Id */
+            role_item_id?: string | null;
+            /** Role Name */
+            role_name?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "booked" | "declined" | "cancelled";
+            /** Status Note */
+            status_note?: string | null;
+            /** Strip Name */
+            strip_name: string;
+        };
         /** CrewBulkSkipped */
         CrewBulkSkipped: {
             /**
@@ -19633,6 +19717,28 @@ export interface components {
             is_default: boolean;
             /** Label */
             label?: string | null;
+        };
+        /**
+         * PartyBookingsResponse
+         * @description A person's bookings in date order (first day) and their own "not
+         *     available" periods, for the contact's Bookings tab.
+         */
+        PartyBookingsResponse: {
+            /**
+             * Bookings
+             * @default []
+             */
+            bookings: components["schemas"]["CrewBookingResponse"][];
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+            /**
+             * Unavailability
+             * @default []
+             */
+            unavailability: components["schemas"]["UnavailabilityResponse"][];
         };
         /** PartyChild */
         PartyChild: {
@@ -36052,6 +36158,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    party_bookings_parties__party_id__bookings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyBookingsResponse"];
                 };
             };
             /** @description Validation Error */

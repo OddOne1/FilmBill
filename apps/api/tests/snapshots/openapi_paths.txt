@@ -117,6 +117,7 @@ GET /me/notifications
 GET /me/schedule
 GET /parties
 GET /parties/{party_id}
+GET /parties/{party_id}/bookings
 GET /parties/{party_id}/children
 GET /parties/{party_id}/crew-roles
 GET /parties/{party_id}/resolved

@@ -595,6 +595,8 @@ export type GearAvailability = Schemas['GearAvailabilityResponse']
 export type DeviceAvailability = Schemas['DeviceAvailability']
 export type GearDay = Schemas['GearDay']
 export type DeviceBookings = Schemas['DeviceBookingsResponse']
+export type PartyBookings = Schemas['PartyBookingsResponse']
+export type CrewBooking = Schemas['CrewBookingResponse']
 
 // ─── Locations (L1) ─────────────────────────────────────────────────────────
 //
