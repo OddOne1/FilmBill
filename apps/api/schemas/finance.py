@@ -1,0 +1,74 @@
+"""Request and response shapes for the finance overview (FIN1)."""
+
+import uuid
+from datetime import date
+from typing import Literal, Optional
+
+from pydantic import BaseModel
+
+from ..core.money import Money
+
+FinanceTab = Literal["categories", "items", "people", "customers", "projects"]
+
+
+class FinanceRow(BaseModel):
+    """One line of a tab. Every figure is the API's; the page only shows it."""
+
+    key: str
+    label: str
+    #: A category's parent, in the tree order the rows come in.
+    parent_key: Optional[str] = None
+    depth: int = 0
+    revenue: Money
+    cost: Money
+    #: Revenue minus cost.
+    margin: Money
+    #: Margin as a share of revenue; none when there is no revenue.
+    margin_percent: Optional[Money] = None
+    #: Only when quotes are included: what open quotes still offer.
+    quoted: Optional[Money] = None
+    #: People tab: days booked in the period.
+    days: Optional[int] = None
+    #: Not a real thing: "No category", "Adjustments and fees", and so on.
+    special: bool = False
+    #: A typed payee that is not a contact.
+    not_a_contact: bool = False
+
+
+class FinanceResponse(BaseModel):
+    tab: FinanceTab
+    currency: str
+    #: Every currency that has figures in the period; one is shown at a time.
+    currencies: list[str]
+    include_quotes: bool
+    revenue: Money
+    cost: Money
+    margin: Money
+    margin_percent: Optional[Money] = None
+    quoted: Optional[Money] = None
+    rows: list[FinanceRow]
+    #: Invoices or quotes that could not be read and were left out.
+    unavailable: int = 0
+    #: More documents matched than were read.
+    truncated: bool = False
+
+
+class FinanceDetailRow(BaseModel):
+    kind: Literal["revenue", "quoted", "cost"]
+    amount: Money
+    on: date
+    label: str
+    #: invoice, credit_note, quote or cost.
+    source: Literal["invoice", "credit_note", "quote", "cost"]
+    source_id: uuid.UUID
+    number: Optional[str] = None
+    note: Optional[str] = None
+    project_id: Optional[uuid.UUID] = None
+
+
+class FinanceDetailResponse(BaseModel):
+    tab: FinanceTab
+    key: str
+    label: str
+    currency: str
+    rows: list[FinanceDetailRow]

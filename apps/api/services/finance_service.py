@@ -1,0 +1,583 @@
+"""The finance overview: what every category, item, person, customer and
+project earns and costs (FIN1).
+
+**Nothing here is a second calculation.** Revenue comes from the money the
+invoices themselves carry: the net stored when an invoice was finalized, and
+each line's net from `quote_service.compute`, the same engine call that priced
+the page the customer got (finalized documents never change, so the answer is
+what was printed). Cost comes from the cost entries of the budgets (the rows
+`budget_tracking_service` reads). What this module adds is choosing which
+documents and entries count, and adding up. CLAUDE.md rule 2 stays true: the
+web page shows what this module returns and computes nothing.
+
+**One list of facts, five ways to add it up.** Every counted amount becomes a
+`Fact` (kind, amount, date, currency, and where it belongs: project, customer,
+item, category, payee). A tab is one grouping of that list, so the tabs cannot
+disagree with each other: the Categories total, the Items total and the
+Projects total of revenue are the same number, and a test says so.
+
+**What counts.**
+
+* *Revenue:* an invoice whose derived status is *paid* (and which has at least
+  one payment), on the date of its last payment, net of tax, less the
+  finalized credit notes against it. Open, overdue, partly paid and cancelled
+  invoices are not revenue yet.
+* *Adjustments are not spread over lines.* A group or document discount, the
+  production fee or a surcharge is its own row, "Adjustments and fees", so the
+  item rows plus that row add up to the invoice's net to the cent. A part
+  invoice (billing plan) bills a share of the service: every line, and the
+  adjustments row, is scaled by that share.
+* *Cost:* cost entries (actuals) that are not voided, by the date they were
+  incurred. Commitments are not cost. A locked budget still takes costs, as it
+  does on the budget page.
+* *Quoted (only when asked for):* finalized, sent and accepted quotes that are
+  not withdrawn or replaced, less what was already invoiced from them. It is a
+  separate figure and never part of revenue, so nothing is counted twice.
+
+**One currency at a time.** Amounts in different currencies are never added.
+
+Who may read it is the router's business (`reports.view`).
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from typing import Optional
+
+from sqlalchemy.orm import Session
+
+from ..core.money import quantize_amount
+from ..models.catalog import Item, ItemCategory
+from ..models.crew import CrewAssignment, CrewAssignmentDay
+from ..models.document import Document, DocumentLine, DocumentPayment
+from ..models.party import Party
+from ..models.project import Budget, BudgetActual, BudgetLine, BudgetSection, Project
+from . import invoice_service as invoices
+from . import item_names, quote_service as q
+from .permissions import scoped
+
+ZERO = Decimal("0")
+TABS = ("categories", "items", "people", "customers", "projects")
+REVENUE, QUOTED, COST = "revenue", "quoted", "cost"
+
+#: Keys of the rows that stand for "nothing was chosen".
+NO_CATEGORY = "none"
+ADJUSTMENTS = "adjustments"
+NOT_ON_A_LINE = "no-line"
+NO_PAYEE = "none"
+NO_PROJECT = "none"
+NO_CUSTOMER = "none"
+
+#: The most documents read in one request; more is said, not silently dropped.
+MAX_DOCUMENTS = 1500
+
+
+class FinanceError(ValueError):
+    """A request a person can fix: the sentence says how."""
+
+
+@dataclass
+class Fact:
+    kind: str
+    amount: Decimal
+    on: date
+    currency: str
+    project_id: Optional[uuid.UUID]
+    customer_id: Optional[uuid.UUID]
+    #: Item key: an item id, `free:<kind>` for a typed line, `adjustments`,
+    #: or `no-line` for a cost entry that belongs to a section only.
+    item_key: str
+    category_id: Optional[uuid.UUID]
+    payee_key: str
+    #: What the row behind the number is, for the detail list.
+    label: str
+    source: str
+    source_id: uuid.UUID
+    number: Optional[str] = None
+    #: What the detail list says in words (a section name, a customer).
+    note: Optional[str] = None
+
+
+@dataclass
+class Row:
+    key: str
+    label: str
+    parent_key: Optional[str] = None
+    depth: int = 0
+    revenue: Decimal = ZERO
+    cost: Decimal = ZERO
+    quoted: Decimal = ZERO
+    days: int = 0
+    #: A row that is not a real thing (no category, adjustments, ...).
+    special: bool = False
+    #: The row is a person or company that is not a contact (a typed payee).
+    not_a_contact: bool = False
+
+    @property
+    def margin(self) -> Decimal:
+        return self.revenue - self.cost
+
+
+@dataclass
+class Report:
+    tab: str
+    currency: str
+    currencies: list[str]
+    rows: list[Row]
+    revenue: Decimal
+    cost: Decimal
+    quoted: Decimal
+    #: Invoices or quotes that could not be read and were left out.
+    unavailable: int = 0
+    #: More documents matched than were read.
+    truncated: bool = False
+    facts: list[Fact] = field(default_factory=list)
+
+
+# ─── Which documents ────────────────────────────────────────────────────────
+
+
+def _in_range(day: date, start: Optional[date], end: Optional[date]) -> bool:
+    return (start is None or day >= start) and (end is None or day <= end)
+
+
+@dataclass
+class _Lookups:
+    items: dict[uuid.UUID, Item]
+    projects: dict[uuid.UUID, Project]
+    parties: dict[uuid.UUID, Party]
+
+
+def _lookups(db: Session, membership) -> _Lookups:
+    return _Lookups(
+        items={i.id: i for i in scoped(db.query(Item), membership)},
+        projects={p.id: p for p in scoped(db.query(Project), membership)},
+        parties={p.id: p for p in scoped(db.query(Party), membership)},
+    )
+
+
+def _line_facts(
+    db: Session,
+    doc: Document,
+    *,
+    kind: str,
+    on: date,
+    scale: Decimal,
+    net: Decimal,
+    lookups: _Lookups,
+    tables,
+    sign_source: str,
+) -> Optional[list[Fact]]:
+    """The facts of one document: one per line, plus the adjustments row.
+
+    `net` is what the document contributes in total (its stored net, or the
+    part of a quote not yet invoiced) and `scale` the share of the service it
+    bills. Returns None when the document could not be read.
+    """
+    try:
+        computed = q.compute(db, doc, tables=tables)
+    except q.QuoteError:
+        return None
+    lines = {str(line.id): line for line in q.tree(db, doc).lines}
+    facts: list[Fact] = []
+    placed = ZERO
+    for line_id, numbers in computed.line_numbers.items():
+        line = lines.get(line_id)
+        if line is None:
+            continue
+        amount = quantize_amount(Decimal(numbers["net"]) * scale)
+        placed += amount
+        item = lookups.items.get(line.item_id) if line.item_id else None
+        facts.append(
+            Fact(
+                kind=kind, amount=amount, on=on, currency=doc.currency, project_id=doc.project_id,
+                customer_id=doc.party_id,
+                item_key=str(item.id) if item is not None else f"free:{line.kind}",
+                category_id=item.category_id if item is not None else None,
+                payee_key=NO_PAYEE, label=line.name, source=sign_source, source_id=doc.id, number=doc.number,
+            )
+        )
+    rest = net - placed
+    if rest != 0:
+        facts.append(
+            Fact(
+                kind=kind, amount=rest, on=on, currency=doc.currency, project_id=doc.project_id,
+                customer_id=doc.party_id, item_key=ADJUSTMENTS, category_id=None, payee_key=NO_PAYEE,
+                label="Adjustments and fees", source=sign_source, source_id=doc.id, number=doc.number,
+            )
+        )
+    return facts
+
+
+def _net_and_scale(doc: Document) -> tuple[Decimal, Decimal]:
+    """What a finalized document bills (net) and the share of the service that
+    is. A plain document bills all of it."""
+    totals = doc.totals or {}
+    net = Decimal(totals.get("net") or "0")
+    service = (totals.get("service_total") or {}).get("net")
+    if service is None:
+        return net, Decimal("1")
+    service_net = Decimal(service)
+    return net, (net / service_net if service_net != 0 else ZERO)
+
+
+def revenue_facts(db: Session, membership, lookups: _Lookups, start: Optional[date], end: Optional[date]):
+    """Paid invoices (and the credit notes against them) in the period."""
+    candidates = (
+        invoices.documents(db, membership, invoices.INVOICE).filter(Document.status != "draft").all()
+    )
+    amounts = invoices.amounts_for(db, candidates)
+    paid_ids = [d.id for d in candidates if invoices.derived_status(d, amounts.get(d.id)) == "paid"]
+    last_payment: dict[uuid.UUID, date] = {}
+    if paid_ids:
+        for row in scoped(db.query(DocumentPayment), membership).filter(
+            DocumentPayment.document_id.in_(paid_ids), DocumentPayment.voided_at.is_(None)
+        ):
+            if row.document_id not in last_payment or row.paid_on > last_payment[row.document_id]:
+                last_payment[row.document_id] = row.paid_on
+    counted = [d for d in candidates if d.id in last_payment and _in_range(last_payment[d.id], start, end)]
+    counted.sort(key=lambda d: last_payment[d.id])
+    truncated = len(counted) > MAX_DOCUMENTS
+    counted = counted[:MAX_DOCUMENTS]
+
+    tables = q.tax_tables(db, membership.company_id)
+    facts: list[Fact] = []
+    unavailable = 0
+    for invoice in counted:
+        paid_on = last_payment[invoice.id]
+        documents = [invoice, *invoices.credit_notes_of(db, invoice, finalized_only=True)]
+        for doc in documents:
+            net, scale = _net_and_scale(doc)
+            made = _line_facts(
+                db, doc, kind=REVENUE, on=paid_on, scale=scale, net=net, lookups=lookups, tables=tables,
+                sign_source="invoice" if doc is invoice else "credit_note",
+            )
+            if made is None:
+                unavailable += 1
+                continue
+            facts.extend(made)
+    return facts, unavailable, truncated
+
+
+def quoted_facts(db: Session, membership, lookups: _Lookups, start: Optional[date], end: Optional[date]):
+    """What open quotes still offer: each quote's net less what was already
+    invoiced from it, on the quote's date."""
+    quotes = (
+        scoped(db.query(Document), membership)
+        .filter(
+            Document.type == q.QUOTE, Document.is_active.is_(True),
+            Document.status.in_(invoices.SOURCE_STATUSES),
+            Document.withdrawn_at.is_(None), Document.superseded_at.is_(None),
+        )
+        .all()
+    )
+    quotes = [d for d in quotes if _in_range(d.document_date or d.finalized_at.date(), start, end)]
+    truncated = len(quotes) > MAX_DOCUMENTS
+    quotes = quotes[:MAX_DOCUMENTS]
+    tables = q.tax_tables(db, membership.company_id)
+    facts: list[Fact] = []
+    unavailable = 0
+    for quote in quotes:
+        quote_net = Decimal((quote.totals or {}).get("net") or "0")
+        if quote_net <= 0:
+            continue
+        invoiced = ZERO
+        for invoice in invoices.invoices_from(db, quote):
+            if invoice.status == "draft":
+                continue
+            invoiced += Decimal((invoice.totals or {}).get("net") or "0")
+            for note in invoices.credit_notes_of(db, invoice, finalized_only=True):
+                invoiced += Decimal((note.totals or {}).get("net") or "0")
+        remaining = max(quote_net - invoiced, ZERO)
+        if remaining == 0:
+            continue
+        made = _line_facts(
+            db, quote, kind=QUOTED, on=quote.document_date or quote.finalized_at.date(),
+            scale=remaining / quote_net, net=remaining, lookups=lookups, tables=tables, sign_source="quote",
+        )
+        if made is None:
+            unavailable += 1
+            continue
+        facts.extend(made)
+    return facts, unavailable, truncated
+
+
+def cost_facts(db: Session, membership, lookups: _Lookups, start: Optional[date], end: Optional[date]):
+    query = (
+        # Scoped on the entry alone: the budget, section and line it points at
+        # are the same company's, and a scope filter on the outer-joined line
+        # would drop every entry that has none.
+        scoped(db.query(BudgetActual), membership)
+        .join(Budget, Budget.id == BudgetActual.budget_id)
+        .join(BudgetSection, BudgetSection.id == BudgetActual.section_id)
+        .outerjoin(BudgetLine, BudgetLine.id == BudgetActual.line_id)
+        .add_columns(Budget, BudgetSection, BudgetLine)
+        .filter(BudgetActual.voided_at.is_(None), Budget.is_active.is_(True))
+    )
+    if start is not None:
+        query = query.filter(BudgetActual.incurred_on >= start)
+    if end is not None:
+        query = query.filter(BudgetActual.incurred_on <= end)
+    facts: list[Fact] = []
+    for actual, budget, section, line in query.order_by(BudgetActual.incurred_on, BudgetActual.created_at):
+        item = lookups.items.get(line.item_id) if line is not None and line.item_id else None
+        if line is None:
+            item_key = NOT_ON_A_LINE
+        elif item is not None:
+            item_key = str(item.id)
+        else:
+            item_key = f"free:{line.kind}"
+        if actual.party_id is not None:
+            payee_key = str(actual.party_id)
+        elif actual.payee_text:
+            payee_key = f"text:{actual.payee_text.strip()}"
+        else:
+            payee_key = NO_PAYEE
+        project = lookups.projects.get(budget.project_id)
+        facts.append(
+            Fact(
+                kind=COST, amount=Decimal(actual.amount), on=actual.incurred_on, currency=budget.currency,
+                project_id=budget.project_id, customer_id=project.client_party_id if project else None,
+                item_key=item_key, category_id=item.category_id if item is not None else None,
+                payee_key=payee_key,
+                label=actual.description or (line.description if line is not None else section.name),
+                source="cost", source_id=actual.id, number=actual.reference, note=section.name,
+            )
+        )
+    return facts
+
+
+# ─── Adding up ──────────────────────────────────────────────────────────────
+
+
+def _add(row: Row, fact: Fact) -> None:
+    if fact.kind == REVENUE:
+        row.revenue += fact.amount
+    elif fact.kind == COST:
+        row.cost += fact.amount
+    else:
+        row.quoted += fact.amount
+
+
+def category_order(db: Session, membership) -> list[tuple[ItemCategory, int]]:
+    """Every category, a parent first and then all its children before the next
+    parent, with its depth. Roots by position then name, children likewise."""
+    rows = scoped(db.query(ItemCategory), membership).all()
+    children: dict[Optional[uuid.UUID], list[ItemCategory]] = {}
+    known = {r.id for r in rows}
+    for row in rows:
+        children.setdefault(row.parent_id if row.parent_id in known else None, []).append(row)
+    for siblings in children.values():
+        siblings.sort(key=lambda r: (r.position, r.name.lower(), str(r.id)))
+    out: list[tuple[ItemCategory, int]] = []
+
+    def walk(parent: Optional[uuid.UUID], depth: int) -> None:
+        for row in children.get(parent, []):
+            out.append((row, depth))
+            walk(row.id, depth + 1)
+
+    walk(None, 0)
+    return out
+
+
+def _category_rows(db: Session, membership, facts: list[Fact]) -> list[Row]:
+    ordered = category_order(db, membership)
+    rows: dict[str, Row] = {
+        str(c.id): Row(key=str(c.id), label=c.name, parent_key=str(c.parent_id) if c.parent_id else None, depth=depth)
+        for c, depth in ordered
+    }
+    # A parent that is missing (or itself missing from the list) is a root.
+    for row in rows.values():
+        if row.parent_key not in rows:
+            row.parent_key = None
+    none = Row(key=NO_CATEGORY, label="No category", special=True)
+    adjustments = Row(key=ADJUSTMENTS, label="Adjustments and fees", special=True)
+    own: dict[str, Row] = {key: Row(key=key, label=r.label) for key, r in rows.items()}
+    for fact in facts:
+        if fact.item_key == ADJUSTMENTS:
+            _add(adjustments, fact)
+        elif fact.category_id is not None and str(fact.category_id) in own:
+            _add(own[str(fact.category_id)], fact)
+        else:
+            _add(none, fact)
+    # A parent shows its own and all its descendants' money.
+    for key in reversed(list(rows)):
+        row = rows[key]
+        row.revenue += own[key].revenue
+        row.cost += own[key].cost
+        row.quoted += own[key].quoted
+        if row.parent_key:
+            parent = rows[row.parent_key]
+            parent.revenue += row.revenue
+            parent.cost += row.cost
+            parent.quoted += row.quoted
+    out = list(rows.values())
+    for special in (none, adjustments):
+        if special.revenue or special.cost or special.quoted:
+            out.append(special)
+    return out
+
+
+def _item_label(db_items: dict[uuid.UUID, Item], key: str) -> tuple[str, bool]:
+    if key == ADJUSTMENTS:
+        return "Adjustments and fees", True
+    if key == NOT_ON_A_LINE:
+        return "Cost not on a budget line", True
+    if key.startswith("free:"):
+        return f"Typed lines · {key[5:].replace('_', ' ')}", True
+    return item_names.item_name(db_items[uuid.UUID(key)]), False
+
+
+def _grouped(facts: list[Fact], key_of, label_of, *, special=lambda key: False) -> list[Row]:
+    rows: dict[str, Row] = {}
+    for fact in facts:
+        key = key_of(fact)
+        if key not in rows:
+            label, is_special = label_of(key)
+            rows[key] = Row(key=key, label=label, special=is_special or special(key))
+        _add(rows[key], fact)
+    return list(rows.values())
+
+
+def _crew_days(db: Session, membership, start: Optional[date], end: Optional[date]) -> dict[str, int]:
+    """Booked days per person, by day, in the period."""
+    query = (
+        scoped(db.query(CrewAssignment.party_id, CrewAssignmentDay.date), membership)
+        .join(CrewAssignmentDay, CrewAssignmentDay.assignment_id == CrewAssignment.id)
+        .filter(CrewAssignment.status == "booked", CrewAssignmentDay.is_active.is_(True))
+    )
+    if start is not None:
+        query = query.filter(CrewAssignmentDay.date >= start)
+    if end is not None:
+        query = query.filter(CrewAssignmentDay.date <= end)
+    seen: set[tuple[uuid.UUID, date]] = set()
+    counts: dict[str, int] = {}
+    for party_id, day in query:
+        if (party_id, day) in seen:
+            continue
+        seen.add((party_id, day))
+        counts[str(party_id)] = counts.get(str(party_id), 0) + 1
+    return counts
+
+
+def build(
+    db: Session,
+    membership,
+    *,
+    tab: str,
+    start: Optional[date] = None,
+    end: Optional[date] = None,
+    currency: Optional[str] = None,
+    project_id: Optional[uuid.UUID] = None,
+    include_quotes: bool = False,
+) -> Report:
+    if tab not in TABS:
+        raise FinanceError("Choose one of the finance tabs: categories, items, people, customers or projects.")
+    if start is not None and end is not None and start > end:
+        raise FinanceError("The period ends before it starts. Check the two dates.")
+    lookups = _lookups(db, membership)
+    if project_id is not None and project_id not in lookups.projects:
+        raise LookupError("project")
+
+    facts, unavailable, truncated = revenue_facts(db, membership, lookups, start, end)
+    if include_quotes:
+        more, more_unavailable, more_truncated = quoted_facts(db, membership, lookups, start, end)
+        facts += more
+        unavailable += more_unavailable
+        truncated = truncated or more_truncated
+    facts += cost_facts(db, membership, lookups, start, end)
+    if project_id is not None:
+        facts = [f for f in facts if f.project_id == project_id]
+
+    currencies = sorted({f.currency for f in facts})
+    chosen = currency or (membership.company.default_currency if membership.company.default_currency in currencies else None)
+    chosen = chosen or (currencies[0] if currencies else membership.company.default_currency)
+    facts = [f for f in facts if f.currency == chosen]
+
+    rows = _rows_for(db, membership, lookups, tab, facts, start, end)
+    return Report(
+        tab=tab, currency=chosen, currencies=currencies or [chosen], rows=rows,
+        revenue=sum((f.amount for f in facts if f.kind == REVENUE), ZERO),
+        cost=sum((f.amount for f in facts if f.kind == COST), ZERO),
+        quoted=sum((f.amount for f in facts if f.kind == QUOTED), ZERO),
+        unavailable=unavailable, truncated=truncated, facts=facts,
+    )
+
+
+def _rows_for(db, membership, lookups: _Lookups, tab: str, facts: list[Fact], start, end) -> list[Row]:
+    if tab == "categories":
+        return _category_rows(db, membership, facts)
+    if tab == "items":
+        rows = _grouped(facts, lambda f: f.item_key, lambda key: _item_label(lookups.items, key))
+        return sorted(rows, key=lambda r: (r.special, r.label.lower()))
+    if tab == "people":
+        paid = [f for f in facts if f.kind == COST]
+
+        def person(key: str) -> tuple[str, bool]:
+            if key == NO_PAYEE:
+                return "No payee", True
+            if key.startswith("text:"):
+                return key[5:], False
+            party = lookups.parties.get(uuid.UUID(key))
+            return (party.name if party is not None else "Removed contact"), False
+
+        rows = _grouped(paid, lambda f: f.payee_key, person)
+        for row in rows:
+            row.not_a_contact = row.key.startswith("text:")
+        days = _crew_days(db, membership, start, end)
+        have = {r.key for r in rows}
+        for key, count in days.items():
+            if key in have:
+                continue
+            label, _ = person(key)
+            rows.append(Row(key=key, label=label))
+        for row in rows:
+            row.days = days.get(row.key, 0)
+        return sorted(rows, key=lambda r: (r.special, r.label.lower()))
+    if tab == "customers":
+        def customer(key: str) -> tuple[str, bool]:
+            if key == NO_CUSTOMER:
+                return "No customer", True
+            party = lookups.parties.get(uuid.UUID(key))
+            return (party.name if party is not None else "Removed contact"), False
+
+        rows = _grouped(facts, lambda f: str(f.customer_id) if f.customer_id else NO_CUSTOMER, customer)
+        return sorted(rows, key=lambda r: (r.special, r.label.lower()))
+
+    def project(key: str) -> tuple[str, bool]:
+        if key == NO_PROJECT:
+            return "No project", True
+        found = lookups.projects.get(uuid.UUID(key))
+        return (found.name if found is not None else "Removed project"), False
+
+    rows = _grouped(facts, lambda f: str(f.project_id) if f.project_id else NO_PROJECT, project)
+    return sorted(rows, key=lambda r: (r.special, r.label.lower()))
+
+
+def matching(facts: list[Fact], tab: str, key: str, rows: list[Row]) -> list[Fact]:
+    """The facts behind one row of a tab: what the detail list shows."""
+    if tab == "categories":
+        if key == ADJUSTMENTS:
+            return [f for f in facts if f.item_key == ADJUSTMENTS]
+        if key == NO_CATEGORY:
+            known = {r.key for r in rows}
+            return [f for f in facts if f.item_key != ADJUSTMENTS and (f.category_id is None or str(f.category_id) not in known)]
+        below = {key}
+        grew = True
+        while grew:
+            grew = False
+            for r in rows:
+                if r.parent_key in below and r.key not in below:
+                    below.add(r.key)
+                    grew = True
+        return [f for f in facts if f.item_key != ADJUSTMENTS and f.category_id is not None and str(f.category_id) in below]
+    if tab == "items":
+        return [f for f in facts if f.item_key == key]
+    if tab == "people":
+        return [f for f in facts if f.kind == COST and f.payee_key == key]
+    if tab == "customers":
+        return [f for f in facts if (str(f.customer_id) if f.customer_id else NO_CUSTOMER) == key]
+    return [f for f in facts if (str(f.project_id) if f.project_id else NO_PROJECT) == key]

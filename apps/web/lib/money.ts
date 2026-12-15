@@ -149,3 +149,17 @@ export function isNegativeAmount(amount: string | null | undefined): boolean {
   if (!isDecimalString(amount)) return false
   return amount.trim().startsWith('-') && /[1-9]/.test(amount)
 }
+
+/**
+ * A percentage the server already rounded (`"75.4"`), shown in the reader's
+ * number format with a space before the sign: `75,4 %` in German. The string
+ * goes to Intl as it is; nothing is parsed into a number.
+ */
+export function formatPercent(percent: string | null | undefined, locale?: string): string {
+  if (!isDecimalString(percent)) return NO_VALUE
+  const number = new Intl.NumberFormat(locale ?? getActiveIntlLocale(), {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 1,
+  }).format(asIntlValue(percent.trim()))
+  return `${number}\u00a0%`
+}

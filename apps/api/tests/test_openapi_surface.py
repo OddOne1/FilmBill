@@ -67,6 +67,9 @@ EXPECTED_TAGS = {
     #: show (to-dos, calendar, budget overview in later steps). A tag of its
     #: own because every route under it is about the signed-in person's page.
     "dashboard",
+    #: FIN1. The finance overview: revenue, cost and margin per category,
+    #: item, person, customer and project. Read only, behind `reports.view`.
+    "finance",
     #: CAL1. Calendar sync: which categories go into the person's calendar,
     #: the per-project choice and the secret ICS feed address. A tag of its
     #: own because it is the one place a route is reachable WITHOUT a login

@@ -636,6 +636,14 @@ export type DashboardBudgetOverview = Schemas['BudgetOverviewResponse']
 export type DashboardBudgetOverviewRow = Schemas['BudgetOverviewRow']
 export type DashboardBudgetOverviewTotal = Schemas['BudgetOverviewTotal']
 
+// ─── Finance overview (FIN1) ────────────────────────────────────────────────
+
+export type FinanceOverview = Schemas['FinanceResponse']
+export type FinanceRow = Schemas['FinanceRow']
+export type FinanceDetail = Schemas['FinanceDetailResponse']
+export type FinanceDetailRow = Schemas['FinanceDetailRow']
+export type FinanceTab = Schemas['FinanceResponse']['tab']
+
 // ─── Calendar sync (CAL1) ───────────────────────────────────────────────────
 
 export type CalendarSettings = Schemas['CalendarSettings']

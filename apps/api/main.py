@@ -30,6 +30,7 @@ from .routers import (
     locations,
     notifications,
     dashboard,
+    finance,
     number_series,
     parties,
     project_calendar,
@@ -157,6 +158,7 @@ app.include_router(audit.router)
 app.include_router(admin.router)
 app.include_router(notifications.router)
 app.include_router(dashboard.router)
+app.include_router(finance.router)
 app.include_router(events.router)
 app.include_router(site_settings.router)
 app.include_router(email_settings.router)

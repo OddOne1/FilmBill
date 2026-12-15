@@ -12,7 +12,7 @@ import type { MessageKey } from '@/lib/i18n/keys'
  * would make the sentence longer than the thing it describes.
  */
 export const ITEM_KIND_LABELS: Record<ItemKind, string> = {
-  labor: 'Crew & labour',
+  labor: 'Crew & roles',
   equipment_rental: 'Equipment rental',
   space_rental: 'Space rental',
   travel: 'Travel',

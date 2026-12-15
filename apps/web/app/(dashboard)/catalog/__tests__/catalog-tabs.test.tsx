@@ -32,7 +32,7 @@ import { itemHref } from '../equipment/gear-chrome'
 
 /**
  * CAT-1 part 3: the tab screens. Equipment (owned, available today,
- * "renting in", the planner), Crew & labour (people counts, the crew planner
+ * "renting in", the planner), Crew & roles (people counts, the crew planner
  * embedded with a role filter), Spaces (no planner, a sentence), and a
  * role's People tab. The numbers are the API's; what is asserted is what the
  * rows say and what goes out in the query string.
@@ -211,7 +211,7 @@ describe('Equipment', () => {
   })
 })
 
-describe('Crew & labour', () => {
+describe('Crew & roles', () => {
   it('rows show the typical rates and how many people hold the role, linked to its People tab', async () => {
     serve([PRODUCER])
     render(<CatalogItemsList tab="crew" />)
