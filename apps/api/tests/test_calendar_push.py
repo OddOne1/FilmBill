@@ -677,6 +677,60 @@ def test_sync_now_queues_a_run(radicale, pg_client, world, plan, monkeypatch):
     assert [c[0] for c in calls] == ["sync"]
 
 
+# ─── Crew and equipment in a connected calendar (COMP2) ─────────────────────
+
+
+def _switch_on(pg_client, world, *categories):
+    saved = pg_client.put("/me/calendar/categories", headers=_h(world), json={"categories": list(categories)})
+    assert saved.status_code == 200, saved.text
+
+
+def test_everybodys_crew_and_the_equipment_go_into_the_calendar_when_switched_on_and_leave_with_the_booking(
+    radicale, pg_client, world, plan
+):
+    from .company_factories import make_crew_assignment, make_device, make_gear_booking, make_party
+
+    db, company = world["db"], world["company"]
+    person = make_party(db, company, type="person", name="Gregor Graf", is_crew=True)
+    make_crew_assignment(db, company, plan["project"], plan["block"], person, status="booked", dates=[BASE])
+    booking = make_gear_booking(db, company, plan["project"], plan["block"], make_device(db, company, name="Alexa 35"), status="booked", dates=[BASE, BASE + timedelta(days=1)])
+    url = radicale.new_calendar()
+    connection = _connect(world, url)
+
+    # Off until chosen: the strips only.
+    push.sync_connection(db, connection)
+    assert not any("Gregor" in s or "Alexa" in s for s in _summaries(radicale.events(url)))
+
+    _switch_on(pg_client, world, "strips", "crew", "equipment")
+    push.sync_connection(db, connection)
+    summaries = _summaries(radicale.events(url))
+    assert any("Gregor Graf" in s for s in summaries) and any(s.startswith("Alexa 35") for s in summaries), summaries
+
+    booking.status = "cancelled"
+    db.commit()
+    result = push.sync_connection(db, connection)
+    assert result.deleted == 1
+    assert not any(s.startswith("Alexa 35") for s in _summaries(radicale.events(url)))
+
+
+def test_a_gear_booking_is_noticed_as_a_change_the_calendar_shows(radicale, world, plan, monkeypatch):
+    from apps.api.services import redis_service
+
+    from .company_factories import make_device, make_gear_booking
+
+    seen: list[str] = []
+    monkeypatch.setattr(push, "_background", lambda function, *args: function(*args))
+    monkeypatch.setattr(push, "_enqueue", lambda company_id: seen.append(company_id))
+    _connect(world, radicale.new_calendar())
+    redis_service.get_redis().delete(f"calendar:pending:{world['company'].id}")
+    seen.clear()
+
+    make_gear_booking(world["db"], world["company"], plan["project"], plan["block"], make_device(world["db"], world["company"], name="Alexa 35"), status="booked", dates=[BASE])
+
+    assert seen == [str(world["company"].id)]
+    redis_service.get_redis().delete(f"calendar:pending:{world['company'].id}")
+
+
 # ─── Noticing changes, and the tasks ────────────────────────────────────────
 
 

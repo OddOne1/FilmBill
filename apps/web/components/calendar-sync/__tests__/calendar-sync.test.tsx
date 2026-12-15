@@ -48,8 +48,10 @@ function settings(overrides: Partial<CalendarSettings> = {}): CalendarSettings {
     available: ['strips', 'days', 'due_dates'],
     categories: ['strips', 'days', 'due_dates'],
     feed: null,
+    calendar_feeds: [],
+    feed_calendars: [],
     projects: [],
-    preview: { strips: 2, days: 6, my_bookings: 0, due_dates: 1 },
+    preview: { strips: 2, days: 6, my_bookings: 0, crew: 0, equipment: 0, due_dates: 1 },
     total: 9,
     ...overrides,
   }
@@ -63,7 +65,7 @@ function sync(overrides: Partial<Sync> = {}): Sync {
     available: ['strips', 'days', 'due_dates'],
     global_categories: ['strips', 'days', 'due_dates'],
     effective: ['strips', 'days', 'due_dates'],
-    preview: { strips: 1, days: 3, my_bookings: 0, due_dates: 0 },
+    preview: { strips: 1, days: 3, my_bookings: 0, crew: 0, equipment: 0, due_dates: 0 },
     ...overrides,
   }
 }
@@ -90,7 +92,7 @@ describe('Settings → Calendars', () => {
   })
 
   it('a role with nothing to choose is told why instead of seeing an empty box', async () => {
-    current = settings({ available: [], categories: [], preview: { strips: 0, days: 0, my_bookings: 0, due_dates: 0 }, total: 0 })
+    current = settings({ available: [], categories: [], preview: { strips: 0, days: 0, my_bookings: 0, crew: 0, equipment: 0, due_dates: 0 }, total: 0 })
     render(<CalendarsPage />)
     expect(await screen.findByTestId('cal-nothing')).toHaveTextContent('There is nothing to choose yet')
     expect(screen.getByTestId('cal-preview')).toHaveTextContent('Nothing would be in your calendar')
@@ -139,7 +141,7 @@ describe('Settings → Calendars', () => {
   })
 
   it('an existing address is not shown again; replacing asks first and the old one stops', async () => {
-    current = settings({ feed: { created_at: '2026-12-13T10:00:00Z', last_fetched_at: null } })
+    current = settings({ feed: { calendar: 'choice', created_at: '2026-12-13T10:00:00Z', last_fetched_at: null } })
     vi.mocked(api.post).mockResolvedValue({ url: 'https://x.example/api/calendar/feed/NEW.ics', created_at: '2026-12-13T11:00:00Z' } as never)
     render(<CalendarsPage />)
     fireEvent.click(await screen.findByText('Replace address'))
@@ -152,7 +154,7 @@ describe('Settings → Calendars', () => {
   })
 
   it('removing the address asks first, then revokes it', async () => {
-    current = settings({ feed: { created_at: '2026-12-13T10:00:00Z', last_fetched_at: '2026-12-13T12:00:00Z' } })
+    current = settings({ feed: { calendar: 'choice', created_at: '2026-12-13T10:00:00Z', last_fetched_at: '2026-12-13T12:00:00Z' } })
     vi.mocked(api.post).mockResolvedValue(settings() as never)
     render(<CalendarsPage />)
     fireEvent.click(await screen.findByText('Remove address'))
@@ -160,6 +162,47 @@ describe('Settings → Calendars', () => {
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByText('Remove'))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/me/calendar/feed/revoke', {}))
+  })
+
+  it('offers crew and equipment as choices, and says they start switched off', async () => {
+    current = settings({
+      available: ['strips', 'days', 'crew', 'equipment', 'due_dates'],
+      categories: ['strips', 'days', 'due_dates'],
+    })
+    render(<CalendarsPage />)
+    expect(await screen.findByTestId('cal-cat-global-crew')).not.toBeChecked()
+    expect(screen.getByTestId('cal-cat-global-equipment')).not.toBeChecked()
+    expect(screen.getAllByText(/Off until you switch it on/)).toHaveLength(2)
+  })
+
+  it('has no address section for a role with no dashboard calendar to follow', async () => {
+    render(<CalendarsPage />)
+    await screen.findByTestId('cal-cat-global-days')
+    expect(screen.queryByTestId('cal-addresses')).toBeNull()
+  })
+
+  it('lists each calendar the person may follow, makes its address once, and replacing or removing asks first', async () => {
+    current = settings({
+      feed_calendars: ['company', 'people', 'equipment'],
+      calendar_feeds: [{ calendar: 'people', created_at: '2026-12-13T10:00:00Z', last_fetched_at: null }],
+    })
+    vi.mocked(api.post).mockResolvedValue({ url: 'https://x.example/api/calendar/feed/EQUIP.ics', created_at: '2026-12-13T11:00:00Z' } as never)
+    render(<CalendarsPage />)
+    const section = await screen.findByTestId('cal-addresses')
+    expect(within(within(section).getByTestId('cal-addr-people')).getByText('People')).toBeInTheDocument()
+    expect(within(within(section).getByTestId('cal-addr-people')).getByText('Replace address')).toBeInTheDocument()
+    expect(within(within(section).getByTestId('cal-addr-company')).getByText('No address yet.')).toBeInTheDocument()
+
+    fireEvent.click(within(within(section).getByTestId('cal-addr-equipment')).getByText('Create address'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/me/calendar/feed?calendar=equipment', {}))
+    expect(await screen.findByLabelText('Address of the Equipment calendar')).toHaveValue('https://x.example/api/calendar/feed/EQUIP.ics')
+    expect(section).toHaveTextContent('shown only this once')
+
+    vi.mocked(api.post).mockClear()
+    fireEvent.click(within(within(section).getByTestId('cal-addr-people')).getByText('Remove address'))
+    expect(api.post).not.toHaveBeenCalled()
+    fireEvent.click(within(await screen.findByRole('dialog')).getByText('Remove'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/me/calendar/feed/revoke?calendar=people', {}))
   })
 
   it('a failed load says so in a sentence', async () => {
@@ -224,7 +267,7 @@ describe('Project → Settings → Calendar', () => {
   })
 
   it('a role with nothing to put in a calendar sees why there is nothing to choose', async () => {
-    vi.mocked(api.get).mockResolvedValue(sync({ available: [], global_categories: [], effective: [], preview: { strips: 0, days: 0, my_bookings: 0, due_dates: 0 } }) as never)
+    vi.mocked(api.get).mockResolvedValue(sync({ available: [], global_categories: [], effective: [], preview: { strips: 0, days: 0, my_bookings: 0, crew: 0, equipment: 0, due_dates: 0 } }) as never)
     render(<ProjectCalendarSync projectId="p1" />)
     expect(await screen.findByText(/nothing to put in a calendar, so there is nothing to choose here/)).toBeInTheDocument()
     expect(screen.queryByTestId('cal-project-save')).toBeNull()

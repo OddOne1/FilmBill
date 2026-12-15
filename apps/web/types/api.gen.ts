@@ -12824,7 +12824,7 @@ export interface components {
         /** CalendarCategoriesWrite */
         CalendarCategoriesWrite: {
             /** Categories */
-            categories?: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            categories?: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
         };
         /** CalendarConnectionOut */
         CalendarConnectionOut: {
@@ -12974,6 +12974,12 @@ export interface components {
         /** CalendarFeedInfo */
         CalendarFeedInfo: {
             /**
+             * Calendar
+             * @default choice
+             * @enum {string}
+             */
+            calendar: "choice" | "company" | "projects" | "people" | "equipment" | "mine";
+            /**
              * Created At
              * Format: date-time
              */
@@ -12984,7 +12990,7 @@ export interface components {
         /** CalendarProjectChoice */
         CalendarProjectChoice: {
             /** Categories */
-            categories: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            categories: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
             /**
              * Mode
              * @enum {string}
@@ -13006,10 +13012,20 @@ export interface components {
         /** CalendarSettings */
         CalendarSettings: {
             /** Available */
-            available: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            available: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
+            /**
+             * Calendar Feeds
+             * @default []
+             */
+            calendar_feeds: components["schemas"]["CalendarFeedInfo"][];
             /** Categories */
-            categories: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            categories: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
             feed?: components["schemas"]["CalendarFeedInfo"] | null;
+            /**
+             * Feed Calendars
+             * @default []
+             */
+            feed_calendars: ("choice" | "company" | "projects" | "people" | "equipment" | "mine")[];
             /** Preview */
             preview: {
                 [key: string]: number;
@@ -20935,13 +20951,13 @@ export interface components {
         /** ProjectCalendarSync */
         ProjectCalendarSync: {
             /** Available */
-            available: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            available: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
             /** Categories */
-            categories: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            categories: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
             /** Effective */
-            effective: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            effective: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
             /** Global Categories */
-            global_categories: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            global_categories: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
             /**
              * Mode
              * @enum {string}
@@ -20960,7 +20976,7 @@ export interface components {
         /** ProjectCalendarSyncWrite */
         ProjectCalendarSyncWrite: {
             /** Categories */
-            categories?: ("strips" | "days" | "my_bookings" | "due_dates")[];
+            categories?: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
             /**
              * Mode
              * @enum {string}
@@ -36161,7 +36177,10 @@ export interface operations {
     };
     make_my_feed_me_calendar_feed_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `choice`, or one of the dashboard's calendars */
+                calendar?: "choice" | "company" | "projects" | "people" | "equipment" | "mine";
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };
@@ -36192,7 +36211,9 @@ export interface operations {
     };
     revoke_my_feed_me_calendar_feed_revoke_post: {
         parameters: {
-            query?: never;
+            query?: {
+                calendar?: "choice" | "company" | "projects" | "people" | "equipment" | "mine";
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };

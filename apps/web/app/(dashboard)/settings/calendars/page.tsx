@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/api'
 import { useT } from '@/components/shared/i18n-provider'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { CategoryList } from '@/components/calendar-sync/category-list'
+import { CalendarAddresses } from '@/components/calendar-sync/calendar-addresses'
 import { ConnectedCalendars } from '@/components/calendar-sync/connected-calendars'
 import { CATEGORY_TEXT } from '@/components/calendar-sync/categories'
 import type { CalendarCategory, CalendarFeedCreated, CalendarSettings } from '@/types'
@@ -160,6 +161,12 @@ export default function CalendarsPage() {
           </section>
 
           <ConnectedCalendars />
+
+          <CalendarAddresses
+            calendars={data.feed_calendars.filter((c) => c !== 'choice')}
+            feeds={data.calendar_feeds}
+            onChanged={load}
+          />
 
           <section className="space-y-3 rounded-lg border border-border bg-bg-secondary p-4">
             <h2 className="text-sm font-semibold text-text-primary">{t('cal.projects.title')}</h2>

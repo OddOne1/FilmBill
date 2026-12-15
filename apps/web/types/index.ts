@@ -653,6 +653,7 @@ export type FinanceTab = Schemas['FinanceResponse']['tab']
 
 export type CalendarSettings = Schemas['CalendarSettings']
 export type CalendarFeedCreated = Schemas['CalendarFeedCreated']
+export type CalendarFeedInfo = Schemas['CalendarFeedInfo']
 export type ProjectCalendarSync = Schemas['ProjectCalendarSync']
 export type CalendarCategory = CalendarSettings['available'][number]
 

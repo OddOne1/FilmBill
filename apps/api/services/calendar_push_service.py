@@ -386,12 +386,14 @@ def tracked() -> tuple[type, ...]:
         from ..models.company import CompanyMembership
         from ..models.crew import CrewAssignment, CrewAssignmentDay
         from ..models.document import Document
+        from ..models.gear import GearBooking, GearBookingDay
         from ..models.location import Location
         from ..models.party import Party
         from ..models.project import Project, ProjectBlock, ProjectDay, ProjectStop
 
         _tracked = (
             Project, ProjectStop, ProjectBlock, ProjectDay, CrewAssignment, CrewAssignmentDay,
+            GearBooking, GearBookingDay,
             Document, Location, Party, CompanyMembership, CalendarSyncPrefs, CalendarProjectOverride,
         )
     return _tracked

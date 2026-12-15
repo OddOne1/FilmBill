@@ -6,12 +6,15 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Category = Literal["strips", "days", "my_bookings", "due_dates"]
+Category = Literal["strips", "days", "my_bookings", "crew", "equipment", "due_dates"]
+#: What an address shows: `choice` (the person's own choices) or one of the dashboard's calendars.
+FeedCalendar = Literal["choice", "company", "projects", "people", "equipment", "mine"]
 
 
 class CalendarFeedInfo(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    calendar: FeedCalendar = "choice"
     created_at: dt.datetime
     last_fetched_at: Optional[dt.datetime] = None
 
@@ -29,6 +32,10 @@ class CalendarSettings(BaseModel):
     #: Their global choice, limited to `available`.
     categories: list[Category]
     feed: Optional[CalendarFeedInfo] = None
+    #: The addresses of the dashboard's calendars this person has made.
+    calendar_feeds: list[CalendarFeedInfo] = []
+    #: The dashboard calendars this person may make an address for.
+    feed_calendars: list[FeedCalendar] = []
     #: Projects with an own choice.
     projects: list[CalendarProjectChoice]
     #: How many entries the feed holds now, per category, after the global

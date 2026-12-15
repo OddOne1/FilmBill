@@ -71,8 +71,13 @@ class CalendarProjectOverride(CompanyScoped, Base):
 class CalendarFeedToken(CompanyScoped, Base):
     __tablename__ = "calendar_feed_tokens"
     __table_args__ = (
-        UniqueConstraint("user_id", "company_id", name="uq_calendar_feed_tokens_user_company"),
+        # One address per person, company and calendar (COMP2).
+        UniqueConstraint("user_id", "company_id", "calendar", name="uq_calendar_feed_tokens_user_company_calendar"),
         UniqueConstraint("token_hash", name="uq_calendar_feed_tokens_token_hash"),
+        CheckConstraint(
+            "calendar IN ('choice', 'company', 'projects', 'people', 'equipment', 'mine')",
+            name="ck_calendar_feed_tokens_calendar",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -81,6 +86,9 @@ class CalendarFeedToken(CompanyScoped, Base):
     )
     #: SHA-256 (hex) of the token. The token itself is never stored.
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: What the address shows: `choice` (what the person ticked in Settings →
+    #: Calendars; the address CAL1 made) or one of the dashboard's calendars.
+    calendar: Mapped[str] = mapped_column(String(16), nullable=False, server_default="choice")
     #: The language the feed's own words (day types, "due") are written in:
     #: the person's screen language when they last saved the settings.
     language: Mapped[str] = mapped_column(String(8), nullable=False, server_default="en")

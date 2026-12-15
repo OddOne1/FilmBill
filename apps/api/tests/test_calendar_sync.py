@@ -115,10 +115,11 @@ def plan(pg_client, world):
 @pytest.mark.parametrize(
     "role,expected",
     [
-        ("owner", ["strips", "days", "due_dates"]),
-        ("producer", ["strips", "days", "due_dates"]),
-        ("accountant", ["due_dates"]),
-        ("staff", []),
+        ("owner", ["strips", "days", "crew", "equipment", "due_dates"]),
+        ("producer", ["strips", "days", "crew", "equipment", "due_dates"]),
+        ("accountant", ["crew", "equipment", "due_dates"]),
+        # Staff may open the equipment list (devices.view) but not the crew list or any project planning.
+        ("staff", ["equipment"]),
     ],
 )
 def test_a_person_can_choose_only_what_their_role_may_see(pg_client, world, role, expected):
@@ -129,7 +130,7 @@ def test_a_category_the_role_does_not_allow_is_not_stored_as_chosen(pg_client, w
     # The staff member holds no project-planning permission: asking for strips is dropped.
     saved = _set_categories(pg_client, world, ["strips", "days", "due_dates"], role="staff")
     assert saved["categories"] == []
-    assert saved["available"] == []
+    assert saved["available"] == ["equipment"]
 
 
 def test_without_a_choice_everything_the_role_allows_is_on(pg_client, world):
@@ -296,8 +297,8 @@ def test_open_invoice_due_dates_and_quote_expiries_appear_as_all_day_events(pg_c
 
 def test_a_role_without_invoice_and_quote_permission_gets_no_due_dates(pg_client, world, gotenberg_stub, s3):
     _final_invoice(pg_client, world)
-    # Staff hold neither permission: nothing to choose, nothing in the feed.
-    assert _settings(pg_client, world, "staff")["available"] == []
+    # Staff hold neither permission: no due dates on offer, nothing in the feed.
+    assert "due_dates" not in _settings(pg_client, world, "staff")["available"]
     assert _events(pg_client, _make_feed(pg_client, world, "staff")["url"]) == []
 
 
@@ -442,7 +443,7 @@ def crew(pg_client, world, plan):
 
 
 def test_a_crew_member_chooses_my_bookings_and_gets_their_own_days(pg_client, world, plan, crew):
-    assert _settings(pg_client, world, "staff")["available"] == ["my_bookings"]
+    assert _settings(pg_client, world, "staff")["available"] == ["my_bookings", "equipment"]
     events = _events(pg_client, _make_feed(pg_client, world, "staff")["url"])
     uids = sorted(str(e["UID"]) for e in events)
     assert len(uids) == 3, uids  # two booked days and one scheduled day
@@ -507,3 +508,147 @@ def test_deleting_a_project_removes_the_choices_about_it(pg_client, world, plan)
     assert response.status_code in (200, 204), response.text
     db.expire_all()
     assert db.query(CalendarProjectOverride).filter(CalendarProjectOverride.project_id == project_id).count() == 0
+
+
+# ─── Everybody's crew and the equipment, and one address per calendar (COMP2) ──
+
+
+def _make_calendar_feed(client, world, calendar, role="owner", expect=201):
+    response = client.post(f"/me/calendar/feed?calendar={calendar}", headers=_h(world, role))
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _uid_kinds(events):
+    return sorted({str(e["UID"]).split("-", 1)[0] for e in events})
+
+
+def test_crew_and_equipment_are_off_until_a_person_switches_them_on(pg_client, world, plan, crew):
+    from .company_factories import make_device, make_gear_booking
+
+    device = make_device(world["db"], world["company"], name="Alexa 35")
+    make_gear_booking(world["db"], world["company"], plan["project"], plan["block"], device, status="booked", dates=[BASE])
+    settings = _settings(pg_client, world)
+    assert "crew" in settings["available"] and "equipment" in settings["available"]
+    assert settings["categories"] == ["strips", "days", "due_dates"]
+    assert _uid_kinds(_events(pg_client, _make_feed(pg_client, world)["url"])) == ["day", "strip"]
+
+
+def test_a_person_who_switches_them_on_gets_everybodys_crew_and_the_equipment(pg_client, world, plan, crew):
+    from .company_factories import make_device, make_gear_booking
+
+    db = world["db"]
+    device = make_device(db, world["company"], name="Alexa 35")
+    make_gear_booking(db, world["company"], plan["project"], plan["block"], device, quantity=2, status="booked", dates=[BASE, BASE + timedelta(days=1), BASE + timedelta(days=3)])
+    make_gear_booking(db, world["company"], plan["project"], plan["block"], make_device(db, world["company"], name="Gestrichen"), status="cancelled", dates=[BASE])
+    _set_categories(pg_client, world, ["crew", "equipment"])
+    events = _events(pg_client, _make_feed(pg_client, world)["url"])
+
+    colleague = [e for e in events if str(e["UID"]).startswith(f"crew-{crew['theirs'].id}-")]
+    assert len(colleague) == 2 and all("Gregor Graf" in str(e["SUMMARY"]) for e in colleague)
+    assert {str(e["STATUS"]) for e in colleague} == {"CONFIRMED"}
+    first = sorted(colleague, key=lambda e: e["DTSTART"].dt)[0]
+    assert first["DTSTART"].dt == datetime.combine(BASE, time(7, 0), tzinfo=VIENNA).astimezone(timezone.utc)
+    assert not any(str(crew["declined"].id) in str(e["UID"]) for e in events)
+    assert {str(e["STATUS"]) for e in events if str(crew["other"].id) in str(e["UID"])} == {"TENTATIVE"}
+
+    gear = [e for e in events if str(e["UID"]).startswith("gear-")]
+    # Two runs of days (the 1st and 2nd, then the 4th), one entry each, nothing for the cancelled booking.
+    assert len(gear) == 2, [str(e["SUMMARY"]) for e in gear]
+    assert all(str(e["SUMMARY"]).startswith("Alexa 35 ×2") for e in gear)
+    run = sorted(gear, key=lambda e: e["DTSTART"].dt)[0]
+    assert (run["DTSTART"].dt, run["DTEND"].dt) == (BASE, BASE + timedelta(days=2))  # all-day, exclusive end
+    assert not any("Gestrichen" in str(e["SUMMARY"]) for e in events)
+
+
+def test_nobody_without_the_crew_list_can_choose_it_or_get_a_name(pg_client, world, plan, crew):
+    _set_categories(pg_client, world, ["crew"], role="staff")
+    events = _events(pg_client, _make_feed(pg_client, world, "staff")["url"])
+    assert not any("Gregor" in str(e["SUMMARY"]) for e in events)
+    assert _settings(pg_client, world, "staff")["categories"] == []
+
+
+def test_a_calendar_address_shows_what_its_calendar_shows(pg_client, world, plan, crew):
+    from .company_factories import make_device, make_gear_booking
+
+    make_gear_booking(world["db"], world["company"], plan["project"], plan["block"], make_device(world["db"], world["company"], name="Alexa 35"), status="booked", dates=[BASE])
+    people = _events(pg_client, _make_calendar_feed(pg_client, world, "people")["url"])
+    equipment = _events(pg_client, _make_calendar_feed(pg_client, world, "equipment")["url"])
+    company = _events(pg_client, _make_calendar_feed(pg_client, world, "company")["url"])
+    projects = _events(pg_client, _make_calendar_feed(pg_client, world, "projects")["url"])
+    assert _uid_kinds(people) == ["crew"]
+    assert _uid_kinds(equipment) == ["gear"]
+    assert _uid_kinds(projects) == ["day", "strip"]
+    assert _uid_kinds(company) == ["crew", "day", "gear", "strip"]
+    # The person's own choices are untouched by all of this.
+    assert _settings(pg_client, world)["categories"] == ["strips", "days", "due_dates"]
+
+
+def test_the_address_of_my_own_calendar_holds_only_my_bookings(pg_client, world, plan, crew):
+    _make_calendar_feed(pg_client, world, "mine", role="owner", expect=422)  # no crew contact, nothing to hold
+    events = _events(pg_client, _make_calendar_feed(pg_client, world, "mine", role="staff")["url"])
+    assert _uid_kinds(events) == ["booking"] and len(events) == 3
+    assert not any("Gregor" in str(e["SUMMARY"]) for e in events)
+
+
+def test_a_projects_own_choice_does_not_change_a_calendar_address(pg_client, world, plan, crew):
+    url = _make_calendar_feed(pg_client, world, "people")["url"]
+    pg_client.put(f"/projects/{plan['project'].id}/calendar-sync", headers=_h(world), json={"mode": "none"})
+    assert any(str(crew["theirs"].id) in str(e["UID"]) for e in _events(pg_client, url))
+
+
+def test_every_calendar_has_its_own_address_and_replacing_one_leaves_the_others(pg_client, world, plan, crew):
+    mine = _make_feed(pg_client, world)["url"]
+    people = _make_calendar_feed(pg_client, world, "people")["url"]
+    equipment = _make_calendar_feed(pg_client, world, "equipment")["url"]
+    assert len({mine, people, equipment}) == 3
+    settings = _settings(pg_client, world)
+    assert settings["feed"]["calendar"] == "choice"
+    assert sorted(f["calendar"] for f in settings["calendar_feeds"]) == ["equipment", "people"]
+    newer = _make_calendar_feed(pg_client, world, "people")["url"]
+    _read(pg_client, people, expect=404)
+    _read(pg_client, newer)
+    _read(pg_client, mine)
+    _read(pg_client, equipment)
+    revoked = pg_client.post("/me/calendar/feed/revoke?calendar=equipment", headers=_h(world))
+    assert revoked.status_code == 200, revoked.text
+    _read(pg_client, equipment, expect=404)
+    _read(pg_client, newer)
+    # Only hashes are stored, one row per calendar.
+    rows = world["db"].query(CalendarFeedToken).all()
+    assert sorted(r.calendar for r in rows) == ["choice", "people"]
+    assert all(len(r.token_hash) == 64 for r in rows)
+
+
+def test_a_calendar_a_person_has_nothing_in_cannot_get_an_address(pg_client, world, plan):
+    body = _make_calendar_feed(pg_client, world, "people", role="staff", expect=422)
+    assert body["detail"].startswith("This calendar is not available to you")
+    assert _settings(pg_client, world, "staff")["feed_calendars"] == ["company", "equipment"]
+    assert _settings(pg_client, world)["feed_calendars"] == ["company", "projects", "people", "equipment"]
+
+
+def test_a_people_address_stops_showing_names_when_the_role_loses_the_crew_list(pg_client, world, plan, crew):
+    url = _make_calendar_feed(pg_client, world, "people", role="producer")["url"]
+    assert _events(pg_client, url)
+    membership = (
+        world["db"].query(CompanyMembership)
+        .filter(CompanyMembership.user_id == world["people"]["producer"].id, CompanyMembership.company_id == world["company"].id)
+        .one()
+    )
+    membership.role = CompanyRole.staff
+    world["db"].commit()
+    assert _events(pg_client, url) == []
+
+
+def test_another_companys_bookings_are_never_in_a_calendar_address(pg_client, world, plan):
+    from .company_factories import make_company, make_device, make_gear_booking, make_project
+
+    db = world["db"]
+    other = make_company(db, "Fremd Films GmbH", address_country="AT")
+    foreign = make_project(db, other, name="Fremdprojekt", project_number="PRJ-9")
+    block = make_project_block(db, other, foreign, start_date=BASE, end_date=BASE)
+    party = make_party(db, other, type="person", name="Fremde Person", is_crew=True)
+    make_crew_assignment(db, other, foreign, block, party, status="booked", dates=[BASE])
+    make_gear_booking(db, other, foreign, block, make_device(db, other, name="Fremdkamera"), status="booked", dates=[BASE])
+    text = "".join(str(e["SUMMARY"]) for e in _events(pg_client, _make_calendar_feed(pg_client, world, "company")["url"]))
+    assert "Fremd" not in text

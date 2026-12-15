@@ -293,3 +293,11 @@ Before you start: the Google client must be in the server settings (design doc, 
 - [ ] 29.5 As staff: *Expect* no colleague's name anywhere, Equipment works, Mine shows only your own days.
 - [ ] 29.6 Decline a crew booking and cancel a gear booking. *Expect* both leave the calendars.
 
+## 30. The dashboard calendars in your own calendar app (new, 2026-12-15)
+- [ ] 30.1 Settings → **Calendars**. As owner, admin or producer *Expect* two new tick boxes, **Everybody's crew bookings** and **Equipment bookings**, both **unticked**; a section **Addresses for the dashboard calendars** with Company, Projects & info, People and Equipment (and **Mine** if you are linked to a crew contact). As staff: no People, no crew box.
+- [ ] 30.2 Next to **People** click **Create address**. *Expect* an address shown once with Copy. Subscribe to it in your calendar app as its own calendar (Apple: File → New Calendar Subscription; Google: Other calendars → From URL). *Expect* one entry per person and day: "Name · Role · Project", timed from call to wrap, tentative until booked.
+- [ ] 30.3 Do the same for **Equipment**. *Expect* one all-day entry per item and run of days, "Alexa 35 ×2 · Project". Cancel that booking in FilmBill: the entry goes at the next refresh.
+- [ ] 30.4 **Replace address** on People and confirm. *Expect* a new address; the old one answers "not found"; the Equipment address keeps working.
+- [ ] 30.5 Tick **Everybody's crew bookings** and **Equipment bookings** above, with a Google calendar connected. *Expect* within a minute the crew and equipment entries appear in your Google calendar too; untick them and they go.
+- [ ] 30.6 As staff with a crew contact: **Mine** gives only your own days, no colleague's name anywhere.
+
