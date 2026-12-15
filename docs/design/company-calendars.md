@@ -1,6 +1,6 @@
 # Company-wide calendars — design and open questions
 
-**Status: Mathias answered all seven questions (2026-12-15, §9); COMP1 is next.** Written from Mathias's ask: people who may see everything should get more calendars on the dashboard. A company-wide one with every project, a personal one with only what you are booked on, project calendars, and perhaps more company-wide ones: projects and general information, personal bookings, equipment bookings, and spaces. Builds on the dashboard calendar (DASH3, D289, `docs/design/dashboard.md`) and calendar sync (CAL1/CAL2, D294/D295, `docs/design/calendar-sync.md`). Per-item booking calendars on gear, crew and contacts belong to the thread "Rework crew and roles planning"; §6 says where the two meet.
+**Status: Mathias answered all seven questions (2026-12-15, §9). COMP1 built (D296, prompt 75); COMP2 to COMP4 open.** Written from Mathias's ask: people who may see everything should get more calendars on the dashboard. A company-wide one with every project, a personal one with only what you are booked on, project calendars, and perhaps more company-wide ones: projects and general information, personal bookings, equipment bookings, and spaces. Builds on the dashboard calendar (DASH3, D289, `docs/design/dashboard.md`) and calendar sync (CAL1/CAL2, D294/D295, `docs/design/calendar-sync.md`). Per-item booking calendars on gear, crew and contacts belong to the thread "Rework crew and roles planning"; §6 says where the two meet.
 
 Confidence tags: **[Certain]** read in this repo; **[Likely]** strong reference; **[Guessing]** filling a gap.
 
@@ -25,24 +25,24 @@ A **calendar** is a named choice of layers and a scope, not a new data store. Th
 
 | Preset | Layers | Who sees it | Source |
 |---|---|---|---|
-| **Company** | everything the viewer may open: project phases and days, crew bookings, equipment, hotels, due dates | the layers each person's permissions allow | all below |
+| **Company** | everything the viewer may open: project phases and days, crew bookings, equipment, due dates | the layers each person's permissions allow | all below |
 | **Projects & info** | project phases and days, invoice due dates, quote expiries (and, if wanted, your own entries, Q3) | `projects.edit` for days; `invoices.view`, `quotes.view` for dates | exists (DASH3) |
 | **People** | crew bookings of everybody, with call and wrap; declined and cancelled left out; `scheduled` drawn as tentative | `parties.view` | `crew_assignments` |
 | **Equipment** | gear bookings by day, with item, quantity and project | `devices.view` | `gear_bookings` |
 | **Spaces** | days where a strip or day uses one of our spaces (locations flagged "our space") | `projects.edit` | COMP4, needs the flag, see §0 |
-| **Mine** | my own booked days, my hotel stays | everybody with a crew contact | exists (`my_day`, My schedule) |
+| **Mine** | my own booked days | everybody with a crew contact | exists (`my_day`, My schedule) |
 | **One project** | every layer of that project | as today | exists (project option) |
 
 * **Not offered means not listed.** A preset a person cannot use is missing from the picker, as for dashboard widgets (dashboard design §4.3). A preset that is allowed but empty says "Nothing is booked in this period."
-* **Crew see only their own items** (D287/D289 stand): for anybody without `projects.edit` and `parties.view`, every preset collapses to Mine.
+* **Crew see only their own people** (D287/D289 stand): without `parties.view` the People calendar is not offered and no colleague appears anywhere. **As built:** equipment needs `devices.view`, which staff already hold (D111's matrix), so staff do see the Equipment calendar; they see no rates, as nobody does on a calendar. If that is not wanted, it is one permission change.
 * **Colour and legend:** each layer has a fixed colour and a legend under the grid, so a Company calendar with four layers stays readable. The colour never carries meaning alone: every entry also has a label and a kind icon. **[Guessing]** the colours.
 * **Names or working titles.** Mathias wants to switch between role titles ("Audio Engineer") and names on lists and planners. The People calendar follows the same switch (a small toggle on the widget, remembered per widget). Staff without `parties.view` see no names either way.
 * **Money never appears.** An entry is a date, a kind and facts (project, item, role, call time), like today. No rates, prices or budgets.
-* **Limits stay:** at most 62 days and 500 events per request. A company with many bookings gets "and 120 more, open the planner", with a link, not a silent cut. **[Guessing]** the wording.
+* **Limits stay:** at most 62 days and 500 events per request. **Not built in COMP1:** an "and N more" line (the server cuts silently at 500 for now) and the hotel layer (one entry per person and night would drown the Company calendar; it can come back as one bar per stay).
 
 ## 4. How it is built, in one place
 
-One service, extended: `dashboard_calendar.events(...)` gains the layers `crew`, `gear`, `hotels`, each behind its own permission and each company-scoped, returning the same `Event` shape with a `kind`. `GET /dashboard/calendar` takes a `calendar` preset (the server turns it into layers and refuses a layer the person may not open), so **the page never decides who sees what**. The widget's saved settings hold only the preset name, so a renamed or translated label touches no stored data (dashboard design §7). A new layer is added in one place and appears in the widget, the project calendar's data and the sync categories together.
+One service, extended: `dashboard_calendar.events(...)` gains the layers `crew` and `gear`, each behind its own permission and each company-scoped, returning the same `Event` shape with a `kind`. `GET /dashboard/calendar` takes a `calendar` preset (the server turns it into layers and refuses a layer the person may not open), so **the page never decides who sees what**. The widget's saved settings hold only the preset name, so a renamed or translated label touches no stored data (dashboard design §7). A new layer is added in one place and appears in the widget, the project calendar's data and the sync categories together.
 
 No migration for the first slice. A rule 6 test per new layer: company B's booking never shows in company A's calendar, and a person without the permission gets no events of that layer (not an empty-looking success).
 
@@ -68,7 +68,7 @@ That thread owns the per-item **Bookings** tab on equipment items, on crew roles
 
 | Step | What | Needs |
 |---|---|---|
-| **COMP1** | Presets, `crew` / `gear` / `hotels` layers, widget setting, legend, "and N more", names/titles toggle | no migration; tests for every layer, permission and cross-company 404 |
+| **COMP1** ✅ built | Presets, `crew` / `gear` layers, widget setting, legend, names/titles toggle (`hotels` and "and N more" left out, §3) | no migration; tests for every layer, permission and cross-company 404 |
 | **COMP2** | Sync: the new categories, one feed address per preset, settings screen | migration: `calendar` on `calendar_feed_tokens` |
 | **COMP3** | Manual company entries ("office closed", a meeting), only if Q3 says yes | new table `company_events`, permission, audit |
 | **COMP4** | Spaces: "our space" flag on locations, the location selector offers them first, Spaces calendar, same-day warning | migration (one column on `locations`); D176/D179 amended |
