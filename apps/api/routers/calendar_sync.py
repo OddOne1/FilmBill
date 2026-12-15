@@ -20,7 +20,7 @@ import secrets
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -35,6 +35,7 @@ from ..schemas.calendar_sync import (
     CalendarFeedInfo,
     CalendarProjectChoice,
     CalendarSettings,
+    FeedCalendar,
     ProjectCalendarSync,
     ProjectCalendarSyncWrite,
 )
@@ -59,12 +60,30 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def _own_feed(db: Session, membership: Membership):
+def _own_feed(db: Session, membership: Membership, calendar: str = scope_service.CHOICE):
+    return (
+        scoped(db.query(CalendarFeedToken), membership)
+        .filter(CalendarFeedToken.user_id == membership.user.id, CalendarFeedToken.calendar == calendar)
+        .first()
+    )
+
+
+def _own_feeds(db: Session, membership: Membership):
     return (
         scoped(db.query(CalendarFeedToken), membership)
         .filter(CalendarFeedToken.user_id == membership.user.id)
-        .first()
+        .order_by(CalendarFeedToken.created_at)
+        .all()
     )
+
+
+def _check_calendar(db: Session, membership: Membership, calendar: str) -> None:
+    """A person may make an address only for a calendar that could hold
+    something for them (the same rule that decides what is offered)."""
+    if calendar != scope_service.CHOICE and calendar not in scope_service.feed_calendars(
+        scope_service.available(db, membership)
+    ):
+        _unprocessable("This calendar is not available to you, so it has no address to make.")
 
 
 def _feed_url(token: str) -> str:
@@ -101,11 +120,14 @@ def read_my_calendar(
         if project_id in names
     ]
     projects.sort(key=lambda p: p.project_name.lower())
-    row = _own_feed(db, membership)
+    rows = _own_feeds(db, membership)
+    own = next((r for r in rows if r.calendar == scope_service.CHOICE), None)
     return CalendarSettings(
         available=scope.allowed,
         categories=scope.global_categories,
-        feed=CalendarFeedInfo.model_validate(row) if row else None,
+        feed=CalendarFeedInfo.model_validate(own) if own else None,
+        calendar_feeds=[CalendarFeedInfo.model_validate(r) for r in rows if r.calendar != scope_service.CHOICE],
+        feed_calendars=scope_service.feed_calendars(scope.allowed),
         projects=projects,
         preview=counts,
         total=len(events),
@@ -137,8 +159,7 @@ def write_my_categories(
         db, audit.actor_from(request, membership=membership), row, "calendar.categories_changed",
         before=before, after={"categories": chosen},
     )
-    token = _own_feed(db, membership)
-    if token is not None:
+    for token in _own_feeds(db, membership):
         token.language = feed.normal_language(i18n.current_language())
     db.commit()
     return read_my_calendar(db=db, membership=membership)
@@ -147,17 +168,23 @@ def write_my_categories(
 @router.post("/me/calendar/feed", response_model=CalendarFeedCreated, status_code=status.HTTP_201_CREATED)
 def make_my_feed(
     request: Request,
+    calendar: FeedCalendar = Query(default="choice", description="`choice`, or one of the dashboard's calendars"),
     db: Session = Depends(get_db),
     membership: Membership = Depends(current_membership),
 ):
     """Make the feed's secret address, or replace it (the old one stops at once).
     The address is in this answer and nowhere else."""
+    _check_calendar(db, membership, calendar)
     token = secrets.token_urlsafe(32)
-    row = _own_feed(db, membership)
+    row = _own_feed(db, membership, calendar)
     language = feed.normal_language(i18n.current_language())
     if row is None:
         row = CalendarFeedToken(
-            company_id=membership.company_id, user_id=membership.user.id, token_hash=_hash(token), language=language
+            company_id=membership.company_id,
+            user_id=membership.user.id,
+            token_hash=_hash(token),
+            language=language,
+            calendar=calendar,
         )
         db.add(row)
         action = "calendar.feed_created"
@@ -177,10 +204,11 @@ def make_my_feed(
 @router.post("/me/calendar/feed/revoke", response_model=CalendarSettings)
 def revoke_my_feed(
     request: Request,
+    calendar: FeedCalendar = Query(default="choice"),
     db: Session = Depends(get_db),
     membership: Membership = Depends(current_membership),
 ):
-    row = _own_feed(db, membership)
+    row = _own_feed(db, membership, calendar)
     if row is not None:
         audit.record(
             db, audit.actor_from(request, membership=membership), row, "calendar.feed_revoked",
@@ -290,7 +318,7 @@ def read_feed(token: str, request: Request, db: Session = Depends(get_db)):
     if membership is None:
         _feed_not_found()
     today = date.today()
-    events = feed.collect(db, membership, language=row.language, today=today)
+    events = feed.collect(db, membership, language=row.language, today=today, calendar=row.calendar)
     body = feed.render_feed(events, language=row.language, today=today)
     now = datetime.now(timezone.utc)
     if row.last_fetched_at is None or now - row.last_fetched_at > _TOUCH_AFTER:

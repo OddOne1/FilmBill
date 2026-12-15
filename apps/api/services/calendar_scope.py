@@ -11,6 +11,10 @@ person already may see:
   plan);
 * `my_bookings` — the person's own crew bookings (their login is linked to a
   crew contact);
+* `crew` — everybody's scheduled and booked days, with their names
+  (`parties.view`); `equipment` — equipment bookings (`devices.view`) (COMP2).
+  Both are **opt-in**: a person who never chose gets neither, so a feed or a
+  connected calendar that existed before does not suddenly fill up;
 * `due_dates` — invoice due dates (`invoices.view`) and quote expiry
   (`quotes.view`).
 
@@ -38,8 +42,23 @@ STRIPS = "strips"
 DAYS = "days"
 MY_BOOKINGS = "my_bookings"
 DUE_DATES = "due_dates"
+CREW = "crew"
+EQUIPMENT = "equipment"
 #: In the order the screen shows them.
-CATEGORIES = (STRIPS, DAYS, MY_BOOKINGS, DUE_DATES)
+CATEGORIES = (STRIPS, DAYS, MY_BOOKINGS, CREW, EQUIPMENT, DUE_DATES)
+#: Not on until a person switches them on (see the module text).
+OPT_IN = (CREW, EQUIPMENT)
+
+#: The feed that follows the person's own choices; every other feed is one of
+#: the dashboard's calendars (COMP2) and shows what that calendar shows.
+CHOICE = "choice"
+FEED_CALENDARS: dict[str, tuple[str, ...]] = {
+    "company": (STRIPS, DAYS, CREW, EQUIPMENT, DUE_DATES),
+    "projects": (STRIPS, DAYS, DUE_DATES),
+    "people": (CREW,),
+    "equipment": (EQUIPMENT,),
+    "mine": (MY_BOOKINGS,),
+}
 
 MODE_FOLLOW = "follow"
 MODE_NONE = "none"
@@ -54,6 +73,10 @@ def available(db: Session, membership) -> list[str]:
     party = team_crew_service.linked_contact(db, membership.company_id, membership.user.id)
     if party is not None and party.is_crew:
         out.append(MY_BOOKINGS)
+    if membership.can("parties.view"):
+        out.append(CREW)
+    if membership.can("devices.view"):
+        out.append(EQUIPMENT)
     if membership.can("invoices.view") or membership.can("quotes.view"):
         out.append(DUE_DATES)
     return out
@@ -93,7 +116,9 @@ def load(db: Session, membership) -> Scope:
         .filter(CalendarSyncPrefs.user_id == membership.user.id)
         .first()
     )
-    global_categories = list(allowed) if prefs is None else clean(prefs.categories or [], allowed)
+    global_categories = (
+        [c for c in allowed if c not in OPT_IN] if prefs is None else clean(prefs.categories or [], allowed)
+    )
     rows = (
         scoped(db.query(CalendarProjectOverride), membership)
         .filter(CalendarProjectOverride.user_id == membership.user.id)
@@ -104,3 +129,26 @@ def load(db: Session, membership) -> Scope:
         global_categories=global_categories,
         overrides={row.project_id: (row.mode, list(row.categories or [])) for row in rows},
     )
+
+
+def feed_calendars(allowed: Iterable[str]) -> list[str]:
+    """The calendars this person may have an address for: those that would hold
+    at least one category they may have. `choice` (their own selection) is
+    always possible and not listed."""
+    allowed = set(allowed)
+    return [name for name, categories in FEED_CALENDARS.items() if allowed & set(categories)]
+
+
+def for_calendar(scope: Scope, calendar: str) -> Scope:
+    """The scope of one calendar's feed: the calendar's own categories, limited
+    to what the person may have, and no project choices (a calendar address
+    shows what its calendar shows). `choice` returns the person's own scope."""
+    if calendar == CHOICE:
+        return scope
+    wanted = set(FEED_CALENDARS[calendar])
+    # Their own bookings and the whole crew would show the same days twice.
+    if calendar == "company" and CREW in scope.allowed:
+        wanted.discard(MY_BOOKINGS)
+    elif calendar == "company":
+        wanted.add(MY_BOOKINGS)
+    return Scope(allowed=scope.allowed, global_categories=clean(wanted, scope.allowed), overrides={})

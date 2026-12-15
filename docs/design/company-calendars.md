@@ -1,6 +1,6 @@
 # Company-wide calendars — design and open questions
 
-**Status: Mathias answered all seven questions (2026-12-15, §9). COMP1 built (D297, prompt 77); COMP2 to COMP4 open.** Written from Mathias's ask: people who may see everything should get more calendars on the dashboard. A company-wide one with every project, a personal one with only what you are booked on, project calendars, and perhaps more company-wide ones: projects and general information, personal bookings, equipment bookings, and spaces. Builds on the dashboard calendar (DASH3, D289, `docs/design/dashboard.md`) and calendar sync (CAL1/CAL2, D294/D295, `docs/design/calendar-sync.md`). Per-item booking calendars on gear, crew and contacts belong to the thread "Rework crew and roles planning"; §6 says where the two meet.
+**Status: Mathias answered all seven questions (2026-12-15, §9). COMP1 built (D297, prompt 77); COMP2 built (D298, prompt 78); COMP3 and COMP4 open.** Written from Mathias's ask: people who may see everything should get more calendars on the dashboard. A company-wide one with every project, a personal one with only what you are booked on, project calendars, and perhaps more company-wide ones: projects and general information, personal bookings, equipment bookings, and spaces. Builds on the dashboard calendar (DASH3, D289, `docs/design/dashboard.md`) and calendar sync (CAL1/CAL2, D294/D295, `docs/design/calendar-sync.md`). Per-item booking calendars on gear, crew and contacts belong to the thread "Rework crew and roles planning"; §6 says where the two meet.
 
 Confidence tags: **[Certain]** read in this repo; **[Likely]** strong reference; **[Guessing]** filling a gap.
 
@@ -69,7 +69,7 @@ That thread owns the per-item **Bookings** tab on equipment items, on crew roles
 | Step | What | Needs |
 |---|---|---|
 | **COMP1** ✅ built | Presets, `crew` / `gear` layers, widget setting, legend, names/titles toggle (`hotels` and "and N more" left out, §3) | no migration; tests for every layer, permission and cross-company 404 |
-| **COMP2** | Sync: the new categories, one feed address per preset, settings screen | migration: `calendar` on `calendar_feed_tokens` |
+| **COMP2** ✅ built | Sync: the new categories (`crew`, `equipment`, opt-in), one feed address per calendar, settings screen | migration 0063: `calendar` on `calendar_feed_tokens` |
 | **COMP3** | Manual company entries ("office closed", a meeting), only if Q3 says yes | new table `company_events`, permission, audit |
 | **COMP4** | Spaces: "our space" flag on locations, the location selector offers them first, Spaces calendar, same-day warning | migration (one column on `locations`); D176/D179 amended |
 

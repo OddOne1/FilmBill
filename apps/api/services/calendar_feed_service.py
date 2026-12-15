@@ -25,10 +25,15 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from ..config import settings
+from ..models.catalog import Item
+from ..models.crew import OCCUPYING_STATUSES, CrewAssignment, CrewAssignmentDay
+from ..models.device import Device
+from ..models.gear import HOLDING_STATUSES, GearBooking, GearBookingDay
 from ..models.location import Location
+from ..models.party import Party
 from ..models.project import Project, ProjectBlock, ProjectDay, ProjectStop
 from . import calendar_scope as scope_service
-from . import dashboard_calendar, project_service, team_crew_service
+from . import dashboard_calendar, item_names, project_service, team_crew_service
 from .ics import UID_SUFFIX, IcsEvent, render
 from .permissions import scoped
 from .schedule_window import resolve_zone
@@ -249,6 +254,155 @@ def _bookings(ctx: _Context) -> list[IcsEvent]:
     return out
 
 
+def _crew(ctx: _Context) -> list[IcsEvent]:
+    """Everybody's scheduled and booked days, with the person's name: the
+    People calendar as a feed (COMP2). Needs `parties.view`, which is what
+    puts `crew` in `scope.allowed`; the names are what that person sees in
+    the app anyway. Declined and cancelled bookings are left out."""
+    rows = (
+        scoped(ctx.db.query(CrewAssignmentDay, CrewAssignment, Project.name), ctx.membership)
+        .join(CrewAssignment, CrewAssignment.id == CrewAssignmentDay.assignment_id)
+        .join(Project, Project.id == CrewAssignment.project_id)
+        .filter(
+            CrewAssignmentDay.is_active.is_(True),
+            CrewAssignmentDay.date >= ctx.start,
+            CrewAssignmentDay.date <= ctx.end,
+            CrewAssignment.status.in_(OCCUPYING_STATUSES),
+            Project.status != "archived",
+        )
+        .all()
+    )
+    rows = [r for r in rows if ctx.scope.allows(scope_service.CREW, r[1].project_id)]
+    if not rows:
+        return []
+    cid = ctx.membership.company_id
+    block_ids = {a.block_id for _, a, _ in rows}
+    blocks = {
+        b.id: b
+        for b in ctx.db.query(ProjectBlock).filter(
+            ProjectBlock.company_id == cid, ProjectBlock.id.in_(block_ids), ProjectBlock.is_active.is_(True)
+        )
+    }
+    pdays = {
+        (d.block_id, d.date): d
+        for d in ctx.db.query(ProjectDay).filter(
+            ProjectDay.company_id == cid, ProjectDay.block_id.in_(block_ids), ProjectDay.is_active.is_(True)
+        )
+    }
+    names = dict(
+        ctx.db.query(Party.id, Party.name).filter(Party.company_id == cid, Party.id.in_({a.party_id for _, a, _ in rows}))
+    )
+    role_ids = {a.role_item_id for _, a, _ in rows if a.role_item_id}
+    roles = (
+        dict(
+            ctx.db.query(Item.id, item_names.display_name_sql(Item.name_en, Item.name_de, ctx.language))
+            .filter(Item.company_id == cid, Item.id.in_(role_ids))
+            .all()
+        )
+        if role_ids
+        else {}
+    )
+    places = _places(
+        ctx.db,
+        ctx.membership,
+        [
+            (pdays.get((a.block_id, day.date)).location_id if pdays.get((a.block_id, day.date)) else None)
+            or (blocks[a.block_id].location_id if a.block_id in blocks else None)
+            for day, a, _ in rows
+        ],
+    )
+    out = []
+    for day, assignment, project_name in rows:
+        block = blocks.get(assignment.block_id)
+        if block is None:
+            continue
+        pday = pdays.get((block.id, day.date))
+        day_type = pday.type if pday else block.type
+        if day_type == _OFF:
+            continue
+        call = day.call_time or (pday.call_time if pday else None) or block.default_call_time
+        wrap = day.wrap_time or (pday.wrap_time if pday else None) or block.default_wrap_time
+        start, end, extra = _when(ctx, day.date, call, wrap)
+        kind = ctx.w.get(day_type, day_type)
+        url = ctx.link(f"/projects/{assignment.project_id}?tab=calendar&strip={block.id}")
+        place_id = (pday.location_id if pday else None) or block.location_id
+        booked = assignment.status == "booked"
+        out.append(
+            IcsEvent(
+                uid=f"crew-{assignment.id}-{day.date:%Y%m%d}{UID_SUFFIX}",
+                summary=_join(names.get(assignment.party_id), roles.get(assignment.role_item_id), project_name),
+                start=start,
+                end=end,
+                description=_join(kind, ctx.w["booked"] if booked else ctx.w["scheduled"], extra, url, sep="\n"),
+                location=places.get(place_id) or (pday.location if pday else None) or block.location,
+                url=url,
+                status="CONFIRMED" if booked else "TENTATIVE",
+                category=scope_service.CREW,
+                project_id=assignment.project_id,
+            )
+        )
+    return out
+
+
+def _gear(ctx: _Context) -> list[IcsEvent]:
+    """Equipment bookings: one all-day entry per booking and run of
+    consecutive days, with the item, how many and the project (the
+    Equipment calendar as a feed, COMP2). Needs `devices.view`. Cancelled
+    bookings and unticked days are left out."""
+    query = (
+        ctx.db.query(GearBookingDay.date, GearBooking, Project.name)
+        .select_from(GearBookingDay)
+        .join(GearBooking, GearBooking.id == GearBookingDay.booking_id)
+        .join(Project, Project.id == GearBooking.project_id)
+    )
+    rows = (
+        scoped(query, ctx.membership)
+        .filter(
+            GearBookingDay.is_active.is_(True),
+            GearBookingDay.date >= ctx.start,
+            GearBookingDay.date <= ctx.end,
+            GearBooking.status.in_(HOLDING_STATUSES),
+            Project.status != "archived",
+        )
+        .order_by(GearBooking.id, GearBookingDay.date)
+        .all()
+    )
+    rows = [r for r in rows if ctx.scope.allows(scope_service.EQUIPMENT, r[1].project_id)]
+    if not rows:
+        return []
+    devices = dict(
+        ctx.db.query(Device.id, Device.name).filter(
+            Device.company_id == ctx.membership.company_id, Device.id.in_({b.device_id for _, b, _ in rows})
+        )
+    )
+    runs: list[list] = []  # [booking, project name, first day, last day]
+    for day, booking, project_name in rows:
+        last = runs[-1] if runs else None
+        if last and last[0].id == booking.id and (day - last[3]).days == 1:
+            last[3] = day
+        else:
+            runs.append([booking, project_name, day, day])
+    out = []
+    for booking, project_name, first, last in runs:
+        item = devices.get(booking.device_id) or ""
+        url = ctx.link(f"/projects/{booking.project_id}?tab=calendar&strip={booking.block_id}")
+        booked = booking.status == "booked"
+        out.append(
+            IcsEvent(
+                uid=f"gear-{booking.id}-{first:%Y%m%d}{UID_SUFFIX}",
+                summary=_join(f"{item} ×{booking.quantity}" if booking.quantity > 1 else item, project_name),
+                start=first,
+                end=last,
+                description=_join(ctx.w["booked"] if booked else ctx.w["scheduled"], url, sep="\n"),
+                url=url,
+                status="CONFIRMED" if booked else "TENTATIVE",
+                category=scope_service.EQUIPMENT,
+                project_id=booking.project_id,
+            )
+        )
+    return out
+
+
 def _due(ctx: _Context) -> list[IcsEvent]:
     out = []
     for event in dashboard_calendar._due(ctx.db, ctx.membership, ctx.start, ctx.end, None, ctx.today):
@@ -271,9 +425,19 @@ def _due(ctx: _Context) -> list[IcsEvent]:
     return out
 
 
-def collect(db: Session, membership, *, language: str = "en", today: Optional[date] = None) -> list[IcsEvent]:
+def collect(
+    db: Session,
+    membership,
+    *,
+    language: str = "en",
+    today: Optional[date] = None,
+    calendar: str = scope_service.CHOICE,
+) -> list[IcsEvent]:
+    """The entries of a person's feed. `calendar` is `choice` (what the person
+    chose in Settings → Calendars) or one of the dashboard's calendars, whose
+    address shows what that calendar shows."""
     today = today or date.today()
-    scope = scope_service.load(db, membership)
+    scope = scope_service.for_calendar(scope_service.load(db, membership), calendar)
     ctx = _Context(
         db=db,
         membership=membership,
@@ -291,6 +455,10 @@ def collect(db: Session, membership, *, language: str = "en", today: Optional[da
         events += _days(ctx)
     if scope_service.MY_BOOKINGS in scope.allowed:
         events += _bookings(ctx)
+    if scope_service.CREW in scope.allowed:
+        events += _crew(ctx)
+    if scope_service.EQUIPMENT in scope.allowed:
+        events += _gear(ctx)
     if scope_service.DUE_DATES in scope.allowed:
         events += _due(ctx)
 
