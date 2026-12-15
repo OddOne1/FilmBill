@@ -221,3 +221,139 @@ def test_a_person_outside_the_company_gets_404(pg_client, world):
     stranger = make_user(world["db"], "cal-stranger@example.com")
     world["db"].commit()
     _get(pg_client, world, user=stranger, expect=404)
+
+
+# ─── The calendars (COMP1): company, people, equipment, mine ───────────────
+
+
+def _role(world, name="Kameramann"):
+    from .company_factories import make_item
+
+    return make_item(world["db"], world["company"], sku="LAB-1", name_de=name, name_en=name, kind="labor")
+
+
+def _crew(world, block, name, status="booked", dates=(date(2026, 6, 3),), role=None, company=None):
+    company = company or world["company"]
+    party = make_party(world["db"], company, type="person", name=name, is_crew=True)
+    make_crew_assignment(world["db"], company, world["project"] if company is world["company"] else block.project, block, party, status=status, dates=dates, role=role)
+    return party
+
+
+def _gear(world, block, name="Alexa 35", quantity=2, status="booked", dates=(date(2026, 6, 3),)):
+    from .company_factories import make_device, make_gear_booking
+
+    device = make_device(world["db"], world["company"], name=name)
+    return make_gear_booking(world["db"], world["company"], world["project"], block, device, quantity=quantity, status=status, dates=dates)
+
+
+def _kinds(body):
+    return sorted({e["kind"] for e in body["events"]})
+
+
+def test_the_company_calendar_shows_days_crew_and_equipment_together(pg_client, world):
+    block = _strip(world, 3, 4)
+    _crew(world, block, "Mia", role=_role(world))
+    _gear(world, block)
+    body = _get(pg_client, world, calendar="company")
+    assert _kinds(body) == ["crew_day", "day", "gear_day"]
+    crew = next(e for e in body["events"] if e["kind"] == "crew_day")
+    assert (crew["date"], crew["label"], crew["person"], crew["detail"], crew["status"]) == (
+        "2026-06-03", "Spot Sommer", "Mia", "Kameramann", "booked",
+    )
+    gear = next(e for e in body["events"] if e["kind"] == "gear_day")
+    assert (gear["date"], gear["label"], gear["detail"], gear["quantity"], gear["status"]) == (
+        "2026-06-03", "Alexa 35", "Spot Sommer", 2, "booked",
+    )
+
+
+def test_the_people_calendar_shows_only_crew_and_the_equipment_calendar_only_gear(pg_client, world):
+    block = _strip(world, 3, 3)
+    _crew(world, block, "Mia")
+    _gear(world, block)
+    assert _kinds(_get(pg_client, world, calendar="people")) == ["crew_day"]
+    assert _kinds(_get(pg_client, world, calendar="equipment")) == ["gear_day"]
+
+
+def test_the_default_calendar_is_still_projects_and_due_dates(pg_client, world):
+    block = _strip(world, 3, 3)
+    _crew(world, block, "Mia")
+    _gear(world, block)
+    assert _kinds(_get(pg_client, world)) == ["day"]
+
+
+def test_titles_hide_the_names_but_keep_the_roles(pg_client, world):
+    block = _strip(world, 3, 3)
+    _crew(world, block, "Mia", role=_role(world))
+    event = _get(pg_client, world, calendar="people", names="false")["events"][0]
+    assert event["person"] is None
+    assert event["detail"] == "Kameramann"
+
+
+def test_declined_and_cancelled_bookings_and_retired_days_are_left_out(pg_client, world):
+    from apps.api.models.crew import CrewAssignmentDay
+    from apps.api.models.gear import GearBookingDay
+
+    block = _strip(world, 3, 3)
+    _crew(world, block, "Absage", status="declined")
+    _crew(world, block, "Storno", status="cancelled")
+    kept = _crew(world, block, "Dabei", status="scheduled")
+    retired = _gear(world, block, name="Retired day")
+    cancelled = _gear(world, block, name="Cancelled", status="cancelled")
+    world["db"].query(GearBookingDay).filter(GearBookingDay.booking_id == retired.id).update({"is_active": False})
+    world["db"].commit()
+    people = _get(pg_client, world, calendar="people")
+    assert [(e["person"], e["status"]) for e in people["events"]] == [("Dabei", "scheduled")]
+    assert kept is not None and cancelled is not None
+    assert _get(pg_client, world, calendar="equipment")["events"] == []
+
+
+def test_a_person_without_the_crew_list_gets_a_404_for_the_people_calendar(pg_client, world):
+    block = _strip(world, 3, 3)
+    _crew(world, block, "Mia")
+    staff = _member(world, CompanyRole.staff, "cal-staff-people@example.com")
+    _get(pg_client, world, user=staff, calendar="people", expect=404)
+    tax_advisor = _member(world, CompanyRole.tax_advisor, "cal-tax-equipment@example.com")
+    _get(pg_client, world, user=tax_advisor, calendar="equipment", expect=404)
+
+
+def test_staff_see_no_colleague_on_the_company_calendar_but_do_see_equipment(pg_client, world):
+    block = _strip(world, 3, 3)
+    _crew(world, block, "Mia")
+    _gear(world, block)
+    staff = _member(world, CompanyRole.staff, "cal-staff-company@example.com")
+    body = _get(pg_client, world, user=staff, calendar="company")
+    assert _kinds(body) == ["gear_day"]
+    assert "Mia" not in str(body)
+
+
+def test_mine_shows_a_planners_own_booked_days_and_nothing_else(pg_client, world):
+    block = _strip(world, 3, 4)
+    me = make_party(world["db"], world["company"], type="person", name="Boss", is_crew=True)
+    me.user_id = world["owner"].id
+    world["db"].commit()
+    make_crew_assignment(world["db"], world["company"], world["project"], block, me, status="booked", dates=[date(2026, 6, 4)])
+    _crew(world, block, "Mia")
+    _gear(world, block)
+    assert _facts(_get(pg_client, world, calendar="mine")) == [("2026-06-04", "my_day", "Spot Sommer", "shoot")]
+
+
+def test_another_companys_bookings_never_show_on_any_calendar(pg_client, world):
+    from apps.api.tests.company_factories import make_device, make_gear_booking
+
+    foreign_project = make_project(world["db"], world["other"], name="Fremdprojekt", project_number="PRJ-9")
+    foreign_block = make_project_block(world["db"], world["other"], foreign_project, start_date=date(2026, 6, 3), end_date=date(2026, 6, 3))
+    party = make_party(world["db"], world["other"], type="person", name="Fremd", is_crew=True)
+    make_crew_assignment(world["db"], world["other"], foreign_project, foreign_block, party, status="booked", dates=[date(2026, 6, 3)])
+    device = make_device(world["db"], world["other"], name="Fremdkamera")
+    make_gear_booking(world["db"], world["other"], foreign_project, foreign_block, device, status="booked", dates=[date(2026, 6, 3)])
+    for calendar in ("company", "people", "equipment", "projects", "mine"):
+        assert _get(pg_client, world, calendar=calendar)["events"] == [], calendar
+    # …and it shows, for the same person, on the calendar of the company it belongs to.
+    assert _kinds(_get(pg_client, world, company="other", calendar="company")) == ["crew_day", "day", "gear_day"]
+
+
+def test_one_project_limits_crew_and_equipment_too(pg_client, world):
+    block = _strip(world, 3, 3)
+    _crew(world, block, "Mia")
+    second = make_project(world["db"], world["company"], name="Zweites", project_number="PRJ-2")
+    assert _get(pg_client, world, calendar="company", project_id=str(second.id))["events"] == []

@@ -90,7 +90,8 @@ class DashboardResponse(BaseModel):
     catalogue: list[CatalogueEntry]
 
 
-CalendarKind = Literal["day", "my_day", "invoice_due", "quote_expires"]
+CalendarKind = Literal["day", "my_day", "invoice_due", "quote_expires", "crew_day", "gear_day"]
+CalendarName = Literal["company", "projects", "people", "equipment", "mine"]
 
 
 class CalendarEvent(BaseModel):
@@ -106,6 +107,12 @@ class CalendarEvent(BaseModel):
     #: prep, shoot, travel, wrap, post or office, for `day` and `my_day`.
     day_type: str | None = None
     project_id: uuid.UUID | None = None
+    #: `crew_day`, `gear_day`: `scheduled` or `booked`.
+    status: str | None = None
+    #: `crew_day`: who, when the calendar shows names.
+    person: str | None = None
+    #: `gear_day`: how many.
+    quantity: int | None = None
 
 
 class CalendarResponse(BaseModel):

@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from ..models.company import CompanyRole
 from ..models.dashboard import UserDashboard
 from ..models.project import Project
+from . import dashboard_calendar as calendar_presets
 from .permissions import scoped
 
 #: Three widths on a three-column grid: a third, two thirds, the whole row.
@@ -56,6 +57,14 @@ class Setting:
     choices: tuple[Any, ...] = ()
     default: Any = None
     kind: str = "choice"
+    #: A choice that needs a permission: `{value: permission}`. A person
+    #: without it is not offered the choice and cannot save it (the calendar's
+    #: People and Equipment, COMP1). Choices not listed are open to everybody.
+    needs: tuple[tuple[Any, str], ...] = ()
+
+    def choices_for(self, membership) -> tuple[Any, ...]:
+        locked = dict(self.needs)
+        return tuple(c for c in self.choices if c not in locked or membership.can(locked[c]))
 
 
 @dataclass(frozen=True)
@@ -84,7 +93,18 @@ REGISTRY: dict[str, Widget] = {
             "calendar",
             "company.view",
             default_size="S",
-            settings=(_PROJECT, Setting("days", _ON_OFF, "on"), Setting("due", _ON_OFF, "on")),
+            settings=(
+                Setting(
+                    "calendar",
+                    tuple(calendar_presets.PRESETS),
+                    calendar_presets.DEFAULT_PRESET,
+                    needs=tuple(calendar_presets.PRESET_PERMISSION.items()),
+                ),
+                _PROJECT,
+                Setting("days", _ON_OFF, "on"),
+                Setting("due", _ON_OFF, "on"),
+                Setting("names", ("names", "titles"), "names"),
+            ),
         ),
     )
 }
@@ -108,7 +128,7 @@ def available(membership) -> list[Widget]:
     return [w for w in REGISTRY.values() if membership.can(w.permission)]
 
 
-def _settings_with_defaults(widget: Widget, given: Optional[dict]) -> dict:
+def _settings_with_defaults(widget: Widget, given: Optional[dict], membership=None) -> dict:
     given = given or {}
     out = {}
     for setting in widget.settings:
@@ -116,7 +136,8 @@ def _settings_with_defaults(widget: Widget, given: Optional[dict]) -> dict:
         if setting.kind == "project":
             out[setting.key] = value if _is_project_value(value) else setting.default
         else:
-            out[setting.key] = value if value in setting.choices else setting.default
+            allowed = setting.choices_for(membership) if membership is not None else setting.choices
+            out[setting.key] = value if value in allowed else setting.default
     return out
 
 
@@ -143,12 +164,12 @@ def _project_visible(db: Session, membership, value: str) -> bool:
     return scoped(db.query(Project.id), membership).filter(Project.id == uuid.UUID(value)).first() is not None
 
 
-def _entry(widget: Widget, *, id: str, size: Optional[str] = None, settings: Optional[dict] = None) -> dict:
+def _entry(widget: Widget, *, id: str, size: Optional[str] = None, settings: Optional[dict] = None, membership=None) -> dict:
     return {
         "id": id,
         "type": widget.type,
         "size": size if size in SIZES else widget.default_size,
-        "settings": _settings_with_defaults(widget, settings),
+        "settings": _settings_with_defaults(widget, settings, membership),
     }
 
 
@@ -156,7 +177,7 @@ def default_layout(membership) -> dict:
     allowed = {w.type: w for w in available(membership)}
     types = _DEFAULTS.get(membership.role, _FALLBACK)
     return {
-        "widgets": [_entry(allowed[t], id=f"w{i + 1}") for i, t in enumerate(t for t in types if t in allowed)]
+        "widgets": [_entry(allowed[t], id=f"w{i + 1}", membership=membership) for i, t in enumerate(t for t in types if t in allowed)]
     }
 
 
@@ -175,7 +196,7 @@ def clean(membership, layout: Optional[dict]) -> dict:
         if widget is None or not isinstance(widget_id, str) or widget_id in seen:
             continue
         seen.add(widget_id)
-        out.append(_entry(widget, id=widget_id, size=raw.get("size"), settings=raw.get("settings")))
+        out.append(_entry(widget, id=widget_id, size=raw.get("size"), settings=raw.get("settings"), membership=membership))
     return {"widgets": out[:MAX_WIDGETS]}
 
 
@@ -223,9 +244,9 @@ def save_layout(db: Session, membership, widgets: list[dict]) -> dict:
                     raise DashboardError("One widget has an option it cannot take. Choose one from its list.")
                 if not _project_visible(db, membership, value):
                     raise DashboardError("One widget points at a project you cannot see. Choose another project, or all projects.")
-            elif value not in setting.choices:
+            elif value not in setting.choices_for(membership):
                 raise DashboardError("One widget has an option it cannot take. Choose one from its list.")
-        out.append(_entry(widget, id=widget_id, size=raw["size"], settings=given))
+        out.append(_entry(widget, id=widget_id, size=raw["size"], settings=given, membership=membership))
     layout = {"widgets": out}
     row = _row(db, membership)
     if row is None:

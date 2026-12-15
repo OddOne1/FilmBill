@@ -9,7 +9,7 @@ import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useCompanyStore } from '@/stores/company-store'
 import { useT } from '@/components/shared/i18n-provider'
-import { CHOICE_LABELS, SETTING_LABELS, WIDGET_VIEWS } from '@/lib/dashboard/registry'
+import { CALENDAR_TITLES, CHOICE_LABELS, SETTING_LABELS, WIDGET_VIEWS } from '@/lib/dashboard/registry'
 import { SIZES } from '@/lib/dashboard/layout'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { DashboardCatalogueEntry, DashboardSize, DashboardWidgetEntry, ProjectPage } from '@/types'
@@ -112,7 +112,8 @@ export function WidgetFrame({ widget, catalogue, editing, isFirst, isLast, onMov
   const Icon = view.icon
   // The controls name the widget by its plain title; the header adds the
   // project when the widget shows only one ("Calendar – Spot Sommer").
-  const title = t(view.title)
+  const calendarTitle = widget.type === 'calendar' ? CALENDAR_TITLES[String(widget.settings.calendar)] : undefined
+  const title = t(calendarTitle ?? view.title)
   const heading = scope ? t('dashboard.widgetForProject', { widget: title, project: scope }) : title
 
   return (
@@ -180,6 +181,8 @@ export function WidgetFrame({ widget, catalogue, editing, isFirst, isLast, onMov
             </select>
           </label>
           {catalogue?.settings.map((setting) => {
+            // Crew names only matter where crew are drawn.
+            if (widget.type === 'calendar' && setting.key === 'names' && !['company', 'people'].includes(String(widget.settings.calendar))) return null
             const label = SETTING_LABELS[setting.key]
             if (setting.kind === 'project') {
               return (

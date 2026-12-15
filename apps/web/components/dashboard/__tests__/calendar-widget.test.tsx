@@ -71,7 +71,7 @@ describe('the Calendar widget', () => {
   it('asks for the six-week grid around the month, with both layers on', async () => {
     view()
     await screen.findByText('Nothing planned on this day.')
-    expect(server.gets).toEqual(['/dashboard/calendar?start=2026-05-25&end=2026-07-05&days=true&due=true'])
+    expect(server.gets).toEqual(['/dashboard/calendar?start=2026-05-25&end=2026-07-05&days=true&due=true&calendar=projects&names=true'])
     expect(screen.getByText('June 2026')).toBeInTheDocument()
   })
 
@@ -114,7 +114,7 @@ describe('the Calendar widget', () => {
     view()
     await screen.findByText('Nothing planned on this day.')
     await user.click(screen.getByRole('button', { name: 'Next month' }))
-    await waitFor(() => expect(server.gets).toContain('/dashboard/calendar?start=2026-06-29&end=2026-08-09&days=true&due=true'))
+    await waitFor(() => expect(server.gets).toContain('/dashboard/calendar?start=2026-06-29&end=2026-08-09&days=true&due=true&calendar=projects&names=true'))
     expect(screen.getByText('July 2026')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Today' }))
     expect(screen.getByText('June 2026')).toBeInTheDocument()
@@ -123,7 +123,7 @@ describe('the Calendar widget', () => {
   it('sends the project and the layers it was set to', async () => {
     view({ project: 'p-77', days: 'off', due: 'on' })
     await screen.findByText('Nothing planned on this day.')
-    expect(server.gets).toEqual(['/dashboard/calendar?start=2026-05-25&end=2026-07-05&days=false&due=true&project_id=p-77'])
+    expect(server.gets).toEqual(['/dashboard/calendar?start=2026-05-25&end=2026-07-05&days=false&due=true&calendar=projects&names=true&project_id=p-77'])
   })
 
   it('says so itself when it cannot load, and offers a retry', async () => {
@@ -141,5 +141,49 @@ describe('the Calendar widget', () => {
     expect(screen.getByRole('button', { name: /Montag, 15\. Juni, 1 Eintrag/ })).toBeInTheDocument()
     const days = within(document.body).getAllByText(/^(Mo|Di|Mi|Do|Fr|Sa|So)\.?$/)
     expect(days.length).toBe(7)
+  })
+
+  it('asks for the calendar and the way crew are shown that it was set to', async () => {
+    view({ project: 'all', days: 'on', due: 'on', calendar: 'people', names: 'titles' })
+    await screen.findByText('Nothing planned on this day.')
+    expect(server.gets).toEqual(['/dashboard/calendar?start=2026-05-25&end=2026-07-05&days=true&due=true&calendar=people&names=false'])
+  })
+
+  it('writes a crew booking with the name, the role and whether it is confirmed', async () => {
+    server.events = [ev({ kind: 'crew_day', label: 'Spot Sommer', detail: 'DoP', person: 'Mia Berger', status: 'scheduled', day_type: null })]
+    view({ calendar: 'people' })
+    expect(await screen.findByText('Mia Berger is on Spot Sommer')).toBeInTheDocument()
+    expect(screen.getByText('DoP · Not yet confirmed')).toBeInTheDocument()
+  })
+
+  it('writes a crew booking by its role when names are off, and never invents a name', async () => {
+    server.events = [ev({ kind: 'crew_day', label: 'Spot Sommer', detail: 'DoP', person: null, status: 'booked', day_type: null })]
+    view({ calendar: 'people', names: 'titles' })
+    expect(await screen.findByText('DoP is on Spot Sommer')).toBeInTheDocument()
+    expect(screen.getByText('Booked')).toBeInTheDocument()
+  })
+
+  it('writes an equipment booking with the item, how many and the project', async () => {
+    server.events = [ev({ kind: 'gear_day', label: 'Alexa 35', detail: 'Spot Sommer', quantity: 2, status: 'booked', day_type: null })]
+    view({ calendar: 'equipment' })
+    expect(await screen.findByText('Alexa 35 (×2) for Spot Sommer')).toBeInTheDocument()
+  })
+
+  it('explains the dots, but only the kinds that are on the page', async () => {
+    server.events = [
+      ev({ kind: 'crew_day', label: 'Spot Sommer', detail: 'DoP', person: 'Mia', status: 'booked', day_type: null }),
+      ev({ kind: 'gear_day', label: 'Alexa 35', detail: 'Spot Sommer', quantity: 1, status: 'booked', day_type: null }),
+    ]
+    view({ calendar: 'company' })
+    await screen.findByText('Mia is on Spot Sommer')
+    const legend = screen.getByRole('list', { name: 'Calendar' })
+    expect(within(legend).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Crew', 'Equipment'])
+  })
+
+  it('writes the new entries in German', async () => {
+    server.events = [ev({ kind: 'gear_day', label: 'Alexa 35', detail: 'Spot Sommer', quantity: 2, status: 'scheduled', day_type: null })]
+    view({ calendar: 'equipment' }, 'de')
+    expect(await screen.findByText('Alexa 35 (×2) für Spot Sommer')).toBeInTheDocument()
+    expect(screen.getByText('Noch nicht bestätigt')).toBeInTheDocument()
   })
 })
