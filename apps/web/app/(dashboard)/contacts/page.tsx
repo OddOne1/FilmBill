@@ -13,9 +13,7 @@ import type { PartyPage } from '@/types'
 import {
   ColumnPicker,
   ContactsTable,
-  availableColumns,
-  loadHiddenColumns,
-  type ColumnKey,
+  useContactColumns,
 } from './contacts-table'
 import { NewPartyPanel } from './new-contact-panel'
 import { CrewTab } from './crew-tab'
@@ -77,12 +75,10 @@ export default function ContactsPage() {
   const [error, setError] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [adding, setAdding] = React.useState(false)
-  // Read after mount: `localStorage` does not exist during the server render.
-  const [hidden, setHidden] = React.useState<ColumnKey[]>([])
-  React.useEffect(() => setHidden(loadHiddenColumns()), [])
   const crewTab = tab === 'crew'
-  const allowed = availableColumns(canEdit)
-  const columns = allowed.filter((column) => column.fixed || !hidden.includes(column.key))
+  // Order and hidden columns are per user (profile), cached in this browser.
+  const columnPrefs = useContactColumns(canEdit)
+  const columns = columnPrefs.visible
 
   const refresh = React.useCallback(
     async (spinner = false) => {
@@ -193,7 +189,7 @@ export default function ContactsPage() {
           />
           {t('ct.showArchived')}
         </label>
-        {!crewTab && <ColumnPicker columns={allowed} hidden={hidden} onChange={setHidden} />}
+        {!crewTab && <ColumnPicker columns={columnPrefs.ordered} hidden={columnPrefs.hidden} onChange={columnPrefs.change} />}
       </div>
 
       {adding && (
@@ -235,7 +231,7 @@ export default function ContactsPage() {
         </p>
       ) : (
         <div className="mt-4">
-          <ContactsTable parties={page?.parties ?? []} columns={columns} />
+          <ContactsTable parties={page?.parties ?? []} columns={columns} onReorder={columnPrefs.reorderVisible} />
           <p className="pt-2 text-xs text-text-tertiary">
             {t('ct.total', { count: page?.total ?? 0 })}
           </p>

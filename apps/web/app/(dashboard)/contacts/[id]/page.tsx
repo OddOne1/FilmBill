@@ -8,7 +8,6 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { AlertTriangle, Loader2, ShieldQuestion } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
-import { RolePicker } from '@/components/shared/role-picker'
 import { HierarchyTab } from '../hierarchy'
 import { CrewRolesSection } from './crew-roles'
 import { UnavailabilitySection } from './unavailability'
@@ -229,15 +228,18 @@ export default function PartyDetailPage() {
       <div className="mt-6 grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div>
           {tab === 'basics' && (
-            <BasicsTab party={party} resolved={resolved} canEdit={canEdit} onSaved={refresh} />
-          )}
-          {tab === 'basics' && party.is_crew && (
-            <CrewRolesSection
-              partyId={party.id}
-              partyName={party.name}
-              canEdit={canEdit}
-              onChanged={() => void refresh()}
-            />
+            <BasicsTab party={party} resolved={resolved} canEdit={canEdit} onSaved={refresh}>
+              {/* Roles & rates sit between the fields and Save, so Save is the
+                  last thing of the whole form (Mathias, 2026-12-15). */}
+              {party.is_crew && (
+                <CrewRolesSection
+                  partyId={party.id}
+                  partyName={party.name}
+                  canEdit={canEdit}
+                  onChanged={() => void refresh()}
+                />
+              )}
+            </BasicsTab>
           )}
           {tab === 'basics' && party.is_crew && (
             <UnavailabilitySection partyId={party.id} partyName={party.name} canEdit={canEdit} />
@@ -310,11 +312,14 @@ function BasicsTab({
   resolved,
   canEdit,
   onSaved,
+  children,
 }: {
   party: Party
   resolved: ResolvedRecipient
   canEdit: boolean
   onSaved: () => Promise<void>
+  /** Rendered after the fields and before Save (the Roles & rates section). */
+  children?: React.ReactNode
 }) {
   const t = useT()
   const [draft, setDraft] = React.useState({
@@ -443,9 +448,6 @@ function BasicsTab({
             .filter(Boolean)
             .join(', ') || '—'}
         </Row>
-        {party.is_crew && (
-          <Row label={t('cd.b.crewRoles')}>{(party.tags ?? []).join(', ') || '—'}</Row>
-        )}
         <Row label={t('cd.b.number')}>{party.party_number ?? '—'}</Row>
         <Row label={t('cd.b.terms')}>
           <Inherited
@@ -458,6 +460,7 @@ function BasicsTab({
               : '—'}
           </Inherited>
         </Row>
+        {children}
       </div>
     )
   }
@@ -625,19 +628,6 @@ function BasicsTab({
           </label>
         ))}
       </fieldset>
-      {draft.is_crew && (
-        <div className="text-xs font-medium text-text-secondary">
-          <label htmlFor="party-crew-roles">{t('cd.b.crewRoles')}</label>
-          <div className="mt-1">
-            <RolePicker
-              id="party-crew-roles"
-              value={draft.tags}
-              onChange={(tags) => setDraft({ ...draft, tags })}
-              suggestions={[]}
-            />
-          </div>
-        </div>
-      )}
       <label className="block text-xs font-medium text-text-secondary">
         {t('cd.b.number')}
         <Input
@@ -650,6 +640,8 @@ function BasicsTab({
           className="mt-1"
         />
       </label>
+
+      {children}
 
       {error && (
         <p

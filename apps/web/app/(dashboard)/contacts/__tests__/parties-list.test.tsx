@@ -21,6 +21,8 @@ import PartiesPage from '../page'
 import { CHIP_CLASS, DROP, MAX_CHIPS } from '../contacts-table'
 import { findPartyWords } from '@/test/user-words'
 import { useCompanyStore } from '@/stores/company-store'
+import { useAuthStore } from '@/stores/auth-store'
+import { orderColumns, COLUMNS } from '../contacts-table'
 import type { Party, PartyPage } from '@/types'
 
 /**
@@ -578,6 +580,77 @@ describe('the layout that uses the window (P1b-4 part 4)', () => {
     window.localStorage.clear()
   })
 
+  it('shows a Date added column, from the contact’s created_at', async () => {
+    mockApi([makeParty({ created_at: '2026-10-23T08:00:00Z' })])
+    render(<PartiesPage />)
+    await screen.findByText('ORF')
+    expect(screen.getByTestId('contacts-th-created_at')).toHaveTextContent('Date added')
+    expect(screen.getByTestId('contacts-td-created_at-p1')).toHaveTextContent(/2026/)
+  })
+
+  it('moves a column left or right from the picker and keeps the order', async () => {
+    window.localStorage.clear()
+    mockApi()
+    const first = render(<PartiesPage />)
+    await screen.findByText('ORF')
+    const order = () =>
+      within(screen.getByTestId('contacts-table'))
+        .getAllByRole('columnheader')
+        .map((th) => th.getAttribute('data-testid'))
+    const before = order()
+    expect(before.indexOf('contacts-th-created_at')).toBeGreaterThan(before.indexOf('contacts-th-tags'))
+    fireEvent.click(screen.getByTestId('contacts-columns'))
+    // Date added one step left of where it was: now ahead of Tags.
+    fireEvent.click(screen.getByTestId('contacts-column-left-created_at'))
+    const after = order()
+    expect(after.indexOf('contacts-th-created_at')).toBeLessThan(after.indexOf('contacts-th-tags'))
+    // The first column cannot go further left (the control says so by being off).
+    expect(screen.getByTestId('contacts-column-left-number')).toBeDisabled()
+    first.unmount()
+
+    // Another visit in the same browser: same order.
+    render(<PartiesPage />)
+    await screen.findByText('ORF')
+    expect(order()).toEqual(after)
+    window.localStorage.clear()
+  })
+
+  it('saves the choice on the signed-in user and prefers it to the browser’s memory', async () => {
+    window.localStorage.clear()
+    useAuthStore.setState({
+      user: { id: 'u1', preferences: {} } as never,
+      isAuthenticated: true,
+    })
+    mockApi()
+    vi.mocked(api.patch).mockResolvedValue({} as never)
+    const first = render(<PartiesPage />)
+    await screen.findByText('ORF')
+    fireEvent.click(screen.getByTestId('contacts-columns'))
+    fireEvent.click(screen.getByTestId('contacts-column-right-number'))
+    fireEvent.click(screen.getByTestId('contacts-column-email'))
+    await waitFor(() =>
+      expect(vi.mocked(api.patch)).toHaveBeenLastCalledWith('/auth/me/preferences', {
+        'contacts.columns': expect.objectContaining({ hidden: ['email'] }),
+      }),
+    )
+    const sent = vi.mocked(api.patch).mock.calls.at(-1)?.[1] as {
+      'contacts.columns': { order: string[]; hidden: string[] }
+    }
+    expect(sent['contacts.columns'].order.slice(0, 2)).toEqual(['name', 'number'])
+    first.unmount()
+
+    // Another browser: nothing in storage, the profile still decides.
+    window.localStorage.clear()
+    render(<PartiesPage />)
+    await screen.findByText('ORF')
+    expect(screen.queryByTestId('contacts-th-email')).not.toBeInTheDocument()
+    const heads = within(screen.getByTestId('contacts-table'))
+      .getAllByRole('columnheader')
+      .map((th) => th.getAttribute('data-testid'))
+    expect(heads.slice(0, 2)).toEqual(['contacts-th-name', 'contacts-th-number'])
+    useAuthStore.setState({ user: null, isAuthenticated: false })
+  })
+
   it('storage that refuses to work never breaks the list', async () => {
     const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('SecurityError')
@@ -703,5 +776,28 @@ describe('Add people now (P1b-4 part 5)', () => {
     fireEvent.click(screen.getByTestId('parties-new'))
     fireEvent.change(await screen.findByLabelText('What kind'), { target: { value: 'person' } })
     expect(screen.queryByTestId('parties-new-add-person')).not.toBeInTheDocument()
+  })
+})
+
+describe('orderColumns', () => {
+  const keys = (order: string[], allowed = COLUMNS) =>
+    orderColumns(allowed, order as never).map((column) => column.key)
+
+  it('follows a stored order and keeps every allowed column once', () => {
+    const all = COLUMNS.map((c) => c.key)
+    const result = keys(['email', ...all.filter((key) => key !== 'email')])
+    expect(result.slice(0, 2)).toEqual(['email', all[0]])
+    expect([...result].sort()).toEqual(COLUMNS.map((c) => c.key).sort())
+  })
+
+  it('puts a column the person has not placed yet at its default place', () => {
+    const stored = COLUMNS.map((c) => c.key).filter((key) => key !== 'created_at')
+    const result = keys(stored)
+    expect(result.indexOf('created_at')).toBe(COLUMNS.findIndex((c) => c.key === 'created_at'))
+  })
+
+  it('drops a column the viewer may no longer see', () => {
+    const allowed = COLUMNS.filter((c) => !c.restricted)
+    expect(keys(['vat', 'name'], allowed)).not.toContain('vat')
   })
 })

@@ -4,7 +4,6 @@ import * as React from 'react'
 import Link from 'next/link'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
-import { RolePicker } from '@/components/shared/role-picker'
 import {
   EMPTY_PERSON_NAME,
   PersonNameFields,
@@ -142,7 +141,6 @@ interface PersonDraft extends PersonName {
   email: string
   phone: string
   is_crew: boolean
-  tags: string[]
 }
 
 const EMPTY_PERSON: PersonDraft = {
@@ -152,7 +150,6 @@ const EMPTY_PERSON: PersonDraft = {
   email: '',
   phone: '',
   is_crew: false,
-  tags: [],
 }
 
 function AddChildDialog({
@@ -191,7 +188,6 @@ function AddChildDialog({
               email: person.email.trim() || null,
               phone: person.phone.trim() || null,
               is_crew: person.is_crew,
-              tags: person.is_crew ? person.tags : [],
             }
           : {
               type: 'department',
@@ -278,19 +274,6 @@ function AddChildDialog({
             />
             {t('ct.h.crew')}
           </label>
-          {person.is_crew && (
-            <div className="text-xs font-medium text-text-secondary">
-              <label htmlFor="hierarchy-person-roles">{t('ct.h.crewRoles')}</label>
-              <div className="mt-1">
-                <RolePicker
-                  id="hierarchy-person-roles"
-                  value={person.tags}
-                  onChange={(tags) => setPerson({ ...person, tags })}
-                  suggestions={[]}
-                />
-              </div>
-            </div>
-          )}
         </>
       ) : (
         <>
