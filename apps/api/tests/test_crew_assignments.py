@@ -415,6 +415,32 @@ def test_a_persons_bookings_come_in_date_order_with_day_types_the_role_and_their
     assert ben["bookings"] == []
 
 
+def test_a_roles_bookings_list_its_holders_their_bookings_and_time_off(pg_client, pg_db, world):
+    spot = world["spot"]
+    a = _ok_add(pg_client, world, world["shoot"], spot, _person(world["anna"], world["dop"]))["assignments"][0]
+    _status(pg_client, world, spot, a["id"], "booked", "phone")
+    # Ben is a gaffer: not a holder of DoP, so nothing of his belongs here.
+    _ok_add(pg_client, world, world["dreh"], world["doku"], _person(world["ben"], world["gaffer"]))
+    # Cleo holds DoP and is free, with a holiday.
+    pg_client.post(
+        f"/parties/{world['cleo'].id}/unavailability", headers=_h(world),
+        json={"start_date": "2026-07-20", "end_date": "2026-07-21", "reason": "holiday"},
+    )
+    body = pg_client.get(f"/catalog/items/{world['dop'].id}/bookings", headers=_h(world))
+    assert body.status_code == 200, body.text
+    body = body.json()
+    assert [p["name"] for p in body["people"]] == ["Anna Huber", "Cleo Lang"]
+    assert [(b["party_name"], b["project_name"], b["role_name"], b["status"]) for b in body["bookings"]] == [
+        ("Anna Huber", "Spot Sommer", "DoP", "booked")
+    ]
+    assert [(u["party_id"], u["reason"]) for u in body["unavailability"]] == [(str(world["cleo"].id), "holiday")]
+    assert "rate" not in pg_client.get(f"/catalog/items/{world['dop'].id}/bookings", headers=_h(world)).text
+    # A holder's booking as another role still shows: they are not free then.
+    _ok_add(pg_client, world, world["dreh"], world["doku"], _person(world["cleo"], world["gaffer"], dates=[JUL(11)]))
+    again = pg_client.get(f"/catalog/items/{world['dop'].id}/bookings", headers=_h(world)).json()
+    assert [(b["party_name"], b["role_name"]) for b in again["bookings"]] == [("Anna Huber", "DoP"), ("Cleo Lang", "Gaffer")]
+
+
 def test_the_range_is_checked(pg_client, world):
     long = pg_client.get("/crew/availability", headers=_h(world), params={"from": "2026-01-01", "to": "2026-12-31"})
     assert long.status_code == 422 and "at most 92" in long.json()["detail"]
@@ -520,6 +546,7 @@ def test_staff_see_no_crew_on_the_calendar_and_no_rates(pg_client, pg_db, world)
         ("GET", "/crew/availability?from=2026-07-06&to=2026-07-12", None),
         ("GET", f"/parties/{world['anna'].id}/unavailability", None),
         ("GET", f"/parties/{world['anna'].id}/bookings", None),
+        ("GET", f"/catalog/items/{world['dop'].id}/bookings", None),
         ("POST", f"/parties/{world['anna'].id}/unavailability", {"start_date": "2026-07-01", "end_date": "2026-07-02"}),
     ]:
         response = pg_client.request(method, path, headers=_h(world, staff), json=body)
@@ -573,6 +600,8 @@ def test_another_companys_strip_person_and_assignment_are_not_found(pg_client, p
     assert pg_client.post(f"/parties/{theirs.id}/unavailability/{their_period.id}/remove", headers=_h(world)).status_code == 404
     # Their person's bookings are not ours to read.
     assert pg_client.get(f"/parties/{theirs.id}/bookings", headers=_h(world)).status_code == 404
+    their_role = make_item(pg_db, other, sku="L-X", name_de="Their DoP", kind="labor", bill_rate_day="1.00", cost_rate_day="1.00")
+    assert pg_client.get(f"/catalog/items/{their_role.id}/bookings", headers=_h(world)).status_code == 404
     pg_db.expire_all()
     assert pg_db.get(CrewAssignment, their_assignment.id).status == "scheduled"
     assert pg_db.get(CrewUnavailability, their_period.id).is_active is True

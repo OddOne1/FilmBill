@@ -311,4 +311,23 @@ class UnavailabilityUpdate(BaseModel):
     note: Optional[str] = None
 
 
+class RolePerson(BaseModel):
+    party_id: uuid.UUID
+    name: str
+
+
+class RoleBookingsResponse(BaseModel):
+    """A role's Bookings tab: the people who hold the role (so the free ones
+    show too), their open bookings as that or any other role, and their own
+    "not available" periods. No rates. A booking of one of them as a
+    different role is still theirs: the question this answers is "who is
+    free for a DoP", and somebody on a shoot as a gaffer is not."""
+
+    item_id: uuid.UUID
+    people: list[RolePerson] = []
+    bookings: list[CrewBookingResponse] = []
+    unavailability: list["UnavailabilityResponse"] = []
+
+
 PartyBookingsResponse.model_rebuild()
+RoleBookingsResponse.model_rebuild()

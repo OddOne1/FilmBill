@@ -39,6 +39,9 @@ export type TimelineBooking = {
   quantity?: number
   /** Overbooked: the warning's words. */
   warning?: string | null
+  /** Shown even when none of its days is in the range (a person who holds a
+   *  role and is free: their line stays, empty). */
+  pinned?: boolean
 }
 
 export type TimelineCapacity = {
@@ -84,7 +87,7 @@ export function BookingTimeline({
   const { from, to, span, setFrom, setSpan } = range
   const dates = React.useMemo(() => datesBetween(from, to), [from, to])
   const inRange = React.useMemo(
-    () => bookings.filter((b) => b.dates.some((d) => d >= from && d <= to)),
+    () => bookings.filter((b) => b.pinned || b.dates.some((d) => d >= from && d <= to)),
     [bookings, from, to],
   )
   const rows: Row[] = [
@@ -122,7 +125,7 @@ export function BookingTimeline({
 
       <Legend />
 
-      {rows.length === 0 || (rows.length === 1 && rows[0].kind === 'capacity' && inRange.length === 0) ? (
+      {inRange.length === 0 ? (
         <p data-testid="booking-timeline-empty" className="mt-4 text-sm text-text-secondary">
           {t('btl.noneInRange')}
         </p>

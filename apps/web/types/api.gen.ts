@@ -2567,6 +2567,28 @@ export interface paths {
         patch: operations["update_item_catalog_items__item_id__patch"];
         trace?: never;
     };
+    "/catalog/items/{item_id}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Role Bookings
+         * @description A crew role's Bookings tab: everyone who holds the role, all their open
+         *     bookings, and their "not available" periods. Needs `catalog.view`,
+         *     `projects.view` and `parties.view`; 404 for anything but a crew role.
+         */
+        get: operations["role_bookings_catalog_items__item_id__bookings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalog/items/{item_id}/deactivate": {
         parameters: {
             query?: never;
@@ -21920,6 +21942,46 @@ export interface components {
             released_by_name?: string | null;
         };
         /**
+         * RoleBookingsResponse
+         * @description A role's Bookings tab: the people who hold the role (so the free ones
+         *     show too), their open bookings as that or any other role, and their own
+         *     "not available" periods. No rates. A booking of one of them as a
+         *     different role is still theirs: the question this answers is "who is
+         *     free for a DoP", and somebody on a shoot as a gaffer is not.
+         */
+        RoleBookingsResponse: {
+            /**
+             * Bookings
+             * @default []
+             */
+            bookings: components["schemas"]["CrewBookingResponse"][];
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * People
+             * @default []
+             */
+            people: components["schemas"]["RolePerson"][];
+            /**
+             * Unavailability
+             * @default []
+             */
+            unavailability: components["schemas"]["UnavailabilityResponse"][];
+        };
+        /** RolePerson */
+        RolePerson: {
+            /** Name */
+            name: string;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+        };
+        /**
          * RollupTrackingResponse
          * @description A section's or the budget's totals, and what only a rollup has.
          */
@@ -28163,6 +28225,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    role_bookings_catalog_items__item_id__bookings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleBookingsResponse"];
                 };
             };
             /** @description Validation Error */

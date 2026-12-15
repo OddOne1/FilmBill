@@ -62,6 +62,8 @@ from ..schemas.crew_assignments import (
     CrewStatusChange,
     CrewStripCounts,
     PartyBookingsResponse,
+    RoleBookingsResponse,
+    RolePerson,
     ProjectCrewResponse,
     ProjectCrewStrip,
     UnavailabilityCreate,
@@ -411,6 +413,54 @@ def party_bookings(
         party_id=party.id,
         bookings=booking_responses(db, membership, rows),
         unavailability=_periods(db, membership, party).periods,
+    )
+
+
+@router.get("/catalog/items/{item_id}/bookings", response_model=RoleBookingsResponse, tags=["catalog"])
+def role_bookings(
+    item_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_view),
+):
+    """A crew role's Bookings tab: everyone who holds the role, all their open
+    bookings, and their "not available" periods. Needs `catalog.view`,
+    `projects.view` and `parties.view`; 404 for anything but a crew role."""
+    if not membership.can("catalog.view"):
+        _not_found()
+    item = _labor_item(db, membership, item_id)
+    holders = (
+        db.query(Party.id, Party.name)
+        .join(PartyCrewRole, PartyCrewRole.party_id == Party.id)
+        .filter(
+            PartyCrewRole.company_id == membership.company_id,
+            PartyCrewRole.item_id == item.id,
+            PartyCrewRole.is_active.is_(True),
+            Party.company_id == membership.company_id,
+            Party.is_crew.is_(True),
+            Party.is_active.is_(True),
+        )
+        .order_by(func.lower(Party.name), Party.id)
+        .all()
+    )
+    ids = [pid for pid, _ in holders]
+    rows = (
+        open_assignments(scoped(db.query(CrewAssignment), membership)).filter(CrewAssignment.party_id.in_(ids)).all()
+        if ids
+        else []
+    )
+    periods = (
+        scoped(db.query(CrewUnavailability), membership)
+        .filter(CrewUnavailability.party_id.in_(ids), CrewUnavailability.is_active.is_(True))
+        .order_by(CrewUnavailability.start_date)
+        .all()
+        if ids
+        else []
+    )
+    return RoleBookingsResponse(
+        item_id=item.id,
+        people=[RolePerson(party_id=pid, name=name) for pid, name in holders],
+        bookings=booking_responses(db, membership, rows),
+        unavailability=[_period(p) for p in periods],
     )
 
 
