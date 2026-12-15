@@ -71,6 +71,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | CAL1 | Calendar sync, first step: what goes into my calendar (global choice and per-project override) and a secret ICS feed | [`73-filmbill-CAL1-calendar-feeds.md`](73-filmbill-CAL1-calendar-feeds.md) | _this PR_ | pending
 | CAL2 | Calendar sync: real-time push into a connected calendar, Google first (OAuth), one engine for any CalDAV calendar | [`74-filmbill-CAL2-calendar-push.md`](74-filmbill-CAL2-calendar-push.md) | _this PR_ | pending
 | CT1 | Contacts: roles & rates fix (limit 500 → 422), no Crew roles field, Save under Roles & rates, Date added column, per-user column order | [`75-filmbill-CT1-contacts-roles-and-columns.md`](75-filmbill-CT1-contacts-roles-and-columns.md) | _this PR_ | pending
+| FIN1 | Finance overview: revenue (paid invoices), cost and margin per category, item, person, customer and project; quotes only on request | [`76-filmbill-FIN1-finance-overview.md`](76-filmbill-FIN1-finance-overview.md) | _this PR_ | pending |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---

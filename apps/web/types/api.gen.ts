@@ -5470,6 +5470,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Finance
+         * @description Revenue (paid invoices), cost (cost entries) and margin per row of one
+         *     tab, for a period and one currency. Quotes only when `quotes=true`, and then
+         *     in a column of their own.
+         */
+        get: operations["get_finance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Finance Detail
+         * @description The invoices, credit notes, quotes and cost entries behind one row.
+         */
+        get: operations["get_finance_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/gear/availability": {
         parameters: {
             query?: never;
@@ -16076,6 +16118,158 @@ export interface components {
             document_date?: string | null;
             /** Valid Until */
             valid_until?: string | null;
+        };
+        /** FinanceDetailResponse */
+        FinanceDetailResponse: {
+            /** Currency */
+            currency: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Rows */
+            rows: components["schemas"]["FinanceDetailRow"][];
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "categories" | "items" | "people" | "customers" | "projects";
+        };
+        /** FinanceDetailRow */
+        FinanceDetailRow: {
+            /**
+             * Amount
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            amount: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "revenue" | "quoted" | "cost";
+            /** Label */
+            label: string;
+            /** Note */
+            note?: string | null;
+            /** Number */
+            number?: string | null;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /** Project Id */
+            project_id?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "invoice" | "credit_note" | "quote" | "cost";
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+        };
+        /** FinanceResponse */
+        FinanceResponse: {
+            /**
+             * Cost
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            cost: string;
+            /** Currencies */
+            currencies: string[];
+            /** Currency */
+            currency: string;
+            /** Include Quotes */
+            include_quotes: boolean;
+            /**
+             * Margin
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            margin: string;
+            /** Margin Percent */
+            margin_percent?: string | null;
+            /** Quoted */
+            quoted?: string | null;
+            /**
+             * Revenue
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            revenue: string;
+            /** Rows */
+            rows: components["schemas"]["FinanceRow"][];
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "categories" | "items" | "people" | "customers" | "projects";
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+            /**
+             * Unavailable
+             * @default 0
+             */
+            unavailable: number;
+        };
+        /**
+         * FinanceRow
+         * @description One line of a tab. Every figure is the API's; the page only shows it.
+         */
+        FinanceRow: {
+            /**
+             * Cost
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            cost: string;
+            /** Days */
+            days?: number | null;
+            /**
+             * Depth
+             * @default 0
+             */
+            depth: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Margin
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            margin: string;
+            /** Margin Percent */
+            margin_percent?: string | null;
+            /**
+             * Not A Contact
+             * @default false
+             */
+            not_a_contact: boolean;
+            /** Parent Key */
+            parent_key?: string | null;
+            /** Quoted */
+            quoted?: string | null;
+            /**
+             * Revenue
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            revenue: string;
+            /**
+             * Special
+             * @default false
+             */
+            special: boolean;
         };
         /**
          * FinishRequest
@@ -33472,6 +33666,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_finance: {
+        parameters: {
+            query?: {
+                tab?: "categories" | "items" | "people" | "customers" | "projects";
+                from?: string | null;
+                to?: string | null;
+                currency?: string | null;
+                project_id?: string | null;
+                quotes?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_finance_detail: {
+        parameters: {
+            query: {
+                key: string;
+                tab?: "categories" | "items" | "people" | "customers" | "projects";
+                from?: string | null;
+                to?: string | null;
+                currency?: string | null;
+                project_id?: string | null;
+                quotes?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceDetailResponse"];
                 };
             };
             /** @description Validation Error */

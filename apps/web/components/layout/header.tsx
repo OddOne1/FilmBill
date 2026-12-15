@@ -26,6 +26,7 @@ const LABEL_KEYS: Record<string, MessageKey> = {
   projects: 'crumb.projects',
   quotes: 'crumb.quotes',
   invoices: 'crumb.invoices',
+  finance: 'crumb.finance',
   'credit-notes': 'crumb.creditNotes',
   catalog: 'crumb.catalog',
   contacts: 'crumb.contacts',
