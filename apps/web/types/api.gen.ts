@@ -2369,7 +2369,16 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Category
+         * @description Delete a category that has been switched off.
+         *
+         *     Its items and sub-categories move to its parent, or to none when it has
+         *     no parent, and every owner and admin is told which items need a new
+         *     category. The only DELETE in the catalog: an item that has been on a
+         *     quote is retired, never deleted.
+         */
+        delete: operations["delete_category_catalog_categories__category_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -17388,6 +17397,20 @@ export interface components {
             /** Position */
             position?: number | null;
         };
+        /**
+         * ItemCategoryDeleted
+         * @description What deleting a category did, so the screen can say it.
+         */
+        ItemCategoryDeleted: {
+            /** Admins Notified */
+            admins_notified: number;
+            /** Items Moved */
+            items_moved: number;
+            /** Moved To */
+            moved_to?: string | null;
+            /** Sub Categories Moved */
+            sub_categories_moved: number;
+        };
         /** ItemCategoryResponse */
         ItemCategoryResponse: {
             /**
@@ -19001,7 +19024,7 @@ export interface components {
          *     enum, deliberately, so the set stays a decision rather than free text.
          * @enum {string}
          */
-        NotificationType: "account" | "team" | "document";
+        NotificationType: "account" | "team" | "document" | "catalog";
         /**
          * NumberPreviewRequest
          * @description Ask what a series would issue — without issuing it.
@@ -27523,6 +27546,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemCategoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_category_catalog_categories__category_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemCategoryDeleted"];
                 };
             };
             /** @description Validation Error */

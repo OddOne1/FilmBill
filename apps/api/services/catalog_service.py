@@ -52,8 +52,10 @@ from ..models.catalog import (
     RentalFactorGroup,
     Unit,
 )
-from ..models.company import Company
+from ..models.activity import Notification, NotificationType
+from ..models.company import Company, CompanyMembership, CompanyRole
 from ..models.tax import TaxClass
+from ..models.user import User, UserStatus
 from . import audit, item_names
 from .permissions import scoped
 from .tax_references import Referrer, register_class_referrers
@@ -87,6 +89,7 @@ CATEGORY_CREATED = "item_category.created"
 CATEGORY_UPDATED = "item_category.updated"
 CATEGORY_DEACTIVATED = "item_category.deactivated"
 CATEGORY_REACTIVATED = "item_category.reactivated"
+CATEGORY_DELETED = "item_category.deleted"
 UNIT_CREATED = "unit.created"
 UNIT_UPDATED = "unit.updated"
 FACTOR_GROUP_CREATED = "rental_factor_group.created"
@@ -104,6 +107,7 @@ CATALOG_AUDIT_ACTIONS: tuple[str, ...] = (
     CATEGORY_UPDATED,
     CATEGORY_DEACTIVATED,
     CATEGORY_REACTIVATED,
+    CATEGORY_DELETED,
     UNIT_CREATED,
     UNIT_UPDATED,
     FACTOR_GROUP_CREATED,
@@ -320,6 +324,210 @@ def category_path(db: Session, category: ItemCategory) -> str:
     """`Equipment › Camera › Cinema`. For a list screen and for an error."""
     chain = [step.name for step in reversed(ancestors(db, category))]
     return " › ".join(chain + [category.name])
+
+
+def depth_first(categories: Sequence[ItemCategory]) -> list[ItemCategory]:
+    """Parent first, then everything below it, before the next parent.
+
+    The one ordering every category list is served in: a child never comes
+    before its parent and two families never interleave. Roots go by
+    `(kind, position, name)`, children by `(position, name)`.
+
+    A category whose parent is not in `categories` (switched off while its
+    child is on, or filtered out by `kind`) is treated as a root rather than
+    dropped — a category you cannot see is a category you cannot fix.
+    """
+    by_id = {row.id: row for row in categories}
+    below: dict[uuid.UUID, list[ItemCategory]] = {}
+    roots: list[ItemCategory] = []
+    for row in categories:
+        if row.parent_id is not None and row.parent_id in by_id and row.parent_id != row.id:
+            below.setdefault(row.parent_id, []).append(row)
+        else:
+            roots.append(row)
+
+    def within(row: ItemCategory) -> tuple:
+        return (row.position, row.name.lower(), str(row.id))
+
+    ordered: list[ItemCategory] = []
+    seen: set[uuid.UUID] = set()
+
+    def walk(row: ItemCategory) -> None:
+        if row.id in seen:
+            return
+        seen.add(row.id)
+        ordered.append(row)
+        for child in sorted(below.get(row.id, []), key=within):
+            walk(child)
+
+    for root in sorted(roots, key=lambda row: (row.kind, *within(row))):
+        walk(root)
+    # Only a parent loop can leave rows unvisited; `check_parent` refuses to
+    # make one, but a list screen should survive a row that got in anyway.
+    for row in sorted(categories, key=lambda row: (row.kind, *within(row))):
+        walk(row)
+    return ordered
+
+
+#: How many item names a notification spells out before "and N more".
+NOTICE_NAMES = 12
+
+
+def delete_category(
+    db: Session,
+    actor: audit.Actor,
+    *,
+    category: ItemCategory,
+) -> dict:
+    """Delete a switched-off category. In the caller's transaction; no commit.
+
+    Everything that pointed at it moves up one step: its items, and its
+    sub-categories, go to its parent if it has one, else to none (items) or
+    to the top level (sub-categories). Crew roles, spaces and equipment are
+    all items, so that is every record that can be filed under a category.
+
+    Returns what happened, for the response and for the notification.
+    """
+    if category.is_active:
+        raise CatalogError(
+            f"{category.name!r} is still switched on. Switch it off first — "
+            f"then it can be deleted."
+        )
+    parent = None
+    if category.parent_id is not None:
+        parent = (
+            db.query(ItemCategory)
+            .filter(
+                ItemCategory.id == category.parent_id,
+                ItemCategory.company_id == category.company_id,
+            )
+            .first()
+        )
+    parent_id = parent.id if parent is not None else None
+    reason = f"Category {category.name!r} was deleted."
+
+    children = (
+        db.query(ItemCategory)
+        .filter(
+            ItemCategory.company_id == category.company_id,
+            ItemCategory.parent_id == category.id,
+        )
+        .all()
+    )
+    for child in children:
+        before = audit.snapshot(child, CATEGORY_AUDITED)
+        child.parent_id = parent_id
+        db.flush()
+        audit.record(
+            db, actor, child, CATEGORY_UPDATED, before,
+            audit.snapshot(child, CATEGORY_AUDITED),
+            fields=CATEGORY_AUDITED, reason=reason,
+        )
+
+    items = (
+        db.query(Item)
+        .filter(Item.company_id == category.company_id, Item.category_id == category.id)
+        .order_by(Item.name_en)
+        .all()
+    )
+    for item in items:
+        before = audit.snapshot(item, ITEM_AUDITED)
+        item.category_id = parent_id
+        db.flush()
+        audit.record(
+            db, actor, item, ITEM_UPDATED, before,
+            audit.snapshot(item, ITEM_AUDITED),
+            fields=ITEM_AUDITED, reason=reason,
+        )
+
+    snapshot = audit.snapshot(category, CATEGORY_AUDITED)
+    audit.record(
+        db, actor, category, CATEGORY_DELETED, snapshot, None,
+        fields=CATEGORY_AUDITED,
+        reason=f"{len(items)} item(s) and {len(children)} sub-categor(ies) moved up.",
+    )
+    path = category_path(db, category)
+    parent_path = category_path(db, parent) if parent is not None else None
+    db.flush()
+    db.delete(category)
+    db.flush()
+
+    names = [item_names.item_name(item) for item in items]
+    notified = 0
+    if items:
+        notified = _notify_admins_to_recategorise(
+            db,
+            company_id=category.company_id,
+            deleted=path,
+            parent_path=parent_path,
+            names=names,
+        )
+    return {
+        "items_moved": len(items),
+        "sub_categories_moved": len(children),
+        "moved_to": parent_path,
+        "admins_notified": notified,
+    }
+
+
+def _notify_admins_to_recategorise(
+    db: Session,
+    *,
+    company_id: uuid.UUID,
+    deleted: str,
+    parent_path: Optional[str],
+    names: Sequence[str],
+) -> int:
+    """One notification to every owner and admin of the company, listing the
+    items that need a new category. Returns how many were made."""
+    count = len(names)
+    shown = ", ".join(names[:NOTICE_NAMES])
+    if count > NOTICE_NAMES:
+        shown += f" and {count - NOTICE_NAMES} more"
+    where = (
+        f"They now sit in {parent_path!r}."
+        if parent_path
+        else "They have no category now."
+    )
+    title = f"{count} item{'s' if count != 1 else ''} need a new category"
+    body = (
+        f"The category {deleted!r} was deleted. {where} "
+        f"Please file them again: {shown}."
+    )[:2000]
+    admins = (
+        db.query(User, CompanyMembership)
+        .join(CompanyMembership, CompanyMembership.user_id == User.id)
+        .filter(
+            CompanyMembership.company_id == company_id,
+            CompanyMembership.revoked_at.is_(None),
+            CompanyMembership.role.in_((CompanyRole.owner, CompanyRole.admin)),
+        )
+        .all()
+    )
+    made = 0
+    seen: set[uuid.UUID] = set()
+    for admin, membership in admins:
+        if (
+            admin.id in seen
+            or not membership.is_active()
+            or admin.deleted_at is not None
+            or admin.status == UserStatus.deactivated
+        ):
+            continue
+        seen.add(admin.id)
+        db.add(
+            Notification(
+                user_id=admin.id,
+                type=NotificationType.catalog,
+                title=title,
+                body=body,
+                link="/catalog",
+                read=False,
+            )
+        )
+        made += 1
+    db.flush()
+    return made
 
 
 # ─── Rates ──────────────────────────────────────────────────────────────────

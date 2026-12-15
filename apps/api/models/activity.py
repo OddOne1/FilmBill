@@ -29,6 +29,9 @@ class NotificationType(str, PyEnum):
     #: Q3. Something about a document you sent: "the email for quote
     #: AN-2026-014 could not be sent".
     document = "document"
+    #: Something about the price list: "3 items need a new category" after
+    #: a category was deleted.
+    catalog = "catalog"
 
 
 class ActivityLog(Base):

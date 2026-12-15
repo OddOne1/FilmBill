@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 vi.mock('@/lib/api', () => ({
-  api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn(), upload: vi.fn() },
+  api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn(), upload: vi.fn() },
   setActiveCompanyId: vi.fn(),
   ApiError: class ApiError extends Error {
     status: number
@@ -190,6 +190,51 @@ describe('the categories screen', () => {
     expect(vi.mocked(api.patch).mock.calls[0][1]).toMatchObject({
       parent_id: 'crew',
     })
+  })
+
+  it('offers Delete on a switched-off category only, and asks first', async () => {
+    const off = category({
+      id: 'old',
+      name: 'Old gear',
+      path: 'Old gear',
+      is_active: false,
+      item_count: 2,
+    })
+    vi.mocked(api.get).mockResolvedValue([...TREE, off] as never)
+    vi.mocked(api.delete).mockResolvedValue({} as never)
+    render(<CategoriesPage />)
+    await waitFor(() =>
+      expect(screen.getAllByTestId('category-row')).toHaveLength(5),
+    )
+
+    // One Delete button, on the one that is off.
+    expect(screen.getAllByTestId('category-delete')).toHaveLength(1)
+
+    fireEvent.click(screen.getByTestId('category-delete'))
+    expect(await screen.findByText('Delete “Old gear”?')).toBeInTheDocument()
+    expect(api.delete).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete' }).pop()!)
+    await waitFor(() =>
+      expect(api.delete).toHaveBeenCalledWith('/catalog/categories/old'),
+    )
+  })
+
+  it('shows the server’s sentence when a delete is refused', async () => {
+    const off = category({ id: 'old', name: 'Old gear', is_active: false })
+    vi.mocked(api.get).mockResolvedValue([off] as never)
+    vi.mocked(api.delete).mockRejectedValue(
+      new ApiError(409, "'Old gear' is still switched on."),
+    )
+    render(<CategoriesPage />)
+    await waitFor(() => expect(screen.getByTestId('category-delete')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('category-delete'))
+    fireEvent.click(
+      (await screen.findAllByRole('button', { name: 'Delete' })).pop()!,
+    )
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('still switched on'),
+    )
   })
 
   it('has no edit controls without catalog.edit, and says why', async () => {
