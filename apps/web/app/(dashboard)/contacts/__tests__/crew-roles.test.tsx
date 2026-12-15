@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({}),
 }))
 
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import ContactsPage from '../page'
 import { CrewRolesSection } from '../[id]/crew-roles'
 import { useCompanyStore } from '@/stores/company-store'
@@ -94,7 +94,7 @@ const LABOR = {
     { id: 'i-snd', name_de: 'Sound', name_en: 'Sound', display_name: 'Sound', kind: 'labor', is_active: true },
   ],
   total: 3,
-  limit: 500,
+  limit: 200,
   offset: 0,
 }
 
@@ -146,6 +146,62 @@ describe('Roles & rates on the person page', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/parties/p1/crew-roles/from-tag', { tag: 'gaffer' }))
     // The party's tags changed, so the page is told to reload them.
     await waitFor(() => expect(changed).toHaveBeenCalled())
+  })
+
+  /** Behaves like the real endpoint: `limit` above 200 is a 422, which once
+   *  left the role list empty ("The catalog has no labor items yet") while the
+   *  catalog had seven. A mock that accepts any query would have hidden it. */
+  function catalogLikeTheApi(all: typeof LABOR.items) {
+    const calls: string[] = []
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/parties/p1/crew-roles') return roles({ roles: [] })
+      if (path.startsWith('/catalog/items')) {
+        calls.push(path)
+        const query = new URLSearchParams(path.split('?')[1])
+        const limit = Number(query.get('limit') ?? 50)
+        const offset = Number(query.get('offset') ?? 0)
+        if (limit > 200) throw new ApiError(422, 'Input should be less than or equal to 200')
+        return { items: all.slice(offset, offset + limit), total: all.length, limit, offset }
+      }
+      throw new Error(`unexpected GET ${path}`)
+    })
+    return calls
+  }
+
+  it('fills the role list from the catalog the way the real endpoint allows it', async () => {
+    seed(ALL)
+    catalogLikeTheApi(LABOR.items)
+    render(<CrewRolesSection partyId="p1" partyName="Anna Huber" canEdit onChanged={() => {}} />)
+    await screen.findByTestId('crew-roles-empty')
+    await waitFor(() => expect(within(screen.getByTestId('crew-roles-item')).getByText('Sound')).toBeInTheDocument())
+    expect(screen.queryByText(/no labor items yet/)).toBeNull()
+  })
+
+  it('pages through a catalog with more than 200 roles', async () => {
+    seed(ALL)
+    const many = Array.from({ length: 450 }, (_, n) => ({
+      id: `i-${n}`,
+      name_de: `Rolle ${n}`,
+      name_en: `Role ${n}`,
+      display_name: `Role ${n}`,
+      kind: 'labor',
+      is_active: true,
+    }))
+    const calls = catalogLikeTheApi(many as never)
+    render(<CrewRolesSection partyId="p1" partyName="Anna Huber" canEdit onChanged={() => {}} />)
+    await waitFor(() => expect(within(screen.getByTestId('crew-roles-item')).getByText('Role 449')).toBeInTheDocument())
+    expect(calls).toHaveLength(3)
+  })
+
+  it('says so when the roles could not be loaded, instead of claiming the catalog is empty', async () => {
+    seed(ALL)
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/parties/p1/crew-roles') return roles({ roles: [] })
+      throw new ApiError(500, 'The server could not load the catalog.')
+    })
+    render(<CrewRolesSection partyId="p1" partyName="Anna Huber" canEdit onChanged={() => {}} />)
+    await screen.findByText('The server could not load the catalog.')
+    expect(screen.queryByText(/no labor items yet/)).toBeNull()
   })
 
   it('clears an own rate with null so the typical rate applies again', async () => {

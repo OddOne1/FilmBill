@@ -556,22 +556,42 @@ describe('the tax tab names whose country is missing (B1.2)', () => {
 })
 
 describe('the crew flag (B2b)', () => {
-  it('makes a party crew and saves its roles as tags in the same PATCH', async () => {
-    mockApi()
+  it('makes a party crew and saves the flag, with no free-text roles question', async () => {
+    mockApi({ party: makeParty({ tags: ['Gaffer'] }) })
     render(<PartyDetailPage />)
     await ready()
     expect(screen.queryByLabelText('Crew roles')).toBeNull()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Crew' }))
-    const roles = screen.getByLabelText('Crew roles')
-    fireEvent.change(roles, { target: { value: 'Gaffer' } })
-    fireEvent.keyDown(roles, { key: 'Enter' })
+    // The old chip field is gone for good; Roles & rates is the one place.
+    expect(screen.queryByLabelText('Crew roles')).toBeNull()
     fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0])
     await waitFor(() =>
       expect(vi.mocked(api.patch)).toHaveBeenCalledWith(
         '/parties/p-person',
+        // Existing tags are carried through untouched, not dropped.
         expect.objectContaining({ is_crew: true, tags: ['Gaffer'] }),
       ),
     )
+  })
+
+  it('puts Save below Roles & rates', async () => {
+    mockApi({ party: makeParty({ is_crew: true }) })
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/parties/p-person') return makeParty({ is_crew: true }) as never
+      if (path === '/parties/p-person/resolved') return makeResolved() as never
+      if (path === '/parties/p-person/crew-roles')
+        return { party_id: 'p-person', is_crew: true, rates_visible: true, roles: [], tag_suggestions: [] } as never
+      if (path.startsWith('/catalog/items'))
+        return { items: [], total: 0, limit: 200, offset: 0 } as never
+      if (path === '/parties/p-person/unavailability') return { periods: [] } as never
+      throw new Error(`unexpected GET ${path}`)
+    })
+    render(<PartyDetailPage />)
+    await ready()
+    const section = await screen.findByTestId('crew-roles')
+    const save = screen.getByTestId('party-basics-save')
+    // Document order: the section comes first, Save after it.
+    expect(section.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 

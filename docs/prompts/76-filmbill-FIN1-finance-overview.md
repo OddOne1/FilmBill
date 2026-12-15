@@ -1,4 +1,4 @@
-# 75 — FIN1: Finance overview
+# 76 — FIN1: Finance overview
 
 Written by Claude from Mathias's message of 2026-12-15 ("a finance overview built as a whole new page, same level as Projects, quotes etc. … tracks every category, every item, crew member etc. and shows how much money each of them make and/or cost … tracks all paid invoices plus every quote as well; quotes only used on request"). Design: `docs/design/finance-overview.md`; decision D296. All of CLAUDE.md applies.
 

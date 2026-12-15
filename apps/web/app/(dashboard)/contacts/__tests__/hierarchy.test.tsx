@@ -55,7 +55,7 @@ beforeEach(() => {
 })
 
 describe('Add person', () => {
-  it('creates the person with the organisation as parent, email, phone and crew roles', async () => {
+  it('creates the person with the organisation as parent, email, phone and the crew flag', async () => {
     vi.mocked(api.post).mockResolvedValue(created() as never)
     const onSaved = vi.fn(async () => {})
     render(<HierarchyTab party={party()} canEdit onSaved={onSaved} />)
@@ -68,6 +68,8 @@ describe('Add person', () => {
     fireEvent.change(screen.getByTestId('hierarchy-person-position'), { target: { value: 'Redaktion' } })
     fireEvent.change(screen.getByTestId('hierarchy-person-email'), { target: { value: 'maria@orf.at' } })
     fireEvent.click(screen.getByTestId('hierarchy-person-crew'))
+    // The free-text "Crew roles" question is gone: Roles & rates is the one place.
+    expect(screen.queryByLabelText('Crew roles')).toBeNull()
     fireEvent.click(screen.getByTestId('hierarchy-save'))
 
     await waitFor(() =>
@@ -82,7 +84,6 @@ describe('Add person', () => {
         email: 'maria@orf.at',
         phone: null,
         is_crew: true,
-        tags: [],
       }),
     )
     // The page is reloaded in place — no navigation — and the dialog closes.
