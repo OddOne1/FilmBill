@@ -1,7 +1,7 @@
 """The catalog endpoints, against a real PostgreSQL.
 
-Twenty-two endpoints and no DELETE, asserted on the OpenAPI document rather
-than on a handler — the same shape as parties' and P1a-2's, and the same
+Twenty-three endpoints and one DELETE (a switched-off category), asserted on
+the OpenAPI document rather than on a handler — the same shape as parties' and P1a-2's, and the same
 reason: the way to keep "nothing in the catalog is ever deleted" true is for
 there to be no route.
 
@@ -109,7 +109,12 @@ def _create_item(pg_client, world, **body):
 # ─── The surface ────────────────────────────────────────────────────────────
 
 
-def test_there_is_no_delete_route_anywhere_in_the_catalog(client):
+#: The one thing in the catalog that can be deleted: a category that has
+#: been switched off. Its items move up; nothing else goes with it.
+ALLOWED_DELETES = {"/catalog/categories/{category_id}"}
+
+
+def test_there_is_no_delete_route_anywhere_in_the_catalog_but_for_categories(client):
     """Asserted on the document the app serves, not on a handler.
 
     A handler that refused DELETE would still be a route somebody could make
@@ -126,6 +131,7 @@ def test_there_is_no_delete_route_anywhere_in_the_catalog(client):
         for path, operations in schema["paths"].items()
         if (path.startswith("/catalog") or path.startswith("/calc"))
         and "delete" in operations
+        and path not in ALLOWED_DELETES
     ]
     assert not deletes, (
         f"the catalog has a DELETE route: {deletes}. An item that has been on "
@@ -801,6 +807,160 @@ def test_a_category_carries_its_item_count(pg_client, world):
     rows = pg_client.get("/catalog/categories", headers=_headers(world)).json()
     counted = next(row for row in rows if row["id"] == category["id"])
     assert counted["item_count"] == 1
+
+
+# ─── Order and deleting ─────────────────────────────────────────────────────
+
+
+def _make_category(pg_client, world, name, parent=None, position=10, kind="equipment_rental"):
+    body = {"name": name, "kind": kind, "position": position}
+    if parent is not None:
+        body["parent_id"] = parent["id"]
+    response = pg_client.post("/catalog/categories", headers=_headers(world), json=body)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_the_categories_come_parent_first_then_all_its_children(pg_client, world):
+    """The screenshot case: positions interleave two families, and a flat
+    sort by position put "Recorder > Audio Recorder" before "Recorder"."""
+    recorder = _make_category(pg_client, world, "Recorder", position=900)
+    cameras = _make_category(pg_client, world, "Cameras", position=901)
+    # Created and positioned so that a flat (position, name) order would
+    # interleave them: the children sort before both parents.
+    _make_category(pg_client, world, "Video Recorder", recorder, position=1)
+    audio = _make_category(pg_client, world, "Audio Recorder", recorder, position=0)
+    cinema = _make_category(pg_client, world, "Cinema Cameras", cameras, position=2)
+    hybrid = _make_category(pg_client, world, "Hybrid Cameras", cameras, position=3)
+    _make_category(pg_client, world, "Mobile", hybrid, position=0)
+    assert cinema and audio
+
+    rows = pg_client.get("/catalog/categories", headers=_headers(world)).json()
+    paths = [row["path"] for row in rows if row["kind"] == "equipment_rental"]
+    mine = [p for p in paths if p.split(" › ")[0] in ("Recorder", "Cameras")]
+    assert mine == [
+        "Recorder",
+        "Recorder › Audio Recorder",
+        "Recorder › Video Recorder",
+        "Cameras",
+        "Cameras › Cinema Cameras",
+        "Cameras › Hybrid Cameras",
+        "Cameras › Hybrid Cameras › Mobile",
+    ]
+    # And for every row, whatever the families' order: its parent is the
+    # nearest row above it with a shallower depth.
+    seen = []
+    for row in rows:
+        if row["parent_id"] is not None:
+            assert row["parent_id"] in [r["id"] for r in seen], row["path"]
+        seen.append(row)
+    # Contiguous families: after a root, the rows until the next root all
+    # sit under it.
+    family = None
+    for row in rows:
+        if row["parent_id"] is None:
+            family = row["path"]
+        else:
+            assert row["path"].startswith(family + " › "), (family, row["path"])
+
+
+def test_a_category_that_is_still_on_cannot_be_deleted(pg_client, world):
+    category = _make_category(pg_client, world, "Drones")
+    response = pg_client.delete(
+        f"/catalog/categories/{category['id']}", headers=_headers(world)
+    )
+    assert response.status_code == 409
+    assert "switched on" in response.json()["detail"]
+    assert pg_client.get("/catalog/categories", headers=_headers(world)).json()
+
+
+def test_deleting_a_category_moves_its_items_to_its_parent(pg_client, world, pg_db):
+    parent = _make_category(pg_client, world, "Cameras")
+    child = _make_category(pg_client, world, "Cinema Cameras", parent)
+    grandchild = _make_category(pg_client, world, "Cinema Zoom", child)
+    item = _create_item(pg_client, world, category_id=child["id"])
+    pg_client.post(f"/catalog/categories/{child['id']}/deactivate", headers=_headers(world))
+    # The sub-category must not be on, or switching `child` off is refused.
+    # So: a second sub-category switched off first.
+    response = pg_client.delete(f"/catalog/categories/{child['id']}", headers=_headers(world))
+    assert response.status_code == 409  # still has `grandchild` on
+    pg_client.post(f"/catalog/categories/{grandchild['id']}/deactivate", headers=_headers(world))
+    pg_client.post(f"/catalog/categories/{child['id']}/deactivate", headers=_headers(world))
+
+    response = pg_client.delete(f"/catalog/categories/{child['id']}", headers=_headers(world))
+    assert response.status_code == 200, response.text
+    assert response.json()["items_moved"] == 1
+    assert response.json()["sub_categories_moved"] == 1
+    assert response.json()["moved_to"] == "Cameras"
+
+    moved = pg_client.get(f"/catalog/items/{item['id']}", headers=_headers(world)).json()
+    assert moved["category_id"] == parent["id"]
+    rows = pg_client.get(
+        "/catalog/categories?include_inactive=true", headers=_headers(world)
+    ).json()
+    assert child["id"] not in [row["id"] for row in rows]
+    assert next(r for r in rows if r["id"] == grandchild["id"])["parent_id"] == parent["id"]
+    pg_db.expire_all()
+    events = {e.action for e in pg_db.query(AuditEvent).all()}
+    assert "item_category.deleted" in events
+    assert "item.updated" in events
+
+
+def test_deleting_a_top_level_category_leaves_its_items_with_none(pg_client, world):
+    root = _make_category(pg_client, world, "Spaces", kind="space_rental")
+    item = _create_item(pg_client, world, kind="space_rental", name_de="Studio A", category_id=root["id"])
+    pg_client.post(f"/catalog/categories/{root['id']}/deactivate", headers=_headers(world))
+    response = pg_client.delete(f"/catalog/categories/{root['id']}", headers=_headers(world))
+    assert response.status_code == 200, response.text
+    assert response.json()["moved_to"] is None
+    after = pg_client.get(f"/catalog/items/{item['id']}", headers=_headers(world)).json()
+    assert after["category_id"] is None
+
+
+def test_every_admin_is_told_which_items_need_a_new_category(pg_client, pg_db, world):
+    admin = make_user(pg_db, "catalog-admin-notified@example.com")
+    grant(pg_db, world["company"], admin, CompanyRole.admin)
+    producer = make_user(pg_db, "catalog-producer-not-notified@example.com")
+    grant(pg_db, world["company"], producer, CompanyRole.producer)
+    pg_db.commit()
+
+    root = _make_category(pg_client, world, "Grip")
+    _create_item(pg_client, world, name_de="Dolly", category_id=root["id"])
+    _create_item(pg_client, world, name_de="Slider", category_id=root["id"])
+    pg_client.post(f"/catalog/categories/{root['id']}/deactivate", headers=_headers(world))
+    response = pg_client.delete(f"/catalog/categories/{root['id']}", headers=_headers(world))
+    assert response.status_code == 200, response.text
+    assert response.json()["admins_notified"] == 2  # the owner and the admin
+
+    from apps.api.models.activity import Notification, NotificationType
+
+    pg_db.expire_all()
+    rows = pg_db.query(Notification).filter(Notification.type == NotificationType.catalog).all()
+    assert {row.user_id for row in rows} == {world["owner"].id, admin.id}
+    assert "2 items need a new category" == rows[0].title
+    assert "Dolly" in rows[0].body and "Slider" in rows[0].body
+    assert "Grip" in rows[0].body
+
+
+def test_deleting_an_empty_category_notifies_nobody(pg_client, pg_db, world):
+    root = _make_category(pg_client, world, "Empty")
+    pg_client.post(f"/catalog/categories/{root['id']}/deactivate", headers=_headers(world))
+    response = pg_client.delete(f"/catalog/categories/{root['id']}", headers=_headers(world))
+    assert response.status_code == 200
+    assert response.json()["admins_notified"] == 0
+
+
+def test_only_those_who_may_edit_the_catalog_can_delete_a_category(pg_client, pg_db, world):
+    root = _make_category(pg_client, world, "Locked")
+    pg_client.post(f"/catalog/categories/{root['id']}/deactivate", headers=_headers(world))
+    for role in (CompanyRole.accountant, CompanyRole.staff):
+        user = make_user(pg_db, f"catalog-del-{role.value}@example.com")
+        grant(pg_db, world["company"], user, role)
+        pg_db.commit()
+        response = pg_client.delete(
+            f"/catalog/categories/{root['id']}", headers=auth_headers(user, world["company"])
+        )
+        assert response.status_code in (403, 404), (role, response.status_code)
 
 
 # ─── Rental factor tables ───────────────────────────────────────────────────

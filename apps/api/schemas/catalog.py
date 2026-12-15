@@ -135,6 +135,17 @@ class ItemCategoryResponse(BaseModel):
     item_count: int = 0
 
 
+class ItemCategoryDeleted(BaseModel):
+    """What deleting a category did, so the screen can say it."""
+
+    items_moved: int
+    sub_categories_moved: int
+    #: The parent the items and sub-categories moved to; none when the
+    #: category had no parent (items then have no category).
+    moved_to: Optional[str] = None
+    admins_notified: int
+
+
 class ItemCategoryWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

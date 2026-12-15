@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import * as Popover from '@radix-ui/react-popover'
-import { Bell, FileText, ShieldCheck, Settings, Users } from 'lucide-react'
+import { Bell, FileText, ShieldCheck, Settings, Tag, Users } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useNotificationStore } from '@/stores/notification-store'
@@ -31,6 +31,8 @@ const notificationIcons: Record<NotificationType, React.ElementType> = {
   team: Users,
   // Q3: "the email for quote … was not sent".
   document: FileText,
+  // Deleting a category: "3 items need a new category".
+  catalog: Tag,
 }
 
 /** "9+" above nine, nothing at all at zero. */
