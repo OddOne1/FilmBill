@@ -88,6 +88,8 @@ GET /email-settings
 GET /email-settings/effective
 GET /events/me
 GET /files/object/{path}
+GET /finance
+GET /finance/detail
 GET /gear/availability
 GET /health
 GET /health/mail
