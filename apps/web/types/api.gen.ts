@@ -14890,10 +14890,99 @@ export interface components {
             /** Worst Day */
             worst_day?: string | null;
         };
+        /**
+         * DeviceBookingResponse
+         * @description A booking on the device's own Bookings tab: what the project's gear
+         *     list shows, plus the production day's type for each of its days (the
+         *     colour of the timeline). `day_types[i]` belongs to `dates[i]`; null where
+         *     the strip has no day row for that date.
+         */
+        DeviceBookingResponse: {
+            /** Added Via Booking Id */
+            added_via_booking_id?: string | null;
+            /** Added Via Device Name */
+            added_via_device_name?: string | null;
+            /** Association Id */
+            association_id?: string | null;
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /** Booked By Name */
+            booked_by_name?: string | null;
+            /** Booked On */
+            booked_on?: string | null;
+            /** Category */
+            category?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Dates
+             * @default []
+             */
+            dates: string[];
+            /**
+             * Day Types
+             * @default []
+             */
+            day_types: (string | null)[];
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Device Name */
+            device_name: string;
+            /**
+             * Follows Parent
+             * @default false
+             */
+            follows_parent: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Overbooking Note */
+            overbooking_note?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Project Number */
+            project_number: string;
+            /** Quantity */
+            quantity: number;
+            /** Quantity Per Parent */
+            quantity_per_parent?: number | null;
+            /** Removal Note */
+            removal_note?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "booked" | "cancelled";
+            /** Status Note */
+            status_note?: string | null;
+            /** Strip Name */
+            strip_name: string;
+            /** Thumbnail Url */
+            thumbnail_url?: string | null;
+            warning?: components["schemas"]["GearWarning"] | null;
+            /** Weight Kg */
+            weight_kg?: string | null;
+        };
         /** DeviceBookingsResponse */
         DeviceBookingsResponse: {
             /** Bookings */
-            bookings: components["schemas"]["GearBookingResponse"][];
+            bookings: components["schemas"]["DeviceBookingResponse"][];
             /**
              * Device Id
              * Format: uuid

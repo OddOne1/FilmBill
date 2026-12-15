@@ -312,6 +312,15 @@ class ProjectGearResponse(BaseModel):
     strips: list[ProjectGearStrip]
 
 
+class DeviceBookingResponse(GearBookingResponse):
+    """A booking on the device's own Bookings tab: what the project's gear
+    list shows, plus the production day's type for each of its days (the
+    colour of the timeline). `day_types[i]` belongs to `dates[i]`; null where
+    the strip has no day row for that date."""
+
+    day_types: list[Optional[str]] = []
+
+
 class DeviceBookingsResponse(BaseModel):
     device_id: uuid.UUID
-    bookings: list[GearBookingResponse]
+    bookings: list[DeviceBookingResponse]

@@ -34,10 +34,11 @@ from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.device import Device
 from ..models.catalog import Item
 from ..models.gear import GEAR_BOOKED, GEAR_CANCELLED, GEAR_SCHEDULED, GearBooking
-from ..models.project import Project, ProjectBlock
+from ..models.project import Project, ProjectBlock, ProjectDay
 from ..models.user import User
 from ..schemas.gear_bookings import (
     DeviceAvailability,
+    DeviceBookingResponse,
     DeviceBookingsResponse,
     GearAlternativeOffer,
     GearAvailabilityResponse,
@@ -550,7 +551,25 @@ def device_bookings(
     )
     built = responses(db, membership, rows)
     built.sort(key=lambda b: (b.dates[0] if b.dates else date.max, b.project_name.lower(), b.strip_name.lower()))
-    return DeviceBookingsResponse(device_id=device.id, bookings=built)
+    # The production day's type per booked date, for the timeline's colours.
+    types = {
+        (d.block_id, d.date): d.type
+        for d in db.query(ProjectDay).filter(
+            ProjectDay.company_id == membership.company_id,
+            ProjectDay.block_id.in_({b.block_id for b in built}),
+            ProjectDay.is_active.is_(True),
+        )
+    } if built else {}
+    return DeviceBookingsResponse(
+        device_id=device.id,
+        bookings=[
+            DeviceBookingResponse(
+                **b.model_dump(),
+                day_types=[types.get((b.block_id, day)) for day in b.dates],
+            )
+            for b in built
+        ],
+    )
 
 
 # ─── Writing ────────────────────────────────────────────────────────────────
