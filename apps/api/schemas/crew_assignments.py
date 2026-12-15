@@ -106,6 +106,38 @@ class CrewHotelStay(BaseModel):
 CrewAssignmentResponse.model_rebuild()
 
 
+class CrewBookingResponse(BaseModel):
+    """One person on one strip as the Bookings views show it (Crew & Roles
+    rework): who, where, as which role, on which days, and what each day is.
+    No rates. `day_types[i]` belongs to `dates[i]` (null where the strip has
+    no day row for it). Declined and cancelled entries are not listed."""
+
+    id: uuid.UUID
+    party_id: uuid.UUID
+    party_name: str
+    project_id: uuid.UUID
+    project_name: str
+    project_number: str
+    block_id: uuid.UUID
+    strip_name: str
+    role_item_id: Optional[uuid.UUID] = None
+    role_name: Optional[str] = None
+    status: AssignmentStatus
+    status_note: Optional[str] = None
+    dates: list[dt.date] = []
+    day_types: list[Optional[str]] = []
+    clashes: list["CrewClashResponse"] = []
+
+
+class PartyBookingsResponse(BaseModel):
+    """A person's bookings in date order (first day) and their own "not
+    available" periods, for the contact's Bookings tab."""
+
+    party_id: uuid.UUID
+    bookings: list[CrewBookingResponse] = []
+    unavailability: list["UnavailabilityResponse"] = []
+
+
 class CrewStripCounts(BaseModel):
     scheduled: int = 0
     booked: int = 0
@@ -277,3 +309,6 @@ class UnavailabilityUpdate(BaseModel):
     end_date: Optional[dt.date] = None
     reason: Optional[str] = Field(default=None, max_length=255)
     note: Optional[str] = None
+
+
+PartyBookingsResponse.model_rebuild()

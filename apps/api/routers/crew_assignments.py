@@ -53,6 +53,7 @@ from ..schemas.crew_assignments import (
     CrewAssignmentsCreate,
     CrewAssignmentsCreated,
     CrewAssignmentUpdate,
+    CrewBookingResponse,
     CrewBulkSkipped,
     CrewBulkStatusChange,
     CrewBulkStatusResult,
@@ -60,6 +61,7 @@ from ..schemas.crew_assignments import (
     CrewHotelStay,
     CrewStatusChange,
     CrewStripCounts,
+    PartyBookingsResponse,
     ProjectCrewResponse,
     ProjectCrewStrip,
     UnavailabilityCreate,
@@ -330,6 +332,85 @@ def counts(assignments: list[CrewAssignmentResponse]) -> CrewStripCounts:
         booked=sum(1 for a in assignments if a.status == ASSIGNMENT_BOOKED),
         declined=sum(1 for a in assignments if a.status == ASSIGNMENT_DECLINED),
         with_clashes=sum(1 for a in assignments if a.clashes and a.status != ASSIGNMENT_CANCELLED),
+    )
+
+
+def booking_responses(db: Session, membership: Membership, rows: list[CrewAssignment]) -> list[CrewBookingResponse]:
+    """Bookings for the Bookings views (a person's, a role's): names, days,
+    each day's production type and the clashes, in a fixed number of queries.
+    Sorted by first day, then project and strip. Never any rate."""
+    if not rows:
+        return []
+    company_id = membership.company_id
+    names = dict(db.query(Party.id, Party.name).filter(Party.id.in_({r.party_id for r in rows})).all())
+    projects = {p.id: p for p in db.query(Project).filter(Project.id.in_({r.project_id for r in rows}))}
+    blocks = {b.id: b for b in db.query(ProjectBlock).filter(ProjectBlock.id.in_({r.block_id for r in rows}))}
+    role_ids = {r.role_item_id for r in rows if r.role_item_id}
+    role_names = (
+        dict(db.query(Item.id, item_names.display_name_sql(Item.name_en, Item.name_de)).filter(Item.id.in_(role_ids)).all())
+        if role_ids
+        else {}
+    )
+    days = service.active_days(db, [r.id for r in rows])
+    types = {
+        (d.block_id, d.date): d.type
+        for d in db.query(ProjectDay).filter(
+            ProjectDay.company_id == company_id,
+            ProjectDay.block_id.in_(set(blocks)),
+            ProjectDay.is_active.is_(True),
+        )
+    }
+    clashes = service.clashes_for(
+        db,
+        company_id,
+        [(r.id, r.party_id, names.get(r.party_id, ""), [d.date for d in days[r.id]]) for r in rows if r.status in OCCUPYING_STATUSES],
+    )
+    out = [
+        CrewBookingResponse(
+            id=row.id,
+            party_id=row.party_id,
+            party_name=names.get(row.party_id, ""),
+            project_id=row.project_id,
+            project_name=projects[row.project_id].name,
+            project_number=projects[row.project_id].project_number,
+            block_id=row.block_id,
+            strip_name=service.strip_name(blocks[row.block_id]),
+            role_item_id=row.role_item_id,
+            role_name=role_names.get(row.role_item_id) if row.role_item_id else None,
+            status=row.status,
+            status_note=row.status_note,
+            dates=[d.date for d in days[row.id]],
+            day_types=[types.get((row.block_id, d.date)) for d in days[row.id]],
+            clashes=[_clash(c) for c in clashes.get(row.id, [])],
+        )
+        for row in rows
+    ]
+    out.sort(key=lambda b: (b.dates[0] if b.dates else date.max, b.project_name.lower(), b.strip_name.lower(), b.party_name.lower()))
+    return out
+
+
+def open_assignments(query):
+    """The assignments a Bookings view lists: scheduled and booked, on a strip
+    that still exists."""
+    return query.join(ProjectBlock, ProjectBlock.id == CrewAssignment.block_id).filter(
+        CrewAssignment.status.in_(OCCUPYING_STATUSES), ProjectBlock.is_active.is_(True)
+    )
+
+
+@router.get("/parties/{party_id}/bookings", response_model=PartyBookingsResponse, tags=["parties"])
+def party_bookings(
+    party_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_view),
+):
+    """A crew person's open bookings in date order, with their own "not
+    available" periods. Needs `projects.view` and `parties.view` (D111)."""
+    party = _party(db, membership, party_id)
+    rows = open_assignments(scoped(db.query(CrewAssignment), membership)).filter(CrewAssignment.party_id == party.id).all()
+    return PartyBookingsResponse(
+        party_id=party.id,
+        bookings=booking_responses(db, membership, rows),
+        unavailability=_periods(db, membership, party).periods,
     )
 
 
