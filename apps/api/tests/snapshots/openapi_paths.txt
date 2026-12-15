@@ -65,6 +65,7 @@ GET /credit-notes/{doc_id}/xrechnung.xml
 GET /crew
 GET /crew/availability
 GET /crew/export.csv
+GET /crew/role-availability
 GET /crew/roles
 GET /dashboard
 GET /dashboard/budget-overview

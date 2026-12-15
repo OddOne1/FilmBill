@@ -262,6 +262,106 @@ describe('Crew & roles', () => {
   })
 })
 
+describe('Crew & roles: roles or people (Crew & Roles rework, slice 5)', () => {
+  const MEMBERS = {
+    total: 2,
+    members: [
+      {
+        id: 'p1', name: 'Anna Huber', is_active: true, is_team_member: true, is_supplier: false, roles: [], rates_visible: true,
+        crew_roles: [{ id: 'cr1', item_id: 'r1', name: 'Producer', own_day_rate: null }], rate_low: '600.00', rate_high: '700.00',
+      },
+      { id: 'p2', name: 'Ben Ohr', is_active: true, is_team_member: false, is_supplier: false, roles: ['Drone pilot'], crew_roles: [], rates_visible: true, rate_low: null, rate_high: null },
+    ],
+  }
+  const day = (date: string, extra: object = {}) => ({ date, booked: 0, scheduled: 0, available: 3, day_type: null, ...extra })
+  const ROLES = {
+    range_start: '2026-12-15', range_end: '2026-12-17', days_in_range: 3,
+    roles: [
+      {
+        item_id: 'r1', name: 'Producer', capacity: 3,
+        days: [day('2026-12-15', { booked: 2, available: 1, day_type: 'shoot' }), day('2026-12-16', { scheduled: 1, available: 2, day_type: 'travel' }), day('2026-12-17')],
+      },
+      { item_id: null, name: '', capacity: 0, days: [day('2026-12-15', { scheduled: 1, available: 0, day_type: 'shoot' }), day('2026-12-16', { available: 0 }), day('2026-12-17', { available: 0 })] },
+    ],
+  }
+  function serveCrew() {
+    serve([PRODUCER], (path) => {
+      if (path.startsWith('/crew/role-availability')) return ROLES
+      if (path.startsWith('/crew?') || path === '/crew') return MEMBERS
+      return undefined
+    })
+  }
+
+  it('the list shows roles first and, switched to people, each person with their roles and rate range', async () => {
+    serveCrew()
+    render(<CatalogItemsList tab="crew" />)
+    expect(await screen.findAllByTestId('catalog-row')).toHaveLength(1)
+    expect(screen.getByTestId('catalog-by-roles')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByTestId('catalog-by-people'))
+    const rows = await screen.findAllByTestId('crew-people-row')
+    expect(rows.map((row) => row.querySelector('a')?.textContent)).toEqual(['Anna Huber', 'Ben Ohr'])
+    expect(within(rows[0]).getByTestId('crew-people-role')).toHaveAttribute('href', '/catalog/r1?tab=bookings')
+    expect(within(rows[0]).getByTestId('crew-people-rate')).toHaveTextContent('600.00')
+    expect(within(rows[0]).getByTestId('crew-people-rate')).toHaveTextContent('700.00')
+    expect(within(rows[1]).getByTestId('crew-people-rate')).toHaveTextContent('—')
+    expect(screen.queryByTestId('catalog-row')).not.toBeInTheDocument()
+    // The choice is in the address, so a reload or a pasted link keeps it.
+    expect(window.location.search).toContain('by=people')
+  })
+
+  it('the planner shows people first; switched to roles it is booked out of how many hold the role', async () => {
+    serveCrew()
+    render(<CatalogItemsList tab="crew" />)
+    await screen.findAllByTestId('catalog-row')
+    fireEvent.click(screen.getByTestId('catalog-view-planner'))
+    expect(await screen.findByTestId('crew-availability')).toBeInTheDocument()
+    expect(screen.getByTestId('catalog-by-people')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByTestId('catalog-by-roles'))
+    expect(await screen.findByTestId('roles-planner')).toBeInTheDocument()
+    const rows = await screen.findAllByTestId('roles-planner-row')
+    const producer = within(rows[0]).getAllByTestId('roles-planner-cell')
+    expect(producer.map((cell) => cell.textContent)).toEqual(['2/3', '1/3', '0/3'])
+    // The colour is the day's type; only-scheduled is hatched, booked is solid, nobody is empty.
+    expect(producer.map((cell) => cell.getAttribute('data-type'))).toEqual(['shoot', 'travel', ''])
+    expect(producer[0].className).not.toContain('repeating-linear-gradient')
+    expect(producer[1].className).toContain('repeating-linear-gradient')
+    expect(producer[2].className).toContain('border')
+    expect(producer[0].getAttribute('title')).toContain('2 of 3 booked or scheduled, 1 free')
+    // The role's name opens its Bookings tab.
+    expect(within(rows[0]).getByRole('link', { name: 'Producer' })).toHaveAttribute('href', '/catalog/r1?tab=bookings')
+    // Bookings without a role are their own row, a bare count.
+    expect(rows[1]).toHaveTextContent('No role')
+    expect(within(rows[1]).getAllByTestId('roles-planner-cell')[0].textContent).toBe('1')
+    const query = new URLSearchParams(paths('/crew/role-availability').at(-1)!.split('?')[1])
+    expect(query.get('from')).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(query.get('to')).not.toBe(query.get('from'))
+  })
+
+  it('a link with ?by=roles&view=planner opens the roles planner, and ?by=people on the list opens the people', async () => {
+    window.history.replaceState(null, '', '/catalog/crew?view=planner&by=roles')
+    serveCrew()
+    render(<CatalogItemsList tab="crew" />)
+    expect(await screen.findByTestId('roles-planner')).toBeInTheDocument()
+    expect(paths('/crew/availability')).toEqual([])
+  })
+
+  it('without the crew permission there is no switch: only roles, as before', async () => {
+    seed(STAFF)
+    serveCrew()
+    render(<CatalogItemsList tab="crew" />)
+    await screen.findAllByTestId('catalog-row')
+    expect(screen.queryByTestId('catalog-by-people')).not.toBeInTheDocument()
+    expect(paths('/crew')).toEqual([])
+  })
+
+  it('has no switch on the equipment tab', async () => {
+    serve([OWNED])
+    render(<CatalogItemsList tab="equipment" />)
+    await screen.findAllByTestId('catalog-row')
+    expect(screen.queryByTestId('catalog-by-roles')).not.toBeInTheDocument()
+  })
+})
+
 describe('Spaces and Other items', () => {
   it('Spaces lists space items, has no planner and says one comes later', async () => {
     serve([makeItem({ id: 's1', kind: 'space_rental', name_de: 'Studio A' })])

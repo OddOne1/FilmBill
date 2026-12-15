@@ -108,6 +108,9 @@ describe('An equipment item’s Bookings tab as its calendar', () => {
     answer(3)
     view()
     await waitFor(() => expect(screen.getByTestId('booking-timeline-capacity-label')).toHaveTextContent('Free (of 3)'))
+    // The view first shows today and then moves to the first booking: wait for those days' numbers.
+    await waitFor(() => expect(screen.getByTestId('booking-timeline-from')).toHaveValue(D(6)))
+    await waitFor(() => expect(screen.getAllByTestId('booking-timeline-capacity-cell').length).toBeGreaterThanOrEqual(4))
     const free = screen.getAllByTestId('booking-timeline-capacity-cell').map((cell) => cell.getAttribute('data-free'))
     expect(free.slice(0, 4)).toEqual(['1', '1', '-1', '2'])
     expect(screen.getAllByTestId('booking-timeline-capacity-cell')[2].className).toContain('text-status-error')

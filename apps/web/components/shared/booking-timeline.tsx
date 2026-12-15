@@ -99,31 +99,9 @@ export function BookingTimeline({
 
   return (
     <div data-testid="booking-timeline" className="mt-5">
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <button type="button" aria-label={t('ca.earlier')} onClick={() => setFrom(addDays(from, -span))} className="rounded border border-border p-1">
-          <ChevronLeft className="h-3.5 w-3.5" />
-        </button>
-        <input
-          type="date"
-          aria-label={t('ca.from')}
-          data-testid="booking-timeline-from"
-          value={from}
-          onChange={(event) => event.target.value && setFrom(event.target.value)}
-          className="h-8 rounded-md border border-border bg-bg-secondary px-2"
-        />
-        <button type="button" aria-label={t('ca.later')} onClick={() => setFrom(addDays(from, span))} className="rounded border border-border p-1">
-          <ChevronRight className="h-3.5 w-3.5" />
-        </button>
-        <select aria-label={t('ca.daysShown')} value={span} onChange={(event) => setSpan(Number(event.target.value))} className="h-8 rounded-md border border-border bg-bg-secondary px-1">
-          {TIMELINE_SPANS.map((n) => (
-            <option key={n} value={n}>
-              {t('ca.nDays', { count: n })}
-            </option>
-          ))}
-        </select>
-      </div>
+      <TimelineRangeControls range={range} />
 
-      <Legend />
+      <TimelineLegend />
 
       {inRange.length === 0 ? (
         <p data-testid="booking-timeline-empty" className="mt-4 text-sm text-text-secondary">
@@ -200,7 +178,7 @@ export function BookingTimeline({
   )
 }
 
-function Legend() {
+export function TimelineLegend() {
   const t = useT()
   const { typeLabel } = useCalendarWords()
   return (
@@ -218,6 +196,38 @@ function Legend() {
           {typeLabel(type)}
         </span>
       ))}
+    </div>
+  )
+}
+
+/** The arrows, the first-day box and the number of days: shared by every
+ *  planner-shaped view so they move the same way. */
+export function TimelineRangeControls({ range }: { range: Pick<ReturnType<typeof useTimelineRange>, 'from' | 'span' | 'setFrom' | 'setSpan'> }) {
+  const t = useT()
+  const { from, span, setFrom, setSpan } = range
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <button type="button" aria-label={t('ca.earlier')} onClick={() => setFrom(addDays(from, -span))} className="rounded border border-border p-1">
+        <ChevronLeft className="h-3.5 w-3.5" />
+      </button>
+      <input
+        type="date"
+        aria-label={t('ca.from')}
+        data-testid="booking-timeline-from"
+        value={from}
+        onChange={(event) => event.target.value && setFrom(event.target.value)}
+        className="h-8 rounded-md border border-border bg-bg-secondary px-2"
+      />
+      <button type="button" aria-label={t('ca.later')} onClick={() => setFrom(addDays(from, span))} className="rounded border border-border p-1">
+        <ChevronRight className="h-3.5 w-3.5" />
+      </button>
+      <select aria-label={t('ca.daysShown')} value={span} onChange={(event) => setSpan(Number(event.target.value))} className="h-8 rounded-md border border-border bg-bg-secondary px-1">
+        {TIMELINE_SPANS.map((n) => (
+          <option key={n} value={n}>
+            {t('ca.nDays', { count: n })}
+          </option>
+        ))}
+      </select>
     </div>
   )
 }

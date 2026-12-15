@@ -278,6 +278,38 @@ class AvailabilityResponse(BaseModel):
     days_in_range: int = 0
 
 
+class RoleAvailabilityDay(BaseModel):
+    date: dt.date
+    #: People booked / only scheduled on this day as this role (a person
+    #: counts once). A person booked as another role does not count here.
+    booked: int = 0
+    scheduled: int = 0
+    #: Holders of the role with nothing on this day: no booking in any role
+    #: and no "not available" period.
+    available: int = 0
+    #: The most common production-day type among those bookings, for the
+    #: cell's colour; null when nobody is booked.
+    day_type: Optional[str] = None
+
+
+class RoleAvailabilityRow(BaseModel):
+    """One role title in the roles planner. `item_id` is null for the row
+    "No role": bookings made without one (no capacity, no availability)."""
+
+    item_id: Optional[uuid.UUID] = None
+    name: str = ""
+    #: How many active crew contacts hold the role.
+    capacity: int = 0
+    days: list[RoleAvailabilityDay] = []
+
+
+class RoleAvailabilityResponse(BaseModel):
+    range_start: dt.date
+    range_end: dt.date
+    days_in_range: int = 0
+    roles: list[RoleAvailabilityRow] = []
+
+
 class UnavailabilityResponse(BaseModel):
     id: uuid.UUID
     party_id: uuid.UUID

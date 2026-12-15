@@ -4245,6 +4245,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/crew/role-availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Role Availability
+         * @description The roles planner: per role title and day, how many people are booked
+         *     or scheduled as that role out of how many hold it, and how many holders
+         *     are free. Built from the same grid as the people planner, so the two can
+         *     never disagree. Roles nobody holds and nobody is booked as in the range
+         *     are left out. At most 92 days.
+         */
+        get: operations["role_availability_crew_role_availability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/crew/roles": {
         parameters: {
             query?: never;
@@ -21941,6 +21965,78 @@ export interface components {
             /** Released By Name */
             released_by_name?: string | null;
         };
+        /** RoleAvailabilityDay */
+        RoleAvailabilityDay: {
+            /**
+             * Available
+             * @default 0
+             */
+            available: number;
+            /**
+             * Booked
+             * @default 0
+             */
+            booked: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Day Type */
+            day_type?: string | null;
+            /**
+             * Scheduled
+             * @default 0
+             */
+            scheduled: number;
+        };
+        /** RoleAvailabilityResponse */
+        RoleAvailabilityResponse: {
+            /**
+             * Days In Range
+             * @default 0
+             */
+            days_in_range: number;
+            /**
+             * Range End
+             * Format: date
+             */
+            range_end: string;
+            /**
+             * Range Start
+             * Format: date
+             */
+            range_start: string;
+            /**
+             * Roles
+             * @default []
+             */
+            roles: components["schemas"]["RoleAvailabilityRow"][];
+        };
+        /**
+         * RoleAvailabilityRow
+         * @description One role title in the roles planner. `item_id` is null for the row
+         *     "No role": bookings made without one (no capacity, no availability).
+         */
+        RoleAvailabilityRow: {
+            /**
+             * Capacity
+             * @default 0
+             */
+            capacity: number;
+            /**
+             * Days
+             * @default []
+             */
+            days: components["schemas"]["RoleAvailabilityDay"][];
+            /** Item Id */
+            item_id?: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
         /**
          * RoleBookingsResponse
          * @description A role's Bookings tab: the people who hold the role (so the free ones
@@ -31246,6 +31342,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CrewImportPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    role_availability_crew_role_availability_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                /** @description Only roles whose name contains this. */
+                search?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAvailabilityResponse"];
                 };
             };
             /** @description Validation Error */

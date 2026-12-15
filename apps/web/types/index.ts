@@ -598,6 +598,8 @@ export type DeviceBookings = Schemas['DeviceBookingsResponse']
 export type PartyBookings = Schemas['PartyBookingsResponse']
 export type CrewBooking = Schemas['CrewBookingResponse']
 export type RoleBookings = Schemas['RoleBookingsResponse']
+export type RoleAvailability = Schemas['RoleAvailabilityResponse']
+export type RoleAvailabilityRow = Schemas['RoleAvailabilityRow']
 
 // ─── Locations (L1) ─────────────────────────────────────────────────────────
 //
