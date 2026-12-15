@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { ChevronRight, Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { useT } from '@/components/shared/i18n-provider'
 import { kindLabel } from '@/lib/item-kinds'
@@ -192,6 +193,20 @@ function CategoryRow({
     }
   }
 
+  const [confirming, setConfirming] = React.useState(false)
+  const parentName = category.parent_id
+    ? categories.find((other) => other.id === category.parent_id)?.name
+    : undefined
+
+  const remove = async () => {
+    try {
+      await api.delete(`/catalog/categories/${category.id}`)
+      await onChanged()
+    } catch (err) {
+      onError(err instanceof ApiError ? err.detail : t('cgp.deleteFailed'))
+    }
+  }
+
   const toggle = async () => {
     setBusy(true)
     try {
@@ -293,11 +308,38 @@ function CategoryRow({
                 >
                   {category.is_active ? t('cgp.switchOff') : t('cgp.switchOn')}
                 </button>
+                {!category.is_active && (
+                  <button
+                    type="button"
+                    data-testid="category-delete"
+                    disabled={busy}
+                    onClick={() => setConfirming(true)}
+                    className="text-xs text-text-secondary hover:text-danger disabled:opacity-50"
+                  >
+                    {t('cgp.delete')}
+                  </button>
+                )}
               </span>
             )}
           </>
         )}
       </div>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('cgp.deleteTitle', { name: category.name })}
+        description={
+          category.item_count === 0 && node.children.length === 0
+            ? t('cgp.deleteEmpty')
+            : parentName
+              ? t('cgp.deleteToParent', { parent: parentName })
+              : t('cgp.deleteToNone')
+        }
+        confirmLabel={t('cgp.delete')}
+        cancelLabel={t('common.cancel')}
+        variant="danger"
+        onConfirm={remove}
+      />
       {node.children.length > 0 && (
         <ul className="space-y-1">
           {node.children.map((child) => (

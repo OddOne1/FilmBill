@@ -70,6 +70,7 @@ from ..schemas.catalog import (
     ImportPreviewResponse,
     ImportRowResponse,
     ItemCategoryCreate,
+    ItemCategoryDeleted,
     ItemCategoryResponse,
     ItemCategoryWrite,
     ItemCreate,
@@ -612,7 +613,10 @@ def list_categories(
         query = query.filter(ItemCategory.is_active.is_(True))
     if kind:
         query = query.filter(ItemCategory.kind == kind)
-    rows = query.order_by(ItemCategory.kind, ItemCategory.position, ItemCategory.name).all()
+    # Parent, then everything below it, then the next parent — see
+    # `catalog_service.depth_first`. Sorting in SQL cannot do that, and a
+    # flat sort by position is what interleaved "Recorder" and "Cameras".
+    rows = catalog_service.depth_first(query.all())
 
     # One grouped count rather than one per row: a tree of forty categories
     # would otherwise be forty queries behind a screen nobody thinks of as
@@ -786,6 +790,33 @@ def reactivate_category(
     db.commit()
     db.refresh(category)
     return _category_response(db, membership, category)
+
+
+@router.delete(
+    "/catalog/categories/{category_id}", response_model=ItemCategoryDeleted
+)
+def delete_category(
+    category_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("catalog.edit")),
+):
+    """Delete a category that has been switched off.
+
+    Its items and sub-categories move to its parent, or to none when it has
+    no parent, and every owner and admin is told which items need a new
+    category. The only DELETE in the catalog: an item that has been on a
+    quote is retired, never deleted.
+    """
+    category = _category_or_404(db, membership, category_id)
+    try:
+        result = catalog_service.delete_category(
+            db, _actor(request, membership), category=category
+        )
+    except CatalogError as error:
+        _refuse(error)
+    db.commit()
+    return ItemCategoryDeleted(**result)
 
 
 # ─── Rental factor tables ───────────────────────────────────────────────────

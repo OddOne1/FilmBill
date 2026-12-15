@@ -394,6 +394,7 @@ CASES: dict[str, object] = {
     "PATCH /catalog/categories/{category_id}": {"body": {"name": "Stolen"}},
     "POST /catalog/categories/{category_id}/deactivate": {"body": None},
     "POST /catalog/categories/{category_id}/reactivate": {"body": None},
+    "DELETE /catalog/categories/{category_id}": {"body": None},
     "GET /catalog/items": {"body": None},
     "POST /catalog/items": {"body": {"name_en": "Stolen", "name_de": "Stolen", "kind": "fee"}},
     "GET /catalog/items/{item_id}": {"body": None},
