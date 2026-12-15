@@ -8,7 +8,7 @@ import { useIntlLocale } from '@/components/shared/i18n-provider'
  * The planner grid (B2c-1, shared with gear in B2c-2): rows down the side,
  * days across the top, one cell per row and day. It only lays things out —
  * what a cell says and how it is coloured is the caller's, from the API's
- * answer. Crew & labour → Planner and Equipment → Planner both use it, so
+ * answer. Crew & roles → Planner and Equipment → Planner both use it, so
  * the two planners can never drift apart in how they read.
  *
  * UI-3 part 6: it scales. The grid scrolls inside its own box (at most

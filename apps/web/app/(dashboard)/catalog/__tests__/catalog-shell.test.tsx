@@ -41,7 +41,7 @@ import OldGearLink from '../../gear/[id]/page'
 
 /**
  * CAT-1 part 2: the Catalog shell. Tabs per kind and Settings, `/catalog`
- * opening Equipment or Crew & labour, the Settings column, the per-kind Add
+ * opening Equipment or Crew & roles, the Settings column, the per-kind Add
  * with "I own this", the Import / Export page, the old `/gear/{id}` link and
  * the item page's tabs. API shapes are the generated ones (`Item`,
  * `ItemPage`); what is asserted is what goes out and what the page says.
@@ -153,11 +153,11 @@ beforeEach(() => {
 })
 
 describe('the tabs', () => {
-  it('are Crew & labour, Equipment, Spaces, Other items and Settings, each its own route', () => {
+  it('are Crew & roles, Equipment, Spaces, Other items and Settings, each its own route', () => {
     render(<CatalogTabs />)
     const links = within(screen.getByRole('navigation', { name: 'Catalog' })).getAllByRole('link')
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['Crew & labour', '/catalog/crew'],
+      ['Crew & roles', '/catalog/crew'],
       ['Equipment', '/catalog/equipment'],
       ['Spaces', '/catalog/spaces'],
       ['Other items', '/catalog/other'],
@@ -184,7 +184,7 @@ describe('/catalog itself', () => {
     )
   })
 
-  it('opens Crew & labour when it has none', async () => {
+  it('opens Crew & roles when it has none', async () => {
     vi.mocked(api.get).mockResolvedValue(page([], 0) as never)
     render(<CatalogIndex />)
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/catalog/crew'))
@@ -259,11 +259,11 @@ describe('Settings', () => {
 })
 
 describe('Add on a tab', () => {
-  it('Crew & labour starts the form as a labor item, without "I own this"', async () => {
+  it('Crew & roles starts the form as a labor item, without "I own this"', async () => {
     render(<CatalogItemsList tab="crew" />)
     fireEvent.click(await screen.findByTestId('catalog-new-item'))
     const form = screen.getByTestId('catalog-new-item-form')
-    expect(within(form).getByDisplayValue('Crew & labour')).toBeInTheDocument()
+    expect(within(form).getByDisplayValue('Crew & roles')).toBeInTheDocument()
     expect(screen.queryByTestId('catalog-new-item-ownership')).not.toBeInTheDocument()
   })
 
@@ -420,7 +420,7 @@ describe('the item page by kind', () => {
     )
   })
 
-  it('a crew role has no gear tabs and goes back to Crew & labour', async () => {
+  it('a crew role has no gear tabs and goes back to Crew & roles', async () => {
     serve(makeItem({ kind: 'labor', name_de: 'Producer' }))
     render(<ItemDetailPage />)
     await screen.findByTestId('item-name')

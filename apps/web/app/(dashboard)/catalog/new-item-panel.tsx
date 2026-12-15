@@ -12,7 +12,7 @@ import { useItemNameLanguages } from '@/hooks/use-item-name-languages'
 import { ItemNameFields, nameProblem } from './item-name-fields'
 
 export const KIND_LABELS: Record<string, string> = {
-  labor: 'Crew & labour',
+  labor: 'Crew & roles',
   equipment_rental: 'Equipment rental',
   space_rental: 'Space rental',
   travel: 'Travel',

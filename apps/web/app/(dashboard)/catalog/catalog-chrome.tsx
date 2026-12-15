@@ -20,9 +20,9 @@ import type { MessageKey } from '@/lib/i18n/keys'
  */
 
 /** CAT-1: one tab per kind of item, and Settings. Each is its own route;
- *  `/catalog` itself opens Equipment or Crew & labour (`catalog/page.tsx`). */
+ *  `/catalog` itself opens Equipment or Crew & roles (`catalog/page.tsx`). */
 export const CATALOG_TABS: { href: string; label: string; key: MessageKey; kinds: string[] | null }[] = [
-  { href: '/catalog/crew', label: 'Crew & labour', key: 'cat.tab.crew', kinds: ['labor'] },
+  { href: '/catalog/crew', label: 'Crew & roles', key: 'cat.tab.crew', kinds: ['labor'] },
   { href: '/catalog/equipment', label: 'Equipment', key: 'cat.tab.equipment', kinds: ['equipment_rental'] },
   { href: '/catalog/spaces', label: 'Spaces', key: 'cat.tab.spaces', kinds: ['space_rental'] },
   {
