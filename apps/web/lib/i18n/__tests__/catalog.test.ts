@@ -129,6 +129,8 @@ describe('message catalogues', () => {
       'docs.colBudget', 'docs.colStatus', 'docs.colVersion', 'docs.optional',
       'quote.details', 'quote.versionLabel', 'qd.versionPart',
       'dashboard.widgetTodos', 'dashboard.calDay', 'dashboard.widgetForProject',
+      // Company calendars: "Equipment" and "Crew" are the German words too.
+      'dashboard.choiceEquipment', 'dashboard.calLegendCrew', 'dashboard.calLegendGear',
       // Multi-stop projects: "Name", "Status" and the placeholders that are the stop's own word.
       'stops.default.word', 'stops.default.words', 'stops.nameLabel', 'stops.title', 'stops.status', 'stops.stopColumn', 'stops.figures.colBudget', 'bp.stopIn',
     ])

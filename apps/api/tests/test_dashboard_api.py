@@ -114,9 +114,11 @@ def test_the_catalogue_lists_every_widget_the_person_may_add_with_its_options(pg
         {"key": "project", "kind": "project", "choices": [], "default": "all"},
     ]
     assert catalogue["calendar"]["settings"] == [
+        {"key": "calendar", "kind": "choice", "choices": ["company", "projects", "people", "equipment", "mine"], "default": "projects"},
         {"key": "project", "kind": "project", "choices": [], "default": "all"},
         {"key": "days", "kind": "choice", "choices": ["on", "off"], "default": "on"},
         {"key": "due", "kind": "choice", "choices": ["on", "off"], "default": "on"},
+        {"key": "names", "kind": "choice", "choices": ["names", "titles"], "default": "names"},
     ]
     assert catalogue["budget_overview"]["settings"] == [
         {"key": "rows", "kind": "choice", "choices": [3, 5, 10], "default": 5},
@@ -285,3 +287,33 @@ def test_a_layout_that_cannot_be_saved_says_why_and_stores_nothing(pg_client, wo
 def test_an_unknown_size_is_refused_by_the_schema(pg_client, world):
     _put(pg_client, world, [_w("a", "notifications", "XXL")], expect=422)
     assert world["db"].query(UserDashboard).count() == 0
+
+
+# ─── Which calendars a person is offered (COMP1) ────────────────────────────
+
+
+def _calendar_choices(body):
+    entry = next(e for e in body["catalogue"] if e["type"] == "calendar")
+    return next(s for s in entry["settings"] if s["key"] == "calendar")["choices"]
+
+
+def test_a_calendar_the_person_may_not_open_is_not_offered_and_cannot_be_saved(pg_client, world):
+    tax_advisor = _member(world, CompanyRole.tax_advisor)
+    assert _calendar_choices(_get(pg_client, world)) == ["company", "projects", "people", "equipment", "mine"]
+    # The tax advisor holds neither the crew list nor the equipment list.
+    assert _calendar_choices(_get(pg_client, world, user=tax_advisor)) == ["company", "projects", "mine"]
+    staff = _member(world, CompanyRole.staff)
+    assert _calendar_choices(_get(pg_client, world, user=staff)) == ["company", "projects", "equipment", "mine"]
+    refused = _put(pg_client, world, [_w("a", "calendar", calendar="people")], user=staff, expect=422)
+    assert refused["detail"].startswith("One widget has an option it cannot take.")
+    saved = _put(pg_client, world, [_w("a", "calendar", calendar="equipment")], user=staff)
+    assert saved["widgets"][0]["settings"]["calendar"] == "equipment"
+
+
+def test_a_stored_calendar_the_person_lost_the_right_to_reads_back_as_the_default(pg_client, world):
+    staff = _member(world, CompanyRole.staff)
+    _put(pg_client, world, [_w("a", "calendar", calendar="equipment")], user=staff)
+    row = world["db"].query(UserDashboard).filter(UserDashboard.user_id == staff.id).one()
+    row.layout = {"widgets": [{"id": "a", "type": "calendar", "size": "S", "settings": {"calendar": "people"}}]}
+    world["db"].commit()
+    assert _get(pg_client, world, user=staff)["widgets"][0]["settings"]["calendar"] == "projects"

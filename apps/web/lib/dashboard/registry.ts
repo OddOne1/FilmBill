@@ -61,6 +61,8 @@ export const SETTING_LABELS: Record<string, MessageKey> = {
   project: 'dashboard.settingProject',
   days: 'dashboard.settingDays',
   due: 'dashboard.settingDue',
+  calendar: 'dashboard.settingCalendar',
+  names: 'dashboard.settingNames',
 }
 
 /** Option names of settings that are a choice between words. A number is its
@@ -68,4 +70,20 @@ export const SETTING_LABELS: Record<string, MessageKey> = {
 export const CHOICE_LABELS: Record<string, MessageKey> = {
   on: 'dashboard.choiceOn',
   off: 'dashboard.choiceOff',
+  company: 'dashboard.choiceCompany',
+  projects: 'dashboard.choiceProjects',
+  people: 'dashboard.choicePeople',
+  equipment: 'dashboard.choiceEquipment',
+  mine: 'dashboard.choiceMine',
+  names: 'dashboard.choiceNames',
+  titles: 'dashboard.choiceTitles',
+}
+
+/** The heading of a Calendar widget set to something other than the default
+ *  "Projects & info" (which keeps the plain widget title). */
+export const CALENDAR_TITLES: Record<string, MessageKey> = {
+  company: 'dashboard.calTitleCompany',
+  people: 'dashboard.calTitlePeople',
+  equipment: 'dashboard.calTitleEquipment',
+  mine: 'dashboard.calTitleMine',
 }

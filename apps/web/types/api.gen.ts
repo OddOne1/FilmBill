@@ -12838,13 +12838,19 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "day" | "my_day" | "invoice_due" | "quote_expires";
+            kind: "day" | "my_day" | "invoice_due" | "quote_expires" | "crew_day" | "gear_day";
             /** Label */
             label: string;
             /** Link */
             link?: string | null;
+            /** Person */
+            person?: string | null;
             /** Project Id */
             project_id?: string | null;
+            /** Quantity */
+            quantity?: number | null;
+            /** Status */
+            status?: string | null;
         };
         /** CalendarFeedCreated */
         CalendarFeedCreated: {
@@ -16999,7 +17005,7 @@ export interface components {
          */
         InvoiceCreate: {
             /** Language */
-            language?: ("en" | "de") | null;
+            language?: ("de" | "en") | null;
             /**
              * Party Id
              * Format: uuid
@@ -17270,7 +17276,7 @@ export interface components {
         /** InvoiceFromQuote */
         InvoiceFromQuote: {
             /** Language */
-            language?: ("en" | "de") | null;
+            language?: ("de" | "en") | null;
         };
         /** InvoiceList */
         InvoiceList: {
@@ -17357,7 +17363,7 @@ export interface components {
             /** Intro Text */
             intro_text?: string | null;
             /** Language */
-            language?: ("en" | "de") | null;
+            language?: ("de" | "en") | null;
             /** Party Id */
             party_id?: string | null;
             /** Payment Terms Choice */
@@ -31140,6 +31146,10 @@ export interface operations {
                 days?: boolean;
                 /** @description Invoice due dates and quote expiry dates */
                 due?: boolean;
+                /** @description Which calendar: company, projects, people, equipment or mine */
+                calendar?: "company" | "projects" | "people" | "equipment" | "mine";
+                /** @description Show crew names (true) or only their roles (false) */
+                names?: boolean;
             };
             header?: {
                 "X-Company-Id"?: string | null;

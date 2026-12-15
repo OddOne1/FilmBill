@@ -26,6 +26,7 @@ from ..schemas.dashboard import (
     BudgetOverviewRow,
     BudgetOverviewTotal,
     CalendarEvent,
+    CalendarName,
     CalendarResponse,
     CatalogueSetting,
     DashboardResponse,
@@ -52,7 +53,7 @@ def _response(db: Session, membership: Membership) -> DashboardResponse:
             sizes=list(service.SIZES),
             default_size=w.default_size,
             settings=[
-                CatalogueSetting(key=s.key, kind=s.kind, choices=list(s.choices), default=s.default) for s in w.settings
+                CatalogueSetting(key=s.key, kind=s.kind, choices=list(s.choices_for(membership)), default=s.default) for s in w.settings
             ],
         )
         for w in service.available(membership)
@@ -153,6 +154,8 @@ def get_calendar(
     project_id: Optional[uuid.UUID] = Query(default=None),
     days: bool = Query(default=True, description="Shoot, prep, travel … days"),
     due: bool = Query(default=True, description="Invoice due dates and quote expiry dates"),
+    calendar: CalendarName = Query(default="projects", description="Which calendar: company, projects, people, equipment or mine"),
+    names: bool = Query(default=True, description="Show crew names (true) or only their roles (false)"),
     db: Session = Depends(get_db),
     membership: Membership = Depends(require("company.view")),
 ):
@@ -165,11 +168,27 @@ def get_calendar(
             detail="The calendar shows at most two months at a time. Choose a shorter period.",
         )
     _require_visible_project(db, membership, project_id)
-    found = calendar_service.events(db, membership, start, end, project_id=project_id, days=days, due=due)
+    try:
+        found = calendar_service.events(
+            db, membership, start, end, project_id=project_id, days=days, due=due, calendar=calendar, show_names=names
+        )
+    except calendar_service.CalendarNotAllowed:
+        # Same answer as every crew and gear endpoint gives a person who may
+        # not open them (D134).
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This calendar is not available to you.")
     return CalendarResponse(
         events=[
             CalendarEvent(
-                date=e.date, kind=e.kind, label=e.label, link=e.link, detail=e.detail, day_type=e.day_type, project_id=e.project_id
+                date=e.date,
+                kind=e.kind,
+                label=e.label,
+                link=e.link,
+                detail=e.detail,
+                day_type=e.day_type,
+                project_id=e.project_id,
+                status=e.status,
+                person=e.person,
+                quantity=e.quantity,
             )
             for e in found
         ]

@@ -26,8 +26,21 @@ const DAY_TYPE: Record<string, MessageKey> = {
 function dot(event: DashboardCalendarEvent): string {
   if (event.kind === 'invoice_due') return 'bg-status-error'
   if (event.kind === 'quote_expires') return 'bg-status-warning'
+  if (event.kind === 'crew_day') return 'bg-status-success'
+  if (event.kind === 'gear_day') return 'bg-status-info'
   return event.day_type === 'shoot' ? 'bg-accent' : 'bg-text-tertiary'
 }
+
+/** What each dot colour means, in the order the legend lists them. A dot never
+ *  carries meaning alone: every entry in the day list is also written out. */
+const LEGEND: { kind: DashboardCalendarEvent['kind']; label: MessageKey }[] = [
+  { kind: 'day', label: 'dashboard.calLegendDay' },
+  { kind: 'my_day', label: 'dashboard.calLegendMyDay' },
+  { kind: 'crew_day', label: 'dashboard.calLegendCrew' },
+  { kind: 'gear_day', label: 'dashboard.calLegendGear' },
+  { kind: 'invoice_due', label: 'dashboard.calLegendInvoice' },
+  { kind: 'quote_expires', label: 'dashboard.calLegendQuote' },
+]
 
 /** One entry of the day list, written in the person's language. */
 export function eventText(t: TranslateFn, event: DashboardCalendarEvent): string {
@@ -41,7 +54,25 @@ export function eventText(t: TranslateFn, event: DashboardCalendarEvent): string
       return t('dashboard.calInvoiceDue', { subject: event.label })
     case 'quote_expires':
       return t('dashboard.calQuoteExpires', { subject: event.label })
+    case 'crew_day':
+      if (event.person) return t('dashboard.calCrewDay', { person: event.person, project: event.label })
+      return event.detail
+        ? t('dashboard.calCrewRole', { role: event.detail, project: event.label })
+        : t('dashboard.calCrewSomebody', { project: event.label })
+    case 'gear_day':
+      return t('dashboard.calGearDay', { item: event.label, count: event.quantity ?? 1, project: event.detail ?? '' })
   }
+}
+
+/** The second line of an entry: the customer, a crew member's role, and
+ *  whether a booking is confirmed yet. */
+export function eventDetail(t: TranslateFn, event: DashboardCalendarEvent): string | null {
+  const status =
+    event.status === 'scheduled' ? t('dashboard.calStatusScheduled') : event.status === 'booked' ? t('dashboard.calStatusBooked') : null
+  // Crew with a name: the role is the detail. Crew without one, and gear,
+  // already say theirs in the sentence.
+  const own = event.kind === 'gear_day' || (event.kind === 'crew_day' && !event.person) ? null : event.detail
+  return [own, status].filter(Boolean).join(' · ') || null
 }
 
 /**
@@ -57,6 +88,8 @@ export function CalendarWidget({ settings }: { settings: Record<string, string |
   const project = typeof settings.project === 'string' && settings.project !== 'all' ? settings.project : null
   const showDays = settings.days !== 'off'
   const showDue = settings.due !== 'off'
+  const calendar = typeof settings.calendar === 'string' ? settings.calendar : 'projects'
+  const showNames = settings.names !== 'titles'
 
   const today = todayIso()
   const [month, setMonth] = React.useState(today.slice(0, 7))
@@ -66,9 +99,16 @@ export function CalendarWidget({ settings }: { settings: Record<string, string |
   const end = weeks[weeks.length - 1][6]
 
   const { data, error, mutate } = useSWR<DashboardCalendarResponse>(
-    companyId ? ['/dashboard/calendar', companyId, project, showDays, showDue, start] : null,
-    ([path, , projectId, days, due, from]: [string, string, string | null, boolean, boolean, string]) => {
-      const query = new URLSearchParams({ start: from, end: addDays(from, 41), days: String(days), due: String(due) })
+    companyId ? ['/dashboard/calendar', companyId, project, showDays, showDue, calendar, showNames, start] : null,
+    ([path, , projectId, days, due, which, names, from]: [string, string, string | null, boolean, boolean, string, boolean, string]) => {
+      const query = new URLSearchParams({
+        start: from,
+        end: addDays(from, 41),
+        days: String(days),
+        due: String(due),
+        calendar: which,
+        names: String(names),
+      })
       if (projectId) query.set('project_id', projectId)
       return api.get<DashboardCalendarResponse>(`${path}?${query.toString()}`)
     },
@@ -80,6 +120,8 @@ export function CalendarWidget({ settings }: { settings: Record<string, string |
   const byDate = new Map<string, DashboardCalendarEvent[]>()
   for (const event of data?.events ?? []) byDate.set(event.date, [...(byDate.get(event.date) ?? []), event])
   const chosen = selected ? byDate.get(selected) ?? [] : []
+  const kindsShown = new Set((data?.events ?? []).map((e) => e.kind))
+  const legend = LEGEND.filter((entry) => kindsShown.has(entry.kind))
 
   const dateFormat = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
   const monthTitle = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(toUtc(`${month}-01`))
@@ -157,6 +199,17 @@ export function CalendarWidget({ settings }: { settings: Record<string, string |
         })}
       </div>
 
+      {legend.length > 0 && (
+        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-text-tertiary" aria-label={t('dashboard.settingCalendar')}>
+          {legend.map((entry) => (
+            <li key={entry.kind} className="flex items-center gap-1">
+              <span className={cn('h-1.5 w-1.5 rounded-full', dot({ kind: entry.kind, day_type: entry.kind === 'day' || entry.kind === 'my_day' ? 'shoot' : null } as DashboardCalendarEvent))} aria-hidden />
+              {t(entry.label)}
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div aria-live="polite">
         {selected && (
           <p className="mb-1 text-xs font-medium text-text-secondary">{dateFormat.format(toUtc(selected))}</p>
@@ -178,7 +231,7 @@ export function CalendarWidget({ settings }: { settings: Record<string, string |
                   ) : (
                     text
                   )}
-                  {event.detail && <span className="block text-xs text-text-tertiary">{event.detail}</span>}
+                  {eventDetail(t, event) && <span className="block text-xs text-text-tertiary">{eventDetail(t, event)}</span>}
                 </li>
               )
             })}

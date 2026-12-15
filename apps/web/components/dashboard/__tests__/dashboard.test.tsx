@@ -48,6 +48,7 @@ vi.mock('@/lib/api', () => {
         if (path === '/me/schedule') return server.schedule
         if (path === '/projects?limit=200') return { projects: [{ id: 'p1', name: 'Spot Sommer' }, { id: 'p2', name: 'Zweites' }], total: 2 }
         if (path.startsWith('/dashboard/todos')) return { items: [], hidden: 0 }
+        if (path.startsWith('/dashboard/calendar')) return { events: [] }
         throw new Error(`unexpected GET ${path}`)
       }),
       put: vi.fn(async (_path: string, body: unknown) => {
@@ -75,6 +76,17 @@ const CATALOGUE = [
   { type: 'todos', sizes: ['S', 'M', 'L'], default_size: 'S', settings: [{ key: 'rows', kind: 'choice', choices: [3, 5, 10, 20], default: 5 }, { key: 'project', kind: 'project', choices: [], default: 'all' }] },
   { type: 'my_schedule', sizes: ['S', 'M', 'L'], default_size: 'S', settings: [{ key: 'rows', kind: 'choice', choices: [3, 5, 10], default: 5 }] },
 ]
+
+const CALENDAR_ENTRY = {
+    type: 'calendar',
+    sizes: ['S', 'M', 'L'],
+    default_size: 'S',
+    settings: [
+      { key: 'calendar', kind: 'choice', choices: ['company', 'projects', 'people', 'equipment', 'mine'], default: 'projects' },
+      { key: 'project', kind: 'project', choices: [], default: 'all' },
+      { key: 'names', kind: 'choice', choices: ['names', 'titles'], default: 'names' },
+    ],
+  }
 
 function layout(types: string[], is_default = true) {
   return {
@@ -350,6 +362,27 @@ describe('the title of a widget that shows one project', () => {
     view(<Dashboard />)
     expect(await screen.findByRole('region', { name: 'To-dos – Spot Sommer' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'To-dos' })).toBeInTheDocument()
+  })
+
+  it('names each calendar by its choice, and asks about names only where crew are drawn', async () => {
+    const user = userEvent.setup()
+    server.layout = {
+      ...layout(['calendar'], false),
+      catalogue: [...CATALOGUE, CALENDAR_ENTRY],
+      widgets: [
+        { id: 'w1', type: 'calendar', size: 'S', settings: { calendar: 'equipment', project: 'all', names: 'names' } },
+        { id: 'w2', type: 'calendar', size: 'S', settings: { calendar: 'people', project: 'all', names: 'names' } },
+        { id: 'w3', type: 'calendar', size: 'S', settings: { calendar: 'projects', project: 'all', names: 'names' } },
+      ],
+    }
+    view(<Dashboard />)
+    expect(await screen.findByRole('region', { name: 'Equipment calendar' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'People calendar' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Calendar' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    expect(screen.queryByRole('combobox', { name: 'Crew shown as: Equipment calendar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Crew shown as: People calendar' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Crew shown as: Calendar' })).not.toBeInTheDocument()
   })
 
   it('follows the choice while editing, before anything is saved', async () => {

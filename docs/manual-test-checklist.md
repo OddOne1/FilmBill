@@ -284,3 +284,12 @@ Before you start: the Google client must be in the server settings (design doc, 
 - [ ] 28.8 In your Google account (myaccount.google.com → Security → Third-party access) remove FilmBill, then click **Update now**. *Expect* within a few minutes the calendar shows **Needs to be connected again** with a sentence saying so, and **Connect again** instead of Update now. Connect again: it works and there is still only one calendar in the list.
 - [ ] 28.9 **Disconnect** with the box ticked. *Expect* FilmBill's bars leave Google Calendar within a minute, your own appointments stay. Connect again, then **Disconnect** with the box unticked: the bars stay in Google Calendar.
 - [ ] 28.10 Google shows an "unverified app" warning on first connect: that is expected for your own client; continue. If the connection stops after 7 days, the Google project is still in "Testing": set its publishing status to "In production" (design doc).
+
+## 29. Company calendars on the dashboard (new, 2026-12-15)
+- [ ] 29.1 Dashboard → **Customize** → on a Calendar widget open the **Calendar** drop-down. *Expect* Company, Projects & info, People, Equipment, Mine as owner, admin or producer; without the crew list (staff) no People; the heading follows the choice ("Equipment calendar").
+- [ ] 29.2 **Add widget** → Calendar a second and third time, set one to **People**, one to **Equipment**. Done. *Expect* three calendars side by side. People shows crew bookings with the person, the role and "Booked" or "Not yet confirmed"; Equipment shows the item, how many and the project.
+- [ ] 29.3 On the People calendar switch **Crew shown as** to **Working titles**. *Expect* the names go and only roles remain. The option is not there on the Equipment calendar.
+- [ ] 29.4 **Company** shows project days, crew, equipment and due dates together; the legend under the grid names each dot colour, and only those that are on the page.
+- [ ] 29.5 As staff: *Expect* no colleague's name anywhere, Equipment works, Mine shows only your own days.
+- [ ] 29.6 Decline a crew booking and cancel a gear booking. *Expect* both leave the calendars.
+
