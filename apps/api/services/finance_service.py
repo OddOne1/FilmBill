@@ -30,13 +30,22 @@ Projects total of revenue are the same number, and a test says so.
 * *Cost:* cost entries (actuals) that are not voided, by the date they were
   incurred. Commitments are not cost. A locked budget still takes costs, as it
   does on the budget page.
+* *Partly paid:* an invoice that was paid in part is not revenue yet. It is
+  flagged instead (how many, how much was received, how much is open), so
+  nobody reads a missing invoice as a lost one (Mathias, 2026-12-16: a part
+  invoice of a billing plan is fully paid once it is paid; a customer who pays
+  less than the invoiced amount makes it *partly paid*).
+* *Planned crew cost:* booked and scheduled crew days at the assignment's day
+  rate, shown beside the cost entries and never added to them, so the crew
+  cost of a running production can be read before the supplier invoices exist.
 * *Quoted (only when asked for):* finalized, sent and accepted quotes that are
   not withdrawn or replaced, less what was already invoiced from them. It is a
   separate figure and never part of revenue, so nothing is counted twice.
 
 **One currency at a time.** Amounts in different currencies are never added.
 
-Who may read it is the router's business (`reports.view`).
+Who may read it is the router's business: everything for `reports.view`;
+producers only the projects whose finances were shared with them.
 """
 
 from __future__ import annotations
@@ -51,17 +60,19 @@ from sqlalchemy.orm import Session
 
 from ..core.money import quantize_amount
 from ..models.catalog import Item, ItemCategory
-from ..models.crew import CrewAssignment, CrewAssignmentDay
+from ..models.crew import OCCUPYING_STATUSES, CrewAssignment, CrewAssignmentDay
 from ..models.document import Document, DocumentLine, DocumentPayment
 from ..models.party import Party
-from ..models.project import Budget, BudgetActual, BudgetLine, BudgetSection, Project
+from ..models.company import CompanyMembership, CompanyRole
+from ..models.project import Budget, BudgetActual, BudgetLine, BudgetSection, Project, ProjectFinanceAccess
+from ..models.user import User
 from . import invoice_service as invoices
 from . import item_names, quote_service as q
 from .permissions import scoped
 
 ZERO = Decimal("0")
 TABS = ("categories", "items", "people", "customers", "projects")
-REVENUE, QUOTED, COST = "revenue", "quoted", "cost"
+REVENUE, QUOTED, COST, PLANNED = "revenue", "quoted", "cost", "planned"
 
 #: Keys of the rows that stand for "nothing was chosen".
 NO_CATEGORY = "none"
@@ -110,6 +121,7 @@ class Row:
     revenue: Decimal = ZERO
     cost: Decimal = ZERO
     quoted: Decimal = ZERO
+    planned: Decimal = ZERO
     days: int = 0
     #: A row that is not a real thing (no category, adjustments, ...).
     special: bool = False
@@ -122,6 +134,16 @@ class Row:
 
 
 @dataclass
+class Partial:
+    """An invoice paid in part: counted nowhere as revenue, flagged instead."""
+
+    currency: str
+    project_id: Optional[uuid.UUID]
+    received: Decimal
+    open: Decimal
+
+
+@dataclass
 class Report:
     tab: str
     currency: str
@@ -130,11 +152,74 @@ class Report:
     revenue: Decimal
     cost: Decimal
     quoted: Decimal
+    planned: Decimal
+    #: Invoices paid in part, in the chosen currency.
+    partial: list[Partial] = field(default_factory=list)
+    #: Only some projects are shown (a producer sees what was shared).
+    limited: bool = False
+
+    @property
+    def facts_have_planned(self) -> bool:
+        return any(f.kind == PLANNED for f in self.facts)
     #: Invoices or quotes that could not be read and were left out.
     unavailable: int = 0
     #: More documents matched than were read.
     truncated: bool = False
     facts: list[Fact] = field(default_factory=list)
+
+
+# ─── Who sees which project ─────────────────────────────────────────────────
+
+
+def shared_projects(db: Session, membership) -> set[uuid.UUID]:
+    """The projects whose finances were shared with this person."""
+    return {
+        project_id
+        for (project_id,) in scoped(db.query(ProjectFinanceAccess.project_id), membership).filter(
+            ProjectFinanceAccess.user_id == membership.user.id
+        )
+    }
+
+
+def producers(db: Session, membership) -> list[User]:
+    """The company's current producers: who a project's finances can be shared
+    with. "Current" is `CompanyMembership.is_active`, the one definition."""
+    rows = scoped(db.query(CompanyMembership), membership).filter(CompanyMembership.role == CompanyRole.producer).all()
+    users = []
+    for row in rows:
+        if not row.is_active():
+            continue
+        user = db.get(User, row.user_id)
+        if user is not None:
+            users.append(user)
+    return sorted(users, key=lambda u: (u.name or u.email).lower())
+
+
+def set_shared(db: Session, membership, project: Project, user_ids: list[uuid.UUID]) -> tuple[list[uuid.UUID], list[uuid.UUID]]:
+    """Make the producers who may see `project`'s finances exactly `user_ids`.
+    Returns (added, removed). Anybody who is not a current producer of this
+    company is refused, not skipped: a silent skip would show a producer ticked
+    who never got access."""
+    allowed = {u.id for u in producers(db, membership)}
+    wanted = set(user_ids)
+    unknown = wanted - allowed
+    if unknown:
+        raise FinanceError("Only producers of your company can be given a project's finances. Remove the others and save again.")
+    existing = {
+        row.user_id: row
+        for row in scoped(db.query(ProjectFinanceAccess), membership).filter(ProjectFinanceAccess.project_id == project.id)
+    }
+    added = sorted(wanted - set(existing))
+    removed = sorted(set(existing) - wanted)
+    for user_id in added:
+        db.add(
+            ProjectFinanceAccess(
+                company_id=membership.company_id, project_id=project.id, user_id=user_id, granted_by=membership.user.id
+            )
+        )
+    for user_id in removed:
+        db.delete(existing[user_id])
+    return added, removed
 
 
 # ─── Which documents ────────────────────────────────────────────────────────
@@ -224,21 +309,41 @@ def _net_and_scale(doc: Document) -> tuple[Decimal, Decimal]:
     return net, (net / service_net if service_net != 0 else ZERO)
 
 
-def revenue_facts(db: Session, membership, lookups: _Lookups, start: Optional[date], end: Optional[date]):
-    """Paid invoices (and the credit notes against them) in the period."""
-    candidates = (
-        invoices.documents(db, membership, invoices.INVOICE).filter(Document.status != "draft").all()
-    )
+def revenue_facts(
+    db: Session, membership, lookups: _Lookups, start: Optional[date], end: Optional[date], only_projects=None
+):
+    """Paid invoices (and the credit notes against them) in the period, and the
+    invoices paid in part, which are flagged and not counted."""
+    query = invoices.documents(db, membership, invoices.INVOICE).filter(Document.status != "draft")
+    if only_projects is not None:
+        query = query.filter(Document.project_id.in_(only_projects))
+    candidates = query.all()
     amounts = invoices.amounts_for(db, candidates)
     paid_ids = [d.id for d in candidates if invoices.derived_status(d, amounts.get(d.id)) == "paid"]
+    # An invoice that has received something but is not settled and not cancelled.
+    partial_ids = [
+        d.id
+        for d in candidates
+        if d.id not in paid_ids
+        and amounts[d.id].paid > 0
+        and amounts[d.id].open > 0
+        and invoices.derived_status(d, amounts.get(d.id)) != "cancelled"
+    ]
     last_payment: dict[uuid.UUID, date] = {}
-    if paid_ids:
+    if paid_ids or partial_ids:
         for row in scoped(db.query(DocumentPayment), membership).filter(
-            DocumentPayment.document_id.in_(paid_ids), DocumentPayment.voided_at.is_(None)
+            DocumentPayment.document_id.in_(paid_ids + partial_ids), DocumentPayment.voided_at.is_(None)
         ):
             if row.document_id not in last_payment or row.paid_on > last_payment[row.document_id]:
                 last_payment[row.document_id] = row.paid_on
-    counted = [d for d in candidates if d.id in last_payment and _in_range(last_payment[d.id], start, end)]
+    partial = [
+        Partial(d.currency, d.project_id, amounts[d.id].paid, amounts[d.id].open)
+        for d in candidates
+        if d.id in partial_ids and d.id in last_payment and _in_range(last_payment[d.id], start, end)
+    ]
+    counted = [
+        d for d in candidates if d.id in paid_ids and d.id in last_payment and _in_range(last_payment[d.id], start, end)
+    ]
     counted.sort(key=lambda d: last_payment[d.id])
     truncated = len(counted) > MAX_DOCUMENTS
     counted = counted[:MAX_DOCUMENTS]
@@ -259,21 +364,22 @@ def revenue_facts(db: Session, membership, lookups: _Lookups, start: Optional[da
                 unavailable += 1
                 continue
             facts.extend(made)
-    return facts, unavailable, truncated
+    return facts, unavailable, truncated, partial
 
 
-def quoted_facts(db: Session, membership, lookups: _Lookups, start: Optional[date], end: Optional[date]):
+def quoted_facts(
+    db: Session, membership, lookups: _Lookups, start: Optional[date], end: Optional[date], only_projects=None
+):
     """What open quotes still offer: each quote's net less what was already
     invoiced from it, on the quote's date."""
-    quotes = (
-        scoped(db.query(Document), membership)
-        .filter(
-            Document.type == q.QUOTE, Document.is_active.is_(True),
-            Document.status.in_(invoices.SOURCE_STATUSES),
-            Document.withdrawn_at.is_(None), Document.superseded_at.is_(None),
-        )
-        .all()
+    query = scoped(db.query(Document), membership).filter(
+        Document.type == q.QUOTE, Document.is_active.is_(True),
+        Document.status.in_(invoices.SOURCE_STATUSES),
+        Document.withdrawn_at.is_(None), Document.superseded_at.is_(None),
     )
+    if only_projects is not None:
+        query = query.filter(Document.project_id.in_(only_projects))
+    quotes = query.all()
     quotes = [d for d in quotes if _in_range(d.document_date or d.finalized_at.date(), start, end)]
     truncated = len(quotes) > MAX_DOCUMENTS
     quotes = quotes[:MAX_DOCUMENTS]
@@ -305,7 +411,9 @@ def quoted_facts(db: Session, membership, lookups: _Lookups, start: Optional[dat
     return facts, unavailable, truncated
 
 
-def cost_facts(db: Session, membership, lookups: _Lookups, start: Optional[date], end: Optional[date]):
+def cost_facts(
+    db: Session, membership, lookups: _Lookups, start: Optional[date], end: Optional[date], only_projects=None
+):
     query = (
         # Scoped on the entry alone: the budget, section and line it points at
         # are the same company's, and a scope filter on the outer-joined line
@@ -317,6 +425,8 @@ def cost_facts(db: Session, membership, lookups: _Lookups, start: Optional[date]
         .add_columns(Budget, BudgetSection, BudgetLine)
         .filter(BudgetActual.voided_at.is_(None), Budget.is_active.is_(True))
     )
+    if only_projects is not None:
+        query = query.filter(Budget.project_id.in_(only_projects))
     if start is not None:
         query = query.filter(BudgetActual.incurred_on >= start)
     if end is not None:
@@ -350,6 +460,55 @@ def cost_facts(db: Session, membership, lookups: _Lookups, start: Optional[date]
     return facts
 
 
+def planned_facts(
+    db: Session, membership, lookups: _Lookups, start: Optional[date], end: Optional[date], only_projects=None
+):
+    """Crew still to be paid, worked out in advance: every active day of a
+    scheduled or booked assignment at the assignment's day rate. One fact per
+    assignment, for the days that fall in the period. An assignment without a
+    day rate has no planned cost (nothing is guessed)."""
+    query = (
+        scoped(db.query(CrewAssignment, CrewAssignmentDay.date), membership)
+        .join(CrewAssignmentDay, CrewAssignmentDay.assignment_id == CrewAssignment.id)
+        .filter(
+            CrewAssignment.status.in_(OCCUPYING_STATUSES),
+            CrewAssignment.day_rate.isnot(None),
+            CrewAssignmentDay.is_active.is_(True),
+        )
+    )
+    if only_projects is not None:
+        query = query.filter(CrewAssignment.project_id.in_(only_projects))
+    if start is not None:
+        query = query.filter(CrewAssignmentDay.date >= start)
+    if end is not None:
+        query = query.filter(CrewAssignmentDay.date <= end)
+    days: dict[uuid.UUID, list[date]] = {}
+    rows: dict[uuid.UUID, CrewAssignment] = {}
+    for assignment, day in query:
+        rows[assignment.id] = assignment
+        days.setdefault(assignment.id, []).append(day)
+    currency = membership.company.default_currency
+    facts: list[Fact] = []
+    for assignment_id, assignment in rows.items():
+        worked = sorted(set(days[assignment_id]))
+        item = lookups.items.get(assignment.role_item_id) if assignment.role_item_id else None
+        project = lookups.projects.get(assignment.project_id)
+        party = lookups.parties.get(assignment.party_id)
+        facts.append(
+            Fact(
+                kind=PLANNED, amount=quantize_amount(Decimal(assignment.day_rate) * len(worked)), on=worked[0],
+                currency=currency, project_id=assignment.project_id,
+                customer_id=project.client_party_id if project else None,
+                item_key=str(item.id) if item is not None else "free:labor",
+                category_id=item.category_id if item is not None else None,
+                payee_key=str(assignment.party_id),
+                label=f"{party.name if party else 'Removed contact'} · {len(worked)} × {Decimal(assignment.day_rate)}",
+                source="planned", source_id=assignment.id, note=assignment.status,
+            )
+        )
+    return facts
+
+
 # ─── Adding up ──────────────────────────────────────────────────────────────
 
 
@@ -358,6 +517,8 @@ def _add(row: Row, fact: Fact) -> None:
         row.revenue += fact.amount
     elif fact.kind == COST:
         row.cost += fact.amount
+    elif fact.kind == PLANNED:
+        row.planned += fact.amount
     else:
         row.quoted += fact.amount
 
@@ -409,14 +570,16 @@ def _category_rows(db: Session, membership, facts: list[Fact]) -> list[Row]:
         row.revenue += own[key].revenue
         row.cost += own[key].cost
         row.quoted += own[key].quoted
+        row.planned += own[key].planned
         if row.parent_key:
             parent = rows[row.parent_key]
             parent.revenue += row.revenue
             parent.cost += row.cost
             parent.quoted += row.quoted
+            parent.planned += row.planned
     out = list(rows.values())
     for special in (none, adjustments):
-        if special.revenue or special.cost or special.quoted:
+        if special.revenue or special.cost or special.quoted or special.planned:
             out.append(special)
     return out
 
@@ -479,23 +642,33 @@ def build(
     if start is not None and end is not None and start > end:
         raise FinanceError("The period ends before it starts. Check the two dates.")
     lookups = _lookups(db, membership)
+    # Everybody with `reports.view` sees every project; anybody else who got
+    # this far (a producer) sees the projects whose finances were shared.
+    limited = not membership.can("reports.view")
+    only: Optional[set[uuid.UUID]] = None
+    if limited:
+        only = shared_projects(db, membership)
+        lookups.projects = {pid: p for pid, p in lookups.projects.items() if pid in only}
     if project_id is not None and project_id not in lookups.projects:
         raise LookupError("project")
 
-    facts, unavailable, truncated = revenue_facts(db, membership, lookups, start, end)
+    facts, unavailable, truncated, partial = revenue_facts(db, membership, lookups, start, end, only)
     if include_quotes:
-        more, more_unavailable, more_truncated = quoted_facts(db, membership, lookups, start, end)
+        more, more_unavailable, more_truncated = quoted_facts(db, membership, lookups, start, end, only)
         facts += more
         unavailable += more_unavailable
         truncated = truncated or more_truncated
-    facts += cost_facts(db, membership, lookups, start, end)
+    facts += cost_facts(db, membership, lookups, start, end, only)
+    facts += planned_facts(db, membership, lookups, start, end, only)
     if project_id is not None:
         facts = [f for f in facts if f.project_id == project_id]
+        partial = [p for p in partial if p.project_id == project_id]
 
-    currencies = sorted({f.currency for f in facts})
+    currencies = sorted({f.currency for f in facts} | {p.currency for p in partial})
     chosen = currency or (membership.company.default_currency if membership.company.default_currency in currencies else None)
     chosen = chosen or (currencies[0] if currencies else membership.company.default_currency)
     facts = [f for f in facts if f.currency == chosen]
+    partial = [p for p in partial if p.currency == chosen]
 
     rows = _rows_for(db, membership, lookups, tab, facts, start, end)
     return Report(
@@ -503,6 +676,8 @@ def build(
         revenue=sum((f.amount for f in facts if f.kind == REVENUE), ZERO),
         cost=sum((f.amount for f in facts if f.kind == COST), ZERO),
         quoted=sum((f.amount for f in facts if f.kind == QUOTED), ZERO),
+        planned=sum((f.amount for f in facts if f.kind == PLANNED), ZERO),
+        partial=partial, limited=limited,
         unavailable=unavailable, truncated=truncated, facts=facts,
     )
 
@@ -514,7 +689,7 @@ def _rows_for(db, membership, lookups: _Lookups, tab: str, facts: list[Fact], st
         rows = _grouped(facts, lambda f: f.item_key, lambda key: _item_label(lookups.items, key))
         return sorted(rows, key=lambda r: (r.special, r.label.lower()))
     if tab == "people":
-        paid = [f for f in facts if f.kind == COST]
+        paid = [f for f in facts if f.kind in (COST, PLANNED)]
 
         def person(key: str) -> tuple[str, bool]:
             if key == NO_PAYEE:
@@ -577,7 +752,7 @@ def matching(facts: list[Fact], tab: str, key: str, rows: list[Row]) -> list[Fac
     if tab == "items":
         return [f for f in facts if f.item_key == key]
     if tab == "people":
-        return [f for f in facts if f.kind == COST and f.payee_key == key]
+        return [f for f in facts if f.kind in (COST, PLANNED) and f.payee_key == key]
     if tab == "customers":
         return [f for f in facts if (str(f.customer_id) if f.customer_id else NO_CUSTOMER) == key]
     return [f for f in facts if (str(f.project_id) if f.project_id else NO_PROJECT) == key]

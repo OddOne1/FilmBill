@@ -37,6 +37,7 @@ const SOURCE_LABEL: Record<FinanceDetailRow['source'], MessageKey> = {
   credit_note: 'finance.source.creditNote',
   quote: 'finance.source.quote',
   cost: 'finance.source.cost',
+  planned: 'finance.source.planned',
 }
 
 /** Where the document behind a detail line opens. A cost entry opens its project. */
@@ -44,7 +45,7 @@ function sourceHref(row: FinanceDetailRow): string | null {
   if (row.source === 'invoice') return `/invoices/${row.source_id}`
   if (row.source === 'credit_note') return `/credit-notes/${row.source_id}`
   if (row.source === 'quote') return `/quotes/${row.source_id}`
-  return row.project_id ? `/projects/${row.project_id}` : null
+  return row.project_id ? `/projects/${row.project_id}` : null // cost and planned crew open the project
 }
 
 function query(params: Record<string, string | null | undefined>): string {
@@ -57,7 +58,7 @@ function query(params: Record<string, string | null | undefined>): string {
 export function FinanceView() {
   const t = useT()
   const { can, loaded } = usePermissions()
-  if (loaded && !can('reports.view')) {
+  if (loaded && !can('reports.view') && !can('finance.view')) {
     return (
       <div className="p-8">
         <h1 className="text-lg font-semibold text-text-primary">{t('finance.title')}</h1>
@@ -102,6 +103,7 @@ function FinanceBody() {
 
   const showQuotes = quotes === '1'
   const showDays = tab === 'people'
+  const showPlanned = data?.planned != null
   const periodBackwards = Boolean(range.from && range.to && range.from > range.to)
 
   return (
@@ -134,6 +136,7 @@ function FinanceBody() {
             </label>
           </>
         )}
+        {!data?.limited && (
         <label className="flex flex-col gap-1 text-xs text-text-secondary">
           {t('finance.project')}
           <select className={cn(fieldClass, 'w-auto min-w-[10rem] max-w-[16rem]')} value={project} onChange={(e) => setProject(e.target.value)}>
@@ -145,6 +148,7 @@ function FinanceBody() {
             ))}
           </select>
         </label>
+        )}
         {data && data.currencies.length > 1 && (
           <label className="flex flex-col gap-1 text-xs text-text-secondary">
             {t('finance.currency')}
@@ -179,7 +183,8 @@ function FinanceBody() {
 
       {data && !periodBackwards && (
         <>
-          <dl className={cn('grid gap-3', showQuotes ? 'sm:grid-cols-4' : 'sm:grid-cols-3')} data-testid="finance-totals">
+          {data.limited && <p className="text-sm text-text-secondary">{t('finance.limited')}</p>}
+          <dl className={cn('grid gap-3', showQuotes || showPlanned ? 'sm:grid-cols-4' : 'sm:grid-cols-3')} data-testid="finance-totals">
             <Total label={t('finance.revenue')} value={formatMoney(data.revenue, data.currency, locale)} />
             <Total label={t('finance.cost')} value={formatMoney(data.cost, data.currency, locale)} />
             <Total
@@ -189,7 +194,17 @@ function FinanceBody() {
               note={data.margin_percent != null ? formatPercent(data.margin_percent, locale) : undefined}
             />
             {showQuotes && <Total label={t('finance.quoted')} value={formatMoney(data.quoted, data.currency, locale)} />}
+            {showPlanned && <Total label={t('finance.planned')} value={formatMoney(data.planned, data.currency, locale)} />}
           </dl>
+          {data.partly_paid && (
+            <p role="status" data-testid="finance-partly-paid" className="rounded-md border border-status-warning/40 bg-status-warning/10 px-3 py-2 text-sm text-text-primary">
+              {t('finance.partlyPaid', {
+                count: data.partly_paid.count,
+                received: formatMoney(data.partly_paid.received, data.currency, locale),
+                open: formatMoney(data.partly_paid.open, data.currency, locale),
+              })}
+            </p>
+          )}
           {data.truncated && <p className="text-xs text-text-tertiary">{t('finance.truncated')}</p>}
           {data.unavailable > 0 && <p className="text-xs text-text-tertiary">{t('finance.unavailable', { count: data.unavailable })}</p>}
         </>
@@ -230,6 +245,7 @@ function FinanceBody() {
                   <th className="px-2 text-right font-medium">{t('finance.cost')}</th>
                   <th className="px-2 text-right font-medium">{t('finance.margin')}</th>
                   <th className="px-2 text-right font-medium">{t('finance.marginPercent')}</th>
+                  {showPlanned && <th className="px-2 text-right font-medium">{t('finance.plannedColumn')}</th>}
                   {showQuotes && <th className="px-2 text-right font-medium">{t('finance.quotedOpen')}</th>}
                   {showDays && <th className="pl-2 text-right font-medium">{t('finance.days')}</th>}
                 </tr>
@@ -243,11 +259,12 @@ function FinanceBody() {
                     currency={data.currency}
                     locale={locale}
                     showQuotes={showQuotes}
+                    showPlanned={showPlanned}
                     showDays={showDays}
                     open={open === row.key}
                     onToggle={() => setOpen(open === row.key ? null : row.key)}
                     filters={filters}
-                    columns={5 + (showQuotes ? 1 : 0) + (showDays ? 1 : 0)}
+                    columns={5 + (showQuotes ? 1 : 0) + (showPlanned ? 1 : 0) + (showDays ? 1 : 0)}
                   />
                 ))}
               </tbody>
@@ -278,6 +295,7 @@ function Line({
   currency,
   locale,
   showQuotes,
+  showPlanned,
   showDays,
   open,
   onToggle,
@@ -289,6 +307,7 @@ function Line({
   currency: string
   locale: string
   showQuotes: boolean
+  showPlanned: boolean
   showDays: boolean
   open: boolean
   onToggle: () => void
@@ -319,6 +338,7 @@ function Line({
           {tab === 'people' ? NO_VALUE : formatMoney(row.margin, currency, locale)}
         </td>
         <td className={num}>{formatPercent(row.margin_percent, locale)}</td>
+        {showPlanned && <td className={num}>{formatMoney(row.planned, currency, locale)}</td>}
         {showQuotes && <td className={num}>{formatMoney(row.quoted, currency, locale)}</td>}
         {showDays && <td className={cn(num, 'pl-2')}>{row.days ?? NO_VALUE}</td>}
       </tr>

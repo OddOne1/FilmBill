@@ -8107,6 +8107,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/finance-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Finance Access
+         * @description Which of the company's producers may see this project's finances.
+         */
+        get: operations["get_finance_access"];
+        /**
+         * Set Finance Access
+         * @description Share this project's finances with exactly these producers. Audited.
+         */
+        put: operations["set_finance_access"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/gear": {
         parameters: {
             query?: never;
@@ -16360,6 +16384,19 @@ export interface components {
             /** Valid Until */
             valid_until?: string | null;
         };
+        /** FinanceAccessResponse */
+        FinanceAccessResponse: {
+            /** Producers */
+            producers: components["schemas"]["FinanceProducer"][];
+        };
+        /**
+         * FinanceAccessWrite
+         * @description The producers who may see the project's finances: this list, exactly.
+         */
+        FinanceAccessWrite: {
+            /** User Ids */
+            user_ids: string[];
+        };
         /** FinanceDetailResponse */
         FinanceDetailResponse: {
             /** Currency */
@@ -16388,7 +16425,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "revenue" | "quoted" | "cost";
+            kind: "revenue" | "quoted" | "cost" | "planned";
             /** Label */
             label: string;
             /** Note */
@@ -16406,12 +16443,46 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "invoice" | "credit_note" | "quote" | "cost";
+            source: "invoice" | "credit_note" | "quote" | "cost" | "planned";
             /**
              * Source Id
              * Format: uuid
              */
             source_id: string;
+        };
+        /**
+         * FinancePartial
+         * @description Invoices paid in part: not revenue yet, flagged so they are not missed.
+         */
+        FinancePartial: {
+            /** Count */
+            count: number;
+            /**
+             * Open
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            open: string;
+            /**
+             * Received
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            received: string;
+        };
+        /** FinanceProducer */
+        FinanceProducer: {
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+            /** Shared */
+            shared: boolean;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /** FinanceResponse */
         FinanceResponse: {
@@ -16428,6 +16499,11 @@ export interface components {
             /** Include Quotes */
             include_quotes: boolean;
             /**
+             * Limited
+             * @default false
+             */
+            limited: boolean;
+            /**
              * Margin
              * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
              * @example 1250.00
@@ -16435,6 +16511,9 @@ export interface components {
             margin: string;
             /** Margin Percent */
             margin_percent?: string | null;
+            partly_paid?: components["schemas"]["FinancePartial"] | null;
+            /** Planned */
+            planned?: string | null;
             /** Quoted */
             quoted?: string | null;
             /**
@@ -16498,6 +16577,8 @@ export interface components {
             not_a_contact: boolean;
             /** Parent Key */
             parent_key?: string | null;
+            /** Planned */
+            planned?: string | null;
             /** Quoted */
             quoted?: string | null;
             /**
@@ -39100,6 +39181,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectDeleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_finance_access: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceAccessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_finance_access: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceAccessWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceAccessResponse"];
                 };
             };
             /** @description Validation Error */

@@ -12,9 +12,15 @@ What this file pins:
   entry on no line, and a payee that is only a typed name, still appear.
 * **Quotes are asked for.** Left out by default, a column of their own when
   on, never part of revenue, and only what is not yet invoiced.
-* **Who sees it.** `reports.view`: owner, admin and accountant; the tax
-  advisor only when the company switched advisor reports on. Everybody else,
-  and another company, gets 404 on every route.
+* **Who sees it.** `reports.view` (owner, admin, accountant; the tax advisor
+  only when the company switched advisor reports on) sees every project. A
+  producer sees only the projects shared with that producer, one by one;
+  staff and another company get 404 on every route, and a producer cannot
+  read or change who a project is shared with.
+* **Partly paid is flagged, not counted.** An invoice paid in full counts; one
+  paid in part is counted nowhere and shown as partly paid.
+* **Planned crew cost** is booked and scheduled days at the day rate, beside
+  the cost entries and never added to them.
 
 The invoices are made the way the invoice tests make them (budget → quote →
 invoice → finalize → payment), so the numbers come from the real engine.
@@ -28,7 +34,12 @@ import pytest
 
 from apps.api.models.company import CompanyRole
 
-from .company_factories import make_item, make_item_category
+from .company_factories import (
+    make_crew_assignment,
+    make_item,
+    make_item_category,
+    make_project_block,
+)
 from .test_invoices_api import (  # noqa: F401 — fixtures are used by name
     SERVICE_PERIOD,
     _credit,
@@ -301,10 +312,145 @@ def test_owner_admin_and_accountant_may_read_finance(pg_client, world, role):
     _finance(pg_client, world, role=role, path="/finance/detail", key="x", expect=404)
 
 
-@pytest.mark.parametrize("role", ["producer", "staff", "tax_advisor"])
-def test_producer_staff_and_the_tax_advisor_get_404(pg_client, world, role):
+@pytest.mark.parametrize("role", ["staff", "tax_advisor"])
+def test_staff_and_the_tax_advisor_get_404(pg_client, world, role):
     _finance(pg_client, world, role=role, expect=404)
     _finance(pg_client, world, role=role, path="/finance/detail", key="x", expect=404)
+
+
+def _share(client, world, user_ids, expect=200, role="owner"):
+    response = client.put(
+        f"/projects/{world['project']['id']}/finance-access", headers=_h(world, role), json={"user_ids": [str(u) for u in user_ids]}
+    )
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def test_a_producer_sees_nothing_until_the_project_is_shared_with_that_producer(pg_client, world, catalogue, s3, gotenberg_stub):
+    budget, section = _priced_budget(pg_client, world, catalogue)
+    _paid_invoice(pg_client, world, budget)
+    _cost(pg_client, world, budget, section, "75.00", payee="Taxi Huber")
+    producer = world["people"]["producer"]
+
+    before = _finance(pg_client, world, role="producer", tab="projects")
+    assert before["limited"] is True
+    assert before["revenue"] == "0.00" and before["cost"] == "0.00" and before["rows"] == []
+    _finance(pg_client, world, role="producer", expect=404, project_id=world["project"]["id"])
+    _finance(pg_client, world, role="producer", path="/finance/detail", expect=404, tab="projects", key=world["project"]["id"])
+
+    shared = _share(pg_client, world, [producer.id])
+    assert [(p["email"], p["shared"]) for p in shared["producers"]] == [(producer.email, True)]
+    after = _finance(pg_client, world, role="producer", tab="projects")
+    assert after["limited"] is True and D(after["revenue"]) == D("2035.00") and D(after["cost"]) == D("75.00")
+    assert D(_row(after, "Spot Sommer 2026")["revenue"]) == D("2035.00")
+    assert _finance(pg_client, world, role="producer", project_id=world["project"]["id"])["limited"] is True
+    # The owner is not limited.
+    assert _finance(pg_client, world)["limited"] is False
+
+    _share(pg_client, world, [])
+    assert _finance(pg_client, world, role="producer", tab="projects")["rows"] == []
+
+
+def test_a_grant_is_for_one_producer_only(pg_client, world, catalogue, s3, gotenberg_stub):
+    from apps.api.models.company import CompanyRole
+
+    from .company_factories import grant, make_user
+
+    db = world["db"]
+    other = make_user(db, "second-producer@example.com")
+    grant(db, world["company"], other, CompanyRole.producer)
+    db.commit()
+    budget, _ = _priced_budget(pg_client, world, catalogue)
+    _paid_invoice(pg_client, world, budget)
+    _share(pg_client, world, [world["people"]["producer"].id])
+
+    from .company_factories import auth_headers
+
+    mine = pg_client.get("/finance", headers=_h(world, "producer"), params={"tab": "projects"}).json()
+    theirs = pg_client.get("/finance", headers=auth_headers(other, world["company"]), params={"tab": "projects"}).json()
+    assert D(mine["revenue"]) == D("2035.00")
+    assert theirs["revenue"] == "0.00" and theirs["rows"] == []
+
+
+def test_only_people_who_see_all_finances_can_read_or_change_who_may_see_a_project(pg_client, world):
+    path = f"/projects/{world['project']['id']}/finance-access"
+    for role in ("producer", "staff", "tax_advisor"):
+        assert pg_client.get(path, headers=_h(world, role)).status_code == 404
+        _share(pg_client, world, [world["people"]["producer"].id], expect=404, role=role)
+    for role in ("owner", "admin", "accountant"):
+        assert pg_client.get(path, headers=_h(world, role)).status_code == 200
+    # Another company cannot name this project.
+    assert pg_client.get(path, headers=_h(world, "stranger")).status_code == 404
+    _share(pg_client, world, [world["people"]["producer"].id], expect=404, role="stranger")
+
+
+def test_only_producers_of_the_company_can_be_given_a_project_and_it_is_audited(pg_client, world):
+    from apps.api.models.audit import AuditEvent
+
+    detail = _share(pg_client, world, [world["people"]["staff"].id], expect=422)["detail"]
+    assert "producers" in detail
+    assert _share(pg_client, world, [world["stranger"].id], expect=422)
+    _share(pg_client, world, [world["people"]["producer"].id])
+    _share(pg_client, world, [world["people"]["producer"].id])  # the same list again changes nothing
+    world["db"].expire_all()
+    events = world["db"].query(AuditEvent).filter(AuditEvent.action == "project.finance_access_changed").all()
+    assert len(events) == 1
+
+
+# ─── Partly paid, planned crew cost ─────────────────────────────────────────
+
+
+def test_an_invoice_paid_in_part_is_flagged_and_not_counted_until_it_is_paid_in_full(pg_client, world, catalogue, s3, gotenberg_stub):
+    budget, _ = _priced_budget(pg_client, world, catalogue)
+    _, invoice = _paid_invoice(pg_client, world, budget, pay=False)
+    gross = D(_inv_get(pg_client, world, invoice["id"])["totals"]["gross"])
+    _pay(pg_client, world, invoice["id"], "100.00", paid_on=_day("2026-06-20"))
+
+    body = _finance(pg_client, world)
+    assert body["revenue"] == "0.00"
+    assert body["partly_paid"] == {"count": 1, "received": "100.00", "open": f"{gross - D('100.00')}"}
+
+    _pay(pg_client, world, invoice["id"], str(gross - D("100.00")), paid_on=_day("2026-06-25"))
+    body = _finance(pg_client, world)
+    assert D(body["revenue"]) == D("2035.00") and body["partly_paid"] is None
+    # An invoice nobody paid anything on is neither revenue nor "partly paid".
+    budget2, _ = _priced_budget(pg_client, world, catalogue, name="Unpaid")
+    _paid_invoice(pg_client, world, budget2, pay=False)
+    assert _finance(pg_client, world)["partly_paid"] is None
+
+
+def test_crew_still_to_be_paid_is_planned_from_days_and_day_rate_beside_the_cost_entries(pg_client, world, catalogue):
+    from datetime import date
+
+    db, company = world["db"], world["company"]
+    from apps.api.models.project import Project
+
+    project = db.get(Project, world["project"]["id"])
+    block = make_project_block(db, company, project, start_date=date(2026, 7, 6), end_date=date(2026, 7, 10))
+    booked = make_crew_assignment(
+        db, company, project, block, world["supplier"], status="booked",
+        dates=[date(2026, 7, 6), date(2026, 7, 7), date(2026, 7, 8)], role=catalogue["dop"],
+    )
+    booked.day_rate = D("500.00")
+    declined = make_crew_assignment(db, company, project, block, world["orf"], status="declined", dates=[date(2026, 7, 6)], role=catalogue["dop"])
+    declined.day_rate = D("900.00")
+    no_rate = make_crew_assignment(db, company, project, block, world["berlin"], status="booked", dates=[date(2026, 7, 6)])
+    db.commit()
+
+    items = _finance(pg_client, world, tab="items")
+    assert D(items["planned"]) == D("1500.00")
+    assert D(_row(items, "DoP")["planned"]) == D("1500.00")
+    assert items["cost"] == "0.00"  # planned is never cost
+    assert D(_row(_finance(pg_client, world, tab="categories"), "Camera crew")["planned"]) == D("1500.00")
+    people = _finance(pg_client, world, tab="people")
+    assert D(_row(people, "Kamera Verleih")["planned"]) == D("1500.00")
+    # Only the days inside the period count.
+    two_days = _finance(pg_client, world, tab="items", from_="2026-07-07", to="2026-07-31")
+    assert D(two_days["planned"]) == D("1000.00")
+    assert _finance(pg_client, world, tab="items", from_="2026-08-01", to="2026-08-31")["planned"] is None
+    detail = _finance(pg_client, world, path="/finance/detail", tab="people", key=str(world["supplier"].id))
+    assert [(r["source"], r["amount"]) for r in detail["rows"]] == [("planned", "1500.00")]
+    assert no_rate.id and declined.id
 
 
 def test_the_tax_advisor_reads_finance_only_when_the_company_allows_reports(pg_client, world):

@@ -187,6 +187,45 @@ describe('the finance page', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
+  it('flags invoices paid in part with what was received and what is open', async () => {
+    server.overview = overview({ partly_paid: { count: 2, received: '500.00', open: '1,500.00'.replace(',', '') } })
+    view()
+    const note = await screen.findByTestId('finance-partly-paid')
+    expect(note).toHaveTextContent('2 invoices are partly paid: €500.00 received, €1,500.00 still open.')
+    expect(note).toHaveTextContent('once they are paid in full')
+  })
+
+  it('shows no partly paid note when there is nothing partly paid', async () => {
+    view()
+    await screen.findByTestId('finance-table')
+    expect(screen.queryByTestId('finance-partly-paid')).toBeNull()
+  })
+
+  it('shows planned crew cost as its own total and column only when the server sends it', async () => {
+    view()
+    await screen.findByTestId('finance-table')
+    expect(screen.queryByText('Planned crew cost')).toBeNull()
+    expect(screen.queryByText('Planned crew')).toBeNull()
+
+    server.overview = overview({ planned: '1500.00', rows: [row({ planned: '1500.00' })] })
+    await userEvent.click(screen.getByRole('tab', { name: 'Items' }))
+    expect(await screen.findByText('Planned crew cost')).toBeInTheDocument()
+    expect(screen.getByText('Planned crew')).toBeInTheDocument()
+    expect(screen.getAllByText('€1,500.00').length).toBe(2)
+  })
+
+  it('tells a producer that only shared projects are shown and offers no project filter', async () => {
+    server.overview = overview({ limited: true })
+    view('en', (permission) => permission === 'finance.view')
+    expect(await screen.findByText('You see the projects whose finances were shared with you.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Project')).toBeNull()
+  })
+
+  it('lets a producer in with finance.view alone', async () => {
+    view('en', (permission) => permission === 'finance.view')
+    expect(await screen.findByTestId('finance-table')).toBeInTheDocument()
+  })
+
   it('tells people without the permission why there is nothing, and asks the server for nothing', async () => {
     view('en', () => false)
     expect(await screen.findByText(/Finance is for owners, admins and accountants/)).toBeInTheDocument()
