@@ -140,6 +140,7 @@ GET /projects/{project_id}/crew
 GET /projects/{project_id}/days
 GET /projects/{project_id}/delete-check
 GET /projects/{project_id}/deliverables
+GET /projects/{project_id}/finance-access
 GET /projects/{project_id}/gear
 GET /projects/{project_id}/hospital-suggestions
 GET /projects/{project_id}/locations
@@ -517,5 +518,6 @@ PUT /me/crew
 PUT /me/crew/roles
 PUT /projects/{project_id}/blocks/{block_id}/days
 PUT /projects/{project_id}/calendar-sync
+PUT /projects/{project_id}/finance-access
 PUT /projects/{project_id}/time/entries
 PUT /quotes/{quote_id}/billing-plan

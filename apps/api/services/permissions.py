@@ -320,6 +320,12 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     #: these sets — see TAX_ADVISOR_OPTIONAL below, which can add them per
     #: company.
     "reports.view": _BOOKS,
+    #: FIN1. The Finance page itself. `reports.view` shows every project;
+    #: a producer holds this key only and sees the projects whose finances
+    #: an owner, admin or accountant shared with them, one by one
+    #: (`project_finance_access`). Not in TAX_ADVISOR_OPTIONAL: the advisor
+    #: gets the whole page through `reports.view`, or nothing.
+    "finance.view": _BOOKS | {CompanyRole.producer},
     "exports.download": _BOOKS,
 }
 

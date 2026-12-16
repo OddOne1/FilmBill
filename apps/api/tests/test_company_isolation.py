@@ -490,6 +490,8 @@ CASES: dict[str, object] = {
     # checked only the path would still write B's hours.
     "GET /projects/{project_id}/time/day": {"body": None, "query": {"date": "2026-07-06"}},
     "GET /projects/{project_id}/time/summary": {"body": None},
+    "GET /projects/{project_id}/finance-access": {"body": None},
+    "PUT /projects/{project_id}/finance-access": {"body": {"user_ids": []}},
     "GET /projects/{project_id}/time/overtime": {"body": None},
     "PUT /projects/{project_id}/time/entries": {
         "body": {"work_date": "2026-07-06", "start_time": "08:00:00", "end_time": "18:00:00"},

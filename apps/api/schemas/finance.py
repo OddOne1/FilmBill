@@ -27,12 +27,25 @@ class FinanceRow(BaseModel):
     margin_percent: Optional[Money] = None
     #: Only when quotes are included: what open quotes still offer.
     quoted: Optional[Money] = None
+    #: Crew still to be paid, worked out in advance (days x day rate). None
+    #: when nothing is planned in the period.
+    planned: Optional[Money] = None
     #: People tab: days booked in the period.
     days: Optional[int] = None
     #: Not a real thing: "No category", "Adjustments and fees", and so on.
     special: bool = False
     #: A typed payee that is not a contact.
     not_a_contact: bool = False
+
+
+class FinancePartial(BaseModel):
+    """Invoices paid in part: not revenue yet, flagged so they are not missed."""
+
+    count: int
+    #: What was received so far, gross (what the customer paid).
+    received: Money
+    #: What is still open on them, gross.
+    open: Money
 
 
 class FinanceResponse(BaseModel):
@@ -46,6 +59,10 @@ class FinanceResponse(BaseModel):
     margin: Money
     margin_percent: Optional[Money] = None
     quoted: Optional[Money] = None
+    planned: Optional[Money] = None
+    partly_paid: Optional[FinancePartial] = None
+    #: Only some projects are shown: a producer sees what was shared with them.
+    limited: bool = False
     rows: list[FinanceRow]
     #: Invoices or quotes that could not be read and were left out.
     unavailable: int = 0
@@ -54,12 +71,12 @@ class FinanceResponse(BaseModel):
 
 
 class FinanceDetailRow(BaseModel):
-    kind: Literal["revenue", "quoted", "cost"]
+    kind: Literal["revenue", "quoted", "cost", "planned"]
     amount: Money
     on: date
     label: str
     #: invoice, credit_note, quote or cost.
-    source: Literal["invoice", "credit_note", "quote", "cost"]
+    source: Literal["invoice", "credit_note", "quote", "cost", "planned"]
     source_id: uuid.UUID
     number: Optional[str] = None
     note: Optional[str] = None
@@ -72,3 +89,21 @@ class FinanceDetailResponse(BaseModel):
     label: str
     currency: str
     rows: list[FinanceDetailRow]
+
+
+class FinanceProducer(BaseModel):
+    user_id: uuid.UUID
+    name: str
+    email: str
+    #: Whether this producer may see the project's finances.
+    shared: bool
+
+
+class FinanceAccessResponse(BaseModel):
+    producers: list[FinanceProducer]
+
+
+class FinanceAccessWrite(BaseModel):
+    """The producers who may see the project's finances: this list, exactly."""
+
+    user_ids: list[uuid.UUID]

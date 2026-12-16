@@ -648,6 +648,8 @@ export type FinanceRow = Schemas['FinanceRow']
 export type FinanceDetail = Schemas['FinanceDetailResponse']
 export type FinanceDetailRow = Schemas['FinanceDetailRow']
 export type FinanceTab = Schemas['FinanceResponse']['tab']
+export type FinanceAccess = Schemas['FinanceAccessResponse']
+export type FinanceProducer = Schemas['FinanceProducer']
 
 // ─── Calendar sync (CAL1) ───────────────────────────────────────────────────
 

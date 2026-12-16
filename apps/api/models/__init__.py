@@ -44,6 +44,7 @@ from .project import (
     Project,
     ProjectBlock,
     ProjectDay,
+    ProjectFinanceAccess,
     ProjectStop,
 )
 from .crew import CrewAssignment, CrewAssignmentDay, CrewUnavailability, PartyCrewRole
@@ -126,6 +127,7 @@ __all__ = [
     "BudgetAdjustment",
     "BudgetCommitment",
     "BudgetActual",
+    "ProjectFinanceAccess",
     "Item",
     "ItemCategory",
     "ItemRate",

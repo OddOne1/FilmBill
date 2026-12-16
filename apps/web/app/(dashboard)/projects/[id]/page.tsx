@@ -29,6 +29,7 @@ import { DeliverablesTab } from '@/components/deliverables/deliverables-tab'
 import { usePermissions } from '@/hooks/use-permissions'
 import { TimeTab } from '@/components/time/time-tab'
 import { ProjectSettings } from '@/components/time/project-settings'
+import { FinanceAccessSection } from '@/components/finance/finance-access'
 import { ProjectCalendarSync } from '@/components/calendar-sync/project-calendar-sync'
 import { StopsPanel } from '@/components/stops/stops-panel'
 import { StopPicker, useStopFilter } from '@/components/stops/stop-picker'
@@ -341,6 +342,7 @@ export default function ProjectDetailPage() {
           {tab === 'settings' && (
             <div className="space-y-6">
               <ProjectSettings project={project} canEdit={access.canEdit} onSaved={setProject} />
+              <FinanceAccessSection projectId={project.id} />
               <div className="max-w-2xl">
                 <ProjectCalendarSync projectId={project.id} />
               </div>

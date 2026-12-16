@@ -37,6 +37,8 @@ interface NavItem {
    *  so a wrong answer here shows a menu item that 404s rather than opening
    *  anything. */
   permission?: string
+  /** Or any one of these (an entry two roles reach by different keys). */
+  anyOf?: string[]
   /** A switch an entry is drawn behind, read on every render. */
   shown?: () => boolean
 }
@@ -62,10 +64,11 @@ const navItems: NavItem[] = [
   // set as quotes: owner, admin, accountant, producer.
   { href: '/invoices', label: 'nav.invoices', icon: Receipt, permission: 'invoices.view' },
   // FIN1. What categories, items, people, customers and projects earn and
-  // cost. `reports.view` is owner, admin and accountant, and the tax advisor
-  // only where the company allows advisor reports; pay per person is in it,
-  // so producers and staff get no entry and the API answers them 404.
-  { href: '/finance', label: 'nav.finance', icon: TrendingUp, permission: 'reports.view' },
+  // cost. `reports.view` (owner, admin, accountant, and the tax advisor where
+  // the company allows advisor reports) sees every project; `finance.view`
+  // adds producers, who see only the projects shared with them. Pay per
+  // person is in it, so staff get no entry and the API answers them 404.
+  { href: '/finance', label: 'nav.finance', icon: TrendingUp, anyOf: ['reports.view', 'finance.view'] },
   // A1. The price list, and the calculator that runs on the same engine
   // every quote and invoice will. `catalog.view` is held by everybody except
   // the tax advisor — staff included, because looking up what a truck costs
@@ -173,6 +176,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           // be the whole sidebar.
           .filter((item) => !item.shown || item.shown())
           .filter((item) => !item.permission || (companiesLoaded && can(item.permission)))
+          .filter((item) => !item.anyOf || (companiesLoaded && item.anyOf.some((key) => can(key))))
           .map((item) => {
           const isActive =
             item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)

@@ -42,7 +42,7 @@ With **Include quotes** on, each table gets one more column, **Quoted (not yet i
 
 ## 3. Who may see it
 
-Money per person is pay data. **Recommended: the existing `reports.view`** — owner, admin, accountant, and the tax advisor only when the company has switched on "tax advisor reports". Staff and producers get no sidebar entry, and the API answers them 404 like every permissioned route. No new permission key, and the tax advisor rule already exists. Producers see budgets and cost rates today, so adding them is one line if Mathias wants it.
+Money per person is pay data. **Owner, admin and accountant** (`reports.view`) see every project, and the tax advisor only when the company switched on "tax advisor reports". **Producers see only the projects whose finances were shared with them, per project and per producer** (Mathias, 2026-12-16): Project → Settings → "Finances for producers" ticks which of the company's producers may see that project. A producer holds `finance.view`, which opens the page; the shared list decides what is in it. Only people with `reports.view` can read or change the shared list, so a producer cannot tick themselves. Staff get no entry, and every route answers them 404.
 
 ## 4. How it is built
 
@@ -56,9 +56,9 @@ Money per person is pay data. **Recommended: the existing `reports.view`** — o
 
 CSV export, charts, comparison with the previous period, planned crew cost (booked days × day rate) beside actual cost, foreign-currency cost entries, a stored category on lines.
 
-## 6. Questions for Mathias (the build goes on with the recommended answer)
+## 6. Mathias's answers (2026-12-16) and what changed
 
-1. **Who sees Finance?** Recommended: owner, admin, accountant, tax advisor if enabled. Add producers?
-2. **Partly paid invoices:** leave out until fully paid (recommended) or count by what was received?
-3. **Crew cost:** only what was entered as cost entries (recommended, matches the budget), or also show booked days × day rate as a second "Planned" number per person?
-4. **Quotes:** the "not yet invoiced" remainder in its own column (recommended), or should a quote count in full until invoiced?
+1. **Producers** may see finances depending on the project: built as access per project and per producer (§3, table `project_finance_access`, migration 0064).
+2. **Partly paid:** a part invoice of a billing plan is fully paid once paid, so it counts. An invoice the customer paid only in part is flagged **partly paid**: still not revenue, but the page shows how many, what was received and what is open.
+3. **Crew cost:** also shown planned. Read as: crew cost comes either from crew feedback (adjusted and set) or is calculated in advance by the company. Built so far: **planned crew cost** = booked and scheduled days x the assignment's day rate, shown as its own total and column (never added to cost). **[Guessing]** Not built: replacing the planned figure with hours from the time tracker once the crew reported them.
+4. **Quotes:** only direct quotes or project quotes that are fixed (finalized) and not yet invoiced, or reopened and changed (a changed quote is a new version, the old one drops out): already how it works.
