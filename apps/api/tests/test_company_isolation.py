@@ -498,8 +498,20 @@ CASES: dict[str, object] = {
         "body_rows": {"assignment_id": "crew_assignment_in_b"},
     },
     "POST /projects/{project_id}/time/entries/{entry_id}/remove": {"body": None},
-    "POST /projects/{project_id}/time/overtime/quote": {
-        "body": {"lines": [{"assignment_id": "00000000-0000-4000-8000-000000000001", "hourly_rate": "50.00"}]},
+    # TT2. The overtime sheet. `{overtime_sheet_id}` / `{sheet_line_id}` are B's own sheet and its line on B's
+    # project; the create body names B's stop, so a handler that checked only the path would still write there.
+    "POST /projects/{project_id}/time/overtime/sheets": {"body": {"stop_id": None}},
+    "GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}": {"body": None},
+    "PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/rate": {
+        "body": {"hourly_rate": "50.00"}, "body_rows": {"assignment_id": "crew_assignment_in_b"},
+    },
+    "PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/lines/{sheet_line_id}": {"body": {"included": False}},
+    "POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/approve": {"body": None},
+    "POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/reopen": {"body": None},
+    "POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/discard": {"body": None},
+    "GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoices": {"body": None},
+    "POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoice": {
+        "body": {}, "body_rows": {"invoice_id": "invoice_in_b"},
     },
     "POST /projects/{project_id}/blocks/{block_id}/move": {
         "body": {"start_date": "2026-08-03"}
@@ -1082,6 +1094,8 @@ OTHER_COMPANY_ROWS = {
     "{schedule_id}": "recurring_in_b",
     "{deliverable_id}": "deliverable_in_b",
     "{entry_id}": "time_entry_in_b",
+    "{overtime_sheet_id}": "overtime_sheet_in_b",
+    "{sheet_line_id}": "overtime_sheet_line_in_b",
     "{connection_id}": "connection_in_b",
     # Not a row id: a revision NUMBER. B's sheet has a revision 1, so the
     # number names a real revision — of a sheet A must not reach.
@@ -1358,6 +1372,22 @@ def two_companies(pg_db):
         work_date=block_in_b.start_date, start_time=_time(8, 0), end_time=_time(18, 0), worked_minutes=600,
     )
     pg_db.add(time_entry_in_b)
+    pg_db.flush()
+    # TT2: B has an overtime sheet with that day on it.
+    from apps.api.models.overtime_sheet import OvertimeSheet, OvertimeSheetLine
+
+    overtime_sheet_in_b = OvertimeSheet(
+        company_id=company_b.id, project_id=project_in_b.id, title="Their overtime", status="draft",
+        rules={"pack": "at"}, base_minutes=600, agreed_factor=Decimal("1.50"), currency="EUR",
+    )
+    pg_db.add(overtime_sheet_in_b)
+    pg_db.flush()
+    overtime_sheet_line_in_b = OvertimeSheetLine(
+        company_id=company_b.id, sheet_id=overtime_sheet_in_b.id, time_entry_id=time_entry_in_b.id,
+        assignment_id=crew_assignment_in_b.id, work_date=time_entry_in_b.work_date, person_name="Their person",
+        worked_minutes=720, overtime_minutes=120, day_kind="weekday", surcharge_percent=Decimal("50"),
+    )
+    pg_db.add(overtime_sheet_line_in_b)
     # CAL2: B's person has a connected calendar.
     from apps.api.models.calendar_sync import CalendarConnection
 
@@ -1370,6 +1400,8 @@ def two_companies(pg_db):
     return {
         "connection_in_b": connection_in_b,
         "time_entry_in_b": time_entry_in_b,
+        "overtime_sheet_in_b": overtime_sheet_in_b,
+        "overtime_sheet_line_in_b": overtime_sheet_line_in_b,
         "deliverable_in_b": deliverable_in_b,
         "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,

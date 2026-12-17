@@ -8695,7 +8695,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Overtime */
+        /**
+         * Read Overtime
+         * @description Days with overtime that are on no sheet yet, the sheets of the project and the rules that apply.
+         */
         get: operations["read_overtime_projects__project_id__time_overtime_get"];
         put?: never;
         post?: never;
@@ -8705,7 +8708,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/projects/{project_id}/time/overtime/quote": {
+    "/projects/{project_id}/time/overtime/sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Sheet */
+        post: operations["create_sheet_projects__project_id__time_overtime_sheets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Sheet */
+        get: operations["read_sheet_projects__project_id__time_overtime_sheets__overtime_sheet_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Sheet */
+        post: operations["approve_sheet_projects__project_id__time_overtime_sheets__overtime_sheet_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/discard": {
         parameters: {
             query?: never;
             header?: never;
@@ -8715,10 +8769,101 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Quote Overtime
-         * @description A DRAFT quote on the stop, one line per person. Never an invoice.
+         * Discard Sheet
+         * @description Only a draft; its days are free again for the next sheet. (No DELETE verb, like the entries.)
          */
-        post: operations["quote_overtime_projects__project_id__time_overtime_quote_post"];
+        post: operations["discard_sheet_projects__project_id__time_overtime_sheets__overtime_sheet_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Sheet To Invoice
+         * @description Add the approved sheet to a draft invoice: one line per person and surcharge.
+         */
+        post: operations["add_sheet_to_invoice_projects__project_id__time_overtime_sheets__overtime_sheet_id__invoice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Invoice Targets
+         * @description Draft invoices of the project the approved sheet could be added to.
+         */
+        get: operations["invoice_targets_projects__project_id__time_overtime_sheets__overtime_sheet_id__invoices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/lines/{sheet_line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit Sheet Line */
+        put: operations["edit_sheet_line_projects__project_id__time_overtime_sheets__overtime_sheet_id__lines__sheet_line_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Sheet Rate */
+        put: operations["set_sheet_rate_projects__project_id__time_overtime_sheets__overtime_sheet_id__rate_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen Sheet */
+        post: operations["reopen_sheet_projects__project_id__time_overtime_sheets__overtime_sheet_id__reopen_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17858,6 +18003,20 @@ export interface components {
             /** Withdrawn */
             withdrawn: boolean;
         };
+        /** InvoiceTarget */
+        InvoiceTarget: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Plan Final */
+            plan_final: boolean;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Title */
+            title?: string | null;
+        };
         /** InvoiceUpdate */
         InvoiceUpdate: {
             /** Closing Text */
@@ -19797,82 +19956,64 @@ export interface components {
             /** Value */
             value?: unknown;
         };
-        /** OvertimeDay */
-        OvertimeDay: {
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
+        /** OvertimeOpen */
+        OvertimeOpen: {
+            /** All In */
+            all_in: boolean;
+            /** Base Hours */
+            base_hours: string;
+            /** Blocked Reason */
+            blocked_reason?: string | null;
+            /** Groups */
+            groups: components["schemas"]["OvertimeOpenGroup"][];
+            /** Overtime Factor */
+            overtime_factor: string;
+            rules?: components["schemas"]["OvertimeRulesInfo"] | null;
+            /** Sheets */
+            sheets: components["schemas"]["SheetSummary"][];
+            /** Tracking */
+            tracking: boolean;
+        };
+        /**
+         * OvertimeOpenGroup
+         * @description Days with overtime that are on no sheet yet, for one stop (null = the project level).
+         */
+        OvertimeOpenGroup: {
+            /** Days */
+            days: number;
             /** Minutes */
             minutes: number;
-        };
-        /** OvertimeGroupResponse */
-        OvertimeGroupResponse: {
-            /** Customer Id */
-            customer_id?: string | null;
-            /** Customer Name */
-            customer_name?: string | null;
             /** People */
-            people: components["schemas"]["OvertimePersonResponse"][];
+            people: number;
             /** Stop Id */
             stop_id?: string | null;
             /** Stop Name */
             stop_name?: string | null;
         };
-        /** OvertimeLine */
-        OvertimeLine: {
+        /**
+         * OvertimeRulesInfo
+         * @description The law (or agreement) a sheet is calculated with; `confirmed` false = nobody has compared the file with the source yet.
+         */
+        OvertimeRulesInfo: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Max Daily Minutes */
+            max_daily_minutes: number;
+            /** Name */
+            name: string;
+            /** Normal Daily Minutes */
+            normal_daily_minutes: number;
+            /** Overtime Surcharge Percent */
+            overtime_surcharge_percent: string;
+            /** Pack */
+            pack: string;
+            /** Rest Day Surcharge Percent */
+            rest_day_surcharge_percent: string;
             /**
-             * Assignment Id
-             * Format: uuid
+             * Source
+             * @default
              */
-            assignment_id: string;
-            /** Hourly Rate */
-            hourly_rate: number | string;
-        };
-        /** OvertimeOpen */
-        OvertimeOpen: {
-            /** Base Hours */
-            base_hours: string;
-            /** Groups */
-            groups: components["schemas"]["OvertimeGroupResponse"][];
-            /** Overtime Factor */
-            overtime_factor: string;
-        };
-        /** OvertimePersonResponse */
-        OvertimePersonResponse: {
-            /** Days */
-            days: components["schemas"]["OvertimeDay"][];
-            /** Hourly Rate */
-            hourly_rate?: string | null;
-            /** Minutes */
-            minutes: number;
-            person: components["schemas"]["TimePerson"];
-            /** Rate Source */
-            rate_source?: string | null;
-        };
-        /** OvertimeQuoteRequest */
-        OvertimeQuoteRequest: {
-            /** Lines */
-            lines: components["schemas"]["OvertimeLine"][];
-            /** Stop Id */
-            stop_id?: string | null;
-            /** Title */
-            title?: string | null;
-        };
-        /** OvertimeQuoteResponse */
-        OvertimeQuoteResponse: {
-            /** Minutes */
-            minutes: number;
-            /** People */
-            people: number;
-            /**
-             * Quote Id
-             * Format: uuid
-             */
-            quote_id: string;
-            /** Title */
-            title?: string | null;
+            source: string;
         };
         /**
          * OwnedSummary
@@ -21467,6 +21608,8 @@ export interface components {
             stop_label?: string | null;
             /** Stop Label Plural */
             stop_label_plural?: string | null;
+            /** Time Tracking */
+            time_tracking: boolean;
             /**
              * Updated At
              * Format: date-time
@@ -21517,6 +21660,8 @@ export interface components {
             stop_label?: string | null;
             /** Stop Label Plural */
             stop_label_plural?: string | null;
+            /** Time Tracking */
+            time_tracking?: boolean | null;
         };
         /** QuoteCreate */
         QuoteCreate: {
@@ -22719,6 +22864,173 @@ export interface components {
             /** Needs Setup */
             needs_setup: boolean;
         };
+        /**
+         * SheetCharge
+         * @description One future invoice line: a person at one surcharge.
+         */
+        SheetCharge: {
+            /** Amount */
+            amount: string;
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /** Minutes */
+            minutes: number;
+            /** Person Name */
+            person_name: string;
+            /** Role Name */
+            role_name?: string | null;
+            /** Surcharge Percent */
+            surcharge_percent: string;
+            /** Unit Price */
+            unit_price: string;
+        };
+        /** SheetCreate */
+        SheetCreate: {
+            /** Stop Id */
+            stop_id?: string | null;
+        };
+        /** SheetDetail */
+        SheetDetail: {
+            /** Agreed Factor */
+            agreed_factor: string;
+            /** Approved At */
+            approved_at?: string | null;
+            /** Base Hours */
+            base_hours: string;
+            /** Charges */
+            charges: components["schemas"]["SheetCharge"][];
+            /** Currency */
+            currency: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Id */
+            invoice_id?: string | null;
+            /** Invoice Title */
+            invoice_title?: string | null;
+            /** Line Count */
+            line_count: number;
+            /** Lines */
+            lines: components["schemas"]["SheetLineResponse"][];
+            rules: components["schemas"]["OvertimeRulesInfo"];
+            /** Status */
+            status: string;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Stop Name */
+            stop_name?: string | null;
+            /** Title */
+            title: string;
+            /** Total */
+            total: string;
+        };
+        /** SheetInvoiceRequest */
+        SheetInvoiceRequest: {
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+        };
+        /** SheetInvoiced */
+        SheetInvoiced: {
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+            /** Lines */
+            lines: number;
+            sheet: components["schemas"]["SheetDetail"];
+        };
+        /** SheetLineEdit */
+        SheetLineEdit: {
+            /** Included */
+            included: boolean;
+        };
+        /** SheetLineResponse */
+        SheetLineResponse: {
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /** Day Kind */
+            day_kind: string;
+            /** Hourly Rate */
+            hourly_rate?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Included */
+            included: boolean;
+            /** Over Limit */
+            over_limit: boolean;
+            /** Overtime Minutes */
+            overtime_minutes: number;
+            /** Person Name */
+            person_name: string;
+            /** Rate Source */
+            rate_source?: string | null;
+            /** Role Name */
+            role_name?: string | null;
+            /** Surcharge Percent */
+            surcharge_percent: string;
+            /** Unit Price */
+            unit_price?: string | null;
+            /**
+             * Work Date
+             * Format: date
+             */
+            work_date: string;
+            /** Worked Minutes */
+            worked_minutes: number;
+        };
+        /** SheetRate */
+        SheetRate: {
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /** Hourly Rate */
+            hourly_rate?: number | string | null;
+        };
+        /** SheetSummary */
+        SheetSummary: {
+            /** Approved At */
+            approved_at?: string | null;
+            /** Currency */
+            currency: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Id */
+            invoice_id?: string | null;
+            /** Invoice Title */
+            invoice_title?: string | null;
+            /** Line Count */
+            line_count: number;
+            /** Status */
+            status: string;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Stop Name */
+            stop_name?: string | null;
+            /** Title */
+            title: string;
+            /** Total */
+            total: string;
+        };
         /** SiteSettingsResponse */
         SiteSettingsResponse: {
             /** Favicon Url */
@@ -23803,6 +24115,8 @@ export interface components {
             open_overtime_minutes: number;
             /** Overtime Minutes */
             overtime_minutes: number;
+            /** Sheet Id */
+            sheet_id?: string | null;
             /**
              * Start Time
              * Format: time
@@ -40342,7 +40656,7 @@ export interface operations {
             };
         };
     };
-    quote_overtime_projects__project_id__time_overtime_quote_post: {
+    create_sheet_projects__project_id__time_overtime_sheets_post: {
         parameters: {
             query?: never;
             header?: {
@@ -40355,7 +40669,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OvertimeQuoteRequest"];
+                "application/json": components["schemas"]["SheetCreate"];
             };
         };
         responses: {
@@ -40365,7 +40679,290 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OvertimeQuoteResponse"];
+                    "application/json": components["schemas"]["SheetDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_sheet_projects__project_id__time_overtime_sheets__overtime_sheet_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                overtime_sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_sheet_projects__project_id__time_overtime_sheets__overtime_sheet_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                overtime_sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_sheet_projects__project_id__time_overtime_sheets__overtime_sheet_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                overtime_sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_sheet_to_invoice_projects__project_id__time_overtime_sheets__overtime_sheet_id__invoice_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                overtime_sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetInvoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetInvoiced"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invoice_targets_projects__project_id__time_overtime_sheets__overtime_sheet_id__invoices_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                overtime_sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceTarget"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_sheet_line_projects__project_id__time_overtime_sheets__overtime_sheet_id__lines__sheet_line_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                overtime_sheet_id: string;
+                sheet_line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetLineEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_sheet_rate_projects__project_id__time_overtime_sheets__overtime_sheet_id__rate_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                overtime_sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetRate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_sheet_projects__project_id__time_overtime_sheets__overtime_sheet_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                overtime_sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetDetail"];
                 };
             };
             /** @description Validation Error */

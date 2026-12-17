@@ -1,0 +1,20 @@
+# Overtime rules, Austria (TT2, SCOPE D299). Data, not code: change a number here
+# and the next sheet uses it; a sheet keeps a copy of the rules it was made with.
+#
+# CONFIRMED: false. [Likely] AZG: normal working time 8 h/day, overtime
+# surcharge 50 %, absolute limit 12 h/day. [Guessing] 100 % on Sundays and public
+# holidays. The film collective agreement (KV Filmschaffende, §9-§11) may
+# replace these numbers; nobody has compared them yet.
+overtime_rules: 1
+name: Österreich
+countries: [AT]
+confirmed: false
+normal_daily_minutes: 480
+max_daily_minutes: 720
+overtime_surcharge_percent: 50
+rest_day_surcharge_percent: 100
+rest_weekday: 6            # Monday = 0 … Sunday = 6
+holidays:
+  fixed: ["01-01", "01-06", "05-01", "08-15", "10-26", "11-01", "12-08", "12-25", "12-26"]
+  easter_offsets: [1, 39, 50, 60]   # Easter Monday, Ascension, Whit Monday, Corpus Christi
+source: "AZG §3, §6, §9, §10; ARG §6-§7; KV Filmschaffende not read"

@@ -74,6 +74,7 @@ PROJECT_AUDITED: tuple[str, ...] = (
     "overtime_all_in",
     "default_break_minutes",
     "overtime_factor",
+    "time_tracking",
 )
 
 PROJECT_DAY_AUDITED: tuple[str, ...] = (
@@ -435,6 +436,8 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     "project_stops",
     # Hours the crew worked: working material of the project, no stored files; they go with it.
     "time_entries",
+    # The overtime sheet of those hours (draft or approved); an invoice it was put on blocks the delete first if finalized.
+    "overtime_sheets", "overtime_sheet_lines",
 })
 
 

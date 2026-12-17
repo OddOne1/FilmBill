@@ -162,6 +162,8 @@ class ProjectResponse(BaseModel):
     overtime_all_in: bool
     default_break_minutes: int
     overtime_factor: Decimal
+    #: TT2: whether hours are recorded on this project at all.
+    time_tracking: bool
     stop_count: int = 0
     day_counts: dict[str, int] = Field(default_factory=dict)
     budget_count: int = 0
@@ -214,6 +216,7 @@ class ProjectUpdate(BaseModel):
     overtime_all_in: Optional[bool] = None
     default_break_minutes: Optional[int] = Field(default=None, ge=0, le=480)
     overtime_factor: Optional[Decimal] = Field(default=None, ge=1, le=5, max_digits=5, decimal_places=2)
+    time_tracking: Optional[bool] = None
 
 
 class ProjectStatusRequest(BaseModel):

@@ -8,10 +8,11 @@ What this file is about, and what it deliberately does not replace:
   * **overtime follows the project's settings**: 8 h, 12 h and all-in are set
     through `PATCH /projects/{id}` and the same entry is read again, so the
     setting is what changes the answer and not the entry.
-  * **overtime becomes a DRAFT QUOTE on the stop and nothing else**: the quote
-    is read back from the database (type, status, stop, lines, quantities,
-    prices); no invoice exists afterwards; offering it twice charges nothing
-    twice; discarding the quote releases the hours.
+  * **overtime is calculated on a sheet (TT2) and charged only after approval**:
+    the sheet, its lines, its charges and the invoice lines are read back from
+    the database; the law comes from the rules file of the company's country;
+    nothing reaches an invoice before the sheet is approved, and the same day
+    is never on two sheets.
   * **permissions** over the role ladder, and the cross-company 404s in
     `test_company_isolation.py`.
 """
@@ -27,6 +28,7 @@ import pytest
 from apps.api.models.audit import AuditEvent
 from apps.api.models.catalog import Item, ItemRate
 from apps.api.models.document import Document, DocumentLine
+from apps.api.models.overtime_sheet import OvertimeSheet, OvertimeSheetLine
 from apps.api.models.project import ProjectBlock
 from apps.api.models.time_entry import TimeEntry
 from apps.api.services import time_tracking_service as service
@@ -93,14 +95,31 @@ def _overtime(client, world, crew, role="owner", expect=200):
     return response.json()
 
 
-def _quote_overtime(client, world, crew, stop, rates, expect=201, role="owner"):
-    body = {
-        "stop_id": crew["stops"][stop] if stop else None,
-        "lines": [{"assignment_id": str(crew["people"][who].id), "hourly_rate": rate} for who, rate in rates.items()],
-    }
-    response = client.post(f"/projects/{crew['project_id']}/time/overtime/quote", headers=_h(world, role), json=body)
+def _sheet_url(crew, sheet=None, tail=""):
+    base = f"/projects/{crew['project_id']}/time/overtime/sheets"
+    return base + (f"/{sheet}" if sheet else "") + tail
+
+
+def _make_sheet(client, world, crew, stop="Hamburg", expect=201, role="owner"):
+    body = {"stop_id": crew["stops"][stop] if stop else None}
+    response = client.post(_sheet_url(crew), headers=_h(world, role), json=body)
     assert response.status_code == expect, response.text
     return response.json()
+
+
+def _rate(client, world, crew, sheet, who, rate, expect=200, role="owner"):
+    response = client.put(
+        _sheet_url(crew, sheet["id"], "/rate"), headers=_h(world, role),
+        json={"assignment_id": str(crew["people"][who].id), "hourly_rate": rate},
+    )
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _act(client, world, crew, sheet, action, expect=200, role="owner", **body):
+    response = client.post(_sheet_url(crew, sheet["id"], f"/{action}"), headers=_h(world, role), json=body or None)
+    assert response.status_code == expect, response.text
+    return response.json() if response.content else None
 
 
 # ─── Hours from times ───────────────────────────────────────────────────────
@@ -243,123 +262,276 @@ def test_the_summary_adds_up_a_range_per_person_and_checks_the_range(pg_client, 
     assert pg_client.get(url, headers=_h(world), params={"from": "2020-01-01", "to": "2026-07-07"}).status_code == 422
 
 
-# ─── Overtime becomes a draft quote on the stop ─────────────────────────────
+# ─── The overtime rules are data ────────────────────────────────────────────
+
+
+def test_the_rules_come_from_the_file_of_the_companys_country_and_easter_moves_the_holidays():
+    from apps.api.services import overtime_rules as rules
+
+    at, de = rules.rules_for_country("AT"), rules.rules_for_country("de")
+    assert (at.pack, de.pack) == ("at", "de") and rules.rules_for_country("FR") is None and rules.rules_for_country(None) is None
+    assert rules.easter(2026) == date(2026, 4, 5) and rules.easter(2027) == date(2027, 3, 28)
+    # Easter Monday is a holiday in both; Good Friday only in Germany; 26 October only in Austria.
+    assert rules.day_kind(at, date(2026, 4, 6)) == rules.day_kind(de, date(2026, 4, 6)) == "holiday"
+    assert (rules.day_kind(at, date(2026, 4, 3)), rules.day_kind(de, date(2026, 4, 3))) == ("weekday", "holiday")
+    assert (rules.day_kind(at, date(2026, 10, 26)), rules.day_kind(de, date(2026, 10, 26))) == ("holiday", "weekday")
+    assert rules.day_kind(at, date(2026, 7, 12)) == "rest_day" and rules.day_kind(at, date(2026, 7, 13)) == "weekday"
+
+
+def test_the_surcharge_is_the_larger_of_the_law_and_the_agreed_factor():
+    from apps.api.services import overtime_rules as rules
+
+    at, de = rules.rules_for_country("AT"), rules.rules_for_country("DE")
+    sunday, monday = date(2026, 7, 12), date(2026, 7, 13)
+    assert rules.surcharge_percent(at, monday, Decimal("1.5")) == ("weekday", Decimal("50"))
+    assert rules.surcharge_percent(at, monday, Decimal("1.75")) == ("weekday", Decimal("75"))   # the contract pays more
+    assert rules.surcharge_percent(at, sunday, Decimal("1.5")) == ("rest_day", Decimal("100"))  # the law pays more
+    assert rules.surcharge_percent(de, monday, Decimal("1")) == ("weekday", Decimal("0"))        # no statutory surcharge in Germany
+    assert rules.surcharge_percent(de, monday, Decimal("1.5")) == ("weekday", Decimal("50"))
+
+
+# ─── The overtime sheet ─────────────────────────────────────────────────────
 
 
 def _book_overtime(pg_client, world, crew):
-    _put(pg_client, world, crew, "anna", JUL(6), "08:00:00", "20:30:00", brk=0)   # 12.5 h: 2.5 h over
+    _put(pg_client, world, crew, "anna", JUL(6), "08:00:00", "20:30:00", brk=0)   # Monday, 12.5 h: 2.5 h over
     _put(pg_client, world, crew, "anna", JUL(7), "08:00:00", "19:00:00", brk=0)   # 11 h: 1 h over
     _put(pg_client, world, crew, "ben", JUL(6), "08:00:00", "18:00:00", brk=0)    # 10 h: none
     _put(pg_client, world, crew, "cleo", JUL(13), "08:00:00", "21:00:00", brk=0)  # Köln, 13 h: 3 h over
 
 
-def test_open_overtime_is_grouped_by_stop_with_suggested_rates(pg_client, world, crew):
+def test_open_overtime_is_grouped_by_stop_and_names_the_law_that_applies(pg_client, world, crew):
     _book_overtime(pg_client, world, crew)
-    groups = {g["stop_name"]: g for g in _overtime(pg_client, world, crew)["groups"]}
-    assert set(groups) == {"Hamburg", "Köln"}
-    anna = groups["Hamburg"]["people"][0]
-    assert anna["person"]["name"] == "Anna Huber" and anna["minutes"] == 210
-    assert [d["minutes"] for d in anna["days"]] == [150, 60]
-    # No hourly price on the DoP: day price 900 / 10 h x 1.5 = 135.00.
-    assert (anna["hourly_rate"], anna["rate_source"]) == ("135.00", "day")
-    assert len(groups["Hamburg"]["people"]) == 1  # Ben worked no overtime
-    assert groups["Hamburg"]["customer_name"] == "ORF Enterprise"
-    _settings(pg_client, world, crew, base_hours="8", overtime_factor="2")
-    anna = {g["stop_name"]: g for g in _overtime(pg_client, world, crew)["groups"]}["Hamburg"]["people"][0]
-    assert anna["hourly_rate"] == "225.00"  # 900 / 8 x 2
+    data = _overtime(pg_client, world, crew)
+    assert data["blocked_reason"] is None and data["sheets"] == []
+    groups = {g["stop_name"]: g for g in data["groups"]}
+    assert (groups["Hamburg"]["people"], groups["Hamburg"]["days"], groups["Hamburg"]["minutes"]) == (1, 2, 210)
+    assert (groups["Köln"]["people"], groups["Köln"]["days"], groups["Köln"]["minutes"]) == (1, 1, 180)
+    # The company sits in Austria.
+    assert (data["rules"]["pack"], data["rules"]["overtime_surcharge_percent"], data["rules"]["max_daily_minutes"]) == ("at", "50.00", 720)
+    assert data["rules"]["confirmed"] is False  # the numbers are still unconfirmed, and the screen says so
 
 
-def test_a_roles_own_hourly_price_beats_the_derived_one(pg_client, world, crew):
-    _put(pg_client, world, crew, "ben", JUL(6), "08:00:00", "19:00:00", brk=0)
-    ben = _overtime(pg_client, world, crew)["groups"][0]["people"][0]
-    assert (ben["hourly_rate"], ben["rate_source"]) == ("80.00", "hour")
-
-
-def test_the_overtime_quote_is_a_draft_on_the_stop_with_one_priced_line_per_person(pg_client, pg_db, world, crew):
+def test_a_sheet_has_one_line_per_person_and_day_with_the_law_the_suggested_price_and_the_limit(pg_client, pg_db, world, crew):
     _book_overtime(pg_client, world, crew)
-    made = _quote_overtime(pg_client, world, crew, "Hamburg", {"anna": "135.00"})
+    _put(pg_client, world, crew, "ben", JUL(7), "06:00:00", "20:00:00", brk=0)  # 14 h: over the daily limit of 12 h
+    sheet = _make_sheet(pg_client, world, crew)
+    assert (sheet["status"], sheet["stop_name"], sheet["rules"]["pack"], sheet["currency"]) == ("draft", "Hamburg", "at", "EUR")
+    # Both prices are suggestions until somebody types another: Anna 3.5 h x 135.00 + Ben 4 h x 120.00 (80.00 + 50 %).
+    assert sheet["total"] == "952.50"
+    rows = {(l["person_name"], l["work_date"]): l for l in sheet["lines"]}
+    assert set(rows) == {("Anna Huber", "2026-07-06"), ("Anna Huber", "2026-07-07"), ("Ben Ohr", "2026-07-07")}
+    anna = rows[("Anna Huber", "2026-07-06")]
+    assert (anna["overtime_minutes"], anna["worked_minutes"], anna["day_kind"], anna["surcharge_percent"], anna["over_limit"]) == (150, 750, "weekday", "50.00", True)  # 12.5 h is over the 12 h limit
+    # The DoP has only a day rate: 900 / 10 h = 90.00 an hour; the gaffer's own hourly price is 80.00. The surcharge is on top.
+    assert (anna["hourly_rate"], anna["rate_source"], anna["unit_price"]) == ("90.00", "day", "135.00")
+    assert rows[("Anna Huber", "2026-07-07")]["over_limit"] is False  # 11 h is inside it
+    ben = rows[("Ben Ohr", "2026-07-07")]
+    assert (ben["hourly_rate"], ben["rate_source"], ben["over_limit"], ben["overtime_minutes"]) == ("80.00", "hour", True, 240)
+    # Köln is another sheet; the same days cannot be on a second Hamburg sheet.
+    assert _make_sheet(pg_client, world, crew, expect=422)["detail"].startswith("There are no days with overtime left")
+    assert len(_make_sheet(pg_client, world, crew, stop="Köln")["lines"]) == 1
+    assert len(_overtime(pg_client, world, crew)["sheets"]) == 2 and _overtime(pg_client, world, crew)["groups"] == []
+
+
+def test_the_charges_are_hours_times_price_times_one_plus_the_surcharge_and_add_up(pg_client, world, crew):
+    _book_overtime(pg_client, world, crew)
+    sheet = _make_sheet(pg_client, world, crew)
+    sheet = _rate(pg_client, world, crew, sheet, "anna", "100.00")
+    # 3.5 h x (100.00 x 1.5) = 525.00, as one invoice line for Anna.
+    assert [(c["person_name"], c["minutes"], c["unit_price"], c["amount"]) for c in sheet["charges"]] == [("Anna Huber", 210, "150.00", "525.00")]
+    assert sheet["total"] == "525.00"
+    left_out = next(l for l in sheet["lines"] if l["work_date"] == "2026-07-07")
+    sheet = pg_client.put(_sheet_url(crew, sheet["id"], f"/lines/{left_out['id']}"), headers=_h(world), json={"included": False}).json()
+    assert sheet["total"] == "375.00" and sheet["charges"][0]["minutes"] == 150  # 2.5 h x 150.00
+
+
+def test_a_sunday_and_a_holiday_carry_the_rest_day_surcharge_and_the_agreed_factor_can_pay_more(pg_client, pg_db, world, crew):
+    sunday = make_project_block(pg_db, world["company"], pg_db.get(__import__("apps.api.models.project", fromlist=["Project"]).Project, uuid.UUID(crew["project_id"])), start_date=JUL(12), end_date=JUL(12), label="Sonntag")
+    party = make_party(pg_db, world["company"], type="person", name="Dora Sonntag", is_crew=True)
+    crew["people"]["dora"] = make_crew_assignment(pg_db, world["company"], pg_db.get(__import__("apps.api.models.project", fromlist=["Project"]).Project, uuid.UUID(crew["project_id"])), sunday, party, role=crew["dop"], dates=[JUL(12)])
+    _put(pg_client, world, crew, "dora", JUL(12), "08:00:00", "19:00:00", brk=0)  # Sunday, 1 h over
+    sheet = _make_sheet(pg_client, world, crew, stop=None)
+    line = sheet["lines"][0]
+    assert (line["day_kind"], line["surcharge_percent"]) == ("rest_day", "100.00")
+    assert _rate(pg_client, world, crew, sheet, "dora", "90.00")["charges"][0]["unit_price"] == "180.00"  # 90.00 x 2.0
+
+
+def test_in_germany_the_law_adds_no_surcharge_so_only_the_agreed_factor_counts(pg_client, pg_db, world, crew):
+    world["company"].address_country = "DE"
+    pg_db.commit()
+    _settings(pg_client, world, crew, overtime_factor="1")
+    _put(pg_client, world, crew, "anna", JUL(6), "08:00:00", "19:00:00", brk=0)
+    sheet = _make_sheet(pg_client, world, crew)
+    assert (sheet["rules"]["pack"], sheet["lines"][0]["surcharge_percent"], sheet["lines"][0]["unit_price"]) == ("de", "0.00", "90.00")
+    # An 11 h day is inside Germany's 10 h limit? No: 11 h > 10 h, so it is flagged.
+    assert sheet["lines"][0]["over_limit"] is True
+
+
+def test_no_country_or_a_country_without_rules_gives_a_sentence_and_no_sheet(pg_client, pg_db, world, crew):
+    _put(pg_client, world, crew, "anna", JUL(6), "08:00:00", "19:00:00", brk=0)
+    for country, fragment in ((None, "no country yet"), ("FR", "no overtime rules for your company's country (FR)")):
+        world["company"].address_country = country
+        pg_db.commit()
+        data = _overtime(pg_client, world, crew)
+        assert fragment in data["blocked_reason"] and data["groups"] == [] and data["rules"] is None
+        assert fragment in _make_sheet(pg_client, world, crew, expect=422)["detail"]
+    assert pg_db.query(OvertimeSheet).count() == 0
+
+
+def test_all_in_and_time_tracking_off_make_no_sheet_and_tracking_off_takes_no_hours(pg_client, pg_db, world, crew):
+    _put(pg_client, world, crew, "anna", JUL(6), "08:00:00", "19:00:00", brk=0)
+    _settings(pg_client, world, crew, overtime_all_in=True)
+    assert "all-in" in _make_sheet(pg_client, world, crew, expect=422)["detail"]
+    _settings(pg_client, world, crew, overtime_all_in=False, time_tracking=False)
+    assert "switched off" in _make_sheet(pg_client, world, crew, expect=422)["detail"]
+    refused = pg_client.put(
+        f"/projects/{crew['project_id']}/time/entries", headers=_h(world),
+        json={"assignment_id": str(crew["people"]["ben"].id), "work_date": "2026-07-06", "start_time": "08:00:00", "end_time": "18:00:00"},
+    )
+    assert refused.status_code == 422 and "switched off" in refused.json()["detail"]
+    assert _settings(pg_client, world, crew, time_tracking=True)["time_tracking"] is True
+
+
+def test_approval_needs_a_price_for_everybody_and_locks_the_sheet_until_it_is_reopened(pg_client, pg_db, world, crew):
+    _book_overtime(pg_client, world, crew)
+    _put(pg_client, world, crew, "ben", JUL(8), "08:00:00", "19:00:00", brk=0)
+    sheet = _make_sheet(pg_client, world, crew)
+    _rate(pg_client, world, crew, sheet, "ben", None)
+    refused = _act(pg_client, world, crew, sheet, "approve", expect=422)
+    assert "missing for Ben Ohr" in refused["detail"]
+    _rate(pg_client, world, crew, sheet, "ben", "85.00")
+    approved = _act(pg_client, world, crew, sheet, "approve")
+    assert approved["status"] == "approved" and approved["approved_at"]
+    # Locked: no price, no line change, no second approval, and the hours cannot be rewritten under it.
+    assert "approved and locked" in _rate(pg_client, world, crew, sheet, "ben", "99.00", expect=409)["detail"]
+    assert _act(pg_client, world, crew, sheet, "approve", expect=409)
+    assert _act(pg_client, world, crew, sheet, "discard", expect=409)
+    entry = _put(pg_client, world, crew, "anna", JUL(6), "08:00:00", "21:00:00", brk=0, expect=409)
+    assert "on an overtime sheet" in entry["detail"]
+    day = pg_client.get(f"/projects/{crew['project_id']}/time/day", headers=_h(world), params={"date": "2026-07-06"}).json()
+    anna = next(r for r in day["rows"] if r["person"]["name"] == "Anna Huber")["entry"]
+    assert anna["sheet_id"] == sheet["id"] and anna["open_overtime_minutes"] == 0 and anna["overtime_minutes"] == 150
+    cleared = pg_client.post(f"/projects/{crew['project_id']}/time/entries/{anna['id']}/remove", headers=_h(world))
+    assert cleared.status_code == 409
+    reopened = _act(pg_client, world, crew, sheet, "reopen")
+    assert reopened["status"] == "draft" and reopened["approved_at"] is None
+    charges = {c["person_name"]: c for c in _rate(pg_client, world, crew, sheet, "ben", "99.00")["charges"]}
+    assert charges["Ben Ohr"]["unit_price"] == "148.50"
+
+
+def test_a_discarded_draft_frees_its_days_and_every_step_is_audited(pg_client, pg_db, world, crew):
+    _book_overtime(pg_client, world, crew)
+    sheet = _make_sheet(pg_client, world, crew)
+    _rate(pg_client, world, crew, sheet, "anna", "100.00")
+    _act(pg_client, world, crew, sheet, "approve")
+    _act(pg_client, world, crew, sheet, "reopen")
+    assert pg_client.post(_sheet_url(crew, sheet["id"], "/discard"), headers=_h(world)).status_code == 204
+    assert pg_client.get(_sheet_url(crew, sheet["id"]), headers=_h(world)).status_code == 404
+    assert {g["stop_name"]: g["minutes"] for g in _overtime(pg_client, world, crew)["groups"]} == {"Hamburg": 210, "Köln": 180}
+    assert pg_db.query(OvertimeSheetLine).count() == 0
+    actions = [a.action for a in pg_db.query(AuditEvent).filter(AuditEvent.action.like("overtime_sheet.%")).order_by(AuditEvent.created_at)]
+    assert actions[0] == "overtime_sheet.created" and actions[-3:] == ["overtime_sheet.approved", "overtime_sheet.reopened", "overtime_sheet.discarded"]
+    assert "overtime_sheet.line_edited" in actions
+
+
+def _draft_invoice(client, world, **extra):
+    body = {"party_id": str(world["orf"].id), "project_id": world["project"]["id"], "language": "en", **extra}
+    response = client.post("/invoices", headers=_h(world), json=body)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _approved_sheet(pg_client, world, crew):
+    _book_overtime(pg_client, world, crew)
+    sheet = _make_sheet(pg_client, world, crew)
+    _rate(pg_client, world, crew, sheet, "anna", "100.00")
+    return _act(pg_client, world, crew, sheet, "approve")
+
+
+def _to_invoice(client, world, crew, sheet, invoice, expect=200, role="owner"):
+    response = client.post(_sheet_url(crew, sheet["id"], "/invoice"), headers=_h(world, role), json={"invoice_id": invoice["id"]})
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def test_nothing_reaches_an_invoice_before_the_sheet_is_approved(pg_client, pg_db, world, crew):
+    _book_overtime(pg_client, world, crew)
+    sheet = _make_sheet(pg_client, world, crew)
+    _rate(pg_client, world, crew, sheet, "anna", "100.00")
+    invoice = _draft_invoice(pg_client, world)
+    refused = _to_invoice(pg_client, world, crew, sheet, invoice, expect=409)
+    assert "Only an approved sheet" in refused["detail"]
     pg_db.expire_all()
-    quote = pg_db.get(Document, uuid.UUID(made["quote_id"]))
-    assert (quote.type, quote.status, str(quote.stop_id), str(quote.project_id)) == ("quote", "draft", crew["stops"]["Hamburg"], crew["project_id"])
-    assert quote.number is None  # a draft takes no number
-    assert quote.party_id == world["orf"].id
-    lines = pg_db.query(DocumentLine).filter(DocumentLine.document_id == quote.id, DocumentLine.is_active.is_(True)).all()
+    assert pg_db.query(DocumentLine).filter(DocumentLine.document_id == uuid.UUID(invoice["id"]), DocumentLine.is_active.is_(True)).count() == 0
+    # A draft sheet offers no invoice either, and nothing exists but the draft.
+    assert pg_db.query(Document).filter(Document.type == "invoice").count() == 1
+
+
+def test_an_approved_sheet_becomes_one_line_per_person_and_surcharge_on_a_draft_invoice_once(pg_client, pg_db, world, crew):
+    sheet = _approved_sheet(pg_client, world, crew)
+    invoice = _draft_invoice(pg_client, world)
+    targets = pg_client.get(_sheet_url(crew, sheet["id"], "/invoices"), headers=_h(world)).json()
+    assert [t["id"] for t in targets] == [invoice["id"]] and targets[0]["plan_final"] is False
+    done = _to_invoice(pg_client, world, crew, sheet, invoice)
+    assert done["lines"] == 1 and done["invoice_id"] == invoice["id"] and done["sheet"]["invoice_id"] == invoice["id"]
+    pg_db.expire_all()
+    lines = pg_db.query(DocumentLine).filter(DocumentLine.document_id == uuid.UUID(invoice["id"]), DocumentLine.is_active.is_(True)).all()
     assert len(lines) == 1
     line = lines[0]
-    assert (line.quantity, line.period_unit, line.period_value, line.unit_price, line.kind) == (Decimal("3.5000"), "hour", Decimal("1.0000"), Decimal("135.0000"), "labor")
-    assert "Anna Huber" in line.name
-    assert "2:30 h" in line.description and "1:00 h" in line.description
-    assert made["people"] == 1 and made["minutes"] == 210
-    # Nothing but a quote came out of it.
-    assert pg_db.query(Document).filter(Document.type != "quote").count() == 0
+    assert (line.quantity, line.period_unit, line.unit_price, line.kind) == (Decimal("3.5000"), "hour", Decimal("150.0000"), "labor")
+    assert "Anna Huber" in line.name and "2:30 h" in line.description and "surcharge 50 %" in line.description
+    doc = pg_db.get(Document, uuid.UUID(invoice["id"]))
+    assert doc.status == "draft" and doc.number is None  # the invoice is still a draft; nothing was finalized
+    assert Decimal(pg_client.get(f"/invoices/{invoice['id']}", headers=_h(world)).json()["totals"]["net"]) == Decimal(done["sheet"]["total"]) == Decimal("525.00")
+    # Once only; and a sheet on an invoice cannot be reopened.
+    assert "already on a draft invoice" in _to_invoice(pg_client, world, crew, sheet, _draft_invoice(pg_client, world), expect=409)["detail"]
+    assert "already on a draft invoice" in _act(pg_client, world, crew, sheet, "reopen", expect=409)["detail"]
+    assert pg_db.query(AuditEvent).filter(AuditEvent.action == "overtime_sheet.invoiced").count() == 1
 
 
-def test_the_same_overtime_is_never_quoted_twice_and_a_new_hour_is(pg_client, world, crew):
-    _book_overtime(pg_client, world, crew)
-    _quote_overtime(pg_client, world, crew, "Hamburg", {"anna": "135.00"})
-    groups = {g["stop_name"] for g in _overtime(pg_client, world, crew)["groups"]}
-    assert groups == {"Köln"}  # Hamburg's overtime is in the draft
-    refused = _quote_overtime(pg_client, world, crew, "Hamburg", {"anna": "135.00"}, expect=422)
-    assert "no unquoted overtime" in refused["detail"]
-    # Anna stays an hour longer on the 7th: only that hour is open.
-    _put(pg_client, world, crew, "anna", JUL(7), "08:00:00", "20:00:00", brk=0)
-    anna = {g["stop_name"]: g for g in _overtime(pg_client, world, crew)["groups"]}["Hamburg"]["people"][0]
-    assert anna["minutes"] == 60 and [d["date"] for d in anna["days"]] == ["2026-07-07"]
+def test_an_invoice_of_another_project_or_currency_or_a_finalized_one_is_not_a_target(pg_client, pg_db, world, crew):
+    sheet = _approved_sheet(pg_client, world, crew)
+    other = pg_client.post("/invoices", headers=_h(world), json={"party_id": str(world["orf"].id)}).json()  # no project
+    assert other["id"] and pg_client.get(_sheet_url(crew, sheet["id"], "/invoices"), headers=_h(world)).json() == []
+    response = pg_client.post(_sheet_url(crew, sheet["id"], "/invoice"), headers=_h(world), json={"invoice_id": other["id"]})
+    assert response.status_code == 404  # an invoice outside this project is not even visible here
+    assert pg_client.post(_sheet_url(crew, sheet["id"], "/invoice"), headers=_h(world), json={"invoice_id": str(uuid.uuid4())}).status_code == 404
 
 
-def test_discarding_the_quote_releases_its_hours(pg_client, pg_db, world, crew):
-    _book_overtime(pg_client, world, crew)
-    made = _quote_overtime(pg_client, world, crew, "Hamburg", {"anna": "135.00"})
-    discarded = pg_client.post(f"/quotes/{made['quote_id']}/discard", headers=_h(world))
-    assert discarded.status_code in (200, 204), discarded.text
-    anna = {g["stop_name"]: g for g in _overtime(pg_client, world, crew)["groups"]}["Hamburg"]["people"][0]
-    assert anna["minutes"] == 210
+def test_on_the_final_invoice_of_a_billing_plan_the_lines_go_under_changes_and_additions(pg_client, pg_db, world, s3, gotenberg_stub, crew):
+    from .test_billing_plans_api import HALF_AND_FINAL, _issue, _make, _plan
+    from .test_invoices_api import _finalized_quote
 
-
-def test_a_day_whose_overtime_is_in_a_quote_cannot_be_cleared(pg_client, world, crew):
-    _book_overtime(pg_client, world, crew)
-    entry = _put(pg_client, world, crew, "anna", JUL(6), "08:00:00", "20:30:00", brk=0)
-    _quote_overtime(pg_client, world, crew, "Hamburg", {"anna": "135.00"})
-    refused = pg_client.post(f"/projects/{crew['project_id']}/time/entries/{entry['id']}/remove", headers=_h(world))
-    assert refused.status_code == 409
-    assert "already in the draft quote" in refused.json()["detail"]
-
-
-def test_only_the_chosen_people_and_only_their_stop_go_into_the_quote(pg_client, pg_db, world, crew):
-    _put(pg_client, world, crew, "anna", JUL(6), "08:00:00", "19:00:00", brk=0)
-    _put(pg_client, world, crew, "ben", JUL(6), "08:00:00", "19:00:00", brk=0)
-    _put(pg_client, world, crew, "cleo", JUL(13), "08:00:00", "19:00:00", brk=0)
-    _quote_overtime(pg_client, world, crew, "Hamburg", {"ben": "80.00"})
-    left = {g["stop_name"]: [p["person"]["name"] for p in g["people"]] for g in _overtime(pg_client, world, crew)["groups"]}
-    assert left == {"Hamburg": ["Anna Huber"], "Köln": ["Cleo Lang"]}
-
-
-def test_a_project_without_a_customer_cannot_be_quoted_and_nothing_is_changed(pg_client, pg_db, world, crew):
-    from apps.api.models.project import Project
-
-    _put(pg_client, world, crew, "anna", JUL(6), "08:00:00", "19:00:00", brk=0)
-    project = pg_db.get(Project, uuid.UUID(crew["project_id"]))
-    project.client_party_id = None
-    pg_db.commit()
-    refused = _quote_overtime(pg_client, world, crew, "Hamburg", {"anna": "135.00"}, expect=422)
-    assert "no customer" in refused["detail"]
+    quote = _finalized_quote(pg_client, world)
+    plan = _plan(pg_client, world, quote, HALF_AND_FINAL)
+    _issue(pg_client, world, _make(pg_client, world, quote, plan["items"][0]))
+    final = _make(pg_client, world, quote, plan["items"][1])
+    sheet = _approved_sheet(pg_client, world, crew)
+    targets = pg_client.get(_sheet_url(crew, sheet["id"], "/invoices"), headers=_h(world)).json()
+    assert [(t["id"], t["plan_final"]) for t in targets] == [(final["id"], True)]
+    _to_invoice(pg_client, world, crew, sheet, final)
     pg_db.expire_all()
-    assert pg_db.query(Document).count() == 0
-    assert pg_db.query(TimeEntry).filter(TimeEntry.quote_id.isnot(None)).count() == 0
+    from apps.api.models.document import DocumentGroup
+
+    group = pg_db.query(DocumentGroup).filter(DocumentGroup.document_id == uuid.UUID(final["id"]), DocumentGroup.is_addition.is_(True)).one()
+    held = pg_db.query(DocumentLine).filter(DocumentLine.group_id == group.id, DocumentLine.is_active.is_(True)).all()
+    assert [l.unit_price for l in held] == [Decimal("150.0000")]
 
 
-def test_a_stop_customer_of_its_own_is_the_one_quoted(pg_client, pg_db, world, crew):
-    _put(pg_client, world, crew, "anna", JUL(6), "08:00:00", "19:00:00", brk=0)
-    patched = pg_client.patch(
-        f"/projects/{crew['project_id']}/stops/{crew['stops']['Hamburg']}", headers=_h(world),
-        json={"client_party_id": str(world["berlin"].id)},
-    )
-    assert patched.status_code == 200, patched.text
-    group = _overtime(pg_client, world, crew)["groups"][0]
-    assert group["customer_name"] == "Berlin Film GmbH"
-    made = _quote_overtime(pg_client, world, crew, "Hamburg", {"anna": "135.00"})
-    pg_db.expire_all()
-    assert pg_db.get(Document, uuid.UUID(made["quote_id"])).party_id == world["berlin"].id
+@pytest.mark.parametrize("role,sees,edits,invoices", [
+    ("owner", True, True, True), ("admin", True, True, True), ("producer", True, True, True),
+    ("accountant", True, False, False), ("staff", False, False, False),
+])
+def test_who_may_see_make_and_charge_a_sheet(pg_client, world, crew, role, sees, edits, invoices):
+    _book_overtime(pg_client, world, crew)
+    sheet = _make_sheet(pg_client, world, crew)
+    read = pg_client.get(_sheet_url(crew, sheet["id"]), headers=_h(world, role))
+    assert read.status_code == (200 if sees else 404), read.text
+    made = pg_client.post(_sheet_url(crew), headers=_h(world, role), json={"stop_id": crew["stops"]["Köln"]})
+    assert made.status_code == (201 if edits else 404), made.text
+    targets = pg_client.get(_sheet_url(crew, sheet["id"], "/invoices"), headers=_h(world, role))
+    assert targets.status_code == (200 if invoices else 404), targets.text
 
 
 # ─── Permissions ────────────────────────────────────────────────────────────
@@ -379,4 +551,9 @@ def test_who_may_read_and_who_may_write_hours(pg_client, world, crew, role, can_
 def test_overtime_prices_are_not_shown_to_staff(pg_client, world, crew):
     _put(pg_client, world, crew, "anna", JUL(6), "08:00:00", "19:00:00", brk=0)
     _overtime(pg_client, world, crew, role="staff", expect=404)
-    _quote_overtime(pg_client, world, crew, "Hamburg", {"anna": "135.00"}, expect=404, role="staff")
+    _make_sheet(pg_client, world, crew, expect=404, role="staff")
+
+
+def test_the_quote_route_of_tt1_is_gone(pg_client, world, crew):
+    gone = pg_client.post(f"/projects/{crew['project_id']}/time/overtime/quote", headers=_h(world), json={"stop_id": None, "lines": []})
+    assert gone.status_code in (404, 405)
