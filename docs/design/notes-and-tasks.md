@@ -1,6 +1,6 @@
 # Notes, comments and tasks — design
 
-**Status: proposal. Nothing is built.** From Mathias's brief (2026-12-18): notes and comments per project, per stop and per day, with @mentions that send a notification; a task list per project with an owner and a due date (permits, insurance, location contracts); and all of it, new and old, must work well on a phone. Full chat was considered and dropped: the crew already lives in WhatsApp and Signal, and notes with mentions give most of the value for a fraction of the work. Items marked **[Certain]** were read in the code, **[Likely]** is a strong inference, **[Guessing]** is a choice the brief did not make.
+**Status: decided 2026-12-18 on Mathias's answers (§9); nothing is built.** From Mathias's brief (2026-12-18): notes and comments per project, per stop and per day, with @mentions that send a notification; a task list per project with an owner and a due date (permits, insurance, location contracts); and all of it, new and old, must work well on a phone. Full chat was considered and dropped: the crew already lives in WhatsApp and Signal, and notes with mentions give most of the value for a fraction of the work. Items marked **[Certain]** were read in the code, **[Likely]** is a strong inference, **[Guessing]** is a choice the brief did not make.
 
 ## The uncomfortable part first
 - **[Certain] The app has no phone layout.** The shell is a fixed sidebar (192 px, or 52 px collapsed) with the page pushed right by a matching margin (`dashboard-shell.tsx`, `sidebar.tsx`), and the page height is `h-screen` (100vh), which in Safari on an iPhone is taller than the visible screen. On a 390 px phone the content gets about 200 px. Notes and tasks cannot "work well on a phone" until the shell does, so the phone shell is **slice 0**. It is **not built in this thread**: it belongs to the separate thread "Make every screen work on a phone", and notes and tasks are built on top of it.
@@ -30,8 +30,8 @@ All tables are company-scoped (`company_id`, `scoped()` helpers, rule 6), added 
 
 **`note_mentions`**: `note_id`, `user_id`, `notified_at`. One row per person per note. It is what makes "notify once, even if the note is edited" and "who was told" answerable.
 
-**`tasks`**: `id`, `company_id`, `project_id`, `stop_id` (nullable), `title` (255), `details` (text, nullable), `owner_user_id`, `due_date` (nullable), `status` (`open` or `done`), `done_at`, `done_by`, `created_by`, `created_at`, `source_note_id` (nullable), `reminded_due_on`, `reminded_overdue_on` (dates, so each reminder goes out once).
-* **One owner per task** (the brief says "an owner"). Several people on one thing = several tasks, or a note with mentions. Owners are team members with a login, because the owner is notified; a location manager who is only a contact is named in the details.
+**`tasks`**: `id`, `company_id`, `project_id`, `stop_id` (nullable), `title` (255), `details` (text, nullable), `owner_user_id`, `due_date` (nullable), `status` (`open` or `done`), `done_at`, `done_by` (whoever ticked it, not necessarily the owner), `created_by`, `created_at`, `source_note_id` (nullable), `reminded_due_on`, `reminded_overdue_on` (dates, so each reminder goes out once).
+* **One creator, one owner and one due date per task** (Mathias, 2026-12-18). The due date stays optional; a task without one simply never reminds. (The brief says "an owner"). Several people on one thing = several tasks, or a note with mentions. Owners are team members with a login, because the owner is notified; a location manager who is only a contact is named in the details.
 * **Links are real foreign keys, not a type-and-id pair.** `docs/design/dashboard.md` §6b sketched `linked_type` + `linked_id`. That is superseded here: a pair like that has no integrity (a deleted document leaves a dangling task) and every reader has to scope it by hand. Linking a task to a quote, an invoice or a call sheet later is one nullable column each, added when a screen needs it.
 * Status is only open or done, and a done task can be reopened. **[Guessing]** A permit that is "applied for, waiting for the authority" is an open task with a note; a third status is not worth a state machine.
 
@@ -49,21 +49,22 @@ All tables are company-scoped (`company_id`, `scoped()` helpers, rule 6), added 
 ## 4. Tasks: reminders and where they show
 
 * **Assigned to you** (by someone else): a `task` notification, same preferences category, same email rules.
-* **Due tomorrow** and **overdue**: one notification each per task, sent by a daily beat job at 07:00 in the company's time zone **[Likely]** (the company has a time zone; the job uses it, not the server's). Done, reopened-with-a-new-date and re-assigned tasks reset their reminders. A task with no due date never reminds.
-* **My tasks widget** on the dashboard: my open tasks across all projects, overdue first, with a checkbox and a quick-add line. It is separate from the existing "Needs attention" widget on purpose (D288): one is the app telling you, the other is people telling each other. Staff see this widget too: it shows only their own tasks.
+* **A task someone else ticks off** (staff may tick each other's tasks, §5): the task shows **who ticked it and when**, and the **task's creator is notified** (not when they tick their own). Unticking (reopen) shows who did it, and tells the creator the same way.
+* **Due tomorrow** and **overdue**: one notification each per task, sent to the owner by a beat job. **When, and in which time zone, is a setting at two levels (Mathias, 2026-12-18: "per company, per project and in different time zones"):** the **company** sets the default (reminder time, default 07:00; time zone, default the company's own; lead days, default 1), and a **project can override all three**, which is what a shoot in another country needs (07:00 in Lisbon, not in Vienna). The job runs every 15 minutes, works out for each open task with a due date which settings apply (the project's if set, else the company's) and sends what is due in that zone's local time; `reminded_due_on` / `reminded_overdue_on` keep it to once each. Done, reopened-with-a-new-date and re-assigned tasks reset their reminders. A task with no due date never reminds. Stored as nullable columns on `companies` (`reminder_time`, `reminder_timezone`, `reminder_lead_days`) and on `projects` (same names, null = use the company's); edited in Settings → Notifications for the company and Project → Settings for a project. A time zone is picked from the standard IANA list (open data, no service).
+* **My tasks widget** on the dashboard: my open tasks across all projects, overdue first, with a checkbox and a quick-add line. It is separate from the existing "Needs attention" widget on purpose (D288): one is the app telling you, the other is people telling each other. Staff see it too, with their own tasks.
 * **Project → Tasks** shows everything on the project for those allowed to see it.
-* **Starter lists** (slice N3): a company can keep named task templates ("Shoot abroad", "Studio day") with items like *Filming permit · −21 days from first shoot day*, *Production insurance certificate · −14*, *Location contract signed · −10*. "Add starter tasks" on a project's Tasks tab fills the list with real dates computed from the project's first day, to be edited like any task. Templates are company data (rule 7), not code. Whether he wants this is question 6.
+* **Starter tasks** (slice N3; Mathias, 2026-12-18: "just the 3", and people create their own anyway): one button on a project's Tasks tab, **Add starter tasks**, adds exactly three tasks to the project: **Filming permit**, **Production insurance certificate**, **Location contract signed**. Each is a normal task afterwards (owner you, due date computed from the project's first day, edit or delete as you like). **[Guessing]** the offsets: permit 21 days before the first day, insurance 14, location contract 10; they are only the proposed dates. The three titles and offsets are a small data file in the repo with English and German titles (rule 7), **not a table and not a settings screen**: no template editor, no named lists. If a project already has a task with the same title, it is not added twice. More starter items can be added to the file later, and a company-editable list only if it is ever asked for.
 
 ## 5. Who may do what
 
 | Key | Holders | Notes |
 |---|---|---|
 | `notes.view`, `notes.edit` | everyone with `projects.view` (owner, admin, accountant, producer, staff) | write = post, reply, edit and remove **your own**; admin and owner may remove any. `management_only` notes are hidden from staff by the query itself, not by the page. |
-| `tasks.view` | owner, admin, accountant, producer see all tasks of a project; **staff see only tasks they own or created** | SCOPE §11.1: staff have "own tasks". |
-| `tasks.edit` | owner, admin, producer, accountant create, assign, reschedule, delete | **staff can create a task for themselves and tick off tasks they own**, nothing else. The accountant is on the list because insurance and tax papers are theirs. |
+| `tasks.view` | everyone with `projects.view` (owner, admin, accountant, producer, staff) | All tasks of a project are readable by its team; a task holds no money. |
+| `tasks.edit` | owner, admin, producer, accountant create tasks for anyone, assign, reschedule, edit, delete | **Staff may create tasks (owner defaults to themselves, they may name someone else), and tick off or reopen any task**, their own or a colleague's (Mathias, 2026-12-18). Staff may edit or delete only tasks they created. Every tick shows who did it and notifies the creator (§4). |
 
 * Tax advisor: none of it, every route answers 404 (the rule everywhere, D76).
-* A project or note of another company is 404 on every route, and each of the two routers gets the cross-company test (rule 6), plus one for "staff cannot read a `management_only` note or another person's task".
+* A project or note of another company is 404 on every route, and each of the two routers gets the cross-company test (rule 6), plus one for "staff cannot read a `management_only` note" and one for "staff cannot edit or delete a task someone else created, but can tick it".
 * Audit: **task created, assigned, done, reopened and deleted** write audit events (a permit being ticked off is a state change someone may ask about later); notes write none.
 
 ## 6. The phone
@@ -93,24 +94,24 @@ Nothing new. Plain text and our own mention parsing (no editor library), existin
 |---|---|---|---|
 | **N0** | Phone shell (§6), **built by the phone thread, not this one** | none | nothing; first |
 | **N1** | Notes: tables, API, Project → Notes tab, stop and day buttons, mentions, bell + email, notification settings | yes (notes, mentions, enum value) | N0 merged |
-| **N2** | Tasks: table, API, Project → Tasks tab, My tasks widget, reminders job, audit | yes (tasks, enum value) | N0 merged; can run beside N1 |
-| **N3** | "Make this a task" from a note, starter lists | yes (templates) | N1, N2 |
-| **N4** | Web Push + installable app | yes (push subscriptions) | question 7 |
+| **N2** | Tasks: table, API, Project → Tasks tab, My tasks widget, reminders job with company and project settings, ticked-by notification, audit | yes (tasks, reminder settings, enum value) | N0 merged; can run beside N1 |
+| **N3** | "Make this a task" from a note, the three starter tasks | none (`source_note_id` is already in N2's table) | N1, N2 |
+| **N5** | Mention groups (@producers, @everyone on this project) | maybe none (groups derived from roles and the project's team) | N1; "can come later" |
+| **N4** | Web Push + installable app | yes (push subscriptions) | later, Mathias agreed |
 | **P1** | Phone sweep of the old screens (the phone thread's own PRs) | none | N0 |
 
 Each slice ends with its tests: a mention creates exactly one notification for exactly the mentioned person (not the author, not twice); a mention of someone who cannot read the note is refused; `all_off` suppresses the notification **and** the mail; the real Celery mail task runs and the mail log has the row (CLAUDE.md 17b: assert that the component with its own connection actually ran); the daily reminder job is registered in `beat_schedule` and its name matches a registered task (`test_celery_wiring.py` exists for this); a project delete leaves no note or task behind; cross-company 404 per router. German strings ship in the same change (the display language is a standing rule). Phase-closing commit raises both CI floors (17e).
 
-## 9. Questions for Mathias
-Each has a recommended answer; "yes to all" is a valid reply.
+## 9. Mathias's answers (2026-12-18) and what changed
 
-1. **Who may read notes?** Recommended: everyone on the team except the tax advisor (so staff and crew-with-a-login can be told things), with a **"Management only"** switch on a note for money and contract talk.
-2. **Can staff write?** Recommended: staff post and reply to notes, and create and tick off **their own** tasks; only producers and above create tasks for others.
-3. **One owner per task, a due date optional, owner defaults to the person creating it?** Recommended yes. Your brief says "owner and due date"; a hard "due date required" makes quick capture slow, so the screen asks for it and offers chips but does not force it.
-4. **Mention groups** ("@producers", "@everyone on this project")? Recommended: people only at first.
-5. **Reminders:** *due tomorrow* and *overdue*, once each, 07:00 in the company's time zone, in the app and by email as each person's notification settings say? Recommended yes.
-6. **Starter task lists?** If yes, please write the ten or so things you would put on a standard list (permits, insurance, location contracts …) and how long before the first shoot day each is due.
-7. **Push on the phone** (needs adding FilmBill to the Home Screen on iPhone): a later slice, or leave mail only? Recommended: later, after notes have been used for a while.
-8. **Photos and files in notes** (a recce photo of a location, a scanned permit)? Recommended: not in N1; they belong to the document vault you named (item 4), where the access rules per folder are designed once, and notes can then link to a vault file.
+1. **Notes readable by everyone except the tax advisor, with a "Management only" switch:** yes, as designed (§2, §5).
+2. **Staff write notes and tasks, and may tick off each other's tasks; the task shows who ticked it and the creator is notified:** built into §4 and §5. Reading it as: staff read every task of a project, create tasks, tick or reopen any task; edit or delete only their own. **[Guessing]** that "tick off each other's" also means seeing them; the earlier "staff see only their own" is dropped.
+3. **One creator, one owner, one due date per task:** §2. The due date is kept optional.
+4. **Mention groups: good, later:** slice N5; people only in N1.
+5. **Reminders settable per company, per project, in different time zones:** §4 (company default, project override of time, time zone and lead days).
+6. **Starter tasks: just the three (permit, insurance, location contract); tasks are user-created anyway:** §4. No template tables, no editor. The three due-date offsets are a guess.
+7. **Push on the phone: later, yes:** slice N4.
+8. **Photos and files: a combined vault** that also serves pre-vis and similar material: **not in notes in N1.** Notes and tasks get "attach from the vault" once the vault design exists (a link, not a second file store). The vault design should therefore treat pre-vis images, location photos and permits as one library with per-folder access, and be designed before N1 is finished, so the attachment hook is planned, not retrofitted.
 
 ## 10. Not in this design
 Chat, direct messages, channels, typing and read indicators, rich text, emoji reactions, sub-tasks, recurring tasks, task comments (a task's discussion is a note with a link), Gantt views, linking tasks to documents or contacts (one column each, later), email-in replies to notes, and the document vault, crew confirm link and budget-vs-actual (items 3 to 5 of the same list, each its own design).
