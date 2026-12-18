@@ -73,6 +73,16 @@ Rules that must hold, each with a test:
 * **Contracts, permits, insurance** are ordinary files with a kind. Insurance usually belongs to the company or a project; a permit to a stop and often to a location.
 * The contact page gets a **Documents** tab (files linked to that contact, only the ones the viewer may open).
 
+### Images, pre-vis and notes (Mathias, 2026-12-18)
+
+The vault is **one combined store** for papers and pictures (Mathias: "a combined vault is good"). Recce photos, location photos, pre-vis frames, storyboards and mood boards are ordinary files with kinds **Photo**, **Pre-vis** and **Storyboard / reference** (seeded kinds, no expiry). They get the same folders, versions, links and access rules; there is no second image library.
+
+* **Folders**: the default project set gains **Images** (with the subfolders Locations and Pre-vis created on first use). **[Guessing]**
+* **Image rows show a thumbnail** instead of the kind icon, and a folder can switch to a **grid** (three across on a phone). Thumbnails come from the server (Pillow for images, so they are in V1, not V4); a thumbnail is served only under the same access check as the file.
+* **Notes use vault files** (the notes design, PR 101, leaves files out of notes on purpose): a note can **attach** a vault file, or **add a photo**, which uploads into the project's Images folder and attaches it in one step. A note stores a link, never a copy. The note shows the thumbnail only to people who may open the file's folder; for everyone else the attachment reads "A file you cannot open", never its name. A file attached to a **management-only** note keeps its own folder's access; the note's flag does not change the file's, so a photo meant to stay private belongs in a restricted folder. Tasks can attach the same way later.
+* A file can show where it is used ("Attached to 2 notes"); deleting a file attached to a note asks first, and the note then shows "File removed".
+* New link kind in `vault_links`: `note_id` (added when notes exist, no change to this design's tables before then).
+
 ## 6. Expiry warnings
 
 * A version may have `expires_on`. Kinds with `has_expiry` ask for it on upload ("Valid until"), and never block saving without it (rule 17c: an unknown value does not block).
@@ -91,7 +101,7 @@ The vault is designed phone-first; the desktop table is the wide version of the 
 * **Send from the phone** uses the review-and-send window of the other emails (§9), which is already a single-column flow.
 * Folder access can be viewed and changed on a phone, as a list of people with a switch each.
 * **Offline**: pinning a file so it is on the phone without signal (on set, in a cellar) needs a service worker. FilmBill has none today. **[Guessing]** not in the first build; flagged because crews do need the permit on a location with no signal. See question 7.
-* Mathias asked for good phone usability **for all functions, new and old**. That is bigger than this document: it needs an audit of every existing screen at 390 px, a list of what breaks, and a rule for new screens (a "phone check" in the definition of done and one Playwright screenshot test per page at phone width). I recommend it as its own thread, started before the vault build so the vault uses the same shared mobile components.
+* Mathias asked for good phone usability **for all functions, new and old**. **[Certain]** the app has no phone layout today (fixed 192 px sidebar, `h-screen` page height; see the notes design, PR 101, section 1). The phone shell is slice N0 there, owned by the thread "Make every screen work on a phone", and the sweep of the old screens is that thread's job. **V1 of the vault depends on N0** and uses its shared mobile components; building V1 first would mean building the shell twice.
 
 ## 8. Upload, safety, retention, deletion
 
@@ -112,10 +122,10 @@ The vault is designed phone-first; the desktop table is the wide version of the 
 
 | Slice | What | Notes |
 |---|---|---|
-| **V1** | Tables, folders, upload, versions, download, trash, role baseline **and** folder access with the edit screen, audit, company page and project tab, **phone layout**, search by name | Access ships with V1, not after it: every list and count is written against `can_open(folder)` from the first line. |
+| **V1** (after N0, the phone shell) | Tables, folders, image thumbnails and grid, upload, versions, download, trash, role baseline **and** folder access with the edit screen, audit, company page and project tab, **phone layout**, search by name | Access ships with V1, not after it: every list and count is written against `can_open(folder)` from the first line. |
 | **V2** | Kinds and Settings → Documents, expiry fields, nightly warnings, badges, the "before the last shoot day" check | Beat job with its own test that it ran (rule 17b). |
-| **V3** | System-linked quotes, contact Documents tab, Send through the review window | Reads `documents`; never copies. |
-| **V4** | Scan to PDF, thumbnails (pypdfium2, Apache/BSD **[Likely]**, check at build), ClamAV switch, offline pinning if wanted | Licence audit line added in `docs/licences.md`. |
+| **V3** | System-linked quotes, contact Documents tab, Send through the review window, attach vault files to notes | Reads `documents`; never copies. Note attachments need the notes table (N1). |
+| **V4** | Scan to PDF, PDF thumbnails (pypdfium2, Apache/BSD **[Likely]**, check at build), ClamAV switch, offline pinning if wanted | Licence audit line added in `docs/licences.md`. |
 
 Open-source check (standing rule): S3 (Garage/MinIO, already), Pillow, pypdf (already), ClamAV (GPL, separate container), pypdfium2 if used. Nothing proprietary; no external API is called with a file's content.
 
@@ -134,8 +144,9 @@ Each has my recommendation; answering "as recommended" is enough.
 7. **Offline on set**: do you need files on the phone without signal? If yes, it is a bigger piece (V4) and I would raise it earlier.
 8. **Expiry reminder days**: 60, 30, 7, on the day, once after — and who gets insurance warnings besides the person who uploaded it (admins)?
 9. **Invoices and call sheets**: also listed as linked entries in the project folders like quotes (recommended, little extra work), or quotes only?
-10. **Phone usability for the whole app**: start the audit of every existing screen as its own thread before V1 (recommended)?
+10. **Phone usability for the whole app** is already its own thread (phone shell N0 first). Should the vault wait for N0 (recommended), or start now and be adapted later?
+11. **Images**: one vault for papers and pictures, with an Images folder per project, a grid view and thumbnails (recommended). Do you want pre-vis kept per stop as well as per project?
 
 ## 12. Not in this design
 
-Full-text search inside files (the OCR pipeline of SCOPE §9.2), public share links, e-signature, editing documents in the browser, comments on files (they come with the notes-and-comments design, which can attach to a file), a client portal, sync to Dropbox or Nextcloud (SCOPE §9.4 covers the tax archive).
+Full-text search inside files (the OCR pipeline of SCOPE §9.2), public share links, e-signature, editing documents in the browser, comments on files (a note can attach a file, §5), a client portal, sync to Dropbox or Nextcloud (SCOPE §9.4 covers the tax archive).
