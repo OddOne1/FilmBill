@@ -1,0 +1,141 @@
+# Document vault — design
+
+**Status: design only, 2026-12-18. Nothing is built.** From Mathias's brief: a vault per project and one for the whole company. It holds permits, contracts and insurance with expiry warnings, our own quotes, and the quotes of the people and companies we work with. It has folders, and access to a folder can be limited to certain team members. It must work well on a phone, like everything else. Items marked **[Guessing]** are proposals, **[Likely]** has a reason next to it. Questions for Mathias are in §11.
+
+## 1. What a person sees
+
+A **Documents** entry in the sidebar opens the company vault. Every project also gets a **Documents** tab (next to Call sheets). It is the same vault: the project tab is the project's folder, opened in place.
+
+```
+Company documents/         insurance certificates, registrations, company contracts
+Contacts/                  one virtual folder per contact (see §3), nothing is stored here
+Projects/
+  2026-014 Season One/
+    Permits/
+    Contracts/
+    Insurance/
+    Quotes — ours/         filled by the system (§5)
+    Quotes — received/     uploaded by hand
+    Stop 3 · Graz/         one folder per stop, same set of subfolders
+```
+
+* A folder shows its files as rows: name, kind chip, who it concerns, expiry, size, who added it. Filters: **Expiring**, **Added by me**, kind. Search finds name, tags, notes, kind, contact and project, and only ever finds what the person may open.
+* Opening a file shows a preview (PDF and images), its **versions**, its **links** (project, stop, contacts), its expiry, and the buttons **Download**, **Send**, **Replace with new version**, **Move**, **Delete**.
+* **Upload** takes many files at once, by drag and drop or the file picker. A project's folder set is created from a company template the first time someone opens the tab, not when the project is made. The stop folders appear with the stops.
+* Red and amber badges on folders and in the sidebar say how many files have expired or expire within 30 days (§6).
+
+## 2. The words
+
+The screen says **Documents**, the folder of a company's own papers **Company documents**. A file has a **kind** (Permit, Contract, Insurance, Quote received, …), never a "type" (that word is taken by quote and invoice). **[Guessing]** the sidebar word: "Documents" because Mathias said "vault" for the idea, and a crew member reads "Documents". Tell me if you prefer "Vault" on screen.
+
+## 3. Data model
+
+New tables, all company-scoped (rule 6), never hard-deleted except as in §8. Migration number: next free at build time, single head.
+
+* `vault_folders` — `id`, `company_id`, `parent_id`, `name`, `scope` (`company | project | stop | system`), `project_id`, `stop_id` (set for the project and stop roots, null below them), `restricted` (bool), `is_active`. A project root folder is created lazily and **cannot be renamed, moved or deleted by hand** (its name follows the project). User folders below it can.
+* `vault_folder_access` — `folder_id`, `subject_kind` (`user | role`), `user_id` or `role`, `level` (`view | edit`). Only read when `restricted` is true (§4).
+* `vault_files` — one row per document: `folder_id`, `name`, `kind_id`, `party_id` (who it concerns, optional), `tags`, `notes`, `current_version_id`, `source_document_id` (set only for the system-linked quotes of §5, then there are no versions), `owner_user_id` (the person warned about expiry, default the uploader), `is_active`, `deleted_at`.
+* `vault_file_versions` — append-only by trigger, like `document_versions`: `file_id`, `version_no`, S3 key, `sha256`, size, content type, original file name, `valid_from`, `expires_on`, `uploaded_by`, `uploaded_at`, `note`. **Expiry belongs to the version**, not the file: a renewed insurance certificate is a new version with a new date, and the old one stays on record.
+* `vault_links` — `file_id` plus one of `project_id | stop_id | party_id | document_id`. A file lives in **one folder** and is **linked** to as many projects, stops and contacts as needed. That is how a supplier's quote shows up in the project folder and on the supplier's Contacts → Documents tab without a second copy.
+* `vault_kinds` — data, not code (rule 7): name, `has_expiry`, default reminder days, who is notified besides the owner, `is_system`. Seeded: Permit, Contract, Insurance, Location agreement, Release / consent, Risk assessment, Quote (ours), Quote received, Other. Editable in Settings → Documents. **[Guessing]** the seed list.
+* `vault_expiry_notices` — which warning was sent for which version, so a nightly job never repeats one.
+
+Files are stored once in S3 under `vault/<company>/<file>/<version>`, through the existing S3 service. The vault is the general file store: the tax archive of SCOPE §9 should later be a **view** onto these same files (sections and years are metadata), not a second storage system **[Likely]**, because two stores would mean two sets of access rules.
+
+## 4. Who may see what
+
+Two layers, and the second can only narrow the first.
+
+1. **Role baseline** (new keys in `services/permissions.py`): `vault.view`, `vault.edit`, `vault.manage`.
+
+| Role | Sees | Uploads / edits | Folders and access lists |
+|---|---|---|---|
+| Owner, admin | everything | yes | yes |
+| Accountant, producer | every folder that is not restricted against them | yes | create folders; **cannot** change who may see a restricted folder |
+| Staff | **only folders shared with them by name** | only if given edit | no |
+| Tax advisor | **only folders shared with them by name**, read only (already 2FA) | no | no |
+
+2. **Folder access.** A folder is *open* (follows the role baseline) or *restricted*. A restricted folder lists the people (or roles) who may open it, each with **view** or **edit**. **The nearest restricted ancestor decides**, and a subfolder can only restrict **further**, never widen: if Permits is limited to three people, a subfolder inside it cannot be shared with a fourth. **[Guessing]** — one rule a person can say in a sentence, and no "how do they even reach it" case.
+
+Rules that must hold, each with a test:
+
+* **A folder you may not open does not exist for you.** Not listed, not counted, not in search, not in the "expiring" badge, not in the project's file count; a direct address answers 404 (rule 6's spirit, same as budgets for staff in D77). A test asks every list, count and search as a restricted-out user and asserts the file's name appears nowhere in the response.
+* **Owner and admin can always open every folder**, so nobody can lock the company out of its own papers. Every opening of a restricted folder by someone who was not on its list is audited. **[Guessing]** — see question 3.
+* **The vault never widens anything.** The system-linked quotes of §5 need both `quotes.view` **and** the folder's access. A restricted folder with a quote in it hides the quote from people without access, never the other way round.
+* Access is checked **again when the download link is made**, and the link lives minutes, not the 24 hours of `files.proxy_url_for` (those tokens are scoped to a prefix and would outlive a removed access). One token per file version.
+* Removing a person from a list takes effect on their next request. Removing a person from the company removes their entries (cascade) and keeps the files they uploaded.
+* Moving a file into a narrower folder asks "Only 3 people will be able to see this"; out of a restricted folder asks "Everybody who can open Contracts will see this".
+
+## 5. Our quotes, and quotes from others
+
+* **Our quotes.** A finalized quote (and, later, invoices and released call sheets) appears in the folder **Quotes — ours** of its project (and stop) as a **linked entry**: a row with `source_document_id`, no copy, no versions of its own. Its PDF and revisions stay where they are, in `document_versions`, so a finalized document is still never overwritten (rule 3) and there is exactly one stored PDF. Its kind is Quote (ours); it opens the real quote. It cannot be deleted, moved or edited in the vault. **[Likely]** — copying PDFs would double storage and make two "truths".
+* **Quotes from people and companies we work with.** Uploaded files of kind **Quote received**, linked to the contact (supplier, rental house, location owner) and to the project or stop. Optional fields on the version: amount, currency, valid until (the last one is the expiry, so an offer that lapses shows amber). The amount is **not** read by the budget or the finance page in this build; a later step can offer "use as a commitment on this budget line". **[Guessing]** — see question 6.
+* **Contracts, permits, insurance** are ordinary files with a kind. Insurance usually belongs to the company or a project; a permit to a stop and often to a location.
+* The contact page gets a **Documents** tab (files linked to that contact, only the ones the viewer may open).
+
+## 6. Expiry warnings
+
+* A version may have `expires_on`. Kinds with `has_expiry` ask for it on upload ("Valid until"), and never block saving without it (rule 17c: an unknown value does not block).
+* A nightly Celery beat job looks at the current version of every active file and writes in-app notifications (and an email, if the person's notification settings say so) at the kind's reminder days, **[Guessing]** 60, 30, 7 days before, on the day, and once after: "Insurance certificate Hiscox expires in 7 days". Sent to the file's owner and to the roles the kind names (Insurance: admins). One notice per version and offset (`vault_expiry_notices`); a person who cannot open the folder gets nothing, so a warning cannot leak a file name.
+* **Against the project's dates, not only today.** On a project or stop, a file that expires **before the last shoot day** is amber from the day it is uploaded: "Location permit expires 3 days before the last shoot day of Graz". **[Likely]** this is the warning that matters on a production; a date-only warning arrives when the permit is already useless.
+* Uploading a new version clears the warning. A file marked **No longer needed** drops out of the warnings.
+* A dashboard widget **Expiring documents** and the expiry dates on the company calendar are follow-ups, not the first build.
+
+## 7. Phone
+
+The vault is designed phone-first; the desktop table is the wide version of the same list. Requirements, each a test or a checked screenshot at 390 px:
+
+* **Single column.** Folders and files are rows of at least 44 px with the name, one meta line and a chevron; no table, no horizontal scroll, long names ellipsise in the middle ("Permit_Gra…_2027.pdf"). Breadcrumbs collapse to "‹ Permits". The row's actions sit in a **bottom sheet**, not a tiny menu.
+* **Upload from the phone.** One button **Add** with *Take photo*, *Choose from Photos* and *Choose file*. A camera photo goes through `<input type=file accept="image/*" capture>`, which works in Safari. **Scan to PDF**: several photos of one permit become one PDF on the server (Pillow, already a dependency). Uploads show progress, can be retried and are never lost silently; an upload that fails says which file and why (rule 17c).
+* **Opening a file.** PDFs open in the phone's own viewer in a new tab, not in an iframe (iOS Safari renders PDFs in iframes poorly) **[Likely]**. Images open full screen with pinch zoom. Download names come out right in Safari (the proxy already sets the filename).
+* **Send from the phone** uses the review-and-send window of the other emails (§9), which is already a single-column flow.
+* Folder access can be viewed and changed on a phone, as a list of people with a switch each.
+* **Offline**: pinning a file so it is on the phone without signal (on set, in a cellar) needs a service worker. FilmBill has none today. **[Guessing]** not in the first build; flagged because crews do need the permit on a location with no signal. See question 7.
+* Mathias asked for good phone usability **for all functions, new and old**. That is bigger than this document: it needs an audit of every existing screen at 390 px, a list of what breaks, and a rule for new screens (a "phone check" in the definition of done and one Playwright screenshot test per page at phone width). I recommend it as its own thread, started before the vault build so the vault uses the same shared mobile components.
+
+## 8. Upload, safety, retention, deletion
+
+* **Upload goes through the API**, streamed to S3, not by a presigned URL straight from the browser. The bucket stays unreachable from outside (rule 16, and the reason the file proxy exists), and Safari's mixed-content rule is not in play. Limit **[Guessing]** 100 MB per file, 2 GB per company, both settings; the screen shows usage.
+* **Allowed types**: PDF, JPEG, PNG, WebP, HEIC (converted to JPEG for preview), DOCX/XLSX/ODT/ODS/TXT/CSV, EML, ZIP. The server sniffs the real content, not the extension. **HTML, SVG and anything executable are refused or served as a download** (`Content-Disposition: attachment`, `nosniff`), never rendered on our origin, because a file someone uploads must never run script inside a logged-in session **[Certain]**. The exact list of types is **[Guessing]**.
+* **Virus scan**: optional ClamAV container (open source) in compose, off by default. A scan result is shown on the file. **[Guessing]**
+* **Duplicates**: the same SHA-256 in the same company gives a warning ("This file is already in Permits of Season One"), not a silent merge.
+* **Nothing is overwritten.** "Replace" adds a version. Restoring an old version adds a new one that copies it.
+* **Delete** moves a file to the trash of its folder for 30 days (visible to owner and admin, then removed from S3). It is **refused** for system-linked quotes and for any file linked to a finalized accounting document, until the retention period of SCOPE §9.4 has passed (AT 7 years). Folders are deleted only when empty; otherwise archived.
+* **Deleting a project**: a project with uploaded vault files answers "Move or delete its documents first" and offers **Archive instead**, like a booked cost does (D285). The new tables must be added to `project_service.KNOWN_PROJECT_TABLES` or the purge test fails (the trap that hit three earlier slices).
+* **Audit** (`vault.file_added`, `version_added`, `moved`, `deleted`, `restored`, `access_changed`, `folder_created`, and `file_downloaded` for restricted folders). The audit log is read by the tax advisor, so file **names** go in, notes and contents never do (as D181 for typed values).
+
+## 9. Sending a file
+
+**Send** on a file opens the same review-and-send window as quotes, invoices and call sheets: download, print, send, the recipient field prefilled (the file's contact, if it has one), more addresses as chips. The mail log records it; the file's history shows "Sent to … on …". There are **no public share links** in the first build, because an unauthenticated link is the one thing that would bypass the folder rules. Crew who need a permit get it by email or by being given access.
+
+## 10. Build slices
+
+| Slice | What | Notes |
+|---|---|---|
+| **V1** | Tables, folders, upload, versions, download, trash, role baseline **and** folder access with the edit screen, audit, company page and project tab, **phone layout**, search by name | Access ships with V1, not after it: every list and count is written against `can_open(folder)` from the first line. |
+| **V2** | Kinds and Settings → Documents, expiry fields, nightly warnings, badges, the "before the last shoot day" check | Beat job with its own test that it ran (rule 17b). |
+| **V3** | System-linked quotes, contact Documents tab, Send through the review window | Reads `documents`; never copies. |
+| **V4** | Scan to PDF, thumbnails (pypdfium2, Apache/BSD **[Likely]**, check at build), ClamAV switch, offline pinning if wanted | Licence audit line added in `docs/licences.md`. |
+
+Open-source check (standing rule): S3 (Garage/MinIO, already), Pillow, pypdf (already), ClamAV (GPL, separate container), pypdfium2 if used. Nothing proprietary; no external API is called with a file's content.
+
+**Tests the build owes** (rule 17b): a real-S3 test, because CI already runs MinIO and the vault's object paths must be exercised against it, not only a fake store; a download from a user removed from a list after the link was requested; search, counts and badges as a restricted-out user; every router in `test_company_isolation.py` with a cross-company 404; the nightly job proven to have run; a scan of the 390 px page for horizontal overflow; an upload of an HTML file proving it is served as a download.
+
+## 11. Questions for Mathias
+
+Each has my recommendation; answering "as recommended" is enough.
+
+1. **Name on screen**: "Documents" (recommended) or "Vault"?
+2. **Restricted folders, wider or narrower below**: a subfolder can only be restricted further, never opened wider than its parent (recommended, simplest), or may a subfolder have its own list?
+3. **Can a folder be hidden from you, the owner?** Recommended: no. Owners and admins can always open everything, and it is written to the audit log when they open a folder they were not listed on. The alternative (truly private folders) means nobody can repair a folder whose only listed member has left.
+4. **Who changes access lists?** Recommended: owner and admin only. Producers create folders and upload, but cannot decide who sees a restricted folder.
+5. **Staff and the tax advisor** see nothing unless a folder is shared with them by name (recommended). Should crew see a project's permits and call-sheet-related papers by default, without being named?
+6. **Quotes from others**: just stored and linked (recommended for the first build), or should the amount feed the budget as an expected cost from the start?
+7. **Offline on set**: do you need files on the phone without signal? If yes, it is a bigger piece (V4) and I would raise it earlier.
+8. **Expiry reminder days**: 60, 30, 7, on the day, once after — and who gets insurance warnings besides the person who uploaded it (admins)?
+9. **Invoices and call sheets**: also listed as linked entries in the project folders like quotes (recommended, little extra work), or quotes only?
+10. **Phone usability for the whole app**: start the audit of every existing screen as its own thread before V1 (recommended)?
+
+## 12. Not in this design
+
+Full-text search inside files (the OCR pipeline of SCOPE §9.2), public share links, e-signature, editing documents in the browser, comments on files (they come with the notes-and-comments design, which can attach to a file), a client portal, sync to Dropbox or Nextcloud (SCOPE §9.4 covers the tax archive).
