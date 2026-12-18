@@ -28,15 +28,16 @@ Projects/
 Today a project has eleven tabs in one row (the screenshot he sent). Two groups merge:
 
 ```
-Overview · Calendar · People & gear · Time · Budgets · Documents · Deliverables · Settings
-People & gear: Crew · Gear · Locations          (sub tabs)
-Documents:    Files · Quotes · Invoices · Call sheets · Notes   (sub tabs)
+Overview · Calendar · People & gear · Time · Locations · Budgets · Documents · Deliverables · Settings
+People & gear: Crew · Gear                       (sub tabs)
+Documents:     Files · Quotes · Invoices · Call sheets · Notes   (sub tabs)
 ```
 
-* **[Guessing]** Mathias said "group crew and gear together with another sub tab". I read "another" as **Locations** (people, equipment and places are the three things a day needs). It could also be Time. Question in §11.
-* **Tasks** (notes design, PR 101) are not documents; **[Guessing]** they stay their own tab, or sit beside Notes. Question in §11.
-* Sub tabs sit directly under the tab row and keep the choice in the address (`?tab=documents&sub=quotes`, the same `use-url-state` the Finance page uses). **Old addresses redirect** (`?tab=quotes` opens Documents → Quotes, `?tab=call-sheets`, `?tab=invoices`, `?tab=crew`, `?tab=gear`, `?tab=locations`), as `/parties` did for Contacts (D116), so no bookmark, email link or notification breaks. A test per old address asserts the redirect.
-* **Phone**: eight tabs and sub tabs fit far better than eleven; the phone audit found the 11-tab row pushes the whole page 581 px sideways. Sub tabs on a phone are a second scrolling chip row, never a second page-wide row. The regrouping is part of the phone thread's project-page work, so the page is reworked once.
+* **People & gear has just Crew and Gear** (Mathias, 2026-12-18); Locations and Time stay their own tabs.
+* **Tasks** (notes design, PR 101) are part of the **Overview**, not a document tab. Mathias also wants the Overview to become a real overview of the project's information (budget figures, overdue tasks and so on) with the name and other detail fields moved to **Settings**. That is a change to the Overview and to the notes design, not to the vault, and is passed to the coordinator.
+* The regrouping applies to **web and phone alike**.
+* Sub tabs sit directly under the tab row and keep the choice in the address (`?tab=documents&sub=quotes`, the same `use-url-state` the Finance page uses). **Old addresses redirect** (`?tab=quotes` opens Documents → Quotes, and likewise invoices, call sheets, crew, gear), as `/parties` did for Contacts (D116), so no bookmark, email link or notification breaks. A test per old address asserts the redirect.
+* **Phone**: nine tabs and two sub-tab groups fit far better than eleven; the phone audit found the 11-tab row pushes the whole page 581 px sideways. Sub tabs on a phone are a second scrolling chip row, never a second page-wide row.
 * **Not built by the vault.** The phone thread ("Make every screen work on a phone") builds the Documents tab (Call sheets, Quotes, Invoices) and the **People & gear** tab with a reusable sub-tab strip, right after PR 105. The vault only adds **Files** (and later Notes) as sub tabs of Documents, using that strip.
 
 ## 2. The words
@@ -88,11 +89,11 @@ Rules that must hold, each with a test:
 * **Contracts, permits, insurance** are ordinary files with a kind. Insurance usually belongs to the company or a project; a permit to a stop and often to a location.
 * The contact page gets a **Documents** tab (files linked to that contact, only the ones the viewer may open).
 
-### Images, pre-vis and notes (Mathias, 2026-12-18)
+### Images and notes (Mathias, 2026-12-18)
 
-The vault is **one combined store** for papers and pictures (Mathias: "a combined vault is good"). Recce photos, location photos, pre-vis frames, storyboards and mood boards are ordinary files with kinds **Photo**, **Pre-vis** and **Storyboard / reference** (seeded kinds, no expiry). They get the same folders, versions, links and access rules; there is no second image library.
+The vault is **one combined store** for papers and pictures (Mathias: "a combined vault is good"). Recce photos, location photos, storyboards and mood boards are ordinary files with kinds **Photo** and **Reference** (seeded kinds, no expiry). Mathias expects pre-vis to happen outside FilmBill (2026-12-18), so there is no pre-vis kind or folder; images are still welcome and the kinds can be renamed. They get the same folders, versions, links and access rules; there is no second image library.
 
-* **Folders**: the default project set gains **Images** (with the subfolders Locations and Pre-vis created on first use). **[Guessing]**
+* **Folders**: the default project set gains **Images** (with a Locations subfolder created on first use). **[Guessing]**
 * **Image rows show a thumbnail** instead of the kind icon, and a folder can switch to a **grid** (three across on a phone). Thumbnails come from the server (Pillow for images, so they are in V1, not V4); a thumbnail is served only under the same access check as the file.
 * **Notes use vault files** (the notes design, PR 101, leaves files out of notes on purpose): a note can **attach** a vault file, or **add a photo**, which uploads into the project's Images folder and attaches it in one step. A note stores a link, never a copy. The note shows the thumbnail only to people who may open the file's folder; for everyone else the attachment reads "A file you cannot open", never its name. A file attached to a **management-only** note keeps its own folder's access; the note's flag does not change the file's, so a photo meant to stay private belongs in a restricted folder. Tasks can attach the same way later.
 * A file can show where it is used ("Attached to 2 notes"); deleting a file attached to a note asks first, and the note then shows "File removed".
@@ -137,7 +138,7 @@ The vault is designed phone-first; the desktop table is the wide version of the 
 
 | Slice | What | Notes |
 |---|---|---|
-| **V0** (owned by the phone thread) | Regroup the project tabs (People & gear, Documents with sub tabs), redirects from old addresses | Web only, no migration; the existing screens move unchanged. V1 adds the Files sub tab to it. |
+| **V0** (owned by the phone thread) | Regroup the project tabs (People & gear, Documents with sub tabs; tasks and figures on the Overview), redirects from old addresses | Web only, no migration; the existing screens move unchanged. V1 adds the Files sub tab to it. |
 | **V1** (after the phone shell, PR 105) | Tables, folders, image thumbnails and grid, upload, versions, download, trash, role baseline **and** folder access with the edit screen, audit, company page and project tab, **phone layout**, search by name | Access ships with V1, not after it: every list and count is written against `can_open(folder)` from the first line. |
 | **V2** | Kinds and Settings → Documents, expiry fields, nightly warnings, badges, the "before the last shoot day" check | Beat job with its own test that it ran (rule 17b). |
 | **V3** | Contact Documents tab, Send through the review window, attach vault files to notes | Note attachments need the notes table (N1). |
@@ -157,18 +158,18 @@ Open-source check (standing rule): S3 (Garage/MinIO, already), Pillow, pypdf (al
 5. **Staff and the tax advisor see only what is shared with them by name.** The **Permits** folder (and the kind Permit) is restricted by default to owner, admin and producer, and to production manager or coordinator once those exist; anyone else needs an explicit grant. **[Guessing]** the other seeded folders (Contracts, Insurance) get the same default, since Mathias named only permits; Quotes received and Images follow the plain role baseline.
 6. **Quotes from others are stored and linked only.** Budgets are fed by hand by the user. No amount is read by the budget or finance page.
 7. **No offline files for now.** Pinning files for use without signal moves to the mobile app he wants to build later (a service worker is not built meanwhile).
-8. Images, pre-vis and notes: one combined vault (see §5, "Images, pre-vis and notes").
+8. Images and notes: one combined vault (see §5, "Images and notes").
 9. **Quotes, invoices, call sheets and notes become sub tabs of the project's Documents tab**, next to Files, and **Crew and Gear are grouped into one tab (People & gear) with sub tabs** (§1, "The project's tabs, regrouped"). Nothing is mirrored into the vault; the existing screens move as they are.
 2. **A subfolder can only be restricted further, never opened wider than its parent.**
 8b. **Expiry reminders are in-app only for now** (60, 30, 7 days before, on the day, once after; the uploader, and for Insurance also the admins). Email follows later.
 10. **Phone**: every screen except the high-level settings (the document designer and similar) must work on a phone in some shape or form. That is the phone thread's sweep (PR 105 is the shell); the vault is fully phone-ready from V1. The settings screens of the vault itself (kinds, limits) are exempt.
 
+**Also decided (2026-12-18, later):** People & gear is just Crew and Gear; tasks belong to the Overview; pre-vis is outside FilmBill and has no kind or folder.
+
 **Still open**
 
-* **Roles.** "Production manager" and "production coordinator" are not roles today; Mathias knows and says roles need a longer discussion. Until then Permits are open to owner, admin and producer and the key is one line to widen.
-* **People & gear's third sub tab**: Locations (my guess) or Time?
-* **Tasks**: their own project tab, or a sub tab next to Notes?
-* **Pre-vis per stop** as well as per project (the Images folder in each stop's folder set)? Recommended: yes.
+* **Roles.** "Production manager" and "production coordinator" are not roles today; Mathias says roles need a longer discussion. Until then Permits are open to owner, admin and producer and the key is one line to widen.
+* **Quote access per person** (not by role) is not covered by this design, see §5.
 
 ## 12. Not in this design
 
