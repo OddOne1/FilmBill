@@ -97,7 +97,7 @@ export function CompanySwitcher() {
         className="flex items-center gap-1.5 rounded-md border border-nav-border bg-nav-text/5 px-2.5 py-1 text-xs text-nav-text/80 hover:border-nav-text/50 hover:text-nav-text transition-colors max-w-[220px]"
       >
         <Building2 className="h-3.5 w-3.5 shrink-0" />
-        <span className="truncate">
+        <span className="max-w-[72px] truncate sm:max-w-none">
           {active ? active.display_name : t('company.none')}
         </span>
         <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />

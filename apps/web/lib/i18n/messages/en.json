@@ -12,6 +12,8 @@
   "nav.user": "User",
   "nav.expand": "Expand sidebar",
   "nav.collapse": "Collapse sidebar",
+  "nav.openMenu": "Open menu",
+  "nav.closeMenu": "Close menu",
   "nav.collapseShort": "Collapse",
   "header.search": "Search",
   "crumb.notifications": "Notifications",

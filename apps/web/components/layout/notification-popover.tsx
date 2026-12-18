@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import * as Popover from '@radix-ui/react-popover'
 import { Bell, Clock, FileText, ShieldCheck, Settings, Tag, Users } from 'lucide-react'
 import Link from 'next/link'
@@ -196,6 +197,7 @@ export function NotificationBell() {
   const { unreadCount, fetchNotifications } = useNotificationStore()
   const [open, setOpen] = React.useState(false)
   const pathname = usePathname()
+  const isPhone = useIsPhone()
   const badge = badgeText(unreadCount)
 
   // Once for the badge, and again on every open so the list is current.
@@ -224,7 +226,7 @@ export function NotificationBell() {
               : t('notifications.title')
           }
           className={cn(
-            'relative flex h-7 w-7 items-center justify-center rounded-md border border-nav-border text-nav-text/70 transition-colors hover:border-nav-text/50 hover:text-nav-text',
+            'relative flex h-7 w-7 items-center justify-center rounded-md border max-md:h-9 max-md:w-9 border-nav-border text-nav-text/70 transition-colors hover:border-nav-text/50 hover:text-nav-text',
             open && 'border-nav-text/50 bg-nav-text/10 text-nav-text',
           )}
         >
@@ -247,10 +249,10 @@ export function NotificationBell() {
           sideOffset={6}
           // Never over the sidebar: keep a sidebar's width free on the left
           // (the expanded sidebar is 192 px) and a little room on the right.
-          collisionPadding={{ left: 200, right: 8, top: 8, bottom: 8 }}
+          collisionPadding={{ left: isPhone ? 8 : 200, right: 8, top: 8, bottom: 8 }}
           aria-label={t('notifications.title')}
           data-testid="notification-popover"
-          className="z-50 w-[380px] max-w-[calc(100vw-13rem)] overflow-hidden rounded-lg border border-border bg-bg-primary shadow-2xl outline-none"
+          className="z-50 w-[380px] max-w-[calc(100vw-1rem)] md:max-w-[calc(100vw-13rem)] overflow-hidden rounded-lg border border-border bg-bg-primary shadow-2xl outline-none"
         >
           <NotificationPanel onClose={() => setOpen(false)} />
         </Popover.Content>

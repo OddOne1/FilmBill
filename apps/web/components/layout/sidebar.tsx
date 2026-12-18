@@ -95,11 +95,14 @@ const navItems: NavItem[] = [
 ]
 
 interface SidebarProps {
+  /** Icon-only. Desktop only: on a phone the shell always passes false. */
   collapsed: boolean
   onToggle: () => void
+  /** Phone only: whether the drawer is slid in. Ignored from `md` up. */
+  mobileOpen?: boolean
 }
 
-export function Sidebar({ collapsed, onToggle }: SidebarProps) {
+export function Sidebar({ collapsed, onToggle, mobileOpen = false }: SidebarProps) {
   const t = useT()
   const pathname = usePathname()
   const { user } = useAuthStore()
@@ -117,12 +120,18 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
     <>
     <aside
       className={cn(
-        'fixed left-0 top-0 z-30 flex h-screen flex-col border-r border-nav-border',
+        'fixed left-0 top-0 z-30 flex h-screen h-dvh flex-col border-r border-nav-border',
         // bg-nav-bg defaults to the same token as the rest of the theme (see
         // globals.css) but can be overridden per theme in Branding settings ->
         // Theme colors.
-        'bg-nav-bg transition-[width] duration-200 overflow-hidden',
-        collapsed ? 'w-[52px]' : 'w-[192px]',
+        'bg-nav-bg transition-[width,transform] duration-200 overflow-hidden',
+        // Phone: a drawer, 280 px at most and never wider than the screen
+        // less a strip of the page to tap on. From `md` up: the rail.
+        'w-[min(280px,85vw)]',
+        collapsed ? 'md:w-[52px]' : 'md:w-[192px]',
+        // Closed on a phone it is off screen AND invisible, so a keyboard or
+        // VoiceOver cannot walk into links nobody can see.
+        mobileOpen ? 'translate-x-0' : 'max-md:-translate-x-full max-md:invisible',
       )}
     >
       {/* Logo — click to go home. h-11 (44px) to match the global Header
@@ -187,7 +196,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
               href={item.href}
               className={cn(
                 'group relative flex items-center rounded-md transition-colors duration-100',
-                collapsed ? 'justify-center h-9 w-9 mx-auto' : 'gap-2.5 px-2.5 h-9',
+                collapsed ? 'justify-center h-9 w-9 mx-auto' : 'gap-2.5 px-2.5 h-11 md:h-9',
                 isActive
                   ? 'bg-nav-text/15 text-nav-text'
                   : 'text-nav-text/60 hover:bg-nav-text/10 hover:text-nav-text',
@@ -219,7 +228,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           title={collapsed ? (user?.name ?? t('nav.account')) : undefined}
           className={cn(
             'flex w-full items-center rounded-md text-nav-text/60 hover:bg-nav-text/10 hover:text-nav-text transition-colors',
-            collapsed ? 'justify-center h-9 w-9 mx-auto' : 'gap-2.5 px-2 py-1.5',
+            collapsed ? 'justify-center h-9 w-9 mx-auto' : 'gap-2.5 px-2 py-1.5 max-md:min-h-11',
           )}
         >
           <Avatar src={user?.avatar_url} name={user?.name} size="sm" />
@@ -235,11 +244,11 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           )}
         </Link>
 
-        {/* Collapse toggle */}
+        {/* Collapse toggle. Not on a phone: the drawer closes itself. */}
         <button
           onClick={onToggle}
           className={cn(
-            'flex w-full items-center rounded-md text-nav-text/50 hover:bg-nav-text/10 hover:text-nav-text transition-colors',
+            'max-md:hidden flex w-full items-center rounded-md text-nav-text/50 hover:bg-nav-text/10 hover:text-nav-text transition-colors',
             collapsed ? 'justify-center h-8 w-8 mx-auto' : 'gap-2 px-2.5 h-8',
           )}
           title={collapsed ? t('nav.expand') : t('nav.collapse')}

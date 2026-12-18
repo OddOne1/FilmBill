@@ -12,6 +12,8 @@
   "nav.user": "Benutzer",
   "nav.expand": "Seitenleiste ausklappen",
   "nav.collapse": "Seitenleiste einklappen",
+  "nav.openMenu": "Menü öffnen",
+  "nav.closeMenu": "Menü schließen",
   "nav.collapseShort": "Einklappen",
   "header.search": "Suchen",
   "crumb.notifications": "Benachrichtigungen",
