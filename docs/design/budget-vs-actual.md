@@ -1,6 +1,6 @@
 # Budget vs actual per project and stop — design
 
-**Status: proposal, nothing built. Asked 2026-12-18 (Mathias): "budget vs actual per stop", quoted, invoiced and costs side by side, and "great usability on a phone for all functions, new and old".** Items marked **[Guessing]** are proposals with no evidence behind them, **[Likely]** has a reason next to it, **[Certain]** was read in the code or docs on 2026-12-18.
+**Status: proposal, nothing built; ten questions answered 2026-12-18 (section 8), two still open. Asked 2026-12-18 (Mathias): "budget vs actual per stop", quoted, invoiced and costs side by side, and "great usability on a phone for all functions, new and old".** Items marked **[Guessing]** are proposals with no evidence behind them, **[Likely]** has a reason next to it, **[Certain]** was read in the code or docs on 2026-12-18.
 
 ## 0. Two facts that shape everything
 
@@ -52,7 +52,7 @@ Total                                                                           
 ```
 
 * Status chip and a small bar per row: spent as a share of the cost estimate, with a mark at 100 %. The bar is decoration; the number beside it carries the meaning (CLAUDE.md 17c, nobody reads state from colour alone).
-* A stop is **red** when forecast cost exceeds its estimate (the existing `over_budget`), **amber** when spent is at 90 % of the estimate or more, or margin is below the target (question 5). The row says why in words ("Forecast 450 over the estimate"), in the row's detail line, not only in a tooltip.
+* A stop is **red** when forecast cost exceeds its estimate (the existing `over_budget`), **amber** when spent is at 90 % of the estimate or more (no margin target, section 8). The row says why in words ("Forecast 450 over the estimate"), in the row's detail line, not only in a tooltip.
 * Click a row: the stop's page (exists). Its header shows the same three groups as a strip, so the figure is visible while working in the stop's budget, crew and call sheets.
 * "Not on a stop" is shown as its own row, only when it has something in it. It carries season-wide extras, project-level budgets and documents.
 * The overall quote against the sum of the stop quotes stays as today (one sentence under the table).
@@ -96,7 +96,7 @@ At up to 640 px the table is not shrunk, it is replaced:
 
 ## 5. Planned crew cost and overtime
 
-* **Planned crew cost per stop** exists on the Finance page (booked and scheduled days × the assignment's day rate, never added to cost). **[Guessing]** show it on the stop's detail sheet as one line "Crew booked at day rates", beside the budget's own crew lines, and **never add it to Forecast**, because the budget already holds crew and adding both would count the same people twice. The line is for spotting the difference between what was budgeted and what was actually booked.
+* **Planned crew cost** stays on the Finance page only. Mathias saw no use for a "crew booked at day rates" line on the stop (2026-12-18), so it is not shown here, and the forecast never adds it (the budget already holds crew).
 * **Overtime (TT2):** hours recorded but not yet on an approved sheet appear as information on the stop's detail ("Overtime not yet charged: 6.5 h"); once an approved sheet sits on an invoice it is in Invoiced like any other line. It is not added to Sold.
 
 ## 6. What is deliberately not here
@@ -112,15 +112,19 @@ Charts beyond the row bar, a time axis (spend per week against plan), alerts and
 
 **P0 — phone shell (separate thread, app-wide, comes first for B3).** Sidebar becomes a slide-in drawer under 768 px with a menu button in the header, content gets the full width, `h-screen` becomes `h-dvh` (Safari's address bar), header search collapses to an icon, dialogs become full-width sheets, every list page gets a phone pass (tables become cards or get a priority-column rule, as the Contacts list already does for columns). **[Guessing]** the work is a few slices, one per area (shell, lists, editors, planners, settings); the planners and the quote editor are the hard ones. This is Mathias's item 6, and it is the largest piece of work in this whole list.
 
-## 8. Questions for Mathias
+## 8. Answers (Mathias, 2026-12-18) and what changed
 
-1. **Sold = the stop's quotes** (not the budget's price), with accepted extras shown next to it. If a stop has no quote yet it shows "No quote", and the budget's price is offered as "Estimated". OK? *Recommended: yes.*
-2. **Headline margin = Sold − forecast cost.** "Margin so far" (invoiced − spent) smaller beneath. OK? *Recommended: yes.*
-3. **Costs that sit on no stop** (a season-wide budget, insurance, equipment bought for the whole season): their own row "Not on a stop", or spread over the stops in proportion to their quotes (as you chose for splitting the overall quote)? *Recommended: own row first, with a switch "Spread over the stops" afterwards.*
-4. **Extras:** are accepted extras billed on top of the quote, so *Still to bill* = Quoted + Extras agreed − Invoiced? That is how I read decision 2 of the multi-stop design. *Recommended: yes.*
-5. **When does a stop turn amber or red?** Red: forecast above the cost estimate (already built). Amber: spent at 90 % of the estimate, or margin below a target. Do you have a **target margin %** per company or per project? *Recommended: one company setting, empty by default so nothing turns amber on margin until you set it.*
-6. **Finished stops** on the phone: collapsed at the bottom, ordered by date, with the season's total pinned at the top. OK for a ten-city season?
-7. **Who sees the margin?** I would use the existing keys: cost and margin only for people who may open budgets; producers see them only on projects shared with them under Finance. Is that what you want, or may every producer see margin on their own projects?
-8. **Crew booked at day rates** as a comparison line on the stop (never added to the forecast): do you want it, or is the budget's crew line enough?
-9. **Phone shell first.** The phone work in your item 6 depends on one app-wide step (drawer navigation, full-width content). Shall it be its own thread and go before this build? *Recommended: yes; without it every phone screen is built on a 200 px content area.*
-10. **Quote vs invoice currency:** all your projects are in one currency, right? If a project can mix, I need to know how you want it shown.
+1. **Sold** (his wording was unclear to him, so it is asked again in plain words in the thread): open, see below.
+2. **Headline margin** (same): open.
+3. **Costs on no stop: both, by type of cost.** Each project-level cost is either its own row "Not on a stop" (default) or marked **"Spread over the stops"** (in proportion to the stops' quotes, as for the overall quote). The choice sits on the cost entry (a budget section may set the default for its entries). Totals are the same either way; only the rows differ. Built in B1.
+4. **Extras are billed on top of the quote:** yes, as written (Still to bill = Quoted + Extras agreed − Invoiced).
+5. **No target margin for now.** A stop turns red when forecast cost exceeds the estimate and amber when spent is at 90 % or more of it; nothing turns amber on margin. No company setting is built.
+6. **Finished stops** collapse at the bottom on the phone, season total pinned on top, **and the collapse must stay accessible**: a real button with an expanded/collapsed state, reachable by keyboard and screen reader, the count of hidden stops in its label.
+7. **Cost and margin are seen by people who may open budgets, and by producers and production managers.** Producers: on projects shared with them (as Finance). **"Production manager" is not a role in the app today** (roles are owner, admin, accountant, producer, staff, tax advisor); until it exists the sentence is read as "producers", and a production manager who has the producer role is covered. Open: whether a separate role is wanted.
+8. **Crew-booked-at-day-rates line dropped** (section 5 no longer has it).
+9. **Phone shell first:** yes, it is its own thread and this build comes after it.
+10. **One currency per project:** yes. The mixed-currency case is not designed; the code keeps today's behaviour and a test says so.
+
+### Still open
+* **Sold** and **headline margin** need a plain-language answer (asked again in the thread, with German terms).
+* Whether "production manager" should become a role.
