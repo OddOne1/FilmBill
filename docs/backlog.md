@@ -25,3 +25,11 @@ From the first click-through of `docs/manual-test-checklist.md` (2026-12-10). On
 ## Not bugs (the checklist said it badly)
 * "Void a payment" is the button **Cancel payment** on the payment's row. "Cancel an invoice" is **Create credit note** for the full amount. An invoice dated in the past is made with the **Invoice date** in the Finalize dialog (an earlier date than the last invoice asks for a confirmation). The checklist now says so.
 * 7.27 and 7.28 (service period) and the permission and billing-plan lines are still to be tested.
+
+## Later: other ways to reach crew (parked 2026-12-18)
+Parked by Mathias when the crew confirm links were designed (`docs/design/crew-confirm-links.md`): email and **Copy link / Copy message** come first; the producer can paste the link into any messenger by hand.
+
+| # | Idea | Why it waits | State |
+|---|---|---|---|
+| L1 | **SMS** to crew with their confirm link and approved call sheets. | A paid SMS API (Twilio and similar) is proprietary and breaks the open-source rule. The open-source route is a spare Android phone with a SIM running a self-hosted SMS gateway app (Apache-2.0 [Likely]); in its private server mode wake-ups still go through the vendor's push service [Likely], which needs a decision under the rule, and carriers may throttle bulk text [Guessing]. | parked |
+| L2 | **WhatsApp** messages to crew. | The only official route is Meta's WhatsApp Business Platform: proprietary API, business verification, approved templates, per-conversation fees [Likely], so it breaks the rule. Open-source reverse-engineered libraries break WhatsApp's terms and get numbers banned [Likely]. Copy message covers the manual use. | parked |
