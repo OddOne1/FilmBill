@@ -101,7 +101,7 @@ The vault is designed phone-first; the desktop table is the wide version of the 
 * **Send from the phone** uses the review-and-send window of the other emails (§9), which is already a single-column flow.
 * Folder access can be viewed and changed on a phone, as a list of people with a switch each.
 * **Offline**: pinning a file so it is on the phone without signal (on set, in a cellar) needs a service worker. FilmBill has none today. **[Guessing]** not in the first build; flagged because crews do need the permit on a location with no signal. See question 7.
-* Mathias asked for good phone usability **for all functions, new and old**. **[Certain]** the app has no phone layout today (fixed 192 px sidebar, `h-screen` page height; see the notes design, PR 101, section 1). The phone shell is slice N0 there, owned by the thread "Make every screen work on a phone", and the sweep of the old screens is that thread's job. **V1 of the vault depends on N0** and uses its shared mobile components; building V1 first would mean building the shell twice.
+* Mathias asked for good phone usability **for all functions, new and old**. the app had no phone layout (fixed 192 px sidebar, `h-screen` page height; see the notes design, PR 101, section 1). The phone shell is built in PR 105 (thread "Make every screen work on a phone"), which also owns the sweep of the old screens. **V1 of the vault builds on that shell** and uses its shared mobile components, so it starts after PR 105 is merged.
 
 ## 8. Upload, safety, retention, deletion
 
@@ -122,7 +122,7 @@ The vault is designed phone-first; the desktop table is the wide version of the 
 
 | Slice | What | Notes |
 |---|---|---|
-| **V1** (after N0, the phone shell) | Tables, folders, image thumbnails and grid, upload, versions, download, trash, role baseline **and** folder access with the edit screen, audit, company page and project tab, **phone layout**, search by name | Access ships with V1, not after it: every list and count is written against `can_open(folder)` from the first line. |
+| **V1** (after the phone shell, PR 105) | Tables, folders, image thumbnails and grid, upload, versions, download, trash, role baseline **and** folder access with the edit screen, audit, company page and project tab, **phone layout**, search by name | Access ships with V1, not after it: every list and count is written against `can_open(folder)` from the first line. |
 | **V2** | Kinds and Settings → Documents, expiry fields, nightly warnings, badges, the "before the last shoot day" check | Beat job with its own test that it ran (rule 17b). |
 | **V3** | System-linked quotes, contact Documents tab, Send through the review window, attach vault files to notes | Reads `documents`; never copies. Note attachments need the notes table (N1). |
 | **V4** | Scan to PDF, PDF thumbnails (pypdfium2, Apache/BSD **[Likely]**, check at build), ClamAV switch, offline pinning if wanted | Licence audit line added in `docs/licences.md`. |
@@ -144,8 +144,7 @@ Each has my recommendation; answering "as recommended" is enough.
 7. **Offline on set**: do you need files on the phone without signal? If yes, it is a bigger piece (V4) and I would raise it earlier.
 8. **Expiry reminder days**: 60, 30, 7, on the day, once after — and who gets insurance warnings besides the person who uploaded it (admins)?
 9. **Invoices and call sheets**: also listed as linked entries in the project folders like quotes (recommended, little extra work), or quotes only?
-10. **Phone usability for the whole app** is already its own thread (phone shell N0 first). Should the vault wait for N0 (recommended), or start now and be adapted later?
-11. **Images**: one vault for papers and pictures, with an Images folder per project, a grid view and thumbnails (recommended). Do you want pre-vis kept per stop as well as per project?
+10. **Images**: one vault for papers and pictures, with an Images folder per project, a grid view and thumbnails (recommended). Do you want pre-vis kept per stop as well as per project?
 
 ## 12. Not in this design
 
