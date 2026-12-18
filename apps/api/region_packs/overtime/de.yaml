@@ -1,0 +1,19 @@
+# Overtime rules, Germany (TT2, SCOPE D299). Data, not code.
+#
+# CONFIRMED: false. [Likely] ArbZG §3: 8 h/day, at most 10 h/day with averaging;
+# there is NO statutory overtime or Sunday surcharge in Germany: it comes from the
+# contract or a collective agreement, so the percentages are 0 and the project's
+# agreed factor decides. Holidays: nationwide ones only; state holidays differ.
+overtime_rules: 1
+name: Deutschland
+countries: [DE]
+confirmed: false
+normal_daily_minutes: 480
+max_daily_minutes: 600
+overtime_surcharge_percent: 0
+rest_day_surcharge_percent: 0
+rest_weekday: 6
+holidays:
+  fixed: ["01-01", "05-01", "10-03", "12-25", "12-26"]
+  easter_offsets: [-2, 1, 39, 50]   # Good Friday, Easter Monday, Ascension, Whit Monday
+source: "ArbZG §3, §9-§11; collective agreement not read"

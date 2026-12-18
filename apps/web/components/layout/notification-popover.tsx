@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import * as Popover from '@radix-ui/react-popover'
-import { Bell, FileText, ShieldCheck, Settings, Tag, Users } from 'lucide-react'
+import { Bell, Clock, FileText, ShieldCheck, Settings, Tag, Users } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useNotificationStore } from '@/stores/notification-store'
@@ -33,6 +33,8 @@ const notificationIcons: Record<NotificationType, React.ElementType> = {
   document: FileText,
   // Deleting a category: "3 items need a new category".
   catalog: Tag,
+  // TT2: a day recorded above the legal limit.
+  project: Clock,
 }
 
 /** "9+" above nine, nothing at all at zero. */

@@ -7,7 +7,8 @@ import { api, ApiError } from '@/lib/api'
 import { useT } from '@/components/shared/i18n-provider'
 import { usePermissions } from '@/hooks/use-permissions'
 import { writeUrlParams } from '@/lib/use-url-state'
-import type { OvertimeGroup, OvertimeOpen, OvertimeQuoteResponse, Project, TimeDay, TimeDayRow, TimeSummary } from '@/types'
+import type { Project, TimeDay, TimeDayRow, TimeSummary } from '@/types'
+import { OvertimeSection } from './overtime-sheet'
 import { hm, isoDay, parseTime, shiftDay, shortTime } from './hours'
 
 const BOX = 'h-8 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary disabled:opacity-60'
@@ -24,7 +25,8 @@ function startingDay(project: Project): string {
  * start and an end each, and the hours and overtime next to it. **The screen
  * never calculates hours** (rule 2): it sends the times and shows the
  * minutes the API answers with. Below: the hours of a period per person, and
- * the overtime that is ready to be offered as a draft quote.
+ * the overtime sheet (TT2): overtime calculated by the law of the company's
+ * country, approved, then added to a draft invoice.
  */
 export function TimeTab({
   project,
@@ -61,6 +63,17 @@ export function TimeTab({
   }
 
   const openSettings = () => writeUrlParams({ tab: 'settings', strip: null })
+
+  if (!project.time_tracking) {
+    return (
+      <div data-testid="time-tab-off" className="mt-5 space-y-2 text-sm text-text-secondary">
+        <p>{t('tt.off')}</p>
+        <button type="button" onClick={openSettings} className="text-accent hover:underline">
+          {t('tt.changeRule')}
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div data-testid="time-tab" className="mt-5 space-y-8">
@@ -138,8 +151,14 @@ export function TimeTab({
 
       <SummarySection project={project} version={version} />
 
-      {can('quotes.view') && (
-        <OvertimeSection project={project} version={version} canQuote={can('quotes.edit')} />
+      {can('quotes.view') && project.time_tracking && (
+        <OvertimeSection
+          project={project}
+          version={version}
+          canEdit={can('quotes.edit')}
+          canInvoice={can('invoices.edit')}
+          onChanged={() => void changed()}
+        />
       )}
     </div>
   )
@@ -518,215 +537,5 @@ function SummarySection({ project, version }: { project: Project; version: numbe
         </div>
       )}
     </section>
-  )
-}
-
-// ─── Overtime to charge ─────────────────────────────────────────────────────
-
-function priceNumber(text: string): string | null {
-  const cleaned = text.trim().replace(',', '.')
-  return /^\d+(\.\d{1,2})?$/.test(cleaned) ? cleaned : null
-}
-
-function OvertimeSection({ project, version, canQuote }: { project: Project; version: number; canQuote: boolean }) {
-  const t = useT()
-  const [data, setData] = React.useState<OvertimeOpen | null>(null)
-  const [error, setError] = React.useState<string | null>(null)
-  const [made, setMade] = React.useState<OvertimeQuoteResponse | null>(null)
-  const [reload, setReload] = React.useState(0)
-
-  React.useEffect(() => {
-    let stale = false
-    void (async () => {
-      try {
-        const result = await api.get<OvertimeOpen>(`/projects/${project.id}/time/overtime`)
-        if (!stale) {
-          setData(result)
-          setError(null)
-        }
-      } catch (err) {
-        if (!stale) setError(err instanceof ApiError ? err.detail : t('tt.ot.loadFailed'))
-      }
-    })()
-    return () => {
-      stale = true
-    }
-  }, [project.id, version, reload, t])
-
-  return (
-    <section data-testid="time-overtime-section" aria-label={t('tt.ot.title')} className="space-y-3">
-      <h2 className="text-sm font-semibold text-text-primary">{t('tt.ot.title')}</h2>
-      <p className="text-xs text-text-secondary">{t('tt.ot.help')}</p>
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
-      {made && (
-        <p data-testid="time-quote-made" role="status" className="text-sm text-status-success">
-          {t('tt.ot.created')}{' '}
-          <Link href={`/quotes/${made.quote_id}`} className="text-accent hover:underline">
-            {t('tt.ot.open')}
-          </Link>
-        </p>
-      )}
-      {data && data.groups.length === 0 && !error && (
-        <p data-testid="time-overtime-none" className="text-sm text-text-secondary">
-          {project.overtime_all_in ? t('tt.ot.allIn') : t('tt.ot.none')}
-        </p>
-      )}
-      {data?.groups.map((group) => (
-        <OvertimeGroupCard
-          key={group.stop_id ?? 'project'}
-          project={project}
-          group={group}
-          factor={data.overtime_factor}
-          canQuote={canQuote}
-          onMade={(result) => {
-            setMade(result)
-            setReload((n) => n + 1)
-          }}
-        />
-      ))}
-    </section>
-  )
-}
-
-function OvertimeGroupCard({
-  project,
-  group,
-  factor,
-  canQuote,
-  onMade,
-}: {
-  project: Project
-  group: OvertimeGroup
-  factor: string
-  canQuote: boolean
-  onMade: (result: OvertimeQuoteResponse) => void
-}) {
-  const t = useT()
-  // Only what the person changed is kept here; a person who appears later starts ticked, with the suggestion.
-  const [ticked, setTicked] = React.useState<Record<string, boolean>>({})
-  const [rates, setRates] = React.useState<Record<string, string>>({})
-  const rateOf = (p: OvertimeGroup['people'][number]) => rates[p.person.assignment_id] ?? p.hourly_rate ?? ''
-  const [busy, setBusy] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
-
-  const chosen = group.people.filter((p) => ticked[p.person.assignment_id] !== false)
-  const missingRate = chosen.some((p) => priceNumber(rateOf(p)) === null)
-  // Why the button is dead, in a sentence (rule 17c).
-  const blocked = !canQuote
-    ? t('tt.ot.cantEdit')
-    : !group.customer_id
-      ? t('tt.ot.noCustomer')
-      : chosen.length === 0
-        ? t('tt.ot.pickOne')
-        : missingRate
-          ? t('tt.ot.rateMissing')
-          : null
-
-  const create = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      const result = await api.post<OvertimeQuoteResponse>(`/projects/${project.id}/time/overtime/quote`, {
-        stop_id: group.stop_id ?? null,
-        lines: chosen.map((p) => ({
-          assignment_id: p.person.assignment_id,
-          hourly_rate: priceNumber(rateOf(p)),
-        })),
-      })
-      onMade(result)
-    } catch (err) {
-      setError(err instanceof ApiError ? err.detail : t('tt.ot.failed'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div data-testid="time-overtime-group" className="rounded-md border border-border p-3">
-      <div className="flex flex-wrap items-baseline gap-2">
-        <h3 className="text-sm font-medium text-text-primary">{group.stop_name ?? t('tt.ot.projectLevel')}</h3>
-        {group.customer_name && <span className="text-xs text-text-secondary">{t('tt.ot.customer', { name: group.customer_name })}</span>}
-      </div>
-      <table className="mt-2 w-full text-sm">
-        <thead className="text-left text-xs text-text-secondary">
-          <tr>
-            <th className="w-8 py-1" />
-            <th className="py-1 font-medium">{t('tt.ot.person')}</th>
-            <th className="py-1 text-right font-medium">{t('tt.ot.hours')}</th>
-            <th className="py-1 pl-4 font-medium">{t('tt.ot.rate')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {group.people.map((p) => {
-            const id = p.person.assignment_id
-            return (
-              <tr key={id} data-testid="time-overtime-person" className="align-top">
-                <td className="py-1.5">
-                  <input
-                    type="checkbox"
-                    aria-label={p.person.name}
-                    checked={ticked[id] !== false}
-                    onChange={(event) => setTicked((prev) => ({ ...prev, [id]: event.target.checked }))}
-                  />
-                </td>
-                <td className="py-1.5">
-                  <div className="text-text-primary">{p.person.name}</div>
-                  <div className="text-xs text-text-secondary">
-                    {[p.person.role_name, t('tt.ot.days', { days: p.days.map((d) => `${d.date.slice(8)}.${d.date.slice(5, 7)}. ${hm(d.minutes)}`).join(', ') })]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </div>
-                </td>
-                <td className="py-1.5 text-right tabular-nums">{hm(p.minutes)}</td>
-                <td className="py-1.5 pl-4">
-                  <input
-                    aria-label={`${t('tt.ot.rate')} ${p.person.name}`}
-                    data-testid="time-overtime-rate"
-                    inputMode="decimal"
-                    value={rateOf(p)}
-                    onChange={(event) => setRates((prev) => ({ ...prev, [id]: event.target.value }))}
-                    className={`${BOX} w-24 text-right`}
-                  />
-                  <div className="mt-0.5 text-xs text-text-tertiary">
-                    {p.rate_source === 'hour'
-                      ? t('tt.ot.rateHour')
-                      : p.rate_source === 'day'
-                        ? t('tt.ot.rateDay', { hours: String(Number(project.base_hours)), factor: String(Number(factor)) })
-                        : t('tt.ot.rateNone')}
-                  </div>
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          data-testid="time-overtime-create"
-          disabled={busy || !!blocked}
-          title={blocked ?? undefined}
-          onClick={() => void create()}
-          className="inline-flex items-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-        >
-          {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          {busy ? t('tt.ot.creating') : t('tt.ot.create')}
-        </button>
-        {blocked && (
-          <span data-testid="time-overtime-blocked" className="text-xs text-text-secondary">
-            {blocked}
-          </span>
-        )}
-        {error && (
-          <span role="alert" className="text-xs text-danger">
-            {error}
-          </span>
-        )}
-      </div>
-    </div>
   )
 }

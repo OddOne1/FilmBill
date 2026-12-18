@@ -149,6 +149,8 @@ GET /projects/{project_id}/stops
 GET /projects/{project_id}/stops/figures
 GET /projects/{project_id}/time/day
 GET /projects/{project_id}/time/overtime
+GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}
+GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoices
 GET /projects/{project_id}/time/summary
 GET /quote-options
 GET /quotes
@@ -469,7 +471,11 @@ POST /projects/{project_id}/stops/{stop_id}/duplicate
 POST /projects/{project_id}/stops/{stop_id}/restore
 POST /projects/{project_id}/stops/{stop_id}/retire
 POST /projects/{project_id}/time/entries/{entry_id}/remove
-POST /projects/{project_id}/time/overtime/quote
+POST /projects/{project_id}/time/overtime/sheets
+POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/approve
+POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/discard
+POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoice
+POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/reopen
 POST /quotes
 POST /quotes/{quote_id}/accept
 POST /quotes/{quote_id}/adjustments
@@ -520,4 +526,6 @@ PUT /projects/{project_id}/blocks/{block_id}/days
 PUT /projects/{project_id}/calendar-sync
 PUT /projects/{project_id}/finance-access
 PUT /projects/{project_id}/time/entries
+PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/lines/{sheet_line_id}
+PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/rate
 PUT /quotes/{quote_id}/billing-plan

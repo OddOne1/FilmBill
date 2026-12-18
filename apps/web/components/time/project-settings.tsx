@@ -28,11 +28,11 @@ function plain(value: string | number): string {
 }
 
 /**
- * Project → Settings. Today: the project's working hours (all-in, 8, 10, 12
- * or another number), the standard break and the overtime price factor. The
- * tracker on the Time tab and the overtime quote read these; nothing here
- * changes an hour already recorded, the overtime of every day is read against
- * the setting as it is now.
+ * Project → Settings. Today: whether hours are recorded at all, the project's
+ * working hours (all-in, 8, 10, 12 or another number), the standard break and
+ * the agreed overtime factor. The tracker on the Time tab and the overtime
+ * sheet read these; nothing here changes an hour already recorded, the
+ * overtime of every day is read against the setting as it is now.
  */
 export function ProjectSettings({
   project,
@@ -48,6 +48,7 @@ export function ProjectSettings({
   const [other, setOther] = React.useState(plain(project.base_hours))
   const [pause, setPause] = React.useState(String(project.default_break_minutes))
   const [factor, setFactor] = React.useState(plain(project.overtime_factor))
+  const [tracking, setTracking] = React.useState(project.time_tracking)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [saved, setSaved] = React.useState(false)
@@ -57,6 +58,7 @@ export function ProjectSettings({
     setOther(plain(project.base_hours))
     setPause(String(project.default_break_minutes))
     setFactor(plain(project.overtime_factor))
+    setTracking(project.time_tracking)
   }, [project.id, project.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const hours = mode === 'allin' ? Number(project.base_hours) : mode === 'other' ? toNumber(other) : Number(mode)
@@ -67,6 +69,7 @@ export function ProjectSettings({
   const factorBad = factorNumber === null || factorNumber < 1 || factorNumber > 5
 
   const unchanged =
+    tracking === project.time_tracking &&
     (mode === 'allin') === project.overtime_all_in &&
     (mode === 'allin' || hours === Number(project.base_hours)) &&
     pauseNumber === project.default_break_minutes &&
@@ -91,6 +94,7 @@ export function ProjectSettings({
     setSaved(false)
     try {
       const body: Record<string, unknown> = {
+        time_tracking: tracking,
         overtime_all_in: mode === 'allin',
         default_break_minutes: pauseNumber,
         overtime_factor: String(factorNumber),
@@ -116,7 +120,22 @@ export function ProjectSettings({
     <section data-testid="project-settings" className="mt-5 max-w-2xl space-y-6" aria-label={t('ps.title')}>
       <h2 className="text-sm font-semibold text-text-primary">{t('ps.title')}</h2>
 
-      <fieldset disabled={!canEdit} className="space-y-3">
+      <label className="flex items-start gap-2 text-sm text-text-primary">
+        <input
+          type="checkbox"
+          data-testid="ps-tracking"
+          disabled={!canEdit}
+          checked={tracking}
+          onChange={(event) => setTracking(event.target.checked)}
+          className="mt-0.5"
+        />
+        <span>
+          {t('ps.tracking.label')}
+          <span className="block text-xs text-text-secondary">{t('ps.tracking.help')}</span>
+        </span>
+      </label>
+
+      <fieldset disabled={!canEdit || !tracking} className="space-y-3">
         <legend className="text-sm font-medium text-text-primary">{t('ps.hours.title')}</legend>
         <p className="text-xs text-text-secondary">{t('ps.hours.help')}</p>
         <div role="radiogroup" aria-label={t('ps.hours.title')} className="flex flex-wrap gap-2">
@@ -173,7 +192,7 @@ export function ProjectSettings({
         <input
           data-testid="ps-factor"
           inputMode="decimal"
-          disabled={!canEdit || mode === 'allin'}
+          disabled={!canEdit || !tracking || mode === 'allin'}
           value={factor}
           onChange={(event) => setFactor(event.target.value)}
           aria-invalid={factorBad}

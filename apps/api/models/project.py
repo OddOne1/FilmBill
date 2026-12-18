@@ -208,8 +208,10 @@ class Project(CompanyScoped, Base):
     #: Unpaid break taken off a new time entry unless it says otherwise.
     default_break_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     #: Overtime hour = normal hour x this, when the role has no hourly rate
-    #: of its own (1.50 = +50 %). A suggestion for the overtime quote.
-    overtime_factor: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, server_default="1.50")
+    #: of its own (1.50 = +50 %). TT2: the AGREED factor (1.00 = nothing agreed, the law decides); an overtime sheet uses the larger of it and the law.
+    overtime_factor: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, server_default="1.00")
+    #: TT2: hours are recorded on this project at all (the Time tab and the overtime sheet exist).
+    time_tracking: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
