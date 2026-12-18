@@ -51,7 +51,7 @@ Two layers, and the second can only narrow the first.
 | Role | Sees | Uploads / edits | Folders and access lists |
 |---|---|---|---|
 | Owner, admin | everything | yes | yes |
-| Accountant, producer | every folder that is not restricted against them | yes | create folders; **cannot** change who may see a restricted folder |
+| Accountant, producer | every folder that is not restricted against them; **Permits (and Contracts, Insurance) only the producer, not the accountant** | yes | create folders; **cannot** change who may see a restricted folder |
 | Staff | **only folders shared with them by name** | only if given edit | no |
 | Tax advisor | **only folders shared with them by name**, read only (already 2FA) | no | no |
 
@@ -68,7 +68,7 @@ Rules that must hold, each with a test:
 
 ## 5. Our quotes, and quotes from others
 
-* **Our quotes.** A finalized quote (and, later, invoices and released call sheets) appears in the folder **Quotes — ours** of its project (and stop) as a **linked entry**: a row with `source_document_id`, no copy, no versions of its own. Its PDF and revisions stay where they are, in `document_versions`, so a finalized document is still never overwritten (rule 3) and there is exactly one stored PDF. Its kind is Quote (ours); it opens the real quote. It cannot be deleted, moved or edited in the vault. **[Likely]** — copying PDFs would double storage and make two "truths".
+* **Our quotes.** A finalized quote  appears in the folder **Quotes — ours** of its project (and stop) as a **linked entry**: a row with `source_document_id`, no copy, no versions of its own. Its PDF and revisions stay where they are, in `document_versions`, so a finalized document is still never overwritten (rule 3) and there is exactly one stored PDF. Its kind is Quote (ours); it opens the real quote. It cannot be deleted, moved or edited in the vault. **[Likely]** — copying PDFs would double storage and make two "truths".
 * **Quotes from people and companies we work with.** Uploaded files of kind **Quote received**, linked to the contact (supplier, rental house, location owner) and to the project or stop. Optional fields on the version: amount, currency, valid until (the last one is the expiry, so an offer that lapses shows amber). The amount is **not** read by the budget or the finance page in this build; a later step can offer "use as a commitment on this budget line". **[Guessing]** — see question 6.
 * **Contracts, permits, insurance** are ordinary files with a kind. Insurance usually belongs to the company or a project; a permit to a stop and often to a location.
 * The contact page gets a **Documents** tab (files linked to that contact, only the ones the viewer may open).
@@ -124,27 +124,33 @@ The vault is designed phone-first; the desktop table is the wide version of the 
 |---|---|---|
 | **V1** (after the phone shell, PR 105) | Tables, folders, image thumbnails and grid, upload, versions, download, trash, role baseline **and** folder access with the edit screen, audit, company page and project tab, **phone layout**, search by name | Access ships with V1, not after it: every list and count is written against `can_open(folder)` from the first line. |
 | **V2** | Kinds and Settings → Documents, expiry fields, nightly warnings, badges, the "before the last shoot day" check | Beat job with its own test that it ran (rule 17b). |
-| **V3** | System-linked quotes, contact Documents tab, Send through the review window, attach vault files to notes | Reads `documents`; never copies. Note attachments need the notes table (N1). |
+| **V3** | System-linked quotes (only quotes), contact Documents tab, Send through the review window, attach vault files to notes | Reads `documents`; never copies. Note attachments need the notes table (N1). |
 | **V4** | Scan to PDF, PDF thumbnails (pypdfium2, Apache/BSD **[Likely]**, check at build), ClamAV switch, offline pinning if wanted | Licence audit line added in `docs/licences.md`. |
 
 Open-source check (standing rule): S3 (Garage/MinIO, already), Pillow, pypdf (already), ClamAV (GPL, separate container), pypdfium2 if used. Nothing proprietary; no external API is called with a file's content.
 
 **Tests the build owes** (rule 17b): a real-S3 test, because CI already runs MinIO and the vault's object paths must be exercised against it, not only a fake store; a download from a user removed from a list after the link was requested; search, counts and badges as a restricted-out user; every router in `test_company_isolation.py` with a cross-company 404; the nightly job proven to have run; a scan of the 390 px page for horizontal overflow; an upload of an HTML file proving it is served as a download.
 
-## 11. Questions for Mathias
+## 11. Mathias's answers (2026-12-18) and what is still open
 
-Each has my recommendation; answering "as recommended" is enough.
+**Decided**
 
-1. **Name on screen**: "Documents" (recommended) or "Vault"?
-2. **Restricted folders, wider or narrower below**: a subfolder can only be restricted further, never opened wider than its parent (recommended, simplest), or may a subfolder have its own list?
-3. **Can a folder be hidden from you, the owner?** Recommended: no. Owners and admins can always open everything, and it is written to the audit log when they open a folder they were not listed on. The alternative (truly private folders) means nobody can repair a folder whose only listed member has left.
-4. **Who changes access lists?** Recommended: owner and admin only. Producers create folders and upload, but cannot decide who sees a restricted folder.
-5. **Staff and the tax advisor** see nothing unless a folder is shared with them by name (recommended). Should crew see a project's permits and call-sheet-related papers by default, without being named?
-6. **Quotes from others**: just stored and linked (recommended for the first build), or should the amount feed the budget as an expected cost from the start?
-7. **Offline on set**: do you need files on the phone without signal? If yes, it is a bigger piece (V4) and I would raise it earlier.
-8. **Expiry reminder days**: 60, 30, 7, on the day, once after — and who gets insurance warnings besides the person who uploaded it (admins)?
-9. **Invoices and call sheets**: also listed as linked entries in the project folders like quotes (recommended, little extra work), or quotes only?
-10. **Images**: one vault for papers and pictures, with an Images folder per project, a grid view and thumbnails (recommended). Do you want pre-vis kept per stop as well as per project?
+1. The screen word is **Documents**.
+3. **Nobody can hide a folder from the owner.** Owners and admins always open everything; opening a restricted folder they were not listed on is audited.
+4. **Owners and admins** change who may see a folder. Producers or production managers may get that later; it is one line in `services/permissions.py` (`vault.manage`), so nothing is built around it.
+5. **Staff and the tax advisor see only what is shared with them by name.** The **Permits** folder (and the kind Permit) is restricted by default to owner, admin and producer, and to production manager or coordinator once those exist; anyone else needs an explicit grant. **[Guessing]** the other seeded folders (Contracts, Insurance) get the same default, since Mathias named only permits; Quotes and Images follow the plain role baseline.
+6. **Quotes from others are stored and linked only.** Budgets are fed by hand by the user. No amount is read by the budget or finance page.
+7. **No offline files for now.** Pinning files for use without signal moves to the mobile app he wants to build later (a service worker is not built meanwhile).
+8. Images, pre-vis and notes: one combined vault (see §5, "Images, pre-vis and notes").
+9. **Invoices and call sheets are not mirrored into the vault.** They have their own tabs and the shortcut adds nothing; only quotes ("Quotes — ours") are linked, as Mathias asked.
+10. **Phone**: every screen except the high-level settings (the document designer and similar) must work on a phone in some shape or form. That is the phone thread's sweep (PR 105 is the shell); the vault is fully phone-ready from V1. The settings screens of the vault itself (kinds, limits) are exempt.
+
+**Still open**
+
+* **Q2.** May a subfolder of a restricted folder be shared **wider** than its parent? Recommended: no, only further restricted.
+* **Q8.** Expiry reminders: 60, 30, 7 days before, on the day, and once after; to the uploader, and for Insurance also to admins?
+* **Roles.** "Production manager" and "production coordinator" are not roles today (owner, admin, accountant, producer, staff, tax advisor). New roles, or job titles on producers? Until decided, Permits are open to owner, admin and producer.
+* **Pre-vis per stop** as well as per project (the Images folder exists in each stop's folder set)? Recommended: yes, same subfolder set.
 
 ## 12. Not in this design
 
