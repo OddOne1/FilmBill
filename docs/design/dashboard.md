@@ -90,6 +90,8 @@ Computed from what is already stored, on request. Examples, each a rule written 
 Properties: it is **always right** (nothing to keep in sync), it **empties itself** when the cause is fixed, and it cannot be ticked off by hand. **[Guessing]** a person can **snooze** one item for a week, stored per person; not in the first version unless Mathias wants it (Q5).
 
 ### 6b. Manual tasks — a real table (step 3)
+
+> **Superseded by `docs/design/notes-and-tasks.md` (2026-12-18)** for the data model: tasks link to a project and stop with real foreign keys instead of `linked_type` + `linked_id`, have one owner, and are designed together with notes and mentions. The text below is kept as history.
 New `tasks` table: `company_id`, title, notes, `assignee_user_id` (nullable), `due_date` (nullable), `status` (`open`, `done`), optional link (`linked_type` project / document / party / call sheet + `linked_id`), `created_by`, `completed_at`, `completed_by`. A notification type `task` when somebody assigns you one. Company-scoped with the usual cross-company 404 test (rule 6); finalized documents are untouched (a link is a pointer). Permissions: `tasks.view` / `tasks.edit`; staff see and tick off their own tasks (SCOPE §11.1: "own tasks"). Comments, recurring tasks and sub-tasks: not in the first cut **[Guessing]**.
 
 The to-do widget shows my open tasks, overdue first, with a quick "add task" line and a checkbox. The "Needs attention" widget and the "My to-dos" widget stay separate on purpose: one is the app telling you, the other is you telling yourself or a colleague.
