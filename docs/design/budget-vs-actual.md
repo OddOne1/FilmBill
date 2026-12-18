@@ -1,6 +1,6 @@
 # Budget vs actual per project and stop — design
 
-**Status: proposal, nothing built; ten questions answered 2026-12-18 (section 8), two still open. Asked 2026-12-18 (Mathias): "budget vs actual per stop", quoted, invoiced and costs side by side, and "great usability on a phone for all functions, new and old".** Items marked **[Guessing]** are proposals with no evidence behind them, **[Likely]** has a reason next to it, **[Certain]** was read in the code or docs on 2026-12-18.
+**Status: proposal, nothing built; ten questions answered 2026-12-18 (section 8), two small points still open. Asked 2026-12-18 (Mathias): "budget vs actual per stop", quoted, invoiced and costs side by side, and "great usability on a phone for all functions, new and old".** Items marked **[Guessing]** are proposals with no evidence behind them, **[Likely]** has a reason next to it, **[Certain]** was read in the code or docs on 2026-12-18.
 
 ## 0. Two facts that shape everything
 
@@ -85,6 +85,18 @@ At up to 640 px the table is not shrunk, it is replaced:
 * **Dashboard:** the Budget overview widget gains a per-stop mode for one project ("Season 2027 by stop"), same rows as the phone card. **[Guessing]** worth doing in a later slice, not the first.
 * **Finance page:** per-stop sub-rows under a project (listed as not built in D296). The stop sheet and Finance must agree: Finance counts only *paid* invoices as revenue, the stop sheet counts *invoiced*. The two screens say which one they use in their heading, and the doc of each points to the other.
 
+### 3.4 The project Overview: a budget card first (Mathias, 2026-12-18)
+
+Mathias: the Overview "shows names of the project etc. but no actual overview of the project's information like budgets, overdue tasks"; the name changes and similar fields belong in **Settings**. **[Certain]** today `OverviewTab` is the editable project fields plus the stops panel, and the money figures appear **only when the project has stops**; a single-booking project shows no money at all.
+
+* **A compact "Money" card is the first thing on the Overview, for every project, with or without stops.** One line per group, same three groups and the same server figures as the stop sheet: *Verkauft* (quoted, extras), *Verrechnet* (invoiced, open, still to invoice), *Kosten* (estimate, spent, forecast), then the margin and its status chip in words. A project with no stops is simply one row of the same data (the project level), so there is one code path and one set of numbers.
+* **With stops, the card is the project total and the stop sheet (3.1) sits directly under it;** on the phone the pinned header of 3.2 *is* this card. **Tapping a group opens the matching tab** (Quotes, Invoices, Budgets), filtered to the stop where one was chosen.
+* **Missing parts say so:** "No quote yet", "No budget yet", "No invoice yet", each with the button that fixes it when the person may use it (17c), never 0.
+* **Slots for what comes next, built by their own threads and not part of this build:** a line "N tasks overdue" (tasks, PR 101) and "N documents expiring" (vault, PR 102) in the same card, shown only when the person may see those features and the count is above zero. The card reserves the row; it computes nothing about tasks or documents itself.
+* **The project's name, number, customer, dates and stop word move to the Settings tab** (a section "Project details", same fields, same save and audit). The Overview keeps them as read-only text in the header. This is a screen change to an existing form, so it is its own small slice (B0) with a test that a field edited in Settings reaches the header and the API.
+* **Permissions:** each group is shown to the role that may see it (section 4); a role that sees none of the three sees the Overview without the card, and the page does not render an empty box.
+* The overall budget picture across projects stays the dashboard widget (D290).
+
 ## 4. How it is built (no migration)
 
 * **API:** extend the existing `stops/figures` response, do not add a second endpoint. New fields on `StopFigures` / `ProjectFigures`: `sold` (quoted, extras agreed), `to_bill`, `billed_above_quote`, `margin` (forecast amount and percent, so-far amount and percent), `status` (`ok | watch | over`) and `status_reason` (a message key plus numbers; the web translates it, as with the other figure sentences). All sums and the percent go through `core/money.py` (rule 1) and live in `project_stop_figures.py`; the web never adds or divides (rule 2).
@@ -105,7 +117,8 @@ Charts beyond the row bar, a time axis (spend per week against plan), alerts and
 
 ## 7. Slices
 
-1. **B1 — figures.** API fields in section 4, tests, Finance cross-reference note in the design doc. No screen change except that the existing table loses the mixed "Budget" column and says "Quoted" / "Cost estimate" where it meant them. Small and safe; it removes the misleading column even if nothing else is built.
+0. **B0 — Overview and Settings.** Project details move to Settings, read-only in the header; the Overview gets the Money card (3.4) for every project, using the figures of B1. Because the card needs B1, B0 and B1 ship together, B1 first.
+1. **B1 — figures.** API fields in section 4, tests, Finance cross-reference note in the design doc. Existing columns **stay** (Mathias: margin is an addon); the one column that mixes price and cost is relabelled so a reader knows which it is ("Budget price" next to "Spent (cost)"). Small and safe.
 2. **B2 — the stop sheet** on desktop and tablet (section 3.1), stop-page header strip, en and de strings.
 3. **B3 — phone cards and sheet** (section 3.2). Needs the phone shell (slice P0 below) to be useful; can be built and tested at 390 px before it.
 4. **B4 — dashboard per-stop mode and Finance sub-rows.**
@@ -114,8 +127,8 @@ Charts beyond the row bar, a time axis (spend per week against plan), alerts and
 
 ## 8. Answers (Mathias, 2026-12-18) and what changed
 
-1. **Sold** (his wording was unclear to him, so it is asked again in plain words in the thread): open, see below.
-2. **Headline margin** (same): open.
+1. **Verkauft (Sold) = the quote, and a budget can also be sold** (Mathias, second round): it is the stop's quotes, **not necessarily the whole budget**; a budget that was sold without a quote counts at its price. Rule built in B1: quotes count first; a budget counts as sold at its price only if it is **locked** and **no quote was made from it** (`documents.source_budget_id`), labelled "from budget", so nothing is counted twice. **[Guessing]** that "locked" is how a budget is marked as agreed; to be confirmed when B1 starts, and if wrong a one-line change.
+2. **Headline margin: yes, as an addition to the information that is already there** (Mathias, second round). Nothing existing is removed or replaced: the present columns stay (relabelled so price and cost are not mixed, see B1), and margin, still to invoice and the Money card are added beside them.
 3. **Costs on no stop: both, by type of cost.** Each project-level cost is either its own row "Not on a stop" (default) or marked **"Spread over the stops"** (in proportion to the stops' quotes, as for the overall quote). The choice sits on the cost entry (a budget section may set the default for its entries). Totals are the same either way; only the rows differ. Built in B1.
 4. **Extras are billed on top of the quote:** yes, as written (Still to bill = Quoted + Extras agreed − Invoiced).
 5. **No target margin for now.** A stop turns red when forecast cost exceeds the estimate and amber when spent is at 90 % or more of it; nothing turns amber on margin. No company setting is built.
@@ -126,5 +139,5 @@ Charts beyond the row bar, a time axis (spend per week against plan), alerts and
 10. **One currency per project:** yes. The mixed-currency case is not designed; the code keeps today's behaviour and a test says so.
 
 ### Still open
-* **Sold** and **headline margin** need a plain-language answer (asked again in the thread, with German terms).
 * Whether "production manager" should become a role.
+* Confirm that a locked budget is the way to say "sold without a quote" (guess, section 8 point 1).
