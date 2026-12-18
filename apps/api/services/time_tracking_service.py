@@ -1,4 +1,9 @@
-"""Time tracker (TT1): hours from start and end, overtime, and the overtime quote.
+"""Time tracker (TT1/TT2): hours from start and end, and what counts as overtime.
+
+**TT2 (SCOPE D299):** overtime is no longer put on a draft quote from here. It is
+calculated on an overtime sheet (`overtime_sheet_service`), approved, and only
+then added to an invoice. What follows about quotes is the TT1 history: overtime
+already quoted stays excluded from sheets.
 
 **What is decided here, in one place** (SCOPE D286):
 
@@ -23,29 +28,31 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, time
 from decimal import Decimal
 from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core.rounding import quantize_amount, quantize_qty
-from ..models.catalog import RATE_BILL, Item
+from ..core.rounding import quantize_qty
+from ..models.catalog import Item
 from ..models.crew import OCCUPYING_STATUSES, CrewAssignment, CrewAssignmentDay
+from ..models.activity import Notification, NotificationType
+from ..models.company import CompanyMembership, CompanyRole
 from ..models.document import Document
+from ..models.overtime_sheet import OvertimeSheetLine
 from ..models.party import Party
 from ..models.project import Project, ProjectBlock, ProjectStop
 from ..models.time_entry import TimeEntry
-from . import audit, item_names, quote_service
-from .budget_service import rate_for
+from ..models.user import User, UserStatus
+from . import audit, item_names, overtime_rules
 
 TIME_AUDITED: tuple[str, ...] = (
     "work_date", "start_time", "end_time", "break_minutes", "worked_minutes", "note", "assignment_id",
 )
 TIME_SAVED = "time_entry.saved"
 TIME_REMOVED = "time_entry.removed"
-OVERTIME_QUOTED = "time_entry.overtime_quoted"
 
 MAX_MINUTES = 24 * 60
 
@@ -113,8 +120,20 @@ def quoted_now(entry: TimeEntry, quote: Optional[Document]) -> int:
     return entry.quoted_overtime_minutes
 
 
-def open_overtime(project: Project, entry: TimeEntry, quote: Optional[Document]) -> int:
+def open_overtime(project: Project, entry: TimeEntry, quote: Optional[Document], on_sheet: bool = False) -> int:
+    """Overtime not yet on a sheet (or a TT1 quote)."""
+    if on_sheet:
+        return 0
     return max(0, overtime_minutes(project, entry.worked_minutes) - quoted_now(entry, quote))
+
+
+def sheets_of(db: Session, entries: Iterable[TimeEntry]) -> dict[uuid.UUID, uuid.UUID]:
+    """entry id → the overtime sheet its overtime is on."""
+    ids = [e.id for e in entries]
+    if not ids:
+        return {}
+    rows = db.query(OvertimeSheetLine.time_entry_id, OvertimeSheetLine.sheet_id).filter(OvertimeSheetLine.time_entry_id.in_(ids)).all()
+    return {entry_id: sheet_id for entry_id, sheet_id in rows}
 
 
 def _quotes_of(db: Session, entries: Iterable[TimeEntry]) -> dict[uuid.UUID, Document]:
@@ -172,6 +191,7 @@ class DayRow:
     planned_call: Optional[time]
     planned_wrap: Optional[time]
     entry: Optional[TimeEntry]
+    sheet_id: Optional[uuid.UUID] = None
 
 
 def day_rows(db: Session, membership, project: Project, day: date) -> tuple[list[DayRow], dict[uuid.UUID, Document]]:
@@ -212,6 +232,9 @@ def day_rows(db: Session, membership, project: Project, day: date) -> tuple[list
         wrap = (cad.wrap_time if cad and cad.wrap_time else None) or (pd.wrap_time if pd and pd.wrap_time else None) or person.block.default_wrap_time
         out.append(DayRow(person=person, planned_call=call, planned_wrap=wrap, entry=entries.get(aid)))
     out.sort(key=lambda r: (r.person.party.name or "").casefold())
+    on_sheets = sheets_of(db, entries.values())
+    for row in out:
+        row.sheet_id = on_sheets.get(row.entry.id) if row.entry else None
     return out, _quotes_of(db, entries.values())
 
 
@@ -234,6 +257,7 @@ def summary(
         query = query.filter(TimeEntry.work_date <= date_to)
     entries = query.all()
     quotes = _quotes_of(db, entries)
+    on_sheets = sheets_of(db, entries)
     found = people(db, membership, project, {e.assignment_id for e in entries})
     rows: dict[uuid.UUID, SummaryRow] = {}
     for e in entries:
@@ -241,7 +265,7 @@ def summary(
         row.days += 1
         row.worked += e.worked_minutes
         row.overtime += overtime_minutes(project, e.worked_minutes)
-        row.open_overtime += open_overtime(project, e, quotes.get(e.quote_id))
+        row.open_overtime += open_overtime(project, e, quotes.get(e.quote_id), e.id in on_sheets)
     return sorted(rows.values(), key=lambda r: ((r.person.party.name or "").casefold(), r.person.block.start_date))
 
 
@@ -266,6 +290,8 @@ def save_entry(
     actor: audit.Actor,
 ) -> TimeEntry:
     """Create or replace the one entry of this person on this day."""
+    if not project.time_tracking:
+        raise TimeError("Time tracking is switched off for this project. Switch it on under Settings to record hours.")
     found = people(db, membership, project, [assignment_id])
     person = found.get(assignment_id)
     if person is None:
@@ -287,6 +313,11 @@ def save_entry(
         .with_for_update()
         .first()
     )
+    if existing is not None and sheets_of(db, [existing]):
+        raise TimeConflict(
+            f"{person.party.name}'s overtime on {work_date.isoformat()} is on an overtime sheet. "
+            "Discard the draft sheet, or reopen the sheet, before you change this day."
+        )
     brk = break_minutes if break_minutes is not None else (existing.break_minutes if existing else project.default_break_minutes)
     minutes = worked_minutes(start, end, brk)
     if existing is None:
@@ -298,7 +329,9 @@ def save_entry(
         db.add(entry)
         db.flush()
         audit.record(db, actor, entry, TIME_SAVED, None, _snapshot(entry), fields=TIME_AUDITED, company_id=entry.company_id)
+        warn_long_day(db, membership, project, person, entry, previous=0)
         return entry
+    previous = existing.worked_minutes
     before = _snapshot(existing)
     existing.start_time, existing.end_time, existing.break_minutes = start, end, brk
     existing.worked_minutes, existing.note = minutes, note
@@ -306,10 +339,64 @@ def save_entry(
     after = _snapshot(existing)
     if before != after:
         audit.record(db, actor, existing, TIME_SAVED, before, after, fields=TIME_AUDITED, company_id=existing.company_id)
+        warn_long_day(db, membership, project, person, existing, previous=previous)
     return existing
 
 
+def daily_limit(membership) -> int:
+    """The legal daily limit in minutes for the company's country (12 h when no rules exist for it)."""
+    rules = overtime_rules.rules_for_country(membership.company.address_country)
+    return rules.max_daily_minutes if rules else 12 * 60
+
+
+def warn_long_day(db: Session, membership, project: Project, person: Person, entry: TimeEntry, *, previous: int) -> int:
+    """Tell the people who run the project when a recorded day goes above the legal limit.
+
+    **A notice, never a block** (Mathias, 2026-12-18): the hours are kept and can
+    still be charged. Sent once when a day crosses the limit, not on every save
+    of a day that was already over it. Returns how many notices were made.
+    """
+    limit = daily_limit(membership)
+    if entry.worked_minutes <= limit or previous > limit:
+        return 0
+    german = membership.company.default_language == "de"
+    day = entry.work_date.strftime("%d.%m.") if german else entry.work_date.strftime("%d %b")
+    name, hours_text, limit_text = person.party.name or "", say_hours(entry.worked_minutes), say_hours(limit)
+    if german:
+        title = f"{name}: mehr als {limit // 60} Stunden an einem Tag"
+        body = f"Für {name} sind am {day} {hours_text} erfasst (Projekt {project.name}). Das liegt über der gesetzlichen Grenze von {limit_text}. Die Stunden bleiben erfasst und können verrechnet werden."
+    else:
+        title = f"{name}: more than {limit // 60} hours in one day"
+        body = f"{name} is recorded with {hours_text} on {day} (project {project.name}). That is above the legal limit of {limit_text}. The hours stay recorded and can still be charged."
+    rows = (
+        db.query(User, CompanyMembership)
+        .join(CompanyMembership, CompanyMembership.user_id == User.id)
+        .filter(
+            CompanyMembership.company_id == membership.company_id,
+            CompanyMembership.revoked_at.is_(None),
+            CompanyMembership.role.in_((CompanyRole.owner, CompanyRole.admin, CompanyRole.producer)),
+        )
+        .all()
+    )
+    made, seen = 0, set()
+    for user, member in rows:
+        if user.id in seen or not member.is_active() or user.deleted_at is not None or user.status == UserStatus.deactivated:
+            continue
+        seen.add(user.id)
+        db.add(Notification(
+            user_id=user.id, type=NotificationType.project, title=title[:255], body=body[:2000],
+            link=f"/projects/{project.id}?tab=time", read=False,
+        ))
+        made += 1
+    db.flush()
+    return made
+
+
 def remove_entry(db: Session, entry: TimeEntry, *, actor: audit.Actor) -> None:
+    if sheets_of(db, [entry]):
+        raise TimeConflict(
+            "This day's overtime is on an overtime sheet. Discard the draft sheet, or reopen the sheet, then clear the day."
+        )
     quote = db.get(Document, entry.quote_id) if entry.quote_id else None
     if quoted_now(entry, quote):
         raise TimeConflict(
@@ -320,134 +407,3 @@ def remove_entry(db: Session, entry: TimeEntry, *, actor: audit.Actor) -> None:
     db.delete(entry)
     db.flush()
     audit.record(db, actor, entry, TIME_REMOVED, before, None, fields=TIME_AUDITED, company_id=entry.company_id)
-
-
-# ─── Overtime to a quote ────────────────────────────────────────────────────
-
-
-@dataclass
-class OvertimePerson:
-    person: Person
-    minutes: int = 0
-    entries: list[tuple[date, int]] = field(default_factory=list)
-    hourly_rate: Optional[Decimal] = None
-    #: `hour` = the role's own hourly rate; `day` = derived from its day rate; None = nothing to suggest.
-    rate_source: Optional[str] = None
-
-
-@dataclass
-class OvertimeGroup:
-    stop: Optional[ProjectStop]
-    customer: Optional[Party]
-    people: list[OvertimePerson]
-
-
-def suggested_rate(db: Session, project: Project, item: Optional[Item]) -> tuple[Optional[Decimal], Optional[str]]:
-    if item is None:
-        return None, None
-    hourly = rate_for(db, item, rate_type=RATE_BILL, period_unit="hour")
-    if hourly:
-        return quantize_amount(Decimal(hourly)), "hour"
-    daily = rate_for(db, item, rate_type=RATE_BILL, period_unit="day")
-    if daily and Decimal(project.base_hours) > 0:
-        return quantize_amount(Decimal(daily) / Decimal(project.base_hours) * Decimal(project.overtime_factor)), "day"
-    return None, None
-
-
-def customer_for(db: Session, project: Project, stop: Optional[ProjectStop]) -> Optional[Party]:
-    party_id = (stop.client_party_id if stop is not None and stop.client_party_id else None) or project.client_party_id
-    return db.get(Party, party_id) if party_id else None
-
-
-def open_groups(db: Session, membership, project: Project) -> list[OvertimeGroup]:
-    entries = db.query(TimeEntry).filter(TimeEntry.company_id == membership.company_id, TimeEntry.project_id == project.id).order_by(TimeEntry.work_date).all()
-    quotes = _quotes_of(db, entries)
-    found = people(db, membership, project, {e.assignment_id for e in entries})
-    role_ids = {p.assignment.role_item_id for p in found.values() if p.assignment.role_item_id}
-    items = {i.id: i for i in db.query(Item).filter(Item.id.in_(role_ids)).all()} if role_ids else {}
-    by_person: dict[uuid.UUID, OvertimePerson] = {}
-    for e in entries:
-        minutes = open_overtime(project, e, quotes.get(e.quote_id))
-        if minutes <= 0:
-            continue
-        row = by_person.setdefault(e.assignment_id, OvertimePerson(person=found[e.assignment_id]))
-        row.minutes += minutes
-        row.entries.append((e.work_date, minutes))
-    groups: dict[Optional[uuid.UUID], OvertimeGroup] = {}
-    for row in by_person.values():
-        row.hourly_rate, row.rate_source = suggested_rate(db, project, items.get(row.person.assignment.role_item_id))
-        stop = row.person.stop
-        group = groups.setdefault(stop.id if stop else None, OvertimeGroup(stop=stop, customer=customer_for(db, project, stop), people=[]))
-        group.people.append(row)
-    for group in groups.values():
-        group.people.sort(key=lambda r: (r.person.party.name or "").casefold())
-    return sorted(groups.values(), key=lambda g: (g.stop is not None, g.stop.position if g.stop else 0, g.stop.name if g.stop else ""))
-
-
-def quote_overtime(
-    db: Session,
-    membership,
-    project: Project,
-    *,
-    stop_id: Optional[uuid.UUID],
-    rates: dict[uuid.UUID, Decimal],
-    title: Optional[str],
-    actor: audit.Actor,
-) -> Document:
-    """A DRAFT quote on the stop with one line per person; marks the minutes as offered."""
-    groups = [g for g in open_groups(db, membership, project) if (g.stop.id if g.stop else None) == stop_id]
-    if not groups:
-        raise TimeError("There is no unquoted overtime for this part of the project. Reload the page; somebody may have quoted it already.")
-    group = groups[0]
-    chosen = [p for p in group.people if p.person.assignment.id in rates]
-    if not chosen:
-        raise TimeError("Choose at least one person to charge overtime for.")
-    if group.customer is None:
-        raise TimeError("This project has no customer yet. Choose one on the Overview tab, then create the overtime quote.")
-    for p in chosen:
-        rate = rates[p.person.assignment.id]
-        if rate < 0:
-            raise TimeError(f"The hourly rate for {p.person.party.name} cannot be negative.")
-    stop = group.stop
-    try:
-        doc = quote_service.create(
-            db, membership, budget_row=None, party_row=group.customer, language=None, view_mode=None,
-            actor=actor, project_row=project, title=None, stop_id=stop.id if stop else None,
-        )
-    except quote_service.QuoteError as error:
-        raise TimeError(str(error)) from None
-    german = doc.language == "de"
-    place = stop.name if stop else project.name
-    doc.title = (title or "").strip()[:255] or (f"Überstunden – {place}" if german else f"Overtime – {place}")
-    for p in chosen:
-        base = Decimal(project.base_hours).normalize()
-        if german:
-            name = f"Überstunden {p.person.party.name}"
-            detail = ", ".join(f"{d.strftime('%d.%m.')} {say_hours(m)}" for d, m in p.entries)
-            description = (f"{p.person.role_name}: " if p.person.role_name else "") + f"über {base:f} h/Tag: {detail}"
-        else:
-            name = f"Overtime {p.person.party.name}"
-            detail = ", ".join(f"{d.strftime('%d %b')} {say_hours(m)}" for d, m in p.entries)
-            description = (f"{p.person.role_name}: " if p.person.role_name else "") + f"beyond {base:f} h/day: {detail}"
-        quote_service.add_line(
-            db, membership, doc,
-            {
-                "name": name, "description": description, "kind": "labor", "quantity": hours(p.minutes),
-                "period_value": Decimal(1), "period_unit": "hour", "unit_price": rates[p.person.assignment.id],
-            },
-            actor=actor,
-        )
-    ids = {p.person.assignment.id for p in chosen}
-    for e in db.query(TimeEntry).filter(TimeEntry.project_id == project.id, TimeEntry.assignment_id.in_(ids)).all():
-        before_quote = db.get(Document, e.quote_id) if e.quote_id else None
-        extra = open_overtime(project, e, before_quote)
-        if extra > 0:
-            e.quoted_overtime_minutes = quoted_now(e, before_quote) + extra
-            e.quote_id = doc.id
-    db.flush()
-    audit.record(
-        db, actor, doc, OVERTIME_QUOTED, None,
-        {"people": [p.person.party.name for p in chosen], "minutes": sum(p.minutes for p in chosen)},
-        reason="overtime from the time tracker, as a draft quote", company_id=doc.company_id,
-    )
-    return doc

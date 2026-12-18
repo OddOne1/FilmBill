@@ -1,19 +1,22 @@
-"""Time tracker (TT1): what each crew member worked, per day, and the overtime quote.
+"""Time tracker (TT1) and the overtime sheet (TT2): what each crew member worked, per day, and the overtime that is calculated, approved, then charged.
 
 **Who may do what.** Reading needs `projects.view` and `parties.view` (staff see
 no crew names, D111, so they see no times either). Writing an entry needs
 `projects.edit` and `parties.view`. Everything that touches overtime prices
-(`/time/overtime`) also needs `quotes.view`, and creating the quote needs
-`quotes.edit`. A missing permission is a 404, like everywhere.
+(`/time/overtime`) also needs `quotes.view`; making, editing, approving and
+discarding a sheet needs `quotes.edit`; adding an approved sheet to an invoice
+also needs `invoices.edit`. A missing permission is a 404, like everywhere.
 
 **No DELETE route.** `POST .../entries/{id}/remove` clears a day.
 
-**Overtime is only ever a draft quote.** Nothing here creates or touches an
-invoice.
+**Overtime is charged only from an approved sheet** (SCOPE D299), and only by
+adding its lines to a *draft* invoice. The TT1 route that made a draft quote
+(`/time/overtime/quote`) is gone.
 """
 
 import uuid
 from datetime import date
+from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -23,13 +26,23 @@ from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.project import Project
 from ..models.time_entry import TimeEntry
+from ..models.document import Document
+from ..models.overtime_sheet import OvertimeSheet
+from ..models.project import ProjectStop
 from ..schemas.time_tracking import (
-    OvertimeDay,
-    OvertimeGroupResponse,
+    InvoiceTarget,
     OvertimeOpen,
-    OvertimePersonResponse,
-    OvertimeQuoteRequest,
-    OvertimeQuoteResponse,
+    OvertimeOpenGroup,
+    OvertimeRulesInfo,
+    SheetCharge,
+    SheetCreate,
+    SheetDetail,
+    SheetInvoiced,
+    SheetInvoiceRequest,
+    SheetLineEdit,
+    SheetLineResponse,
+    SheetRate,
+    SheetSummary,
     TimeDay,
     TimeDayRow,
     TimeEntryResponse,
@@ -38,7 +51,8 @@ from ..schemas.time_tracking import (
     TimeSummary,
     TimeSummaryRow,
 )
-from ..services import audit, time_tracking_service as service
+from ..services import quote_service
+from ..services import audit, billing_plan_service as plans, overtime_sheet_service as sheets, time_tracking_service as service
 from ..services.permissions import scoped
 from .projects import _project_or_404
 
@@ -69,8 +83,15 @@ def can_see_overtime(membership: Membership = Depends(can_view)) -> Membership:
     return membership
 
 
-def can_quote_overtime(membership: Membership = Depends(can_change)) -> Membership:
+def can_sheet(membership: Membership = Depends(can_change)) -> Membership:
+    """Make, edit, approve and discard an overtime sheet."""
     if not membership.can("quotes.edit") or not membership.can("quotes.view"):
+        _not_found()
+    return membership
+
+
+def can_invoice_sheet(membership: Membership = Depends(can_sheet)) -> Membership:
+    if not membership.can("invoices.edit"):
         _not_found()
     return membership
 
@@ -92,7 +113,7 @@ def _person(p: service.Person) -> TimePerson:
     )
 
 
-def _entry(project: Project, entry: TimeEntry, quote) -> TimeEntryResponse:
+def _entry(project: Project, entry: TimeEntry, quote, sheet_id=None) -> TimeEntryResponse:
     return TimeEntryResponse(
         id=entry.id,
         assignment_id=entry.assignment_id,
@@ -102,7 +123,8 @@ def _entry(project: Project, entry: TimeEntry, quote) -> TimeEntryResponse:
         break_minutes=entry.break_minutes,
         worked_minutes=entry.worked_minutes,
         overtime_minutes=service.overtime_minutes(project, entry.worked_minutes),
-        open_overtime_minutes=service.open_overtime(project, entry, quote),
+        open_overtime_minutes=service.open_overtime(project, entry, quote, sheet_id is not None),
+        sheet_id=sheet_id,
         note=entry.note,
     )
 
@@ -137,7 +159,7 @@ def read_day(
                 person=_person(r.person),
                 planned_call=r.planned_call,
                 planned_wrap=r.planned_wrap,
-                entry=_entry(project, r.entry, quotes.get(r.entry.quote_id)) if r.entry else None,
+                entry=_entry(project, r.entry, quotes.get(r.entry.quote_id), r.sheet_id) if r.entry else None,
             )
             for r in rows
         ],
@@ -201,9 +223,7 @@ def save_entry(
         _refuse(error)
     db.commit()
     db.refresh(entry)
-    from ..models.document import Document
-
-    return _entry(project, entry, db.get(Document, entry.quote_id) if entry.quote_id else None)
+    return _entry(project, entry, db.get(Document, entry.quote_id) if entry.quote_id else None, service.sheets_of(db, [entry]).get(entry.id))
 
 
 @router.post("/projects/{project_id}/time/entries/{entry_id}/remove", status_code=status.HTTP_204_NO_CONTENT)
@@ -224,73 +244,233 @@ def remove_entry(
     db.commit()
 
 
+# ─── The overtime sheet (TT2) ───────────────────────────────────────────────
+
+
+def _rules_info(rules) -> OvertimeRulesInfo:
+    return OvertimeRulesInfo(
+        pack=rules.pack, name=rules.name, confirmed=rules.confirmed,
+        normal_daily_minutes=rules.normal_daily_minutes, max_daily_minutes=rules.max_daily_minutes,
+        overtime_surcharge_percent=rules.overtime_surcharge_percent.quantize(Decimal("0.01")),
+        rest_day_surcharge_percent=rules.rest_day_surcharge_percent.quantize(Decimal("0.01")), source=rules.source,
+    )
+
+
+def _sheet_or_404(db: Session, membership: Membership, project: Project, overtime_sheet_id: uuid.UUID) -> OvertimeSheet:
+    row = (
+        scoped(db.query(OvertimeSheet), membership)
+        .filter(OvertimeSheet.id == overtime_sheet_id, OvertimeSheet.project_id == project.id)
+        .first()
+    )
+    if row is None:
+        _not_found()
+    return row
+
+
+def _refuse_sheet(error: Exception):
+    code = status.HTTP_409_CONFLICT if isinstance(error, (sheets.SheetConflict, service.TimeConflict, quote_service.QuoteConflict)) else status.HTTP_422_UNPROCESSABLE_ENTITY
+    raise HTTPException(status_code=code, detail=str(error)) from None
+
+
+def _summary(db: Session, sheet: OvertimeSheet, lines, stop_names: dict) -> dict:
+    invoice = sheets.invoice_of(db, sheet)
+    return dict(
+        id=sheet.id, title=sheet.title, stop_id=sheet.stop_id, stop_name=stop_names.get(sheet.stop_id), status=sheet.status,
+        line_count=len(lines), total=sheets.total(lines), currency=sheet.currency, approved_at=sheet.approved_at,
+        invoice_id=invoice.id if invoice else None, invoice_title=(invoice.title or invoice.number) if invoice else None,
+    )
+
+
+def _stop_names(db: Session, membership: Membership, project: Project) -> dict:
+    return {s.id: s.name for s in scoped(db.query(ProjectStop), membership).filter(ProjectStop.project_id == project.id).all()}
+
+
+def _detail(db: Session, membership: Membership, project: Project, sheet: OvertimeSheet) -> SheetDetail:
+    lines = sheets.lines_of(db, sheet)
+    rules = sheets._rules_of(sheet)
+    return SheetDetail(
+        **_summary(db, sheet, lines, _stop_names(db, membership, project)),
+        base_hours=Decimal(sheet.base_minutes) / 60, agreed_factor=sheet.agreed_factor, rules=_rules_info(rules),
+        lines=[
+            SheetLineResponse(
+                id=l.id, assignment_id=l.assignment_id, work_date=l.work_date, person_name=l.person_name, role_name=l.role_name,
+                worked_minutes=l.worked_minutes, overtime_minutes=l.overtime_minutes, day_kind=l.day_kind,
+                surcharge_percent=l.surcharge_percent, hourly_rate=l.hourly_rate, rate_source=l.rate_source,
+                unit_price=sheets.unit_price(l.hourly_rate, l.surcharge_percent) if l.hourly_rate is not None else None,
+                included=l.included, over_limit=l.over_limit,
+            )
+            for l in lines
+        ],
+        charges=[
+            SheetCharge(
+                assignment_id=c.assignment_id, person_name=c.person_name, role_name=c.role_name,
+                surcharge_percent=c.surcharge_percent, minutes=c.minutes, unit_price=c.unit_price, amount=c.amount,
+            )
+            for c in sheets.charges(lines)
+        ],
+    )
+
+
 @router.get("/projects/{project_id}/time/overtime", response_model=OvertimeOpen)
 def read_overtime(
     project_id: uuid.UUID,
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_see_overtime),
 ):
+    """Days with overtime that are on no sheet yet, the sheets of the project and the rules that apply."""
     project = _project_or_404(db, membership, project_id)
-    groups = service.open_groups(db, membership, project)
+    names = _stop_names(db, membership, project)
+    blocked = None
+    rules = None
+    try:
+        sheets.check_allowed(project)
+        rules = sheets.rules_for(membership.company)
+    except sheets.SheetError as error:
+        blocked = str(error)
+    groups = [] if blocked else [
+        OvertimeOpenGroup(
+            stop_id=g.stop.id if g.stop else None, stop_name=g.stop.name if g.stop else None,
+            people=len({p.assignment.id for p, _, _ in g.entries}), days=len(g.entries), minutes=sum(m for _, _, m in g.entries),
+        )
+        for g in sheets.open_days(db, membership, project)
+    ]
     return OvertimeOpen(
-        base_hours=project.base_hours,
-        overtime_factor=project.overtime_factor,
-        groups=[
-            OvertimeGroupResponse(
-                stop_id=g.stop.id if g.stop else None,
-                stop_name=g.stop.name if g.stop else None,
-                customer_id=g.customer.id if g.customer else None,
-                customer_name=g.customer.name if g.customer else None,
-                people=[
-                    OvertimePersonResponse(
-                        person=_person(p.person),
-                        minutes=p.minutes,
-                        days=[OvertimeDay(date=d, minutes=m) for d, m in p.entries],
-                        hourly_rate=p.hourly_rate,
-                        rate_source=p.rate_source,
-                    )
-                    for p in g.people
-                ],
-            )
-            for g in groups
-        ],
+        blocked_reason=blocked, tracking=project.time_tracking, all_in=project.overtime_all_in,
+        base_hours=project.base_hours, overtime_factor=project.overtime_factor,
+        rules=_rules_info(rules) if rules else None, groups=groups,
+        sheets=[SheetSummary(**_summary(db, s, sheets.lines_of(db, s), names)) for s in sheets.sheets_for(db, membership, project)],
     )
 
 
-@router.post("/projects/{project_id}/time/overtime/quote", response_model=OvertimeQuoteResponse, status_code=status.HTTP_201_CREATED)
-def quote_overtime(
+@router.post("/projects/{project_id}/time/overtime/sheets", response_model=SheetDetail, status_code=status.HTTP_201_CREATED)
+def create_sheet(
     project_id: uuid.UUID,
-    body: OvertimeQuoteRequest,
+    body: SheetCreate,
     request: Request,
     db: Session = Depends(get_db),
-    membership: Membership = Depends(can_quote_overtime),
+    membership: Membership = Depends(can_sheet),
 ):
-    """A DRAFT quote on the stop, one line per person. Never an invoice."""
-    from ..models.project import ProjectStop
-
     project = _project_or_404(db, membership, project_id)
     if body.stop_id is not None:
-        stop = (
-            scoped(db.query(ProjectStop), membership)
-            .filter(ProjectStop.id == body.stop_id, ProjectStop.project_id == project.id)
-            .first()
-        )
+        stop = scoped(db.query(ProjectStop), membership).filter(ProjectStop.id == body.stop_id, ProjectStop.project_id == project.id).first()
         if stop is None:
             _not_found()
-    rates = {line.assignment_id: line.hourly_rate for line in body.lines}
     try:
-        doc = service.quote_overtime(
-            db, membership, project, stop_id=body.stop_id, rates=rates, title=body.title,
-            actor=audit.actor_from(request, membership=membership),
-        )
-    except service.TimeError as error:
+        sheet = sheets.create_sheet(db, membership, project, stop_id=body.stop_id, actor=audit.actor_from(request, membership=membership))
+    except sheets.SheetError as error:
         db.rollback()
-        _refuse(error)
+        _refuse_sheet(error)
     db.commit()
-    offered = db.query(TimeEntry).filter(TimeEntry.quote_id == doc.id).all()
-    return OvertimeQuoteResponse(
-        quote_id=doc.id,
-        title=doc.title,
-        people=len({e.assignment_id for e in offered}),
-        minutes=sum(e.quoted_overtime_minutes for e in offered),
-    )
+    return _detail(db, membership, project, sheet)
+
+
+@router.get("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}", response_model=SheetDetail)
+def read_sheet(
+    project_id: uuid.UUID,
+    overtime_sheet_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_see_overtime),
+):
+    project = _project_or_404(db, membership, project_id)
+    return _detail(db, membership, project, _sheet_or_404(db, membership, project, overtime_sheet_id))
+
+
+def _write(db, membership, project_id, overtime_sheet_id, request, action):
+    """Run one change on a sheet: refusals are answered, the rest is committed."""
+    project = _project_or_404(db, membership, project_id)
+    sheet = _sheet_or_404(db, membership, project, overtime_sheet_id)
+    try:
+        action(sheet, audit.actor_from(request, membership=membership))
+    except LookupError:
+        db.rollback()
+        _not_found()
+    except (sheets.SheetError, service.TimeError) as error:
+        db.rollback()
+        _refuse_sheet(error)
+    db.commit()
+    db.refresh(sheet)
+    return _detail(db, membership, project, sheet)
+
+
+@router.put("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/rate", response_model=SheetDetail)
+def set_sheet_rate(
+    project_id: uuid.UUID, overtime_sheet_id: uuid.UUID, body: SheetRate, request: Request,
+    db: Session = Depends(get_db), membership: Membership = Depends(can_sheet),
+):
+    return _write(db, membership, project_id, overtime_sheet_id, request, lambda sheet, actor: sheets.set_rate(db, sheet, body.assignment_id, body.hourly_rate, actor=actor))
+
+
+@router.put("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/lines/{sheet_line_id}", response_model=SheetDetail)
+def edit_sheet_line(
+    project_id: uuid.UUID, overtime_sheet_id: uuid.UUID, sheet_line_id: uuid.UUID, body: SheetLineEdit, request: Request,
+    db: Session = Depends(get_db), membership: Membership = Depends(can_sheet),
+):
+    return _write(db, membership, project_id, overtime_sheet_id, request, lambda sheet, actor: sheets.set_included(db, sheet, sheet_line_id, body.included, actor=actor))
+
+
+@router.post("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/approve", response_model=SheetDetail)
+def approve_sheet(
+    project_id: uuid.UUID, overtime_sheet_id: uuid.UUID, request: Request,
+    db: Session = Depends(get_db), membership: Membership = Depends(can_sheet),
+):
+    return _write(db, membership, project_id, overtime_sheet_id, request, lambda sheet, actor: sheets.approve(db, sheet, actor=actor))
+
+
+@router.post("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/reopen", response_model=SheetDetail)
+def reopen_sheet(
+    project_id: uuid.UUID, overtime_sheet_id: uuid.UUID, request: Request,
+    db: Session = Depends(get_db), membership: Membership = Depends(can_sheet),
+):
+    return _write(db, membership, project_id, overtime_sheet_id, request, lambda sheet, actor: sheets.reopen(db, sheet, actor=actor))
+
+
+@router.post("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/discard", status_code=status.HTTP_204_NO_CONTENT)
+def discard_sheet(
+    project_id: uuid.UUID, overtime_sheet_id: uuid.UUID, request: Request,
+    db: Session = Depends(get_db), membership: Membership = Depends(can_sheet),
+):
+    """Only a draft; its days are free again for the next sheet. (No DELETE verb, like the entries.)"""
+    project = _project_or_404(db, membership, project_id)
+    sheet = _sheet_or_404(db, membership, project, overtime_sheet_id)
+    try:
+        sheets.discard(db, sheet, actor=audit.actor_from(request, membership=membership))
+    except sheets.SheetError as error:
+        db.rollback()
+        _refuse_sheet(error)
+    db.commit()
+
+
+@router.get("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoices", response_model=list[InvoiceTarget])
+def invoice_targets(
+    project_id: uuid.UUID, overtime_sheet_id: uuid.UUID,
+    db: Session = Depends(get_db), membership: Membership = Depends(can_invoice_sheet),
+):
+    """Draft invoices of the project the approved sheet could be added to."""
+    project = _project_or_404(db, membership, project_id)
+    sheet = _sheet_or_404(db, membership, project, overtime_sheet_id)
+    out = []
+    for doc in sheets.invoice_targets(db, membership, sheet):
+        item = plans.item_of(db, doc)
+        out.append(InvoiceTarget(id=doc.id, title=doc.title or doc.number, stop_id=doc.stop_id, plan_final=bool(item and item.kind == "final")))
+    return out
+
+
+@router.post("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoice", response_model=SheetInvoiced)
+def add_sheet_to_invoice(
+    project_id: uuid.UUID, overtime_sheet_id: uuid.UUID, body: SheetInvoiceRequest, request: Request,
+    db: Session = Depends(get_db), membership: Membership = Depends(can_invoice_sheet),
+):
+    """Add the approved sheet to a draft invoice: one line per person and surcharge."""
+    project = _project_or_404(db, membership, project_id)
+    sheet = _sheet_or_404(db, membership, project, overtime_sheet_id)
+    invoice = scoped(db.query(Document), membership).filter(Document.id == body.invoice_id, Document.project_id == project.id).first()
+    if invoice is None:
+        _not_found()
+    try:
+        count = sheets.add_to_invoice(db, membership, sheet, invoice, actor=audit.actor_from(request, membership=membership))
+    except (sheets.SheetError, quote_service.QuoteError) as error:
+        db.rollback()
+        _refuse_sheet(error)
+    db.commit()
+    db.refresh(sheet)
+    return SheetInvoiced(invoice_id=invoice.id, lines=count, sheet=_detail(db, membership, project, sheet))

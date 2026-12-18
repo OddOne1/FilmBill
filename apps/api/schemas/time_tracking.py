@@ -19,8 +19,10 @@ class TimeEntryResponse(BaseModel):
     worked_minutes: int
     #: Beyond the project's base hours; 0 on an all-in project.
     overtime_minutes: int
-    #: Overtime not yet offered in a draft quote.
+    #: Overtime not yet on an overtime sheet.
     open_overtime_minutes: int
+    #: The overtime sheet this day's overtime is on; null = none.
+    sheet_id: Optional[uuid.UUID] = None
     note: Optional[str] = None
 
 
@@ -77,53 +79,132 @@ class TimeEntryWrite(BaseModel):
     note: Optional[str] = Field(default=None, max_length=500)
 
 
-class OvertimeDay(BaseModel):
-    date: dt.date
-    minutes: int
+class OvertimeRulesInfo(BaseModel):
+    """The law (or agreement) a sheet is calculated with; `confirmed` false = nobody has compared the file with the source yet."""
+
+    pack: str
+    name: str
+    confirmed: bool
+    normal_daily_minutes: int
+    max_daily_minutes: int
+    overtime_surcharge_percent: Decimal
+    rest_day_surcharge_percent: Decimal
+    source: str = ""
 
 
-class OvertimePersonResponse(BaseModel):
-    person: TimePerson
-    minutes: int
-    days: list[OvertimeDay]
-    #: A suggestion, never a price the customer sees without the person confirming it.
-    hourly_rate: Optional[Decimal] = None
-    #: `hour` = the role's own hourly rate, `day` = derived from its day rate.
-    rate_source: Optional[str] = None
+class OvertimeOpenGroup(BaseModel):
+    """Days with overtime that are on no sheet yet, for one stop (null = the project level)."""
 
-
-class OvertimeGroupResponse(BaseModel):
     stop_id: Optional[uuid.UUID] = None
     stop_name: Optional[str] = None
-    customer_id: Optional[uuid.UUID] = None
-    customer_name: Optional[str] = None
-    people: list[OvertimePersonResponse]
+    people: int
+    days: int
+    minutes: int
+
+
+class SheetSummary(BaseModel):
+    id: uuid.UUID
+    title: str
+    stop_id: Optional[uuid.UUID] = None
+    stop_name: Optional[str] = None
+    status: str
+    line_count: int
+    total: Decimal
+    currency: str
+    approved_at: Optional[dt.datetime] = None
+    #: The draft invoice the lines are on; null = not yet.
+    invoice_id: Optional[uuid.UUID] = None
+    invoice_title: Optional[str] = None
 
 
 class OvertimeOpen(BaseModel):
+    #: Why no sheet can be made right now, in a sentence; null = one can.
+    blocked_reason: Optional[str] = None
+    tracking: bool
+    all_in: bool
     base_hours: Decimal
     overtime_factor: Decimal
-    groups: list[OvertimeGroupResponse]
+    rules: Optional[OvertimeRulesInfo] = None
+    groups: list[OvertimeOpenGroup]
+    sheets: list[SheetSummary]
 
 
-class OvertimeLine(BaseModel):
+class SheetLineResponse(BaseModel):
+    id: uuid.UUID
+    assignment_id: uuid.UUID
+    work_date: dt.date
+    person_name: str
+    role_name: Optional[str] = None
+    worked_minutes: int
+    overtime_minutes: int
+    #: weekday | rest_day | holiday
+    day_kind: str
+    surcharge_percent: Decimal
+    hourly_rate: Optional[Decimal] = None
+    #: `hour` = the role's own hourly rate, `day` = its day rate / base hours, null = typed by a person.
+    rate_source: Optional[str] = None
+    #: hourly price with the surcharge; null while the price is missing.
+    unit_price: Optional[Decimal] = None
+    included: bool
+    over_limit: bool
+
+
+class SheetCharge(BaseModel):
+    """One future invoice line: a person at one surcharge."""
+
+    assignment_id: uuid.UUID
+    person_name: str
+    role_name: Optional[str] = None
+    surcharge_percent: Decimal
+    minutes: int
+    unit_price: Decimal
+    amount: Decimal
+
+
+class SheetDetail(SheetSummary):
+    base_hours: Decimal
+    agreed_factor: Decimal
+    rules: OvertimeRulesInfo
+    lines: list[SheetLineResponse]
+    charges: list[SheetCharge]
+
+
+class SheetCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: The stop the sheet is for; null = the project level.
+    stop_id: Optional[uuid.UUID] = None
+
+
+class SheetRate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     assignment_id: uuid.UUID
-    hourly_rate: Decimal = Field(ge=0, max_digits=18, decimal_places=2)
+    #: The normal hourly price (the surcharge is added on top); null clears it.
+    hourly_rate: Optional[Decimal] = Field(default=None, ge=0, max_digits=18, decimal_places=2)
 
 
-class OvertimeQuoteRequest(BaseModel):
+class SheetLineEdit(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    #: The stop the overtime belongs to; null = the project level.
-    stop_id: Optional[uuid.UUID] = None
-    lines: list[OvertimeLine] = Field(min_length=1)
-    title: Optional[str] = Field(default=None, max_length=255)
+    included: bool
 
 
-class OvertimeQuoteResponse(BaseModel):
-    quote_id: uuid.UUID
+class InvoiceTarget(BaseModel):
+    id: uuid.UUID
     title: Optional[str] = None
-    people: int
-    minutes: int
+    stop_id: Optional[uuid.UUID] = None
+    #: The final invoice of a billing plan: the lines go under "Changes and additions".
+    plan_final: bool
+
+
+class SheetInvoiceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    invoice_id: uuid.UUID
+
+
+class SheetInvoiced(BaseModel):
+    invoice_id: uuid.UUID
+    lines: int
+    sheet: SheetDetail

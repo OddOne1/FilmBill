@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { usePathname } from 'next/navigation'
-import { Search, ChevronRight } from 'lucide-react'
+import { Menu, Search, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { useBreadcrumbStore } from '@/stores/breadcrumb-store'
 import { CompanySwitcher } from './company-switcher'
@@ -13,6 +13,8 @@ import type { MessageKey } from '@/lib/i18n/keys'
 
 interface HeaderProps {
   onSearchOpen: () => void
+  /** Phone only: opens the navigation drawer. */
+  onMenuOpen?: () => void
 }
 
 /** The route segments that have a name of their own, as catalogue keys. A
@@ -91,7 +93,7 @@ function buildBreadcrumbs(
   return crumbs
 }
 
-export function Header({ onSearchOpen }: HeaderProps) {
+export function Header({ onSearchOpen, onMenuOpen }: HeaderProps) {
   const t = useT()
   const pathname = usePathname()
   const { labels, extraCrumbs } = useBreadcrumbStore()
@@ -104,27 +106,41 @@ export function Header({ onSearchOpen }: HeaderProps) {
     // but can be overridden per theme in Branding settings -> Theme colors.
     // Hover/active tints use nav-text at low opacity rather than a hardcoded
     // white so they still read correctly if nav-bg ends up light-colored.
-    <header className="sticky top-0 z-20 flex h-11 items-center justify-between border-b border-nav-border bg-nav-bg px-4">
-      {/* Breadcrumbs */}
-      <nav className="flex items-center gap-1 text-[13px]">
+    <header className="sticky top-0 z-20 flex h-11 items-center justify-between gap-2 border-b border-nav-border bg-nav-bg px-2 md:px-4">
+      {/* Phone only: the menu button. 44 px square, the size a thumb needs. */}
+      {onMenuOpen && (
+        <button
+          type="button"
+          onClick={onMenuOpen}
+          aria-label={t('nav.openMenu')}
+          data-testid="open-menu"
+          className="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-nav-text/80 hover:text-nav-text md:hidden"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      )}
+
+      {/* Breadcrumbs. On a phone only the page's own name: the trail does not
+          fit, and the menu is one tap away. */}
+      <nav className="flex min-w-0 flex-1 items-center gap-1 text-[13px]">
         {breadcrumbs.map((crumb, index) => {
           const isLast = index === breadcrumbs.length - 1
           return (
             <React.Fragment key={`${crumb.href}-${index}`}>
               {index > 0 && (
-                <ChevronRight className="h-3 w-3 text-nav-text/40" />
+                <ChevronRight className="h-3 w-3 shrink-0 text-nav-text/40 max-md:hidden" />
               )}
               {isLast ? (
-                <span className="font-medium text-nav-text">{crumb.label}</span>
+                <span className="truncate font-medium text-nav-text">{crumb.label}</span>
               ) : crumb.href ? (
                 <Link
                   href={crumb.href}
-                  className="text-nav-text/70 hover:text-nav-text transition-colors"
+                  className="text-nav-text/70 hover:text-nav-text transition-colors max-md:hidden"
                 >
                   {crumb.label}
                 </Link>
               ) : (
-                <span className="text-nav-text/70">{crumb.label}</span>
+                <span className="text-nav-text/70 max-md:hidden">{crumb.label}</span>
               )}
             </React.Fragment>
           )
@@ -132,7 +148,7 @@ export function Header({ onSearchOpen }: HeaderProps) {
       </nav>
 
       {/* Right side actions */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5">
         {/* Which company this app is acting in. Renders nothing at all when
             there is only one, which is most installations. */}
         <CompanySwitcher />
@@ -140,7 +156,8 @@ export function Header({ onSearchOpen }: HeaderProps) {
         {/* Search trigger */}
         <button
           onClick={onSearchOpen}
-          className="flex items-center gap-1.5 rounded-md border border-nav-border bg-nav-text/5 px-2.5 py-1 text-xs text-nav-text/70 hover:border-nav-text/50 hover:text-nav-text transition-colors"
+          aria-label={t('header.search')}
+          className="flex items-center justify-center gap-1.5 rounded-md border border-nav-border bg-nav-text/5 px-2.5 py-1 text-xs text-nav-text/70 hover:border-nav-text/50 hover:text-nav-text transition-colors max-md:h-9 max-md:w-9 max-md:px-0"
         >
           <Search className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">{t('header.search')}</span>

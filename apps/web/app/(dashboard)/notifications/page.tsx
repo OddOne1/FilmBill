@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Bell, FileText, ShieldCheck, Tag, Users } from 'lucide-react'
+import { Bell, Clock, FileText, ShieldCheck, Tag, Users } from 'lucide-react'
 import { useNotificationStore } from '@/stores/notification-store'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { formatRelativeTime } from '@/lib/utils'
@@ -20,6 +20,8 @@ const notificationIcons: Record<NotificationType, React.ElementType> = {
   document: FileText,
   // Deleting a category: "3 items need a new category".
   catalog: Tag,
+  // TT2: a day recorded above the legal limit.
+  project: Clock,
 }
 
 function NotificationItem({ notification }: { notification: Notification }) {

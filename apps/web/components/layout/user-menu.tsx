@@ -68,7 +68,7 @@ export function UserMenu() {
         aria-expanded={open}
         aria-label={t('userMenu.label')}
         onClick={() => setOpen((value) => !value)}
-        className="flex items-center rounded-full ring-offset-1 hover:ring-2 hover:ring-nav-text/30"
+        className="flex items-center rounded-full ring-offset-1 hover:ring-2 hover:ring-nav-text/30 max-md:p-1"
       >
         <Avatar src={user?.avatar_url} name={user?.name} size="sm" />
       </button>

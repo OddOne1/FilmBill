@@ -32,6 +32,9 @@ class NotificationType(str, PyEnum):
     #: Something about the price list: "3 items need a new category" after
     #: a category was deleted.
     catalog = "catalog"
+    #: TT2. Something about a project's working hours: "Anna is recorded with
+    #: 14:00 h on 06.07., above the legal limit".
+    project = "project"
 
 
 class ActivityLog(Base):

@@ -80,7 +80,13 @@ function day(rows: TimeDayRow[]): TimeDay {
   return { date: '2026-07-06', base_hours: '10.00', overtime_all_in: false, default_break_minutes: 0, rows }
 }
 
-const NO_OVERTIME: OvertimeOpen = { base_hours: '10.00', overtime_factor: '1.50', groups: [] }
+const RULES = {
+  pack: 'at', name: 'Österreich', confirmed: false, normal_daily_minutes: 480, max_daily_minutes: 720,
+  overtime_surcharge_percent: '50.00', rest_day_surcharge_percent: '100.00', source: '',
+}
+const NO_OVERTIME: OvertimeOpen = {
+  blocked_reason: null, tracking: true, all_in: false, base_hours: '10.00', overtime_factor: '1.50', rules: RULES, groups: [], sheets: [],
+}
 const NO_SUMMARY: TimeSummary = { base_hours: '10.00', overtime_all_in: false, rows: [] }
 
 let current: TimeDay
@@ -88,7 +94,7 @@ let overtime: OvertimeOpen
 
 beforeEach(() => {
   vi.clearAllMocks()
-  seedCompany(['projects.view', 'projects.edit', 'parties.view', 'quotes.view', 'quotes.edit'])
+  seedCompany(['projects.view', 'projects.edit', 'parties.view', 'quotes.view', 'quotes.edit', 'invoices.edit'])
   current = day([row('Anna'), row('Ben')])
   overtime = NO_OVERTIME
   vi.mocked(api.get).mockImplementation((async (url: string) => {
@@ -128,6 +134,7 @@ describe('Project settings', () => {
     fireEvent.click(screen.getByTestId('ps-save'))
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith('/projects/p1', {
+        time_tracking: true,
         overtime_all_in: false,
         default_break_minutes: 0,
         overtime_factor: '1.5',
@@ -258,88 +265,146 @@ describe('Time tab: the day', () => {
   })
 })
 
-describe('Time tab: overtime to a quote', () => {
-  const group = (overrides: Record<string, unknown> = {}) => ({
-    stop_id: 's1',
-    stop_name: 'Hamburg',
-    customer_id: 'c1',
-    customer_name: 'ORF Enterprise',
-    people: [
-      {
-        person: person('Anna'),
-        minutes: 210,
-        days: [{ date: '2026-07-06', minutes: 150 }, { date: '2026-07-07', minutes: 60 }],
-        hourly_rate: '135.00',
-        rate_source: 'day',
-      },
-      { person: person('Ben'), minutes: 60, days: [{ date: '2026-07-06', minutes: 60 }], hourly_rate: null, rate_source: null },
-    ],
+describe('Time tab: the overtime sheet', () => {
+  const group = { stop_id: 's1', stop_name: 'Hamburg', people: 2, days: 3, minutes: 270 }
+  const line = (overrides: Record<string, unknown> = {}) => ({
+    id: 'l1', assignment_id: 'a-Anna', work_date: '2026-07-06', person_name: 'Anna', role_name: 'DoP', worked_minutes: 750,
+    overtime_minutes: 150, day_kind: 'weekday', surcharge_percent: '50.00', hourly_rate: '90.00', rate_source: 'day',
+    unit_price: '135.00', included: true, over_limit: true, ...overrides,
+  })
+  const sheet = (overrides: Record<string, unknown> = {}) => ({
+    id: 'sh1', title: 'Overtime – Hamburg', stop_id: 's1', stop_name: 'Hamburg', status: 'draft', line_count: 1, total: '337.50',
+    currency: 'EUR', approved_at: null, invoice_id: null, invoice_title: null, base_hours: '10', agreed_factor: '1.50', rules: RULES,
+    lines: [line(), line({ id: 'l2', assignment_id: 'a-Ben', person_name: 'Ben', hourly_rate: null, rate_source: null, unit_price: null, over_limit: false })],
+    charges: [{ assignment_id: 'a-Anna', person_name: 'Anna', role_name: 'DoP', surcharge_percent: '50.00', minutes: 150, unit_price: '135.00', amount: '337.50' }],
     ...overrides,
   })
-
-  it('asks for the missing price, then requests a draft quote with the confirmed prices', async () => {
-    overtime = { ...NO_OVERTIME, groups: [group()] } as never
-    vi.mocked(api.post).mockResolvedValue({ quote_id: 'q1', title: 'Overtime – Hamburg', people: 2, minutes: 270 } as never)
-    render(<TimeTab project={project()} canEdit />)
-    const card = await screen.findByTestId('time-overtime-group')
-    expect(card).toHaveTextContent('Hamburg')
-    expect(card).toHaveTextContent('Customer: ORF Enterprise')
-    expect(card).toHaveTextContent('day price ÷ 10 h × 1.5')
-    expect(card).toHaveTextContent('No price on file for this role')
-    const create = screen.getByTestId('time-overtime-create')
-    expect(create).toBeDisabled()
-    expect(screen.getByTestId('time-overtime-blocked')).toHaveTextContent('price per hour for every ticked person')
-    fireEvent.change(screen.getAllByTestId('time-overtime-rate')[1], { target: { value: '80,5' } })
-    expect(create).toBeEnabled()
-    fireEvent.click(create)
-    await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith('/projects/p1/time/overtime/quote', {
-        stop_id: 's1',
-        lines: [
-          { assignment_id: 'a-Anna', hourly_rate: '135.00' },
-          { assignment_id: 'a-Ben', hourly_rate: '80.5' },
-        ],
-      }),
-    )
-    const link = await screen.findByText('Open the quote')
-    expect(link).toHaveAttribute('href', '/quotes/q1')
+  const summary = (overrides: Record<string, unknown> = {}) => {
+    const { lines: _l, charges: _c, rules: _r, base_hours: _b, agreed_factor: _a, ...rest } = sheet(overrides)
+    return rest
+  }
+  let detail: ReturnType<typeof sheet>
+  beforeEach(() => {
+    detail = sheet()
+    vi.mocked(api.get).mockImplementation((async (url: string) => {
+      if (url.includes('/time/day')) return current
+      if (url.includes('/time/summary')) return NO_SUMMARY
+      if (url.endsWith('/invoices')) return [{ id: 'i1', title: 'Rechnung Hamburg', stop_id: null, plan_final: true }]
+      if (url.includes('/overtime/sheets/')) return detail
+      if (url.includes('/time/overtime')) return overtime
+      return {}
+    }) as never)
   })
 
-  it('an unticked person is left out', async () => {
-    overtime = { ...NO_OVERTIME, groups: [group()] } as never
-    vi.mocked(api.post).mockResolvedValue({ quote_id: 'q1', title: null, people: 1, minutes: 210 } as never)
+  it('shows the law that applies, says that its numbers are unconfirmed, and offers a sheet per stop', async () => {
+    overtime = { ...NO_OVERTIME, groups: [group] } as never
+    vi.mocked(api.post).mockResolvedValue(detail as never)
     render(<TimeTab project={project()} canEdit />)
-    await screen.findByTestId('time-overtime-group')
-    fireEvent.click(screen.getByLabelText('Ben Ohr'.replace('Ben Ohr', 'Ben')))
+    const rules = await screen.findByTestId('time-overtime-rules')
+    expect(rules).toHaveTextContent('Österreich')
+    expect(rules).toHaveTextContent('overtime +50 %, Sundays and public holidays +100 %, at most 12 h a day')
+    expect(screen.getByTestId('time-overtime-unconfirmed')).toHaveTextContent('not been checked')
+    expect(screen.getByTestId('time-overtime-group')).toHaveTextContent('Hamburg')
     fireEvent.click(screen.getByTestId('time-overtime-create'))
-    await waitFor(() => expect(api.post).toHaveBeenCalled())
-    expect((vi.mocked(api.post).mock.calls[0][1] as { lines: unknown[] }).lines).toEqual([{ assignment_id: 'a-Anna', hourly_rate: '135.00' }])
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/time/overtime/sheets', { stop_id: 's1' }))
   })
 
-  it('says why there is no quote button without a customer or without the right to edit quotes', async () => {
-    overtime = { ...NO_OVERTIME, groups: [group({ customer_id: null, customer_name: null })] } as never
+  it('says why a sheet cannot be made: the API reason, or the missing permission', async () => {
+    overtime = { ...NO_OVERTIME, blocked_reason: 'Your company has no country yet, so the overtime law to apply is unknown.', rules: null } as never
+    const { unmount } = render(<TimeTab project={project()} canEdit />)
+    expect(await screen.findByTestId('time-overtime-blocked-reason')).toHaveTextContent('no country yet')
+    expect(screen.queryByTestId('time-overtime-create')).toBeNull()
+    unmount()
+    seedCompany(['projects.view', 'parties.view', 'quotes.view'])
+    overtime = { ...NO_OVERTIME, groups: [group] } as never
     render(<TimeTab project={project()} canEdit />)
     await screen.findByTestId('time-overtime-group')
     expect(screen.getByTestId('time-overtime-create')).toBeDisabled()
-    expect(screen.getByTestId('time-overtime-blocked')).toHaveTextContent('no customer yet')
+    expect(screen.getByTestId('time-overtime-blocked')).toHaveTextContent('needs permission to edit quotes')
   })
 
-  it('shows no overtime section at all to somebody who may not see quotes', async () => {
-    seedCompany(['projects.view', 'parties.view'])
+  it('lists the days with the surcharge and the limit warning, and keeps Approve dead, with the reason, until every price is typed', async () => {
+    overtime = { ...NO_OVERTIME, sheets: [summary()] } as never
     render(<TimeTab project={project()} canEdit />)
+    fireEvent.click(await screen.findByTestId('time-overtime-open'))
+    const rows = await screen.findAllByTestId('time-sheet-line')
+    expect(rows[0]).toHaveTextContent('+50 %')
+    expect(rows[0]).toHaveTextContent('Weekday')
+    expect(within(rows[0]).getByTestId('time-sheet-limit')).toHaveTextContent('More than 12 h in one day')
+    expect(screen.getByTestId('time-sheet-approve')).toBeDisabled()
+    expect(screen.getByTestId('time-sheet-blocked')).toHaveTextContent('price per hour for Ben')
+    expect(screen.getByTestId('time-sheet-total')).toHaveTextContent('337.50 EUR')
+  })
+
+  it('sends a typed price to the API and shows the sheet the API answers with', async () => {
+    overtime = { ...NO_OVERTIME, sheets: [summary()] } as never
+    vi.mocked(api.put).mockResolvedValue(sheet({ total: '457.50' }) as never)
+    render(<TimeTab project={project()} canEdit />)
+    fireEvent.click(await screen.findByTestId('time-overtime-open'))
+    const rate = (await screen.findAllByTestId('time-sheet-rate'))[1]
+    fireEvent.change(rate, { target: { value: '80,5' } })
+    fireEvent.blur(rate)
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/projects/p1/time/overtime/sheets/sh1/rate', { assignment_id: 'a-Ben', hourly_rate: '80.5' }))
+    expect(await screen.findByText(/457\.50 EUR/)).toBeInTheDocument()
+  })
+
+  it('approves, then offers the draft invoices, and adds the sheet to the one chosen', async () => {
+    detail = sheet({ status: 'approved', lines: [line()] }) as never
+    overtime = { ...NO_OVERTIME, sheets: [summary({ status: 'approved' })] } as never
+    vi.mocked(api.post).mockResolvedValue({ invoice_id: 'i1', lines: 1, sheet: sheet({ status: 'approved', invoice_id: 'i1', invoice_title: 'Rechnung Hamburg' }) } as never)
+    render(<TimeTab project={project()} canEdit />)
+    fireEvent.click(await screen.findByTestId('time-overtime-open'))
+    const select = await screen.findByTestId('time-sheet-target')
+    expect(select).toHaveTextContent('Rechnung Hamburg (final invoice: goes under Changes and additions)')
+    expect(screen.getByTestId('time-sheet-reopen')).toBeEnabled()
+    fireEvent.click(screen.getByTestId('time-sheet-add'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/time/overtime/sheets/sh1/invoice', { invoice_id: 'i1' }))
+    const done = await screen.findByTestId('time-sheet-invoiced')
+    expect(done).toHaveTextContent('on a draft invoice')
+    expect(screen.queryByTestId('time-sheet-reopen')).toBeNull()
+  })
+
+  it('offers nothing to charge without permission to edit invoices, and says so', async () => {
+    seedCompany(['projects.view', 'projects.edit', 'parties.view', 'quotes.view', 'quotes.edit'])
+    detail = sheet({ status: 'approved', lines: [line()] }) as never
+    overtime = { ...NO_OVERTIME, sheets: [summary({ status: 'approved' })] } as never
+    render(<TimeTab project={project()} canEdit />)
+    fireEvent.click(await screen.findByTestId('time-overtime-open'))
+    expect(await screen.findByTestId('time-sheet-invoice')).toHaveTextContent('needs permission to edit invoices')
+    expect(screen.queryByTestId('time-sheet-add')).toBeNull()
+  })
+
+  it('shows the API refusal on the sheet', async () => {
+    overtime = { ...NO_OVERTIME, sheets: [summary()] } as never
+    detail = sheet({ lines: [line()] }) as never
+    vi.mocked(api.post).mockRejectedValue(new ApiError(422, 'The hourly price is missing for Ben. Type it in before you approve the sheet.'))
+    render(<TimeTab project={project()} canEdit />)
+    fireEvent.click(await screen.findByTestId('time-overtime-open'))
+    fireEvent.click(await screen.findByTestId('time-sheet-approve'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('price is missing for Ben')
+  })
+
+  it('shows no overtime section at all to somebody who may not see quotes, and none when tracking is off', async () => {
+    seedCompany(['projects.view', 'parties.view'])
+    const { unmount } = render(<TimeTab project={project()} canEdit />)
     await screen.findAllByTestId('time-row')
     expect(screen.queryByTestId('time-overtime-section')).toBeNull()
     expect(vi.mocked(api.get).mock.calls.some(([url]) => String(url).includes('/time/overtime'))).toBe(false)
+    unmount()
+    render(<TimeTab project={makeProject({ time_tracking: false })} canEdit />)
+    expect(await screen.findByTestId('time-tab-off')).toHaveTextContent('switched off')
+    expect(screen.queryByTestId('time-overtime-section')).toBeNull()
   })
+})
 
-  it('shows the API refusal in the card', async () => {
-    overtime = { ...NO_OVERTIME, groups: [group()] } as never
-    vi.mocked(api.post).mockRejectedValue(new ApiError(422, 'There is no unquoted overtime for this part of the project.'))
-    render(<TimeTab project={project()} canEdit />)
-    await screen.findByTestId('time-overtime-group')
-    fireEvent.change(screen.getAllByTestId('time-overtime-rate')[1], { target: { value: '80' } })
-    fireEvent.click(screen.getByTestId('time-overtime-create'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('no unquoted overtime')
+describe('Project settings: time tracking', () => {
+  it('switches tracking off, and greys the hours out while it is off', async () => {
+    vi.mocked(api.patch).mockResolvedValue(makeProject({ time_tracking: false }) as never)
+    render(<ProjectSettings project={makeProject()} canEdit onSaved={() => {}} />)
+    fireEvent.click(screen.getByTestId('ps-tracking'))
+    expect(screen.getByLabelText('8 hours')).toBeDisabled()
+    fireEvent.click(screen.getByTestId('ps-save'))
+    await waitFor(() => expect(vi.mocked(api.patch).mock.calls[0][1]).toMatchObject({ time_tracking: false }))
   })
 })
 
@@ -357,6 +422,6 @@ describe('in German', () => {
     expect(screen.getByText('Projekteinstellungen')).toBeInTheDocument()
     expect(await screen.findByText('Pause (Min.)')).toBeInTheDocument()
     expect(screen.getByTestId('time-rule')).toHaveTextContent('Ein normaler Arbeitstag hat in diesem Projekt 10 Stunden')
-    expect(await screen.findByTestId('time-overtime-none')).toHaveTextContent('Es warten keine Überstunden auf ein Angebot.')
+    expect(await screen.findByTestId('time-overtime-none')).toHaveTextContent('Es warten keine Überstunden auf eine Liste.')
   })
 })

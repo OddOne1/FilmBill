@@ -301,3 +301,13 @@ Before you start: the Google client must be in the server settings (design doc, 
 - [ ] 30.5 Tick **Everybody's crew bookings** and **Equipment bookings** above, with a Google calendar connected. *Expect* within a minute the crew and equipment entries appear in your Google calendar too; untick them and they go.
 - [ ] 30.6 As staff with a crew contact: **Mine** gives only your own days, no colleague's name anywhere.
 
+
+## 31. The app on an iPhone (new, 2026-12-18; PH1 — the phone shell only)
+Test in **Safari on the iPhone itself**, not a narrowed desktop window. After the server update, reload once (hard reload on a Mac is Cmd+Option+R; on the iPhone close the tab and open it again).
+- [ ] 31.1 Open any page. *Expect* the page uses the full width of the phone (no grey strip on the left), and the top bar shows a menu button (three lines), the page's name, the company, a search button, the bell and your picture. No sidebar.
+- [ ] 31.2 Tap the **menu button**. *Expect* the menu slides in from the left with every entry (Dashboard … Contacts) in words, even if you collapsed the sidebar on your Mac, and your name at the bottom. Tap the dark area beside it: it closes. Open it again and tap **Projects**: the page changes and the menu closes by itself.
+- [ ] 31.3 Tap into a text field (for example the search box on Projects). *Expect* the page does **not** zoom in. Tap a drop-down: same.
+- [ ] 31.4 Tap the **bell**. *Expect* the list opens as wide as the phone (not a narrow strip), and closes when you tap elsewhere.
+- [ ] 31.5 Scroll a long page up and down. *Expect* the top bar stays; the bottom of the page is not hidden behind Safari's address bar.
+- [ ] 31.6 Turn the phone sideways. *Expect* it is still usable; from about the size of an iPad mini the sidebar is back instead of the menu button.
+- [ ] 31.7 *Known, not fixed yet:* Settings pages still have their own narrow menu, tables are cut off at the edge, and the project page's tabs scroll the whole page sideways. These are the next slices (`docs/design/phone-usability.md`); no need to report them.

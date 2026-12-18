@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/stores/auth-store";
 import {
   ACTIVE_COMPANY_PREFERENCE_KEY,
@@ -14,10 +15,12 @@ import {
   accountSetupOutstanding,
 } from "@/components/auth/account-setup-gate";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/shared/i18n-provider";
 import {
   loadSidebarCollapsed,
   saveSidebarCollapsed,
 } from "@/lib/sidebar-preference";
+import { useIsPhone } from "@/hooks/use-is-phone";
 
 /**
  * Everything the dashboard chrome does that needs a browser.
@@ -42,6 +45,34 @@ export function DashboardShell({
       return !current;
     });
   const [commandOpen, setCommandOpen] = React.useState(false);
+
+  // On a phone the sidebar is a drawer (below Tailwind's `md`, 768 px): off
+  // screen until the menu button in the top bar opens it, and closed again by
+  // any move to another page, the dimmed area beside it, or Escape. The
+  // desktop "collapsed" choice does not apply there -- an icon-only drawer
+  // would be a menu with no words in it -- so the drawer is always drawn
+  // expanded. The layout itself (off-canvas position, content margin) is CSS,
+  // so the first paint on a phone is already right; `isPhone` only decides
+  // which labels are drawn.
+  const isPhone = useIsPhone();
+  const [navOpen, setNavOpen] = React.useState(false);
+  const pathname = usePathname();
+  React.useEffect(() => setNavOpen(false), [pathname]);
+  React.useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNavOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    // The page behind a drawer must not scroll under a thumb.
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [navOpen]);
+  const t = useT();
   const { fetchUser, user } = useAuthStore();
   const loadCompanies = useCompanyStore((state) => state.load);
 
@@ -92,27 +123,40 @@ export function DashboardShell({
     // showing them would be an interface that does not work rather than an
     // explanation of why.
     return (
-      <div className="h-screen overflow-hidden bg-bg-primary">
+      <div className="h-screen h-dvh overflow-hidden bg-bg-primary">
         <AccountSetupGate user={user} />
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-bg-primary">
+    <div className="flex h-screen h-dvh overflow-hidden bg-bg-primary">
       <Sidebar
-        collapsed={sidebarCollapsed}
+        collapsed={sidebarCollapsed && !isPhone}
         onToggle={toggleSidebar}
+        mobileOpen={navOpen}
       />
+      {navOpen && (
+        <button
+          type="button"
+          aria-label={t("nav.closeMenu")}
+          data-testid="nav-backdrop"
+          onClick={() => setNavOpen(false)}
+          className="fixed inset-0 z-20 bg-black/50 md:hidden"
+        />
+      )}
 
       {/* Main content area */}
       <main
         className={cn(
           "flex flex-1 flex-col overflow-hidden transition-[margin] duration-200 ease-spring",
-          sidebarCollapsed ? "ml-[52px]" : "ml-[192px]",
+          sidebarCollapsed ? "md:ml-[52px]" : "md:ml-[192px]",
         )}
       >
-        <Header onSearchOpen={() => setCommandOpen(true)} />
+        <Header
+          onSearchOpen={() => setCommandOpen(true)}
+          onMenuOpen={() => setNavOpen(true)}
+        />
 
         <div className="relative flex-1 overflow-y-auto">{children}</div>
       </main>

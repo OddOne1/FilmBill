@@ -72,8 +72,10 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | CAL2 | Calendar sync: real-time push into a connected calendar, Google first (OAuth), one engine for any CalDAV calendar | [`74-filmbill-CAL2-calendar-push.md`](74-filmbill-CAL2-calendar-push.md) | _this PR_ | pending
 | CT1 | Contacts: roles & rates fix (limit 500 → 422), no Crew roles field, Save under Roles & rates, Date added column, per-user column order | [`75-filmbill-CT1-contacts-roles-and-columns.md`](75-filmbill-CT1-contacts-roles-and-columns.md) | _this PR_ | pending
 | FIN1 | Finance overview: revenue (paid invoices), cost and margin per category, item, person, customer and project; quotes only on request | [`76-filmbill-FIN1-finance-overview.md`](76-filmbill-FIN1-finance-overview.md) | _this PR_ | pending |
+| TT2 | Overtime sheet: per-day overtime by the law of the company's country (AT/DE rule files), approved before it is added to a draft invoice; per project time tracking switch; replaces TT1's draft-quote overtime | [`79-filmbill-TT2-overtime-sheet.md`](79-filmbill-TT2-overtime-sheet.md) | _this PR_ | pending |
 | COMP1 | Company-wide calendars on the dashboard: Company, Projects & info, People, Equipment, Mine | [`77-filmbill-COMP1-company-calendars.md`](77-filmbill-COMP1-company-calendars.md) | _this PR_ | pending |
 | COMP2 | The dashboard calendars in a person's own calendar app: crew and equipment as sync categories, one address per calendar | [`78-filmbill-COMP2-calendar-addresses.md`](78-filmbill-COMP2-calendar-addresses.md) | _this PR_ | pending |
+| PH1 | Phone usability: audit of every screen, rules P1–P12, slices PH1–PH10; PH1 = the phone shell (sidebar becomes a drawer, 16 px form fields) | [`../design/phone-usability.md`](../design/phone-usability.md) | _this PR_ | pending |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---

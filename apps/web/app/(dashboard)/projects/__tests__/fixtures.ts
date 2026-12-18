@@ -71,6 +71,7 @@ export function makeProject(overrides: Partial<Project> = {}): Project {
     overtime_all_in: false,
     default_break_minutes: 0,
     overtime_factor: '1.50',
+    time_tracking: true,
     created_at: '2026-11-24T00:00:00Z',
     updated_at: '2026-11-24T00:00:00Z',
     ...overrides,
