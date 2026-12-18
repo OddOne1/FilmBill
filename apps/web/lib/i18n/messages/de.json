@@ -472,6 +472,8 @@
   "projects.tab.quotes": "Angebote",
   "projects.tab.invoices": "Rechnungen",
   "projects.tab.deliverables": "Lieferumfang",
+  "projects.tab.documents": "Dokumente",
+  "projects.tab.resources": "Crew & Equipment",
   "projects.tabsLabel": "Projekt",
   "projects.invoices": "Rechnungen",
   "projects.creditNotes": "Gutschriften",

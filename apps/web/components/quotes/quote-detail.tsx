@@ -218,7 +218,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
             <>
               {' '}
               ·{' '}
-              <Link href={`/projects/${quote.project_id}?tab=quotes`} className="text-accent hover:underline">
+              <Link href={`/projects/${quote.project_id}?tab=documents&sub=quotes`} className="text-accent hover:underline">
                 {quote.project_name}
               </Link>
             </>
@@ -495,7 +495,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
           }
           onConfirm={async () => {
             await quoteApi.discard(quote.id)
-            router.push(quote.project_id ? `/projects/${quote.project_id}?tab=quotes` : '/quotes')
+            router.push(quote.project_id ? `/projects/${quote.project_id}?tab=documents&sub=quotes` : '/quotes')
           }}
         />
       )}
@@ -794,7 +794,7 @@ function ProjectField({ quote, editable, onSave }: { quote: QuoteDetail; editabl
       <Field label={t('docs.project')} hint={quote.budget_id ? t('quote.projectHintBudget') : undefined}>
         <div className="break-words text-sm text-text-primary" data-testid="quote-project">
           {quote.project_id ? (
-            <Link href={`/projects/${quote.project_id}?tab=quotes`} className="text-accent hover:underline">
+            <Link href={`/projects/${quote.project_id}?tab=documents&sub=quotes`} className="text-accent hover:underline">
               {quote.project_name}
             </Link>
           ) : (

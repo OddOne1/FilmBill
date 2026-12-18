@@ -36,9 +36,18 @@ import { StopPicker, useStopFilter } from '@/components/stops/stop-picker'
 import { useProjectStops } from '@/components/stops/use-project-stops'
 import { STOP_WORD_CHOICES, stopWords, type StopWords } from '@/lib/stops'
 import type { ProjectStop } from '@/types'
-import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
+import { useUrlSearch, writeUrlParams } from '@/lib/use-url-state'
+import { TabStrip } from '@/components/shared/tab-strip'
+import {
+  SUB_TABS,
+  SUB_TAB_LABEL,
+  TOP_TABS,
+  TOP_TAB_LABEL,
+  resolveProjectTab,
+  type SubTab,
+  type TopTab,
+} from '@/lib/project-tabs'
 import { useT } from '@/components/shared/i18n-provider'
-import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
  * One project: Overview · Calendar · Crew · Gear · Budgets.
@@ -54,8 +63,6 @@ import type { MessageKey } from '@/lib/i18n/keys'
  * own audit action): "went active on the 3rd" is a different question from
  * "somebody corrected the name".
  */
-
-type Tab = 'overview' | 'calendar' | 'crew' | 'time' | 'gear' | 'locations' | 'callsheets' | 'budgets' | 'quotes' | 'invoices' | 'deliverables' | 'settings'
 
 /** Project → Invoices: this project's invoices and credit notes, and New invoice for it. */
 function ProjectInvoices({
@@ -107,38 +114,6 @@ function ProjectInvoices({
   )
 }
 
-const TABS: {
-  key: Tab
-  label: MessageKey
-  needsParties?: boolean
-  needsDevices?: boolean
-  needsLocations?: boolean
-  needsCallSheets?: boolean
-  needsQuotes?: boolean
-  needsInvoices?: boolean
-}[] = [
-  { key: 'overview', label: 'projects.tab.overview' },
-  { key: 'calendar', label: 'projects.tab.calendar' },
-  { key: 'crew', label: 'projects.tab.crew', needsParties: true },
-  // TT1. Who worked when: it names crew, so it needs the same right as the Crew tab.
-  { key: 'time', label: 'projects.tab.time', needsParties: true },
-  { key: 'gear', label: 'projects.tab.gear', needsDevices: true },
-  // L1b. Where the project happens, where the crew sleep, the hospitals.
-  { key: 'locations', label: 'projects.tab.locations', needsLocations: true },
-  // C1. A call sheet is crew information: without `callsheets.view` (staff,
-  // the accountant, the tax advisor) the tab is not drawn at all.
-  { key: 'callsheets', label: 'projects.tab.callsheets', needsCallSheets: true },
-  { key: 'budgets', label: 'projects.tab.budgets' },
-  // Q1. The project's quotes; for the people who see budget prices.
-  { key: 'quotes', label: 'projects.tab.quotes', needsQuotes: true },
-  // The project's invoices and credit notes; `invoices.view` is what the sidebar entry needs too.
-  { key: 'invoices', label: 'projects.tab.invoices', needsInvoices: true },
-  // D284. What the project owes the customer and where each piece stands; anyone who sees the project reads it.
-  { key: 'deliverables', label: 'projects.tab.deliverables' },
-  // TT1. The project's own settings (working hours today); everybody who sees the project may read them.
-  { key: 'settings', label: 'projects.tab.settings' },
-]
-
 export default function ProjectDetailPage() {
   const t = useT()
   const labels = useProjectLabels()
@@ -152,13 +127,32 @@ export default function ProjectDetailPage() {
   const [showRetired, setShowRetired] = React.useState(false)
   const stopList = useProjectStops(projectId, access.loaded && !access.refused, showRetired)
   const [stopFilter, setStopFilter] = useStopFilter()
-  const [tab] = useUrlParam<Tab>('tab', 'overview', {
-    allowed: TABS.map((entry) => entry.key),
-    aliases: { days: 'calendar' },
+  const search = useUrlSearch()
+  const requested = resolveProjectTab(search.get('tab'), search.get('sub'))
+  const tab: TopTab = requested.tab
+  // Which sub tabs this person may open: each is the right its own screen
+  // already needed as a tab of its own.
+  const subAllowed: Record<SubTab, boolean> = {
+    crew: access.canViewParties,
+    gear: access.canViewDevices,
+    callsheets: can('callsheets.view'),
+    quotes: can('quotes.view'),
+    invoices: can('invoices.view'),
+  }
+  const subTabs = (SUB_TABS[tab] ?? []).filter((key) => subAllowed[key])
+  // A sub tab the person may not open (or none named) is the first they may.
+  const sub: SubTab | null =
+    requested.sub && subTabs.includes(requested.sub) ? requested.sub : (subTabs[0] ?? null)
+  // The tabs drawn: a tab with sub tabs needs at least one of them.
+  const visibleTabs = TOP_TABS.filter((key) => {
+    if (key === 'locations') return can('locations.view')
+    if (key === 'time') return access.canViewParties
+    const subs = SUB_TABS[key]
+    return !subs || subs.some((s) => subAllowed[s])
   })
   // The Crew and Gear tabs' "Open on the calendar": one history entry, so
   // Back returns to the tab the person came from.
-  const openOnCalendar = (stripId: string) => writeUrlParams({ tab: 'calendar', strip: stripId })
+  const openOnCalendar = (stripId: string) => writeUrlParams({ tab: 'calendar', sub: null, strip: stripId })
 
   const load = React.useCallback(async () => {
     try {
@@ -235,33 +229,24 @@ export default function ProjectDetailPage() {
 
           {access.loaded && !access.canEdit && <ProjectsReadOnlyNotice />}
 
-          <nav aria-label={t('projects.tabsLabel')} className="mt-3 flex gap-1 border-b border-border">
-            {TABS.filter(
-              (entry) =>
-                (!entry.needsParties || access.canViewParties) &&
-                (!entry.needsDevices || access.canViewDevices) &&
-                (!entry.needsLocations || can('locations.view')) &&
-                (!entry.needsCallSheets || can('callsheets.view')) &&
-                (!entry.needsQuotes || can('quotes.view')) &&
-                (!entry.needsInvoices || can('invoices.view')),
-            ).map((entry) => (
-              <button
-                key={entry.key}
-                type="button"
-                role="tab"
-                aria-selected={tab === entry.key}
-                // A tab change drops the strip: it belongs to the tab it was opened on.
-                onClick={() => writeUrlParams({ tab: entry.key === 'overview' ? null : entry.key, strip: null })}
-                className={
-                  tab === entry.key
-                    ? 'border-b-2 border-accent px-3 py-1.5 text-sm font-medium text-text-primary'
-                    : 'border-b-2 border-transparent px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary'
-                }
-              >
-                {t(entry.label)}
-              </button>
-            ))}
-          </nav>
+          <TabStrip
+            className="mt-3"
+            label={t('projects.tabsLabel')}
+            items={visibleTabs.map((key) => ({ key, label: t(TOP_TAB_LABEL[key]) }))}
+            value={tab}
+            // A tab change drops the strip and the sub tab: they belong to
+            // the tab they were opened on.
+            onChange={(key) => writeUrlParams({ tab: key === 'overview' ? null : key, sub: null, strip: null })}
+          />
+          {subTabs.length > 1 && sub && (
+            <TabStrip
+              variant="sub"
+              label={t(TOP_TAB_LABEL[tab])}
+              items={subTabs.map((key) => ({ key, label: t(SUB_TAB_LABEL[key]) }))}
+              value={sub}
+              onChange={(key) => writeUrlParams({ tab, sub: key, strip: null })}
+            />
+          )}
 
           {tab === 'overview' && (
             <OverviewTab
@@ -293,7 +278,7 @@ export default function ProjectDetailPage() {
               words={words}
               stopFilter={stopFilter}
             />}
-          {tab === 'crew' && access.canViewParties && (
+          {tab === 'resources' && sub === 'crew' && (
             <CrewTab
               project={project}
               canEdit={access.canEdit}
@@ -301,7 +286,7 @@ export default function ProjectDetailPage() {
             />
           )}
           {tab === 'time' && access.canViewParties && <TimeTab project={project} canEdit={access.canEdit} />}
-          {tab === 'gear' && access.canViewDevices && (
+          {tab === 'resources' && sub === 'gear' && (
             <GearTab
               project={project}
               canEdit={access.canEdit}
@@ -311,13 +296,13 @@ export default function ProjectDetailPage() {
           {tab === 'locations' && can('locations.view') && (
             <LocationsTab project={project} canEdit={access.canEdit} />
           )}
-          {tab === 'callsheets' && can('callsheets.view') && (
+          {tab === 'documents' && sub === 'callsheets' && (
             <CallSheetsList projectId={project.id} canEdit={can('callsheets.edit')} stopFilter={stopFilter} />
           )}
           {tab === 'budgets' && (
             <BudgetsTab project={project} stops={stops} words={words} stopFilter={stopFilter} onMoved={reloadStops} />
           )}
-          {tab === 'quotes' && can('quotes.view') && (
+          {tab === 'documents' && sub === 'quotes' && (
             <ProjectQuotes
               projectId={project.id}
               canEdit={can('quotes.edit')}
@@ -327,7 +312,7 @@ export default function ProjectDetailPage() {
               onMoved={reloadStops}
             />
           )}
-          {tab === 'invoices' && can('invoices.view') && (
+          {tab === 'documents' && sub === 'invoices' && (
             <ProjectInvoices
               projectId={project.id}
               canEdit={can('invoices.edit')}

@@ -290,7 +290,7 @@ export function StripGear({
  * UI-3 part 7 (D205): on the calendar's strip panel the Gear section is a
  * summary and a link, not the whole editor: "Gear: 6 booked · 2 scheduled",
  * a red dot when anything on the strip is overbooked, and **Book gear →**,
- * which opens Project → Gear with this strip selected (`?tab=gear&strip=…`),
+ * which opens Project → Gear with this strip selected (`?tab=resources&sub=gear&strip=…`),
  * where the booking rows and the picker are. The counts are the API's.
  */
 export function StripGearSummary({
@@ -305,7 +305,7 @@ export function StripGearSummary({
   const t = useT()
   const counts = gearCountsText(gear?.counts, t)
   const overbooked = (gear?.counts?.overbooked ?? 0) > 0
-  const href = `/projects/${projectId}?tab=gear&strip=${strip.id}`
+  const href = `/projects/${projectId}?tab=resources&sub=gear&strip=${strip.id}`
   return (
     <section data-testid="strip-gear-summary" aria-label={t('sg.title')} className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
       <h3 className="text-sm font-medium text-text-primary">{t('sg.summaryTitle')}</h3>
@@ -328,7 +328,7 @@ export function StripGearSummary({
           // project page to Gear without a reload.
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
           event.preventDefault()
-          writeUrlParams({ tab: 'gear', strip: strip.id })
+          writeUrlParams({ tab: 'resources', sub: 'gear', strip: strip.id })
         }}
         className="ml-auto text-xs font-medium text-accent hover:underline"
       >

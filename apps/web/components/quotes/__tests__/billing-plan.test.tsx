@@ -253,7 +253,7 @@ describe('an invoice of a plan', () => {
     fireEvent.click(await screen.findByTestId('confirm-delete'))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/invoices/i1/discard', {}))
     // Back to the invoices (Mathias, 2026-12-11), not to the quote the plan belongs to.
-    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/(invoices|projects\/[^/]+\?tab=invoices)$/)))
+    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/(invoices|projects\/[^/]+\?tab=documents&sub=invoices)$/)))
   })
 
   it('has no discard button on an issued invoice and no banner on an ordinary one', async () => {

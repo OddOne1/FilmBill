@@ -871,10 +871,10 @@ describe('the strip panel’s Gear summary and Book gear →', () => {
     expect(screen.queryByTestId('strip-gear-row')).toBeNull()
 
     const link = screen.getByRole('link', { name: 'Book gear →' })
-    expect(link).toHaveAttribute('href', '/projects/p1?tab=gear&strip=b1')
+    expect(link).toHaveAttribute('href', '/projects/p1?tab=resources&sub=gear&strip=b1')
     window.history.replaceState(null, '', '/projects/p1?tab=calendar&strip=b1')
     fireEvent.click(link)
-    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({ tab: 'gear', strip: 'b1' })
+    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({ tab: 'resources', sub: 'gear', strip: 'b1' })
   })
 
   it('a red dot when anything on the strip is overbooked', () => {

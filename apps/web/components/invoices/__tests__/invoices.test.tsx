@@ -439,7 +439,7 @@ describe('deleting a draft invoice or credit note', () => {
     expect(api.post).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByTestId('confirm-delete'))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/invoices/i1/discard', {}))
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/projects/p1?tab=invoices'))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/projects/p1?tab=documents&sub=invoices'))
   })
 
   it('an invoice made from a quote goes back to the invoices, never to the quote', async () => {

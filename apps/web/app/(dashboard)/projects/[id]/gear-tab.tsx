@@ -40,7 +40,7 @@ export function GearTab({
   const [gear, setGear] = React.useState<ProjectGear | null>(null)
   const [calendar, setCalendar] = React.useState<ProjectCalendar | null>(null)
   const [error, setError] = React.useState<string | null>(null)
-  // UI-3 part 7: `?tab=gear&strip=<id>` (the strip panel's Book gear →)
+  // UI-3 part 7: `?tab=resources&sub=gear&strip=<id>` (the strip panel's Book gear →)
   // selects that strip's card: outlined, scrolled to, its search focused.
   const [selectedStrip] = useUrlParam<string>('strip', '')
   const selectedCard = React.useRef<HTMLElement>(null)

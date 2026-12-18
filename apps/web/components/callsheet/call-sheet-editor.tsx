@@ -312,7 +312,7 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
         description={t('cs.e.deleteDesc')}
         onConfirm={async () => {
           await callSheetApi.discard(sheetId)
-          router.push(`/projects/${sheet.project_id}?tab=callsheets`)
+          router.push(`/projects/${sheet.project_id}?tab=documents&sub=callsheets`)
         }}
       />
       <ReleaseDialog
