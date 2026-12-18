@@ -3,7 +3,7 @@
 **Status: proposal. Nothing is built.** From Mathias's brief (2026-12-18): notes and comments per project, per stop and per day, with @mentions that send a notification; a task list per project with an owner and a due date (permits, insurance, location contracts); and all of it, new and old, must work well on a phone. Full chat was considered and dropped: the crew already lives in WhatsApp and Signal, and notes with mentions give most of the value for a fraction of the work. Items marked **[Certain]** were read in the code, **[Likely]** is a strong inference, **[Guessing]** is a choice the brief did not make.
 
 ## The uncomfortable part first
-- **[Certain] The app has no phone layout.** The shell is a fixed sidebar (192 px, or 52 px collapsed) with the page pushed right by a matching margin (`dashboard-shell.tsx`, `sidebar.tsx`), and the page height is `h-screen` (100vh), which in Safari on an iPhone is taller than the visible screen. On a 390 px phone the content gets about 200 px. Notes and tasks cannot "work well on a phone" until the shell does, so the phone shell is **slice 0** and comes before both features.
+- **[Certain] The app has no phone layout.** The shell is a fixed sidebar (192 px, or 52 px collapsed) with the page pushed right by a matching margin (`dashboard-shell.tsx`, `sidebar.tsx`), and the page height is `h-screen` (100vh), which in Safari on an iPhone is taller than the visible screen. On a 390 px phone the content gets about 200 px. Notes and tasks cannot "work well on a phone" until the shell does, so the phone shell is **slice 0**. It is **not built in this thread**: it belongs to the separate thread "Make every screen work on a phone", and notes and tasks are built on top of it.
 - **[Certain] "All functions, new and old" is a separate, large job.** Forty-six web files use a responsive class at all; the budget editor, the planners, the quote editor and every table were built for a desktop. This design fixes the shell and builds notes and tasks properly; making the old screens good on a phone is an audit-and-fix sweep (§6), not a side effect.
 - **[Certain] There is no push.** No service worker, no web manifest. A phone only hears about a mention by email or when the app is open. Real push is possible (§6), but not free.
 
@@ -70,7 +70,7 @@ All tables are company-scoped (`company_id`, `scoped()` helpers, rule 6), added 
 
 Mathias uses Safari, which is the strictest browser here, so the rules below are written for it.
 
-**Slice 0 — phone shell (web only, no migration).**
+**Slice 0 — phone shell (web only, no migration). Owned by the thread "Make every screen work on a phone"; listed here as the list of what notes and tasks rely on, so the two stay compatible.**
 * Below the `md` breakpoint (768 px) the sidebar is not drawn; a **menu button** in the header opens it as a drawer over the page, closing on navigation. The 192/52 px margin applies from `md` up. The header keeps only the essentials on a phone: menu, search, the bell, the person.
 * **`h-dvh` instead of `h-screen`** on the shell (Tailwind 3.4.17 has it **[Certain]**), so the address bar and keyboard stop pushing content off screen.
 * **Inputs are at least 16 px** on phones (below that, Safari zooms the page on focus and stays zoomed). Buttons, rows and checkboxes get a **44 px** minimum touch target. The `lg` button already is 44 px.
@@ -80,7 +80,7 @@ Mathias uses Safari, which is the strictest browser here, so the rules below are
 
 **How notes and tasks use it.** The note composer is fixed to the bottom above the keyboard; the Notes list is one column; the scope chips scroll sideways; `@` has its own button; the mention list and the task editor are bottom sheets. Task rows are 44 px tall with the checkbox on the left, so the thumb ticks it; the due date uses the phone's own date picker (`<input type="date">`) behind the *Today / Tomorrow / Next Friday* chips; no swipe gestures (hidden and easy to trigger by accident).
 
-**The old screens — a sweep, after slice 0.** A separate thread opens every route at 390 × 844 in the pre-installed Playwright Chromium, records a screenshot and one measurable number each (does the page scroll sideways: `document.documentElement.scrollWidth > window.innerWidth`), ranks the routes by how often a producer or crew member would use them on a phone (**My schedule, call sheet, notes, tasks, the dashboard, a quote's status and send window** first; the budget editor and planners last, honestly marked "desktop-first, read-only on a phone" where a good phone version would be a redesign), and fixes in that order. It leaves behind a test that visits the key routes at phone width and asserts a **positive marker** (the route's main heading is visible *and* there is no sideways scroll), per CLAUDE.md 17b, not an absence-of-error check. It cannot catch Safari's own quirks; a final check on a real iPhone is Mathias's, listed in the manual checklist.
+**The old screens — a sweep, after slice 0 (the same phone thread).** That thread opens every route at 390 × 844 in the pre-installed Playwright Chromium, records a screenshot and one measurable number each (does the page scroll sideways: `document.documentElement.scrollWidth > window.innerWidth`), ranks the routes by how often a producer or crew member would use them on a phone (**My schedule, call sheet, notes, tasks, the dashboard, a quote's status and send window** first; the budget editor and planners last, honestly marked "desktop-first, read-only on a phone" where a good phone version would be a redesign), and fixes in that order. It leaves behind a test that visits the key routes at phone width and asserts a **positive marker** (the route's main heading is visible *and* there is no sideways scroll), per CLAUDE.md 17b, not an absence-of-error check. It cannot catch Safari's own quirks; a final check on a real iPhone is Mathias's, listed in the manual checklist.
 
 **Notifications on the phone.** Email works today. **Web Push** (an open standard: RFC 8030 and VAPID, RFC 8292; server library `pywebpush`, MPL-2.0) needs a service worker and a web manifest, and **[Likely]** on an iPhone only works after the person adds FilmBill to the Home Screen (iOS 16.4 and later). It also needs the server reachable over HTTPS, which the Cloudflare tunnel provides. It is the natural next step after notes exist, and a separate slice (N4) with its own question, because it also makes FilmBill installable like an app. Not needed for notes to be useful.
 
@@ -91,12 +91,12 @@ Nothing new. Plain text and our own mention parsing (no editor library), existin
 
 | Slice | What | Migration | Needs |
 |---|---|---|---|
-| **N0** | Phone shell (§6) | none | nothing; first |
-| **N1** | Notes: tables, API, Project → Notes tab, stop and day buttons, mentions, bell + email, notification settings | yes (notes, mentions, enum value) | N0 |
-| **N2** | Tasks: table, API, Project → Tasks tab, My tasks widget, reminders job, audit | yes (tasks, enum value) | N0; can run beside N1 |
+| **N0** | Phone shell (§6), **built by the phone thread, not this one** | none | nothing; first |
+| **N1** | Notes: tables, API, Project → Notes tab, stop and day buttons, mentions, bell + email, notification settings | yes (notes, mentions, enum value) | N0 merged |
+| **N2** | Tasks: table, API, Project → Tasks tab, My tasks widget, reminders job, audit | yes (tasks, enum value) | N0 merged; can run beside N1 |
 | **N3** | "Make this a task" from a note, starter lists | yes (templates) | N1, N2 |
 | **N4** | Web Push + installable app | yes (push subscriptions) | question 7 |
-| **P1** | Phone sweep of the old screens (own thread, own PRs) | none | N0 |
+| **P1** | Phone sweep of the old screens (the phone thread's own PRs) | none | N0 |
 
 Each slice ends with its tests: a mention creates exactly one notification for exactly the mentioned person (not the author, not twice); a mention of someone who cannot read the note is refused; `all_off` suppresses the notification **and** the mail; the real Celery mail task runs and the mail log has the row (CLAUDE.md 17b: assert that the component with its own connection actually ran); the daily reminder job is registered in `beat_schedule` and its name matches a registered task (`test_celery_wiring.py` exists for this); a project delete leaves no note or task behind; cross-company 404 per router. German strings ship in the same change (the display language is a standing rule). Phase-closing commit raises both CI floors (17e).
 
