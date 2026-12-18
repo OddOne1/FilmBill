@@ -93,7 +93,7 @@ Severity: **A** = cannot do the job on a phone, **B** = can, but badly,
 | Catalog list, item page, gear tabs | B | List fine; item page tabs and units / dependencies / bookings tables clip. Planners (`planner-grid`, `booking-timeline`): *read only*, sideways scroll with pinned names is the expected phone answer. | PH8 |
 | Catalog → Settings (categories, units, rental factors, import, calculator) | A | Side menu (F2) + wide tables + 13 small inputs on the calculator. | PH3 |
 | **Settings → every page** | A | F2. After the fix most are plain forms (Company: 23 fields under 16 px, now handled by P2). Tax page is 1,760 lines with three tabs and wide rule tables: *read only*, own pass. | PH3 |
-| Admin, Branding, Design (layout editor) | A/B | Admin tables clip. The **designer** (drag blocks on a paper preview) is a desktop tool by nature — see the open question. | PH9 |
+| Admin, Branding, Design (layout editor) | A/B | Admin tables clip (in scope). The **designer**, Branding and theme editor are the higher-level settings Mathias exempted: they open and read on a phone with a hint, no more. | PH9 |
 | My schedule, My crew profile, Notifications | C | Short, fine. These are the screens crew actually use on a phone, so they get a real-device check first. | PH9 |
 | Call sheets list + editor | B | *Read only*: editor is 700 lines of grids and time pickers. Crew will read call sheets on the phone; editing is for the producer. | PH5 |
 | Login, setup, invite, 2FA | C | Good; the form is a single column. | — |
@@ -123,11 +123,14 @@ confirm links, budget vs actual) build on PH1 and PH2.
 
 ## Open questions for Mathias
 
-1. **The document designer and the budget sheet on a phone: edit, or look
-   only?** Default chosen here: **everything is usable on a phone**; the
-   budget sheet edits one line at a time in a sheet, the designer opens but
-   shows a hint that block placement is easier on a larger screen. Say if the
-   designer should simply be "view only" on phones.
+1. ~~The document designer and the budget sheet on a phone: edit, or look
+   only?~~ **Answered by Mathias, 2026-12-18:** every screen except the
+   higher-level settings (the document designer and its siblings: Design,
+   Branding, theme editor) must work on a phone "in some shape or form". So
+   the budget sheet, quotes, call sheets, planners and the Tax rules are all in
+   scope and must be usable; the designer and its siblings only need to open,
+   read, and say that placing blocks is easier on a larger screen. They are
+   not held to P3/P6 and are PH9, last.
 2. **Which jobs matter most on the phone?** Default order above puts lists and
    the project page first, then quotes and invoices, then the budget. If you
    mostly check call sheets, crew status and the schedule on the road, PH5
