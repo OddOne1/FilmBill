@@ -5245,7 +5245,7 @@
   "ps.break.help": "Taken off every new day unless you type another break. 0 means the break counts as working time.",
   "ps.break.invalid": "Type whole minutes between 0 and 480.",
   "ps.factor.label": "Agreed overtime factor",
-  "ps.factor.help": "What your contracts pay for an overtime hour, 1.5 = +50 %. The law sets a minimum (Austria +50 %, more on Sundays and holidays); the sheet uses the larger of the two. It is also the surcharge in Germany, where the law sets none.",
+  "ps.factor.help": "What your contracts pay for an overtime hour on top of the normal price, 1.5 = +50 %. Leave it at 1 when nothing special is agreed: then the law decides (Austria +50 %, more on Sundays and holidays; Germany none). The sheet uses the larger of the agreed factor and the law.",
   "ps.factor.invalid": "Type a factor between 1 and 5, for example 1.5.",
   "ps.save": "Save settings",
   "ps.saving": "Saving…",

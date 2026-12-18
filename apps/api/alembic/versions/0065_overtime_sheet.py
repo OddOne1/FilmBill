@@ -2,6 +2,10 @@
 
 * `projects.time_tracking` (default true): whether hours are recorded on the
   project at all. Existing projects keep their Time tab.
+* `projects.overtime_factor` now defaults to 1.00 for NEW projects (Mathias:
+  overtime is usually paid by law, so nothing is agreed unless a person says
+  so). Existing projects keep the value they have.
+* `notificationtype` gains `project` (a day recorded above the legal limit).
 * `overtime_sheets` / `overtime_sheet_lines`: the per-day overtime calculation
   that must be approved before it is added to an invoice. Replaces the TT1
   draft-quote flow; `time_entries.quote_id` stays, so overtime already put on
@@ -25,6 +29,8 @@ _JSONB = sa.dialects.postgresql.JSONB()
 
 
 def upgrade() -> None:
+    op.execute("ALTER TYPE notificationtype ADD VALUE IF NOT EXISTS 'project'")
+    op.alter_column("projects", "overtime_factor", server_default="1.00")
     op.add_column("projects", sa.Column("time_tracking", sa.Boolean(), nullable=False, server_default=sa.text("true")))
     op.create_table(
         "overtime_sheets",
@@ -90,3 +96,12 @@ def downgrade() -> None:
     op.drop_index("ix_overtime_sheets_company_id", table_name="overtime_sheets")
     op.drop_table("overtime_sheets")
     op.drop_column("projects", "time_tracking")
+    op.alter_column("projects", "overtime_factor", server_default="1.50")
+    op.execute("UPDATE notifications SET type = 'account' WHERE type = 'project'")
+    op.execute("ALTER TYPE notificationtype RENAME TO notificationtype_prj")
+    op.execute("CREATE TYPE notificationtype AS ENUM ('account', 'team', 'document', 'catalog')")
+    op.execute(
+        "ALTER TABLE notifications ALTER COLUMN type TYPE notificationtype "
+        "USING type::text::notificationtype"
+    )
+    op.execute("DROP TYPE notificationtype_prj")

@@ -19699,7 +19699,7 @@ export interface components {
          *     enum, deliberately, so the set stays a decision rather than free text.
          * @enum {string}
          */
-        NotificationType: "account" | "team" | "document" | "catalog";
+        NotificationType: "account" | "team" | "document" | "catalog" | "project";
         /**
          * NumberPreviewRequest
          * @description Ask what a series would issue — without issuing it.

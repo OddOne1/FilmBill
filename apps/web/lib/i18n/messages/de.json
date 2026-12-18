@@ -5475,7 +5475,7 @@
   "ps.break.help": "Wird bei jedem neuen Tag abgezogen, sofern keine andere Pause eingetragen wird. 0 bedeutet, dass die Pause als Arbeitszeit zählt.",
   "ps.break.invalid": "Tragen Sie ganze Minuten zwischen 0 und 480 ein.",
   "ps.factor.label": "Vereinbarter Überstundenfaktor",
-  "ps.factor.help": "Was Ihre Verträge für eine Überstunde zahlen, 1,5 = +50 %. Das Gesetz setzt ein Minimum (Österreich +50 %, an Sonn- und Feiertagen mehr); die Liste nimmt den größeren Wert. In Deutschland, wo das Gesetz keinen Zuschlag vorsieht, ist es der Zuschlag.",
+  "ps.factor.help": "Was Ihre Verträge für eine Überstunde zusätzlich zum normalen Preis zahlen, 1,5 = +50 %. Lassen Sie 1 stehen, wenn nichts Besonderes vereinbart ist: Dann gilt das Gesetz (Österreich +50 %, an Sonn- und Feiertagen mehr; Deutschland keiner). Die Liste nimmt den größeren Wert aus vereinbartem Faktor und Gesetz.",
   "ps.factor.invalid": "Tragen Sie einen Faktor zwischen 1 und 5 ein, zum Beispiel 1,5.",
   "ps.save": "Einstellungen speichern",
   "ps.saving": "Wird gespeichert …",

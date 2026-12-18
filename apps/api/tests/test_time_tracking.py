@@ -534,6 +534,49 @@ def test_who_may_see_make_and_charge_a_sheet(pg_client, world, crew, role, sees,
     assert targets.status_code == (200 if invoices else 404), targets.text
 
 
+def test_a_day_above_the_legal_limit_notifies_the_people_who_run_the_project_once_and_charging_still_works(pg_client, pg_db, world, crew):
+    from apps.api.models.activity import Notification, NotificationType
+
+    def notices():
+        pg_db.expire_all()
+        return pg_db.query(Notification).filter(Notification.type == NotificationType.project).all()
+
+    world["company"].default_language = "en"
+    pg_db.commit()
+    _put(pg_client, world, crew, "anna", JUL(6), "08:00:00", "19:00:00", brk=0)  # 11 h: inside the 12 h limit
+    assert notices() == []
+    saved = _put(pg_client, world, crew, "anna", JUL(6), "06:00:00", "20:00:00", brk=0)  # 14 h
+    assert saved["worked_minutes"] == 840  # kept, not refused
+    first = notices()
+    assert first and all("14:00 h" in n.body and "above the legal limit of 12:00 h" in n.body and "can still be charged" in n.body for n in first)
+    assert all(n.link == f"/projects/{crew['project_id']}?tab=time" for n in first)
+    # Saving the same long day again, or making it longer, is not a second notice; a staff member gets none.
+    _put(pg_client, world, crew, "anna", JUL(6), "06:00:00", "21:00:00", brk=0)
+    assert len(notices()) == len(first)
+    from apps.api.models.company import CompanyMembership, CompanyRole
+
+    runners = pg_db.query(CompanyMembership).filter(
+        CompanyMembership.company_id == world["company"].id,
+        CompanyMembership.role.in_((CompanyRole.owner, CompanyRole.admin, CompanyRole.producer)),
+    ).count()
+    assert len(first) == runners and runners >= 1  # exactly the people who run the project, one notice each
+    # And the overtime of that day is still on the sheet, flagged, approvable and chargeable.
+    sheet = _make_sheet(pg_client, world, crew)
+    line = sheet["lines"][0]
+    assert line["over_limit"] is True and line["included"] is True and line["overtime_minutes"] == 300
+    _rate(pg_client, world, crew, sheet, "anna", "100.00")
+    approved = _act(pg_client, world, crew, sheet, "approve")
+    assert approved["status"] == "approved" and approved["charges"][0]["amount"] == "750.00"  # 5 h x 150.00
+
+
+def test_a_producer_may_approve_and_an_accountant_may_not(pg_client, world, crew):
+    _book_overtime(pg_client, world, crew)
+    sheet = _make_sheet(pg_client, world, crew)
+    _rate(pg_client, world, crew, sheet, "anna", "100.00")
+    _act(pg_client, world, crew, sheet, "approve", expect=404, role="accountant")
+    assert _act(pg_client, world, crew, sheet, "approve", role="producer")["status"] == "approved"
+
+
 # ─── Permissions ────────────────────────────────────────────────────────────
 
 

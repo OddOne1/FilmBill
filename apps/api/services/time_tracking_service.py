@@ -38,12 +38,15 @@ from sqlalchemy.orm import Session
 from ..core.rounding import quantize_qty
 from ..models.catalog import Item
 from ..models.crew import OCCUPYING_STATUSES, CrewAssignment, CrewAssignmentDay
+from ..models.activity import Notification, NotificationType
+from ..models.company import CompanyMembership, CompanyRole
 from ..models.document import Document
 from ..models.overtime_sheet import OvertimeSheetLine
 from ..models.party import Party
 from ..models.project import Project, ProjectBlock, ProjectStop
 from ..models.time_entry import TimeEntry
-from . import audit, item_names
+from ..models.user import User, UserStatus
+from . import audit, item_names, overtime_rules
 
 TIME_AUDITED: tuple[str, ...] = (
     "work_date", "start_time", "end_time", "break_minutes", "worked_minutes", "note", "assignment_id",
@@ -326,7 +329,9 @@ def save_entry(
         db.add(entry)
         db.flush()
         audit.record(db, actor, entry, TIME_SAVED, None, _snapshot(entry), fields=TIME_AUDITED, company_id=entry.company_id)
+        warn_long_day(db, membership, project, person, entry, previous=0)
         return entry
+    previous = existing.worked_minutes
     before = _snapshot(existing)
     existing.start_time, existing.end_time, existing.break_minutes = start, end, brk
     existing.worked_minutes, existing.note = minutes, note
@@ -334,7 +339,57 @@ def save_entry(
     after = _snapshot(existing)
     if before != after:
         audit.record(db, actor, existing, TIME_SAVED, before, after, fields=TIME_AUDITED, company_id=existing.company_id)
+        warn_long_day(db, membership, project, person, existing, previous=previous)
     return existing
+
+
+def daily_limit(membership) -> int:
+    """The legal daily limit in minutes for the company's country (12 h when no rules exist for it)."""
+    rules = overtime_rules.rules_for_country(membership.company.address_country)
+    return rules.max_daily_minutes if rules else 12 * 60
+
+
+def warn_long_day(db: Session, membership, project: Project, person: Person, entry: TimeEntry, *, previous: int) -> int:
+    """Tell the people who run the project when a recorded day goes above the legal limit.
+
+    **A notice, never a block** (Mathias, 2026-12-18): the hours are kept and can
+    still be charged. Sent once when a day crosses the limit, not on every save
+    of a day that was already over it. Returns how many notices were made.
+    """
+    limit = daily_limit(membership)
+    if entry.worked_minutes <= limit or previous > limit:
+        return 0
+    german = membership.company.default_language == "de"
+    day = entry.work_date.strftime("%d.%m.") if german else entry.work_date.strftime("%d %b")
+    name, hours_text, limit_text = person.party.name or "", say_hours(entry.worked_minutes), say_hours(limit)
+    if german:
+        title = f"{name}: mehr als {limit // 60} Stunden an einem Tag"
+        body = f"Für {name} sind am {day} {hours_text} erfasst (Projekt {project.name}). Das liegt über der gesetzlichen Grenze von {limit_text}. Die Stunden bleiben erfasst und können verrechnet werden."
+    else:
+        title = f"{name}: more than {limit // 60} hours in one day"
+        body = f"{name} is recorded with {hours_text} on {day} (project {project.name}). That is above the legal limit of {limit_text}. The hours stay recorded and can still be charged."
+    rows = (
+        db.query(User, CompanyMembership)
+        .join(CompanyMembership, CompanyMembership.user_id == User.id)
+        .filter(
+            CompanyMembership.company_id == membership.company_id,
+            CompanyMembership.revoked_at.is_(None),
+            CompanyMembership.role.in_((CompanyRole.owner, CompanyRole.admin, CompanyRole.producer)),
+        )
+        .all()
+    )
+    made, seen = 0, set()
+    for user, member in rows:
+        if user.id in seen or not member.is_active() or user.deleted_at is not None or user.status == UserStatus.deactivated:
+            continue
+        seen.add(user.id)
+        db.add(Notification(
+            user_id=user.id, type=NotificationType.project, title=title[:255], body=body[:2000],
+            link=f"/projects/{project.id}?tab=time", read=False,
+        ))
+        made += 1
+    db.flush()
+    return made
 
 
 def remove_entry(db: Session, entry: TimeEntry, *, actor: audit.Actor) -> None:

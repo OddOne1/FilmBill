@@ -36,8 +36,13 @@ Weekly limits (40 h) and averaging periods; night work; rest between shifts; "ov
 
 `POST /projects/{id}/time/overtime/quote` and the draft overtime quote. Overtime already put on a quote under TT1 stays excluded from sheets.
 
-## Questions for Mathias
+## Answers (Mathias, 2026-12-18)
 
-1. Does the film KV set different numbers than AZG (surcharge, Sunday/holiday, a daily limit)? Paste §9–§11 and I put them into the file.
-2. Who approves: anyone who may edit quotes (as built), or only owners/admins?
-3. Should hours on a Sunday or holiday that are inside the base hours also carry a surcharge on the sheet? (Not built: only overtime hours are charged.)
+1. Overtime is usually paid **by law**, sometimes pre-agreed: a new project's agreed factor now defaults to 1.00 (the law decides).
+2. Approval: the producer / production manager or any admin (= `quotes.edit`: owner, admin, producer). "Not fully thought through" yet.
+3. More than 12 h reported: a **notice** to owners, admins and producers (once per day crossing the limit), **charging stays allowed**.
+
+## Questions for Mathias (still open)
+
+1. Does the film KV set different numbers than AZG? Usually by law, so only if a production agrees otherwise; then set the agreed factor on that project.
+2. Should hours on a Sunday or holiday that are inside the base hours also carry a surcharge on the sheet? (Not built: only overtime hours are charged.)
