@@ -101,7 +101,7 @@ The vault is designed phone-first; the desktop table is the wide version of the 
 * **Send from the phone** uses the review-and-send window of the other emails (§9), which is already a single-column flow.
 * Folder access can be viewed and changed on a phone, as a list of people with a switch each.
 * **Offline**: pinning a file so it is on the phone without signal (on set, in a cellar) needs a service worker. FilmBill has none today. **[Guessing]** not in the first build; flagged because crews do need the permit on a location with no signal. See question 7.
-* Mathias asked for good phone usability **for all functions, new and old**. the app had no phone layout (fixed 192 px sidebar, `h-screen` page height; see the notes design, PR 101, section 1). The phone shell is built in PR 105 (thread "Make every screen work on a phone"), which also owns the sweep of the old screens. **V1 of the vault builds on that shell** and uses its shared mobile components, so it starts after PR 105 is merged.
+* Mathias asked for good phone usability **for all functions, new and old**. The app had no phone layout (fixed 192 px sidebar, `h-screen` page height; see the notes design, PR 101, section 1). The phone shell is built in PR 105 (thread "Make every screen work on a phone"), which also owns the sweep of the old screens. **V1 of the vault builds on that shell** and uses its shared mobile components, so it starts after PR 105 is merged.
 
 ## 8. Upload, safety, retention, deletion
 
