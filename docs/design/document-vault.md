@@ -60,7 +60,7 @@ Two layers, and the second can only narrow the first.
 Rules that must hold, each with a test:
 
 * **A folder you may not open does not exist for you.** Not listed, not counted, not in search, not in the "expiring" badge, not in the project's file count; a direct address answers 404 (rule 6's spirit, same as budgets for staff in D77). A test asks every list, count and search as a restricted-out user and asserts the file's name appears nowhere in the response.
-* **Owner and admin can always open every folder**, so nobody can lock the company out of its own papers. Every opening of a restricted folder by someone who was not on its list is audited. **[Guessing]** — see question 3.
+* **Owner and admin can always open every folder**, so nobody can lock the company out of its own papers. Every opening of a restricted folder by someone who was not on its list is audited. Decided, see §11.
 * **The vault never widens anything.** The system-linked quotes of §5 need both `quotes.view` **and** the folder's access. A restricted folder with a quote in it hides the quote from people without access, never the other way round.
 * Access is checked **again when the download link is made**, and the link lives minutes, not the 24 hours of `files.proxy_url_for` (those tokens are scoped to a prefix and would outlive a removed access). One token per file version.
 * Removing a person from a list takes effect on their next request. Removing a person from the company removes their entries (cascade) and keeps the files they uploaded.
@@ -69,7 +69,7 @@ Rules that must hold, each with a test:
 ## 5. Our quotes, and quotes from others
 
 * **Our quotes.** A finalized quote  appears in the folder **Quotes — ours** of its project (and stop) as a **linked entry**: a row with `source_document_id`, no copy, no versions of its own. Its PDF and revisions stay where they are, in `document_versions`, so a finalized document is still never overwritten (rule 3) and there is exactly one stored PDF. Its kind is Quote (ours); it opens the real quote. It cannot be deleted, moved or edited in the vault. **[Likely]** — copying PDFs would double storage and make two "truths".
-* **Quotes from people and companies we work with.** Uploaded files of kind **Quote received**, linked to the contact (supplier, rental house, location owner) and to the project or stop. Optional fields on the version: amount, currency, valid until (the last one is the expiry, so an offer that lapses shows amber). The amount is **not** read by the budget or the finance page in this build; a later step can offer "use as a commitment on this budget line". **[Guessing]** — see question 6.
+* **Quotes from people and companies we work with.** Uploaded files of kind **Quote received**, linked to the contact (supplier, rental house, location owner) and to the project or stop. Optional fields on the version: amount, currency, valid until (the last one is the expiry, so an offer that lapses shows amber). The amount is **not** read by the budget or the finance page in this build; a later step can offer "use as a commitment on this budget line". Decided, see §11.
 * **Contracts, permits, insurance** are ordinary files with a kind. Insurance usually belongs to the company or a project; a permit to a stop and often to a location.
 * The contact page gets a **Documents** tab (files linked to that contact, only the ones the viewer may open).
 
@@ -100,7 +100,7 @@ The vault is designed phone-first; the desktop table is the wide version of the 
 * **Opening a file.** PDFs open in the phone's own viewer in a new tab, not in an iframe (iOS Safari renders PDFs in iframes poorly) **[Likely]**. Images open full screen with pinch zoom. Download names come out right in Safari (the proxy already sets the filename).
 * **Send from the phone** uses the review-and-send window of the other emails (§9), which is already a single-column flow.
 * Folder access can be viewed and changed on a phone, as a list of people with a switch each.
-* **Offline**: pinning a file so it is on the phone without signal (on set, in a cellar) needs a service worker. FilmBill has none today. **[Guessing]** not in the first build; flagged because crews do need the permit on a location with no signal. See question 7.
+* **Offline**: pinning a file so it is on the phone without signal (on set, in a cellar) needs a service worker. FilmBill has none today. **[Guessing]** not in the first build; flagged because crews do need the permit on a location with no signal. Decided, see §11.
 * Mathias asked for good phone usability **for all functions, new and old**. The app had no phone layout (fixed 192 px sidebar, `h-screen` page height; see the notes design, PR 101, section 1). The phone shell is built in PR 105 (thread "Make every screen work on a phone"), which also owns the sweep of the old screens. **V1 of the vault builds on that shell** and uses its shared mobile components, so it starts after PR 105 is merged.
 
 ## 8. Upload, safety, retention, deletion
