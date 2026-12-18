@@ -92,21 +92,16 @@ One migration per slice, next free number at the time (parallel threads: rebase,
 * `document_versions`: **`layout_snapshot` JSONB nullable** (rows, page, theme, layout id and version; NULL for everything finalized before). Same for `call_sheet_revisions` if not already complete (they store rows and theme already).
 * `KNOWN_PROJECT_TABLES` and the purge/delete lists are unaffected (nothing here hangs off a project); the test that compares models to migrations (rule 17d) covers the new columns.
 
-## 8. The designer on a phone
+## 8. The designer and the phone
 
-Mathias asked that the designer **work well on a phone**. What is there now [Certain]: a three-column editor from the `lg` breakpoint, block moves by **native HTML5 drag and drop** (which does not fire on touch screens; Safari on iOS ignores `draggable` for this), a 720 px preview iframe, a settings panel at a fixed 19 rem. Every drag also has a keyboard path (move up/down/left/right, wider/narrower buttons, `layout-ops.ts`) — that is the foundation.
+**Decided by Mathias, 2026-12-18:** every screen must work on the phone **except the higher-level settings such as the designer**. So the designer is **not** built for phone editing; an earlier brief asked for it, and this section replaces that.
 
-Proposal [Guessing, to be tested on a real iPhone in Safari]:
+What this means [Certain for what exists, Guessing for the proposal]:
 
-1. **Below `lg` the editor becomes one column with four switchable views** (bottom bar: *Blocks · Page · Settings · Preview*), instead of three columns squeezed.
-2. **No drag required, anywhere.** Select a block by tapping; **"Add block"** opens a sheet listing block types with their fixed/growing note; a **context bar** (move up/down, in/out of container, wider/narrower, remove) reuses the existing keyboard operations. Touch targets ≥ 44 px. Drag stays as a desktop shortcut.
-3. **Block settings as a bottom sheet** that covers half the screen so the page stays visible above it; colour fields use the native colour input; the text-styles table becomes one card per style.
-4. **Free-container frame:** the pointer-event move/resize in `canvas.tsx` gets `touch-action: none` and large handles, but **the numeric mm fields are the primary input on a phone**, with nudge buttons.
-5. **Preview:** the iframe is scaled to the screen width (CSS transform) and can be zoomed; **PDF preview** opens in the system viewer. The email preview shows a phone-width frame by default.
-6. **Rich text editor** toolbar scrolls horizontally; link and image pickers open as sheets.
-7. Acceptance is on Mathias's phone; in the sandbox I can only emulate a 390 × 844 viewport in Playwright's WebKit/Chromium, which proves the layout and the absence of horizontal scroll, **not** iOS touch behaviour. Reported as such (rule 13).
-
-A separate thread audits phone usability for **all** screens; the designer follows whatever shared components and breakpoints that audit settles on. Where the two collide I will take the audit's conventions and not invent a second set.
+* Today the editor is three columns from the `lg` breakpoint and moves blocks by native HTML5 drag and drop, with a keyboard/button path for every move (`layout-ops.ts`). That stays as is. Nothing in DD1-DD5 adds touch work.
+* **A disabled or unusable screen must say why (rule 17c).** Below the `lg` breakpoint the Design screens show one sentence ("The designer needs a larger screen. Open it on a computer or an iPad.") and the read-only list of themes and layouts, instead of a squeezed editor. Small, built once in DD2.
+* **What a phone does see of this work is the output, not the tool:** the PDFs, and the **email preview in a phone-width frame** (the designer's email preview shows how the mail looks on a phone, because that is where customers read it). Email layouts are narrow, single-column and 600 px by construction.
+* The tap-first editor, bottom sheets and touch free-frames from the first draft of this section are **dropped**. If a mobile app comes later (Mathias mentioned one), the designer is not part of it.
 
 ## 9. Slices
 
@@ -115,8 +110,8 @@ Each is a normal prompt (`docs/prompts/Pn-*.md`), green CI on its own, SCOPE dec
 | # | Slice | What a person sees | Size |
 |---|---|---|---|
 | **DD1** | **Letter mode in the engine + default layouts + parity.** Document blocks, envelope preset, page scope, footer block, locked blocks, `layout_snapshot`, assignments; the quote/invoice/credit note default layout reproduces today's PDF; `render_quote` delegates. **No screen change.** | Nothing changes — on purpose. The risk slice: PDF/A-3 + Factur-X validator over default **and** a deliberately odd layout. | large |
-| **DD2** | **Document layouts in the Design screen**: a *Letter layouts* tab (or "Documents"), document-type picker, envelope preset choice, locked blocks shown with a lock and a sentence, assignment per type × language, preview with a real document or sample data. Built phone-first with the §8 shell. | Mathias rebuilds the Yon layout in the designer (P4 acceptance). | large |
-| **DD3** | **Phone pass over the existing sheet editor and Themes tab** with the shared §8 shell (if DD2 did not already cover them). | Call sheet designer usable on the phone. | medium |
+| **DD2** | **Document layouts in the Design screen**: a *Letter layouts* tab (or "Documents"), document-type picker, envelope preset choice, locked blocks shown with a lock and a sentence, assignment per type × language, preview with a real document or sample data. Below `lg` it shows the §8 sentence instead of the editor. | Mathias rebuilds the Yon layout in the designer (P4 acceptance). | large |
+| **DD3** | *(dropped: the designer is not built for phones, §8.)* | | |
 | **DD4** | **Email designer**: `email` kind, the eight blocks, CID images, plain-text part, preview (light/dark, phone width), assignments per message type × language, document mail and reminders move onto it. System mail: theme and logo only. | Invoice mail with logo, summary card and button. | large |
 | **DD5** | **More document types** through the registry, in the order Mathias picks (Q8): dunning letter PDF, order confirmation, delivery/packing list, equipment/rental list, overtime sheet. | Each is a registration + default layout + required-block list. | per type |
 | later | Custom font upload (licence question), per-customer or per-project layout override, text-message kind, template sharing between companies, plugs/weather/map blocks. | | |
@@ -129,7 +124,7 @@ Each is a normal prompt (`docs/prompts/Pn-*.md`), green CI on its own, SCOPE dec
 * **Snapshot:** finalize stores the layout actually used; changing the assignment afterwards leaves the stored PDF and snapshot untouched.
 * **Isolation** (rule 6): every new router has a cross-company 404 test; assignments, previews with another company's document or asset answer 404.
 * **Self-containment:** the existing no-remote-URL test runs over every new block and over hostile input; email has its own variant.
-* **Phone:** component tests at a phone viewport assert that every drag operation has a tap path producing the same layout JSON; no horizontal scroll; real device = **not checked** until Mathias tries it.
+* **Phone:** a test that the Design screen at a phone width shows the sentence and no editor; the email preview frame is 390 px wide. Real devices = **not checked**.
 * Floors: closing commit raises both CI floors (rule 17e).
 
 ## 11. Risks
@@ -138,14 +133,15 @@ Each is a normal prompt (`docs/prompts/Pn-*.md`), green CI on its own, SCOPE dec
 * **A designer that can remove a legally required field.** Mitigation: locked blocks, validated on save *and* at finalize (a layout assigned before a rule tightened is refused at finalize with a sentence rather than printing an invalid invoice).
 * **Email clients differ and cannot be tested here.** Mitigation: conservative table HTML, structural tests, a manual checklist for Mathias.
 * **Scope creep from "any other outgoing communication".** Mitigation: the registry (§4) — a new type is a registration, not a designer change.
-* **Two threads on phone usability.** Mitigation: follow the audit's shared components (§8).
 
 ## 12. Questions for Mathias
+
+*Question 10 of the first version (phone editing) is answered by §8 and removed; numbering below is unchanged otherwise.*
 
 Each has a recommended answer; silence means the recommendation.
 
 1. **Email is a second output target of the same designer** (shared blocks, theme, data and sanitiser; its own HTML because email cannot use the paper's), which changes SCOPE §7.3's "never a second renderer". OK? *Recommend yes.*
-2. **Build order:** letter mode for quotes/invoices/credit notes first (DD1–DD2), phone pass, then email (DD4). Or email first? *Recommend letter first: it is the original P4 and the riskier engine change, and email depends on the same layout storage.*
+2. **Build order:** letter mode for quotes/invoices/credit notes first (DD1–DD2), then email (DD4). Or email first? *Recommend letter first: it is the original P4 and the riskier engine change, and email depends on the same layout storage.*
 3. **Layouts are assigned per document type × language** (SCOPE §7.3). Do you also want an override **per customer or per project** (e.g. a client who needs their PO number in a fixed spot)? *Recommend later, not now.*
 4. **Locked fields on invoices and credit notes** (§3 rule 3): may be moved and restyled, never removed. Quotes get fewer locks (nothing legal beyond sender, recipient, number, date, items, totals). OK? And can the Steuerberater look at the list before DD1 ships (SCOPE §17)? *Recommend yes to both.*
 5. **System emails** (login code, invite, password reset): theme and logo only, fixed wording, locked code. Or full design too? *Recommend theme and logo only.*
@@ -153,6 +149,6 @@ Each has a recommended answer; silence means the recommendation.
 7. **Which messages in DD4:** quote, invoice, credit note, call sheet, reminders 1–3 and crew confirmation mail. Anything to add or drop?
 8. **Which further paper after invoices** (DD5), in your order: dunning letter, order confirmation, delivery/packing list, equipment/rental list, overtime sheet, something else? *Recommend dunning letter, then equipment/rental list.*
 9. **Envelope presets:** DIN 5008 Form B is built into today's quote (positions read from a drawing, "check on a real print", D229). Which windows do you actually print on: Form A, Form B, or something else? Austrian window envelopes are the case that matters. *Recommend Form B kept as default, others later.*
-10. **Phone editing scope:** full structure editing on the phone (add, move, nest, colours, text) with exact mm placement in free frames by number fields only? Or a lighter "text, colours and reorder" mode on the phone and the full editor on desktop/iPad only? *Recommend full, tap-first, as in §8.*
+10. ~~Phone editing~~ — answered: the designer is exempt (§8).
 11. **Old documents:** changing a layout affects drafts and **new** finalizes only; a finalized PDF is never re-rendered. OK? *Recommend yes (it is hard rule 3).*
 12. **Text messages (SMS/WhatsApp) for crew confirmation:** leave entirely to the crew-confirm thread for now? *Recommend yes.*
