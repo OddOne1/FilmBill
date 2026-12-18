@@ -418,3 +418,16 @@ input[type='date']::-webkit-date-and-time-value {
   .ql-group-tools { grid-column: amount / vat; align-self: center; justify-self: start; }
   .ql-group-sum { grid-area: sum; text-align: right; }
 }
+
+/* Phone: a form control under 16 px makes iOS Safari zoom the whole page in
+   when it is focused, and it stays zoomed afterwards. Not in a cascade layer
+   on purpose: it has to beat a component's own `text-xs` / `text-sm`, which
+   sit in the utilities layer. Checkboxes and radios do not zoom, so they keep
+   their size. See docs/design/phone-usability.md (rule P2). */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

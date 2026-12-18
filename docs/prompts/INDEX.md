@@ -74,6 +74,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | FIN1 | Finance overview: revenue (paid invoices), cost and margin per category, item, person, customer and project; quotes only on request | [`76-filmbill-FIN1-finance-overview.md`](76-filmbill-FIN1-finance-overview.md) | _this PR_ | pending |
 | COMP1 | Company-wide calendars on the dashboard: Company, Projects & info, People, Equipment, Mine | [`77-filmbill-COMP1-company-calendars.md`](77-filmbill-COMP1-company-calendars.md) | _this PR_ | pending |
 | COMP2 | The dashboard calendars in a person's own calendar app: crew and equipment as sync categories, one address per calendar | [`78-filmbill-COMP2-calendar-addresses.md`](78-filmbill-COMP2-calendar-addresses.md) | _this PR_ | pending |
+| PH1 | Phone usability: audit of every screen, rules P1–P12, slices PH1–PH10; PH1 = the phone shell (sidebar becomes a drawer, 16 px form fields) | [`../design/phone-usability.md`](../design/phone-usability.md) | _this PR_ | pending |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
 ---
