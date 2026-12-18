@@ -93,7 +93,7 @@ Mathias: the Overview "shows names of the project etc. but no actual overview of
 * **With stops, the card is the project total and the stop sheet (3.1) sits directly under it;** on the phone the pinned header of 3.2 *is* this card. **Tapping a group opens the matching tab** (Quotes, Invoices, Budgets), filtered to the stop where one was chosen.
 * **Missing parts say so:** "No quote yet", "No budget yet", "No invoice yet", each with the button that fixes it when the person may use it (17c), never 0.
 * **Slots for what comes next, built by their own threads and not part of this build:** a line "N tasks overdue" (tasks, PR 101) and "N documents expiring" (vault, PR 102) in the same card, shown only when the person may see those features and the count is above zero. The card reserves the row; it computes nothing about tasks or documents itself.
-* **The project's name, number, customer, dates and stop word move to the Settings tab** (a section "Project details", same fields, same save and audit). The Overview keeps them as read-only text in the header. This is a screen change to an existing form, so it is its own small slice (B0) with a test that a field edited in Settings reaches the header and the API.
+* **Moving the project's name, number, customer, dates and stop word into Settings is not part of this build.** The phone thread owns it, as part of its tab regrouping; this build only adds the card and puts it first on whatever the Overview then holds.
 * **Permissions:** each group is shown to the role that may see it (section 4); a role that sees none of the three sees the Overview without the card, and the page does not render an empty box.
 * The overall budget picture across projects stays the dashboard widget (D290).
 
@@ -117,7 +117,7 @@ Charts beyond the row bar, a time axis (spend per week against plan), alerts and
 
 ## 7. Slices
 
-0. **B0 — Overview and Settings.** Project details move to Settings, read-only in the header; the Overview gets the Money card (3.4) for every project, using the figures of B1. Because the card needs B1, B0 and B1 ship together, B1 first.
+0. **B0 — the Money card** (3.4) on the Overview for every project, using the figures of B1, so B1 ships first. The move of project details into Settings is the phone thread's, not this slice's.
 1. **B1 — figures.** API fields in section 4, tests, Finance cross-reference note in the design doc. Existing columns **stay** (Mathias: margin is an addon); the one column that mixes price and cost is relabelled so a reader knows which it is ("Budget price" next to "Spent (cost)"). Small and safe.
 2. **B2 — the stop sheet** on desktop and tablet (section 3.1), stop-page header strip, en and de strings.
 3. **B3 — phone cards and sheet** (section 3.2). Needs the phone shell (slice P0 below) to be useful; can be built and tested at 390 px before it.
