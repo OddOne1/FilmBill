@@ -431,3 +431,27 @@ input[type='date']::-webkit-date-and-time-value {
     font-size: 16px;
   }
 }
+
+/* Phone: every row of tabs is one row that scrolls sideways, and each tab is
+   as tall as a thumb (rule P4/P3). A tab list that wrapped or was cut off at
+   the edge was the commonest phone problem in the audit (13 of them); this
+   covers all of them at once, and `TabStrip` adds the fade and the
+   scroll-into-view on top where a screen uses it. Segmented switches
+   (`inline-flex`) are small on purpose and keep their size. */
+@media (max-width: 767px) {
+  [role="tablist"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  [role="tablist"]::-webkit-scrollbar {
+    display: none;
+  }
+  [role="tablist"] > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  [role="tablist"]:not(.inline-flex) > * {
+    min-height: 44px;
+  }
+}

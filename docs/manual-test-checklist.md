@@ -326,3 +326,9 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 33.2 A card you have no right to is not drawn at all (as staff: no Documents card).
 - [ ] 33.3 **Settings** tab. *Expect* the project's name, status, client, dates, description, notes, the word for a stop and Delete project at the top; change the name, Save, the heading above updates.
 - [ ] 33.4 On the iPhone the cards are one column under each other.
+
+## 34. Settings and Catalog settings on the iPhone (new, 2026-12-18)
+- [ ] 34.1 Settings. *Expect* a bar at the top reading "Settings" over the name of the section you are in, with an arrow. Tap it: the list of sections opens (44 px rows). Tap one: the page changes and the list closes.
+- [ ] 34.2 Company, Accounting & tax, Admin. *Expect* the form uses the full width; the little tab rows under the heading (General / Bank accounts, Users / Security / …) scroll sideways with a finger and are not cut off.
+- [ ] 34.3 Catalog → Settings. *Expect* Categories, Units, Rental factors, Import / Export and Try the engine as a row of round buttons above the page that scrolls sideways.
+- [ ] 34.4 On the Mac nothing changed: Settings still has its column on the left.

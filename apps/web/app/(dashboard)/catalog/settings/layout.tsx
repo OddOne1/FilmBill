@@ -13,10 +13,10 @@ import { CatalogSettingsNav, CatalogTabs } from '../catalog-chrome'
  */
 export default function CatalogSettingsLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="max-w-6xl px-8 pt-8">
+    <div className="max-w-6xl px-4 pt-6 md:px-8 md:pt-8">
       <h1 className="text-lg font-semibold text-text-primary">Catalog</h1>
       <CatalogTabs current="/catalog/settings" />
-      <div className="flex gap-8">
+      <div className="flex gap-8 max-md:flex-col max-md:gap-2">
         <CatalogSettingsNav />
         <div className="min-w-0 flex-1">{children}</div>
       </div>

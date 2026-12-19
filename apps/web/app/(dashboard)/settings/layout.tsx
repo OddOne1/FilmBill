@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import {
   Bell,
   Building2,
+  ChevronDown,
   Calculator,
   CalendarDays,
   FileText,
@@ -152,6 +153,10 @@ export default function SettingsLayout({
   const pathname = usePathname()
   const { user, isSuperAdmin } = useAuthStore()
   const { can, loaded: companiesLoaded } = usePermissions()
+  // Phone: the menu is a bar with the current section's name that opens the
+  // list (PH3). From `md` up the list is always there, as it was.
+  const [menuOpen, setMenuOpen] = React.useState(false)
+  React.useEffect(() => setMenuOpen(false), [pathname])
 
   // Filter first, then drop empty groups, so the dividers below can be a
   // simple "every group after the first" rule.
@@ -182,18 +187,51 @@ export default function SettingsLayout({
     )
     .filter((group) => group.length > 0)
 
+  const isItemActive = (item: SettingsNavItem) => {
+    const groupTabs = item.group ? SETTINGS_GROUPS[item.group].tabs : null
+    // `/settings/company` is the prefix of every company page, so a tab of a
+    // group counts only on its own address (and below).
+    return groupTabs
+      ? groupTabs.some((t) =>
+          t.href === '/settings/company'
+            ? pathname === t.href
+            : pathname === t.href || pathname?.startsWith(t.href + '/'),
+        )
+      : item.exact
+        ? pathname === item.href
+        : pathname === item.href || pathname?.startsWith(item.href + '/')
+  }
+  const currentItem = visibleGroups.flat().find(isItemActive)
+
   return (
-    <div className="flex h-full">
-      {/* Settings Sidebar */}
-      <aside className="w-56 border-r border-border bg-bg-secondary shrink-0">
-        <div className="p-4 border-b border-border">
+    <div className="flex h-full max-md:flex-col">
+      {/* Settings Sidebar. On a phone: a bar above the page that names the
+          section you are in and opens the list. */}
+      <aside className="w-56 shrink-0 border-r border-border bg-bg-secondary max-md:w-full max-md:border-b max-md:border-r-0">
+        <button
+          type="button"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-expanded={menuOpen}
+          aria-controls="settings-nav"
+          data-testid="settings-menu-toggle"
+          className="hidden min-h-12 w-full items-center justify-between gap-2 px-4 text-left max-md:flex"
+        >
+          <span className="min-w-0">
+            <span className="block text-xs text-text-tertiary">{t('settings.title')}</span>
+            <span className="block truncate text-sm font-semibold text-text-primary">
+              {currentItem ? t(currentItem.label) : t('settings.title')}
+            </span>
+          </span>
+          <ChevronDown className={cn('h-4 w-4 shrink-0 text-text-secondary transition-transform', menuOpen && 'rotate-180')} />
+        </button>
+        <div className="border-b border-border p-4 max-md:hidden">
           <h2 className="text-sm font-semibold text-text-primary">{t('settings.title')}</h2>
           <p className="text-xs text-text-tertiary mt-0.5">
             {user?.name ?? t('nav.user')}
           </p>
         </div>
 
-        <nav className="p-2">
+        <nav id="settings-nav" className={cn('p-2', !menuOpen && 'max-md:hidden')}>
           {visibleGroups.map((group, index) => (
             <div
               key={group[0].href}
@@ -211,19 +249,7 @@ export default function SettingsLayout({
                   : null
                 const href =
                   groupTabs?.find((t) => can(t.permission))?.href ?? item.href
-                // `/settings/company` is the prefix of every company page, so
-                // a tab of a group counts only on its own address (and below).
-                const isActive = groupTabs
-                  ? groupTabs.some((t) =>
-                      t.href === '/settings/company'
-                        ? pathname === t.href
-                        : pathname === t.href ||
-                          pathname?.startsWith(t.href + '/'),
-                    )
-                  : item.exact
-                    ? pathname === item.href
-                    : pathname === item.href ||
-                      pathname?.startsWith(item.href + '/')
+                const isActive = isItemActive(item)
                 const Icon = item.icon
 
                 return (
@@ -231,7 +257,7 @@ export default function SettingsLayout({
                     key={item.href}
                     href={href}
                     className={cn(
-                      'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors',
+                      'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors max-md:min-h-11',
                       isActive
                         ? 'bg-bg-hover text-text-primary font-medium'
                         : 'text-text-secondary hover:bg-bg-hover/70 hover:text-text-primary',
@@ -248,7 +274,7 @@ export default function SettingsLayout({
       </aside>
 
       {/* Settings Content */}
-      <main className="flex-1 overflow-y-auto">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         {children}
       </main>
     </div>
