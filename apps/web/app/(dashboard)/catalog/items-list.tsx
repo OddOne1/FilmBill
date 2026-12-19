@@ -188,7 +188,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
   const tabCategories = categories.filter((category) => tabKinds.includes(category.kind as ItemKind))
 
   return (
-    <div className="max-w-6xl p-8">
+    <div className="max-w-6xl p-4 md:p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-semibold text-text-primary">{t('cat.title')}</h1>

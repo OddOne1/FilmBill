@@ -182,7 +182,7 @@ export default function MySchedulePage() {
   }, [loaded, active?.id, t])
 
   return (
-    <div className="max-w-3xl p-8">
+    <div className="max-w-3xl p-4 md:p-8">
       <h1 className="text-lg font-semibold text-text-primary">{t('mys.title')}</h1>
       <p className="mt-1 text-sm text-text-secondary">
         {t('mys.intro', { company: active?.display_name ?? t('mys.yourCompany') })}

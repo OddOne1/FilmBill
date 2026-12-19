@@ -119,7 +119,7 @@ export default function ContactsPage() {
     // Rule 17c: a sentence, never a blank page or a redirect. A redirect
     // makes a permission problem look like a broken link.
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <h1 className="text-lg font-semibold text-text-primary">{t('ct.title')}</h1>
         <p className="mt-2 text-sm text-text-secondary">{t('ct.noAccess')}</p>
       </div>
@@ -127,7 +127,7 @@ export default function ContactsPage() {
   }
 
   return (
-    <div className="w-full p-8">
+    <div className="w-full p-4 md:p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-semibold text-text-primary">{t('ct.title')}</h1>

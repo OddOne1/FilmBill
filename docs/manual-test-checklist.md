@@ -337,3 +337,4 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 ## 35. Lists as cards on the iPhone (new, 2026-12-18)
 - [ ] 35.1 Projects, Quotes, Invoices (and a project's Documents → Quotes / Invoices). *Expect* each row is a card: the name or number big on top (tap opens it), the customer under it, then small captions (Client, Status, Dates, Net …) in two columns. No table header, nothing cut off.
 - [ ] 35.2 On the Mac the same lists are tables, unchanged.
+- [ ] 35.3 Page padding. On the iPhone open Contacts, Projects, a quote, an invoice, My schedule. *Expect* text and cards start about 16 px from the screen edge (not 32 px). On the Mac nothing changed.

@@ -87,7 +87,7 @@ export default function MyCrewProfilePage() {
 
   if (!loaded || (!profile && !closed && !error)) {
     return (
-      <div className="flex items-center gap-2 p-8 text-sm text-text-tertiary">
+      <div className="flex items-center gap-2 p-4 md:p-8 text-sm text-text-tertiary">
         <Loader2 className="h-4 w-4 animate-spin" />
         {t('common.loading')}
       </div>
@@ -96,7 +96,7 @@ export default function MyCrewProfilePage() {
 
   if (closed) {
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <h1 className="text-lg font-semibold text-text-primary">{t('myc.title')}</h1>
         <p data-testid="crew-profile-closed" className="mt-2 text-sm text-text-secondary">
           {t('myc.closed', { company })}
@@ -108,7 +108,7 @@ export default function MyCrewProfilePage() {
   const held = new Map((profile?.roles ?? []).map((role) => [role.item_id, role]))
 
   return (
-    <div className="max-w-2xl p-8">
+    <div className="max-w-2xl p-4 md:p-8">
       <h1 className="text-lg font-semibold text-text-primary">{t('myc.title')}</h1>
       <p className="mt-1 text-sm text-text-secondary">{t('myc.intro', { company })}</p>
 

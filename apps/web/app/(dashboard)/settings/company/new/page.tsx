@@ -47,7 +47,7 @@ export default function NewCompanyPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 p-8 text-sm text-text-tertiary">
+      <div className="flex items-center gap-2 p-4 md:p-8 text-sm text-text-tertiary">
         <Loader2 className="h-4 w-4 animate-spin" />
         {t('common.loading')}
       </div>
@@ -59,7 +59,7 @@ export default function NewCompanyPage() {
     // reason: there is no company to be coy about, and the refusal is about
     // the caller's own installation role, which /auth/me already told them.
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <h1 className="text-lg font-semibold text-text-primary">{t('nc.title')}</h1>
         <p className="mt-2 text-sm text-text-secondary">
           {t('nc.adminOnly')}
@@ -94,7 +94,7 @@ export default function NewCompanyPage() {
   }
 
   return (
-    <div className="max-w-xl p-8">
+    <div className="max-w-xl p-4 md:p-8">
       <h1 className="text-lg font-semibold text-text-primary">{t('nc.title')}</h1>
       <p className="mt-1 text-sm text-text-secondary">
         {t('nc.intro')}

@@ -122,7 +122,7 @@ export default function PartyDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 p-8 text-sm text-text-tertiary">
+      <div className="flex items-center gap-2 p-4 md:p-8 text-sm text-text-tertiary">
         <Loader2 className="h-4 w-4 animate-spin" />
         {t('common.loading')}
       </div>
@@ -131,7 +131,7 @@ export default function PartyDetailPage() {
 
   if (error || !party || !resolved) {
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <p
           role="alert"
           className="rounded-md border border-status-error/40 bg-status-error/10 px-3 py-2 text-sm text-status-error"
@@ -152,7 +152,7 @@ export default function PartyDetailPage() {
   const shownTab: Tab = visibleTabs.includes(tab) ? tab : 'basics'
 
   return (
-    <div className="max-w-5xl p-8">
+    <div className="max-w-5xl p-4 md:p-8">
       <Link href="/contacts" className="text-xs text-text-tertiary hover:text-text-primary">
         {t('cd.backArrow')}
       </Link>

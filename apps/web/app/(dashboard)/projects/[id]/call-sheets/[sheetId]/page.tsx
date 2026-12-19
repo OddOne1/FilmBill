@@ -14,7 +14,7 @@ export default function CallSheetPage() {
   const params = useParams<{ id: string; sheetId: string }>()
   const { can, loaded } = usePermissions()
   return (
-    <div className="p-8">
+    <div className="p-4 md:p-8">
       <Link href={`/projects/${params.id}`} className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary">
         <ArrowLeft className="h-3 w-3" /> Project
       </Link>

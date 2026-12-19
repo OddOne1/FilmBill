@@ -182,7 +182,7 @@ export default function ProjectDetailPage() {
   return (
     // The calendar takes the full width (B2a): a month of strips in a narrow
     // centred column is the screen Mathias could not work with.
-    <div className={tab === 'calendar' ? 'px-8 pb-6 pt-3' : 'max-w-6xl p-8'}>
+    <div className={tab === 'calendar' ? 'px-4 md:px-8 pb-6 pt-3' : 'max-w-6xl p-4 md:p-8'}>
       {/* UI-3 part 5: the way back and the project's name share one row, so
           the calendar starts higher on the screen. */}
       {(error || !project) && (

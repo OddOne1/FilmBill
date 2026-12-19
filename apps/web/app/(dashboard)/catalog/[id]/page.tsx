@@ -145,7 +145,7 @@ export default function ItemDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 p-8 text-sm text-text-secondary">
+      <div className="flex items-center gap-2 p-4 md:p-8 text-sm text-text-secondary">
         <Loader2 className="h-4 w-4 animate-spin" /> {t('cit.loading')}
       </div>
     )
@@ -153,7 +153,7 @@ export default function ItemDetailPage() {
 
   if (!item) {
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <Link
           href="/catalog"
           className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-accent"
@@ -200,7 +200,7 @@ export default function ItemDetailPage() {
   const shown = tabs.some((entry) => entry.key === tab) ? tab : 'details'
 
   return (
-    <div className="max-w-5xl p-8">
+    <div className="max-w-5xl p-4 md:p-8">
       <Link
         href={home.href}
         data-testid="item-back"

@@ -16,14 +16,14 @@ export default function QuotesPage() {
   const { can, loaded } = usePermissions()
   if (loaded && !can('quotes.view')) {
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <h1 className="text-lg font-semibold text-text-primary">{t('quotes.title')}</h1>
         <p className="mt-2 text-sm text-text-secondary">{t('quotes.noAccess')}</p>
       </div>
     )
   }
   return (
-    <div className="max-w-6xl space-y-4 p-8">
+    <div className="max-w-6xl space-y-4 p-4 md:p-8">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-lg font-semibold text-text-primary">{t('quotes.title')}</h1>

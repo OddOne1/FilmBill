@@ -99,7 +99,7 @@ export default function ProjectsPage() {
   const rows = page?.projects ?? []
 
   return (
-    <div className="max-w-6xl p-8">
+    <div className="max-w-6xl p-4 md:p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-semibold text-text-primary">{t('projects.title')}</h1>

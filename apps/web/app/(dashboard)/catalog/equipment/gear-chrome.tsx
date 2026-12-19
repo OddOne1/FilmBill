@@ -24,7 +24,7 @@ export function useGearAccess() {
 export function GearNoAccess({ title }: { title?: string }) {
   const t = useT();
   return (
-    <div className="p-8">
+    <div className="p-4 md:p-8">
       <h1 className="text-lg font-semibold text-text-primary">{title ?? t("gc.title")}</h1>
       <p
         data-testid="gear-no-access"

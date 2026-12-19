@@ -52,7 +52,7 @@ export function CompanySection({
 
   if (!loaded) {
     return (
-      <div className="flex items-center gap-2 p-8 text-sm text-text-tertiary">
+      <div className="flex items-center gap-2 p-4 md:p-8 text-sm text-text-tertiary">
         <Loader2 className="h-4 w-4 animate-spin" />
         {t('common.loading')}
       </div>
@@ -64,7 +64,7 @@ export function CompanySection({
     // revoked in another tab. Says which, because "no company" and "that
     // company is gone" lead to different next steps.
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
         <p className="mt-2 text-sm text-text-secondary">
           {t('company.noneActive')}
@@ -75,7 +75,7 @@ export function CompanySection({
 
   if (!can(permission)) {
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
         <p className="mt-2 text-sm text-text-secondary">
           {t('settings.noPermission', { company: active.display_name })}
@@ -85,7 +85,7 @@ export function CompanySection({
   }
 
   return (
-    <div className={width === 'wide' ? 'p-8' : 'max-w-3xl p-8'}>
+    <div className={width === 'wide' ? 'p-4 md:p-8' : 'max-w-3xl p-4 md:p-8'}>
       <h1 className="text-lg font-semibold text-text-primary">
         {group ? t(SETTINGS_GROUPS[group].title) : title}
       </h1>

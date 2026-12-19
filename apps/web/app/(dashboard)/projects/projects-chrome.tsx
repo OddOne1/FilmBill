@@ -113,7 +113,7 @@ export function BudgetsNoAccess() {
 export function ProjectsNoAccess({ title }: { title?: string }) {
   const t = useT()
   return (
-    <div className="p-8">
+    <div className="p-4 md:p-8">
       <h1 className="text-lg font-semibold text-text-primary">{title ?? t('projects.title')}</h1>
       <p className="mt-2 text-sm text-text-secondary">{t('projects.noAccess')}</p>
     </div>
