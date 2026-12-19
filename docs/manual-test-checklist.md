@@ -320,3 +320,9 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 32.5 An old bookmark such as `/projects/<id>?tab=quotes`. *Expect* it opens Documents → Quotes.
 - [ ] 32.6 On the iPhone: the tab row scrolls sideways with a finger, the open tab is in view, a soft fade shows where there is more, and the page itself no longer scrolls sideways.
 - [ ] 32.7 As staff (no quotes, invoices or call sheet rights): *Expect* no Documents tab at all.
+
+## 33. Project Overview is a summary; details are in Settings (new, 2026-12-18)
+- [ ] 33.1 Open a project. *Expect* Overview shows cards, not a form: **Project** (client, status, dates, description, notes), **Coming up** (the next production days), **Documents** (for example "3 quotes, 2 waiting for the customer", "4 invoices, 3 open · 2 overdue"), **Deliverables** ("1 of 2 delivered · 1 late"), and the stops below. Each card's link opens its tab.
+- [ ] 33.2 A card you have no right to is not drawn at all (as staff: no Documents card).
+- [ ] 33.3 **Settings** tab. *Expect* the project's name, status, client, dates, description, notes, the word for a stop and Delete project at the top; change the name, Save, the heading above updates.
+- [ ] 33.4 On the iPhone the cards are one column under each other.
