@@ -34,6 +34,13 @@ beforeEach(() => {
   })
 })
 
+/** The project's Documents tab, then the sub tab named (only drawn when there is more than one). */
+function openDocuments(sub: string) {
+  fireEvent.click(screen.getByRole('tab', { name: 'Documents' }))
+  const row = screen.queryByRole('tab', { name: sub })
+  if (row) fireEvent.click(row)
+}
+
 describe('the Call sheets tab', () => {
   it('is absent for staff', async () => {
     seedCompany(['projects.view', 'locations.view'])
@@ -47,7 +54,7 @@ describe('the Call sheets tab', () => {
     seedCompany(['projects.view', 'projects.edit', 'locations.view', 'callsheets.view', 'callsheets.edit'])
     render(<ProjectDetailPage />)
     await screen.findByText('Fetched project 1000m')
-    fireEvent.click(screen.getByRole('tab', { name: 'Call sheets' }))
+    openDocuments('Call sheets')
     expect(await screen.findByText(/No call sheets yet/)).toBeTruthy()
     expect(vi.mocked(api.get)).toHaveBeenCalledWith('/projects/p1/call-sheets')
   })

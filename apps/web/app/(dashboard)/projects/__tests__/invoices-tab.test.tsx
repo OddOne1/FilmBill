@@ -43,6 +43,13 @@ beforeEach(() => {
   })
 })
 
+/** The project's Documents tab, then the sub tab named (only drawn when there is more than one). */
+function openDocuments(sub: string) {
+  fireEvent.click(screen.getByRole('tab', { name: 'Documents' }))
+  const row = screen.queryByRole('tab', { name: sub })
+  if (row) fireEvent.click(row)
+}
+
 describe('the Invoices tab', () => {
   it('is absent without the invoices permission', async () => {
     seedCompany(['projects.view', 'quotes.view'])
@@ -56,7 +63,7 @@ describe('the Invoices tab', () => {
     seedCompany(['projects.view', 'invoices.view'])
     render(<ProjectDetailPage />)
     await screen.findByText('Fetched project 1000m')
-    fireEvent.click(screen.getByRole('tab', { name: 'Invoices' }))
+    openDocuments('Invoices')
     await waitFor(() => expect(screen.getAllByTestId('invoice-row').length).toBe(2))
     const rows = screen.getAllByTestId('invoice-row').map((r) => r.textContent)
     expect(rows[0]).toContain('AR-2026-0003')
@@ -70,7 +77,7 @@ describe('the Invoices tab', () => {
     seedCompany(['projects.view', 'invoices.view'])
     render(<ProjectDetailPage />)
     await screen.findByText('Fetched project 1000m')
-    fireEvent.click(screen.getByRole('tab', { name: 'Invoices' }))
+    openDocuments('Invoices')
     await screen.findAllByTestId('invoice-row')
     expect((screen.getByTestId('new-invoice') as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByTestId('new-invoice-reason').textContent).toBeTruthy()
@@ -88,7 +95,7 @@ describe('the Invoices tab', () => {
     })
     render(<ProjectDetailPage />)
     await screen.findByText('Fetched project 1000m')
-    fireEvent.click(screen.getByRole('tab', { name: 'Invoices' }))
+    openDocuments('Invoices')
     fireEvent.click(await screen.findByTestId('new-invoice'))
     const select = (await screen.findByRole('combobox', { name: 'Project' })) as HTMLSelectElement
     await waitFor(() => expect(select.querySelectorAll('option').length).toBe(3))

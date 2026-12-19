@@ -459,6 +459,8 @@
   "projects.tab.quotes": "Quotes",
   "projects.tab.invoices": "Invoices",
   "projects.tab.deliverables": "Deliverables",
+  "projects.tab.documents": "Documents",
+  "projects.tab.resources": "People & gear",
   "projects.tabsLabel": "Project",
   "projects.invoices": "Invoices",
   "projects.creditNotes": "Credit notes",

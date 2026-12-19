@@ -41,6 +41,13 @@ beforeEach(() => {
   })
 })
 
+/** The project's Documents tab, then the sub tab named (only drawn when there is more than one). */
+function openDocuments(sub: string) {
+  fireEvent.click(screen.getByRole('tab', { name: 'Documents' }))
+  const row = screen.queryByRole('tab', { name: sub })
+  if (row) fireEvent.click(row)
+}
+
 describe('the Quotes tab', () => {
   it('is absent for staff', async () => {
     seedCompany(['projects.view', 'locations.view'])
@@ -54,7 +61,7 @@ describe('the Quotes tab', () => {
     seedCompany(['projects.view', 'budgets.view', 'quotes.view'])
     render(<ProjectDetailPage />)
     await screen.findByText('Fetched project 1000m')
-    fireEvent.click(screen.getByRole('tab', { name: 'Quotes' }))
+    openDocuments('Quotes')
     expect((await screen.findByTestId('quote-row')).textContent).toContain('AN-2026-0014')
     expect(vi.mocked(api.get)).toHaveBeenCalledWith('/quotes?project_id=p1')
     expect((screen.getByTestId('create-quote') as HTMLButtonElement).disabled).toBe(true)

@@ -326,7 +326,7 @@ describe('deleting and archiving a call sheet', () => {
     expect(stub.calls.posts.some((c) => c.path.endsWith('/discard'))).toBe(false)
     fireEvent.click(await screen.findByTestId('confirm-delete'))
     await waitFor(() => expect(stub.calls.posts.some((c) => c.path === `/call-sheets/${SHEET_ID}/discard`)).toBe(true), WAIT)
-    await waitFor(() => expect(holder.push).toHaveBeenCalledWith(`/projects/${PROJECT_ID}?tab=callsheets`), WAIT)
+    await waitFor(() => expect(holder.push).toHaveBeenCalledWith(`/projects/${PROJECT_ID}?tab=documents&sub=callsheets`), WAIT)
   })
 
   it('a released sheet cannot be deleted, only archived, and archiving can be undone', async () => {

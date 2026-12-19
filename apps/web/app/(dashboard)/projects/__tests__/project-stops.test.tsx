@@ -112,6 +112,13 @@ beforeEach(() => {
 })
 afterEach(() => window.history.replaceState(null, '', '/'))
 
+/** The project's Documents tab, then the sub tab named (only drawn when there is more than one). */
+function openDocuments(sub: string) {
+  fireEvent.click(screen.getByRole('tab', { name: 'Documents' }))
+  const row = screen.queryByRole('tab', { name: sub })
+  if (row) fireEvent.click(row)
+}
+
 describe('Overview', () => {
   it("lists the project's stops under the project's own word", async () => {
     serve([HAMBURG, KOELN], {}, makeProject({ stop_label: 'Drehblock', stop_label_plural: 'Drehblöcke' }))
@@ -161,7 +168,7 @@ describe('Quotes of one stop', () => {
   const open = async () => {
     render(<ProjectDetailPage />)
     await screen.findByTestId('stop-picker')
-    fireEvent.click(screen.getByRole('tab', { name: 'Quotes' }))
+    openDocuments('Quotes')
     await screen.findAllByTestId('quote-row')
   }
   const numbers = () => screen.getAllByTestId('quote-row').map((row) => row.textContent ?? '')
@@ -195,7 +202,7 @@ describe('Quotes of one stop', () => {
     serve([], { '/quotes?project_id=p1': { quotes: [quote('q1', 'AN-2026-0001', null, null)] } })
     render(<ProjectDetailPage />)
     await screen.findByTestId('stops-empty')
-    fireEvent.click(screen.getByRole('tab', { name: 'Quotes' }))
+    openDocuments('Quotes')
     await screen.findAllByTestId('quote-row')
     expect(screen.queryByTestId('stop-name')).toBeNull()
   })

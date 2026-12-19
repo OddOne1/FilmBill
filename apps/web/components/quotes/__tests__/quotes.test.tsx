@@ -287,7 +287,7 @@ describe('deleting a draft quote', () => {
     expect(api.post).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByTestId('confirm-delete'))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/quotes/q1/discard', {}))
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/projects/p1?tab=quotes'))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/projects/p1?tab=documents&sub=quotes'))
   })
 
   it('an owner or admin deletes a withdrawn quote after the question', async () => {
@@ -298,7 +298,7 @@ describe('deleting a draft quote', () => {
     expect(api.post).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByTestId('confirm-delete'))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/quotes/q1/discard', {}))
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/projects/p1?tab=quotes'))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/projects/p1?tab=documents&sub=quotes'))
   })
 
   it('a quote that is not withdrawn has no numbered Delete', async () => {

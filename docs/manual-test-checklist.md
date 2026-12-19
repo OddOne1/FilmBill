@@ -311,3 +311,12 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 31.5 Scroll a long page up and down. *Expect* the top bar stays; the bottom of the page is not hidden behind Safari's address bar.
 - [ ] 31.6 Turn the phone sideways. *Expect* it is still usable; from about the size of an iPad mini the sidebar is back instead of the menu button.
 - [ ] 31.7 *Known, not fixed yet:* Settings pages still have their own narrow menu, tables are cut off at the edge, and the project page's tabs scroll the whole page sideways. These are the next slices (`docs/design/phone-usability.md`); no need to report them.
+
+## 32. The project's tabs, regrouped (new, 2026-12-18)
+- [ ] 32.1 Open a project on the Mac. *Expect* nine tabs: Overview, Calendar, **People & gear**, Time, Locations, Budgets, **Documents**, Deliverables, Settings.
+- [ ] 32.2 Click **Documents**. *Expect* a second row of round buttons under the tabs: Call sheets, Quotes, Invoices (only those you may see). Click each: the same lists as before, with their New buttons. The address shows `?tab=documents&sub=quotes`.
+- [ ] 32.3 Click **People & gear**. *Expect* Crew and Gear underneath, the same screens as the old Crew and Gear tabs. In the calendar open a strip and use **Book gear →**: it lands on People & gear → Gear with that strip marked.
+- [ ] 32.4 Quote page → click the project's name, and delete a draft quote. *Expect* both land on Documents → Quotes. Same for an invoice and a call sheet.
+- [ ] 32.5 An old bookmark such as `/projects/<id>?tab=quotes`. *Expect* it opens Documents → Quotes.
+- [ ] 32.6 On the iPhone: the tab row scrolls sideways with a finger, the open tab is in view, a soft fade shows where there is more, and the page itself no longer scrolls sideways.
+- [ ] 32.7 As staff (no quotes, invoices or call sheet rights): *Expect* no Documents tab at all.

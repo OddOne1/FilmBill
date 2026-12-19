@@ -490,7 +490,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
               credit && doc.source
                 ? `/invoices/${doc.source.id}`
                 : doc.project_id
-                  ? `/projects/${doc.project_id}?tab=invoices`
+                  ? `/projects/${doc.project_id}?tab=documents&sub=invoices`
                   : '/invoices',
             )
           }}
