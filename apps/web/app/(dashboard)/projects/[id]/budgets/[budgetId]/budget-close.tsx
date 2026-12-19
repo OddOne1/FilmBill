@@ -126,7 +126,7 @@ export function CloseBudgetDialog({
   const somethingOver = !!check && (check.lines_over.length > 0 || check.state === 'over_estimate')
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={t('bc.dialogAria')} data-testid="close-dialog" className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-8">
+    <div role="dialog" aria-modal="true" aria-label={t('bc.dialogAria')} data-testid="close-dialog" className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 md:p-8">
       <div className="w-full max-w-xl rounded-lg border border-border bg-bg-primary p-5 shadow-xl">
         <div className="flex items-start justify-between">
           <h2 className="text-base font-semibold text-text-primary">{t('bc.title', { name: budget.name })}</h2>

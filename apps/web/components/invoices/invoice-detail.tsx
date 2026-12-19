@@ -169,7 +169,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
   const title = t(credit ? 'inv.titleCredit' : 'inv.titleInvoice')
   if (loaded && !canView) {
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
         <p className="mt-2 text-sm text-text-secondary">{t('inv.noAccess')}</p>
       </div>
@@ -178,7 +178,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
 
   if (!doc) {
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <BackLink />
         {error ? (
           <p role="alert" className="mt-4 text-sm text-status-error">

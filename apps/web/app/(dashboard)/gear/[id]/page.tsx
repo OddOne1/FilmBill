@@ -40,7 +40,7 @@ export default function OldGearLink() {
 
   if (missing) return <DashboardNotFound />
   return (
-    <div data-testid="gear-redirect" className="flex items-center gap-2 p-8 text-sm text-text-secondary">
+    <div data-testid="gear-redirect" className="flex items-center gap-2 p-4 md:p-8 text-sm text-text-secondary">
       <Loader2 className="h-4 w-4 animate-spin" /> Opening the item in the Catalog…
     </div>
   )

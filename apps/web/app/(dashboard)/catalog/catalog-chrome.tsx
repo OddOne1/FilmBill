@@ -46,7 +46,7 @@ export function CatalogTabs({ current }: { current?: string }) {
   return (
     <nav
       aria-label={t('cat.title')}
-      className="mt-5 flex flex-wrap gap-1 border-b border-border"
+      className="mt-5 flex gap-1 overflow-x-auto whitespace-nowrap border-b border-border md:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {CATALOG_TABS.map((tab) => {
         const active = current ? current === tab.href : pathname.startsWith(tab.href)
@@ -58,8 +58,8 @@ export function CatalogTabs({ current }: { current?: string }) {
             aria-current={active ? 'page' : undefined}
             className={
               active
-                ? 'border-b-2 border-accent px-3 py-2 text-sm font-medium text-text-primary'
-                : 'border-b-2 border-transparent px-3 py-2 text-sm text-text-secondary hover:text-text-primary'
+                ? 'shrink-0 border-b-2 border-accent px-3 py-2 text-sm font-medium text-text-primary max-md:py-3'
+                : 'shrink-0 border-b-2 border-transparent px-3 py-2 text-sm text-text-secondary hover:text-text-primary max-md:py-3'
             }
           >
             {t(tab.key)}
@@ -83,19 +83,19 @@ export function CatalogSettingsNav() {
   const t = useT()
   const pathname = usePathname() ?? ''
   return (
-    <nav aria-label={t('cat.settingsNav')} data-testid="catalog-settings-nav" className="w-44 shrink-0 pt-6">
-      <ul className="space-y-0.5">
+    <nav aria-label={t('cat.settingsNav')} data-testid="catalog-settings-nav" className="w-44 shrink-0 pt-6 max-md:w-full max-md:pt-3">
+      <ul className="space-y-0.5 max-md:flex max-md:gap-2 max-md:space-y-0 max-md:overflow-x-auto max-md:whitespace-nowrap max-md:pb-1">
         {SETTINGS_PAGES.map((page) => {
           const active = pathname.startsWith(page.href)
           return (
-            <li key={page.href}>
+            <li key={page.href} className="max-md:shrink-0">
               <Link
                 href={page.href}
                 aria-current={active ? 'page' : undefined}
                 className={
                   active
-                    ? 'block rounded-md bg-bg-tertiary px-2 py-1.5 text-sm font-medium text-text-primary'
-                    : 'block rounded-md px-2 py-1.5 text-sm text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
+                    ? 'block rounded-md bg-bg-tertiary px-2 py-1.5 text-sm font-medium text-text-primary max-md:rounded-full max-md:border max-md:border-accent max-md:px-3 max-md:py-2.5'
+                    : 'block rounded-md px-2 py-1.5 text-sm text-text-secondary hover:bg-bg-secondary hover:text-text-primary max-md:rounded-full max-md:border max-md:border-border max-md:px-3 max-md:py-2.5'
                 }
               >
                 {t(page.key)}
@@ -130,7 +130,7 @@ export function CatalogReadOnlyNotice() {
 export function CatalogNoAccess({ title }: { title?: string }) {
   const t = useT()
   return (
-    <div className="p-8">
+    <div className="p-4 md:p-8">
       <h1 className="text-lg font-semibold text-text-primary">{title ?? t('cat.title')}</h1>
       <p className="mt-2 text-sm text-text-secondary">{t('cat.noAccess')}</p>
     </div>

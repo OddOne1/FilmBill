@@ -102,7 +102,7 @@ export default function BudgetPage() {
   if (access.refused) return <ProjectsNoAccess title={t('bg.budget')} />
   if (access.budgetsRefused) {
     return (
-      <div className="max-w-3xl p-8">
+      <div className="max-w-3xl p-4 md:p-8">
         <h1 className="text-lg font-semibold text-text-primary">{t('bg.budget')}</h1>
         <BudgetsNoAccess />
       </div>
@@ -161,7 +161,7 @@ export default function BudgetPage() {
 
   return (
     <GlossaryFocusProvider>
-    <div className="p-8">
+    <div className="p-4 md:p-8">
       <Link
         href={`/projects/${params.id}`}
         className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary"

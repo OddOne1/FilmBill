@@ -60,7 +60,7 @@ export function FinanceView() {
   const { can, loaded } = usePermissions()
   if (loaded && !can('reports.view') && !can('finance.view')) {
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <h1 className="text-lg font-semibold text-text-primary">{t('finance.title')}</h1>
         <p className="mt-2 text-sm text-text-secondary">{t('finance.noAccess')}</p>
       </div>
@@ -107,7 +107,7 @@ function FinanceBody() {
   const periodBackwards = Boolean(range.from && range.to && range.from > range.to)
 
   return (
-    <div className="max-w-6xl space-y-4 p-8">
+    <div className="max-w-6xl space-y-4 p-4 md:p-8">
       <div>
         <h1 className="text-lg font-semibold text-text-primary">{t('finance.title')}</h1>
         <p className="text-sm text-text-secondary">{t('finance.intro')}</p>

@@ -49,7 +49,7 @@ export default function CatalogIndex() {
 
   if (refused) return <CatalogNoAccess />
   return (
-    <div data-testid="catalog-index" className="flex items-center gap-2 p-8 text-sm text-text-secondary">
+    <div data-testid="catalog-index" className="flex items-center gap-2 p-4 md:p-8 text-sm text-text-secondary">
       <Loader2 className="h-4 w-4 animate-spin" /> {t('cat.opening')}
     </div>
   )

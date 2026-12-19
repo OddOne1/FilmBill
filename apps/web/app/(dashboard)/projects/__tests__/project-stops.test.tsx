@@ -15,6 +15,12 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }))
 
+// The other sections of the Settings tab have their own tests; here they are
+// stood in by nothing so the page shows only what is under test.
+vi.mock('@/components/time/project-settings', () => ({ ProjectSettings: () => null }))
+vi.mock('@/components/finance/finance-access', () => ({ FinanceAccessSection: () => null }))
+vi.mock('@/components/calendar-sync/project-calendar-sync', () => ({ ProjectCalendarSync: () => null }))
+
 import { api } from '@/lib/api'
 import ProjectDetailPage from '../[id]/page'
 import { BudgetsTab } from '../[id]/budgets-tab'
@@ -132,6 +138,8 @@ describe('Overview', () => {
   it('sends the word for a stop with the rest of the project, and fills the plural of a known word', async () => {
     serve([])
     vi.mocked(api.patch).mockResolvedValue(makeProject() as never)
+    // The word is a setting of the project: it lives in Settings, not on the Overview.
+    window.history.replaceState(null, '', '/projects/p1?tab=settings')
     render(<ProjectDetailPage />)
     const singular = await screen.findByTestId('stop-label-singular')
     fireEvent.change(singular, { target: { value: 'Drehblock' } })

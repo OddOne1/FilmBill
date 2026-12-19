@@ -160,7 +160,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
 
   if (loaded && !canView) {
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <h1 className="text-lg font-semibold text-text-primary">{t('quote.titleOne')}</h1>
         <p className="mt-2 text-sm text-text-secondary">{t('quote.noAccess')}</p>
       </div>
@@ -169,7 +169,7 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
 
   if (!quote) {
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <BackLink />
         {error ? (
           <p role="alert" className="mt-4 text-sm text-status-error">

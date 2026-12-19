@@ -320,3 +320,21 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 32.5 An old bookmark such as `/projects/<id>?tab=quotes`. *Expect* it opens Documents → Quotes.
 - [ ] 32.6 On the iPhone: the tab row scrolls sideways with a finger, the open tab is in view, a soft fade shows where there is more, and the page itself no longer scrolls sideways.
 - [ ] 32.7 As staff (no quotes, invoices or call sheet rights): *Expect* no Documents tab at all.
+
+## 33. Project Overview is a summary; details are in Settings (new, 2026-12-18)
+- [ ] 33.1 Open a project. *Expect* Overview shows cards, not a form: **Project** (client, status, dates, description, notes), **Coming up** (the next production days), **Documents** (for example "3 quotes, 2 waiting for the customer", "4 invoices, 3 open · 2 overdue"), **Deliverables** ("1 of 2 delivered · 1 late"), and the stops below. Each card's link opens its tab.
+- [ ] 33.2 A card you have no right to is not drawn at all (as staff: no Documents card).
+- [ ] 33.3 **Settings** tab. *Expect* the project's name, status, client, dates, description, notes, the word for a stop and Delete project at the top; change the name, Save, the heading above updates.
+- [ ] 33.4 On the iPhone the cards are one column under each other.
+
+## 34. Settings and Catalog settings on the iPhone (new, 2026-12-18)
+- [ ] 34.1 Settings. *Expect* a bar at the top reading "Settings" over the name of the section you are in, with an arrow. Tap it: the list of sections opens (44 px rows). Tap one: the page changes and the list closes.
+- [ ] 34.2 Company, Accounting & tax, Admin. *Expect* the form uses the full width; the little tab rows under the heading (General / Bank accounts, Users / Security / …) scroll sideways with a finger and are not cut off.
+- [ ] 34.3 Catalog → Settings. *Expect* Categories, Units, Rental factors, Import / Export and Try the engine as a row of round buttons above the page that scrolls sideways.
+- [ ] 34.4 Any table wider than the screen (Units, Projects, Contacts …) scrolls sideways inside its own box instead of being cut off.
+- [ ] 34.5 On the Mac nothing changed: Settings still has its column on the left.
+
+## 35. Lists as cards on the iPhone (new, 2026-12-18)
+- [ ] 35.1 Projects, Quotes, Invoices (and a project's Documents → Quotes / Invoices). *Expect* each row is a card: the name or number big on top (tap opens it), the customer under it, then small captions (Client, Status, Dates, Net …) in two columns. No table header, nothing cut off.
+- [ ] 35.2 On the Mac the same lists are tables, unchanged.
+- [ ] 35.3 Page padding. On the iPhone open Contacts, Projects, a quote, an invoice, My schedule. *Expect* text and cards start about 16 px from the screen edge (not 32 px). On the Mac nothing changed.

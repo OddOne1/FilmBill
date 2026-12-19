@@ -78,8 +78,10 @@ describe('the shell in German', () => {
 
   it('names the settings navigation in German', () => {
     render(inGerman(<SettingsLayout>x</SettingsLayout>))
+    // The current section's name and "Einstellungen" are also drawn in the
+    // phone bar, so a word may appear twice: it must appear.
     for (const word of ['Einstellungen', 'Profil', 'Benachrichtigungen', 'Firma', 'Buchhaltung & Steuer', 'Nummernkreise', 'Dokumenttexte', 'Prüfprotokoll', 'Administration']) {
-      expect(screen.getByText(word)).toBeInTheDocument()
+      expect(screen.getAllByText(word).length).toBeGreaterThan(0)
     }
     expect(screen.queryByText('Number series')).not.toBeInTheDocument()
   })

@@ -149,7 +149,7 @@ export default function CompanyMembersPage() {
 
   if (!loaded) {
     return (
-      <div className="flex items-center gap-2 p-8 text-sm text-text-tertiary">
+      <div className="flex items-center gap-2 p-4 md:p-8 text-sm text-text-tertiary">
         <Loader2 className="h-4 w-4 animate-spin" />
         {t('common.loading')}
       </div>
@@ -160,7 +160,7 @@ export default function CompanyMembersPage() {
     // Stated, not blank. Rule 17c: a screen that shows nothing and says
     // nothing is the state this codebase has agreed never to produce.
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <h1 className="text-lg font-semibold text-text-primary">{t('mb.title')}</h1>
         <p className="mt-2 text-sm text-text-secondary">
           {t('mb.noPermission', { company: active?.display_name ?? t('mb.thisCompany') })}
@@ -170,7 +170,7 @@ export default function CompanyMembersPage() {
   }
 
   return (
-    <div className="p-8">
+    <div className="p-4 md:p-8">
       <h1 className="text-lg font-semibold text-text-primary">{t('mb.title')}</h1>
       <p className="mt-1 text-sm text-text-secondary">
         {t('mb.intro', { company: active?.display_name ?? t('mb.thisCompany') })}

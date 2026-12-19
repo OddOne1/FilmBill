@@ -147,7 +147,7 @@ export function QuotesTable({
       )}
       {quotes && quotes.length > 0 && (
         <div className="overflow-x-auto">
-        <table className="w-full text-sm" data-testid="quote-list">
+        <table className="phone-cards w-full text-sm" data-testid="quote-list">
           <thead>
             <tr className="border-b border-border text-left text-xs text-text-tertiary">
               <th className="py-1.5">{t('docs.colNumber')}</th>
@@ -165,15 +165,15 @@ export function QuotesTable({
           <tbody>
             {quotes.map((quote) => (
               <tr key={quote.id} className={`border-b border-border ${ROW}`} data-testid="quote-row">
-                <td className="py-1.5">
+                <td data-primary className="py-1.5">
                   <Link href={`/quotes/${quote.id}`} className={`inline-flex items-center gap-1 text-accent hover:underline ${ROW_LINK}`}>
                     <FileText className="h-3.5 w-3.5" /> {quote.number ?? t('docs.draft')}
                   </Link>
                 </td>
-                <td>{quote.customer_name ?? NO_VALUE}</td>
-                {showProject && <td>{quote.project_name ?? NO_VALUE}</td>}
+                <td data-wide>{quote.customer_name ?? NO_VALUE}</td>
+                {showProject && <td data-label={t('docs.colProject')}>{quote.project_name ?? NO_VALUE}</td>}
                 {showStops && (
-                  <td>
+                  <td data-label={stopColumn!.words.word}>
                     <StopCell
                       projectId={quote.project_id ?? projectId ?? ''}
                       kind="document"
@@ -191,14 +191,14 @@ export function QuotesTable({
                     />
                   </td>
                 )}
-                <td data-testid="quote-budget">{quote.budget_id ? quote.budget_name ?? NO_VALUE : <span className="text-text-tertiary">{t('quotes.noBudget')}</span>}</td>
-                <td>
+                <td data-testid="quote-budget" data-label={t('docs.colBudget')}>{quote.budget_id ? quote.budget_name ?? NO_VALUE : <span className="text-text-tertiary">{t('quotes.noBudget')}</span>}</td>
+                <td data-label={t('docs.colStatus')}>
                   <StatusBadge status={quote.display_status} withdrawn={quote.withdrawn} />
                 </td>
-                <td className="text-right tabular-nums">{formatMoney(quote.net, quote.currency)}</td>
-                <td className="text-right tabular-nums">{formatMoney(quote.gross, quote.currency)}</td>
-                <td className="pl-4">{shortDate(quote.valid_until)}</td>
-                <td>{quote.version}</td>
+                <td data-label={t('docs.colNet')} className="text-right tabular-nums">{formatMoney(quote.net, quote.currency)}</td>
+                <td data-label={t('docs.colGross')} className="text-right tabular-nums">{formatMoney(quote.gross, quote.currency)}</td>
+                <td data-label={t('docs.colValidUntil')} className="pl-4">{shortDate(quote.valid_until)}</td>
+                <td data-phone-hide>{quote.version}</td>
               </tr>
             ))}
           </tbody>

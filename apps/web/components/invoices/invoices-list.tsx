@@ -141,7 +141,7 @@ export function InvoicesTable({
       )}
       {documents && documents.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="invoice-list">
+          <table className="phone-cards w-full text-sm" data-testid="invoice-list">
             <thead>
               <tr className="border-b border-border text-left text-xs text-text-tertiary">
                 <th className="py-1.5">{t('docs.colNumber')}</th>
@@ -158,15 +158,15 @@ export function InvoicesTable({
             <tbody>
               {documents.map((d) => (
                 <tr key={d.id} className={`border-b border-border ${ROW}`} data-testid="invoice-row">
-                  <td className="py-1.5">
+                  <td data-primary className="py-1.5">
                     <Link href={`${base}/${d.id}`} className={`inline-flex items-center gap-1 text-accent hover:underline ${ROW_LINK}`}>
                       <FileText className="h-3.5 w-3.5" /> {d.number ?? t('docs.draft')}
                     </Link>
                   </td>
-                  <td>{d.customer_name ?? NO_VALUE}</td>
-                  {showProject && <td>{d.project_name ?? NO_VALUE}</td>}
+                  <td data-wide>{d.customer_name ?? NO_VALUE}</td>
+                  {showProject && <td data-label={t('docs.colProject')}>{d.project_name ?? NO_VALUE}</td>}
                   {showStops && (
-                    <td>
+                    <td data-label={stopColumn!.words.word}>
                       <StopCell
                         projectId={d.project_id ?? projectId ?? ''}
                         kind="document"
@@ -184,13 +184,13 @@ export function InvoicesTable({
                       />
                     </td>
                   )}
-                  <td>
+                  <td data-label={t('docs.colStatus')}>
                     <InvoiceStatusBadge status={d.display_status} />
                   </td>
-                  <td className="text-right tabular-nums">{formatMoney(d.gross, d.currency)}</td>
-                  {!credit && <td className="text-right tabular-nums">{d.status === 'draft' ? NO_VALUE : formatMoney(d.open, d.currency)}</td>}
-                  <td className="pl-4">{shortDate(d.document_date)}</td>
-                  {!credit && <td>{shortDate(d.due_date)}</td>}
+                  <td data-label={t('docs.colGross')} className="text-right tabular-nums">{formatMoney(d.gross, d.currency)}</td>
+                  {!credit && <td data-label={t('docs.colOpen')} className="text-right tabular-nums">{d.status === 'draft' ? NO_VALUE : formatMoney(d.open, d.currency)}</td>}
+                  <td data-label={t('docs.colDate')} className="pl-4">{shortDate(d.document_date)}</td>
+                  {!credit && <td data-label={t('docs.colDue')}>{shortDate(d.due_date)}</td>}
                 </tr>
               ))}
             </tbody>
