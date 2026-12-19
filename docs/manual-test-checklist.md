@@ -331,4 +331,5 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 34.1 Settings. *Expect* a bar at the top reading "Settings" over the name of the section you are in, with an arrow. Tap it: the list of sections opens (44 px rows). Tap one: the page changes and the list closes.
 - [ ] 34.2 Company, Accounting & tax, Admin. *Expect* the form uses the full width; the little tab rows under the heading (General / Bank accounts, Users / Security / …) scroll sideways with a finger and are not cut off.
 - [ ] 34.3 Catalog → Settings. *Expect* Categories, Units, Rental factors, Import / Export and Try the engine as a row of round buttons above the page that scrolls sideways.
-- [ ] 34.4 On the Mac nothing changed: Settings still has its column on the left.
+- [ ] 34.4 Any table wider than the screen (Units, Projects, Contacts …) scrolls sideways inside its own box instead of being cut off.
+- [ ] 34.5 On the Mac nothing changed: Settings still has its column on the left.

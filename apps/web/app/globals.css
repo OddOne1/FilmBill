@@ -455,3 +455,17 @@ input[type='date']::-webkit-date-and-time-value {
     min-height: 44px;
   }
 }
+
+/* Phone: a table wider than the screen scrolls inside its own box instead of
+   being cut off by whatever contains it (rule P6, the fallback). The lists
+   people use most get a card layout of their own on top of this; every other
+   table, 44 files of them, gets at least this. A table that is already inside
+   an `overflow-x-auto` box is unaffected. */
+@media (max-width: 767px) {
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
