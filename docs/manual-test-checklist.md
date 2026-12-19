@@ -333,3 +333,7 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 34.3 Catalog → Settings. *Expect* Categories, Units, Rental factors, Import / Export and Try the engine as a row of round buttons above the page that scrolls sideways.
 - [ ] 34.4 Any table wider than the screen (Units, Projects, Contacts …) scrolls sideways inside its own box instead of being cut off.
 - [ ] 34.5 On the Mac nothing changed: Settings still has its column on the left.
+
+## 35. Lists as cards on the iPhone (new, 2026-12-18)
+- [ ] 35.1 Projects, Quotes, Invoices (and a project's Documents → Quotes / Invoices). *Expect* each row is a card: the name or number big on top (tap opens it), the customer under it, then small captions (Client, Status, Dates, Net …) in two columns. No table header, nothing cut off.
+- [ ] 35.2 On the Mac the same lists are tables, unchanged.

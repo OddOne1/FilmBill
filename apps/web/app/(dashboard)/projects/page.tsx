@@ -200,7 +200,7 @@ export default function ProjectsPage() {
               : t('projects.empty')}
         </p>
       ) : (
-        <table className="mt-5 w-full text-sm">
+        <table className="phone-cards mt-5 w-full text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs text-text-tertiary">
               <th className="py-2 pr-3 font-medium">{t('projects.colNumber')}</th>
@@ -219,10 +219,10 @@ export default function ProjectsPage() {
                 data-testid="project-row"
                 className={`border-b border-border/60 ${ROW}`}
               >
-                <td className="py-2 pr-3 font-mono text-xs text-text-secondary">
+                <td data-label={t('projects.colNumber')} className="py-2 pr-3 font-mono text-xs text-text-secondary">
                   {project.project_number}
                 </td>
-                <td className="py-2 pr-3">
+                <td data-primary className="py-2 pr-3">
                   <Link
                     href={`/projects/${project.id}`}
                     className={`font-medium text-text-primary hover:underline ${ROW_LINK}`}
@@ -230,18 +230,18 @@ export default function ProjectsPage() {
                     {project.name}
                   </Link>
                 </td>
-                <td className="py-2 pr-3 text-text-secondary">{project.client_name ?? '—'}</td>
-                <td className="py-2 pr-3 text-text-secondary">
+                <td data-label={t('projects.colClient')} className="py-2 pr-3 text-text-secondary">{project.client_name ?? '—'}</td>
+                <td data-label={t('projects.colStatus')} className="py-2 pr-3 text-text-secondary">
                   {labels.status(project.status)}
                 </td>
-                <td className="py-2 pr-3 text-text-secondary">
+                <td data-label={t('projects.colDates')} className="py-2 pr-3 text-text-secondary">
                   {project.start_date}
                   {project.end_date ? ` – ${project.end_date}` : ''}
                 </td>
-                <td className="py-2 pr-3 text-text-secondary">
+                <td data-label={t('projects.colDays')} className="py-2 pr-3 text-text-secondary">
                   {dayCountText(project.day_counts, labels.dayTypeInline) || '—'}
                 </td>
-                <td className="py-2 text-text-secondary">{project.budget_count}</td>
+                <td data-label={t('projects.colBudgets')} className="py-2 text-text-secondary">{project.budget_count}</td>
               </tr>
             ))}
           </tbody>

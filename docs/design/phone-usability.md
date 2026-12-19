@@ -79,13 +79,13 @@ Severity: **A** = cannot do the job on a phone, **B** = can, but badly,
 | Screen | Sev | What it is like at 390 px | Slice |
 |--------|-----|---------------------------|-------|
 | Dashboard | C | Good. Widgets stack to one column; calendar widget readable. Customize button is a full row of its own. | PH9 |
-| Projects list | B | Table clipped after "Status/Dates"; filters stack well. Needs card rows (name, client, status, dates). | PH4 |
+| Projects list | B | **Fixed**: card rows (name, number, client, status, dates). The `phone-cards` class on a table + `data-label` / `data-primary` on cells does it in CSS, so rows, links and tests are the desktop table's own. | PH4 ✓ |
 | Project → Overview | B | Form is fine; tabs are not (F3). | PH5 |
 | Project → Calendar (strips) | B | The month grid works but each cell is 48 px; strips are 20 px high bars with "S." labels and a stray "Start" label overlaps the date; "Add strip" button wraps to two lines. A **week list** (a day per row, strips as chips) is the phone view; the grid stays for desktop. | PH5 |
 | Project → Crew, Time, Gear, Locations, Call sheets, Deliverables, Settings | B | All sit inside the sideways-scrolling page (F3). Individual tab bodies *read only*: crew status table, time grid (days × people) and locations map need their own pass. | PH5 |
 | Budgets (list in tab) | B | Fine once F3 is fixed. | PH5 |
 | **Budget sheet / Costs / Tracking / Extras** | A | The money screen. Name, Amount, Days, Unit, price columns are one wide row; the sheet clips after the second column; 148 tap targets under 36 px, 68 inputs under 16 px. Needs: pinned first column, a compact line "card" for editing one line, 44 px steppers. Biggest slice. | PH7 |
-| Quotes list / Invoices list / Finance | B | Same table pattern as Projects; Finance tiles stack well. | PH4 |
+| Quotes list / Invoices list / Finance | B | Quotes and Invoices **fixed** as cards (same `phone-cards` pattern). Finance tiles stack well; its tables use the scroll fallback. | PH4 ✓ |
 | Quote editor | B | Header and actions fine (buttons wrap into rows). The **lines** already have a phone grid in `globals.css` (`.ql-*`) — good — but the 139 small targets and the finalize/send dialogs need the P3 / P7 pass. Finalized quote and the send window: *read only*. | PH6 |
 | Invoice detail, credit notes, payments, plans | B | *Read only*; shares the quote components. | PH6 |
 | Contacts list | B | Rows readable (Name / Type); the Columns picker, search box (cut to "Name, nur") and the tab strip (F4) need work. The column re-order needs buttons (F12). | PH4 |
