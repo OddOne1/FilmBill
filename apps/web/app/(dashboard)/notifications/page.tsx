@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Bell, Clock, FileText, ShieldCheck, Tag, Users } from 'lucide-react'
+import { Bell, Clock, FileText, ListChecks, MessageSquare, ShieldCheck, Tag, Users } from 'lucide-react'
 import { useNotificationStore } from '@/stores/notification-store'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { formatRelativeTime } from '@/lib/utils'
@@ -22,6 +22,10 @@ const notificationIcons: Record<NotificationType, React.ElementType> = {
   catalog: Tag,
   // TT2: a day recorded above the legal limit.
   project: Clock,
+  // N1: somebody mentioned you in a note, or replied to yours.
+  note: MessageSquare,
+  // N2: a task was assigned to you, or the daily task list.
+  task: ListChecks,
 }
 
 function NotificationItem({ notification }: { notification: Notification }) {

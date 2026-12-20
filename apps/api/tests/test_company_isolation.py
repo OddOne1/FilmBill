@@ -1008,6 +1008,12 @@ CASES: dict[str, object] = {
     "POST /deliverables/{deliverable_id}/rounds": {"body": {"sent_on": "2030-01-01"}},
     "POST /deliverables/{deliverable_id}/rounds/{number}/close": {"body": {"outcome": "approved", "closed_on": "2030-01-02"}},
     "POST /deliverables/{deliverable_id}/delivered": {"body": {"delivered_on": "2030-01-02"}},
+    # N1: notes and mentions. B's project and B's note.
+    "GET /projects/{project_id}/notes": {"body": None},
+    "GET /projects/{project_id}/notes/people": {"body": None},
+    "POST /projects/{project_id}/notes": {"body": {"body": "Stolen"}},
+    "PATCH /projects/{project_id}/notes/{note_id}": {"body": {"body": "Stolen"}},
+    "DELETE /projects/{project_id}/notes/{note_id}": {"body": None},
     # D277: recurring invoices. The list names no row; a schedule and an invoice are B's.
     "GET /recurring-invoices": {"body": None},
     "POST /invoices/{doc_id}/recurring": {"body": {"every_months": 1, "first_run": "2030-01-01"}},
@@ -1093,6 +1099,7 @@ OTHER_COMPANY_ROWS = {
     "{payment_id}": "payment_in_b",
     "{schedule_id}": "recurring_in_b",
     "{deliverable_id}": "deliverable_in_b",
+    "{note_id}": "note_in_b",
     "{entry_id}": "time_entry_in_b",
     "{overtime_sheet_id}": "overtime_sheet_in_b",
     "{sheet_line_id}": "overtime_sheet_line_in_b",
@@ -1362,6 +1369,11 @@ def two_companies(pg_db):
     pg_db.add(deliverable_in_b)
     pg_db.flush()
     pg_db.add(DeliverableRound(company_id=company_b.id, deliverable_id=deliverable_in_b.id, number=1, sent_on=date(2030, 1, 1), outcome="open"))
+    # N1: B's project has a note, so the note id names a real row.
+    from apps.api.models.note import ProjectNote
+
+    note_in_b = ProjectNote(company_id=company_b.id, project_id=project_in_b.id, body="Their secret note")
+    pg_db.add(note_in_b)
     # TT1: B's person worked a day on B's strip.
     from datetime import time as _time
 
@@ -1403,6 +1415,7 @@ def two_companies(pg_db):
         "overtime_sheet_in_b": overtime_sheet_in_b,
         "overtime_sheet_line_in_b": overtime_sheet_line_in_b,
         "deliverable_in_b": deliverable_in_b,
+        "note_in_b": note_in_b,
         "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,
         "invoice_in_b": invoice_in_b,

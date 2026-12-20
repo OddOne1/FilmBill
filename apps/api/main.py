@@ -18,6 +18,7 @@ from .routers import (
     crew,
     crew_assignments,
     time_tracking,
+    notes,
     calendar_connections,
     calendar_sync,
     devices,
@@ -131,6 +132,7 @@ app.include_router(parties.router)
 app.include_router(crew.router)
 app.include_router(crew_assignments.router)
 app.include_router(time_tracking.router)
+app.include_router(notes.router)
 app.include_router(calendar_sync.router)
 app.include_router(calendar_connections.router)
 app.include_router(team.router)

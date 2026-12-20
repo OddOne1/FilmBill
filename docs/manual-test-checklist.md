@@ -338,3 +338,17 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 35.1 Projects, Quotes, Invoices (and a project's Documents → Quotes / Invoices). *Expect* each row is a card: the name or number big on top (tap opens it), the customer under it, then small captions (Client, Status, Dates, Net …) in two columns. No table header, nothing cut off.
 - [ ] 35.2 On the Mac the same lists are tables, unchanged.
 - [ ] 35.3 Page padding. On the iPhone open Contacts, Projects, a quote, an invoice, My schedule. *Expect* text and cards start about 16 px from the screen edge (not 32 px). On the Mac nothing changed.
+
+## 36. Notes and @mentions (new, 2026-12-20)
+- [ ] 36.1 Open a project → **Documents** → **Notes** (the last sub tab). *Expect* an empty list with a sentence, a row of round buttons (All, Project, each stop) and a box at the bottom.
+- [ ] 36.2 Write "Permit for the square is in" and press **Send**. *Expect* the note appears with your name and the time. Press Send with an empty box. *Expect* "This note is empty." and nothing is sent.
+- [ ] 36.3 Type `@` and the first letters of a colleague. *Expect* a short list of colleagues; tap one. *Expect* their name stays in the text; after Send it is shown as a coloured name.
+- [ ] 36.4 Log in as that colleague (or use a second browser). *Expect* the bell shows "<you> mentioned you on <project>", opening it lands on this note, and an email with the text and a button arrives (check Settings → Admin → mail log: kind *notification*). The writer gets neither.
+- [ ] 36.5 Colleague: **Reply** to the note. *Expect* the reply sits under it, and you get "replied to your note".
+- [ ] 36.6 Edit your note and add a second colleague. *Expect* only the new person is told. Edit and remove nobody: nobody is told again.
+- [ ] 36.7 Tick **Management only** and try to mention a staff member. *Expect* a sentence naming them and saying they cannot read it. As staff, the note is not in the list at all.
+- [ ] 36.8 Settings → Notifications → **Mentions and replies**: choose *In the app only*, have yourself mentioned. *Expect* a bell entry and no email. Choose *Off*: neither.
+- [ ] 36.9 Choose a stop in the box's "Add to" list and send. *Expect* the note carries a "Stop: …" tag and the stop's chip shows it.
+- [ ] 36.10 **Remove** one of your notes. *Expect* "This note was removed." stays in the thread and its text is gone. Staff cannot remove somebody else's note; an owner can.
+- [ ] 36.11 On the iPhone: the box sits above the home bar and the keyboard, typing does not zoom the page, the @ button opens the list, buttons are easy to hit with a thumb, and the round buttons scroll sideways.
+- [ ] 36.12 *Known, not built:* a Notes button on a stop's page and on a day in the calendar, mention groups, photos and files in notes.
