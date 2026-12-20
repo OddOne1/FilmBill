@@ -762,6 +762,15 @@ CASES: dict[str, object] = {
     "PATCH /projects/{project_id}/crew/{assignment_id}": {"body": {"days": []}},
     "POST /projects/{project_id}/crew/{assignment_id}/status": {"body": {"status": "booked"}},
     "POST /projects/{project_id}/crew/{assignment_id}/remove": {"body": None},
+    # CL1. Crew confirm links: the producer's side. `{assignment_id}` is B's.
+    "GET /projects/{project_id}/crew-links": {"body": None},
+    "POST /projects/{project_id}/crew/{assignment_id}/link": {"body": None},
+    "POST /projects/{project_id}/crew/{assignment_id}/link/copied": {"body": {"what": "link"}},
+    "POST /projects/{project_id}/crew/{assignment_id}/link/rotate": {"body": None},
+    "POST /projects/{project_id}/crew/{assignment_id}/ask/compose": {"body": None},
+    "POST /projects/{project_id}/crew/{assignment_id}/ask": {
+        "body": {"to": ["anna@example.com"], "subject": "Are you free?", "body": "Please answer."}
+    },
     "POST /projects/{project_id}/crew/status": {
         "body": {"status": "booked", "assignment_ids": ["00000000-0000-0000-0000-000000000000"]}
     },

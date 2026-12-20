@@ -53,6 +53,7 @@ from .gear import GearBooking, GearBookingDay
 from .location import HotelStay, Location, LocationAttachment, ProjectLocation, RestaurantBooking
 from .document_design import DocumentAsset, DocumentLayout, DocumentTheme
 from .call_sheet import CallSheet, CallSheetEvent, CallSheetRevision
+from .crew_link import CrewLink, CrewLinkEvent
 from .dunning import DunningNotice, DunningSettings
 from .recurring import RecurringInvoice
 from .deliverable import Deliverable, DeliverableRound
