@@ -106,7 +106,7 @@ export function CallSheetsList({
         <p className="text-sm text-text-secondary">{t('cs.empty')}</p>
       )}
       {sheets && sheets.length > 0 && (
-        <table className="w-full text-sm" data-testid="call-sheet-list">
+        <table className="phone-cards w-full text-sm" data-testid="call-sheet-list">
           <thead>
             <tr className="border-b border-border text-left text-xs text-text-tertiary">
               <th className="py-1.5">{t('cs.col.name')}</th>
@@ -119,15 +119,15 @@ export function CallSheetsList({
           <tbody>
             {sheets.map((sheet) => (
               <tr key={sheet.id} className={`border-b border-border ${ROW}`} data-testid="call-sheet-row">
-                <td className="py-1.5">
+                <td data-primary className="py-1.5">
                   <Link href={`/projects/${projectId}/call-sheets/${sheet.id}`} className={`inline-flex items-center gap-1 text-accent hover:underline ${ROW_LINK}`}>
                     <FileText className="h-3.5 w-3.5" /> {sheet.name}
                   </Link>
                 </td>
-                <td>{sheet.strip_name}</td>
-                <td>{datesText(sheet.days, t, intl)}</td>
-                <td>{sheet.language === 'de' ? t('cs.lang.de') : t('cs.lang.en')}</td>
-                <td>
+                <td data-label={t('cs.col.strip')}>{sheet.strip_name}</td>
+                <td data-label={t('cs.col.days')}>{datesText(sheet.days, t, intl)}</td>
+                <td data-phone-hide>{sheet.language === 'de' ? t('cs.lang.de') : t('cs.lang.en')}</td>
+                <td data-wide>
                   {sheet.latest_revision ? (
                     <>
                       {t('cs.revision', { number: sheet.latest_revision.number, when: when(sheet.latest_revision.released_at, intl) })}

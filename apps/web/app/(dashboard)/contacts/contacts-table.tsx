@@ -110,6 +110,40 @@ export const DROP: Record<ColumnKey, string> = {
 
 export const MAX_CHIPS = 2
 
+/** On a phone the list is cards (`phone-cards`, see globals.css), and a card
+ *  has room for the name, the type and roles, and a way to reach the person.
+ *  Everything else the column picker offers stays on the desktop table. The
+ *  attributes are read by CSS only. */
+const PHONE: Record<ColumnKey, 'primary' | 'wide' | 'label' | 'hide'> = {
+  name: 'primary',
+  roles: 'wide',
+  type: 'label',
+  email: 'label',
+  phone: 'label',
+  city: 'hide',
+  country: 'hide',
+  number: 'hide',
+  tags: 'hide',
+  created_at: 'hide',
+  vat: 'hide',
+  payment: 'hide',
+  tax_status: 'hide',
+  last_check: 'hide',
+}
+
+function phoneCell(key: ColumnKey, label: string): Record<string, string> {
+  switch (PHONE[key]) {
+    case 'primary':
+      return { 'data-primary': '' }
+    case 'wide':
+      return { 'data-wide': '' }
+    case 'label':
+      return { 'data-label': label }
+    default:
+      return { 'data-phone-hide': '' }
+  }
+}
+
 const STORAGE_KEY = 'filmbill.contacts.hidden-columns'
 const ORDER_STORAGE_KEY = 'filmbill.contacts.column-order'
 /** Where the choice lives inside the signed-in user's `preferences`. */
@@ -457,7 +491,7 @@ export function ColumnPicker({
     onChange({ order: arrayMove(order, from, to), hidden })
   }
   return (
-    <div className="relative">
+    <div className="relative max-md:hidden">
       <button
         type="button"
         data-testid="contacts-columns"
@@ -594,7 +628,7 @@ export function ContactsTable({
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
     <div className="overflow-x-auto rounded-md border border-border">
-      <table data-testid="contacts-table" className="w-full table-auto text-left text-sm">
+      <table data-testid="contacts-table" className="phone-cards w-full table-auto text-left text-sm">
         <thead className="bg-bg-secondary text-xs text-text-tertiary">
           <SortableContext items={keys} strategy={horizontalListSortingStrategy}>
             <tr>
@@ -615,6 +649,7 @@ export function ContactsTable({
                 <td
                   key={column.key}
                   data-testid={`contacts-td-${column.key}-${party.id}`}
+                  {...phoneCell(column.key, t(`ct.col.${column.key}` as MessageKey))}
                   className={`px-3 py-2 ${column.key === 'name' ? 'max-w-[28rem]' : ''} ${DROP[column.key]}`}
                 >
                   {cell(party, column.key, t, intl)}
