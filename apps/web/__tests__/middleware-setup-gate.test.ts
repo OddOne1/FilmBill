@@ -159,7 +159,7 @@ describe('public routes are untouched', () => {
   // middleware.test.ts asserts that the exemption did NOT outlive the
   // route. A public prefix matching nothing is how a hole gets re-opened
   // the day someone adds a page under that name.
-  it.each(['/login', '/setup', '/invite/abc123'])(
+  it.each(['/login', '/setup', '/invite/abc123', '/c/abc123'])(
     'lets %s through with no cookies and no API call',
     async (path) => {
       const res = await middleware(request(path))
