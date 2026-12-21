@@ -28,7 +28,7 @@ Mathias (2026-12-20): not just "spent"; call it something like **pre-allocated**
 | Spent | Invoice or receipt received and booked | Spent | `actual` |
 | Paid | The money has left | (not shown) | actual with `paid_on` |
 
-**Proposal [Guessing]:** the word **"Set aside"** for the first row, with the one-line explanation "Ordered but not invoiced or paid yet. The money is reserved." German **"Reserviert"** [Guessing]. It is a change in the glossary only (D90's rule: one place), so every budget screen and the stop sheet change together. Alternatives to pick from: *Reserved*, *Pre-allocated* (his word, but long in a narrow column), *On order*. "Spent" stays for booked invoices, and a small "of which paid" line appears under it where a person looks at cost, because "booked" and "paid" are the difference between a supplier who is waiting and one who is not.
+**Decided (Mathias, 2026-12-21): "Pre-allocated" in English, "Reserviert" in German.** Built in PO1 follow-up as the glossary word (`gl.ordered_open.label`). The earlier proposal was the word **"Set aside"** for the first row, with the one-line explanation "Ordered but not invoiced or paid yet. The money is reserved." German **"Reserviert"** [Guessing]. It is a change in the glossary only (D90's rule: one place), so every budget screen and the stop sheet change together. Alternatives to pick from: *Reserved*, *Pre-allocated* (his word, but long in a narrow column), *On order*. "Spent" stays for booked invoices, and a small "of which paid" line appears under it where a person looks at cost, because "booked" and "paid" are the difference between a supplier who is waiting and one who is not.
 
 A **draft** purchase order is *not* set aside. Money is only reserved once the order is issued (and approved, if approvals are on). Otherwise typing a draft would move the forecast.
 
@@ -166,12 +166,14 @@ Order proposed, each its own prompt and PR, migrations numbered when built, one 
 
 **Verification each slice must report (CLAUDE.md 13, 17b):** run-and-observed, statically checked, not checked. Specific traps to cover: a **draft order moves no figure** (with a mutation check that shows a real FAIL line, rule 12); `exposure` is unchanged by an order that is issued and then fully invoiced (no double count, D82); a second company's router calls return 404; issuing under concurrent requests leaves the number series gap-free; a rule suggestion is replaced when a person types over it; the OCR worker test runs the real Tesseract on a real image in CI, not a double.
 
-## 12. Open points for Mathias (defaults chosen)
+## 12. Open points for Mathias (answered 2026-12-21)
 
-1. **The word** for the set-aside figure: *Set aside* (default), *Reserved*, *Pre-allocated*, *On order*; and the German.
-2. Should a purchase order show **VAT**, or net only with a "plus VAT" line? Default: net only.
-3. Who may **issue** orders and who may **approve**? Default: anyone with `budgets.edit` issues; approvers are chosen in the rule table; owners and admins always may.
-4. May the person who asks also **approve their own** request? Default: yes, with a setting to forbid it.
-5. Approvals on **supplier invoices** ("approve for payment") in the first release, or only purchase orders? Default: purchase orders first.
-6. A **capture-only** permission so crew can photograph receipts without seeing budgets? Default: yes (`costs.capture`).
-7. Is **one order with lines for several budget lines** right, and can one budget have several orders from the same supplier? Default: yes to both.
+Mathias answered the seven points on 2026-12-21. Where an answer needs a build, the slice is named.
+
+1. **The word** for the set-aside figure. **Answered:** *Pre-allocated* / *Reserviert*. Done in the glossary.
+2. Should a purchase order show **VAT**, or net only with a "plus VAT" line? **Answered:** Mathias wants to see **both net and gross** himself, and accepts that people mostly think in net. Build (PO1b): each line carries a tax code from the company's tax codes (rules are data, no country branches); the order shows net, VAT and gross; the budget and `tracking.py` keep working in net (D84), so the commitment stays the net amount. PO1 as merged is net only.
+3. Who may **issue** orders and who may **approve**? **Answered:** this depends on the user rules the product will have and differs per position, so it is decided later, per role, when approvals (AP1) are built. Until then anyone with `budgets.edit` issues.
+4. May the person who asks also **approve their own** request? **Answered:** a per-role setting, decided with AP1 (same reasoning as point 3).
+5. Approvals on **supplier invoices** ("approve for payment") in the first release, or only purchase orders? **Answered:** correct, purchase orders first.
+6. A **capture-only** permission so crew can photograph receipts without seeing budgets? **Answered:** yes. Crew and anyone without budget rights can also **upload** receipts, not only photograph them. A receipt from a person who cannot edit budgets goes into a **general folder of the project they choose**; a person with budget rights can attach it to a cost from there. Build in RC1 (`costs.capture`, the project's general receipts folder, which uses the document vault's folders).
+7. Is **one order with lines for several budget lines** right, and can one budget have several orders from the same supplier? **Answered:** yes to both (built in PO1).

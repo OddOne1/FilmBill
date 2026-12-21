@@ -64,7 +64,7 @@ export const GLOSSARY: Record<GlossaryId, GlossaryEntry> = {
     explanation: 'Orders and bookings placed with suppliers that have not been invoiced yet.',
   },
   ordered_open: {
-    label: 'Set aside',
+    label: 'Pre-allocated',
     explanation: 'Ordered with suppliers and not yet invoiced: each order less the invoices already received for it, never below zero. Planned for, not paid.',
   },
   spent: {

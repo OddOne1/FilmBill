@@ -2879,7 +2879,7 @@
   "gl.planned.exp": "The cost this was estimated at when the budget was made — the yardstick everything else is measured against.",
   "gl.ordered.label": "Ordered",
   "gl.ordered.exp": "Orders and bookings placed with suppliers that have not been invoiced yet.",
-  "gl.ordered_open.label": "Set aside",
+  "gl.ordered_open.label": "Pre-allocated",
   "gl.ordered_open.exp": "Ordered with suppliers and not yet invoiced: each order less the invoices already received for it, never below zero. Planned for, not paid.",
   "gl.spent.label": "Spent",
   "gl.spent.exp": "Every supplier invoice or receipt booked here, paid or not.",
