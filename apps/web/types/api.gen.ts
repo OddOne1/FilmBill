@@ -16819,6 +16819,55 @@ export interface components {
             rule: string;
         };
         /**
+         * FigureBilled
+         * @description What was invoiced, net of credit notes, and what is left to invoice.
+         */
+        FigureBilled: {
+            /**
+             * Billed Above Sold
+             * @default false
+             */
+            billed_above_sold: boolean;
+            /**
+             * Billed Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            billed_net: string;
+            /**
+             * Credited Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            credited_net: string;
+            /**
+             * Invoiced Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            invoiced_net: string;
+            /**
+             * Open
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            open: string;
+            /**
+             * Overdue
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            overdue: string;
+            /**
+             * Paid
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            paid: string;
+            /** To Bill Net */
+            to_bill_net?: string | null;
+        };
+        /**
          * FigureBudget
          * @description What the stop's counted budget says. `budget_id` is None when the stop
          *     has no budget: the screen says "no budget", never 0.
@@ -16903,6 +16952,21 @@ export interface components {
              */
             paid: string;
         };
+        /**
+         * FigureMargin
+         * @description Margin as money and as a share of sold. Each is None unless every part
+         *     it is built from is visible to this role and exists.
+         */
+        FigureMargin: {
+            /** Forecast Net */
+            forecast_net?: string | null;
+            /** Forecast Percent */
+            forecast_percent?: string | null;
+            /** So Far Net */
+            so_far_net?: string | null;
+            /** So Far Percent */
+            so_far_percent?: string | null;
+        };
         /** FigureQuotes */
         FigureQuotes: {
             /**
@@ -16919,6 +16983,55 @@ export interface components {
              * @example 1250.00
              */
             quoted_net: string;
+        };
+        /**
+         * FigureSold
+         * @description What was promised to the customer ("verkauft"), net.
+         *
+         *     Quotes count first. A budget that was sold without a quote counts at its
+         *     locked price, once, and only when no quote was made from it (`source` says
+         *     which). Accepted extras are billed on top of either (Mathias, 2026-12-18).
+         */
+        FigureSold: {
+            /** Extras Agreed Net */
+            extras_agreed_net?: string | null;
+            /**
+             * From Budget Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            from_budget_net: string;
+            /**
+             * Quoted Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            quoted_net: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "quotes" | "budget" | "none";
+            /** Total Net */
+            total_net?: string | null;
+        };
+        /**
+         * FigureStatus
+         * @description How the stop is doing, decided on the server so the screen never
+         *     compares money. `over`: forecast cost above the cost estimate. `watch`:
+         *     spent at 90 % of the estimate or more. `ok`: neither. `none`: there is
+         *     no budget to judge by (or the role may not see it).
+         */
+        FigureStatus: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "ok" | "watch" | "over" | "none";
+            /** Over By */
+            over_by?: string | null;
+            /** Spent Percent */
+            spent_percent?: string | null;
         };
         /** FinalizeCheck */
         FinalizeCheck: {
@@ -23590,11 +23703,20 @@ export interface components {
          * @description One stop's figures, or the project level's (`stop_id` None).
          */
         StopFigures: {
+            billed?: components["schemas"]["FigureBilled"] | null;
             budget?: components["schemas"]["FigureBudget"] | null;
             invoices?: components["schemas"]["FigureInvoices"] | null;
+            margin?: components["schemas"]["FigureMargin"] | null;
             /** Name */
             name?: string | null;
             quotes?: components["schemas"]["FigureQuotes"] | null;
+            sold?: components["schemas"]["FigureSold"] | null;
+            /**
+             * @default {
+             *       "level": "none"
+             *     }
+             */
+            status: components["schemas"]["FigureStatus"];
             /** Stop Id */
             stop_id?: string | null;
         };
