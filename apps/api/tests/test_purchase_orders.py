@@ -274,3 +274,71 @@ def test_the_openapi_document_has_no_delete_route_for_orders(pg_client):
     for path, ops in paths.items():
         if "purchase-orders" in path:
             assert "delete" not in ops, f"{path} offers DELETE"
+
+
+# ─── Net and gross (PO1b) ───────────────────────────────────────────────────
+
+
+def _codes(world):
+    from apps.api.models.tax import TaxCode
+
+    rows = world["db"].query(TaxCode).filter(TaxCode.company_id == world["company"].id, TaxCode.is_active.is_(True)).order_by(TaxCode.rate.desc()).all()
+    assert len(rows) >= 2, "the seeded Austrian pack should give at least two active codes"
+    return rows
+
+
+def _taxed(world, sheet, code, price="100.00"):
+    return {"description": "Item", "quantity": "1", "unit_price": price, "section_id": sheet["section"]["id"], "tax_code_id": str(code.id)}
+
+
+def test_an_order_whose_lines_all_name_a_tax_code_shows_net_vat_and_gross_from_the_engine(pg_client, world, sheet):
+    high, low = _codes(world)[0], _codes(world)[-1]
+    order = _create(pg_client, world, sheet, lines=[_taxed(world, sheet, high, "100.00"), _taxed(world, sheet, low, "50.00")])
+    expected_vat = (Decimal("100.00") * high.rate / 100) + (Decimal("50.00") * low.rate / 100)
+    assert order["total"] == "150.00"
+    assert Decimal(order["vat"]) == expected_vat.quantize(Decimal("0.01"))
+    assert Decimal(order["gross"]) == Decimal("150.00") + Decimal(order["vat"])
+    assert order["lines"][0]["tax_code"] == high.code
+    # The budget still sets aside the NET amount (D84).
+    issued = _post(pg_client, world, f"/purchase-orders/{order['id']}/issue")
+    commitments = [world["db"].get(BudgetCommitment, uuid.UUID(l["commitment_id"])) for l in issued["lines"]]
+    assert sum(c.amount for c in commitments) == Decimal("150.00"), "the budget must be charged net, never gross"
+    assert issued["gross"] == order["gross"]
+
+
+def test_vat_is_unknown_not_zero_while_any_line_names_no_tax_code(pg_client, world, sheet):
+    code = _codes(world)[0]
+    order = _create(pg_client, world, sheet, lines=[_taxed(world, sheet, code), {"description": "Tape", "quantity": "1", "unit_price": "5", "section_id": sheet["section"]["id"]}])
+    assert order["vat"] is None and order["gross"] is None and order["total"] == "105.00"
+
+
+def test_an_issued_orders_vat_does_not_follow_a_rate_edited_later(pg_client, world, sheet):
+    code = _codes(world)[0]
+    order = _create(pg_client, world, sheet, lines=[_taxed(world, sheet, code, "100.00")])
+    issued = _post(pg_client, world, f"/purchase-orders/{order['id']}/issue")
+    before = issued["vat"]
+    code.rate = Decimal("5.0000")
+    world["db"].commit()
+    after = pg_client.get(f"/purchase-orders/{order['id']}", headers=_h(world)).json()
+    assert after["vat"] == before, "a later rate change rewrote an issued order"
+
+
+def test_a_tax_code_of_another_company_is_not_found_and_a_switched_off_one_is_refused(pg_client, world, sheet):
+    from apps.api.models.tax import TaxCode
+
+    other = world["db"].query(TaxCode).filter(TaxCode.company_id == world["other"].id).first()
+    if other is not None:
+        _create(pg_client, world, sheet, expect=404, lines=[{"description": "x", "quantity": "1", "unit_price": "1", "section_id": sheet["section"]["id"], "tax_code_id": str(other.id)}])
+    off = _codes(world)[-1]
+    off.is_active = False
+    world["db"].commit()
+    refused = pg_client.post(
+        f"/projects/{world['project']['id']}/purchase-orders", headers=_h(world),
+        json=_body(world, sheet, lines=[_taxed(world, sheet, off)]),
+    )
+    assert refused.status_code == 409 and off.code in refused.json()["detail"]
+
+
+def test_the_list_offers_the_active_tax_codes_for_the_form(pg_client, world, sheet):
+    listed = pg_client.get(f"/projects/{world['project']['id']}/purchase-orders", headers=_h(world, "producer")).json()
+    assert {c["code"] for c in listed["tax_codes"]} == {c.code for c in _codes(world)}

@@ -13,6 +13,7 @@ Nothing here computes money (rule 2): a line's amount is the service's
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
@@ -21,6 +22,7 @@ from ..database import get_db
 from ..middleware.company import Membership, require
 from ..models.party import Party
 from ..models.project import BudgetLine, BudgetSection
+from ..models.tax import TaxCode
 from ..models.purchase_order import PurchaseOrder
 from ..schemas.purchase_order import (
     PurchaseOrderCancel,
@@ -29,8 +31,10 @@ from ..schemas.purchase_order import (
     PurchaseOrderList,
     PurchaseOrderOut,
     PurchaseOrderUpdate,
+    PurchaseOrderTaxCode,
 )
 from ..services import purchase_order_service as service
+from ..services.permissions import scoped
 from . import quotes as base
 
 router = APIRouter(tags=["budgets"])
@@ -52,9 +56,13 @@ def _out(db: Session, rows: list[PurchaseOrder]) -> list[PurchaseOrderOut]:
     budget_lines = {
         b.id: b.description for b in db.query(BudgetLine).filter(BudgetLine.id.in_({l.line_id for l in all_lines if l.line_id}))
     } if any(l.line_id for l in all_lines) else {}
+    code_ids = {l.tax_code_id for l in all_lines if l.tax_code_id}
+    codes = {c.id: c for c in db.query(TaxCode).filter(TaxCode.id.in_(code_ids))} if code_ids else {}
     out = []
     for row in rows:
         mine = lines[row.id]
+        frozen = (row.snapshot or {}).get("vat") if row.status != "draft" else None
+        taxed = (Decimal(frozen["vat"]), Decimal(frozen["gross"])) if frozen else service.vat_of(db, mine)
         status_word = service.effective_status(row, [commitments[l.id] for l in mine if l.id in commitments])
         out.append(
             PurchaseOrderOut(
@@ -63,12 +71,15 @@ def _out(db: Session, rows: list[PurchaseOrder]) -> list[PurchaseOrderOut]:
                 order_date=row.order_date, delivery_note=row.delivery_note, payment_terms=row.payment_terms,
                 notes_to_supplier=row.notes_to_supplier, cancel_reason=row.cancel_reason, issued_at=row.issued_at,
                 cancelled_at=row.cancelled_at, total=service.total_of(mine), created_at=row.created_at,
+                vat=taxed[0] if taxed else None, gross=taxed[1] if taxed else None,
                 lines=[
                     PurchaseOrderLineOut(
                         id=l.id, position=l.position, description=l.description, quantity=l.quantity, unit=l.unit,
                         unit_price=l.unit_price, amount=l.amount, section_id=l.section_id,
                         section_name=sections.get(l.section_id), line_id=l.line_id,
                         line_description=budget_lines.get(l.line_id) if l.line_id else None,
+                        tax_code_id=l.tax_code_id, tax_code=codes[l.tax_code_id].code if l.tax_code_id else None,
+                        tax_rate=codes[l.tax_code_id].rate if l.tax_code_id else None,
                         commitment_id=commitments[l.id].id if l.id in commitments else None,
                     )
                     for l in mine
@@ -89,7 +100,13 @@ def _order(db: Session, membership: Membership, order_id: uuid.UUID) -> Purchase
 def list_orders(project_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
     if service.project_of(db, membership, project_id) is None:
         base._not_found()
-    return PurchaseOrderList(orders=_out(db, service.for_project(db, membership, project_id)))
+    options = (
+        scoped(db.query(TaxCode), membership).filter(TaxCode.is_active.is_(True)).order_by(TaxCode.code).all()
+    )
+    return PurchaseOrderList(
+        orders=_out(db, service.for_project(db, membership, project_id)),
+        tax_codes=[PurchaseOrderTaxCode(id=c.id, code=c.code, name=c.name, rate=c.rate) for c in options],
+    )
 
 
 @router.get("/purchase-orders/{order_id}", response_model=PurchaseOrderOut)

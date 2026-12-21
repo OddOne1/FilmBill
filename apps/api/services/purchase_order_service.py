@@ -27,10 +27,12 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from ..billing.calc import CalcDocument, Line, apply_vat, calculate
 from ..core.money import multiply, quantize_amount
 from ..models.company import Company
 from ..models.party import Party
 from ..models.project import Budget, BudgetCommitment, Project
+from ..models.tax import TaxCode
 from ..models.purchase_order import PO_DOCUMENT_TYPE, PurchaseOrder, PurchaseOrderLine
 from . import audit
 from . import budget_service
@@ -88,6 +90,28 @@ def commitments_by_line(db: Session, line_ids: list[uuid.UUID]) -> dict[uuid.UUI
 
 def total_of(lines: list[PurchaseOrderLine]) -> Decimal:
     return sum((l.amount for l in lines), Decimal("0.00"))
+
+
+def vat_of(db: Session, lines: list[PurchaseOrderLine]) -> Optional[tuple[Decimal, Decimal]]:
+    """`(vat, gross)` for the order, worked out by the calc engine, or None.
+
+    None while there is no line or any line names no tax code: nobody has said
+    what VAT applies, and 0 would be a decision this function may not make.
+    The engine taxes the sum of each tax code's nets, once, like every
+    document does (SCOPE 5.6), so an order's VAT never disagrees by a cent
+    with the invoice that later settles it.
+    """
+    if not lines or any(l.tax_code_id is None for l in lines):
+        return None
+    codes = {c.id: c for c in db.query(TaxCode).filter(TaxCode.id.in_({l.tax_code_id for l in lines}))}
+    document = CalcDocument(
+        children=tuple(
+            Line(id=str(l.id), unit_price=l.unit_price, quantity=l.quantity, tax_ref=str(l.tax_code_id)) for l in lines
+        )
+    )
+    result = calculate(document)
+    vat = apply_vat(result, {str(i): c.rate for i, c in codes.items()})
+    return vat.vat, vat.gross
 
 
 def effective_status(row: PurchaseOrder, commitments: list[BudgetCommitment]) -> str:
@@ -148,8 +172,18 @@ def _build_lines(db: Session, budget: Budget, lines: list) -> list[dict]:
             raise LookupError("section") from None
         except tracking.TrackingError as error:
             raise QuoteConflict(str(error)) from None
+        tax_code_id = getattr(item, "tax_code_id", None)
+        if tax_code_id is not None:
+            code = db.query(TaxCode).filter(TaxCode.id == tax_code_id, TaxCode.company_id == budget.company_id).first()
+            if code is None:
+                raise LookupError("tax code")
+            if not code.is_active:
+                raise QuoteConflict(
+                    f"Line {position + 1} of this order uses the tax code {code.code}, which is switched off. Choose another tax code."
+                )
         built.append(
             {
+                "tax_code_id": tax_code_id,
                 "position": position,
                 "description": description[:500],
                 "quantity": item.quantity,
@@ -254,6 +288,15 @@ def issue(db: Session, membership, row: PurchaseOrder, *, actor: audit.Actor) ->
         },
         "payment_terms": locked.payment_terms,
     }
+    taxed = vat_of(db, lines)
+    if taxed is not None:
+        # Frozen with the order (rule 4): a rate edited later must not rewrite what was ordered.
+        rates = {c.id: c for c in db.query(TaxCode).filter(TaxCode.id.in_({l.tax_code_id for l in lines}))}
+        locked.snapshot = {
+            **locked.snapshot,
+            "vat": {"vat": format(taxed[0], "f"), "gross": format(taxed[1], "f"),
+                    "rates": {c.code: format(c.rate, "f") for c in rates.values()}},
+        }
     db.flush()
     for line in lines:
         try:
