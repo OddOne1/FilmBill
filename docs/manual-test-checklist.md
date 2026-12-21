@@ -408,3 +408,13 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 44.13 On the iPhone: the card's tick boxes and buttons are easy to hit with a thumb, typing does not zoom the page, the date field opens the date picker, the Overview scrolls normally.
 - [ ] 44.14 *Known, not built:* turning a note into a task, mention groups, push messages, files on a task.
 
+## 45. Project in numbers on the Overview (new, 2026-12-21)
+- [ ] 45.1 Open a project that has days, a few people and some gear → **Overview**. *Expect* under the money card a card **Project in numbers** with Shoot days, Travel days, Stops, People in the team, Gear and so on. Compare Shoot days with the calendar by counting by hand.
+- [ ] 45.2 *Expect* a tile that would read 0 (no travel days, no hotel) is not shown at all. Shoot days always is.
+- [ ] 45.3 Decline one booked person's day, or cancel a gear booking. *Expect* the people / gear numbers go down after a reload; a declined person is not counted.
+- [ ] 45.4 Open a project with no days. *Expect* one sentence saying there are no days yet, no wall of zeros.
+- [ ] 45.5 Log in as a person who is linked to a crew contact and booked on this project. *Expect* a line "You are booked on N days, from … to …". A login with no booking sees no such line.
+- [ ] 45.6 Log in as staff. *Expect* no hotel nights tile. Log in as the tax advisor: the project (if visible at all) shows only days and stops.
+- [ ] 45.7 On the iPhone: the tiles sit two to a row, text is readable, nothing runs off the screen.
+- [ ] 45.8 *Guessed:* "personal information" is read as your own days. Tell me if you meant something else, and which further numbers you want (tasks, notes, documents).
+

@@ -8837,6 +8837,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Numbers
+         * @description How many shoot days, travel days, stops, people, items of gear and
+         *     places the project has, and the caller's own days. A part the caller has no
+         *     right to see is null.
+         */
+        get: operations["project_numbers_projects__project_id__numbers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/purchase-orders": {
         parameters: {
             query?: never;
@@ -21192,6 +21214,91 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * NumbersDays
+         * @description The project's active production days, by kind.
+         */
+        NumbersDays: {
+            /** First Date */
+            first_date?: string | null;
+            /** Last Date */
+            last_date?: string | null;
+            /** Off */
+            off: number;
+            /** Office */
+            office: number;
+            /** Post */
+            post: number;
+            /** Prep */
+            prep: number;
+            /** Shoot */
+            shoot: number;
+            /** Span Days */
+            span_days?: number | null;
+            /** Total */
+            total: number;
+            /** Travel */
+            travel: number;
+            /** Wrap */
+            wrap: number;
+        };
+        /** NumbersGear */
+        NumbersGear: {
+            /** Booked */
+            booked: number;
+            /** Item Days */
+            item_days: number;
+            /** Items */
+            items: number;
+            /** Scheduled */
+            scheduled: number;
+        };
+        /** NumbersPlaces */
+        NumbersPlaces: {
+            /** Hotel Nights */
+            hotel_nights?: number | null;
+            /** Hotel Stays */
+            hotel_stays?: number | null;
+            /** Locations */
+            locations: number;
+        };
+        /** NumbersStops */
+        NumbersStops: {
+            /** Active */
+            active: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Done */
+            done: number;
+        };
+        /** NumbersTeam */
+        NumbersTeam: {
+            /** Booked */
+            booked: number;
+            /** Declined */
+            declined: number;
+            /** People */
+            people: number;
+            /** Person Days */
+            person_days: number;
+            /** Scheduled */
+            scheduled: number;
+        };
+        /**
+         * NumbersYou
+         * @description The caller's own part in this project, when their login is linked to a
+         *     crew contact. Never anybody else's.
+         */
+        NumbersYou: {
+            /** Booked Days */
+            booked_days: number;
+            /** Days */
+            days: number;
+            /** First Date */
+            first_date?: string | null;
+            /** Last Date */
+            last_date?: string | null;
+        };
         /** OutOfOrder */
         OutOfOrder: {
             /** Latest Date */
@@ -22847,6 +22954,17 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+        };
+        /** ProjectNumbers */
+        ProjectNumbers: {
+            /** Call Sheets */
+            call_sheets?: number | null;
+            days?: components["schemas"]["NumbersDays"] | null;
+            gear?: components["schemas"]["NumbersGear"] | null;
+            places?: components["schemas"]["NumbersPlaces"] | null;
+            stops?: components["schemas"]["NumbersStops"] | null;
+            team?: components["schemas"]["NumbersTeam"] | null;
+            you?: components["schemas"]["NumbersYou"] | null;
         };
         /** ProjectPage */
         ProjectPage: {
@@ -42622,6 +42740,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_numbers_projects__project_id__numbers_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectNumbers"];
+                };
             };
             /** @description Validation Error */
             422: {

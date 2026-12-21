@@ -29,6 +29,7 @@ from ..middleware.company import Membership, require
 from ..models.document import Document
 from ..models.party import Party
 from ..models.project import Budget, Project, ProjectBlock, ProjectStop
+from ..schemas.project_numbers import ProjectNumbers
 from ..schemas.project_stop import (
     ProjectFigures,
     StopDuplicate,
@@ -42,7 +43,7 @@ from ..schemas.project_stop import (
     StopResponse,
     StopUpdate,
 )
-from ..services import audit, project_stop_figures as figures, project_stop_service as stops
+from ..services import audit, project_numbers_service as numbers, project_stop_figures as figures, project_stop_service as stops
 from ..services.permissions import scoped
 from .projects import _project_or_404
 
@@ -395,6 +396,19 @@ def project_figures(
     for everything together. A part the caller has no right to see is null."""
     project = _project_or_404(db, membership, project_id)
     return figures.project_figures(db, membership, project)
+@router.get("/projects/{project_id}/numbers", response_model=ProjectNumbers)
+def project_numbers(
+    project_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("projects.view")),
+):
+    """How many shoot days, travel days, stops, people, items of gear and
+    places the project has, and the caller's own days. A part the caller has no
+    right to see is null."""
+    project = _project_or_404(db, membership, project_id)
+    return numbers.project_numbers(db, membership, project)
+
+
 @router.post(
     "/projects/{project_id}/stops/{stop_id}/duplicate",
     response_model=StopDuplicateResponse,
