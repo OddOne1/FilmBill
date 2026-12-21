@@ -67,7 +67,7 @@ class TestTheKnownCategories:
         only is either a control that does nothing or a gate the user cannot
         see — both are the bug this module exists to prevent. Change this
         line and the settings page together."""
-        assert CATEGORIES == frozenset({"mentions"})
+        assert CATEGORIES == frozenset({"mentions", "tasks"})
 
     def test_every_category_name_is_therefore_ungated(self):
         """Not "off". An unknown category must pass, or the day someone

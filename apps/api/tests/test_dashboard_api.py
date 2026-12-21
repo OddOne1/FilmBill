@@ -72,7 +72,7 @@ def _types(body):
 def test_a_person_who_never_customized_gets_the_default_of_their_role(pg_client, world):
     owner = _get(pg_client, world)
     assert owner["is_default"] is True
-    assert _types(owner) == ["todos", "calendar", "budget_overview", "my_schedule", "notifications"]
+    assert _types(owner) == ["todos", "my_tasks", "calendar", "budget_overview", "my_schedule", "notifications"]
 
     advisor = _get(pg_client, world, user=_member(world, CompanyRole.tax_advisor))
     assert advisor["is_default"] is True
@@ -161,7 +161,7 @@ def test_reset_returns_to_the_default_and_removes_the_row(pg_client, world):
     response = pg_client.delete("/dashboard", headers=_h(world))
     assert response.status_code == 200, response.text
     assert response.json()["is_default"] is True
-    assert _types(response.json()) == ["todos", "calendar", "budget_overview", "my_schedule", "notifications"]
+    assert _types(response.json()) == ["todos", "my_tasks", "calendar", "budget_overview", "my_schedule", "notifications"]
     assert world["db"].query(UserDashboard).count() == 0
 
 
@@ -184,7 +184,7 @@ def test_one_layout_per_person_and_per_company(pg_client, world):
     # there they are staff, so the default is the staff default.
     elsewhere = _get(pg_client, world, company="other")
     assert elsewhere["is_default"] is True
-    assert _types(elsewhere) == ["calendar", "my_schedule", "notifications"]
+    assert _types(elsewhere) == ["my_tasks", "calendar", "my_schedule", "notifications"]
 
     # Saving there does not touch the first company's layout.
     _put(pg_client, world, [_w("z", "notifications", "S")], company="other")

@@ -170,6 +170,7 @@ def test_the_schedule_is_exactly_what_is_meant_to_be_scheduled(celery_app):
     assert set(celery_app.conf.beat_schedule) == {
         "tax-id-checks-run-due", "mail-log-prune", "recurring-invoices-run-due", "calendar-push-run-all",
         "callsheet-approvals-run-due",
+        "task-digest-run-due",
     }
 
     # M1: the mail log's 90-day retention, daily, on the maintenance worker
@@ -184,6 +185,13 @@ def test_the_schedule_is_exactly_what_is_meant_to_be_scheduled(celery_app):
     assert recurring["task"] == "recurring_invoices.run_due"
     assert recurring["schedule"] == 3600.0
     assert _queue_for(celery_app, "recurring_invoices.run_due") == "maintenance"
+
+    # N2: the daily task reminder, every 15 minutes, on the maintenance worker. The
+    # task name in the schedule is the one the worker registers (a mismatch is
+    # a job that is dispatched and never answered).
+    digest = celery_app.conf.beat_schedule["task-digest-run-due"]
+    assert digest["task"] == "task_digest.run_due" and digest["schedule"] == 900.0
+    assert _queue_for(celery_app, "task_digest.run_due") == "maintenance"
 
     entry = celery_app.conf.beat_schedule["tax-id-checks-run-due"]
     assert entry["task"] == "tax_id_checks.run_due"

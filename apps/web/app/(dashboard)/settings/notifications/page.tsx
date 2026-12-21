@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Bell, Loader2, MessageSquare } from "lucide-react";
+import { Bell, ListChecks, Loader2, MessageSquare } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
 import { useT } from "@/components/shared/i18n-provider";
@@ -121,6 +121,32 @@ export default function NotificationsPage() {
               aria-label={t("notifs.mentions")}
               value={prefs.mentions ?? "all_on"}
               onChange={(e) => updatePref("mentions", e.target.value)}
+              className="mt-3 w-full max-w-xs rounded-md border border-border bg-bg-tertiary px-3 py-1.5 text-base md:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent"
+            >
+              <option value="all_on">{t("notifs.catAll")}</option>
+              <option value="in_app">{t("notifs.catInApp")}</option>
+              <option value="all_off">{t("notifs.catOff")}</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      {/* Tasks (N2): a task given to you, your task ticked by a colleague,
+          and the daily task reminder. */}
+      <section className="space-y-4">
+        <div className="flex items-start gap-3 p-4 rounded-lg border border-border bg-bg-secondary">
+          <ListChecks className="h-5 w-5 text-text-secondary mt-0.5" />
+          <div className="flex-1">
+            <h3 className="text-sm font-medium text-text-primary">
+              {t("notifs.tasks")}
+            </h3>
+            <p className="text-xs text-text-tertiary mt-1">
+              {t("notifs.tasksText")}
+            </p>
+            <select
+              aria-label={t("notifs.tasks")}
+              value={prefs.tasks ?? "all_on"}
+              onChange={(e) => updatePref("tasks", e.target.value)}
               className="mt-3 w-full max-w-xs rounded-md border border-border bg-bg-tertiary px-3 py-1.5 text-base md:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent"
             >
               <option value="all_on">{t("notifs.catAll")}</option>

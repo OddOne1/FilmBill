@@ -18,6 +18,7 @@ first company is an installation nobody can use.
 
 import uuid
 from datetime import datetime
+from datetime import time as dtime
 from enum import Enum as PyEnum
 from typing import Any, Optional
 
@@ -31,6 +32,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Time,
     UniqueConstraint,
     func,
 )
@@ -138,6 +140,11 @@ class Company(Base):
     #: `site_settings.timezone`, which is about when the maintenance jobs
     #: run: one installation can host companies in two countries.
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, server_default="UTC")
+    #: N2: when the daily task reminder goes out (local time in `timezone`)
+    #: and how many days ahead "coming up" looks. A project may override both
+    #: and its own time zone (`projects.task_reminder_*`).
+    task_reminder_time: Mapped[dtime] = mapped_column(Time, nullable=False, server_default="07:00")
+    task_reminder_lead_days: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     #: S3 key, not a URL. Browser-facing URLs are minted by the presign
     #: client at read time (CLAUDE.md rule 16); storing one here would freeze
     #: an endpoint into the database and break the moment it changes.

@@ -12,6 +12,7 @@ import {
   SaveRow,
 } from '@/components/settings/company-section'
 import { usePermissions } from '@/hooks/use-permissions'
+import { ReminderForm } from '@/components/tasks/reminder-form'
 import { useCompanyStore } from '@/stores/company-store'
 import { ITEM_KINDS, kindLabel } from '@/lib/item-kinds'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
@@ -293,6 +294,13 @@ export default function CompanyGeneralPage() {
       </form>
 
       {allowed && <DefaultProductionFee companyId={activeCompanyId} />}
+
+      {allowed && (
+        <section data-testid="task-reminder-settings" className="mt-8 space-y-3 border-t border-border pt-6">
+          <h2 className="text-sm font-medium text-text-primary">{t('tk.rem.companyTitle')}</h2>
+          <ReminderForm scope="company" />
+        </section>
+      )}
 
       {changingCountry && (
         <ChangeCountryDialog
