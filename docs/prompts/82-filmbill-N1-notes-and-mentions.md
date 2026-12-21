@@ -1,6 +1,6 @@
-# 81 — N1: Notes and @mentions
+# 82 — N1: Notes and @mentions
 
-Written by Claude from Mathias's answers of 2026-12-18. Design: `docs/design/notes-and-tasks.md`; decision D302. All of CLAUDE.md applies. Built on the phone shell (PH1) and the Documents sub tabs (PH5).
+Written by Claude from Mathias's answers of 2026-12-18. Design: `docs/design/notes-and-tasks.md`; decision D303. All of CLAUDE.md applies. Built on the phone shell (PH1) and the Documents sub tabs (PH5).
 
 1. **Migration 0068.** `project_notes` (project, stop or day, parent, author, body, management_only, soft delete), `note_mentions`, enum values `note` and `task`.
 2. **API.** `routers/notes.py`, `services/note_service.py`: list (project / stop with its days / day), people who may be mentioned, create, edit (author), remove (author, owner, admin). Permission keys `notes.view`, `notes.edit`.
