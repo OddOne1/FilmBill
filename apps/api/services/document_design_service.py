@@ -25,9 +25,10 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..billing import documents as engine
+from ..billing.documents import letter as letter_engine
 from ..config import settings as app_settings
 from ..models.company import Company
-from ..models.document_design import DocumentAsset, DocumentLayout, DocumentTheme
+from ..models.document_design import DocumentAsset, DocumentLayout, DocumentLayoutAssignment, DocumentTheme
 from ..models.site_settings import SiteSettings
 from . import audit, document_images, s3_service
 from .document_fonts import bundled_fonts
@@ -586,4 +587,91 @@ def preview(db: Session, membership, body: dict) -> engine.Rendered:
         engine.sample_data(content, size),
         render_assets(db, membership, content["rows"]),
         bundled_fonts(),
+    )
+
+
+# ─── letter mode: which layout a document is printed in (DD1) ───────────────
+
+
+@dataclass
+class LetterChoice:
+    """The layout and theme a quote, invoice or credit note is printed with,
+    and what finalize stores about it (`document_versions.layout_snapshot`)."""
+
+    layout: dict
+    theme: dict
+    source: str  # "default" | "assigned"
+    layout_id: Optional[str] = None
+    layout_version: Optional[int] = None
+
+    def snapshot(self) -> dict:
+        return {
+            "source": self.source,
+            "layout_id": self.layout_id,
+            "layout_version": self.layout_version,
+            "layout": copy.deepcopy(self.layout),
+            "theme": copy.deepcopy(self.theme),
+        }
+
+
+def letter_content(row: DocumentLayout) -> dict:
+    """A stored letter layout as the engine reads it."""
+    return {
+        "schema_version": row.schema_version,
+        "kind": "letter",
+        "page": dict(row.page or {}),
+        "blocks": copy.deepcopy(row.rows or []),
+    }
+
+
+def assigned_layout_row(db: Session, company_id: uuid.UUID, doc_type: str, language: Optional[str]) -> Optional[DocumentLayout]:
+    """The company's layout for this type: the one for the document's own
+    language first, then the one for any language, else None (the default)."""
+    rows = (
+        db.query(DocumentLayoutAssignment)
+        .filter(
+            DocumentLayoutAssignment.company_id == company_id,
+            DocumentLayoutAssignment.doc_type == doc_type,
+            DocumentLayoutAssignment.is_active.is_(True),
+        )
+        .all()
+    )
+    by_language = {row.language: row for row in rows}
+    chosen = by_language.get(language) or by_language.get(None)
+    if chosen is None:
+        return None
+    return (
+        db.query(DocumentLayout)
+        .filter(DocumentLayout.id == chosen.layout_id, DocumentLayout.company_id == company_id)
+        .first()
+    )
+
+
+def letter_choice(db: Session, company_id: uuid.UUID, doc_type: str, language: Optional[str]) -> LetterChoice:
+    """What a document of this type and language is printed with.
+
+    Raises `DesignError` with a sentence when the company's own layout can no
+    longer print this document — archived, or missing a block the law
+    requires since the rules were written — so a document is never printed
+    in a layout that would make it invalid. The default layout cannot fail."""
+    row = assigned_layout_row(db, company_id, doc_type, language)
+    if row is None:
+        return LetterChoice(layout=letter_engine.default_layout(doc_type), theme=theme_content(default_theme_row(db, company_id)), source="default")
+    noun = {"quote": "quote", "invoice": "invoice", "credit_note": "credit note"}.get(doc_type, doc_type)
+    how_to = "Change the layout in Settings, Design, or take it off this document type so the standard layout is used."
+    if not row.is_active or row.kind != "letter":
+        raise DesignError(f"Your company's {noun} layout “{row.name}” cannot be used because it is archived. {how_to}")
+    content = letter_content(row)
+    problems = letter_engine.layout_problems(content, doc_type, letter_engine.BLOCK_LABELS)
+    if problems:
+        raise DesignError(f"Your company's {noun} layout “{row.name}” cannot print this {noun}. {problems[0]} {how_to}")
+    theme_row = None
+    if row.theme_id:
+        theme_row = db.query(DocumentTheme).filter(DocumentTheme.id == row.theme_id, DocumentTheme.company_id == company_id, DocumentTheme.is_active.is_(True)).first()
+    return LetterChoice(
+        layout=content,
+        theme=theme_content(theme_row or default_theme_row(db, company_id)),
+        source="assigned",
+        layout_id=str(row.id),
+        layout_version=row.version,
     )
