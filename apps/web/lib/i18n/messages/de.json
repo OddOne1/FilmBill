@@ -3275,7 +3275,7 @@
   "bs.moveLineDown": "{name} nach unten",
   "bs.moveToSection": "{name} in Abschnitt verschieben",
   "bs.lineOpen": "Details von {name} öffnen",
-  "bs.lineOpenShort": "Details",
+  "bs.lineOpenShort": "Einzelheiten",
   "bs.lineDuplicate": "Duplizieren",
   "bs.lineRemove": "Entfernen",
   "bs.duplicate": "{name} duplizieren",
