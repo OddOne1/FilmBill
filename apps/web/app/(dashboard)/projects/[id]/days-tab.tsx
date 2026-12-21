@@ -390,15 +390,6 @@ export function DaysTab({
                 crewCounts={crewCounts}
                 gearCounts={gearCounts}
               />
-              <StripAgenda
-                month={shownMonth}
-                strips={strips}
-                onOpen={(strip, date) => {
-                  setSelectedId(strip.id)
-                  setFocusDate(date)
-                  setDayOpen(null)
-                }}
-              />
               <div className="mt-2 min-w-0">
                 <BookedDays
                   typesByDate={typesByDate}
@@ -409,6 +400,15 @@ export function DaysTab({
                   }}
                 />
               </div>
+              <StripAgenda
+                month={shownMonth}
+                strips={strips}
+                onOpen={(strip, date) => {
+                  setSelectedId(strip.id)
+                  setFocusDate(date)
+                  setDayOpen(null)
+                }}
+              />
               {/* Under the fold on purpose: the calendar and the Booked
                   days strip come first (UI-3 part 5). */}
               {canEdit && !creating && !pick && (
