@@ -107,15 +107,25 @@ checklist lines for what changed on an iPhone, and German + English labels.
 | Slice | Content | Size |
 |-------|---------|------|
 | **PH1** ✓ | Phone shell: drawer, menu button, one-line breadcrumb, 36–44 px header controls, `h-dvh`, notification popover, 16 px form fields, `useIsPhone`. | small |
-| PH2 | Shared pieces: `Tabs` strip (scroll, active into view, fade) used by all 13 tab lists; page padding `p-4 md:p-8` sweep (68 places); heading-row helper (P10); `Button`/`Input` tap sizes on phones; hover-only controls (F13). | medium |
-| PH3 | Settings + Catalog → Settings: the second menu becomes a selector / strip on top; Settings forms single column; tax rule tables. | medium |
-| PH4 | Lists as card rows on a phone: Projects, Quotes, Invoices, Contacts (+ columns picker, reorder with buttons), Finance. One `ResponsiveTable` component so each list is a small change. | medium |
-| PH5 | Project page: tab strip, Overview, **week list for the calendar strips**, Crew, Time, Locations, Call sheets (read on phone, edit possible). | large |
-| PH6 | Quote and invoice editors, finalize / send window / payment dialogs as bottom sheets (P7), 44 px targets. **Built**: one CSS rule turns every centred dialog into a bottom sheet; `Button` / `Input` and small fields / icon buttons get 40–44 px; the 16 px rule now also wins over `text-sm` on selects and textareas (it did not before). | medium ✓ |
+| PH2 ✓ | Shared pieces: `Tabs` strip (scroll, active into view, fade) used by all 13 tab lists; page padding `p-4 md:p-8` sweep (68 places); heading-row helper (P10); `Button`/`Input` tap sizes on phones; hover-only controls (F13). | medium |
+| PH3 ✓ | Settings + Catalog → Settings: the second menu becomes a selector / strip on top; Settings forms single column; tax rule tables. | medium |
+| PH4 ✓ | Lists as card rows on a phone: Projects, Quotes, Invoices, Contacts (+ columns picker, reorder with buttons), Finance. One `ResponsiveTable` component so each list is a small change. | medium |
+| PH5 ✓ | Project page: tab strip, Overview, **week list for the calendar strips**, Crew, Time, Locations, Call sheets (read on phone, edit possible). | large |
+| PH6 ✓ | Quote and invoice editors, finalize / send window / payment dialogs as bottom sheets (P7), 44 px targets. **Built**: one CSS rule turns every centred dialog into a bottom sheet; `Button` / `Input` and small fields / icon buttons get 40–44 px; the 16 px rule now also wins over `text-sm` on selects and textareas (it did not before). | medium ✓ |
 | PH7 | Budget sheet, costs, tracking, extras: pinned first column, tap-to-edit line sheet, steppers. **Step 1 built**: Name column pinned on the sheet, table 84 rem wide so names are readable, text buttons 44 px. Tap-to-edit line sheet and Tracking tab still open. | large |
-| PH8 | Catalog item page, gear tabs, planners and booking timelines (sideways scroll, pinned names), contact detail tables. | medium |
-| PH9 | Dashboard, Admin, Branding, Design, My schedule / crew profile / notifications, remaining dialogs; real-iPhone pass. | medium |
+| PH8 ✓ | Catalog item page, gear tabs, planners and booking timelines (sideways scroll, pinned names), contact detail tables. | medium |
+| PH9 ◐ | Dashboard, Admin, Branding, Design, My schedule / crew profile / notifications, remaining dialogs; real-iPhone pass. | medium |
 | PH10 | A guard so it stays fixed: a Playwright check at 390 px over the main routes in CI (no sideways scroll of the content, no field under 16 px, no tap target under 36 px outside a table). Needs the stack in CI, so it may be a nightly rather than per-PR. | small–medium |
+
+**Status 2026-12-21** (PRs 105, 106, 107, 109, 114, 117 merged): every one of
+the 50 audited routes now has a content area as wide as the screen and none
+scrolls the page sideways (it was 3 after PH1). Checked at 390 px on the demo
+data; **not yet on a real iPhone**. Still open: PH7 step 2 (a tap-to-edit line
+sheet on the budget sheet, so a line's figures need not be reached by swiping),
+the Branding / Design screens' read-only hint (PH9, last), and PH10 (the CI
+guard needs a decision: a Playwright job against the dev stack, about five
+extra minutes per run, or nightly only). Rows marked ✓ above are built and
+seen at 390 px, not signed off by a person holding a phone.
 
 Order: PH1 → PH2 → PH3 → (PH4, PH5, PH6, PH7 by how much Mathias uses them
 on a phone) → PH8 → PH9 → PH10. The new designs (vault, notes and tasks,

@@ -1947,6 +1947,7 @@
   "cal.dayStrips": "Strips on {date}",
   "cal.closeList": "Close list",
   "cal.grid": "Calendar",
+  "phone.desktopHint": "This screen is made for a larger display. You can read everything here, but editing is easier on a computer or a tablet.",
   "cal.agenda": "Strips this month",
   "cal.week": "Wk",
   "cal.wd.mon": "Mon",

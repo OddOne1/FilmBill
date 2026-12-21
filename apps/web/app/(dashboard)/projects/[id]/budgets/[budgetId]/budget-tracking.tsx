@@ -87,7 +87,7 @@ function phaseText(row: LineTracking | RollupTracking | undefined, phase: Phase,
 export function PhaseSwitch({ phase, onChange }: { phase: Phase; onChange: (phase: Phase) => void }) {
   const t = useT()
   return (
-    <div role="radiogroup" aria-label={t('bt.phase')} className="inline-flex rounded-md border border-border p-0.5 text-xs">
+    <div role="radiogroup" aria-label={t('bt.phase')} className="inline-flex rounded-md border border-border p-0.5 text-xs max-md:max-w-full max-md:overflow-x-auto">
       {PHASES.map((key) => (
         <HoverInfo key={key} id={PHASE_GLOSSARY[key]} className="items-center pr-1">
           <button
@@ -98,8 +98,8 @@ export function PhaseSwitch({ phase, onChange }: { phase: Phase; onChange: (phas
             onClick={() => onChange(key)}
             className={
               phase === key
-                ? 'rounded bg-accent px-2.5 py-1 font-medium text-white'
-                : 'rounded px-2.5 py-1 text-text-secondary hover:text-text-primary'
+                ? 'whitespace-nowrap rounded bg-accent px-2.5 py-1 font-medium text-white max-md:py-2.5'
+                : 'whitespace-nowrap rounded px-2.5 py-1 text-text-secondary hover:text-text-primary max-md:py-2.5'
             }
           >
             {glossary(PHASE_GLOSSARY[key], t).label}
