@@ -459,14 +459,14 @@ def test_creating_a_company_with_a_country_seeds_its_pack(pg_db):
         pg_db.query(TaxRule).filter(TaxRule.company_id == company.id).count() == 8
     )
     # And the number series are still seeded beside it: two seeders in one
-    # create, and the second must not have replaced the first. Eleven of
-    # them — eight document series, the two party ones (P1b) and the project
-    # series (A2).
+    # create, and the second must not have replaced the first. Twelve of
+    # them — eight document series, the two party ones (P1b), the project
+    # series (A2) and the purchase-order series (PO1).
     assert (
         pg_db.query(NumberSeries)
         .filter(NumberSeries.company_id == company.id)
         .count()
-        == 11
+        == 12
     )
 
 

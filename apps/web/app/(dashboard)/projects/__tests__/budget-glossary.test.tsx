@@ -149,7 +149,7 @@ describe('the phase switch', () => {
 
 describe('column headers', () => {
   it.each([
-    ['committed', 'Ordered, not yet invoiced', 'each order less the invoices already received'],
+    ['committed', 'Set aside', 'each order less the invoices already received'],
     ['actual', 'Spent', 'paid or not'],
     ['efc', 'Forecast final cost', 'expected to cost in the end'],
     ['variance', 'Under / over budget', 'compared with the forecast final cost'],
@@ -171,7 +171,7 @@ describe('column headers', () => {
     await screen.findByTestId('cost-forecast')
     const heads: [string, string][] = [
       ['estimate_cost', 'Planned'],
-      ['committed_open', 'Ordered, not yet invoiced'],
+      ['committed_open', 'Set aside'],
       ['actual', 'Spent'],
       ['efc', 'Forecast final cost'],
       ['variance', 'Under / over budget'],
@@ -216,7 +216,7 @@ describe('How to read this', () => {
         .getAllByTestId('how-to-read-row')
         .find((element) => element.getAttribute('data-term') === term)?.textContent ?? ''
     expect(row('planned')).toContain(`Planned${formatAmount('1000.00')}`)
-    expect(row('ordered_open')).toContain(`Ordered, not yet invoiced${formatAmount('200.00')}`)
+    expect(row('ordered_open')).toContain(`Set aside${formatAmount('200.00')}`)
     expect(row('spent')).toContain(`Spent${formatAmount('600.00')}`)
     expect(row('still_to_spend')).toContain(`Still to spend${formatAmount('400.00')}`)
     expect(row('forecast')).toContain(`Forecast final cost${formatAmount('1000.00')}`)
