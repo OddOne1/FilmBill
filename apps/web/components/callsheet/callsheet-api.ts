@@ -21,6 +21,8 @@ export type Resolved = S['ResolvedResponse']
 export type ResolvedWarning = S['ResolvedWarning']
 export type Changes = S['ChangesResponse']
 export type Revision = S['RevisionSummary']
+export type ApprovalSummary = S['ApprovalSummary']
+export type ApprovalPreview = S['ApprovalPreview']
 export type RevisionDetail = S['RevisionDetail']
 export type CallSheetEvent = S['CallSheetEventResponse']
 export type SentVia = S['MarkSentRequest']['via']
@@ -59,6 +61,10 @@ export const callSheetApi = {
   pdfLink: (id: string, number: number) => api.get<S['PdfLink']>(`/call-sheets/${id}/revisions/${number}/pdf`),
   markSent: (id: string, number: number, body: S['MarkSentRequest']) =>
     api.post<CallSheetEvent>(`/call-sheets/${id}/revisions/${number}/mark-sent`, body),
+  approvePreview: (id: string, number: number) => api.get<ApprovalPreview>(`/call-sheets/${id}/revisions/${number}/approve/preview`),
+  approve: (id: string, number: number, body: S['ApprovalRequest']) =>
+    api.post<ApprovalSummary>(`/call-sheets/${id}/revisions/${number}/approve`, body),
+  approveStop: (id: string, number: number) => api.post<CallSheetEvent>(`/call-sheets/${id}/revisions/${number}/approve/stop`, {}),
   events: (id: string) => api.get<S['EventList']>(`/call-sheets/${id}/events`),
   calendar: (projectId: string) => api.get<S['ProjectCalendarResponse']>(`/projects/${projectId}/calendar`),
 }

@@ -16,6 +16,7 @@ celery_app = Celery(
         "apps.api.tasks.tax_id_tasks",
         "apps.api.tasks.recurring_tasks",
         "apps.api.tasks.calendar_tasks",
+        "apps.api.tasks.callsheet_tasks",
     ],
 )
 
@@ -118,6 +119,9 @@ celery_app.conf.update(
         "calendar_push.sync_connection": {"queue": "maintenance"},
         "calendar_push.run_all": {"queue": "maintenance"},
         "calendar_push.cleanup": {"queue": "maintenance"},
+        # CL1: an approved call sheet takes effect (delayed task) and the net under it.
+        "callsheet_approvals.run": {"queue": "maintenance"},
+        "callsheet_approvals.run_due": {"queue": "maintenance"},
     },
     # Rate limiting for email queues (SES limits)
     task_annotations={
@@ -161,6 +165,13 @@ celery_app.conf.beat_schedule = {
     # under it (what the listener cannot see) and the retry of what failed.
     "calendar-push-run-all": {
         "task": "calendar_push.run_all",
+        "schedule": 300.0,
+        "options": {"expires": 280},
+    },
+    # CL1: approved call sheets. The delayed task of each approval does the work; this run
+    # is the net under it (a task lost in a restart) every five minutes.
+    "callsheet-approvals-run-due": {
+        "task": "callsheet_approvals.run_due",
         "schedule": 300.0,
         "options": {"expires": 280},
     },

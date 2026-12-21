@@ -53,10 +53,11 @@ def test_the_migrated_call_sheet_history_is_append_only(pg_engine):
             }
         assert found == set(APPEND_ONLY_TRIGGER_NAMES)
         # Events alone; revisions only together with the events that point at
-        # them (a foreign key refuses it otherwise, for a reason of its own).
+        # them, and the approvals and mails that point at the revisions (a foreign key
+        # refuses it otherwise, for a reason of its own).
         for statement, table in (
             ("TRUNCATE call_sheet_events", "call_sheet_events"),
-            ("TRUNCATE call_sheet_revisions, call_sheet_events", "call_sheet_"),
+            ("TRUNCATE call_sheet_revisions, call_sheet_events, call_sheet_approvals, call_sheet_deliveries", "call_sheet_"),
         ):
             with pytest.raises(DBAPIError) as caught:
                 with engine.begin() as conn:

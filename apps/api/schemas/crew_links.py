@@ -20,6 +20,18 @@ class CrewLinkDay(BaseModel):
     day_type: str
 
 
+class CrewLinkSheet(BaseModel):
+    """A call sheet the producer APPROVED, with this person on it: the latest revision only."""
+
+    sheet_id: uuid.UUID
+    name: str
+    revision: int
+    released_at: dt.datetime
+    approved_at: dt.datetime
+    #: The person pressed "Got it" for this revision.
+    acknowledged: bool
+
+
 class CrewLinkPage(BaseModel):
     """Everything the page may show. No rate, no budget, no other person."""
 
@@ -44,6 +56,8 @@ class CrewLinkPage(BaseModel):
     reason: Optional[str] = None
     change_requested: bool = False
     updates_on: bool = False
+    #: Only after a yes: the latest approved call sheet(s) with this person on them.
+    call_sheets: list[CrewLinkSheet] = []
 
 
 class CrewLinkAnswer(BaseModel):
@@ -86,6 +100,9 @@ class CrewLinkChip(BaseModel):
     expired: bool = False
     #: The job changed after the person was last asked.
     changed: bool = False
+    #: The latest approved call sheet revision with this person on it, and whether they pressed "Got it" for it.
+    call_sheet_revision: Optional[int] = None
+    call_sheet_acknowledged: bool = False
 
 
 class CrewLinkChips(BaseModel):

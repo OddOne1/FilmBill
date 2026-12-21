@@ -8,6 +8,10 @@ Written by Claude from Mathias's messages of 2026-12-18 and 2026-12-20 ("continu
 4. **Producer routes** (`routers/crew_links.py`, `projects.edit` + `parties.view`): chips, make/copy/rotate the link, compose and send the email. Mail kind `crew_link` in the mail log.
 5. **Tests.** `tests/test_crew_links.py`, real PostgreSQL and a real SMTP server: GET is a read, answers go through the booking path, stale answers are refused, expiry, cancellation, rotation, rate limits, headers, calendar entry parsed by `icalendar`, the real worker sends one message per address, cross-company. Isolation cases and the surface snapshot updated.
 
-Not built (later slices): the web page `/c/[token]`, the producer's chips and Ask window, approved call sheets with automatic updates, the reminder button.
+Slices 2–3 (web): the public page `/c/[token]` and the producer's chips, Ask window, Copy link and Ask everyone.
+
+Slice 4 (migration 0068, decision D303): approved call sheets. `call_sheet_approvals` and `call_sheet_deliveries`, permission `callsheets.approve`, `GET/POST .../revisions/{n}/approve(/preview|/stop)`, `POST /projects/{id}/crew/{assignment_id}/link/updates`, the crew page's call sheet section (PDF after a yes, "Got it"), the Approve window and badges on the call sheet screen, Celery `callsheet_approvals.run` (delayed, `apply_async(countdown)`) and `.run_due` (every 5 minutes, catches what a restart lost).
+
+Not built: automatic reminders (the manual Remind button exists).
 
 **Assumptions to confirm** ([Guessing]): yes books straight away; the link lasts 7 days past the last day; German wording uses Sie; the page shows only role, strip, days, call/wrap, place and the producer's contact.
