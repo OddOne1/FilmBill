@@ -344,6 +344,8 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 36.2 Tap into any dropdown or text box (a quote's Language, Payment terms, intro text). *Expect* Safari does **not** zoom the page in. (Until now it did for dropdowns and text areas.)
 - [ ] 36.3 Open a draft quote. *Expect* each line's fields (Amount, Days, Unit, Price, Discount, VAT) and the small arrow and bin buttons are big enough to hit without a mis-tap.
 - [ ] 36.4 On the Mac nothing looks different.
+- [ ] 36.5 Lists as cards (second batch). On the iPhone open Contacts, Catalog (each tab), a project's Documents → Call sheets, and Invoices → Overdue. *Expect* each row is a card (name big on top, roles / categories under it, then labelled details such as Email, Phone, Unit, Rate). The Columns button is gone on the phone (it only changes the Mac table). Finance and the other detail tables scroll sideways inside their box for now.
+
 ## 37. Money on the Overview and per stop (new, 2026-12-20; BVA1)
 - [ ] 37.1 Open a project with a finalized quote and a budget. *Expect* the first card on the **Overview** is **Money** with three blocks, **Sold**, **Billed**, **Cost**, a **Margin** line (amount and percent) and, when it applies, a word like **Over budget** or **Watch** with one sentence saying why. Click **Billed**: the Invoices tab opens; **Cost**: the Budgets tab.
 - [ ] 37.2 A project with no quote and no budget. *Expect* the card still there, saying **No quote yet** and **No budget yet** (never 0.00), margin says **Needs a quote**.

@@ -73,7 +73,7 @@ export function OverdueTab() {
       )}
       {rows && rows.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="overdue-list">
+          <table className="phone-cards w-full text-sm" data-testid="overdue-list">
             <thead>
               <tr className="border-b border-border text-left text-xs text-text-tertiary">
                 <th className="py-1.5">{t('docs.colNumber')}</th>
@@ -90,16 +90,16 @@ export function OverdueTab() {
                 const level = offeredLevel(r)
                 return (
                   <tr key={r.id} className={`border-b border-border ${ROW}`} data-testid="overdue-row">
-                    <td className="py-1.5">
+                    <td data-primary className="py-1.5">
                       <Link href={`/invoices/${r.id}`} className={`text-accent hover:underline ${ROW_LINK}`}>
                         {r.number ?? t('docs.draft')}
                       </Link>
                     </td>
-                    <td>{r.customer_name ?? NO_VALUE}</td>
-                    <td>{shortDate(r.due_date)}</td>
-                    <td className="text-right tabular-nums">{r.days_overdue}</td>
-                    <td className="text-right tabular-nums">{formatMoney(r.open, r.currency)}</td>
-                    <td className="pl-4 text-xs text-text-secondary">
+                    <td data-wide>{r.customer_name ?? NO_VALUE}</td>
+                    <td data-label={t('docs.colDue')}>{shortDate(r.due_date)}</td>
+                    <td data-label={t('ov.colDaysLate')} className="text-right tabular-nums">{r.days_overdue}</td>
+                    <td data-label={t('docs.colOpen')} className="text-right tabular-nums">{formatMoney(r.open, r.currency)}</td>
+                    <td data-wide className="pl-4 text-xs text-text-secondary max-md:pl-0">
                       {t(LEVEL_KEYS[r.level] as MessageKey)}
                       {r.last_sent_at ? ` · ${shortDate(r.last_sent_at.slice(0, 10))}` : ''}
                       {r.suggested_level ? (

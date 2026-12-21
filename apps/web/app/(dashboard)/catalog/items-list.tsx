@@ -445,7 +445,7 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
         </p>
       ) : (
         <>
-          <table className="mt-5 w-full border-collapse text-sm">
+          <table className="phone-cards mt-5 w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
                 {tab === 'equipment' && <th className="w-10 py-2 pr-3 font-medium"><span className="sr-only">{t('cil.col.picture')}</span></th>}
@@ -478,16 +478,16 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                   className={`border-b border-border/60 ${ROW}`}
                 >
                   {tab === 'equipment' && (
-                    <td className="py-2 pr-3">
+                    <td data-phone-hide className="py-2 pr-3">
                       <DeviceThumb url={item.thumbnail_url} name={item.display_name} size={28} />
                     </td>
                   )}
                   {tab !== 'equipment' && (
-                    <td className="py-2 pr-3 font-mono text-xs text-text-secondary">
+                    <td data-label={t('cil.col.sku')} className="py-2 pr-3 font-mono text-xs text-text-secondary">
                       {item.sku ?? '—'}
                     </td>
                   )}
-                  <td className="py-2 pr-3">
+                  <td data-primary className="py-2 pr-3">
                     {tab !== 'equipment' && item.thumbnail_url && (
                       <span className="mr-2 inline-block align-middle">
                         <DeviceThumb url={item.thumbnail_url} name={item.display_name} size={20} />
@@ -516,25 +516,25 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                     )}
                   </td>
                   {tab === 'other' && (
-                    <td className="py-2 pr-3 text-text-secondary">
+                    <td data-label={t('cil.col.kind')} className="py-2 pr-3 text-text-secondary">
                       {kindLabel(item.kind, t)}
                     </td>
                   )}
-                  <td className="py-2 pr-3 text-text-secondary">
+                  <td data-wide className="py-2 pr-3 text-text-secondary">
                     {item.category_path ?? '—'}
                   </td>
                   {tab === 'equipment' && canSeeOwnership && (
                     <>
-                      <td data-testid="catalog-row-owned" className="py-2 pr-3 text-text-secondary">
+                      <td data-label={t('cil.col.owned')} data-testid="catalog-row-owned" className="py-2 pr-3 text-text-secondary">
                         {ownedNow ? summary!.quantity_owned : t('cil.rentingIn')}
                       </td>
-                      <td data-testid="catalog-row-available" className="py-2 pr-3 text-right text-text-secondary">
+                      <td data-label={t('cil.col.available')} data-testid="catalog-row-available" className="py-2 pr-3 text-right text-text-secondary">
                         {ownedNow ? summary!.available_today : '—'}
                       </td>
                     </>
                   )}
                   {tab !== 'equipment' && (
-                    <td className="py-2 pr-3 text-text-secondary">
+                    <td data-label={t('cil.col.unit')} className="py-2 pr-3 text-text-secondary">
                       {item.unit_key ?? '—'}
                     </td>
                   )}
@@ -543,29 +543,29 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                       "1200.00" into something a reader checks against an
                       invoice and finds different. */}
                   {canSeeRates && tab !== 'crew' && (
-                    <td className="py-2 pr-3 text-right font-mono text-xs text-text-primary">
+                    <td data-label={t('cil.col.rate')} className="py-2 pr-3 text-right font-mono text-xs text-text-primary">
                       {rateOf(item, 'bill') ?? '—'}
                     </td>
                   )}
                   {canSeeRates && tab !== 'equipment' && (
-                    <td className="py-2 pr-3 text-right font-mono text-xs text-text-secondary">
+                    <td data-label={t('cil.col.cost')} className="py-2 pr-3 text-right font-mono text-xs text-text-secondary">
                       {rateOf(item, 'cost') ?? '—'}
                     </td>
                   )}
                   {canSeeRates && tab === 'crew' && (
-                    <td className="py-2 pr-3 text-right font-mono text-xs text-text-primary">
+                    <td data-label={t('cil.col.rate')} className="py-2 pr-3 text-right font-mono text-xs text-text-primary">
                       {rateOf(item, 'bill') ?? '—'}
                     </td>
                   )}
                   {tab === 'crew' && can('parties.view') && (
-                    <td data-testid="catalog-row-people" className="py-2 pr-3 text-right text-text-secondary">
+                    <td data-label={t('cil.col.people')} data-testid="catalog-row-people" className="py-2 pr-3 text-right text-text-secondary">
                       <Link href={`/catalog/${item.id}?tab=people`} className={`hover:text-accent ${ROW_ABOVE}`}>
                         {item.people_count ?? 0}
                       </Link>
                     </td>
                   )}
                   {tab === 'equipment' && (
-                    <td data-testid="catalog-row-status" className="py-2 pr-3 text-xs text-text-secondary">
+                    <td data-label={t('cil.col.status')} data-testid="catalog-row-status" className="py-2 pr-3 text-xs text-text-secondary">
                       {!item.is_active ? t('cil.retired') : summary && !summary.is_active ? t('cil.st.noLonger') : t('cil.st.active')}
                     </td>
                   )}
