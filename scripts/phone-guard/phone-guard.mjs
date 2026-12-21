@@ -161,6 +161,7 @@ function measure() {
     pathname: location.pathname,
     hasMain: Boolean(main),
     textLength: document.body.innerText.length,
+    bodyText: document.body.innerText.replace(/\s+/g, ' ').trim().slice(0, 100),
     docOverflow: document.documentElement.scrollWidth - vw,
     contentOverflow: content ? content.scrollWidth - content.clientWidth : null,
     smallFonts: small.length,
@@ -212,7 +213,7 @@ for (const route of routes) {
     m = await page.evaluate(measure)
     const wanted = new URL(route, WEB).pathname
     if (m.pathname !== wanted) problems.push(`opened ${m.pathname} instead of ${wanted}`)
-    if (!m.hasMain || m.textLength < 40) problems.push('the screen is empty')
+    if (!m.hasMain || m.textLength < 40) problems.push(`the screen is empty (it says: "${m.bodyText}")`)
     if (m.docOverflow > 1) problems.push(`the page scrolls sideways by ${m.docOverflow}px`)
     if (m.contentOverflow !== null && m.contentOverflow > 1) problems.push(`the content is ${m.contentOverflow}px wider than the screen`)
     if (m.smallFonts > 0) problems.push(`${m.smallFonts} field(s) under 16px: ${m.smallFontSample.join('; ')}`)

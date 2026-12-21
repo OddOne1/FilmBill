@@ -75,8 +75,13 @@ jobs:
           curl -fsS -X POST http://localhost:8100/setup/create-superadmin \
             -H 'content-type: application/json' \
             -d "{\"email\":\"$GUARD_EMAIL\",\"first_name\":\"Phone\",\"last_name\":\"Guard\",\"password\":\"$GUARD_PASSWORD\"}"
-          docker compose -f docker-compose.dev.yml exec -T api \
-            python -m apps.api.scripts.clear_account_gate "$GUARD_EMAIL" --write
+          # The web app shows its own full-screen set-up page until the account
+          # has a confirmed backup address, whatever the API waiver says (the
+          # first run of this job showed 36 empty screens for that reason). This
+          # database is thrown away with the runner, so mark one as confirmed.
+          docker compose -f docker-compose.dev.yml exec -T postgres \
+            psql -U filmbill -d filmbill -v ON_ERROR_STOP=1 \
+            -c "UPDATE users SET backup_email = 'phone-guard-backup@example.com', backup_email_verified_at = now() WHERE email = '$GUARD_EMAIL'"
 
       - name: Install the browser
         run: |
