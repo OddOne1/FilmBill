@@ -52,4 +52,13 @@ describe('Settings → Design after a reload', () => {
     expect(await screen.findByTestId('layouts-body')).toBeInTheDocument()
     expect(window.location.search).toBe('?tab=layouts')
   })
+
+  it('says on a phone that the designer is made for a larger screen, and hides that line from 768 px up', async () => {
+    window.history.replaceState(null, '', '/settings/design')
+    render(<DesignPage />)
+    await screen.findByTestId('themes-body')
+    const hint = screen.getByTestId('phone-hint')
+    expect(hint).toHaveTextContent('made for a larger display')
+    expect(hint.className.split(/\s+/)).toContain('md:hidden')
+  })
 })

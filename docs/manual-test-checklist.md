@@ -379,3 +379,7 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 40.10 **Remove** one of your notes. *Expect* "This note was removed." stays in the thread and its text is gone. Staff cannot remove somebody else's note; an owner can.
 - [ ] 40.11 On the iPhone: the box sits above the home bar and the keyboard, typing does not zoom the page, the @ button opens the list, buttons are easy to hit with a thumb, and the round buttons scroll sideways.
 - [ ] 40.12 *Known, not built:* a Notes button on a stop's page and on a day in the calendar, mention groups, photos and files in notes.
+
+## 41. Designer and Branding on the iPhone, budget view switch (new, 2026-12-21)
+- [ ] 41.1 Settings → Design (and Admin → Branding if you are the installation admin) on the iPhone. *Expect* a line at the top saying the screen is made for a larger display and that you can read it here. It opens and scrolls; editing is not promised. On the Mac the line is not there.
+- [ ] 41.2 A budget → Under / over budget (or Forecast final cost). *Expect* the row of views (Planned, Ordered, Spent …) scrolls sideways inside its own box; the page itself does not move.

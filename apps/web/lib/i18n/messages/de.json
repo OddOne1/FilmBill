@@ -1988,6 +1988,7 @@
   "cal.dayStrips": "Zeiträume am {date}",
   "cal.closeList": "Liste schließen",
   "cal.grid": "Kalender",
+  "phone.desktopHint": "Dieser Bildschirm ist für eine größere Anzeige gemacht. Lesen ist hier möglich, das Bearbeiten ist am Computer oder Tablet einfacher.",
   "cal.agenda": "Streifen in diesem Monat",
   "cal.week": "KW",
   "cal.wd.mon": "Mo",
