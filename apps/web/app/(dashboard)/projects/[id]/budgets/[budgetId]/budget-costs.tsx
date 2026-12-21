@@ -38,7 +38,7 @@ import { EntryList, toApiAmount } from './budget-tracking'
 
 export type EntryKind = 'commitment' | 'actual'
 
-const today = () => new Date().toISOString().slice(0, 10)
+export const today = () => new Date().toISOString().slice(0, 10)
 
 interface Place {
   value: string
@@ -49,7 +49,7 @@ interface Place {
 
 /** Every place a cost can be booked: each section on its own, and each line
  *  inside it. The section-only choice is the unbudgeted cost. */
-function placesOf(sheet: BudgetSheet, t: TranslateFn): Place[] {
+export function placesOf(sheet: BudgetSheet, t: TranslateFn): Place[] {
   const sections = [...sheet.sections].sort((a, b) => a.position - b.position)
   const ordered = [
     ...sections.filter((section) => !section.parent_id).flatMap((parent) => [
@@ -80,7 +80,7 @@ function placesOf(sheet: BudgetSheet, t: TranslateFn): Place[] {
   return places
 }
 
-function useSuppliers(enabled: boolean) {
+export function useSuppliers(enabled: boolean) {
   const [suppliers, setSuppliers] = React.useState<Party[]>([])
   React.useEffect(() => {
     if (!enabled) return

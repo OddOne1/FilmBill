@@ -156,6 +156,8 @@ _SCOPED_PREFIXES = (
     "/recurring-invoices",
     # D284. Deliverables: another top-level path.
     "/deliverables",
+    # PO1. Purchase orders: another top-level path.
+    "/purchase-orders",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
@@ -1008,6 +1010,19 @@ CASES: dict[str, object] = {
     "POST /deliverables/{deliverable_id}/rounds": {"body": {"sent_on": "2030-01-01"}},
     "POST /deliverables/{deliverable_id}/rounds/{number}/close": {"body": {"outcome": "approved", "closed_on": "2030-01-02"}},
     "POST /deliverables/{deliverable_id}/delivered": {"body": {"delivered_on": "2030-01-02"}},
+    # PO1: purchase orders. B's project, B's budget and B's order; A's own supplier is not B's.
+    "GET /projects/{project_id}/purchase-orders": {"body": None},
+    "POST /projects/{project_id}/purchase-orders": {
+        "body": {"budget_id": "00000000-0000-4000-8000-000000000001", "party_id": "00000000-0000-4000-8000-000000000002"},
+        "body_rows": {"budget_id": "budget_in_b", "party_id": "party_in_b"},
+    },
+    "GET /purchase-orders/{order_id}": {"body": None},
+    "PUT /purchase-orders/{order_id}": {
+        "body": {"party_id": "00000000-0000-4000-8000-000000000002", "order_date": "2030-01-02", "lines": []},
+        "body_rows": {"party_id": "party_in_b"},
+    },
+    "POST /purchase-orders/{order_id}/issue": {"body": {}},
+    "POST /purchase-orders/{order_id}/cancel": {"body": {"reason": "Stolen"}},
     # D277: recurring invoices. The list names no row; a schedule and an invoice are B's.
     "GET /recurring-invoices": {"body": None},
     "POST /invoices/{doc_id}/recurring": {"body": {"every_months": 1, "first_run": "2030-01-01"}},
@@ -1093,6 +1108,7 @@ OTHER_COMPANY_ROWS = {
     "{payment_id}": "payment_in_b",
     "{schedule_id}": "recurring_in_b",
     "{deliverable_id}": "deliverable_in_b",
+    "{order_id}": "purchase_order_in_b",
     "{entry_id}": "time_entry_in_b",
     "{overtime_sheet_id}": "overtime_sheet_in_b",
     "{sheet_line_id}": "overtime_sheet_line_in_b",
@@ -1362,6 +1378,14 @@ def two_companies(pg_db):
     pg_db.add(deliverable_in_b)
     pg_db.flush()
     pg_db.add(DeliverableRound(company_id=company_b.id, deliverable_id=deliverable_in_b.id, number=1, sent_on=date(2030, 1, 1), outcome="open"))
+    # PO1: B has a draft purchase order on its own budget.
+    from apps.api.models.purchase_order import PurchaseOrder
+
+    purchase_order_in_b = PurchaseOrder(
+        company_id=company_b.id, project_id=project_in_b.id, budget_id=budget_in_b.id, party_id=party_in_b.id,
+        order_date=date(2030, 1, 1), status="draft",
+    )
+    pg_db.add(purchase_order_in_b)
     # TT1: B's person worked a day on B's strip.
     from datetime import time as _time
 
@@ -1403,6 +1427,7 @@ def two_companies(pg_db):
         "overtime_sheet_in_b": overtime_sheet_in_b,
         "overtime_sheet_line_in_b": overtime_sheet_line_in_b,
         "deliverable_in_b": deliverable_in_b,
+        "purchase_order_in_b": purchase_order_in_b,
         "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,
         "invoice_in_b": invoice_in_b,
