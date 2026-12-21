@@ -10,7 +10,7 @@
 
 **Down** refuses while tasks exist (they would be lost).
 
-Revision ID: 0071_tasks
+Revision ID: 0072_tasks
 Revises: 0070_purchase_orders
 """
 from typing import Sequence, Union
@@ -18,8 +18,8 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0071_tasks"
-down_revision: Union[str, Sequence[str], None] = "0070_purchase_orders"
+revision: str = "0072_tasks"
+down_revision: Union[str, Sequence[str], None] = "0071_purchase_order_vat"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
