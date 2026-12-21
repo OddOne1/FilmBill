@@ -75,6 +75,24 @@ describe('the numbers on the sheet', () => {
     expect(headers.filter(Boolean)).toEqual(['Name', 'Amount', 'Days', 'Unit', 'Price', 'Discount', 'Sum', 'Unit cost', 'Cost', 'Margin %'])
   })
 
+  it('on a phone the Name column stays pinned while the figures scroll sideways', async () => {
+    render(<BudgetPage />)
+    const sheet = await screen.findByTestId('budget-sheet')
+    const pinned = (el: HTMLElement) => el.className.split(/\s+/)
+    const header = within(sheet).getAllByRole('columnheader')[0]
+    const firstCell = screen
+      .getAllByTestId('line-row')
+      .find((row) => row.getAttribute('data-line') === 'l-dop')!.firstElementChild as HTMLElement
+    for (const el of [header, firstCell]) {
+      expect(pinned(el)).toEqual(expect.arrayContaining(['max-md:sticky', 'max-md:left-0', 'max-md:bg-bg-primary']))
+    }
+    // A figure column is not pinned, or the sheet could not scroll.
+    expect(pinned(within(sheet).getAllByRole('columnheader')[1])).not.toContain('max-md:sticky')
+    // The table has to stay its own width on a phone and not shrink the Name column to nothing.
+    expect(sheet.className).toContain('max-md:min-w-[84rem]')
+    expect(sheet.className).toContain('max-md:overflow-visible')
+  })
+
   it('a section subtotal is the engine’s, not the sum of its rows', async () => {
     render(<BudgetPage />)
     await screen.findByTestId('budget-sheet')

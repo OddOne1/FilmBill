@@ -356,16 +356,26 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 37.7 The same on the iPhone. *Expect* one card per stop: margin first, the amounts under it, a bar with the share of the cost estimate spent, one sentence when something is wrong, **Show details** (a button that says it is open or closed). No sideways scrolling.
 - [ ] 37.8 Mark a stop **done**. *Expect* on the iPhone it is folded under **Show 1 finished Stops**; the button opens and closes it.
 - [ ] 37.9 Switch the screen language to German. *Expect* Geld, Verkauft, Verrechnet, Kosten, Marge, Noch zu verrechnen, Prognose.
-## 38. Notes and @mentions (new, 2026-12-20)
-- [ ] 38.1 Open a project → **Documents** → **Notes** (the last sub tab). *Expect* an empty list with a sentence, a row of round buttons (All, Project, each stop) and a box at the bottom.
-- [ ] 38.2 Write "Permit for the square is in" and press **Send**. *Expect* the note appears with your name and the time. Press Send with an empty box. *Expect* "This note is empty." and nothing is sent.
-- [ ] 38.3 Type `@` and the first letters of a colleague. *Expect* a short list of colleagues; tap one. *Expect* their name stays in the text; after Send it is shown as a coloured name.
-- [ ] 38.4 Log in as that colleague (or use a second browser). *Expect* the bell shows "<you> mentioned you on <project>", opening it lands on this note, and an email with the text and a button arrives (check Settings → Admin → mail log: kind *notification*). The writer gets neither.
-- [ ] 38.5 Colleague: **Reply** to the note. *Expect* the reply sits under it, and you get "replied to your note".
-- [ ] 38.6 Edit your note and add a second colleague. *Expect* only the new person is told. Edit and remove nobody: nobody is told again.
-- [ ] 38.7 Tick **Management only** and try to mention a staff member. *Expect* a sentence naming them and saying they cannot read it. As staff, the note is not in the list at all.
-- [ ] 38.8 Settings → Notifications → **Mentions and replies**: choose *In the app only*, have yourself mentioned. *Expect* a bell entry and no email. Choose *Off*: neither.
-- [ ] 38.9 Choose a stop in the box's "Add to" list and send. *Expect* the note carries a "Stop: …" tag and the stop's chip shows it.
-- [ ] 38.10 **Remove** one of your notes. *Expect* "This note was removed." stays in the thread and its text is gone. Staff cannot remove somebody else's note; an owner can.
-- [ ] 38.11 On the iPhone: the box sits above the home bar and the keyboard, typing does not zoom the page, the @ button opens the list, buttons are easy to hit with a thumb, and the round buttons scroll sideways.
-- [ ] 38.12 *Known, not built:* a Notes button on a stop's page and on a day in the calendar, mention groups, photos and files in notes.
+
+## 38. Budget sheet on the iPhone (new, 2026-12-21)
+- [ ] 38.1 Open a budget → Sheet. *Expect* the Name column stays on the left while you swipe the figures (Amount, Days, Unit, Price, Discount, Sum, Cost, Margin) sideways, and you can read which line you are on at all times. Names are readable (they were squeezed to a few pixels before).
+- [ ] 38.2 Tap "+ Line", "From catalog", "+ Sub-section". *Expect* each is an easy tap, not a hairline.
+- [ ] 38.3 Costs, Extras, Top sheet tabs read fine; Top sheet scrolls sideways for its last columns.
+
+## 39. Project calendar on the iPhone (new, 2026-12-21)
+- [ ] 39.1 A project → Calendar. *Expect* under the month grid a list "Strips this month": one row per strip with its name, dates and place. Tap a row. *Expect* the strip's panel opens and the page scrolls to it. Tapping a bar in the grid does the same.
+- [ ] 39.2 Catalog → Equipment: the List | Planner switch is easy to tap. On the Mac the agenda list is not there.
+
+## 40. Notes and @mentions (new, 2026-12-20)
+- [ ] 40.1 Open a project → **Documents** → **Notes** (the last sub tab). *Expect* an empty list with a sentence, a row of round buttons (All, Project, each stop) and a box at the bottom.
+- [ ] 40.2 Write "Permit for the square is in" and press **Send**. *Expect* the note appears with your name and the time. Press Send with an empty box. *Expect* "This note is empty." and nothing is sent.
+- [ ] 40.3 Type `@` and the first letters of a colleague. *Expect* a short list of colleagues; tap one. *Expect* their name stays in the text; after Send it is shown as a coloured name.
+- [ ] 40.4 Log in as that colleague (or use a second browser). *Expect* the bell shows "<you> mentioned you on <project>", opening it lands on this note, and an email with the text and a button arrives (check Settings → Admin → mail log: kind *notification*). The writer gets neither.
+- [ ] 40.5 Colleague: **Reply** to the note. *Expect* the reply sits under it, and you get "replied to your note".
+- [ ] 40.6 Edit your note and add a second colleague. *Expect* only the new person is told. Edit and remove nobody: nobody is told again.
+- [ ] 40.7 Tick **Management only** and try to mention a staff member. *Expect* a sentence naming them and saying they cannot read it. As staff, the note is not in the list at all.
+- [ ] 40.8 Settings → Notifications → **Mentions and replies**: choose *In the app only*, have yourself mentioned. *Expect* a bell entry and no email. Choose *Off*: neither.
+- [ ] 40.9 Choose a stop in the box's "Add to" list and send. *Expect* the note carries a "Stop: …" tag and the stop's chip shows it.
+- [ ] 40.10 **Remove** one of your notes. *Expect* "This note was removed." stays in the thread and its text is gone. Staff cannot remove somebody else's note; an owner can.
+- [ ] 40.11 On the iPhone: the box sits above the home bar and the keyboard, typing does not zoom the page, the @ button opens the list, buttons are easy to hit with a thumb, and the round buttons scroll sideways.
+- [ ] 40.12 *Known, not built:* a Notes button on a stop's page and on a day in the calendar, mention groups, photos and files in notes.

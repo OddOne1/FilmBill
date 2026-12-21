@@ -122,8 +122,18 @@ export function StripPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectionKey, typesKey])
 
+  // Under the grid (below 1024 px) the panel is off screen when a strip is
+  // opened from the grid or the agenda list; bring it up. Beside the grid
+  // (lg and up) it is already in view and nothing moves.
+  const asideRef = React.useRef<HTMLElement>(null)
+  React.useEffect(() => {
+    const narrow = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 1023px)').matches
+    if (narrow) asideRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [strip.id])
+
   return (
     <aside
+      ref={asideRef}
       data-testid="strip-panel"
       aria-label={t('sp.aria', { name: stripName(strip) })}
       className="w-full shrink-0 rounded-md border border-border bg-bg-primary p-4 text-sm lg:w-[26rem]"

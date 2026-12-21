@@ -287,7 +287,7 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
                           t('bs.subFailed'),
                         )
                       }
-                      className="text-xs hover:text-text-primary"
+                      className="text-xs hover:text-text-primary max-md:min-h-11 max-md:px-2"
                     >
                       {t('bs.subBtn')}
                     </button>
@@ -379,10 +379,10 @@ export function BudgetSheetEditor({ sheet, calc, editable, onChange, onError, fi
 
   return (
     <div ref={container} className="mt-4 overflow-x-auto">
-      <table data-testid="budget-sheet" className="w-full min-w-[64rem] text-sm">
+      <table data-testid="budget-sheet" className="w-full min-w-[64rem] text-sm max-md:min-w-[84rem] max-md:overflow-visible">
         <thead>
           <tr className="border-b border-border text-left text-xs text-text-tertiary">
-            <th className="py-2 pr-2 font-medium">{t('bs.h.name')}</th>
+            <th className="py-2 pr-2 font-medium max-md:sticky max-md:left-0 max-md:z-[1] max-md:min-w-[9rem] max-md:bg-bg-primary">{t('bs.h.name')}</th>
             <th className="py-2 pr-2 text-right font-medium">{t('bs.h.amount')}</th>
             <th className="py-2 pr-2 text-right font-medium">{t('bs.h.days')}</th>
             <th className="py-2 pr-2 font-medium">{t('bs.h.unit')}</th>
@@ -598,7 +598,7 @@ function LineRow({
 
   return (
     <tr data-testid="line-row" data-line={line.id} className="border-b border-border/60">
-      <td className="py-0.5 pr-2" style={{ paddingLeft: depth * 16 + 20 }}>
+      <td className="py-0.5 pr-2 max-md:sticky max-md:left-0 max-md:z-[1] max-md:min-w-[9rem] max-md:bg-bg-primary" style={{ paddingLeft: depth * 16 + 20 }}>
         <div className="flex items-center gap-1">
           {cell('description', line.description, t('bs.h.name'), 'left')}
           {finished && <FinishedMarker />}
@@ -769,14 +769,14 @@ function AddLine({
       <button
         type="button"
         onClick={() => void add({ description: t('bs.newLine') })}
-        className="inline-flex items-center gap-1 hover:text-text-primary"
+        className="inline-flex items-center gap-1 hover:text-text-primary max-md:min-h-11 max-md:px-2"
       >
         <Plus className="h-3 w-3" /> {t('bs.lineBtn')}
       </button>
       <button
         type="button"
         onClick={() => setSearching(!searching)}
-        className="inline-flex items-center gap-1 hover:text-text-primary"
+        className="inline-flex items-center gap-1 hover:text-text-primary max-md:min-h-11 max-md:px-2"
       >
         <Search className="h-3 w-3" /> {t('bs.fromCatalog')}
       </button>
