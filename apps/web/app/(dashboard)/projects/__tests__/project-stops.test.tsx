@@ -80,7 +80,13 @@ const NO_INVOICES = {
 }
 
 function figs(stopId: string | null, name: string | null, extra: Partial<StopFigures> = {}): StopFigures {
-  return { stop_id: stopId, name, budget: null, quotes: NOTHING, invoices: NO_INVOICES, ...extra }
+  return {
+    stop_id: stopId, name, budget: null, quotes: NOTHING, invoices: NO_INVOICES,
+    sold: { source: 'none', quoted_net: '0.00', from_budget_net: '0.00', extras_agreed_net: '0.00', total_net: null },
+    billed: { invoiced_net: '0.00', credited_net: '0.00', billed_net: '0.00', paid: '0.00', open: '0.00', overdue: '0.00', to_bill_net: null, billed_above_sold: false },
+    margin: null, status: { level: 'none' },
+    ...extra,
+  }
 }
 
 function emptyFigures(stops: ProjectStop[]): ProjectFigures {
@@ -249,9 +255,10 @@ describe('Budgets of one stop', () => {
 
 
 describe('Figures per stop', () => {
+  const HIDDEN = { quotes: null, invoices: null, sold: null, billed: null, margin: null } as const
   const budgetOf = (net: string) => ({
     budget_id: 'b9', budget_name: 'Hamburg budget', budget_count: 1, baseline_net: net, net_with_extras: net,
-    estimate_cost: '60.00', extras_proposed: '0.00', extras_accepted: '500.00', committed_open: '0.00',
+    estimate_cost: '3000.00', extras_proposed: '0.00', extras_accepted: '500.00', committed_open: '0.00',
     actual: '1200.00', remaining: '800.00', forecast_cost: '2000.00', forecast_margin: '0.00',
   })
 
@@ -261,30 +268,104 @@ describe('Figures per stop', () => {
     return screen.findByTestId('stop-figures')
   }
 
-  it('shows each stop its own numbers, a "No budget" where there is none, and the project total', async () => {
+  /** Hamburg is sold, part billed, and forecast to earn 2 800; Köln has nothing yet. */
+  const hamburgFigures = (): StopFigures =>
+    figs('s1', HAMBURG.name, {
+      budget: budgetOf('5000.00'),
+      quotes: { count: 1, quoted_net: '4800.00', accepted_net: '4800.00' },
+      invoices: { ...NO_INVOICES, count: 1, invoiced_net: '2400.00', paid: '1000.00', open: '1880.00' },
+      sold: { source: 'quotes', quoted_net: '4800.00', from_budget_net: '0.00', extras_agreed_net: '500.00', total_net: '5300.00' },
+      billed: { invoiced_net: '2400.00', credited_net: '0.00', billed_net: '2400.00', paid: '1000.00', open: '1880.00', overdue: '0.00', to_bill_net: '2900.00', billed_above_sold: false },
+      margin: { forecast_net: '3300.00', forecast_percent: '62.3', so_far_net: '1200.00', so_far_percent: '50.0' },
+      status: { level: 'watch', over_by: null, spent_percent: '92.0' },
+    })
+
+  it('shows each stop its own numbers, "No quote" and "No budget" where there is none, and the project total', async () => {
     const figures: ProjectFigures = {
       ...emptyFigures([HAMBURG, KOELN]),
-      stops: [
-        figs('s1', HAMBURG.name, {
-          budget: budgetOf('5000.00'),
-          quotes: { count: 1, quoted_net: '4800.00', accepted_net: '4800.00' },
-          invoices: { ...NO_INVOICES, count: 1, invoiced_net: '2400.00', paid: '1000.00', open: '1880.00' },
-        }),
-        figs('s2', KOELN.name),
-      ],
-      total: figs(null, null, { budget: budgetOf('5000.00'), quotes: { count: 1, quoted_net: '4800.00', accepted_net: '4800.00' } }),
+      stops: [hamburgFigures(), figs('s2', KOELN.name)],
+      total: hamburgFigures(),
     }
     const table = await open(figures)
     const hamburg = within(table).getByTestId('figure-row-s1')
-    expect(within(hamburg).getByTestId('fig-budget')).toHaveTextContent('5,000.00')
-    expect(within(hamburg).getByTestId('fig-quoted')).toHaveTextContent('4,800.00')
+    expect(within(hamburg).getByTestId('fig-sold')).toHaveTextContent('5,300.00')
     expect(within(hamburg).getByTestId('fig-invoiced')).toHaveTextContent('2,400.00')
     expect(within(hamburg).getByTestId('fig-open')).toHaveTextContent('1,880.00')
-    // A stop with no budget says so, and shows no zero in its place.
+    expect(within(hamburg).getByTestId('fig-to-bill')).toHaveTextContent('2,900.00')
+    expect(within(hamburg).getByTestId('fig-estimate')).toHaveTextContent('3,000.00')
+    expect(within(hamburg).getByTestId('fig-forecast')).toHaveTextContent('2,000.00')
+    expect(within(hamburg).getByTestId('fig-margin')).toHaveTextContent('3,300.00')
+    expect(within(hamburg).getByTestId('fig-margin-percent')).toHaveTextContent('62.3')
+    // The status is words, not only a colour.
+    expect(within(hamburg).getByTestId('fig-status')).toHaveTextContent('Watch')
+    // A stop with nothing sold and no budget says so, and shows no zero in its place.
     const koeln = within(table).getByTestId('figure-row-s2')
-    expect(within(koeln).getByTestId('fig-budget')).toHaveTextContent('No budget')
-    expect(within(koeln).getByTestId('fig-budget')).not.toHaveTextContent('0.00')
+    expect(within(koeln).getByTestId('fig-sold')).toHaveTextContent('No quote')
+    expect(within(koeln).getByTestId('fig-estimate')).toHaveTextContent('No budget')
+    expect(within(koeln).getByTestId('fig-estimate')).not.toHaveTextContent('0.00')
+    expect(within(koeln).getByTestId('fig-margin')).toHaveTextContent('—')
     expect(within(table).getByTestId('figure-row-total')).toBeInTheDocument()
+  })
+
+  it('opens the details of a row with the figures the row leaves out, and says why a stop is on watch', async () => {
+    const figures: ProjectFigures = { ...emptyFigures([HAMBURG, KOELN]), stops: [hamburgFigures(), figs('s2', KOELN.name)] }
+    const table = await open(figures)
+    const row = within(table).getByTestId('figure-row-s1')
+    const toggle = within(row).getByRole('button', { name: `Details for ${HAMBURG.name}` })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(table).queryByTestId('figure-details')).toBeNull()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const details = within(table).getByTestId('figure-details')
+    expect(within(details).getByTestId('det-paid')).toHaveTextContent('1,000.00')
+    expect(within(details).getByTestId('det-budget-price')).toHaveTextContent('5,000.00')
+    expect(within(details).getByTestId('det-remaining')).toHaveTextContent('800.00')
+    expect(within(details).getByTestId('figure-status-sentence')).toHaveTextContent('92')
+  })
+
+  it('says "billed above the quote" instead of a negative amount to bill', async () => {
+    const above = figs('s1', HAMBURG.name, {
+      sold: { source: 'quotes', quoted_net: '1000.00', from_budget_net: '0.00', extras_agreed_net: '0.00', total_net: '1000.00' },
+      billed: { invoiced_net: '1500.00', credited_net: '0.00', billed_net: '1500.00', paid: '0.00', open: '1500.00', overdue: '0.00', to_bill_net: '0.00', billed_above_sold: true },
+    })
+    const table = await open({ ...emptyFigures([HAMBURG, KOELN]), stops: [above, figs('s2', KOELN.name)], total: above })
+    expect(within(within(table).getByTestId('figure-row-s1')).getByTestId('fig-to-bill')).toHaveTextContent('Billed above the quote')
+  })
+
+  it('draws a card per stop for a phone with the margin as headline, and the details one tap away', async () => {
+    const figures: ProjectFigures = { ...emptyFigures([HAMBURG, KOELN]), stops: [hamburgFigures(), figs('s2', KOELN.name)] }
+    const table = await open(figures)
+    const card = within(table).getByTestId('figure-card-s1')
+    expect(within(card).getByTestId('card-margin')).toHaveTextContent('3,300.00')
+    expect(within(card).getByTestId('card-sold')).toHaveTextContent('5,300.00')
+    expect(within(card).getByTestId('card-to-bill')).toHaveTextContent('2,900.00')
+    expect(within(card).getByTestId('card-forecast')).toHaveTextContent('2,000.00')
+    // One sentence when something is wrong, one bar, and the bar is not the only carrier of the number.
+    expect(within(card).getByTestId('card-sentence')).toHaveTextContent('92')
+    expect(within(card).getByTestId('card-bar')).toHaveTextContent('92')
+    const toggle = within(card).getByRole('button', { name: 'Show details' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(within(card).getByTestId('det-paid')).toHaveTextContent('1,000.00')
+    // A stop with nothing yet says so in the card too.
+    const koeln = within(table).getByTestId('figure-card-s2')
+    expect(within(koeln).getByTestId('card-sold')).toHaveTextContent('No quote')
+    expect(within(koeln).getByTestId('card-margin')).toHaveTextContent('Needs a quote')
+  })
+
+  it('folds the finished stops on a phone under a button that says how many it hides, and unfolds them', async () => {
+    serve([HAMBURG, { ...KOELN, status: 'done' }], {
+      '/projects/p1/stops/figures': { ...emptyFigures([HAMBURG, KOELN]), stops: [hamburgFigures(), figs('s2', KOELN.name)] },
+    })
+    render(<ProjectDetailPage />)
+    const table = await screen.findByTestId('stop-figures')
+    const cards = within(await within(table).findByTestId('figure-cards'))
+    expect(cards.queryByTestId('figure-card-s2')).toBeNull()
+    const fold = cards.getByRole('button', { name: 'Show 1 finished Stops' })
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(fold)
+    expect(cards.getByTestId('figure-card-s2')).toBeInTheDocument()
+    expect(cards.getByRole('button', { name: 'Hide 1 finished Stops' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('puts the overall quote beside the stop quotes with the difference', async () => {
@@ -302,13 +383,14 @@ describe('Figures per stop', () => {
   it('leaves out the columns of a part the person may not see', async () => {
     const figures: ProjectFigures = {
       ...emptyFigures([HAMBURG, KOELN]),
-      stops: [figs('s1', HAMBURG.name, { quotes: null, invoices: null }), figs('s2', KOELN.name, { quotes: null, invoices: null })],
-      project_level: figs(null, null, { quotes: null, invoices: null }),
-      total: figs(null, null, { quotes: null, invoices: null }),
+      stops: [figs('s1', HAMBURG.name, HIDDEN), figs('s2', KOELN.name, HIDDEN)],
+      project_level: figs(null, null, HIDDEN),
+      total: figs(null, null, HIDDEN),
     }
     const table = await open(figures)
-    expect(within(table).queryByText('Quoted')).toBeNull()
     expect(within(table).queryByText('Invoiced')).toBeNull()
+    expect(within(table).queryByTestId('fig-sold')).toBeNull()
+    expect(within(table).queryByTestId('fig-invoiced')).toBeNull()
   })
 
   it('says when the figures could not be loaded instead of drawing an empty table', async () => {

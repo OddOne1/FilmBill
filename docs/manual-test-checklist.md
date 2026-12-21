@@ -346,11 +346,22 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 36.4 On the Mac nothing looks different.
 - [ ] 36.5 Lists as cards (second batch). On the iPhone open Contacts, Catalog (each tab), a project's Documents → Call sheets, and Invoices → Overdue. *Expect* each row is a card (name big on top, roles / categories under it, then labelled details such as Email, Phone, Unit, Rate). The Columns button is gone on the phone (it only changes the Mac table). Finance and the other detail tables scroll sideways inside their box for now.
 
-## 37. Budget sheet on the iPhone (new, 2026-12-21)
-- [ ] 37.1 Open a budget → Sheet. *Expect* the Name column stays on the left while you swipe the figures (Amount, Days, Unit, Price, Discount, Sum, Cost, Margin) sideways, and you can read which line you are on at all times. Names are readable (they were squeezed to a few pixels before).
-- [ ] 37.2 Tap "+ Line", "From catalog", "+ Sub-section". *Expect* each is an easy tap, not a hairline.
-- [ ] 37.3 Costs, Extras, Top sheet tabs read fine; Top sheet scrolls sideways for its last columns.
+## 37. Money on the Overview and per stop (new, 2026-12-20; BVA1)
+- [ ] 37.1 Open a project with a finalized quote and a budget. *Expect* the first card on the **Overview** is **Money** with three blocks, **Sold**, **Billed**, **Cost**, a **Margin** line (amount and percent) and, when it applies, a word like **Over budget** or **Watch** with one sentence saying why. Click **Billed**: the Invoices tab opens; **Cost**: the Budgets tab.
+- [ ] 37.2 A project with no quote and no budget. *Expect* the card still there, saying **No quote yet** and **No budget yet** (never 0.00), margin says **Needs a quote**.
+- [ ] 37.3 Lock a budget nobody made a quote from. *Expect* Sold shows its price with **From the budget**; make a quote from it: Sold shows the quote's price once, not both.
+- [ ] 37.4 Accept an extra on the budget. *Expect* **Extras agreed** next to Sold and **Still to bill** is the quote plus the extra, less what you invoiced.
+- [ ] 37.5 Invoice more than was sold. *Expect* **Billed above the quote**, not a negative number.
+- [ ] 37.6 A project with stops, on the Mac. *Expect* a table with the groups **Sold / Billed / Cost / Margin**, one row per stop with a status word, a ▸ button per row that opens the details (paid, budget price, still to spend, owed).
+- [ ] 37.7 The same on the iPhone. *Expect* one card per stop: margin first, the amounts under it, a bar with the share of the cost estimate spent, one sentence when something is wrong, **Show details** (a button that says it is open or closed). No sideways scrolling.
+- [ ] 37.8 Mark a stop **done**. *Expect* on the iPhone it is folded under **Show 1 finished Stops**; the button opens and closes it.
+- [ ] 37.9 Switch the screen language to German. *Expect* Geld, Verkauft, Verrechnet, Kosten, Marge, Noch zu verrechnen, Prognose.
 
-## 38. Project calendar on the iPhone (new, 2026-12-21)
-- [ ] 38.1 A project → Calendar. *Expect* under the month grid a list "Strips this month": one row per strip with its name, dates and place. Tap a row. *Expect* the strip's panel opens and the page scrolls to it. Tapping a bar in the grid does the same.
-- [ ] 38.2 Catalog → Equipment: the List | Planner switch is easy to tap. On the Mac the agenda list is not there.
+## 38. Budget sheet on the iPhone (new, 2026-12-21)
+- [ ] 38.1 Open a budget → Sheet. *Expect* the Name column stays on the left while you swipe the figures (Amount, Days, Unit, Price, Discount, Sum, Cost, Margin) sideways, and you can read which line you are on at all times. Names are readable (they were squeezed to a few pixels before).
+- [ ] 38.2 Tap "+ Line", "From catalog", "+ Sub-section". *Expect* each is an easy tap, not a hairline.
+- [ ] 38.3 Costs, Extras, Top sheet tabs read fine; Top sheet scrolls sideways for its last columns.
+
+## 39. Project calendar on the iPhone (new, 2026-12-21)
+- [ ] 39.1 A project → Calendar. *Expect* under the month grid a list "Strips this month": one row per strip with its name, dates and place. Tap a row. *Expect* the strip's panel opens and the page scrolls to it. Tapping a bar in the grid does the same.
+- [ ] 39.2 Catalog → Equipment: the List | Planner switch is easy to tap. On the Mac the agenda list is not there.

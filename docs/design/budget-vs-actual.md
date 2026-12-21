@@ -1,6 +1,6 @@
 # Budget vs actual per project and stop — design
 
-**Status: proposal, nothing built; ten questions answered 2026-12-18 (section 8), two small points still open. Asked 2026-12-18 (Mathias): "budget vs actual per stop", quoted, invoiced and costs side by side, and "great usability on a phone for all functions, new and old".** Items marked **[Guessing]** are proposals with no evidence behind them, **[Likely]** has a reason next to it, **[Certain]** was read in the code or docs on 2026-12-18.
+**Status: built 2026-12-20 as BVA1 (D302, slices B0 to B3; B4 and the spreading of costs that sit on no stop are not built); ten questions answered 2026-12-18 (section 8), two small points still open. Asked 2026-12-18 (Mathias): "budget vs actual per stop", quoted, invoiced and costs side by side, and "great usability on a phone for all functions, new and old".** Items marked **[Guessing]** are proposals with no evidence behind them, **[Likely]** has a reason next to it, **[Certain]** was read in the code or docs on 2026-12-18.
 
 ## 0. Two facts that shape everything
 
@@ -124,6 +124,8 @@ Charts beyond the row bar, a time axis (spend per week against plan), alerts and
 4. **B4 — dashboard per-stop mode and Finance sub-rows.**
 
 **P0 — phone shell (separate thread, app-wide, comes first for B3).** Sidebar becomes a slide-in drawer under 768 px with a menu button in the header, content gets the full width, `h-screen` becomes `h-dvh` (Safari's address bar), header search collapses to an icon, dialogs become full-width sheets, every list page gets a phone pass (tables become cards or get a priority-column rule, as the Contacts list already does for columns). **[Guessing]** the work is a few slices, one per area (shell, lists, editors, planners, settings); the planners and the quote editor are the hard ones. This is Mathias's item 6, and it is the largest piece of work in this whole list.
+
+**Built 2026-12-20, differences from this text:** the stop sheet's columns are Sold, Invoiced, Open, Still to bill, Cost estimate, Forecast, Margin and Margin %; everything the old table showed (budget price, extras, paid, still to spend) is in each row's details, so nothing was removed. The phone card has the details as an inline, labelled button and not a bottom sheet. "Sold from a budget" uses a locked budget with no quote made from it (a guess). The margin so far and the status are computed on the server, and the card is the first entry of `TOP_CARDS` (the phone thread's slot).
 
 ## 8. Answers (Mathias, 2026-12-18) and what changed
 
