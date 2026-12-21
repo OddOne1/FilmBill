@@ -1,6 +1,6 @@
 # One designer for every outgoing document — design
 
-**Status: proposal, 2026-12-18. Nothing here is built. Mathias answers the questions in §9 before any slice starts.** Items marked **[Guessing]** are proposals, **[Likely]** has a reason next to it, **[Certain]** was read in the code on 2026-12-18 (`main` at `fafcf3a`).
+**Status: proposal, 2026-12-18. DD1 built 2026-12-20 (SCOPE D300) on the recommended defaults after Mathias said to continue all open topics; the rest is not built. The questions in §12 stay open and the recommendations are working assumptions.** Items marked **[Guessing]** are proposals, **[Likely]** has a reason next to it, **[Certain]** was read in the code on 2026-12-18 (`main` at `fafcf3a`).
 
 ## 0. Where this comes from
 

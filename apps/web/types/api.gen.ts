@@ -8462,12 +8462,28 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove Note */
-        delete: operations["remove_note_projects__project_id__notes__note_id__delete"];
+        delete?: never;
         options?: never;
         head?: never;
         /** Update Note */
         patch: operations["update_note_projects__project_id__notes__note_id__patch"];
+        trace?: never;
+    };
+    "/projects/{project_id}/notes/{note_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Note */
+        post: operations["remove_note_projects__project_id__notes__note_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/projects/{project_id}/quote-options": {
@@ -40381,38 +40397,6 @@ export interface operations {
             };
         };
     };
-    remove_note_projects__project_id__notes__note_id__delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Company-Id"?: string | null;
-            };
-            path: {
-                project_id: string;
-                note_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     update_note_projects__project_id__notes__note_id__patch: {
         parameters: {
             query?: never;
@@ -40439,6 +40423,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NoteResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_note_projects__project_id__notes__note_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

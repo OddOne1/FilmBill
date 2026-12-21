@@ -346,6 +346,11 @@ class DocumentVersion(CompanyScoped, Base):
     xrechnung_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     #: Why this invoice carries no XML, when it does not (data was missing).
     einvoice_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: DD1 (migration 0066): the layout and theme this version was printed
+    #: with — `{source: "default"|"assigned", layout_id, layout_version,
+    #: layout, theme}` — so "why does this PDF look like that" has an answer
+    #: (hard rule 4). NULL for everything finalized before letter mode.
+    layout_snapshot: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
 
     __table_args__ = (
         UniqueConstraint("document_id", name="uq_document_versions_document"),

@@ -1,0 +1,246 @@
+"""The letter blocks: each prints one part of a quote, invoice or credit note.
+
+Every block reads the document's snapshot (`print_data`) through a
+`LetterContext` and returns an HTML fragment; none computes money (rule 2).
+The markup is exactly what the fixed quote template printed before letter
+mode existed (D229): `tests/test_letter_mode.py` pins the default layout to
+the old pages byte for byte.
+
+A block that has nothing to print returns "" — an invoice without a
+correction has no correction block's text, a quote without a QR has no QR.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from html import escape
+from typing import Any, Callable, Optional
+
+from ..quote import labels as L
+from ..quote.render import (
+    FORM_B,
+    INFO_GAP_MM,
+    INFO_ROW_MM,
+    INFO_SENDER_MM,
+    PAGE,
+    QuoteAssets,
+    _lines,
+    _meta_rows,
+    _mm,
+    _qr_data_uri,
+    _rows,
+    _text,
+    _totals,
+)
+from ..theme import ResolvedTheme
+
+
+@dataclass
+class LetterContext:
+    data: dict[str, Any]
+    theme: ResolvedTheme
+    assets: QuoteAssets
+    lang: str
+    kind: str
+    billing: dict[str, Any]
+
+    @classmethod
+    def of(cls, data: dict[str, Any], theme: ResolvedTheme, assets: Optional[QuoteAssets]) -> "LetterContext":
+        return cls(
+            data=data,
+            theme=theme,
+            assets=assets or QuoteAssets(),
+            lang=L.language_of(data.get("language")),
+            kind=data.get("type") or "quote",
+            billing=(data.get("totals") or {}).get("billing") or {},
+        )
+
+    @property
+    def title(self) -> str:
+        """The document's heading, also the HTML `<title>`: the kind of
+        document and its number."""
+        kind = self.kind if self.kind in ("quote", "invoice", "credit_note") else "quote"
+        word = L.label(kind, self.lang)
+        if self.kind == "invoice" and self.billing.get("kind") in ("advance", "partial", "final"):
+            word = L.label(self.billing["kind"], self.lang)
+        return f"{word} {self.data['number']}" if self.data.get("number") else word
+
+
+@dataclass(frozen=True)
+class LetterBlock:
+    type: str
+    label: str
+    #: `head` is the letterhead with the window, `body` flows, `footer` is
+    #: printed by Gotenberg on every page.
+    zone: str
+    render: Callable[[LetterContext], str]
+
+
+def _letterhead(ctx: LetterContext) -> str:
+    data, lang = ctx.data, ctx.lang
+    company = data.get("company") or {}
+    recipient = data.get("recipient") or {}
+    logo = (
+        f'<img class="logo" src="{escape(ctx.assets.logo_data_uri, quote=True)}" alt="">'
+        if ctx.assets.logo_data_uri and ctx.assets.logo_data_uri.startswith("data:image/")
+        else ""
+    )
+    city = " ".join(x for x in (company.get("zip"), company.get("city")) if x)
+    return_line = " · ".join(x for x in (company.get("name"), company.get("street"), city) if x)
+    sender = _lines([company.get("street"), city, company.get("phone"), company.get("email")])
+    meta = "".join(
+        f"<tr><th>{escape(key)}</th><td>{escape(value)}</td></tr>" for key, value in _meta_rows(data, lang)
+    )
+    # The information block is placed absolutely, so it cannot push the title
+    # down by itself: give the head the height the block needs. A document
+    # with a due date, a quote reference, a service period, a contact and a
+    # customer VAT ID has nine rows, which ran into the title (found by
+    # rendering an invoice, I1).
+    rows_count = len(_meta_rows(data, lang))
+    info_bottom = (FORM_B["info_top"] - PAGE.top_mm) + INFO_SENDER_MM + rows_count * INFO_ROW_MM + INFO_GAP_MM
+    base_height = FORM_B["address_top"] + FORM_B["address_height"] - PAGE.top_mm
+    head_style = f' style="height:{_mm(info_bottom)}"' if info_bottom > base_height else ""
+    return (
+        f'<div class="head"{head_style}>'
+        + logo
+        + '<div class="address">'
+        + f'<div class="return-line"><span>{escape(return_line)}</span></div>'
+        + f'<div class="recipient">{_lines(recipient.get("lines") or [])}</div>'
+        + "</div>"
+        + '<div class="info">'
+        + f'<div class="sender"><strong>{escape(company.get("name") or "")}</strong>'
+        + (f"<br>{sender}" if sender else "")
+        + "</div>"
+        + f'<table class="meta"><tbody>{meta}</tbody></table>'
+        + "</div></div>"
+    )
+
+
+def _document_title(ctx: LetterContext) -> str:
+    subtitle = ctx.data.get("title") or ""
+    return f'<div class="title">{escape(ctx.title)}</div>' + (
+        f'<div class="subtitle">{escape(subtitle)}</div>' if subtitle else ""
+    )
+
+
+def _correction_note(ctx: LetterContext) -> str:
+    corrects = ctx.data.get("corrects") or {}
+    if ctx.kind != "credit_note" or not corrects.get("number"):
+        return ""
+    text = L.label("correction_line", ctx.lang, number=corrects["number"], date=L.fmt_date(corrects.get("date"), ctx.lang))
+    out = f'<div class="correction"><strong>{escape(text)}</strong>'
+    if corrects.get("reason"):
+        out += f"<br>{_text(L.label('credit_reason', ctx.lang, reason=corrects['reason']))}"
+    return out + "</div>"
+
+
+def _billing_line(ctx: LetterContext) -> str:
+    billing, lang, data = ctx.billing, ctx.lang, ctx.data
+    quote_number = (data.get("quote_ref") or {}).get("number") or ""
+    plan_line = ""
+    if billing.get("kind") in ("advance", "partial") and billing.get("amount") is not None:
+        plan_line = L.label(
+            "billing_line_amount", lang, label=billing.get("label") or "",
+            amount=L.fmt_money(billing["amount"], data.get("currency") or "EUR", lang), quote=quote_number,
+        )
+    elif billing.get("kind") in ("advance", "partial"):
+        plan_line = L.label("billing_line_share", lang, label=billing.get("label") or "", share=L.fmt_number(billing.get("share") or "0", lang), quote=quote_number)
+    elif billing.get("kind") == "final":
+        plan_line = L.label("billing_line_final", lang, label=billing.get("label") or "", quote=quote_number)
+    return f'<div class="block"><p><strong>{escape(plan_line)}</strong></p></div>' if plan_line else ""
+
+
+def _intro_text(ctx: LetterContext) -> str:
+    text = ctx.data.get("intro_text")
+    return f'<div class="intro">{_text(text)}</div>' if text else ""
+
+
+def _items_table(ctx: LetterContext) -> str:
+    lang = ctx.lang
+    columns = "".join(
+        f'<th class="{cls}">{escape(L.label(key, lang))}</th>'
+        for key, cls in (
+            ("col_name", ""), ("col_description", ""), ("col_amount", "num"), ("col_days", "num"),
+            ("col_price", "num"), ("col_discount", "num"), ("col_vat", "num"), ("col_sum", "num"),
+        )
+    )
+    return f'<table class="items"><thead><tr>{columns}</tr></thead><tbody>{_rows(ctx.data, lang)}</tbody></table>'
+
+
+def _totals_block(ctx: LetterContext) -> str:
+    return _totals(ctx.data, ctx.lang)
+
+
+def _legal_notes(ctx: LetterContext) -> str:
+    notes = "".join(f"<p>{_text(note)}</p>" for note in ctx.data.get("legal_notes") or [])
+    return f'<div class="notes">{notes}</div>' if notes else ""
+
+
+def _payment_block(ctx: LetterContext) -> str:
+    data, lang, kind = ctx.data, ctx.lang, ctx.kind
+    validity = (
+        f"<p>{escape(L.label('validity', lang, date=L.fmt_date(data['valid_until'], lang)))}</p>"
+        if data.get("valid_until") and kind == "quote"
+        else ""
+    )
+    if kind == "invoice":
+        # The payment request: the due date and the number to quote.
+        due = L.fmt_date(data["due_date"], lang) if data.get("due_date") else ""
+        if due and data.get("number"):
+            validity = f"<p>{escape(L.label('payment_due', lang, date=due, number=data['number']))}</p>"
+        elif due:
+            validity = f"<p>{escape(L.label('payment_due_no_number', lang, date=due))}</p>"
+        elif data.get("number"):
+            validity = f"<p>{escape(L.label('payment_ref_only', lang, number=data['number']))}</p>"
+    qr_html = ""
+    if kind == "invoice" and data.get("payment_qr"):
+        qr_html = (
+            '<div class="payqr">'
+            f'<img src="{_qr_data_uri(data["payment_qr"])}" alt="EPC QR">'
+            f'<span>{escape(L.label("epc_caption", lang))}</span></div>'
+        )
+    payment = (
+        f"<h3>{escape(L.label('payment_terms', lang))}</h3><p>{_text(data['payment_terms'])}</p>"
+        if data.get("payment_terms")
+        else ""
+    )
+    return f'<div class="block validity">{validity}{payment}{qr_html}</div>' if validity or payment or qr_html else ""
+
+
+def _closing_text(ctx: LetterContext) -> str:
+    text = ctx.data.get("closing_text")
+    return f'<div class="block closing">{_text(text)}</div>' if text else ""
+
+
+def _signature(ctx: LetterContext) -> str:
+    text = ctx.data.get("signature")
+    return f'<div class="contact">{escape(text)}</div>' if text else ""
+
+
+def _footer_marker(ctx: LetterContext) -> str:
+    # Printed by Gotenberg's footer page on every page, not in the flow.
+    return ""
+
+
+def _blocks(*items: LetterBlock) -> dict[str, LetterBlock]:
+    return {item.type: item for item in items}
+
+
+#: The registry. Open: a later block (a free text, a line, a second image) is
+#: one more entry and a `required` decision in `model.REQUIRED`.
+BLOCKS: dict[str, LetterBlock] = _blocks(
+    LetterBlock("letterhead", "Letterhead and address window", "head", _letterhead),
+    LetterBlock("document_title", "Title", "body", _document_title),
+    LetterBlock("correction_note", "Correction note", "body", _correction_note),
+    LetterBlock("billing_line", "Billing line", "body", _billing_line),
+    LetterBlock("intro_text", "Introduction", "body", _intro_text),
+    LetterBlock("items_table", "Items table", "body", _items_table),
+    LetterBlock("totals", "Totals", "body", _totals_block),
+    LetterBlock("legal_notes", "Legal notes", "body", _legal_notes),
+    LetterBlock("payment_block", "Payment information", "body", _payment_block),
+    LetterBlock("closing_text", "Closing text", "body", _closing_text),
+    LetterBlock("signature", "Signature", "body", _signature),
+    LetterBlock("footer_columns", "Footer (company, legal, bank)", "footer", _footer_marker),
+)
+
+LABELS = {block.type: block.label for block in BLOCKS.values()}

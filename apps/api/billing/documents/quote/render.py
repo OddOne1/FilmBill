@@ -449,137 +449,16 @@ def render_quote(
     theme: dict | None,
     fonts: dict[str, bytes] | None,
     assets: QuoteAssets | None = None,
+    layout: dict | None = None,
 ) -> Rendered:
-    """The quote's page, its footer page and its geometry. Computes nothing."""
-    resolved = resolve_theme(theme)
-    lang = L.language_of(data.get("language"))
-    assets = assets or QuoteAssets()
-    company = data.get("company") or {}
-    recipient = data.get("recipient") or {}
+    """The page of a quote, invoice or credit note, its footer page and its
+    geometry. Computes nothing.
 
-    logo = (
-        f'<img class="logo" src="{escape(assets.logo_data_uri, quote=True)}" alt="">'
-        if assets.logo_data_uri and assets.logo_data_uri.startswith("data:image/")
-        else ""
-    )
-    city = " ".join(x for x in (company.get("zip"), company.get("city")) if x)
-    return_line = " · ".join(x for x in (company.get("name"), company.get("street"), city) if x)
-    sender = _lines([company.get("street"), city, company.get("phone"), company.get("email")])
-    meta = "".join(
-        f"<tr><th>{escape(key)}</th><td>{escape(value)}</td></tr>" for key, value in _meta_rows(data, lang)
-    )
-    # The information block is placed absolutely, so it cannot push the title
-    # down by itself: give the head the height the block needs. A document
-    # with a due date, a quote reference, a service period, a contact and a
-    # customer VAT ID has nine rows, which ran into the title (found by
-    # rendering an invoice, I1).
-    rows_count = len(_meta_rows(data, lang))
-    info_bottom = (FORM_B["info_top"] - PAGE.top_mm) + INFO_SENDER_MM + rows_count * INFO_ROW_MM + INFO_GAP_MM
-    base_height = FORM_B["address_top"] + FORM_B["address_height"] - PAGE.top_mm
-    head_style = f' style="height:{_mm(info_bottom)}"' if info_bottom > base_height else ""
-    head = (
-        f'<div class="head"{head_style}>'
-        + logo
-        + '<div class="address">'
-        + f'<div class="return-line"><span>{escape(return_line)}</span></div>'
-        + f'<div class="recipient">{_lines(recipient.get("lines") or [])}</div>'
-        + "</div>"
-        + '<div class="info">'
-        + f'<div class="sender"><strong>{escape(company.get("name") or "")}</strong>'
-        + (f"<br>{sender}" if sender else "")
-        + "</div>"
-        + f'<table class="meta"><tbody>{meta}</tbody></table>'
-        + "</div></div>"
-    )
+    DD1: this is now letter mode. Without a `layout` the built-in default for
+    the document's type is used, which prints the page this module's
+    template always printed (pinned byte for byte by the golden pages in
+    `tests/documents_golden`); a company's own layout comes in as `layout`."""
+    from ..letter import default_layout, render_letter
 
     kind = data.get("type") or "quote"
-    word = L.label(kind if kind in ("quote", "invoice", "credit_note") else "quote", lang)
-    billing = (data.get("totals") or {}).get("billing") or {}
-    if kind == "invoice" and billing.get("kind") in ("advance", "partial", "final"):
-        word = L.label(billing["kind"], lang)
-    title = f"{word} {data['number']}" if data.get("number") else word
-    subtitle = data.get("title") or ""
-    columns = "".join(
-        f'<th class="{cls}">{escape(L.label(key, lang))}</th>'
-        for key, cls in (
-            ("col_name", ""), ("col_description", ""), ("col_amount", "num"), ("col_days", "num"),
-            ("col_price", "num"), ("col_discount", "num"), ("col_vat", "num"), ("col_sum", "num"),
-        )
-    )
-    table = f'<table class="items"><thead><tr>{columns}</tr></thead><tbody>{_rows(data, lang)}</tbody></table>'
-
-    notes = "".join(f"<p>{_text(note)}</p>" for note in data.get("legal_notes") or [])
-    validity = (
-        f"<p>{escape(L.label('validity', lang, date=L.fmt_date(data['valid_until'], lang)))}</p>"
-        if data.get("valid_until") and kind == "quote"
-        else ""
-    )
-    if kind == "invoice":
-        # The payment request: the due date and the number to quote.
-        due = L.fmt_date(data["due_date"], lang) if data.get("due_date") else ""
-        if due and data.get("number"):
-            validity = f"<p>{escape(L.label('payment_due', lang, date=due, number=data['number']))}</p>"
-        elif due:
-            validity = f"<p>{escape(L.label('payment_due_no_number', lang, date=due))}</p>"
-        elif data.get("number"):
-            validity = f"<p>{escape(L.label('payment_ref_only', lang, number=data['number']))}</p>"
-    qr_html = ""
-    if kind == "invoice" and data.get("payment_qr"):
-        qr_html = (
-            '<div class="payqr">'
-            f'<img src="{_qr_data_uri(data["payment_qr"])}" alt="EPC QR">'
-            f'<span>{escape(L.label("epc_caption", lang))}</span></div>'
-        )
-    quote_number = (data.get("quote_ref") or {}).get("number") or ""
-    plan_line = ""
-    if billing.get("kind") in ("advance", "partial") and billing.get("amount") is not None:
-        plan_line = L.label(
-            "billing_line_amount", lang, label=billing.get("label") or "",
-            amount=L.fmt_money(billing["amount"], data.get("currency") or "EUR", lang), quote=quote_number,
-        )
-    elif billing.get("kind") in ("advance", "partial"):
-        plan_line = L.label("billing_line_share", lang, label=billing.get("label") or "", share=L.fmt_number(billing.get("share") or "0", lang), quote=quote_number)
-    elif billing.get("kind") == "final":
-        plan_line = L.label("billing_line_final", lang, label=billing.get("label") or "", quote=quote_number)
-    correction = ""
-    corrects = data.get("corrects") or {}
-    if kind == "credit_note" and corrects.get("number"):
-        text = L.label("correction_line", lang, number=corrects["number"], date=L.fmt_date(corrects.get("date"), lang))
-        correction = f'<div class="correction"><strong>{escape(text)}</strong>'
-        if corrects.get("reason"):
-            correction += f"<br>{_text(L.label('credit_reason', lang, reason=corrects['reason']))}"
-        correction += "</div>"
-    payment = (
-        f"<h3>{escape(L.label('payment_terms', lang))}</h3><p>{_text(data['payment_terms'])}</p>"
-        if data.get("payment_terms")
-        else ""
-    )
-    body = (
-        '<div class="body">'
-        + f'<div class="title">{escape(title)}</div>'
-        + (f'<div class="subtitle">{escape(subtitle)}</div>' if subtitle else "")
-        + correction
-        + (f'<div class="block"><p><strong>{escape(plan_line)}</strong></p></div>' if plan_line else "")
-        + (f'<div class="intro">{_text(data.get("intro_text"))}</div>' if data.get("intro_text") else "")
-        + table
-        + _totals(data, lang)
-        + (f'<div class="notes">{notes}</div>' if notes else "")
-        + (f'<div class="block validity">{validity}{payment}{qr_html}</div>' if validity or payment or qr_html else "")
-        + (f'<div class="block closing">{_text(data.get("closing_text"))}</div>' if data.get("closing_text") else "")
-        + (f'<div class="contact">{escape(data["signature"])}</div>' if data.get("signature") else "")
-        + "</div>"
-    )
-    watermark = (
-        f'<div class="watermark">{escape(L.label("draft_watermark", lang))}</div>' if data.get("draft") else ""
-    )
-    html = (
-        f'<!doctype html>\n<html lang="{lang}"><head><meta charset="utf-8"><title>{escape(title)}</title>'
-        f"<style>{_css(resolved, fonts or {})}</style></head><body>{watermark}"
-        f'<div class="page">{head}{body}</div></body></html>'
-    )
-    return Rendered(
-        html=html,
-        footer_html=footer_html(data, resolved),
-        geometry=PAGE,
-        warnings=list(dict.fromkeys(resolved.warnings)),
-    )
+    return render_letter(layout or default_layout(kind), data, theme, fonts, assets)

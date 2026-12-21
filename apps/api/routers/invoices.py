@@ -334,7 +334,7 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
             rendered, computed = base._read(lambda: service.render_draft(db, doc))
             return PreviewResponse(html=rendered.html, warnings=list(rendered.warnings) + computed.problems)
         version = base._read(lambda: service.stored_version(db, doc))
-        rendered = service.render_data(db, doc.company_id, version.snapshot)
+        rendered = service.render_version(db, doc.company_id, version)
         return PreviewResponse(html=rendered.html, warnings=list(rendered.warnings))
 
     @router.get(item + "/draft.pdf", responses={200: {"content": {"application/pdf": {}}}}, name=f"draft_pdf_{doc_type}")
