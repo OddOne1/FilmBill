@@ -1,0 +1,109 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# NO IMAGE IS EVER PUSHED FROM HERE (CLAUDE.md rule 18). This workflow builds
+# and starts the DEV stack on the runner, looks at it with a browser, and
+# throws it away.
+#
+# What it is for (docs/design/phone-usability.md, PH10): every night, open the
+# main screens at 390 px, the width of an iPhone, and fail when one scrolls
+# sideways, has a form field under 16 px (Safari zooms in on it) or opens
+# empty / on the login. Screens other threads add later are caught by adding
+# their route to `scripts/phone-guard/phone-guard.mjs`.
+#
+# Why nightly and not on every pull request: the dev stack takes several
+# minutes to build and start, and the API tests already take an hour. Run it
+# by hand from the Actions tab (Phone guard -> Run workflow) after a change
+# that touches layout.
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Phone guard
+
+defaults:
+  run:
+    shell: bash
+
+on:
+  schedule:
+    - cron: "37 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phone-guard:
+    name: Screens at 390 px
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GUARD_EMAIL: phone-guard@example.com
+      # A throwaway password for a database that lives for this run only.
+      GUARD_PASSWORD: Zebra-Lantern-Quartz-77!
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start the dev stack
+        run: |
+          set -o pipefail
+          cp .env.example .env
+          docker compose -f docker-compose.dev.yml up -d --build
+
+      - name: Wait for the API and the web app
+        run: |
+          set -o pipefail
+          wait_for() {
+            for attempt in $(seq 1 150); do
+              if curl -fsS -o /dev/null "$1"; then
+                echo "$1 is up after $attempt tries"
+                return 0
+              fi
+              sleep 4
+            done
+            echo "$1 did not come up" >&2
+            return 1
+          }
+          wait_for http://localhost:8100/docs
+          wait_for http://localhost:3100/login
+
+      - name: First administrator, past the account gate
+        run: |
+          set -o pipefail
+          curl -fsS -X POST http://localhost:8100/setup/create-superadmin \
+            -H 'content-type: application/json' \
+            -d "{\"email\":\"$GUARD_EMAIL\",\"first_name\":\"Phone\",\"last_name\":\"Guard\",\"password\":\"$GUARD_PASSWORD\"}"
+          docker compose -f docker-compose.dev.yml exec -T api \
+            python -m apps.api.scripts.clear_account_gate "$GUARD_EMAIL" --write
+
+      - name: Install the browser
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/playwright"
+          cd "$RUNNER_TEMP/playwright"
+          npm init -y > /dev/null
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Walk the screens at 390 px
+        run: |
+          set -o pipefail
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/playwright/node_modules/playwright"
+          export GUARD_OUT="$GITHUB_WORKSPACE/phone-guard-report"
+          node scripts/phone-guard/phone-guard.mjs
+
+      - name: Keep the report and the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-guard-report
+          path: phone-guard-report
+          if-no-files-found: warn
+
+      - name: What the stack said, when it failed
+        if: failure()
+        run: |
+          set -o pipefail
+          docker compose -f docker-compose.dev.yml logs --tail 150 api web
