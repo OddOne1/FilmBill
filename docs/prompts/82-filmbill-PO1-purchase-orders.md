@@ -1,4 +1,4 @@
-# 81 — PO1: Purchase orders (first slice)
+# 82 — PO1: Purchase orders (first slice)
 
 Written by Claude from Mathias's messages of 2026-12-20/21. Design: `docs/design/purchasing-and-actuals.md` (section 3). All of CLAUDE.md applies.
 

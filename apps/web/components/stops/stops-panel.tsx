@@ -176,6 +176,7 @@ export function StopsPanel({
         <StopFiguresTable
           projectId={project.id}
           words={words}
+          finishedStopIds={stops.filter((s) => s.status === 'done' || s.status === 'cancelled').map((s) => s.id)}
           reloadKey={JSON.stringify([stops.map((s) => [s.id, s.is_active, s.counts]), list?.project_level])}
         />
       )}
