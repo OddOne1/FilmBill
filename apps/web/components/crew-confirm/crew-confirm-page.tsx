@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { CalendarPlus, MapPin, Phone } from 'lucide-react'
+import { CalendarPlus, FileText, MapPin, Phone } from 'lucide-react'
 import { COPY, otherLang, type Copy, type Lang } from '@/lib/crew-confirm/copy'
 import {
   ConfirmError,
@@ -9,7 +9,9 @@ import {
   loadPage,
   sendAnswer,
   sendChangeRequest,
+  sendGotIt,
   sendUpdates,
+  sheetPdfUrl,
   type CrewLinkPage,
 } from '@/lib/crew-confirm/client'
 
@@ -162,6 +164,53 @@ function Job({ page, lang, copy }: { page: CrewLinkPage; lang: Lang; copy: Copy 
           </ul>
         </div>
       )}
+    </section>
+  )
+}
+
+/** The approved call sheet(s), only after a yes: open the PDF, and say "Got it". */
+function CallSheets({
+  page,
+  lang,
+  copy,
+  token,
+  busy,
+  onGotIt,
+}: {
+  page: CrewLinkPage
+  lang: Lang
+  copy: Copy
+  token: string
+  busy: boolean
+  onGotIt: (sheetId: string, revision: number) => void
+}) {
+  const sheets = page.call_sheets ?? []
+  return (
+    <section aria-label={copy.callSheetHeading} className="flex flex-col gap-3 rounded-xl border border-border bg-bg-secondary p-4">
+      <h2 className="text-lg font-semibold">{copy.callSheetHeading}</h2>
+      {sheets.length === 0 && <p className="text-base text-text-secondary">{copy.noCallSheet}</p>}
+      {sheets.map((sheet) => (
+        <div key={sheet.sheet_id} className="flex flex-col gap-2">
+          <p className="text-base">
+            <span className="font-medium">{sheet.name}</span>
+            <br />
+            <span className="text-text-secondary">{copy.callSheetRevision(sheet.revision, whenLabel(sheet.approved_at, lang))}</span>
+          </p>
+          <a href={sheetPdfUrl(token, sheet.sheet_id, sheet.revision)} target="_blank" rel="noopener noreferrer" className={LINK_BUTTON}>
+            <FileText className="h-5 w-5" aria-hidden />
+            {copy.downloadPdf}
+          </a>
+          {sheet.acknowledged ? (
+            <p role="status" className="text-base text-status-success">
+              {copy.gotItDone}
+            </p>
+          ) : (
+            <button type="button" className={PRIMARY} disabled={busy} onClick={() => onGotIt(sheet.sheet_id, sheet.revision)}>
+              {copy.gotIt}
+            </button>
+          )}
+        </div>
+      ))}
     </section>
   )
 }
@@ -348,6 +397,16 @@ export function CrewConfirmPage({ token, initialLang }: { token: string; initial
           <p className="text-base text-text-secondary">{copy.answeredOn(whenLabel(page.answered_at, language))}</p>
         )}
         {yes && <Job page={page} lang={language} copy={copy} />}
+        {yes && (
+          <CallSheets
+            page={page}
+            lang={language}
+            copy={copy}
+            token={token}
+            busy={busy}
+            onGotIt={(sheetId, revision) => void run(() => sendGotIt(token, sheetId, revision, lang))}
+          />
+        )}
         {yes && (
           <a href={icsUrl(token, lang)} className={LINK_BUTTON}>
             <CalendarPlus className="h-5 w-5" aria-hidden />

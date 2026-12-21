@@ -158,6 +158,52 @@ describe('after the answer', () => {
   })
 })
 
+describe('the call sheet after a yes', () => {
+  const SHEET = {
+    sheet_id: 'sheet-1',
+    name: 'Shoot call sheet',
+    revision: 2,
+    released_at: '2026-12-19T09:00:00Z',
+    approved_at: '2026-12-19T10:00:00Z',
+    acknowledged: false,
+  }
+  const yes = (extra: Page = {}) => ({ ...ASK, state: 'yes', answered_at: '2026-12-20T10:00:00Z', updates_on: true, ...extra })
+
+  it('says there is none yet, and promises an email, before a sheet is approved', async () => {
+    responder = () => ({ status: 200, json: yes({ call_sheets: [] }) })
+    render(<CrewConfirmPage token="tok" />)
+    expect(await screen.findByText(/no call sheet yet/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Got it' })).not.toBeInTheDocument()
+  })
+
+  it('offers the PDF of the approved revision, and Got it sends exactly that revision', async () => {
+    const user = userEvent.setup()
+    responder = (_u, method) => ({
+      status: 200,
+      json: yes({ call_sheets: [method === 'POST' ? { ...SHEET, acknowledged: true } : SHEET] }),
+    })
+    render(<CrewConfirmPage token="tok" />)
+    expect(await screen.findByText('Shoot call sheet')).toBeInTheDocument()
+    expect(screen.getByText(/Revision 2/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /open the pdf/i })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/confirm/tok/call-sheets/sheet-1/2.pdf'),
+    )
+    await user.click(screen.getByRole('button', { name: 'Got it' }))
+    const post = calls.find((c) => c.method === 'POST')
+    expect(post?.url).toContain('/confirm/tok/call-sheets/sheet-1/2/got-it')
+    expect(await screen.findByText(/you told us you have read it/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Got it' })).not.toBeInTheDocument()
+  })
+
+  it('shows no call sheet section to somebody who has not said yes', async () => {
+    responder = () => ({ status: 200, json: { ...ASK, call_sheets: [SHEET] } })
+    render(<CrewConfirmPage token="tok" />)
+    await screen.findByText('Summer Spot')
+    expect(screen.queryByText('Shoot call sheet')).not.toBeInTheDocument()
+  })
+})
+
 describe('the other states', () => {
   it.each([
     ['cancelled', /this booking was cancelled/i],

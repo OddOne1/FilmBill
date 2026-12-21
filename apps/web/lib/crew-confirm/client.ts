@@ -64,5 +64,12 @@ export const sendChangeRequest = (token: string, note: string | undefined, lang?
 export const sendUpdates = (token: string, on: boolean, lang?: Lang) =>
   call(token, '/updates', { method: 'POST', body: JSON.stringify({ on }) }, lang)
 
+export const sendGotIt = (token: string, sheetId: string, revision: number, lang?: Lang) =>
+  call(token, `/call-sheets/${encodeURIComponent(sheetId)}/${revision}/got-it`, { method: 'POST', body: '{}' }, lang)
+
+/** The approved call sheet's PDF, behind the link: opened by the browser, so a plain address. */
+export const sheetPdfUrl = (token: string, sheetId: string, revision: number) =>
+  `${API_URL}/confirm/${encodeURIComponent(token)}/call-sheets/${encodeURIComponent(sheetId)}/${revision}.pdf`
+
 /** A plain link: the browser downloads or opens it, so no fetch is involved. */
 export const icsUrl = (token: string, lang?: Lang) => url(token, '/job.ics', lang)

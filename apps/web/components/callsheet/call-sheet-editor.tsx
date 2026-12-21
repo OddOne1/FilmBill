@@ -16,6 +16,7 @@ import { LayoutEditor, type SheetMode } from '@/components/design/layout-editor'
 import { designApi, errorText, type Catalog, type ThemeResponse } from '@/components/design/design-api'
 import type { Layout } from '@/components/design/layout-ops'
 import { BoundData, type BoundActions } from './bound-data'
+import { ApproveDialog } from './approve-dialog'
 import {
   SENT_VIA,
   asLayout,
@@ -32,7 +33,7 @@ import {
   type SentVia,
 } from './callsheet-api'
 
-const EVENT_KINDS = ['created', 'released', 'downloaded', 'marked_sent', 'reopened_draft', 'duplicated']
+const EVENT_KINDS = ['created', 'released', 'downloaded', 'marked_sent', 'reopened_draft', 'duplicated', 'approved', 'approval_stopped']
 
 /** How a revision went out, in the reader's language. */
 function sentViaLabel(value: string, t: TranslateFn): string {
@@ -73,6 +74,7 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
   const [releasing, setReleasing] = React.useState(false)
   const [sendingFor, setSendingFor] = React.useState<number | null>(null)
   const [emailing, setEmailing] = React.useState<number | null>(null)
+  const [approving, setApproving] = React.useState<number | null>(null)
   const version = React.useRef(0)
 
   const canEdit = loaded && can('callsheets.edit') && !!sheet?.is_active
@@ -302,6 +304,17 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
         }}
         onMarkSent={setSendingFor}
         onEmail={setEmailing}
+        canApprove={can('callsheets.approve')}
+        onApprove={setApproving}
+        onStop={async (n) => {
+          try {
+            await callSheetApi.approveStop(sheetId, n)
+            setMessage({ kind: 'ok', text: t('cs.ap.stopped', { number: n }) })
+            await refreshData()
+          } catch (e) {
+            setMessage({ kind: 'error', text: errorText(e, t('cs.ap.stopFailed')) })
+          }
+        }}
       />
       <Events events={events} />
 
@@ -327,6 +340,21 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
           setEmailing(n)
         }}
       />
+      {approving !== null && (
+        <ApproveDialog
+          key={approving}
+          open
+          onOpenChange={(o) => !o && setApproving(null)}
+          sheetId={sheetId}
+          number={approving}
+          onApproved={async () => {
+            const n = approving
+            setApproving(null)
+            setMessage({ kind: 'ok', text: t('cs.ap.done', { number: n ?? 0 }) })
+            await refreshData()
+          }}
+        />
+      )}
       {emailing !== null && (
         <EmailComposer
           key={emailing}
@@ -465,7 +493,25 @@ function Warnings({ resolved, onJump }: { resolved: Resolved | null; onJump: (id
   )
 }
 
-function Revisions({ revisions, canEdit, onDownload, onMarkSent, onEmail }: { revisions: Revision[]; canEdit: boolean; onDownload: (n: number) => void; onMarkSent: (n: number) => void; onEmail: (n: number) => void }) {
+function Revisions({
+  revisions,
+  canEdit,
+  canApprove,
+  onDownload,
+  onMarkSent,
+  onEmail,
+  onApprove,
+  onStop,
+}: {
+  revisions: Revision[]
+  canEdit: boolean
+  canApprove: boolean
+  onDownload: (n: number) => void
+  onMarkSent: (n: number) => void
+  onEmail: (n: number) => void
+  onApprove: (n: number) => void
+  onStop: (n: number) => void
+}) {
   const t = useT()
   const intl = useIntlLocale()
   return (
@@ -483,7 +529,18 @@ function Revisions({ revisions, canEdit, onDownload, onMarkSent, onEmail }: { re
                   {when(r.released_at, intl)}
                   {r.released_by_name ? ` · ${r.released_by_name}` : ''}
                 </span>
-                <span className="ml-auto flex gap-1">
+                <ApprovalBadge revision={r} />
+                <span className="ml-auto flex flex-wrap gap-1">
+                  {r.approval?.state === 'pending' && canApprove && (
+                    <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" onClick={() => onStop(r.number)} data-testid="approval-stop">
+                      {t('cs.ap.stop')}
+                    </Button>
+                  )}
+                  {!r.approval && r.number === revisions[0]?.number && canApprove && (
+                    <Button size="sm" className="h-7 px-2 text-xs" onClick={() => onApprove(r.number)} data-testid="approve">
+                      {t('cs.ap.approve')}
+                    </Button>
+                  )}
                   <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" onClick={() => onDownload(r.number)}>
                     <Download className="h-3.5 w-3.5" /> {t('cs.r.download')}
                   </Button>
@@ -499,6 +556,16 @@ function Revisions({ revisions, canEdit, onDownload, onMarkSent, onEmail }: { re
                   )}
                 </span>
               </div>
+              {!r.approval && r.number === revisions[0]?.number && !canApprove && (
+                <p className="mt-1 text-text-tertiary" data-testid="approve-why">
+                  {t('cs.ap.waiting')}. {t('cs.ap.noPermission')}
+                </p>
+              )}
+              {r.approval?.state === 'pending' && r.approval.due_at && (
+                <p role="status" className="mt-1 rounded bg-status-warning/10 px-2 py-1 text-text-primary" data-testid="approval-banner">
+                  {t('cs.ap.banner', { number: r.number, when: when(r.approval.due_at, intl) })}
+                </p>
+              )}
               {r.note && <p className="mt-1 text-text-secondary">{r.note}</p>}
               {r.changes.length > 0 && (
                 <ul className="mt-1 list-disc pl-4 text-text-secondary">
@@ -512,6 +579,31 @@ function Revisions({ revisions, canEdit, onDownload, onMarkSent, onEmail }: { re
         </ul>
       )}
     </section>
+  )
+}
+
+/** Where a revision stands with its approval; nothing for a revision nobody approved but the newest says it waits. */
+function ApprovalBadge({ revision }: { revision: Revision }) {
+  const t = useT()
+  const intl = useIntlLocale()
+  const approval = revision.approval
+  if (!approval) return null
+  const label =
+    approval.state === 'pending'
+      ? t('cs.ap.pending', { when: when(approval.due_at ?? approval.approved_at, intl) })
+      : approval.send_mode === 'none'
+        ? t('cs.ap.approveOnly')
+        : t('cs.ap.live')
+  const mails = approval.mails_sent + approval.mails_failed + approval.mails_queued
+  return (
+    <span data-testid="approval-badge" className="inline-flex flex-wrap items-center gap-1">
+      <span className="rounded bg-status-success/15 px-1.5 py-0.5 text-2xs text-status-success">{label}</span>
+      {mails > 0 && (
+        <span className={cn('text-2xs', approval.mails_failed > 0 ? 'text-status-error' : 'text-text-tertiary')}>
+          {t('cs.ap.mails', { sent: approval.mails_sent, failed: approval.mails_failed, queued: approval.mails_queued })}
+        </span>
+      )}
+    </span>
   )
 }
 

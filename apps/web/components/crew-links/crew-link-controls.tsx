@@ -299,6 +299,19 @@ export function CrewLinkBar({
     }
   }
 
+  const setUpdates = async (on: boolean) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await api.post(`/projects/${projectId}/crew/${assignment.id}/link/updates`, { on })
+      await onChanged()
+    } catch (e) {
+      setError(problem(e, t('cl.updates.failed', { name: assignment.party_name })))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div role="group" aria-label={t('cl.group', { name: assignment.party_name })} data-testid="crew-link-bar" className="mt-1.5 flex flex-wrap items-center gap-1.5">
       <CrewLinkChips chip={chip} />
@@ -313,6 +326,11 @@ export function CrewLinkBar({
             </button>
           )}
           <CopyButtons projectId={projectId} assignment={assignment} compact onDone={onChanged} />
+          {chip?.has_link && chip.answer === 'yes' && (
+            <button type="button" data-testid="crew-link-updates" className={SMALL_BUTTON} disabled={busy} onClick={() => void setUpdates(!chip.updates_on)}>
+              {chip.updates_on ? t('cl.updates.turnOff') : t('cl.updates.turnOn')}
+            </button>
+          )}
           {chip?.has_link && (
             <button type="button" data-testid="crew-link-new" className={SMALL_BUTTON} disabled={busy} onClick={() => setConfirming(true)}>
               {t('cl.newLink')}

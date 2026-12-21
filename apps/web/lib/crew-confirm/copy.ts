@@ -49,6 +49,12 @@ export interface Copy {
   updatesOff: string
   stopUpdates: string
   startUpdates: string
+  callSheetHeading: string
+  noCallSheet: string
+  callSheetRevision: (n: number, when: string) => string
+  downloadPdf: string
+  gotIt: string
+  gotItDone: string
   changeAnswer: string
   changeAnswerHelp: string
   changeNoteLabel: string
@@ -104,6 +110,12 @@ export const COPY: Record<Lang, Copy> = {
     updatesOff: 'Emails about this job are off. You will not get the call sheet automatically.',
     stopUpdates: 'Stop emails about this job',
     startUpdates: 'Send me emails about this job again',
+    callSheetHeading: 'Call sheet',
+    noCallSheet: 'No call sheet yet. We will email you when it is ready.',
+    callSheetRevision: (n, when) => `Revision ${n}, ${when}`,
+    downloadPdf: 'Open the PDF',
+    gotIt: 'Got it',
+    gotItDone: 'You told us you have read it.',
     changeAnswer: 'I need to change my answer',
     changeAnswerHelp: 'Tell your producer what changed. They will get back to you; this does not change your booking by itself.',
     changeNoteLabel: 'What changed? (optional)',
@@ -157,6 +169,12 @@ export const COPY: Record<Lang, Copy> = {
     updatesOff: 'E-Mails zu diesem Job sind ausgeschaltet. Sie bekommen das Callsheet nicht automatisch.',
     stopUpdates: 'E-Mails zu diesem Job abbestellen',
     startUpdates: 'E-Mails zu diesem Job wieder erhalten',
+    callSheetHeading: 'Call Sheet',
+    noCallSheet: 'Noch kein Call Sheet. Wir schicken Ihnen eine E-Mail, sobald es fertig ist.',
+    callSheetRevision: (n, when) => `Revision ${n}, ${when}`,
+    downloadPdf: 'PDF öffnen',
+    gotIt: 'Verstanden',
+    gotItDone: 'Sie haben uns bestätigt, dass Sie es gelesen haben.',
     changeAnswer: 'Ich muss meine Antwort ändern',
     changeAnswerHelp: 'Sagen Sie Ihrer Produktionsleitung, was sich geändert hat. Sie meldet sich bei Ihnen; Ihre Buchung ändert sich dadurch noch nicht.',
     changeNoteLabel: 'Was hat sich geändert? (freiwillig)',

@@ -51,6 +51,7 @@ function chip(overrides: Partial<CrewLinkChip> = {}): CrewLinkChip {
   return {
     assignment_id: 'a1', party_id: 'anna', status: 'scheduled', has_link: false, asked_at: null, asked_via: null, answer: null,
     answered_at: null, reason: null, change_requested: false, updates_on: false, expired: false, changed: false,
+    call_sheet_revision: null, call_sheet_acknowledged: false,
     ...overrides,
   }
 }

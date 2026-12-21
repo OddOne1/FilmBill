@@ -39,6 +39,13 @@ export function chipParts(chip: CrewLinkChip | null, t: TranslateFn, locale: 'en
   if (chip.answer === 'yes') {
     parts.push({ text: chip.updates_on ? t('cl.chip.updatesOn') : t('cl.chip.updatesOff'), tone: chip.updates_on ? 'neutral' : 'muted' })
   }
+  if (chip.answer === 'yes' && chip.call_sheet_revision) {
+    parts.push(
+      chip.call_sheet_acknowledged
+        ? { text: t('cl.chip.gotIt', { n: chip.call_sheet_revision }), tone: 'good' }
+        : { text: t('cl.chip.notGotIt', { n: chip.call_sheet_revision }), tone: 'muted' },
+    )
+  }
   if (chip.answer === 'no' && chip.reason) parts.push({ text: t('cl.chip.reason', { reason: chip.reason }), tone: 'muted' })
   return parts
 }

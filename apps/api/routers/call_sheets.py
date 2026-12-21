@@ -30,6 +30,10 @@ from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.call_sheet import CallSheet, CallSheetRevision
 from ..schemas.call_sheet import (
+    ApprovalPerson,
+    ApprovalPreview,
+    ApprovalRequest,
+    ApprovalSummary,
     CallSheetCreate,
     CallSheetEmailRequest,
     CallSheetDuplicate,
@@ -59,7 +63,8 @@ from ..schemas.call_sheet import (
     StripDay,
 )
 from ..schemas.quote import EarlierSend, EmailDraft, EmailSuggestion
-from ..services import audit, callsheet_email_service as email_service, callsheet_service as service
+from ..models.call_sheet_approval import CallSheetApproval, CallSheetDelivery
+from ..services import audit, callsheet_approval_service as approvals, callsheet_email_service as email_service, callsheet_service as service
 from ..services.document_pdf import pdf_from_rendered
 from ..services.pdf_service import PdfRenderError
 from .files import proxy_url_for
@@ -68,6 +73,7 @@ router = APIRouter(tags=["call-sheets"])
 
 can_view = require("callsheets.view")
 can_edit = require("callsheets.edit")
+can_approve = require("callsheets.approve")
 
 MAX_BODY = 1024 * 1024
 PDF_FAILED = (
@@ -126,7 +132,25 @@ def _revision(db: Session, row: CallSheet, number: int) -> CallSheetRevision:
     return found
 
 
-def _revision_summary(rev: CallSheetRevision, names: dict) -> RevisionSummary:
+def _approval_summary(db: Session, approval: Optional[CallSheetApproval], names: dict) -> Optional[ApprovalSummary]:
+    if approval is None or approval.stopped_at is not None:
+        return None
+    counts = {"queued": 0, "sent": 0, "failed": 0}
+    for state, in db.query(CallSheetDelivery.state).filter(CallSheetDelivery.approval_id == approval.id):
+        counts[state] = counts.get(state, 0) + 1
+    return ApprovalSummary(
+        state=approvals.state_of(approval),
+        send_mode=approval.send_mode,
+        approved_at=approval.approved_at,
+        approved_by_name=names.get(approval.approved_by),
+        due_at=approval.due_at if approval.queued_at is None else None,
+        mails_queued=counts["queued"],
+        mails_sent=counts["sent"],
+        mails_failed=counts["failed"],
+    )
+
+
+def _revision_summary(rev: CallSheetRevision, names: dict, approval: Optional[ApprovalSummary] = None) -> RevisionSummary:
     return RevisionSummary(
         number=rev.number,
         released_at=rev.released_at,
@@ -135,12 +159,26 @@ def _revision_summary(rev: CallSheetRevision, names: dict) -> RevisionSummary:
         changes=list(rev.changes or []),
         pdf_bytes=rev.pdf_bytes,
         pdf_sha256=rev.pdf_sha256,
+        approval=approval,
     )
+
+
+def _approval_of(db: Session, row: CallSheet, rev: CallSheetRevision, names: dict) -> Optional[ApprovalSummary]:
+    return _approval_summary(db, approvals.live_approval(db, rev), names)
 
 
 def _summaries(db: Session, membership: Membership, rows: list[CallSheet]) -> list[CallSheetSummary]:
     latest = service.latest_revisions(db, membership.company_id, [r.id for r in rows])
     names = service.user_names(db, [r.released_by for r in latest.values()])
+    live = {
+        a.revision_id: a
+        for a in db.query(CallSheetApproval).filter(
+            CallSheetApproval.company_id == membership.company_id,
+            CallSheetApproval.call_sheet_id.in_([r.id for r in rows] or [uuid.uuid4()]),
+            CallSheetApproval.stopped_at.is_(None),
+        )
+    }
+    names.update(service.user_names(db, [a.approved_by for a in live.values()]))
     strips = {}
     for row in rows:
         if row.block_id not in strips:
@@ -148,6 +186,7 @@ def _summaries(db: Session, membership: Membership, rows: list[CallSheet]) -> li
     out = []
     for row in rows:
         rev = latest.get(row.id)
+        published = approvals.published(db, row)
         out.append(
             CallSheetSummary(
                 id=row.id,
@@ -160,7 +199,8 @@ def _summaries(db: Session, membership: Membership, rows: list[CallSheet]) -> li
                 include_scheduled=row.include_scheduled,
                 is_active=row.is_active,
                 draft_version=row.draft_version,
-                latest_revision=_revision_summary(rev, names) if rev else None,
+                latest_revision=_revision_summary(rev, names, _approval_summary(db, live.get(rev.id), names)) if rev else None,
+                approved_revision=published[0].number if published else None,
                 draft_changed=bool(rev) and rev.draft_version != row.draft_version,
                 created_at=row.created_at,
                 updated_at=row.updated_at,
@@ -477,8 +517,9 @@ def release(
 def list_revisions(sheet_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
     row = _sheet(db, membership, sheet_id)
     revs = service.revisions(db, row)
-    names = service.user_names(db, [r.released_by for r in revs])
-    return RevisionList(revisions=[_revision_summary(r, names) for r in revs])
+    live = approvals.approvals_by_revision(db, row)
+    names = service.user_names(db, [r.released_by for r in revs] + [a.approved_by for a in live.values()])
+    return RevisionList(revisions=[_revision_summary(r, names, _approval_summary(db, live.get(r.id), names)) for r in revs])
 
 
 @router.get("/call-sheets/{sheet_id}/revisions/{number}", response_model=RevisionDetail)
@@ -486,8 +527,9 @@ def read_revision(sheet_id: uuid.UUID, number: int, db: Session = Depends(get_db
     """Revision n as it was printed: the stored snapshot, never re-resolved."""
     row = _sheet(db, membership, sheet_id)
     rev = _revision(db, row, number)
-    names = service.user_names(db, [rev.released_by])
-    return RevisionDetail(**_revision_summary(rev, names).model_dump(), snapshot=rev.snapshot)
+    live = approvals.live_approval(db, rev)
+    names = service.user_names(db, [rev.released_by, live.approved_by if live else None])
+    return RevisionDetail(**_revision_summary(rev, names, _approval_summary(db, live, names)).model_dump(), snapshot=rev.snapshot)
 
 
 @router.get("/call-sheets/{sheet_id}/revisions/{number}/pdf", response_model=PdfLink)
@@ -576,6 +618,92 @@ def send_email(
     for job in jobs:
         send_task_safe(send_call_sheet_email, job["to"], **job)
     return EmailQueued(queued=len(jobs))
+
+
+def _person(entry: dict) -> ApprovalPerson:
+    return ApprovalPerson(
+        assignment_id=entry["assignment_id"], party_id=entry["party_id"], name=entry["name"],
+        role_name=entry["role_name"], address=entry["address"], reason=entry["reason"],
+    )
+
+
+def _schedule(approval_id: uuid.UUID, delay_seconds: float) -> None:
+    """Hand the approval to the worker for its time. If the broker is down the beat net picks it up."""
+    from ..tasks.callsheet_tasks import run_approval_task
+
+    try:
+        run_approval_task.apply_async(args=[str(approval_id)], countdown=max(0, int(delay_seconds)))
+    except Exception:  # noqa: BLE001 - the five-minute net runs it anyway
+        import logging
+
+        logging.getLogger(__name__).warning("Could not schedule call sheet approval %s", approval_id, exc_info=True)
+
+
+@router.get("/call-sheets/{sheet_id}/revisions/{number}/approve/preview", response_model=ApprovalPreview)
+def approve_preview(
+    sheet_id: uuid.UUID, number: int, db: Session = Depends(get_db), membership: Membership = Depends(can_approve)
+):
+    """The Approve window's starting point: who will be mailed, who will not and why, what changed, the wording. Writes nothing."""
+    row = _sheet(db, membership, sheet_id)
+    rev = _revision(db, row, number)
+    data = _run(db, lambda: approvals.compose(db, membership, row, rev))
+    who = data["recipients"]
+    names = service.user_names(db, [data["existing"].approved_by] if data["existing"] else [])
+    return ApprovalPreview(
+        to=[_person(e) for e in who.to],
+        no_email=[_person(e) for e in who.no_email],
+        no_updates=[_person(e) for e in who.no_updates],
+        subject=data["subject"], body=data["body"], language=data["language"], grace_minutes=data["grace_minutes"],
+        changes=data["changes"], attachment_name=data["attachment_name"], attachment_bytes=data["attachment_bytes"],
+        approval=_approval_summary(db, data["existing"], names),
+    )
+
+
+@router.post("/call-sheets/{sheet_id}/revisions/{number}/approve", response_model=ApprovalSummary, status_code=status.HTTP_201_CREATED)
+def approve(
+    sheet_id: uuid.UUID,
+    number: int,
+    body: ApprovalRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_approve),
+):
+    """Approve revision n: its stored PDF may now go to the crew who said yes by link, after the grace
+    period, at a chosen time, or not at all (approve only)."""
+    from datetime import datetime, timezone
+
+    row = _sheet(db, membership, sheet_id)
+    rev = _revision(db, row, number)
+    approval = _run(
+        db,
+        lambda: approvals.approve(
+            db, membership, row, rev, mode=body.send, send_at=body.send_at, subject=body.subject, body=body.body,
+            actor=_actor(request, membership),
+        ),
+    )
+    if approval.send_mode != "none":
+        _schedule(approval.id, (approval.due_at - datetime.now(timezone.utc)).total_seconds())
+    names = service.user_names(db, [approval.approved_by])
+    return _approval_summary(db, approval, names)
+
+
+@router.post("/call-sheets/{sheet_id}/revisions/{number}/approve/stop", response_model=CallSheetEventResponse)
+def approve_stop(
+    sheet_id: uuid.UUID,
+    number: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_approve),
+):
+    """Take the approval back while it still waits. After the mails are queued there is no stop."""
+    row = _sheet(db, membership, sheet_id)
+    rev = _revision(db, row, number)
+    _run(db, lambda: approvals.stop(db, row, rev, actor=_actor(request, membership)))
+    entry = service.events(db, row)[0]
+    names = service.user_names(db, [entry.actor])
+    return CallSheetEventResponse(
+        kind=entry.kind, at=entry.at, actor_name=names.get(entry.actor), revision_number=rev.number, payload=entry.payload or {}
+    )
 
 
 @router.get("/call-sheets/{sheet_id}/events", response_model=EventList)

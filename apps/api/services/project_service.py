@@ -438,6 +438,8 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     "time_entries",
     # The overtime sheet of those hours (draft or approved); an invoice it was put on blocks the delete first if finalized.
     "overtime_sheets", "overtime_sheet_lines",
+    # An approval and its mails belong to a released call sheet revision, which blocks the delete first.
+    "call_sheet_approvals", "call_sheet_deliveries",
 })
 
 

@@ -27,6 +27,7 @@ GET /call-sheets/{sheet_id}/events
 GET /call-sheets/{sheet_id}/resolved
 GET /call-sheets/{sheet_id}/revisions
 GET /call-sheets/{sheet_id}/revisions/{number}
+GET /call-sheets/{sheet_id}/revisions/{number}/approve/preview
 GET /call-sheets/{sheet_id}/revisions/{number}/email-draft
 GET /call-sheets/{sheet_id}/revisions/{number}/pdf
 GET /catalog/categories
@@ -53,6 +54,7 @@ GET /company/tax/id-check-policy
 GET /company/tax/no-tax-categories
 GET /company/tax/rules
 GET /confirm/{token}
+GET /confirm/{token}/call-sheets/{sheet_id}/{number}.pdf
 GET /confirm/{token}/job.ics
 GET /credit-notes
 GET /credit-notes/{doc_id}
@@ -302,6 +304,8 @@ POST /call-sheets/{sheet_id}/preview
 POST /call-sheets/{sheet_id}/preview/pdf
 POST /call-sheets/{sheet_id}/release
 POST /call-sheets/{sheet_id}/restore
+POST /call-sheets/{sheet_id}/revisions/{number}/approve
+POST /call-sheets/{sheet_id}/revisions/{number}/approve/stop
 POST /call-sheets/{sheet_id}/revisions/{number}/mark-sent
 POST /call-sheets/{sheet_id}/revisions/{number}/send-email
 POST /catalog/categories
@@ -331,6 +335,7 @@ POST /company/tax/no-tax-cases
 POST /company/tax/propose
 POST /company/tax/rates
 POST /confirm/{token}/answer
+POST /confirm/{token}/call-sheets/{sheet_id}/{number}/got-it
 POST /confirm/{token}/change-request
 POST /confirm/{token}/updates
 POST /credit-notes/{doc_id}/adjustments
@@ -457,6 +462,7 @@ POST /projects/{project_id}/crew/{assignment_id}/ask/compose
 POST /projects/{project_id}/crew/{assignment_id}/link
 POST /projects/{project_id}/crew/{assignment_id}/link/copied
 POST /projects/{project_id}/crew/{assignment_id}/link/rotate
+POST /projects/{project_id}/crew/{assignment_id}/link/updates
 POST /projects/{project_id}/crew/{assignment_id}/remove
 POST /projects/{project_id}/crew/{assignment_id}/status
 POST /projects/{project_id}/days

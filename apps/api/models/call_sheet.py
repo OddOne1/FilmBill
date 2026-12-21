@@ -54,7 +54,9 @@ except ImportError:  # pragma: no cover
 
 
 CALL_SHEET_LANGUAGES: tuple[str, ...] = ("en", "de")
-EVENT_KINDS: tuple[str, ...] = ("created", "released", "downloaded", "marked_sent", "reopened_draft", "duplicated")
+EVENT_KINDS: tuple[str, ...] = (
+    "created", "released", "downloaded", "marked_sent", "reopened_draft", "duplicated", "approved", "approval_stopped",
+)
 SENT_VIA: tuple[str, ...] = ("email", "whatsapp", "print", "in_person", "other")
 
 
@@ -146,7 +148,8 @@ class CallSheetEvent(CompanyScoped, Base):
 
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('created', 'released', 'downloaded', 'marked_sent', 'reopened_draft', 'duplicated')",
+            "kind IN ('created', 'released', 'downloaded', 'marked_sent', 'reopened_draft', 'duplicated', "
+            "'approved', 'approval_stopped')",
             name="ck_call_sheet_events_kind",
         ),
         Index("ix_call_sheet_events_sheet", "call_sheet_id", "at"),

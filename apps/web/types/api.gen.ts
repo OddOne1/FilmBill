@@ -2230,6 +2230,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/call-sheets/{sheet_id}/revisions/{number}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Approve revision n: its stored PDF may now go to the crew who said yes by link, after the grace
+         *     period, at a chosen time, or not at all (approve only).
+         */
+        post: operations["approve_call_sheets__sheet_id__revisions__number__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/revisions/{number}/approve/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approve Preview
+         * @description The Approve window's starting point: who will be mailed, who will not and why, what changed, the wording. Writes nothing.
+         */
+        get: operations["approve_preview_call_sheets__sheet_id__revisions__number__approve_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/call-sheets/{sheet_id}/revisions/{number}/approve/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Stop
+         * @description Take the approval back while it still waits. After the mails are queued there is no stop.
+         */
+        post: operations["approve_stop_call_sheets__sheet_id__revisions__number__approve_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/call-sheets/{sheet_id}/revisions/{number}/email-draft": {
         parameters: {
             query?: never;
@@ -3691,6 +3752,46 @@ export interface paths {
         put?: never;
         /** Post Answer */
         post: operations["post_answer_confirm__token__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/confirm/{token}/call-sheets/{sheet_id}/{number}.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Sheet Pdf
+         * @description The stored PDF of the latest approved revision, for a person who said yes. Hash-checked.
+         */
+        get: operations["read_sheet_pdf_confirm__token__call_sheets__sheet_id___number__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/confirm/{token}/call-sheets/{sheet_id}/{number}/got-it": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Got It
+         * @description "Got it" for the latest approved revision: the producer sees it on the crew tab.
+         */
+        post: operations["post_got_it_confirm__token__call_sheets__sheet_id___number__got_it_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8123,6 +8224,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/crew/{assignment_id}/link/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Updates
+         * @description Switch the automatic call sheet emails on or off for one person (the choice for people booked by
+         *     phone, who never said yes by link). Turning them on sends the latest approved call sheet once.
+         */
+        post: operations["set_updates_projects__project_id__crew__assignment_id__link_updates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/crew/{assignment_id}/remove": {
         parameters: {
             query?: never;
@@ -10516,6 +10638,118 @@ export interface components {
             note?: string | null;
             /** Price Hint */
             price_hint?: string | null;
+        };
+        /** ApprovalPerson */
+        ApprovalPerson: {
+            /** Address */
+            address?: string | null;
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+            /** Reason */
+            reason?: ("no_link" | "updates_off" | "expired") | null;
+            /** Role Name */
+            role_name?: string | null;
+        };
+        /**
+         * ApprovalPreview
+         * @description What the Approve window shows. Reads only.
+         */
+        ApprovalPreview: {
+            approval?: components["schemas"]["ApprovalSummary"] | null;
+            /** Attachment Bytes */
+            attachment_bytes: number;
+            /** Attachment Name */
+            attachment_name: string;
+            /** Body */
+            body: string;
+            /** Changes */
+            changes: string[];
+            /** Grace Minutes */
+            grace_minutes: number;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "de";
+            /** No Email */
+            no_email: components["schemas"]["ApprovalPerson"][];
+            /** No Updates */
+            no_updates: components["schemas"]["ApprovalPerson"][];
+            /** Subject */
+            subject: string;
+            /** To */
+            to: components["schemas"]["ApprovalPerson"][];
+        };
+        /** ApprovalRequest */
+        ApprovalRequest: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Send
+             * @default now
+             * @enum {string}
+             */
+            send: "now" | "at" | "none";
+            /** Send At */
+            send_at?: string | null;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+        };
+        /**
+         * ApprovalSummary
+         * @description CL1: where a revision stands with its approval. Absent when nobody approved it (or it was stopped).
+         */
+        ApprovalSummary: {
+            /**
+             * Approved At
+             * Format: date-time
+             */
+            approved_at: string;
+            /** Approved By Name */
+            approved_by_name?: string | null;
+            /** Due At */
+            due_at?: string | null;
+            /**
+             * Mails Failed
+             * @default 0
+             */
+            mails_failed: number;
+            /**
+             * Mails Queued
+             * @default 0
+             */
+            mails_queued: number;
+            /**
+             * Mails Sent
+             * @default 0
+             */
+            mails_sent: number;
+            /**
+             * Send Mode
+             * @enum {string}
+             */
+            send_mode: "now" | "at" | "none";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "live";
         };
         /** AskCompose */
         AskCompose: {
@@ -13601,7 +13835,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "created" | "released" | "downloaded" | "marked_sent" | "reopened_draft" | "duplicated";
+            kind: "created" | "released" | "downloaded" | "marked_sent" | "reopened_draft" | "duplicated" | "approved" | "approval_stopped";
             /** Payload */
             payload: {
                 [key: string]: unknown;
@@ -13634,6 +13868,8 @@ export interface components {
         };
         /** CallSheetResponse */
         CallSheetResponse: {
+            /** Approved Revision */
+            approved_revision?: number | null;
             /**
              * Block Id
              * Format: uuid
@@ -13705,6 +13941,8 @@ export interface components {
         };
         /** CallSheetSummary */
         CallSheetSummary: {
+            /** Approved Revision */
+            approved_revision?: number | null;
             /**
              * Block Id
              * Format: uuid
@@ -15012,6 +15250,13 @@ export interface components {
              */
             assignment_id: string;
             /**
+             * Call Sheet Acknowledged
+             * @default false
+             */
+            call_sheet_acknowledged: boolean;
+            /** Call Sheet Revision */
+            call_sheet_revision?: number | null;
+            /**
              * Change Requested
              * @default false
              */
@@ -15084,6 +15329,11 @@ export interface components {
             /** Answered At */
             answered_at?: string | null;
             /**
+             * Call Sheets
+             * @default []
+             */
+            call_sheets: components["schemas"]["CrewLinkSheet"][];
+            /**
              * Change Requested
              * @default false
              */
@@ -15135,6 +15385,33 @@ export interface components {
              * @default false
              */
             updates_on: boolean;
+        };
+        /**
+         * CrewLinkSheet
+         * @description A call sheet the producer APPROVED, with this person on it: the latest revision only.
+         */
+        CrewLinkSheet: {
+            /** Acknowledged */
+            acknowledged: boolean;
+            /**
+             * Approved At
+             * Format: date-time
+             */
+            approved_at: string;
+            /** Name */
+            name: string;
+            /**
+             * Released At
+             * Format: date-time
+             */
+            released_at: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Sheet Id
+             * Format: uuid
+             */
+            sheet_id: string;
         };
         /** CrewLinkUpdates */
         CrewLinkUpdates: {
@@ -22788,6 +23065,7 @@ export interface components {
         };
         /** RevisionDetail */
         RevisionDetail: {
+            approval?: components["schemas"]["ApprovalSummary"] | null;
             /** Changes */
             changes: string[];
             /** Note */
@@ -22817,6 +23095,7 @@ export interface components {
         };
         /** RevisionSummary */
         RevisionSummary: {
+            approval?: components["schemas"]["ApprovalSummary"] | null;
             /** Changes */
             changes: string[];
             /** Note */
@@ -25069,6 +25348,11 @@ export interface components {
         UpdateUserRoleRequest: {
             /** Is Admin */
             is_admin: boolean;
+        };
+        /** UpdatesBody */
+        UpdatesBody: {
+            /** On */
+            on: boolean;
         };
         /**
          * UserGlobalRole
@@ -28704,6 +28988,112 @@ export interface operations {
             };
         };
     };
+    approve_call_sheets__sheet_id__revisions__number__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_preview_call_sheets__sheet_id__revisions__number__approve_preview_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_stop_call_sheets__sheet_id__revisions__number__approve_stop_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetEventResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     email_draft_call_sheets__sheet_id__revisions__number__email_draft_get: {
         parameters: {
             query?: never;
@@ -31283,6 +31673,75 @@ export interface operations {
                 "application/json": components["schemas"]["CrewLinkAnswer"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewLinkPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_sheet_pdf_confirm__token__call_sheets__sheet_id___number__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                sheet_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_got_it_confirm__token__call_sheets__sheet_id___number__got_it_post: {
+        parameters: {
+            query?: {
+                lang?: string | null;
+            };
+            header?: never;
+            path: {
+                token: string;
+                sheet_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -39919,6 +40378,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CrewLinkInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_updates_projects__project_id__crew__assignment_id__link_updates_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatesBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewLinkChip"];
                 };
             };
             /** @description Validation Error */
