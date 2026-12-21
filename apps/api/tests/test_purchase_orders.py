@@ -1,0 +1,276 @@
+"""Purchase orders (PO1). Real PostgreSQL.
+
+What these tests are about:
+
+* **a draft moves no figure** and an issued order moves exactly its total, read
+  from `GET /budgets/{id}/tracking`, the figure the screens show;
+* **issued and then invoiced does not count twice** (D82);
+* **numbering**: a draft has no number, issuing takes the next one, a failed
+  issue gives it back (gap-free, rule 5);
+* **an issued order is final**, and its commitments cannot be edited or voided
+  by hand behind the order's back;
+* **cancelling** takes the order off the budget with a reason, and is refused
+  once part of it is invoiced;
+* **another company gets 404** on every route (rule 6); staff get 404 too.
+"""
+
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+
+import pytest
+
+from apps.api.models.audit import AuditEvent
+from apps.api.models.project import BudgetCommitment
+from apps.api.models.purchase_order import PurchaseOrder
+from apps.api.services import purchase_order_service
+
+from .test_quotes_api import _h, world  # noqa: F401
+
+
+@pytest.fixture
+def sheet(pg_client, world):
+    """A budget with one section and one line, plus a supplier of this company."""
+    budget = pg_client.post(f"/projects/{world['project']['id']}/budgets", headers=_h(world), json={"name": "Estimate"}).json()
+    section = pg_client.post(f"/budgets/{budget['id']}/sections", headers=_h(world), json={"name": "Equipment", "code": "2100"}).json()
+    line = pg_client.post(
+        f"/budgets/{budget['id']}/lines", headers=_h(world),
+        json={"section_id": section["id"], "description": "Camera package", "quantity": "1", "period_value": "2",
+              "period_unit": "day", "factor": "1", "unit_price": "900.00", "unit_cost": "700.00"},
+    ).json()
+    return {"budget": budget, "section": section, "line": line}
+
+
+def _body(world, sheet, *, lines=None, **over):
+    body = {
+        "budget_id": sheet["budget"]["id"], "party_id": str(world["supplier"].id), "order_date": "2026-06-02",
+        "payment_terms": "NET30", "delivery_note": "Pick up at the rental house",
+        "lines": lines if lines is not None else [
+            {"description": "Camera package, 2 days", "quantity": "2", "unit": "day", "unit_price": "700.00",
+             "section_id": sheet["section"]["id"], "line_id": sheet["line"]["id"]},
+        ],
+        **over,
+    }
+    return body
+
+
+def _create(client, world, sheet, expect=201, role="owner", **over):
+    response = client.post(f"/projects/{world['project']['id']}/purchase-orders", headers=_h(world, role), json=_body(world, sheet, **over))
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _post(client, world, path, body=None, expect=200, role="owner"):
+    response = client.post(path, headers=_h(world, role), json=body) if body is not None else client.post(path, headers=_h(world, role))
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _tracking_line(client, world, sheet):
+    response = client.get(f"/budgets/{sheet['budget']['id']}/tracking", headers=_h(world))
+    assert response.status_code == 200, response.text
+    return response.json()["lines"][sheet["line"]["id"]]
+
+
+# ─── Money ──────────────────────────────────────────────────────────────────
+
+
+def test_a_draft_moves_no_figure_and_issuing_sets_its_total_aside(pg_client, world, sheet):
+    before = _tracking_line(pg_client, world, sheet)
+    order = _create(pg_client, world, sheet)
+    assert order["status"] == "draft" and order["number"] is None
+    assert order["total"] == "1400.00" and order["lines"][0]["amount"] == "1400.00"
+    assert order["lines"][0]["commitment_id"] is None
+    assert _tracking_line(pg_client, world, sheet) == before, "a draft order changed a budget figure"
+
+    issued = _post(pg_client, world, f"/purchase-orders/{order['id']}/issue")
+    assert issued["status"] == "issued" and issued["number"].startswith("BE-") and issued["number"].endswith("-0001")
+    after = _tracking_line(pg_client, world, sheet)
+    assert Decimal(after["committed_open"]) - Decimal(before["committed_open"]) == Decimal("1400.00")
+    assert Decimal(after["exposure"]) - Decimal(before["exposure"]) == Decimal("1400.00")
+    commitment = world["db"].get(BudgetCommitment, uuid.UUID(issued["lines"][0]["commitment_id"]))
+    assert commitment.reference == issued["number"] and commitment.amount == Decimal("1400.00") and commitment.party_id == world["supplier"].id
+
+
+def test_an_issued_order_that_is_invoiced_in_full_does_not_count_twice(pg_client, world, sheet):
+    order = _post(pg_client, world, f"/purchase-orders/{_create(pg_client, world, sheet)['id']}/issue")
+    commitment_id = order["lines"][0]["commitment_id"]
+    actual = pg_client.post(
+        f"/budgets/{sheet['budget']['id']}/actuals", headers=_h(world),
+        json={"section_id": sheet["section"]["id"], "line_id": sheet["line"]["id"], "commitment_id": commitment_id,
+              "amount": "1400.00", "incurred_on": "2026-06-10", "reference": "RE-77", "party_id": str(world["supplier"].id)},
+    )
+    assert actual.status_code == 201, actual.text
+    line = _tracking_line(pg_client, world, sheet)
+    assert Decimal(line["exposure"]) == Decimal("1400.00"), "order plus its own invoice was counted twice"
+    assert Decimal(line["committed_open"]) == Decimal("0.00")
+    shown = pg_client.get(f"/purchase-orders/{order['id']}", headers=_h(world)).json()
+    assert shown["status"] == "closed", "an order whose every line is invoiced should read as closed"
+
+
+def test_the_line_amount_is_rounded_once_from_quantity_times_price(pg_client, world, sheet):
+    order = _create(pg_client, world, sheet, lines=[
+        {"description": "Gaffer tape", "quantity": "3", "unit_price": "3.3333", "section_id": sheet["section"]["id"]},
+    ])
+    assert order["lines"][0]["amount"] == "10.00" and order["total"] == "10.00"
+    assert order["lines"][0]["line_id"] is None
+
+
+# ─── Numbering ──────────────────────────────────────────────────────────────
+
+
+def test_numbers_are_taken_at_issue_in_order_and_a_failed_issue_gives_the_number_back(pg_client, world, sheet, monkeypatch):
+    first, second, third = (_create(pg_client, world, sheet) for _ in range(3))
+    assert first["number"] is None and third["number"] is None
+    a = _post(pg_client, world, f"/purchase-orders/{first['id']}/issue")
+
+    real = purchase_order_service.tracking.create_commitment
+
+    def boom(*args, **kwargs):
+        raise purchase_order_service.tracking.TrackingError("The budget place was removed.")
+
+    monkeypatch.setattr(purchase_order_service.tracking, "create_commitment", boom)
+    failed = pg_client.post(f"/purchase-orders/{second['id']}/issue", headers=_h(world))
+    assert failed.status_code == 409 and "budget place" in failed.json()["detail"]
+    monkeypatch.setattr(purchase_order_service.tracking, "create_commitment", real)
+
+    b = _post(pg_client, world, f"/purchase-orders/{second['id']}/issue")
+    c = _post(pg_client, world, f"/purchase-orders/{third['id']}/issue")
+    seq = [int(x["number"].rsplit("-", 1)[1]) for x in (a, b, c)]
+    assert seq == [1, 2, 3], f"the order numbers have a gap or a repeat: {seq}"
+    world["db"].expire_all()
+    assert world["db"].query(PurchaseOrder).filter(PurchaseOrder.id == uuid.UUID(second["id"])).one().status == "issued"
+
+
+def test_an_order_without_lines_cannot_be_issued_and_says_why(pg_client, world, sheet):
+    empty = _create(pg_client, world, sheet, lines=[])
+    response = pg_client.post(f"/purchase-orders/{empty['id']}/issue", headers=_h(world))
+    assert response.status_code == 422 and "no lines" in response.json()["detail"]
+
+
+# ─── Finality ───────────────────────────────────────────────────────────────
+
+
+def test_an_issued_order_cannot_be_changed_or_issued_twice(pg_client, world, sheet):
+    order = _post(pg_client, world, f"/purchase-orders/{_create(pg_client, world, sheet)['id']}/issue")
+    put = pg_client.put(
+        f"/purchase-orders/{order['id']}", headers=_h(world),
+        json={"party_id": str(world["supplier"].id), "order_date": "2026-06-03", "lines": []},
+    )
+    assert put.status_code == 409 and order["number"] in put.json()["detail"]
+    again = pg_client.post(f"/purchase-orders/{order['id']}/issue", headers=_h(world))
+    assert again.status_code == 409 and "already been issued" in again.json()["detail"]
+
+
+def test_a_draft_can_be_changed_and_its_lines_are_replaced(pg_client, world, sheet):
+    order = _create(pg_client, world, sheet)
+    changed = pg_client.put(
+        f"/purchase-orders/{order['id']}", headers=_h(world),
+        json={"party_id": str(world["supplier"].id), "order_date": "2026-06-05", "payment_terms": "14 days",
+              "lines": [{"description": "Lens set", "quantity": "1", "unit_price": "250.00", "section_id": sheet["section"]["id"]}]},
+    )
+    assert changed.status_code == 200, changed.text
+    body = changed.json()
+    assert body["order_date"] == "2026-06-05" and body["payment_terms"] == "14 days"
+    assert [l["description"] for l in body["lines"]] == ["Lens set"] and body["total"] == "250.00"
+
+
+def test_the_commitments_of_an_order_cannot_be_edited_or_voided_by_hand(pg_client, world, sheet):
+    order = _post(pg_client, world, f"/purchase-orders/{_create(pg_client, world, sheet)['id']}/issue")
+    cid = order["lines"][0]["commitment_id"]
+    edit = pg_client.patch(f"/budgets/{sheet['budget']['id']}/commitments/{cid}", headers=_h(world), json={"amount": "1.00"})
+    assert edit.status_code == 409 and order["number"] in edit.json()["detail"]
+    void = pg_client.post(f"/budgets/{sheet['budget']['id']}/commitments/{cid}/void", headers=_h(world), json={"reason": "oops"})
+    assert void.status_code == 409 and "Cancel the purchase order" in void.json()["detail"]
+    assert Decimal(_tracking_line(pg_client, world, sheet)["committed_open"]) == Decimal("1400.00")
+
+
+# ─── Cancelling ─────────────────────────────────────────────────────────────
+
+
+def test_cancelling_takes_the_order_off_the_budget_and_keeps_the_reason(pg_client, world, sheet):
+    before = _tracking_line(pg_client, world, sheet)
+    order = _post(pg_client, world, f"/purchase-orders/{_create(pg_client, world, sheet)['id']}/issue")
+    assert pg_client.post(f"/purchase-orders/{order['id']}/cancel", headers=_h(world), json={"reason": "  "}).status_code == 422
+    done = _post(pg_client, world, f"/purchase-orders/{order['id']}/cancel", {"reason": "Rental house is booked out"})
+    assert done["status"] == "cancelled" and done["cancel_reason"] == "Rental house is booked out"
+    assert _tracking_line(pg_client, world, sheet) == before, "a cancelled order still moves the budget"
+    assert pg_client.post(f"/purchase-orders/{order['id']}/cancel", headers=_h(world), json={"reason": "again"}).status_code == 409
+    world["db"].expire_all()
+    actions = [e.action for e in world["db"].query(AuditEvent).filter(AuditEvent.entity_id == uuid.UUID(order["id"])).order_by(AuditEvent.created_at)]
+    assert actions == ["purchase_order.created", "purchase_order.issued", "purchase_order.cancelled"]
+
+
+def test_a_part_invoiced_order_cannot_be_cancelled(pg_client, world, sheet):
+    order = _post(pg_client, world, f"/purchase-orders/{_create(pg_client, world, sheet)['id']}/issue")
+    pg_client.post(
+        f"/budgets/{sheet['budget']['id']}/actuals", headers=_h(world),
+        json={"section_id": sheet["section"]["id"], "commitment_id": order["lines"][0]["commitment_id"], "amount": "500.00", "incurred_on": "2026-06-10"},
+    )
+    refused = pg_client.post(f"/purchase-orders/{order['id']}/cancel", headers=_h(world), json={"reason": "changed my mind"})
+    assert refused.status_code == 409 and "already invoiced" in refused.json()["detail"]
+    assert pg_client.get(f"/purchase-orders/{order['id']}", headers=_h(world)).json()["status"] == "issued"
+
+
+def test_a_cancelled_draft_is_possible_and_never_numbered(pg_client, world, sheet):
+    order = _create(pg_client, world, sheet)
+    done = _post(pg_client, world, f"/purchase-orders/{order['id']}/cancel", {"reason": "Not needed"})
+    assert done["status"] == "cancelled" and done["number"] is None
+
+
+# ─── Project delete ─────────────────────────────────────────────────────────
+
+
+def test_a_project_with_an_issued_order_cannot_be_deleted_but_one_with_only_a_draft_can(pg_client, world, sheet):
+    _create(pg_client, world, sheet)
+    ok = pg_client.get(f"/projects/{world['project']['id']}/delete-check", headers=_h(world))
+    assert ok.status_code == 200, ok.text
+    assert not ok.json()["blockers"], ok.json()
+    order = _create(pg_client, world, sheet)
+    _post(pg_client, world, f"/purchase-orders/{order['id']}/issue")
+    blocked = pg_client.get(f"/projects/{world['project']['id']}/delete-check", headers=_h(world)).json()
+    assert any("issued purchase orders" in b for b in blocked["blockers"]), blocked
+
+
+# ─── Who may see and change them ────────────────────────────────────────────
+
+
+def test_another_company_and_staff_get_404_on_every_route(pg_client, world, sheet):
+    order = _post(pg_client, world, f"/purchase-orders/{_create(pg_client, world, sheet)['id']}/issue")
+    pid, oid = world["project"]["id"], order["id"]
+    for who in ("stranger", "staff"):
+        h = _h(world, who)
+        assert pg_client.get(f"/projects/{pid}/purchase-orders", headers=h).status_code == 404
+        assert pg_client.get(f"/purchase-orders/{oid}", headers=h).status_code == 404
+        assert pg_client.post(f"/projects/{pid}/purchase-orders", headers=h, json=_body(world, sheet)).status_code == 404
+        assert pg_client.put(f"/purchase-orders/{oid}", headers=h, json={"party_id": str(world["supplier"].id), "order_date": "2026-06-03", "lines": []}).status_code == 404
+        assert pg_client.post(f"/purchase-orders/{oid}/issue", headers=h).status_code == 404
+        assert pg_client.post(f"/purchase-orders/{oid}/cancel", headers=h, json={"reason": "x"}).status_code == 404
+
+
+def test_a_supplier_or_budget_of_another_company_is_not_found(pg_client, world, sheet):
+    stranger = _create(pg_client, world, sheet, expect=404, party_id=str(world["other_customer"].id))
+    assert stranger  # a 404 body, the status was asserted in _create
+    nowhere = _create(pg_client, world, sheet, expect=404, budget_id=str(uuid.uuid4()))
+    assert nowhere
+
+
+def test_a_line_on_a_section_of_another_budget_is_not_found(pg_client, world, sheet):
+    other = pg_client.post(f"/projects/{world['project']['id']}/budgets", headers=_h(world), json={"name": "Variant"}).json()
+    section = pg_client.post(f"/budgets/{other['id']}/sections", headers=_h(world), json={"name": "Studio", "code": "3100"}).json()
+    _create(pg_client, world, sheet, expect=404, lines=[{"description": "Studio", "quantity": "1", "unit_price": "10", "section_id": section["id"]}])
+
+
+def test_producers_can_write_and_accountants_can_only_read(pg_client, world, sheet):
+    _create(pg_client, world, sheet, role="producer")
+    _create(pg_client, world, sheet, role="accountant", expect=404)
+    listed = pg_client.get(f"/projects/{world['project']['id']}/purchase-orders", headers=_h(world, "accountant"))
+    assert listed.status_code == 200 and len(listed.json()["orders"]) == 1
+
+
+def test_the_openapi_document_has_no_delete_route_for_orders(pg_client):
+    paths = pg_client.get("/openapi.json").json()["paths"]
+    for path, ops in paths.items():
+        if "purchase-orders" in path:
+            assert "delete" not in ops, f"{path} offers DELETE"

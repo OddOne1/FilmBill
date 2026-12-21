@@ -766,7 +766,7 @@ def test_a_new_company_gets_every_default_series(pg_client, pg_db):
         | {document_type for document_type, _, _ in engine.PARTY_SERIES}
         # A2's project series carries a padding of its own, so it is a
         # 4-tuple and cannot be unpacked with the other two.
-        | {document_type for document_type, _, _, _ in engine.PROJECT_SERIES}
+        | {document_type for document_type, _, _, _ in (*engine.PROJECT_SERIES, *engine.PURCHASE_SERIES)}
     )
     by_type = {row.document_type: row for row in rows}
     assert by_type["invoice"].pattern == "AR-{YYYY}-{SEQ}"
@@ -790,6 +790,7 @@ def test_seeding_twice_adds_nothing(pg_db, world):
         len(engine.DEFAULT_SERIES)
         + len(engine.PARTY_SERIES)
         + len(engine.PROJECT_SERIES)
+        + len(engine.PURCHASE_SERIES)
         # The fixture already made an `invoice` series by hand, and the seed
         # is idempotent on document type, so that one is not created again.
         - 1
@@ -815,6 +816,7 @@ def test_the_listing_shows_the_seeded_series(pg_client, pg_db, world):
         len(engine.DEFAULT_SERIES)
         + len(engine.PARTY_SERIES)
         + len(engine.PROJECT_SERIES)
+        + len(engine.PURCHASE_SERIES)
     )
     invoice = next(entry for entry in body if entry["document_type"] == "invoice")
     assert invoice["pattern"] == "AR-{YYYY}-{SEQ}"
@@ -1233,7 +1235,7 @@ def test_the_migration_backfills_existing_companies(at_revision_0007):
     assert {row.document_type for row in rows} == (
         {document_type for document_type, _, _ in engine.DEFAULT_SERIES}
         | {document_type for document_type, _, _ in engine.PARTY_SERIES}
-        | {document_type for document_type, _, _, _ in engine.PROJECT_SERIES}
+        | {document_type for document_type, _, _, _ in (*engine.PROJECT_SERIES, *engine.PURCHASE_SERIES)}
     )
     by_type = {row.document_type: row for row in rows}
     assert by_type["invoice"].pattern == "AR-{YYYY}-{SEQ}"
@@ -1246,12 +1248,16 @@ def test_the_migration_backfills_existing_companies(at_revision_0007):
     document_rows = [
         row
         for row in rows
-        if row.document_type not in ("customer", "supplier", "project")
+        if row.document_type not in ("customer", "supplier", "project", "purchase_order")
     ]
     party_rows = [
         row for row in rows if row.document_type in ("customer", "supplier")
     ]
     project_rows = [row for row in rows if row.document_type == "project"]
+    # PO1's order series: yearly with a year token and padding 4, like a document.
+    order_rows = [row for row in rows if row.document_type == "purchase_order"]
+    assert len(order_rows) == 1 and order_rows[0].pattern == "BE-{YYYY}-{SEQ}"
+    assert order_rows[0].reset == "yearly" and order_rows[0].padding == 4
     assert len(document_rows) == 8
     assert len(party_rows) == 2
     assert len(project_rows) == 1
@@ -1321,4 +1327,6 @@ def test_the_backfill_is_idempotent(at_revision_0007):
         "customer",
         "supplier",
         "project",
+        # Migration 0070's (PO1).
+        "purchase_order",
     }

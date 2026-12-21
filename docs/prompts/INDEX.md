@@ -74,6 +74,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | CT1 | Contacts: roles & rates fix (limit 500 → 422), no Crew roles field, Save under Roles & rates, Date added column, per-user column order | [`75-filmbill-CT1-contacts-roles-and-columns.md`](75-filmbill-CT1-contacts-roles-and-columns.md) | _this PR_ | pending
 | FIN1 | Finance overview: revenue (paid invoices), cost and margin per category, item, person, customer and project; quotes only on request | [`76-filmbill-FIN1-finance-overview.md`](76-filmbill-FIN1-finance-overview.md) | _this PR_ | pending |
 | TT2 | Overtime sheet: per-day overtime by the law of the company's country (AT/DE rule files), approved before it is added to a draft invoice; per project time tracking switch; replaces TT1's draft-quote overtime | [`79-filmbill-TT2-overtime-sheet.md`](79-filmbill-TT2-overtime-sheet.md) | _this PR_ | pending |
+| PO1 | Purchase orders, first slice: draft/issued/cancelled orders with a gap-free number, commitments on issue, Orders tab on the budget, glossary word "Set aside" | [`83-filmbill-PO1-purchase-orders.md`](83-filmbill-PO1-purchase-orders.md) | _this PR_ | pending |
 | BVA1 | Budget vs actual per project and stop: sold (quote, or a locked budget), billed, cost, margin and status on every stop and on a money card at the top of the Overview; table on desktop, cards on a phone | [`81-filmbill-BVA1-budget-vs-actual.md`](81-filmbill-BVA1-budget-vs-actual.md) | _this PR_ | pending |
 | COMP1 | Company-wide calendars on the dashboard: Company, Projects & info, People, Equipment, Mine | [`77-filmbill-COMP1-company-calendars.md`](77-filmbill-COMP1-company-calendars.md) | _this PR_ | pending |
 | COMP2 | The dashboard calendars in a person's own calendar app: crew and equipment as sync categories, one address per calendar | [`78-filmbill-COMP2-calendar-addresses.md`](78-filmbill-COMP2-calendar-addresses.md) | _this PR_ | pending |
@@ -81,7 +82,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | PH1 | Phone usability: audit of every screen, rules P1–P12, slices PH1–PH10; PH1 = the phone shell (sidebar becomes a drawer, 16 px form fields) | [`../design/phone-usability.md`](../design/phone-usability.md) | _this PR_ | pending |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 | N1 | Notes and @mentions on a project, a stop or a day | [`82-filmbill-N1-notes-and-mentions.md`](82-filmbill-N1-notes-and-mentions.md) | `6a51e95` | done — see notes |
-| N2 | Tasks of a project (Overview card, My tasks widget, starter tasks) and the daily reminder | [`83-filmbill-N2-tasks-and-daily-reminder.md`](83-filmbill-N2-tasks-and-daily-reminder.md) | `pending` | done — see notes |
+| N2 | Tasks of a project (Overview card, My tasks widget, starter tasks) and the daily reminder | [`84-filmbill-N2-tasks-and-daily-reminder.md`](84-filmbill-N2-tasks-and-daily-reminder.md) | `pending` | done — see notes |
 
 ---
 

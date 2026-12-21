@@ -1054,7 +1054,15 @@ class BudgetCommitment(BudgetEntry, Base):
     #: When the money was promised — the date on the order, not the date the
     #: row was typed.
     commitment_date: Mapped[date] = mapped_column(Date, nullable=False)
-
+    #: The purchase-order line this commitment came from (PO1), if any. A
+    #: commitment typed by hand on the budget has none. Set when an order is
+    #: issued; the order is the document, this row is its effect on the budget.
+    purchase_order_line_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("purchase_order_lines.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
 
     __table_args__ = (
         # Stated on the model as well as in migration 0016, because the

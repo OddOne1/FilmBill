@@ -1,0 +1,169 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+
+vi.mock('@/lib/api', () => ({
+  api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn(), upload: vi.fn(), download: vi.fn() },
+  setActiveCompanyId: vi.fn(),
+  ApiError: class ApiError extends Error {
+    status: number
+    detail: string
+    constructor(status: number, detail: string) {
+      super(detail)
+      this.status = status
+      this.detail = detail
+    }
+  },
+}))
+
+import { api, ApiError } from '@/lib/api'
+import { OrdersTab } from '../[id]/budgets/[budgetId]/budget-orders'
+import type { PurchaseOrder } from '@/types'
+import { makeSheet } from './fixtures'
+
+/**
+ * PO1 — the Orders tab. The screen shows the amounts the API worked out and
+ * never multiplies a quantity by a price; a draft says what it lacks.
+ */
+
+function order(overrides: Partial<PurchaseOrder> = {}): PurchaseOrder {
+  return {
+    id: 'o1',
+    project_id: 'p1',
+    budget_id: 'b1',
+    party_id: 'sup1',
+    supplier_name: 'Kamera Verleih',
+    number: null,
+    revision: 1,
+    status: 'draft',
+    order_date: '2026-06-02',
+    delivery_note: null,
+    payment_terms: 'NET30',
+    notes_to_supplier: null,
+    cancel_reason: null,
+    issued_at: null,
+    cancelled_at: null,
+    total: '1400.00',
+    created_at: '2026-06-01T10:00:00Z',
+    lines: [
+      {
+        id: 'ol1', position: 0, description: 'Camera package, 2 days', quantity: '2.0000', unit: 'day', unit_price: '700.0000',
+        amount: '1400.00', section_id: 's-eq', section_name: 'Equipment', line_id: 'l-alexa', line_description: 'Alexa 35', commitment_id: null,
+      },
+    ],
+    ...overrides,
+  } as PurchaseOrder
+}
+
+let orders: PurchaseOrder[] = []
+
+function mockApi() {
+  vi.mocked(api.get).mockImplementation(async (path: string) => {
+    if (path === '/projects/p1/purchase-orders') return { orders } as never
+    if (path.startsWith('/parties')) return { parties: [{ id: 'sup1', name: 'Kamera Verleih' }], total: 1 } as never
+    return {} as never
+  })
+}
+
+function renderTab(props: Partial<React.ComponentProps<typeof OrdersTab>> = {}) {
+  const onChange = vi.fn()
+  render(<OrdersTab sheet={makeSheet()} canEdit closed={false} canPickParty onChange={onChange} {...props} />)
+  return onChange
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  orders = []
+  mockApi()
+})
+
+describe('the Orders tab', () => {
+  it('lists only this budget’s orders, with the totals the API sent and a draft marked as one', async () => {
+    orders = [order(), order({ id: 'o2', budget_id: 'other', total: '5.00' })]
+    renderTab()
+    const rows = await screen.findAllByTestId('po-row')
+    expect(rows).toHaveLength(1)
+    expect(within(rows[0]).getByText('Draft (no number yet)')).toBeInTheDocument()
+    expect(within(rows[0]).getByTestId('po-total').textContent).toContain('1')
+    expect(within(rows[0]).getByTestId('po-status').textContent).toBe('Draft')
+  })
+
+  it('says why a new order cannot be started when there is no supplier to pick', async () => {
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path.startsWith('/parties')) return { parties: [], total: 0 } as never
+      return { orders: [] } as never
+    })
+    renderTab()
+    const button = await screen.findByTestId('po-new')
+    expect(button).toBeDisabled()
+    expect(await screen.findByText(/no supplier in Contacts yet/i)).toBeInTheDocument()
+  })
+
+  it('names what is missing until it can be saved, then posts decimals and the budget place', async () => {
+    renderTab()
+    fireEvent.click(await screen.findByTestId('po-new'))
+    const form = await screen.findByTestId('po-form')
+    expect(within(form).getByTestId('po-save')).toBeDisabled()
+    expect(within(form).getByTestId('po-missing').textContent).toContain('who it is ordered from')
+
+    fireEvent.change(await within(form).findByLabelText('Supplier'), { target: { value: 'sup1' } })
+    fireEvent.change(within(form).getByLabelText('What is ordered'), { target: { value: 'Lens set' } })
+    fireEvent.change(within(form).getByLabelText('Price per unit'), { target: { value: '1.250,50' } })
+    expect(within(form).getByTestId('po-save')).not.toBeDisabled()
+
+    vi.mocked(api.post).mockResolvedValue(order() as never)
+    fireEvent.click(within(form).getByTestId('po-save'))
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    const [path, body] = vi.mocked(api.post).mock.calls[0] as [string, Record<string, unknown>]
+    expect(path).toBe('/projects/p1/purchase-orders')
+    expect(body.budget_id).toBe('b1')
+    expect(body.party_id).toBe('sup1')
+    const line = (body.lines as Record<string, unknown>[])[0]
+    expect(line.unit_price).toBe('1250.50')
+    expect(line.quantity).toBe('1')
+    expect(line.section_id).toBeTruthy()
+  })
+
+  it('issues a draft with one POST and asks the budget to refresh', async () => {
+    orders = [order()]
+    const onChange = renderTab()
+    vi.mocked(api.post).mockResolvedValue(order({ status: 'issued', number: 'BE-2026-0001' }) as never)
+    fireEvent.click(await screen.findByTestId('po-issue'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/purchase-orders/o1/issue', {}))
+    await waitFor(() => expect(onChange).toHaveBeenCalled())
+  })
+
+  it('shows the API’s sentence when issuing is refused', async () => {
+    orders = [order()]
+    renderTab()
+    vi.mocked(api.post).mockRejectedValue(new ApiError(409, 'The budget is closed, so this order cannot be issued.'))
+    fireEvent.click(await screen.findByTestId('po-issue'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The budget is closed')
+  })
+
+  it('will not cancel without a reason, and sends the reason it was given', async () => {
+    orders = [order({ status: 'issued', number: 'BE-2026-0001' })]
+    renderTab()
+    fireEvent.click(await screen.findByTestId('po-cancel'))
+    const form = await screen.findByTestId('po-cancel-form')
+    const confirm = within(form).getByRole('button', { name: 'Cancel this order' })
+    expect(confirm).toBeDisabled()
+    expect(form.textContent).toContain('a reason')
+    fireEvent.change(within(form).getByLabelText('Why is this order cancelled?'), { target: { value: 'Rental house is booked out' } })
+    vi.mocked(api.post).mockResolvedValue(order({ status: 'cancelled' }) as never)
+    fireEvent.click(confirm)
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/purchase-orders/o1/cancel', { reason: 'Rental house is booked out' }))
+  })
+
+  it('offers no buttons to a reader, and none once the budget is closed', async () => {
+    orders = [order()]
+    const { unmount } = render(<OrdersTab sheet={makeSheet()} canEdit={false} closed={false} canPickParty onChange={vi.fn()} />)
+    await screen.findByTestId('po-row')
+    expect(screen.queryByTestId('po-new')).toBeNull()
+    expect(screen.queryByTestId('po-issue')).toBeNull()
+    unmount()
+    render(<OrdersTab sheet={makeSheet({ closed: true })} canEdit closed canPickParty onChange={vi.fn()} />)
+    await screen.findByTestId('po-row')
+    expect(screen.queryByTestId('po-issue')).toBeNull()
+    expect(screen.getByText(/budget is closed/i)).toBeInTheDocument()
+  })
+})

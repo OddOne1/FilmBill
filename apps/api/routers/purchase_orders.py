@@ -1,0 +1,156 @@
+"""Purchase orders (PO1).
+
+**Permissions.** `budgets.view` reads, `budgets.edit` writes, the same as the
+costs the orders turn into: staff hold neither and get 404. Another company's
+project, budget, order or supplier is a 404 too (rule 6). **No DELETE route**:
+a draft that is not wanted is cancelled, an issued one is cancelled with a
+reason, and both stay in the history.
+
+Nothing here computes money (rule 2): a line's amount is the service's
+`quantity × unit_price` rounded once, and the order total is their sum.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..middleware.company import Membership, require
+from ..models.party import Party
+from ..models.project import BudgetLine, BudgetSection
+from ..models.purchase_order import PurchaseOrder
+from ..schemas.purchase_order import (
+    PurchaseOrderCancel,
+    PurchaseOrderCreate,
+    PurchaseOrderLineOut,
+    PurchaseOrderList,
+    PurchaseOrderOut,
+    PurchaseOrderUpdate,
+)
+from ..services import purchase_order_service as service
+from . import quotes as base
+
+router = APIRouter(tags=["budgets"])
+
+can_view = require("budgets.view")
+can_edit = require("budgets.edit")
+
+
+def _out(db: Session, rows: list[PurchaseOrder]) -> list[PurchaseOrderOut]:
+    lines = service.lines_of(db, [r.id for r in rows])
+    all_lines = [l for ls in lines.values() for l in ls]
+    commitments = service.commitments_by_line(db, [l.id for l in all_lines])
+    suppliers = {
+        p.id: p.name for p in db.query(Party).filter(Party.id.in_({r.party_id for r in rows}))
+    } if rows else {}
+    sections = {
+        s.id: s.name for s in db.query(BudgetSection).filter(BudgetSection.id.in_({l.section_id for l in all_lines}))
+    } if all_lines else {}
+    budget_lines = {
+        b.id: b.description for b in db.query(BudgetLine).filter(BudgetLine.id.in_({l.line_id for l in all_lines if l.line_id}))
+    } if any(l.line_id for l in all_lines) else {}
+    out = []
+    for row in rows:
+        mine = lines[row.id]
+        status_word = service.effective_status(row, [commitments[l.id] for l in mine if l.id in commitments])
+        out.append(
+            PurchaseOrderOut(
+                id=row.id, project_id=row.project_id, budget_id=row.budget_id, party_id=row.party_id,
+                supplier_name=suppliers.get(row.party_id), number=row.number, revision=row.revision, status=status_word,
+                order_date=row.order_date, delivery_note=row.delivery_note, payment_terms=row.payment_terms,
+                notes_to_supplier=row.notes_to_supplier, cancel_reason=row.cancel_reason, issued_at=row.issued_at,
+                cancelled_at=row.cancelled_at, total=service.total_of(mine), created_at=row.created_at,
+                lines=[
+                    PurchaseOrderLineOut(
+                        id=l.id, position=l.position, description=l.description, quantity=l.quantity, unit=l.unit,
+                        unit_price=l.unit_price, amount=l.amount, section_id=l.section_id,
+                        section_name=sections.get(l.section_id), line_id=l.line_id,
+                        line_description=budget_lines.get(l.line_id) if l.line_id else None,
+                        commitment_id=commitments[l.id].id if l.id in commitments else None,
+                    )
+                    for l in mine
+                ],
+            )
+        )
+    return out
+
+
+def _order(db: Session, membership: Membership, order_id: uuid.UUID) -> PurchaseOrder:
+    row = service.get(db, membership, order_id)
+    if row is None:
+        base._not_found()
+    return row
+
+
+@router.get("/projects/{project_id}/purchase-orders", response_model=PurchaseOrderList)
+def list_orders(project_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    if service.project_of(db, membership, project_id) is None:
+        base._not_found()
+    return PurchaseOrderList(orders=_out(db, service.for_project(db, membership, project_id)))
+
+
+@router.get("/purchase-orders/{order_id}", response_model=PurchaseOrderOut)
+def get_order(order_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    return _out(db, [_order(db, membership, order_id)])[0]
+
+
+@router.post("/projects/{project_id}/purchase-orders", response_model=PurchaseOrderOut, status_code=status.HTTP_201_CREATED)
+def create_order(
+    project_id: uuid.UUID, body: PurchaseOrderCreate, request: Request, db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    project = service.project_of(db, membership, project_id)
+    if project is None:
+        base._not_found()
+    row = base._run(
+        db,
+        lambda: service.create(
+            db, membership, project, budget_id=body.budget_id, party_id=body.party_id, order_date=body.order_date,
+            delivery_note=body.delivery_note, payment_terms=body.payment_terms, notes_to_supplier=body.notes_to_supplier,
+            lines=body.lines, actor=base._actor(request, membership),
+        ),
+    )
+    db.refresh(row)
+    return _out(db, [row])[0]
+
+
+@router.put("/purchase-orders/{order_id}", response_model=PurchaseOrderOut)
+def update_order(
+    order_id: uuid.UUID, body: PurchaseOrderUpdate, request: Request, db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    row = _order(db, membership, order_id)
+    base._run(
+        db,
+        lambda: service.update(
+            db, membership, row, party_id=body.party_id, order_date=body.order_date, delivery_note=body.delivery_note,
+            payment_terms=body.payment_terms, notes_to_supplier=body.notes_to_supplier, lines=body.lines,
+            actor=base._actor(request, membership),
+        ),
+    )
+    db.refresh(row)
+    return _out(db, [row])[0]
+
+
+@router.post("/purchase-orders/{order_id}/issue", response_model=PurchaseOrderOut)
+def issue_order(
+    order_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)
+):
+    row = _order(db, membership, order_id)
+    base._run(db, lambda: service.issue(db, membership, row, actor=base._actor(request, membership)))
+    db.refresh(row)
+    return _out(db, [row])[0]
+
+
+@router.post("/purchase-orders/{order_id}/cancel", response_model=PurchaseOrderOut)
+def cancel_order(
+    order_id: uuid.UUID, body: PurchaseOrderCancel, request: Request, db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    row = _order(db, membership, order_id)
+    base._run(db, lambda: service.cancel(db, membership, row, reason=body.reason, actor=base._actor(request, membership)))
+    db.refresh(row)
+    return _out(db, [row])[0]
