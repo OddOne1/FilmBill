@@ -384,18 +384,27 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 41.1 Settings → Design (and Admin → Branding if you are the installation admin) on the iPhone. *Expect* a line at the top saying the screen is made for a larger display and that you can read it here. It opens and scrolls; editing is not promised. On the Mac the line is not there.
 - [ ] 41.2 A budget → Under / over budget (or Forecast final cost). *Expect* the row of views (Planned, Ordered, Spent …) scrolls sideways inside its own box; the page itself does not move.
 
-## 42. Tasks and the daily reminder (new, 2026-12-20)
-- [ ] 42.1 Open a project → **Overview**. *Expect* a **Tasks** card with a box "Add a task…", and the sentence "No tasks yet" with a link **Add the starter tasks**.
-- [ ] 42.2 Press **Add the starter tasks**. *Expect* three tasks (filming permit, insurance certificate, location contract) with dates 21, 14 and 10 days before the project's first day, owned by you. Press the link again. *Expect* "The starter tasks are already on the list." and no duplicates.
-- [ ] 42.3 Type "Call the town hall" and press **Add**. *Expect* it appears, owner you, "No due date". Press Add with an empty box. *Expect* a sentence and nothing added.
-- [ ] 42.4 Tap the task, set the owner to a colleague and press **Tomorrow**, **Save**. *Expect* the row shows the colleague and tomorrow's date. The colleague's bell shows "<you> gave you a task: …" (no email).
-- [ ] 42.5 Give a task yesterday's date. *Expect* the date is red, "Overdue since …", and the card header shows "1 overdue". Press **No due date**, Save. *Expect* it is no longer overdue.
-- [ ] 42.6 As that colleague (staff works too), tick a task that **you did not make**. *Expect* it moves to **Done (1)** and says "ticked off by <colleague>"; the task's creator gets "<colleague> ticked off your task". Untick it: it comes back and the creator is told it was reopened.
-- [ ] 42.7 As staff, open a task somebody else made. *Expect* a sentence saying who made it and that only they or a producer can change it, no Save button, but the tick box works. As a producer, change and remove it.
-- [ ] 42.8 Dashboard → add the **My tasks** widget. *Expect* your open tasks over all projects, overdue first, project name under each; tick one right there.
-- [ ] 42.9 Settings → **Company** → *Daily task reminder*. Set 07:30 and 2 days ahead, Save. *Expect* "Applies now: 07:30 (<your zone>), looking 2 days ahead." As a producer the section is not there.
-- [ ] 42.10 On the project's Tasks card press **Reminders**. Type another time zone (for example America/Los_Angeles), leave the rest empty, Save. *Expect* "Applies now" shows your company's time with the new zone. Type nonsense as the zone. *Expect* "This time zone is not known…".
-- [ ] 42.11 Wait for the reminder time (or set it a few minutes ahead). *Expect* one bell entry "Your tasks: 1 overdue, 1 due today, …" listing overdue, due today, coming up **and tasks without a due date**, and an email with the same list (Settings → Admin → mail log: kind *notification*). No second one the same day. A day with nothing open sends nothing.
-- [ ] 42.12 Settings → Notifications → **Tasks**: *In the app only* — the reminder comes without email; *Off* — neither, and nobody's tick or assignment reaches you.
-- [ ] 42.13 On the iPhone: the card's tick boxes and buttons are easy to hit with a thumb, typing does not zoom the page, the date field opens the date picker, the Overview scrolls normally.
-- [ ] 42.14 *Known, not built:* turning a note into a task, mention groups, push messages, files on a task.
+## 42. Budget line sheet on the iPhone (new, 2026-12-21)
+- [ ] 42.1 Open a budget → Sheet on the iPhone. Next to each line's name there is a **Details** button (not on the Mac). Tap it. *Expect* a sheet from the bottom with Name, Amount, Days, Unit, Price, Discount, Unit cost as fields, and Sum, Cost, Margin % under them.
+- [ ] 42.2 Change the price there and leave the field. *Expect* Sum and Margin % change a moment later and the line in the table behind shows the same.
+- [ ] 42.3 Type `=` and a global's key in Amount (as in the table). *Expect* it follows the global. **Duplicate** and **Remove** work from the sheet. On a locked budget the sheet shows the figures and no fields.
+
+## 43. The nightly 390 px check (new, 2026-12-21)
+- [ ] 43.1 GitHub → Actions → **Phone guard** → Run workflow. *Expect* after about 15–25 minutes a green run, or a red one that names the screen and the problem ("the content is 62px wider than the screen"), with a screenshot of every screen in the run's artifact. It also runs by itself every night.
+
+## 44. Tasks and the daily reminder (new, 2026-12-20)
+- [ ] 44.1 Open a project → **Overview**. *Expect* a **Tasks** card with a box "Add a task…", and the sentence "No tasks yet" with a link **Add the starter tasks**.
+- [ ] 44.2 Press **Add the starter tasks**. *Expect* three tasks (filming permit, insurance certificate, location contract) with dates 21, 14 and 10 days before the project's first day, owned by you. Press the link again. *Expect* "The starter tasks are already on the list." and no duplicates.
+- [ ] 44.3 Type "Call the town hall" and press **Add**. *Expect* it appears, owner you, "No due date". Press Add with an empty box. *Expect* a sentence and nothing added.
+- [ ] 44.4 Tap the task, set the owner to a colleague and press **Tomorrow**, **Save**. *Expect* the row shows the colleague and tomorrow's date. The colleague's bell shows "<you> gave you a task: …" (no email).
+- [ ] 44.5 Give a task yesterday's date. *Expect* the date is red, "Overdue since …", and the card header shows "1 overdue". Press **No due date**, Save. *Expect* it is no longer overdue.
+- [ ] 44.6 As that colleague (staff works too), tick a task that **you did not make**. *Expect* it moves to **Done (1)** and says "ticked off by <colleague>"; the task's creator gets "<colleague> ticked off your task". Untick it: it comes back and the creator is told it was reopened.
+- [ ] 44.7 As staff, open a task somebody else made. *Expect* a sentence saying who made it and that only they or a producer can change it, no Save button, but the tick box works. As a producer, change and remove it.
+- [ ] 44.8 Dashboard → add the **My tasks** widget. *Expect* your open tasks over all projects, overdue first, project name under each; tick one right there.
+- [ ] 44.9 Settings → **Company** → *Daily task reminder*. Set 07:30 and 2 days ahead, Save. *Expect* "Applies now: 07:30 (<your zone>), looking 2 days ahead." As a producer the section is not there.
+- [ ] 44.10 On the project's Tasks card press **Reminders**. Type another time zone (for example America/Los_Angeles), leave the rest empty, Save. *Expect* "Applies now" shows your company's time with the new zone. Type nonsense as the zone. *Expect* "This time zone is not known…".
+- [ ] 44.11 Wait for the reminder time (or set it a few minutes ahead). *Expect* one bell entry "Your tasks: 1 overdue, 1 due today, …" listing overdue, due today, coming up **and tasks without a due date**, and an email with the same list (Settings → Admin → mail log: kind *notification*). No second one the same day. A day with nothing open sends nothing.
+- [ ] 44.12 Settings → Notifications → **Tasks**: *In the app only* — the reminder comes without email; *Off* — neither, and nobody's tick or assignment reaches you.
+- [ ] 44.13 On the iPhone: the card's tick boxes and buttons are easy to hit with a thumb, typing does not zoom the page, the date field opens the date picker, the Overview scrolls normally.
+- [ ] 44.14 *Known, not built:* turning a note into a task, mention groups, push messages, files on a task.
+
