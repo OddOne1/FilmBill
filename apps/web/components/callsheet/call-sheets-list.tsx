@@ -131,6 +131,11 @@ export function CallSheetsList({
                   {sheet.latest_revision ? (
                     <>
                       {t('cs.revision', { number: sheet.latest_revision.number, when: when(sheet.latest_revision.released_at, intl) })}
+                      {sheet.approved_revision != null && (
+                        <span data-testid="approved-chip" className="ml-2 rounded bg-status-success/15 px-1 text-[11px] text-status-success">
+                          {t('cs.approvedChip', { number: sheet.approved_revision })}
+                        </span>
+                      )}
                       {sheet.draft_changed && (
                         <span className="ml-2 rounded bg-status-warning/15 px-1 text-[11px] text-status-warning">{t('cs.draftChanged')}</span>
                       )}

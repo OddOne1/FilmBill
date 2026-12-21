@@ -356,3 +356,12 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 37.7 The same on the iPhone. *Expect* one card per stop: margin first, the amounts under it, a bar with the share of the cost estimate spent, one sentence when something is wrong, **Show details** (a button that says it is open or closed). No sideways scrolling.
 - [ ] 37.8 Mark a stop **done**. *Expect* on the iPhone it is folded under **Show 1 finished Stops**; the button opens and closes it.
 - [ ] 37.9 Switch the screen language to German. *Expect* Geld, Verkauft, Verrechnet, Kosten, Marge, Noch zu verrechnen, Prognose.
+
+## 38. Budget sheet on the iPhone (new, 2026-12-21)
+- [ ] 38.1 Open a budget → Sheet. *Expect* the Name column stays on the left while you swipe the figures (Amount, Days, Unit, Price, Discount, Sum, Cost, Margin) sideways, and you can read which line you are on at all times. Names are readable (they were squeezed to a few pixels before).
+- [ ] 38.2 Tap "+ Line", "From catalog", "+ Sub-section". *Expect* each is an easy tap, not a hairline.
+- [ ] 38.3 Costs, Extras, Top sheet tabs read fine; Top sheet scrolls sideways for its last columns.
+
+## 39. Project calendar on the iPhone (new, 2026-12-21)
+- [ ] 39.1 A project → Calendar. *Expect* under the month grid a list "Strips this month": one row per strip with its name, dates and place. Tap a row. *Expect* the strip's panel opens and the page scrolls to it. Tapping a bar in the grid does the same.
+- [ ] 39.2 Catalog → Equipment: the List | Planner switch is easy to tap. On the Mac the agenda list is not there.

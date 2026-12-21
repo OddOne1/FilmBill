@@ -94,6 +94,21 @@ class StripDay(BaseModel):
     type: str
 
 
+class ApprovalSummary(BaseModel):
+    """CL1: where a revision stands with its approval. Absent when nobody approved it (or it was stopped)."""
+
+    #: `pending` (waiting for its time, can be stopped) or `live` (took effect).
+    state: Literal["pending", "live"]
+    send_mode: Literal["now", "at", "none"]
+    approved_at: dt.datetime
+    approved_by_name: Optional[str] = None
+    #: When the mails are queued (pending only).
+    due_at: Optional[dt.datetime] = None
+    mails_queued: int = 0
+    mails_sent: int = 0
+    mails_failed: int = 0
+
+
 class RevisionSummary(BaseModel):
     number: int
     released_at: dt.datetime
@@ -102,6 +117,41 @@ class RevisionSummary(BaseModel):
     changes: list[str]
     pdf_bytes: int
     pdf_sha256: str
+    approval: Optional[ApprovalSummary] = None
+
+
+class ApprovalPerson(BaseModel):
+    assignment_id: uuid.UUID
+    party_id: uuid.UUID
+    name: str
+    role_name: Optional[str] = None
+    #: Where the mail goes (only for people who will be mailed).
+    address: Optional[str] = None
+    #: Why a person is not mailed: `no_link`, `updates_off` or `expired`.
+    reason: Optional[Literal["no_link", "updates_off", "expired"]] = None
+
+
+class ApprovalPreview(BaseModel):
+    """What the Approve window shows. Reads only."""
+
+    to: list[ApprovalPerson]
+    no_email: list[ApprovalPerson]
+    no_updates: list[ApprovalPerson]
+    subject: str
+    body: str
+    language: Language
+    grace_minutes: int
+    changes: list[str]
+    attachment_name: str
+    attachment_bytes: int
+    approval: Optional[ApprovalSummary] = None
+
+
+class ApprovalRequest(BaseModel):
+    send: Literal["now", "at", "none"] = "now"
+    send_at: Optional[dt.datetime] = None
+    subject: str = Field(default="", max_length=300)
+    body: str = Field(default="", max_length=6000)
 
 
 class CallSheetSummary(BaseModel):
@@ -116,6 +166,8 @@ class CallSheetSummary(BaseModel):
     is_active: bool
     draft_version: int
     latest_revision: Optional[RevisionSummary] = None
+    #: CL1: the newest revision whose approval has taken effect: what the crew pages show.
+    approved_revision: Optional[int] = None
     #: The draft was edited after the latest release (data changes in the
     #: system are not counted here; `GET …/changes` compares those too).
     draft_changed: bool
@@ -205,7 +257,9 @@ class MarkSentRequest(BaseModel):
 
 
 class CallSheetEventResponse(BaseModel):
-    kind: Literal["created", "released", "downloaded", "marked_sent", "reopened_draft", "duplicated"]
+    kind: Literal[
+        "created", "released", "downloaded", "marked_sent", "reopened_draft", "duplicated", "approved", "approval_stopped"
+    ]
     at: dt.datetime
     actor_name: Optional[str] = None
     revision_number: Optional[int] = None

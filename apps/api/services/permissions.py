@@ -283,6 +283,10 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     #: sent. A missing key answers 404, like every other.
     "callsheets.view": _PARTY_EDIT,
     "callsheets.edit": _PARTY_EDIT,
+    #: CL1. Approving a released revision lets it go out by itself to the crew who said
+    #: yes by link. Same people as `callsheets.edit` today, so nothing changes until a
+    #: company narrows it; its own key because it mails people and cannot be recalled.
+    "callsheets.approve": _PARTY_EDIT,
     "budgets.view": _PRODUCTION,
     "budgets.edit": _PARTY_EDIT,
     #: Q1. Quotes: the same people who see a budget's prices see its quotes

@@ -7,16 +7,16 @@
   the same backfill migration 0015 made for projects, idempotent.
 * No existing status or commitment changes.
 
-Revision ID: 0068_purchase_orders
-Revises: 0067_crew_links
+Revision ID: 0069_purchase_orders
+Revises: 0068_call_sheet_approvals
 """
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0068_purchase_orders"
-down_revision: Union[str, Sequence[str], None] = "0067_crew_links"
+revision: str = "0069_purchase_orders"
+down_revision: Union[str, Sequence[str], None] = "0068_call_sheet_approvals"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

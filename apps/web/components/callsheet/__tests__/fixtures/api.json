@@ -216,6 +216,7 @@
   "sentences": []
  },
  "created": {
+  "approved_revision": null,
   "block_id": "00000000-0000-4000-8000-000000000002",
   "created_at": "2026-07-01T10:00:00Z",
   "days": [
@@ -980,6 +981,7 @@
  "list": {
   "call_sheets": [
    {
+    "approved_revision": null,
     "block_id": "00000000-0000-4000-8000-000000000002",
     "created_at": "2026-07-01T10:00:00Z",
     "days": [
@@ -993,6 +995,7 @@
     "is_active": true,
     "language": "en",
     "latest_revision": {
+     "approval": null,
      "changes": [],
      "note": "First version",
      "number": 1,
@@ -1009,6 +1012,7 @@
   ]
  },
  "released": {
+  "approval": null,
   "changes": [],
   "note": "First version",
   "number": 1,
@@ -1684,6 +1688,7 @@
  "revisions": {
   "revisions": [
    {
+    "approval": null,
     "changes": [],
     "note": "First version",
     "number": 1,
@@ -1695,6 +1700,7 @@
   ]
  },
  "sheet": {
+  "approved_revision": null,
   "block_id": "00000000-0000-4000-8000-000000000002",
   "created_at": "2026-07-01T10:00:00Z",
   "days": [
@@ -1708,6 +1714,7 @@
   "is_active": true,
   "language": "en",
   "latest_revision": {
+   "approval": null,
    "changes": [],
    "note": "First version",
    "number": 1,

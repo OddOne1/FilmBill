@@ -1327,6 +1327,6 @@ def test_the_backfill_is_idempotent(at_revision_0007):
         "customer",
         "supplier",
         "project",
-        # Migration 0068's (PO1).
+        # Migration 0069's (PO1).
         "purchase_order",
     }

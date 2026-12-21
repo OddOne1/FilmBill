@@ -364,7 +364,7 @@ export default function BudgetPage() {
                 <ProductionFeeControl sheet={sheet} calc={calc} editable={editable} onChange={reload} onError={setError} />
               )}
               {phase === 'estimate' ? (
-                <div className="grid gap-4 xl:grid-cols-[1fr_20rem]">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
                   <BudgetSheetEditor
                     sheet={planSheet}
                     calc={calc}

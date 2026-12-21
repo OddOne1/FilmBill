@@ -16,6 +16,7 @@ ten minutes is a 429. Every answer route is also limited per link.
 
 from __future__ import annotations
 
+import uuid
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -29,9 +30,10 @@ from ..schemas.crew_links import (
     CrewLinkChangeRequest,
     CrewLinkDay,
     CrewLinkPage,
+    CrewLinkSheet,
     CrewLinkUpdates,
 )
-from ..services import crew_assignment_service, crew_link_service as service, redis_service
+from ..services import callsheet_approval_service as approvals, crew_assignment_service, crew_link_service as service, redis_service
 
 router = APIRouter(tags=["projects"])
 
@@ -77,7 +79,7 @@ def _map_url(place: str | None) -> str | None:
     return f"https://www.openstreetmap.org/search?query={quote(place)}" if place else None
 
 
-def page(view: service.View) -> CrewLinkPage:
+def page(view: service.View, db: Session | None = None) -> CrewLinkPage:
     terms = view.terms
     if terms is None:
         extra = view.extra
@@ -107,7 +109,27 @@ def page(view: service.View) -> CrewLinkPage:
         reason=view.reason,
         change_requested=view.change_requested,
         updates_on=view.link.updates_on,
+        # Approved call sheets only, and only after a yes: a revision nobody approved is not here.
+        call_sheets=(
+            [
+                CrewLinkSheet(
+                    sheet_id=s.sheet_id, name=s.name, revision=s.revision, released_at=s.released_at,
+                    approved_at=s.approved_at, acknowledged=s.acknowledged,
+                )
+                for s in approvals.sheets_on_page(db, view.link, view.assignment)
+            ]
+            if db is not None and view.state == "yes"
+            else []
+        ),
     )
+
+
+def _mail(deliveries: list) -> None:
+    """After the commit: hand each queued call sheet mail to the worker."""
+    if deliveries:
+        from ..tasks.callsheet_tasks import dispatch_deliveries
+
+        dispatch_deliveries(deliveries)
 
 
 def _refuse(error: Exception):
@@ -129,7 +151,7 @@ def read_page(
     service.touch(db, link)
     if link.last_opened_at != before:
         db.commit()
-    return page(view)
+    return page(view, db)
 
 
 @router.post("/confirm/{token}/answer", response_model=CrewLinkPage)
@@ -152,8 +174,11 @@ def post_answer(
     except (service.LinkError, crew_assignment_service.AssignmentError) as error:
         db.rollback()
         _refuse(error)
+    # A yes after a call sheet was approved: the person gets the latest one once, right now.
+    late = approvals.catch_up(db, link) if view.state == "yes" else []
     db.commit()
-    return page(service.view(db, link, language=lang) if lang else view)
+    _mail(late)
+    return page(service.view(db, link, language=lang) if lang else view, db)
 
 
 @router.post("/confirm/{token}/change-request", response_model=CrewLinkPage)
@@ -174,7 +199,7 @@ def post_change_request(
         db.rollback()
         _refuse(error)
     db.commit()
-    return page(service.view(db, link, language=lang))
+    return page(service.view(db, link, language=lang), db)
 
 
 @router.post("/confirm/{token}/updates", response_model=CrewLinkPage)
@@ -190,12 +215,80 @@ def post_updates(
     link = _link(db, token, request)
     _limit_answers(link)
     try:
-        service.set_updates(db, link, on=body.on)
+        current = service.set_updates(db, link, on=body.on)
+        late = approvals.catch_up(db, link) if body.on and current.state == "yes" else []
     except service.LinkError as error:
         db.rollback()
         _refuse(error)
     db.commit()
-    return page(service.view(db, link, language=lang))
+    _mail(late)
+    return page(service.view(db, link, language=lang), db)
+
+
+def _yes(db: Session, link: CrewLink, language: str | None) -> service.View:
+    current = service.view(db, link, language=language)
+    if current.state != "yes":
+        # The PDF and "Got it" belong to a person who said yes; for everybody else it is as if they do not exist.
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+    return current
+
+
+@router.post("/confirm/{token}/call-sheets/{sheet_id}/{number}/got-it", response_model=CrewLinkPage)
+def post_got_it(
+    token: str,
+    sheet_id: uuid.UUID,
+    number: int,
+    request: Request,
+    response: Response,
+    lang: str | None = Query(default=None, max_length=5),
+    db: Session = Depends(get_db),
+):
+    """"Got it" for the latest approved revision: the producer sees it on the crew tab."""
+    _private(response)
+    link = _link(db, token, request)
+    _limit_answers(link)
+    current = _yes(db, link, lang)
+    try:
+        approvals.acknowledge(db, link, current.assignment, sheet_id, number)
+    except service.LinkError as error:
+        db.rollback()
+        _refuse(error)
+    db.commit()
+    return page(service.view(db, link, language=lang), db)
+
+
+@router.get("/confirm/{token}/call-sheets/{sheet_id}/{number}.pdf", responses={200: {"content": {"application/pdf": {}}}})
+def read_sheet_pdf(
+    token: str,
+    sheet_id: uuid.UUID,
+    number: int,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """The stored PDF of the latest approved revision, for a person who said yes. Hash-checked."""
+    from ..services.quote_email_service import StoredPdfMismatch
+
+    link = _link(db, token, request)
+    current = _yes(db, link, None)
+    try:
+        body, filename = approvals.sheet_pdf(db, link, current.assignment, sheet_id, number)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL) from None
+    except StoredPdfMismatch:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="This call sheet cannot be shown right now. Please ask your producer to send it to you.",
+        ) from None
+    return Response(
+        content=body,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{quote(filename)}"',
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+            "X-Robots-Tag": "noindex, nofollow",
+        },
+    )
 
 
 @router.get("/confirm/{token}/job.ics")
