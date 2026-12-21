@@ -22,6 +22,7 @@ import { BudgetImport } from './budget-import'
 import { CostForecast, LineDrawer, PHASES, PhaseSheet, PhaseSwitch, type Phase } from './budget-tracking'
 import { useUrlParam } from '@/lib/use-url-state'
 import { CostsTab } from './budget-costs'
+import { OrdersTab } from './budget-orders'
 import { GlossaryFocusProvider, HowToRead, Term } from './budget-glossary-ui'
 import { CloseBudgetDialog, ClosedNotice } from './budget-close'
 import { ExtrasTab, ExtrasTotals, planOnly, trackedOnly } from './budget-extras'
@@ -42,8 +43,8 @@ import type { MessageKey } from '@/lib/i18n/keys'
  * the sheet, and the sheet stays editable so it can be fixed.
  */
 
-type Tab = 'sheet' | 'costs' | 'extras' | 'top'
-const TAB_KEYS: readonly Tab[] = ['sheet', 'costs', 'extras', 'top']
+type Tab = 'sheet' | 'costs' | 'orders' | 'extras' | 'top'
+const TAB_KEYS: readonly Tab[] = ['sheet', 'costs', 'orders', 'extras', 'top']
 
 export default function BudgetPage() {
   const params = useParams<{ id: string; budgetId: string }>()
@@ -335,7 +336,7 @@ export default function BudgetPage() {
             ))}
 
           <nav aria-label={t('bg.nav')} className="mt-5 flex gap-1 border-b border-border">
-            {(['sheet', 'costs', 'extras', 'top'] as const).map((key) => (
+            {(['sheet', 'costs', 'orders', 'extras', 'top'] as const).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -393,6 +394,15 @@ export default function BudgetPage() {
           )}
           {tab === 'costs' && (
             <CostsTab
+              sheet={trackedSheet}
+              canEdit={costsEditable}
+              closed={closed}
+              canPickParty={access.canViewParties}
+              onChange={reload}
+            />
+          )}
+          {tab === 'orders' && (
+            <OrdersTab
               sheet={trackedSheet}
               canEdit={costsEditable}
               closed={closed}

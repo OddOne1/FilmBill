@@ -379,3 +379,18 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 40.10 **Remove** one of your notes. *Expect* "This note was removed." stays in the thread and its text is gone. Staff cannot remove somebody else's note; an owner can.
 - [ ] 40.11 On the iPhone: the box sits above the home bar and the keyboard, typing does not zoom the page, the @ button opens the list, buttons are easy to hit with a thumb, and the round buttons scroll sideways.
 - [ ] 40.12 *Known, not built:* a Notes button on a stop's page and on a day in the calendar, mention groups, photos and files in notes.
+
+## 41. Designer and Branding on the iPhone, budget view switch (new, 2026-12-21)
+- [ ] 41.1 Settings → Design (and Admin → Branding if you are the installation admin) on the iPhone. *Expect* a line at the top saying the screen is made for a larger display and that you can read it here. It opens and scrolls; editing is not promised. On the Mac the line is not there.
+- [ ] 41.2 A budget → Under / over budget (or Forecast final cost). *Expect* the row of views (Planned, Ordered, Spent …) scrolls sideways inside its own box; the page itself does not move.
+
+## 42. Project in numbers on the Overview (new, 2026-12-21)
+- [ ] 42.1 Open a project that has days, a few people and some gear → **Overview**. *Expect* under the money card a card **Project in numbers** with Shoot days, Travel days, Stops, People in the team, Gear and so on. Compare Shoot days with the calendar by counting by hand.
+- [ ] 42.2 *Expect* a tile that would read 0 (no travel days, no hotel) is not shown at all. Shoot days always is.
+- [ ] 42.3 Decline one booked person's day, or cancel a gear booking. *Expect* the people / gear numbers go down after a reload; a declined person is not counted.
+- [ ] 42.4 Open a project with no days. *Expect* one sentence saying there are no days yet, no wall of zeros.
+- [ ] 42.5 Log in as a person who is linked to a crew contact and booked on this project. *Expect* a line "You are booked on N days, from … to …". A login with no booking sees no such line.
+- [ ] 42.6 Log in as staff. *Expect* no hotel nights tile. Log in as the tax advisor: the project (if visible at all) shows only days and stops.
+- [ ] 42.7 On the iPhone: the tiles sit two to a row, text is readable, nothing runs off the screen.
+- [ ] 42.8 *Guessed:* "personal information" is read as your own days. Tell me if you meant something else, and which further numbers you want (tasks, notes, documents).
+

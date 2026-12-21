@@ -704,8 +704,12 @@ def create_commitment(
     amount: Decimal,
     commitment_date: date,
     notes: Optional[str] = None,
+    purchase_order_line_id: Optional[uuid.UUID] = None,
 ) -> BudgetCommitment:
-    """One order. No commit — the caller owns the transaction."""
+    """One order. No commit — the caller owns the transaction.
+
+    `purchase_order_line_id` is set only by `purchase_order_service.issue`
+    (PO1): an order's lines become commitments that point back at them."""
     check_amount(amount)
     check_payee(party_id, payee_text)
     section = section_in_budget(db, budget, section_id)
@@ -725,6 +729,7 @@ def create_commitment(
         commitment_date=commitment_date,
         status=STATUS_OPEN,
         notes=notes,
+        purchase_order_line_id=purchase_order_line_id,
     )
     db.add(row)
     db.flush()
@@ -756,6 +761,13 @@ def update_commitment(
             "that commitment has been voided and cannot be changed. Add a "
             "new one — the voided row stays in the ledger with its reason."
         )
+    if row.purchase_order_line_id is not None:
+        held = sorted(set(changes) & {"amount", "section_id", "line_id", "party_id", "reference"})
+        if held:
+            raise TrackingError(
+                f"This order comes from purchase order {row.reference or ''}. "
+                "Its amount, supplier and budget place are changed on the purchase order, not here."
+            )
     before = audit.snapshot(row, COMMITMENT_AUDITED)
 
     if "amount" in changes:
@@ -951,6 +963,11 @@ def void_commitment(
     """
     if row.voided_at is not None:
         raise TrackingError("This order is already voided. Nothing more to do.")
+    if row.purchase_order_line_id is not None:
+        raise TrackingError(
+            f"This order comes from purchase order {row.reference or ''}. "
+            "Cancel the purchase order to take it off the budget."
+        )
     text = check_void_reason(reason)
     live = [entry for entry in linked_actuals(db, row) if entry.voided_at is None]
     if live:

@@ -61,6 +61,7 @@ from .deliverable import Deliverable, DeliverableRound
 from .note import NoteMention, ProjectNote
 from .time_entry import TimeEntry
 from .overtime_sheet import OvertimeSheet, OvertimeSheetLine
+from .purchase_order import PurchaseOrder, PurchaseOrderLine
 from .document import (
     BillingPlan,
     BillingPlanItem,
@@ -161,4 +162,6 @@ __all__ = [
     "RecurringInvoice",
     "Deliverable",
     "DeliverableRound",
+    "PurchaseOrder",
+    "PurchaseOrderLine",
 ]

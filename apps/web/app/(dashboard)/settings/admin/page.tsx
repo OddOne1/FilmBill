@@ -30,6 +30,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 import { EmailSettingsSection } from "@/components/settings/email-settings-section";
 import { BrandingSection } from "@/components/settings/branding-section";
+import { PhoneHint } from "@/components/shared/phone-hint";
 import { NoResetByEmailNote } from "@/components/settings/mail-visibility";
 import { useRouter } from "next/navigation";
 import { useUrlParam } from "@/lib/use-url-state";
@@ -871,7 +872,12 @@ export default function AdminPage() {
         </div>
       )}
       {tab === "email" && isSuperAdmin && <EmailSettingsSection />}
-      {tab === "branding" && isSuperAdmin && <BrandingSection />}
+      {tab === "branding" && isSuperAdmin && (
+        <>
+          <PhoneHint />
+          <BrandingSection />
+        </>
+      )}
       {tab === "system" && isSuperAdmin && (
         <div className="space-y-6">
           <TimezoneSection />

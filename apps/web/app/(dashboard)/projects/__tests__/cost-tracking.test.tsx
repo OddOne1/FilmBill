@@ -99,6 +99,16 @@ describe('the phase switch', () => {
     expect(screen.getByLabelText('Price — Gaffer')).toBeInTheDocument()
   })
 
+  it('on a phone the switch scrolls inside itself instead of widening the page, and its buttons never wrap', async () => {
+    render(<BudgetPage />)
+    await screen.findByTestId('budget-sheet')
+    const group = screen.getByRole('radiogroup')
+    expect(group.className.split(/\s+/)).toEqual(expect.arrayContaining(['max-md:max-w-full', 'max-md:overflow-x-auto']))
+    for (const key of ['estimate', 'actual']) {
+      expect(screen.getByTestId(`phase-${key}`).className.split(/\s+/)).toContain('whitespace-nowrap')
+    }
+  })
+
   it('Actual shows the API’s actual per line and per section — the section includes its unallocated cost', async () => {
     render(<BudgetPage />)
     await screen.findByTestId('budget-sheet')

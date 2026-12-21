@@ -599,6 +599,15 @@ PROJECT_SERIES: tuple[tuple[str, str, str, int], ...] = (
     ("project", "PRJ", "Projektnummern", 3),
 )
 
+#: The purchase-order series (PO1). A document in the business sense, but
+#: the one an ordinary production reads as "order 12 of 2026", not a
+#: bookkeeping number, so it is seeded beside the project series with the
+#: same 4-tuple shape and yearly restart. `BE-2026-0001` — "Bestellung".
+#: Drafts have no number; one is taken only when an order is issued.
+PURCHASE_SERIES: tuple[tuple[str, str, str, int], ...] = (
+    ("purchase_order", "BE", "Bestellungen", 4),
+)
+
 DEFAULT_PADDING = 4
 
 
@@ -651,7 +660,7 @@ def seed_rows(company_id: uuid.UUID) -> list[NumberSeries]:
             padding=padding,
             is_active=True,
         )
-        for document_type, prefix, name, padding in PROJECT_SERIES
+        for document_type, prefix, name, padding in (*PROJECT_SERIES, *PURCHASE_SERIES)
     ]
     return rows
 

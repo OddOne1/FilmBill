@@ -438,6 +438,8 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     "time_entries",
     # The overtime sheet of those hours (draft or approved); an invoice it was put on blocks the delete first if finalized.
     "overtime_sheets", "overtime_sheet_lines",
+    # Purchase orders (PO1): a draft is working material; an issued one holds a number and blocks the delete first.
+    "purchase_orders", "purchase_order_lines",
     # Notes between team members (N1): working material of the project, no stored files; they go with it.
     "project_notes", "note_mentions",
     # An approval and its mails belong to a released call sheet revision, which blocks the delete first.
@@ -491,6 +493,19 @@ def delete_check(db: Session, project: Project) -> DeleteCheck:
     )
     if actuals:
         blockers.append(f"{_plural(actuals, 'cost is', 'costs are')} booked on its budgets.")
+    from ..models.purchase_order import PurchaseOrder
+
+    issued = (
+        db.query(PurchaseOrder.number)
+        .filter(PurchaseOrder.project_id == project.id, PurchaseOrder.status != "draft")
+        .all()
+    )
+    if issued:
+        names = ", ".join(sorted(n for (n,) in issued if n)[:4])
+        blockers.append(
+            f"It has issued purchase orders ({names}{' …' if len(issued) > 4 else ''}). "
+            "An order number was given to a supplier and has to stay on record. Cancel the orders and archive the project instead."
+        )
 
     found = purge.plan(db, Project.__table__, [project.id])
     unknown = sorted(set(found) - KNOWN_PROJECT_TABLES)

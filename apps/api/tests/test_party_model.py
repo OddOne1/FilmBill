@@ -350,7 +350,7 @@ def test_a_company_gets_a_customer_and_a_supplier_series(pg_db):
     # project series — eleven in all.
     assert "invoice" in series
     assert "project" in series
-    assert len(series) == 11
+    assert len(series) == 12
 
 
 def test_a_number_is_allocated_when_a_party_becomes_a_customer(pg_db, company):

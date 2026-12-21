@@ -483,6 +483,9 @@ export type ProjectDayType = NonNullable<ProjectDayWrite['type']>
 
 export type Budget = Schemas['BudgetResponse']
 export type BudgetSheet = Schemas['BudgetSheetResponse']
+export type PurchaseOrder = Schemas['PurchaseOrderOut']
+export type PurchaseOrderLine = Schemas['PurchaseOrderLineOut']
+export type PurchaseOrderList = Schemas['PurchaseOrderList']
 export type BudgetSection = Schemas['BudgetSectionResponse']
 export type BudgetLine = Schemas['BudgetLineResponse']
 export type BudgetLineCreate = Schemas['BudgetLineCreate']
