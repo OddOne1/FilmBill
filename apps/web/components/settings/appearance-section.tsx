@@ -148,33 +148,33 @@ export function AppearanceSection() {
                 <div
                   className={cn(
                     'w-full aspect-[4/3] rounded-lg border overflow-hidden flex flex-col',
-                    option.value === 'dark' && 'bg-[#0d0d10] border-[#2e2e3a]',
-                    option.value === 'light' && 'bg-white border-[#e0e0e6]',
-                    option.value === 'system' && 'border-[#2e2e3a]',
+                    option.value === 'dark' && 'bg-[#0e1630] border-[#2a3877]',
+                    option.value === 'light' && 'bg-[#f4efe3] border-[#d9d0b6]',
+                    option.value === 'system' && 'border-[#2a3877]',
                   )}
                 >
                   {option.value === 'system' ? (
                     <div className="flex-1 flex">
-                      <div className="flex-1 bg-[#0d0d10]" />
-                      <div className="flex-1 bg-white" />
+                      <div className="flex-1 bg-[#0e1630]" />
+                      <div className="flex-1 bg-[#f4efe3]" />
                     </div>
                   ) : (
                     <>
                       <div
                         className={cn(
                           'h-2.5 flex items-center gap-1 px-2',
-                          option.value === 'dark' ? 'bg-[#16161a]' : 'bg-[#f0f0f4]',
+                          option.value === 'dark' ? 'bg-[#172251]' : 'bg-[#fffdf7]',
                         )}
                       >
-                        <div className={cn('h-1 w-1 rounded-full', option.value === 'dark' ? 'bg-[#5e5e6e]' : 'bg-[#c0c0c8]')} />
-                        <div className={cn('h-1 w-1 rounded-full', option.value === 'dark' ? 'bg-[#5e5e6e]' : 'bg-[#c0c0c8]')} />
-                        <div className={cn('h-1 w-1 rounded-full', option.value === 'dark' ? 'bg-[#5e5e6e]' : 'bg-[#c0c0c8]')} />
+                        <div className={cn('h-1 w-1 rounded-full', option.value === 'dark' ? 'bg-[#8590bb]' : 'bg-[#d9d0b6]')} />
+                        <div className={cn('h-1 w-1 rounded-full', option.value === 'dark' ? 'bg-[#8590bb]' : 'bg-[#d9d0b6]')} />
+                        <div className={cn('h-1 w-1 rounded-full', option.value === 'dark' ? 'bg-[#8590bb]' : 'bg-[#d9d0b6]')} />
                       </div>
                       <div className="flex-1 flex gap-px p-1">
-                        <div className={cn('w-1/4 rounded-sm', option.value === 'dark' ? 'bg-[#16161a]' : 'bg-[#f0f0f4]')} />
+                        <div className={cn('w-1/4 rounded-sm', option.value === 'dark' ? 'bg-[#172251]' : 'bg-[#fffdf7]')} />
                         <div className="flex-1 flex flex-col gap-px p-0.5">
-                          <div className={cn('h-1/2 rounded-sm', option.value === 'dark' ? 'bg-[#1e1e24]' : 'bg-[#e8e8ee]')} />
-                          <div className={cn('h-1/2 rounded-sm', option.value === 'dark' ? 'bg-[#1e1e24]' : 'bg-[#e8e8ee]')} />
+                          <div className={cn('h-1/2 rounded-sm', option.value === 'dark' ? 'bg-[#1e2b63]' : 'bg-[#f8f3e6]')} />
+                          <div className={cn('h-1/2 rounded-sm', option.value === 'dark' ? 'bg-[#1e2b63]' : 'bg-[#f8f3e6]')} />
                         </div>
                       </div>
                     </>

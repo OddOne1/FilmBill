@@ -51,27 +51,29 @@ export interface ThemeColorsPayload {
 // The base palette, matching app/globals.css -- the
 // values every theme falls back to when no custom color is set.
 export const DEFAULT_DARK_TOKENS: ThemeColorTokens = {
-  bgPrimary: '#0d0d10',
-  bgSecondary: '#16161a',
-  textPrimary: '#eaeaed',
-  textSecondary: '#94949e',
-  borderPrimary: '#2e2e3a',
-  accent: '#5b8def',
-  accentForeground: '#0d0d10',
-  navBg: '#16161a',
-  navText: '#eaeaed',
+  // Night (look B). Same values as `[data-theme="dark"]` in app/globals.css.
+  bgPrimary: '#0e1630',
+  bgSecondary: '#172251',
+  textPrimary: '#eef1fb',
+  textSecondary: '#aab4da',
+  borderPrimary: '#2a3877',
+  accent: '#3db0ff',
+  accentForeground: '#04122c',
+  navBg: '#172251',
+  navText: '#eef1fb',
 }
 
 export const DEFAULT_LIGHT_TOKENS: ThemeColorTokens = {
-  bgPrimary: '#ffffff',
-  bgSecondary: '#f8f8fa',
-  textPrimary: '#1a1a2e',
-  textSecondary: '#5a5a6e',
-  borderPrimary: '#e0e0e6',
-  accent: '#4a7de8',
-  accentForeground: '#ffffff',
-  navBg: '#f8f8fa',
-  navText: '#1a1a2e',
+  // Sand and navy (look B). Same values as `[data-theme="light"]` in app/globals.css.
+  bgPrimary: '#f4efe3',
+  bgSecondary: '#fffdf7',
+  textPrimary: '#233e7e',
+  textSecondary: '#51659a',
+  borderPrimary: '#d9d0b6',
+  accent: '#233e7e',
+  accentForeground: '#f2ecda',
+  navBg: '#fffdf7',
+  navText: '#233e7e',
 }
 
 /**
@@ -81,7 +83,7 @@ export const DEFAULT_LIGHT_TOKENS: ThemeColorTokens = {
  * literal repeated at each call site: a superadmin's custom accent for this
  * theme, else the built-in default for this theme. Before this existed the
  * share-link appearance editor showed a hardcoded `#6366f1` — a value that
- * matches NEITHER built-in default (`#5b8def` dark, `#4a7de8` light) and
+ * matches NEITHER built-in default (`#3db0ff` dark, `#233e7e` light) and
  * was never stored anywhere, so the editor's swatch disagreed with the
  * product's own palette and with any customisation.
  *
