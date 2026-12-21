@@ -10,6 +10,7 @@ import { useT } from '@/components/shared/i18n-provider'
 import { writeUrlParams } from '@/lib/use-url-state'
 import { useProjectLabels } from '../projects-chrome'
 import { MoneyCard } from '@/components/stops/money-card'
+import { NumbersCard } from '@/components/stops/numbers-card'
 import type { Project } from '@/types'
 
 /**
@@ -241,7 +242,7 @@ export function DeliverablesCard({ project }: OverviewCardProps) {
 }
 
 /** Full-width cards above everything else (the budget feature's money card goes here). */
-export const TOP_CARDS: React.ComponentType<OverviewCardProps>[] = [MoneyCard]
+export const TOP_CARDS: React.ComponentType<OverviewCardProps>[] = [MoneyCard, NumbersCard]
 
 /** The two-column grid, in reading order (the notes feature's tasks card goes here). */
 export const CARDS: React.ComponentType<OverviewCardProps>[] = [
