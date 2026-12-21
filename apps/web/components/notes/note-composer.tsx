@@ -112,6 +112,21 @@ export function NoteComposer({
   const query = (typing?.query ?? '').toLowerCase()
   const matches = people.filter((p) => p.name.toLowerCase().includes(query)).slice(0, 8)
 
+  // The caret is put back as soon as the new text is in the box (before the browser
+  // paints), not a frame later: typing straight after picking a name must land after it.
+  const pendingCaret = React.useRef<number | null>(null)
+  const placeCaret = (position: number) => {
+    pendingCaret.current = position
+    setCaret(position)
+  }
+  React.useLayoutEffect(() => {
+    const position = pendingCaret.current
+    if (position === null) return
+    pendingCaret.current = null
+    box.current?.focus()
+    box.current?.setSelectionRange(position, position)
+  }, [text])
+
   const pick = (person: NotePerson) => {
     const start = typing ? typing.start : caret
     const end = typing ? caret : caret
@@ -120,12 +135,7 @@ export function NoteComposer({
     setText(next)
     setMentions((current) => (current.some((m) => m.id === person.id) ? current : [...current, { id: person.id, name: person.name }]))
     setPickerOpen(false)
-    const position = start + insert.length
-    requestAnimationFrame(() => {
-      box.current?.focus()
-      box.current?.setSelectionRange(position, position)
-      setCaret(position)
-    })
+    placeCaret(start + insert.length)
   }
 
   const openPicker = () => {
@@ -136,12 +146,7 @@ export function NoteComposer({
     const insert = needsSpace ? ' @' : '@'
     setText(text.slice(0, position) + insert + text.slice(position))
     setPickerOpen(true)
-    const next = position + insert.length
-    requestAnimationFrame(() => {
-      el?.focus()
-      el?.setSelectionRange(next, next)
-      setCaret(next)
-    })
+    placeCaret(position + insert.length)
   }
 
   const send = async () => {

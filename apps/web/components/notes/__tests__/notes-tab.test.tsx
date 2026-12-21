@@ -126,6 +126,17 @@ describe('Notes tab', () => {
     expect(within(cards[3]).getByText('Management only')).toBeInTheDocument()
   })
 
+  it('removes a note with a POST to its remove route after asking (nothing under a project is DELETEd)', async () => {
+    const user = userEvent.setup()
+    server.notes = [note({ id: 'n7', can_remove: true })]
+    view()
+    const card = await screen.findByTestId('note')
+    await user.click(within(card).getByRole('button', { name: /Remove/ }))
+    expect(server.posts).toEqual([])
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(server.posts).toEqual([{ path: '/projects/p1/notes/n7/remove', body: {} }]))
+  })
+
   it('picking a colleague after @ and sending posts @[id] to the right place', async () => {
     const user = userEvent.setup()
     view()

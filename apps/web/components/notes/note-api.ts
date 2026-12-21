@@ -28,7 +28,7 @@ export const noteApi = {
     api.get<S['NotePeople']>(`/projects/${projectId}/notes/people${managementOnly ? '?management_only=true' : ''}`),
   create: (projectId: string, body: S['NoteCreate']) => api.post<Note>(`/projects/${projectId}/notes`, body),
   update: (projectId: string, id: string, body: S['NoteUpdate']) => api.patch<Note>(`/projects/${projectId}/notes/${id}`, body),
-  remove: (projectId: string, id: string) => api.delete<void>(`/projects/${projectId}/notes/${id}`),
+  remove: (projectId: string, id: string) => api.post<void>(`/projects/${projectId}/notes/${id}/remove`, {}),
 }
 
 /** A mention typed as `@Name` in the box, and the person it stands for. */

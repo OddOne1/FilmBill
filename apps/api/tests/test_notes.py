@@ -102,7 +102,7 @@ def test_another_company_gets_404_on_every_route(pg_client, world):
     assert pg_client.get(_url(world, "/people"), headers=h).status_code == 404
     assert pg_client.post(_url(world), headers=h, json={"body": "x"}).status_code == 404
     assert pg_client.patch(_url(world, f"/{note['id']}"), headers=h, json={"body": "x"}).status_code == 404
-    assert pg_client.delete(_url(world, f"/{note['id']}"), headers=h).status_code == 404
+    assert pg_client.post(_url(world, f"/{note['id']}/remove"), headers=h).status_code == 404
 
 
 def test_an_empty_or_overlong_note_is_refused_in_words(pg_client, world):
@@ -173,7 +173,7 @@ def test_a_management_only_note_is_hidden_from_staff_by_the_query_and_cannot_men
     assert [n["id"] for n in _list(pg_client, world, role="producer")] == [secret["id"]]
     assert _list(pg_client, world, role="staff") == []
     assert pg_client.patch(_url(world, f"/{secret['id']}"), headers=_h(world, "staff"), json={"body": "x"}).status_code == 404
-    assert pg_client.delete(_url(world, f"/{secret['id']}"), headers=_h(world, "staff")).status_code == 404
+    assert pg_client.post(_url(world, f"/{secret['id']}/remove"), headers=_h(world, "staff")).status_code == 404
     refused = _post(pg_client, world, f"{_mention(world, 'staff')} psst", management_only=True, expect=422)
     assert "management-only" in refused["detail"] and "Staff Tester" in refused["detail"]
     # Staff may not write one either.
@@ -245,11 +245,11 @@ def test_a_removed_day_leaves_the_note_on_the_project_saying_which_day_it_was(pg
 def test_removing_a_note_keeps_the_thread_and_drops_the_text(pg_client, world):
     first = _post(pg_client, world, "Original", role="producer")
     _post(pg_client, world, "Answer", parent_id=first["id"])
-    assert pg_client.delete(_url(world, f"/{first['id']}"), headers=_h(world, "staff")).status_code == 422
-    assert pg_client.delete(_url(world, f"/{first['id']}"), headers=_h(world, "owner")).status_code == 204
+    assert pg_client.post(_url(world, f"/{first['id']}/remove"), headers=_h(world, "staff")).status_code == 422
+    assert pg_client.post(_url(world, f"/{first['id']}/remove"), headers=_h(world, "owner")).status_code == 204
     rows = _list(pg_client, world)
     assert [(n["removed"], n["body"], n["parts"]) for n in rows] == [(True, "", []), (False, "Answer", rows[1]["parts"])]
-    assert pg_client.delete(_url(world, f"/{first['id']}"), headers=_h(world)).status_code == 404
+    assert pg_client.post(_url(world, f"/{first['id']}/remove"), headers=_h(world)).status_code == 404
 
 
 # ─── Settings gate the notification and the mail ────────────────────────────

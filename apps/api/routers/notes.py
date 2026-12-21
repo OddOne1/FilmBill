@@ -110,7 +110,10 @@ def update_note(
     return service.responses(db, membership, project.id, [row])[0]
 
 
-@router.delete("/projects/{project_id}/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
+# A POST and not a DELETE: nothing under /projects has a DELETE route (a project and
+# its days are retired, never deleted; `test_projects_api`), and a note is only
+# soft-removed anyway.
+@router.post("/projects/{project_id}/notes/{note_id}/remove", status_code=status.HTTP_204_NO_CONTENT)
 def remove_note(
     project_id: uuid.UUID,
     note_id: uuid.UUID,

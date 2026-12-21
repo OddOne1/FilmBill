@@ -1013,7 +1013,7 @@ CASES: dict[str, object] = {
     "GET /projects/{project_id}/notes/people": {"body": None},
     "POST /projects/{project_id}/notes": {"body": {"body": "Stolen"}},
     "PATCH /projects/{project_id}/notes/{note_id}": {"body": {"body": "Stolen"}},
-    "DELETE /projects/{project_id}/notes/{note_id}": {"body": None},
+    "POST /projects/{project_id}/notes/{note_id}/remove": {"body": None},
     # D277: recurring invoices. The list names no row; a schedule and an invoice are B's.
     "GET /recurring-invoices": {"body": None},
     "POST /invoices/{doc_id}/recurring": {"body": {"every_months": 1, "first_run": "2030-01-01"}},
