@@ -56,6 +56,7 @@ from ..billing.calc import (
     document_from_data,
 )
 from ..billing.catalog.kinds import KIND_PRODUCT
+from ..billing.documents import letter as design_engine_letter
 from ..billing.documents.quote import QuoteAssets, render_quote
 from ..billing.documents.quote import labels as quote_labels
 from ..billing.documents.quote.epc import epc_payload
@@ -2233,8 +2234,50 @@ def _assets(db: Session, company_id) -> QuoteAssets:
     return QuoteAssets(logo_data_uri=logo.data_uri if logo is not None else None)
 
 
-def render_data(db: Session, company_id, data: dict) -> design_engine.Rendered:
-    return render_quote(data, _theme(db, company_id), bundled_fonts(), _assets(db, company_id))
+def render_with_snapshot(
+    db: Session, company_id, data: dict, snapshot: Optional[dict] = None
+) -> tuple[design_engine.Rendered, Optional[dict]]:
+    """The page, and what to store about the layout it was printed with.
+
+    With a `snapshot` (a finalized version's `layout_snapshot`) the page is
+    printed in exactly that layout and theme, so the screen preview of a
+    finalized document is the layout its PDF was made with and not today's.
+    A version from before letter mode has none and is printed in the
+    default. Without one, the company's layout for this type and language."""
+    try:
+        if snapshot:
+            choice = design.LetterChoice(
+                layout=snapshot["layout"], theme=snapshot["theme"], source=snapshot.get("source") or "default",
+                layout_id=snapshot.get("layout_id"), layout_version=snapshot.get("layout_version"),
+            )
+        else:
+            choice = design.letter_choice(db, company_id, data.get("type") or QUOTE, data.get("language"))
+        rendered = render_quote(data, choice.theme, bundled_fonts(), _assets(db, company_id), layout=choice.layout)
+    except design_engine.LayoutRefused as error:
+        raise QuoteError(f"The layout cannot print this document. {' '.join(error.problems)}") from error
+    except design.DesignError as error:
+        raise QuoteError(str(error)) from error
+    return rendered, choice.snapshot()
+
+
+def render_data(db: Session, company_id, data: dict, snapshot: Optional[dict] = None) -> design_engine.Rendered:
+    return render_with_snapshot(db, company_id, data, snapshot)[0]
+
+
+def render_version(db: Session, company_id, version: DocumentVersion) -> design_engine.Rendered:
+    """A finalized version's page for the screen: in the layout its PDF was
+    made with. A version from before letter mode has no stored layout and was
+    printed in the default, so that is what it is shown in, whatever the
+    company has assigned since."""
+    snapshot = version.layout_snapshot
+    if not snapshot:
+        data = version.snapshot or {}
+        snapshot = design.LetterChoice(
+            layout=design_engine_letter.default_layout(data.get("type") or QUOTE),
+            theme=design.theme_content(design.default_theme_row(db, company_id)),
+            source="default",
+        ).snapshot()
+    return render_data(db, company_id, version.snapshot, snapshot)
 
 
 def render_draft(db: Session, doc: Document) -> tuple[design_engine.Rendered, Computed]:
@@ -2399,7 +2442,7 @@ def finalize(
     locked.document_date = when
     computed = compute(db, locked)
     data = print_data(db, locked, draft=False, number=locked.number, document_date=when, computed=computed)
-    rendered = render_data(db, locked.company_id, data)
+    rendered, layout_snapshot = render_with_snapshot(db, locked.company_id, data)
     e_invoice = None
     if locked.type in (INVOICE, CREDIT_NOTE):
         # E-invoice: a PDF/A-3 with the structured data inside (and XRechnung
@@ -2418,6 +2461,7 @@ def finalize(
     version_row = DocumentVersion(
         company_id=locked.company_id, document_id=locked.id, version=locked.version, number=locked.number,
         snapshot=data, pdf_key=key, pdf_sha256=digest, pdf_bytes=len(pdf), created_by=actor.user_id,
+        layout_snapshot=layout_snapshot,
     )
     if e_invoice is not None:
         version_row.pdf_conformance = e_invoice.conformance

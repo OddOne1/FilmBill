@@ -46,4 +46,18 @@ describe('Button component', () => {
     fireEvent.click(screen.getByRole('button'))
     expect(handleClick).not.toHaveBeenCalled()
   })
+
+  it('is a thumb tall on a phone for every size, and the desktop size is unchanged', () => {
+    render(
+      <>
+        <Button size="sm">Small</Button>
+        <Button size="md">Medium</Button>
+        <Button size="lg">Large</Button>
+      </>,
+    )
+    const cls = (name: string) => screen.getByRole('button', { name }).className.split(/\s+/)
+    expect(cls('Small')).toEqual(expect.arrayContaining(['h-8', 'max-md:h-10']))
+    expect(cls('Medium')).toEqual(expect.arrayContaining(['h-9', 'max-md:h-11']))
+    expect(cls('Large')).toContain('h-11')
+  })
 })

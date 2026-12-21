@@ -339,13 +339,18 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 35.2 On the Mac the same lists are tables, unchanged.
 - [ ] 35.3 Page padding. On the iPhone open Contacts, Projects, a quote, an invoice, My schedule. *Expect* text and cards start about 16 px from the screen edge (not 32 px). On the Mac nothing changed.
 
-## 36. Money on the Overview and per stop (new, 2026-12-20; BVA1)
-- [ ] 36.1 Open a project with a finalized quote and a budget. *Expect* the first card on the **Overview** is **Money** with three blocks, **Sold**, **Billed**, **Cost**, a **Margin** line (amount and percent) and, when it applies, a word like **Over budget** or **Watch** with one sentence saying why. Click **Billed**: the Invoices tab opens; **Cost**: the Budgets tab.
-- [ ] 36.2 A project with no quote and no budget. *Expect* the card still there, saying **No quote yet** and **No budget yet** (never 0.00), margin says **Needs a quote**.
-- [ ] 36.3 Lock a budget nobody made a quote from. *Expect* Sold shows its price with **From the budget**; make a quote from it: Sold shows the quote's price once, not both.
-- [ ] 36.4 Accept an extra on the budget. *Expect* **Extras agreed** next to Sold and **Still to bill** is the quote plus the extra, less what you invoiced.
-- [ ] 36.5 Invoice more than was sold. *Expect* **Billed above the quote**, not a negative number.
-- [ ] 36.6 A project with stops, on the Mac. *Expect* a table with the groups **Sold / Billed / Cost / Margin**, one row per stop with a status word, a ▸ button per row that opens the details (paid, budget price, still to spend, owed).
-- [ ] 36.7 The same on the iPhone. *Expect* one card per stop: margin first, the amounts under it, a bar with the share of the cost estimate spent, one sentence when something is wrong, **Show details** (a button that says it is open or closed). No sideways scrolling.
-- [ ] 36.8 Mark a stop **done**. *Expect* on the iPhone it is folded under **Show 1 finished Stops**; the button opens and closes it.
-- [ ] 36.9 Switch the screen language to German. *Expect* Geld, Verkauft, Verrechnet, Kosten, Marge, Noch zu verrechnen, Prognose.
+## 36. Dialogs, buttons and fields on the iPhone (new, 2026-12-20)
+- [ ] 36.1 Quotes → New quote. *Expect* the dialog slides up as a sheet from the bottom edge, full width, with its own scrolling; the buttons at the bottom wrap onto two lines if needed and the cross at the top right is easy to hit. Try one more dialog (delete a draft, add a widget on the dashboard).
+- [ ] 36.2 Tap into any dropdown or text box (a quote's Language, Payment terms, intro text). *Expect* Safari does **not** zoom the page in. (Until now it did for dropdowns and text areas.)
+- [ ] 36.3 Open a draft quote. *Expect* each line's fields (Amount, Days, Unit, Price, Discount, VAT) and the small arrow and bin buttons are big enough to hit without a mis-tap.
+- [ ] 36.4 On the Mac nothing looks different.
+## 37. Money on the Overview and per stop (new, 2026-12-20; BVA1)
+- [ ] 37.1 Open a project with a finalized quote and a budget. *Expect* the first card on the **Overview** is **Money** with three blocks, **Sold**, **Billed**, **Cost**, a **Margin** line (amount and percent) and, when it applies, a word like **Over budget** or **Watch** with one sentence saying why. Click **Billed**: the Invoices tab opens; **Cost**: the Budgets tab.
+- [ ] 37.2 A project with no quote and no budget. *Expect* the card still there, saying **No quote yet** and **No budget yet** (never 0.00), margin says **Needs a quote**.
+- [ ] 37.3 Lock a budget nobody made a quote from. *Expect* Sold shows its price with **From the budget**; make a quote from it: Sold shows the quote's price once, not both.
+- [ ] 37.4 Accept an extra on the budget. *Expect* **Extras agreed** next to Sold and **Still to bill** is the quote plus the extra, less what you invoiced.
+- [ ] 37.5 Invoice more than was sold. *Expect* **Billed above the quote**, not a negative number.
+- [ ] 37.6 A project with stops, on the Mac. *Expect* a table with the groups **Sold / Billed / Cost / Margin**, one row per stop with a status word, a ▸ button per row that opens the details (paid, budget price, still to spend, owed).
+- [ ] 37.7 The same on the iPhone. *Expect* one card per stop: margin first, the amounts under it, a bar with the share of the cost estimate spent, one sentence when something is wrong, **Show details** (a button that says it is open or closed). No sideways scrolling.
+- [ ] 37.8 Mark a stop **done**. *Expect* on the iPhone it is folded under **Show 1 finished Stops**; the button opens and closes it.
+- [ ] 37.9 Switch the screen language to German. *Expect* Geld, Verkauft, Verrechnet, Kosten, Marge, Noch zu verrechnen, Prognose.

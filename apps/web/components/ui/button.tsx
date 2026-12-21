@@ -19,8 +19,8 @@ const buttonVariants = cva(
           'bg-status-error text-white hover:brightness-110 shadow-sm shadow-status-error/20',
       },
       size: {
-        sm: 'h-8 px-3 text-sm rounded',
-        md: 'h-9 px-4 text-sm',
+        sm: 'h-8 max-md:h-10 px-3 text-sm rounded',
+        md: 'h-9 max-md:h-11 px-4 text-sm',
         lg: 'h-11 px-6 text-base',
       },
     },
