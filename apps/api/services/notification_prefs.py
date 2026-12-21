@@ -29,11 +29,12 @@ from typing import Any, Optional
 # One category per kind of event a person can switch off, added here and to
 # the settings page in the same change as the event it describes (a control
 # that gates nothing is a false statement). Today: `mentions` (N1, somebody
-# mentioned you in a note). The `tasks` category arrives with the task list.
+# mentioned you in a note) and `tasks` (N2, a task was given to you, a
+# colleague ticked yours, the daily task reminder).
 #
 # `email_frequency` needs no category: `never` suppresses every email
 # regardless.
-CATEGORIES: frozenset[str] = frozenset({"mentions"})
+CATEGORIES: frozenset[str] = frozenset({"mentions", "tasks"})
 
 ALL_ON = "all_on"
 IN_APP = "in_app"

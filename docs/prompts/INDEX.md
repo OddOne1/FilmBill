@@ -80,7 +80,8 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | CL1 | Crew confirm links, slices 1–4: a no-login page where crew accept or decline a booking (API migration 0067, public page, producer chips and Copy link, approved call sheets migration 0068); automatic reminders open | [`80-filmbill-CL1-crew-confirm-links.md`](80-filmbill-CL1-crew-confirm-links.md) | _this PR_ | pending |
 | PH1 | Phone usability: audit of every screen, rules P1–P12, slices PH1–PH10; PH1 = the phone shell (sidebar becomes a drawer, 16 px form fields) | [`../design/phone-usability.md`](../design/phone-usability.md) | _this PR_ | pending |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
-| N1 | Notes and @mentions on a project, a stop or a day | [`82-filmbill-N1-notes-and-mentions.md`](82-filmbill-N1-notes-and-mentions.md) | `pending` | done — see notes |
+| N1 | Notes and @mentions on a project, a stop or a day | [`82-filmbill-N1-notes-and-mentions.md`](82-filmbill-N1-notes-and-mentions.md) | `6a51e95` | done — see notes |
+| N2 | Tasks of a project (Overview card, My tasks widget, starter tasks) and the daily reminder | [`83-filmbill-N2-tasks-and-daily-reminder.md`](83-filmbill-N2-tasks-and-daily-reminder.md) | `pending` | done — see notes |
 
 ---
 

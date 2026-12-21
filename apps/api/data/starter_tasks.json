@@ -1,0 +1,20 @@
+{
+  "_comment": "Starter tasks of a project (N2). `offset_days` counts from the project's first day: -21 = three weeks before. The offsets are guesses until the producers say otherwise. A title exists in every language the app speaks; `key` stops a second click from adding a task twice.",
+  "tasks": [
+    {
+      "key": "permit",
+      "offset_days": -21,
+      "title": {"en": "Filming permit applied for and approved", "de": "Drehgenehmigung beantragt und erteilt"}
+    },
+    {
+      "key": "insurance",
+      "offset_days": -14,
+      "title": {"en": "Production insurance certificate received", "de": "Versicherungsbestätigung für die Produktion liegt vor"}
+    },
+    {
+      "key": "location_contract",
+      "offset_days": -10,
+      "title": {"en": "Location contract signed", "de": "Motivvertrag unterschrieben"}
+    }
+  ]
+}

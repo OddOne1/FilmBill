@@ -251,7 +251,21 @@
   "A unit is removed as retired, lost or sold.": "Ein Exemplar wird als ausgemustert, verloren oder verkauft entfernt.",
   "Unit {serial_number} is already {status}. Bring it back to active first if this was a mistake.": "Exemplar {serial_number} ist bereits {status}. Falls das ein Irrtum war, zuerst wieder auf aktiv setzen.",
   "Unit {serial_number} was not removed.": "Exemplar {serial_number} wurde nicht entfernt.",
-  "The file no longer matches the preview you saw (a device may have been added or renamed in the meantime). Choose the file again to see a fresh preview.": "Die Datei passt nicht mehr zur gezeigten Vorschau (zwischenzeitlich wurde vielleicht ein Gerät hinzugefügt oder umbenannt). Die Datei noch einmal wählen, um eine neue Vorschau zu sehen."
+  "The file no longer matches the preview you saw (a device may have been added or renamed in the meantime). Choose the file again to see a fresh preview.": "Die Datei passt nicht mehr zur gezeigten Vorschau (zwischenzeitlich wurde vielleicht ein Gerät hinzugefügt oder umbenannt). Die Datei noch einmal wählen, um eine neue Vorschau zu sehen.",
+  "This task has no title. Write what has to be done.": "Diese Aufgabe hat keinen Titel. Bitte eintragen, was zu tun ist.",
+  "This person cannot be given a task here. Pick a name from the list.": "Diese Person kann hier keine Aufgabe bekommen. Bitte einen Namen aus der Liste wählen.",
+  "Only the person who made a task, or a producer, admin or owner, can change it.": "Nur die Person, die eine Aufgabe angelegt hat, oder die Produktionsleitung, Administration oder Inhaberschaft kann sie ändern.",
+  "A task needs an owner. Pick a name from the list.": "Eine Aufgabe braucht eine zuständige Person. Bitte einen Namen aus der Liste wählen.",
+  "This time zone is not known. Pick one from the list, for example Europe/Vienna.": "Diese Zeitzone ist nicht bekannt. Bitte eine aus der Liste wählen, zum Beispiel Europe/Vienna.",
+  "The company's time zone is set in the company settings. A single project can have its own.": "Die Zeitzone der Firma wird in den Firmeneinstellungen festgelegt. Ein einzelnes Projekt kann eine eigene haben.",
+  "Give both the time of day and the days ahead.": "Bitte sowohl die Uhrzeit als auch die Tage im Voraus angeben.",
+  "This note is empty. Type what the team should know.": "Diese Notiz ist leer. Bitte eintragen, was das Team wissen soll.",
+  "A person you mentioned is not on this company's team. Pick the name from the list.": "Eine erwähnte Person gehört nicht zum Team dieser Firma. Bitte den Namen aus der Liste wählen.",
+  "A note belongs to a stop or to a day, not to both.": "Eine Notiz gehört zu einer Station oder zu einem Tag, nicht zu beidem.",
+  "A reply goes to the first note of a conversation, not to another reply.": "Eine Antwort geht an die erste Notiz einer Unterhaltung, nicht an eine andere Antwort.",
+  "Only owners, admins, accountants and producers can write a management-only note.": "Nur Inhaber:innen, Administrator:innen, Buchhaltung und Produktionsleitung können eine Notiz nur für die Leitung schreiben.",
+  "Only the person who wrote a note can change it.": "Nur die Person, die eine Notiz geschrieben hat, kann sie ändern.",
+  "Only the person who wrote a note, or an owner or admin, can remove it.": "Nur die Person, die eine Notiz geschrieben hat, oder Inhaberschaft und Administration können sie entfernen."
  },
  "words": {
   "quote": "Angebot",

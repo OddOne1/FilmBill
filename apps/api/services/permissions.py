@@ -233,6 +233,14 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     #: "management only" is hidden from staff by the query itself.
     "notes.view": _PROJECT_VIEW,
     "notes.edit": _PROJECT_VIEW,
+    #: N2. Tasks of a project. Everybody who may open the project reads them
+    #: and writes them: adds a task, ticks or reopens ANY task (the screen
+    #: says who did, the creator is told), changes or deletes their own.
+    #: `tasks.manage` changes or deletes anybody's: the people who run
+    #: the production.
+    "tasks.view": _PROJECT_VIEW,
+    "tasks.edit": _PROJECT_VIEW,
+    "tasks.manage": _PRODUCTION,
     #: A2. The Budget sheet: sections, lines, globals, adjustments and the
     #: calculated view.
     #:

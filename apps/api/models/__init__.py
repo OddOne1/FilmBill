@@ -59,6 +59,7 @@ from .dunning import DunningNotice, DunningSettings
 from .recurring import RecurringInvoice
 from .deliverable import Deliverable, DeliverableRound
 from .note import NoteMention, ProjectNote
+from .task import ProjectTask, TaskDigestLog
 from .time_entry import TimeEntry
 from .overtime_sheet import OvertimeSheet, OvertimeSheetLine
 from .document import (
