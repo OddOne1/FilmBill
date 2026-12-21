@@ -345,3 +345,8 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 36.3 Open a draft quote. *Expect* each line's fields (Amount, Days, Unit, Price, Discount, VAT) and the small arrow and bin buttons are big enough to hit without a mis-tap.
 - [ ] 36.4 On the Mac nothing looks different.
 - [ ] 36.5 Lists as cards (second batch). On the iPhone open Contacts, Catalog (each tab), a project's Documents → Call sheets, and Invoices → Overdue. *Expect* each row is a card (name big on top, roles / categories under it, then labelled details such as Email, Phone, Unit, Rate). The Columns button is gone on the phone (it only changes the Mac table). Finance and the other detail tables scroll sideways inside their box for now.
+
+## 37. Budget sheet on the iPhone (new, 2026-12-21)
+- [ ] 37.1 Open a budget → Sheet. *Expect* the Name column stays on the left while you swipe the figures (Amount, Days, Unit, Price, Discount, Sum, Cost, Margin) sideways, and you can read which line you are on at all times. Names are readable (they were squeezed to a few pixels before).
+- [ ] 37.2 Tap "+ Line", "From catalog", "+ Sub-section". *Expect* each is an easy tap, not a hairline.
+- [ ] 37.3 Costs, Extras, Top sheet tabs read fine; Top sheet scrolls sideways for its last columns.
