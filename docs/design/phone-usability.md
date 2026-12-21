@@ -111,7 +111,7 @@ checklist lines for what changed on an iPhone, and German + English labels.
 | PH3 | Settings + Catalog → Settings: the second menu becomes a selector / strip on top; Settings forms single column; tax rule tables. | medium |
 | PH4 | Lists as card rows on a phone: Projects, Quotes, Invoices, Contacts (+ columns picker, reorder with buttons), Finance. One `ResponsiveTable` component so each list is a small change. | medium |
 | PH5 | Project page: tab strip, Overview, **week list for the calendar strips**, Crew, Time, Locations, Call sheets (read on phone, edit possible). | large |
-| PH6 | Quote and invoice editors, finalize / send window / payment dialogs as bottom sheets (P7), 44 px targets. | medium |
+| PH6 | Quote and invoice editors, finalize / send window / payment dialogs as bottom sheets (P7), 44 px targets. **Built**: one CSS rule turns every centred dialog into a bottom sheet; `Button` / `Input` and small fields / icon buttons get 40–44 px; the 16 px rule now also wins over `text-sm` on selects and textareas (it did not before). | medium ✓ |
 | PH7 | Budget sheet, costs, tracking, extras: pinned first column, tap-to-edit line sheet, steppers. | large |
 | PH8 | Catalog item page, gear tabs, planners and booking timelines (sideways scroll, pinned names), contact detail tables. | medium |
 | PH9 | Dashboard, Admin, Branding, Design, My schedule / crew profile / notifications, remaining dialogs; real-iPhone pass. | medium |

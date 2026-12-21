@@ -383,11 +383,18 @@ describe('a crew role’s Bookings tab (Crew & Roles)', () => {
     window.history.replaceState(null, '', '/catalog/i1?tab=bookings')
     render(<ItemDetailPage />)
     const view = await screen.findByTestId('role-bookings')
-    const lines = await within(view).findAllByTestId('booking-timeline-row')
-    const text = lines.map((row) => row.textContent)
+    // The timeline opens on today, shows everybody as free, and only then
+    // moves to the first booking (an effect in `useTimelineRange`). A slow
+    // machine reads the rows in between, so wait for the settled state and
+    // read the rows again; a single `findAllBy` returned the first render and
+    // failed on CI, on main, while passing on every laptop.
     // Anna is booked, Cleo is away on the 6th: both hold the role and both show.
-    expect(text.some((row) => row?.startsWith('Anna Huber') && row.includes('Sommerdreh'))).toBe(true)
-    expect(text.some((row) => row?.startsWith('Cleo Lang') && row.includes('Not available'))).toBe(true)
+    await waitFor(() => {
+      const text = within(view).getAllByTestId('booking-timeline-row').map((row) => row.textContent)
+      expect(text.some((row) => row?.startsWith('Anna Huber') && row.includes('Sommerdreh'))).toBe(true)
+      expect(text.some((row) => row?.startsWith('Cleo Lang') && row.includes('Not available'))).toBe(true)
+    })
+    const lines = within(view).getAllByTestId('booking-timeline-row')
     const anna = lines.find((row) => row.textContent?.startsWith('Anna Huber'))!
     expect(within(anna).getAllByTestId('booking-timeline-cell').map((c) => c.getAttribute('data-type'))).toEqual(['travel', 'shoot'])
     window.history.replaceState(null, '', '/')

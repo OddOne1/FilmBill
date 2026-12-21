@@ -428,7 +428,11 @@ input[type='date']::-webkit-date-and-time-value {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
   select,
   textarea {
-    font-size: 16px;
+    /* !important: a plain `select` / `textarea` selector is weaker than the
+       `text-sm` class on the element, and Tailwind 3 has no cascade layers to
+       win it back. The first version of this rule missed every select and
+       textarea for that reason. */
+    font-size: 16px !important;
   }
 }
 
@@ -518,5 +522,73 @@ input[type='date']::-webkit-date-and-time-value {
   }
   table.phone-cards > tbody > tr > td[data-phone-hide] {
     display: none;
+  }
+}
+
+/* Phone: a centred dialog becomes a sheet from the bottom edge (rule P7).
+   Every dialog in the app is a Radix `Dialog.Content` / `AlertDialog.Content`
+   positioned with `fixed left-1/2 top-1/2 -translate-x/y-1/2`; that is the
+   one pattern matched here, so popovers (which are also `role="dialog"`) and
+   the few full-screen wrappers are left alone. The sheet is full width, at
+   most 90 % of the visible height (`dvh`: the part not under Safari's toolbar)
+   and scrolls inside itself, so a long form never leaves its buttons below the
+   fold. A row of buttons at the bottom wraps instead of running off the edge. */
+@media (max-width: 767px) {
+  [role="dialog"].fixed.left-1\/2,
+  [role="alertdialog"].fixed.left-1\/2 {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    max-height: 90vh;
+    max-height: 90dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: none;
+    border-radius: 16px 16px 0 0;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  [role="dialog"].fixed.left-1\/2 .flex.justify-end,
+  [role="alertdialog"].fixed.left-1\/2 .flex.justify-end {
+    flex-wrap: wrap;
+  }
+  /* The close cross and other icon-only buttons get a thumb-sized box. */
+  [role="dialog"].fixed.left-1\/2 button:has(> svg:only-child),
+  [role="alertdialog"].fixed.left-1\/2 button:has(> svg:only-child) {
+    min-width: 40px;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* Phone: tap sizes for the small controls the shared components do not own
+   (rule P3). Fields written as `h-7` / `h-8` / `h-9` are 28–36 px high, icon-only
+   buttons (an arrow, a bin, a cross) are about 22 px; on a phone both get a box
+   a thumb can hit. The icon stays the same size, only the area around it grows.
+   Dense table rows keep their own sizing (PH7 handles the budget sheet). */
+@media (max-width: 767px) {
+  input.h-7:not([type="checkbox"]):not([type="radio"]),
+  input.h-8:not([type="checkbox"]):not([type="radio"]),
+  input.h-9:not([type="checkbox"]):not([type="radio"]),
+  select.h-7,
+  select.h-8,
+  select.h-9,
+  .ql-line input:not([type="checkbox"]):not([type="radio"]),
+  .ql-line select,
+  .ql-line textarea,
+  .ql-group input:not([type="checkbox"]):not([type="radio"]),
+  .ql-group select {
+    min-height: 44px;
+  }
+  main button:has(> svg:only-child):not([role="tab"]) {
+    min-width: 40px;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 }

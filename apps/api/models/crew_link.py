@@ -1,6 +1,6 @@
 """Crew confirm links (CL1): a no-login page where one crew member answers a booking.
 
-Two company-scoped tables (migration 0066):
+Two company-scoped tables (migration 0067):
 
 * `crew_links` — **one live link per crew assignment**, stable across every
   mail and message about the job. The address is a bearer secret: its SHA-256

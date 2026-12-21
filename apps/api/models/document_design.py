@@ -10,6 +10,10 @@ or a layout and removes an image):
   validated by the engine on every write. `kind` is `sheet` today; `letter`
   is reserved for the documents phase and refused until then. `version`
   counts saves. `theme_id` NULL means "the company's default theme".
+* `document_layout_assignments` (DD1) — which letter layout a company uses
+  for a document type and language. NULL language means "any language"; at
+  most one active row per company, type and language. No row means the
+  built-in default layout (`billing/documents/letter/default.py`).
 * `document_assets` — images for logos and free text: PNG, JPEG or WebP,
   decoded and re-encoded by the server; never an SVG (an SVG can name
   outside URLs). The bytes live in the bucket; the row says what they are.
@@ -143,4 +147,34 @@ class DocumentAsset(CompanyScoped, Base):
             "content_type IN ('image/png', 'image/jpeg', 'image/webp')", name="ck_document_assets_content_type"
         ),
         Index("ix_document_assets_company_active", "company_id", "is_active"),
+    )
+
+
+class DocumentLayoutAssignment(CompanyScoped, Base):
+    __tablename__ = "document_layout_assignments"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    doc_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    #: `de`, `en`, or NULL for every language without a row of its own.
+    language: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    layout_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("document_layouts.id", ondelete="RESTRICT"), nullable=False
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint("doc_type IN ('quote', 'invoice', 'credit_note')", name="ck_document_layout_assignments_type"),
+        Index(
+            "uq_document_layout_assignments_active",
+            "company_id",
+            "doc_type",
+            text("coalesce(language, '')"),
+            unique=True,
+            postgresql_where=text("is_active"),
+        ),
+        Index("ix_document_layout_assignments_layout", "layout_id"),
     )

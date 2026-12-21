@@ -783,7 +783,7 @@ def preview(quote_id: uuid.UUID, db: Session = Depends(get_db), membership: Memb
         rendered, computed = _read(lambda: service.render_draft(db, doc))
         return PreviewResponse(html=rendered.html, warnings=list(rendered.warnings) + computed.problems)
     version = _read(lambda: service.stored_version(db, doc))
-    rendered = service.render_data(db, doc.company_id, version.snapshot)
+    rendered = service.render_version(db, doc.company_id, version)
     return PreviewResponse(html=rendered.html, warnings=list(rendered.warnings))
 
 

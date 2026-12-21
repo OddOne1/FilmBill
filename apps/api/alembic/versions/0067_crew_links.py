@@ -7,16 +7,16 @@
   (a project that was deleted for real).
 * `notificationtype` gains `crew`.
 
-Revision ID: 0066_crew_links
-Revises: 0065_overtime_sheet
+Revision ID: 0067_crew_links
+Revises: 0066_letter_layouts
 """
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0066_crew_links"
-down_revision: Union[str, Sequence[str], None] = "0065_overtime_sheet"
+revision: str = "0067_crew_links"
+down_revision: str | None = "0066_letter_layouts"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

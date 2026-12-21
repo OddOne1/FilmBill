@@ -51,7 +51,7 @@ from .crew import CrewAssignment, CrewAssignmentDay, CrewUnavailability, PartyCr
 from .device import Device, DeviceAlternative, DeviceAssociation, DeviceUnit
 from .gear import GearBooking, GearBookingDay
 from .location import HotelStay, Location, LocationAttachment, ProjectLocation, RestaurantBooking
-from .document_design import DocumentAsset, DocumentLayout, DocumentTheme
+from .document_design import DocumentAsset, DocumentLayout, DocumentLayoutAssignment, DocumentTheme
 from .call_sheet import CallSheet, CallSheetEvent, CallSheetRevision
 from .crew_link import CrewLink, CrewLinkEvent
 from .dunning import DunningNotice, DunningSettings
@@ -138,6 +138,7 @@ __all__ = [
     "Unit",
     "DocumentTheme",
     "DocumentLayout",
+    "DocumentLayoutAssignment",
     "DocumentAsset",
     "CallSheet",
     "CallSheetRevision",
