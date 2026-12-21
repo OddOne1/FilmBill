@@ -212,7 +212,7 @@ export function GlobalsPanel({ sheet, editable, onChange, onError }: PanelProps)
           <input aria-label={t('gp.newKey')} placeholder={t('gp.keyPh')} value={key} onChange={(e) => setKey(e.target.value)} className="w-24 rounded border border-border bg-bg-primary px-1 text-xs" />
           <input aria-label={t('gp.newLabel')} placeholder={t('gp.labelPh')} value={label} onChange={(e) => setLabel(e.target.value)} className="w-28 rounded border border-border bg-bg-primary px-1 text-xs" />
           <input aria-label={t('gp.newValue')} placeholder="0" value={value} onChange={(e) => setValue(e.target.value)} className="w-14 rounded border border-border bg-bg-primary px-1 text-right text-xs" />
-          <button type="submit" disabled={missing !== null} className="rounded bg-accent px-2 py-0.5 text-xs text-white disabled:opacity-50">
+          <button type="submit" disabled={missing !== null} className="rounded bg-accent px-2 py-0.5 text-xs text-white disabled:opacity-50 max-md:min-h-11 max-md:px-4">
             {t('gp.add')}
           </button>
           {missing && <span className="text-[10px] text-text-tertiary">{missing}</span>}
@@ -490,7 +490,7 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
               )}
             </fieldset>
             <div className="flex items-center gap-1.5">
-              <button type="submit" disabled={missing !== null} className="rounded bg-accent px-2 py-0.5 text-xs text-white disabled:opacity-50">
+              <button type="submit" disabled={missing !== null} className="rounded bg-accent px-2 py-0.5 text-xs text-white disabled:opacity-50 max-md:min-h-11 max-md:px-4">
                 {t('ap.add')}
               </button>
               {missing && <span className="text-[10px] text-text-tertiary">{missing}</span>}

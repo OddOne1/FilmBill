@@ -23,6 +23,7 @@ import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
 import { DAY_TYPES } from '../projects-chrome'
 import { BookedDays, CreateStripForm, DayStripsList } from './calendar/calendar-parts'
 import { MonthGrid } from './calendar/month-grid'
+import { StripAgenda } from './calendar/strip-agenda'
 import { StripPanel, type StripActions } from './calendar/strip-panel'
 import { StripCrew } from './calendar/strip-crew'
 import { StripGearSummary } from './calendar/strip-gear'
@@ -399,6 +400,15 @@ export function DaysTab({
                   }}
                 />
               </div>
+              <StripAgenda
+                month={shownMonth}
+                strips={strips}
+                onOpen={(strip, date) => {
+                  setSelectedId(strip.id)
+                  setFocusDate(date)
+                  setDayOpen(null)
+                }}
+              />
               {/* Under the fold on purpose: the calendar and the Booked
                   days strip come first (UI-3 part 5). */}
               {canEdit && !creating && !pick && (
