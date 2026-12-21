@@ -612,3 +612,11 @@ input[type='date']::-webkit-date-and-time-value {
     max-width: 100%;
   }
 }
+
+/* Phone: the small segmented switches (List | Planner, Roles | People,
+   Planned | Ordered …) stay compact but get 36 px, the least rule P3 allows. */
+@media (max-width: 767px) {
+  [role="tablist"].inline-flex > * {
+    min-height: 36px;
+  }
+}

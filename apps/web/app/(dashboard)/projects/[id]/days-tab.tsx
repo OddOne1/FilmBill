@@ -23,6 +23,7 @@ import { useUrlParam, writeUrlParams } from '@/lib/use-url-state'
 import { DAY_TYPES } from '../projects-chrome'
 import { BookedDays, CreateStripForm, DayStripsList } from './calendar/calendar-parts'
 import { MonthGrid } from './calendar/month-grid'
+import { StripAgenda } from './calendar/strip-agenda'
 import { StripPanel, type StripActions } from './calendar/strip-panel'
 import { StripCrew } from './calendar/strip-crew'
 import { StripGearSummary } from './calendar/strip-gear'
@@ -388,6 +389,15 @@ export function DaysTab({
                 onShowDay={setDayOpen}
                 crewCounts={crewCounts}
                 gearCounts={gearCounts}
+              />
+              <StripAgenda
+                month={shownMonth}
+                strips={strips}
+                onOpen={(strip, date) => {
+                  setSelectedId(strip.id)
+                  setFocusDate(date)
+                  setDayOpen(null)
+                }}
               />
               <div className="mt-2 min-w-0">
                 <BookedDays

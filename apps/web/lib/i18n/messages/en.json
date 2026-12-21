@@ -1916,6 +1916,7 @@
   "cal.dayStrips": "Strips on {date}",
   "cal.closeList": "Close list",
   "cal.grid": "Calendar",
+  "cal.agenda": "Strips this month",
   "cal.week": "Wk",
   "cal.wd.mon": "Mon",
   "cal.wd.tue": "Tue",
