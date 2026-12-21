@@ -1,0 +1,118 @@
+"""Crew confirm links (CL1): the public page and the producer's side of it."""
+
+import datetime as dt
+import uuid
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+State = Literal["ask", "yes", "no", "cancelled", "expired"]
+
+
+# ─── The public page ────────────────────────────────────────────────────────
+
+
+class CrewLinkDay(BaseModel):
+    date: dt.date
+    call_time: Optional[dt.time] = None
+    wrap_time: Optional[dt.time] = None
+    location: Optional[str] = None
+    day_type: str
+
+
+class CrewLinkPage(BaseModel):
+    """Everything the page may show. No rate, no budget, no other person."""
+
+    state: State
+    language: Literal["en", "de"]
+    person_name: str
+    company_name: str
+    company_phone: Optional[str] = None
+    contact_name: Optional[str] = None
+    #: Only while there is a job to show (not cancelled, not expired).
+    project_name: Optional[str] = None
+    strip_name: Optional[str] = None
+    role_name: Optional[str] = None
+    location: Optional[str] = None
+    map_url: Optional[str] = None
+    days: list[CrewLinkDay] = []
+    #: What the person must send back with their answer.
+    terms_hash: Optional[str] = None
+    #: The producer changed the job after the person was asked.
+    changed: bool = False
+    answered_at: Optional[dt.datetime] = None
+    reason: Optional[str] = None
+    change_requested: bool = False
+    updates_on: bool = False
+
+
+class CrewLinkAnswer(BaseModel):
+    answer: Literal["yes", "no"]
+    terms_hash: str = Field(min_length=1, max_length=64)
+    reason: Optional[str] = Field(default=None, max_length=500)
+
+
+class CrewLinkChangeRequest(BaseModel):
+    note: Optional[str] = Field(default=None, max_length=500)
+
+
+class CrewLinkUpdates(BaseModel):
+    on: bool
+
+
+# ─── The producer's side ────────────────────────────────────────────────────
+
+
+class CrewLinkInfo(BaseModel):
+    url: str
+    expires_at: dt.datetime
+    #: A ready sentence with the link, in the person's language, to paste into a messenger.
+    message: str
+
+
+class CrewLinkChip(BaseModel):
+    assignment_id: uuid.UUID
+    party_id: uuid.UUID
+    status: str
+    has_link: bool
+    #: When the person was last told about the job, and how: `email` or `copied`.
+    asked_at: Optional[dt.datetime] = None
+    asked_via: Optional[Literal["email", "copied"]] = None
+    answer: Optional[Literal["yes", "no"]] = None
+    answered_at: Optional[dt.datetime] = None
+    reason: Optional[str] = None
+    change_requested: bool = False
+    updates_on: bool = False
+    expired: bool = False
+    #: The job changed after the person was last asked.
+    changed: bool = False
+
+
+class CrewLinkChips(BaseModel):
+    chips: list[CrewLinkChip]
+
+
+class AskSuggestion(BaseModel):
+    address: str
+    label: Optional[str] = None
+
+
+class AskCompose(BaseModel):
+    to: list[str]
+    suggestions: list[AskSuggestion]
+    subject: str
+    body: str
+    link: str
+    language: Literal["en", "de"]
+    warnings: list[str] = []
+
+
+class AskRequest(BaseModel):
+    to: list[str] = Field(max_length=10)
+    subject: str = Field(max_length=300)
+    body: str = Field(max_length=6000)
+    kind: Literal["ask", "remind"] = "ask"
+
+
+class AskQueued(BaseModel):
+    queued: int

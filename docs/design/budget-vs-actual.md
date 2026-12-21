@@ -1,6 +1,6 @@
 # Budget vs actual per project and stop — design
 
-**Status: built 2026-12-20 as BVA1 (D301, slices B0 to B3; B4 and the spreading of costs that sit on no stop are not built); ten questions answered 2026-12-18 (section 8), two small points still open. Asked 2026-12-18 (Mathias): "budget vs actual per stop", quoted, invoiced and costs side by side, and "great usability on a phone for all functions, new and old".** Items marked **[Guessing]** are proposals with no evidence behind them, **[Likely]** has a reason next to it, **[Certain]** was read in the code or docs on 2026-12-18.
+**Status: built 2026-12-20 as BVA1 (D302, slices B0 to B3; B4 and the spreading of costs that sit on no stop are not built); ten questions answered 2026-12-18 (section 8), two small points still open. Asked 2026-12-18 (Mathias): "budget vs actual per stop", quoted, invoiced and costs side by side, and "great usability on a phone for all functions, new and old".** Items marked **[Guessing]** are proposals with no evidence behind them, **[Likely]** has a reason next to it, **[Certain]** was read in the code or docs on 2026-12-18.
 
 ## 0. Two facts that shape everything
 

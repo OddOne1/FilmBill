@@ -1,6 +1,6 @@
-# 80 — BVA1: budget vs actual per project and stop
+# 81 — BVA1: budget vs actual per project and stop
 
-Written by Claude from Mathias's messages of 2026-12-18 and 2026-12-20 ("continue all open topics"). Design: `docs/design/budget-vs-actual.md`; decision D301. All of CLAUDE.md applies.
+Written by Claude from Mathias's messages of 2026-12-18 and 2026-12-20 ("continue all open topics"). Design: `docs/design/budget-vs-actual.md`; decision D302. All of CLAUDE.md applies.
 
 1. **Figures (B1, no migration).** `services/project_stop_figures.py` and `schemas/project_stop.py` add to every stop, the project level and the total: `sold` (quotes first; a **locked** budget no quote was made from counts at its price once, `source: budget`; accepted extras on top), `billed` (invoiced less credit notes, open, overdue, **still to bill** = sold − billed, never below 0; `billed_above_sold` says so), `margin` (forecast = sold − forecast cost, so far = billed − spent; each only when everything it is built from is visible), `status` (`over`: forecast above the cost estimate; `watch`: spent at 90 % of it; `ok`; `none`). Percentages through `percent_share`, amounts through `quantize_amount`. Roles without `budgets.view` get no cost, no margin and no "to bill" (the extras would be missing). No new route.
 2. **The Overview's money card (B0).** `components/stops/money-card.tsx`, first entry of `TOP_CARDS` in `overview-cards.tsx`: Sold, Billed, Cost, margin and status in words for every project, with or without stops; each group opens its tab; "No quote yet" / "No budget yet", never 0; nothing drawn when the role sees none of it.
