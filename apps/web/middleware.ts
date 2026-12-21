@@ -5,7 +5,9 @@ const PUBLIC_ROUTES = ['/login', '/setup']
 // No '/share/': share links went with FreeFrame's media features. Leaving a
 // prefix here that matches no route is how an unauthenticated hole gets
 // re-opened by accident, the day someone adds a page under that name.
-const PUBLIC_PREFIXES = ['/invite/']
+// '/c/' is the crew confirm page (CL1): a crew member answers a booking
+// from a link, with no account. The address is the credential.
+const PUBLIC_PREFIXES = ['/invite/', '/c/']
 
 // Middleware runs on the SERVER, so it needs the container-to-container
 // address — NEXT_PUBLIC_API_URL is what the BROWSER uses and is

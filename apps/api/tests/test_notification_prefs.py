@@ -61,12 +61,13 @@ def with_categories():
         yield categories
 
 
-class TestP0aHasNoCategories:
-    def test_the_known_set_is_empty(self):
+class TestTheKnownCategories:
+    def test_the_known_set_is_exactly_what_the_settings_page_offers(self):
         """Pinned against the settings page. A category added on one side
         only is either a control that does nothing or a gate the user cannot
-        see — both are the bug this module exists to prevent."""
-        assert CATEGORIES == frozenset()
+        see — both are the bug this module exists to prevent. Change this
+        line and the settings page together."""
+        assert CATEGORIES == frozenset({"mentions"})
 
     def test_every_category_name_is_therefore_ungated(self):
         """Not "off". An unknown category must pass, or the day someone

@@ -226,6 +226,13 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     #: (SCOPE D76) rather than as a certainty.
     "projects.view": _PROJECT_VIEW,
     "projects.edit": _PARTY_EDIT,
+    #: N1. Notes on a project, a stop or a day: read and written by everybody
+    #: who may open the project (staff included, so a crew member with a login
+    #: can be told something). Writing means posting, replying and editing or
+    #: removing your own; an owner or admin may remove any. A note marked
+    #: "management only" is hidden from staff by the query itself.
+    "notes.view": _PROJECT_VIEW,
+    "notes.edit": _PROJECT_VIEW,
     #: A2. The Budget sheet: sections, lines, globals, adjustments and the
     #: calculated view.
     #:
@@ -283,6 +290,10 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     #: sent. A missing key answers 404, like every other.
     "callsheets.view": _PARTY_EDIT,
     "callsheets.edit": _PARTY_EDIT,
+    #: CL1. Approving a released revision lets it go out by itself to the crew who said
+    #: yes by link. Same people as `callsheets.edit` today, so nothing changes until a
+    #: company narrows it; its own key because it mails people and cannot be recalled.
+    "callsheets.approve": _PARTY_EDIT,
     "budgets.view": _PRODUCTION,
     "budgets.edit": _PARTY_EDIT,
     #: Q1. Quotes: the same people who see a budget's prices see its quotes

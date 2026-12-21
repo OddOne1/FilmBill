@@ -298,6 +298,11 @@ export type CrewClash = Schemas['CrewClashResponse']
 export type CrewStripCounts = Schemas['CrewStripCounts']
 export type ProjectCrew = Schemas['ProjectCrewResponse']
 export type ProjectCrewStrip = Schemas['ProjectCrewStrip']
+
+// Crew confirm links (CL1): who was asked, how, and what they answered.
+export type CrewLinkChip = Schemas['CrewLinkChip']
+export type CrewLinkInfo = Schemas['CrewLinkInfo']
+export type AskCompose = Schemas['AskCompose']
 export type CrewAssignmentsCreated = Schemas['CrewAssignmentsCreated']
 export type CrewBulkStatusResult = Schemas['CrewBulkStatusResult']
 export type CrewAvailability = Schemas['AvailabilityResponse']
