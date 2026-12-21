@@ -16,6 +16,7 @@ import { formatAmount, NO_VALUE } from '@/lib/money'
 import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
 import { FinishedMarker } from './budget-glossary-ui'
+import { LineSheet, type LineSheetField } from './budget-line-sheet'
 import {
   isCalcGroupResult,
   type BudgetCalculated,
@@ -596,11 +597,37 @@ function LineRow({
     )
   }
 
+  const sheetFields: LineSheetField[] = [
+    { column: 'description', label: t('bs.h.name'), shown: line.description },
+    { column: 'quantity', label: t('bs.h.amount'), shown: quantityShown, inputMode: line.quantity_ref ? undefined : 'decimal' },
+    { column: 'period', label: t('bs.h.days'), shown: periodShown, inputMode: line.period_ref ? undefined : 'decimal' },
+    { column: 'unit_price', label: t('bs.h.price'), shown: line.unit_price ?? '', inputMode: 'decimal' },
+    { column: 'discount', label: t('bs.h.discount'), shown: discountShown },
+    { column: 'unit_cost', label: t('bs.h.unitCost'), shown: line.unit_cost ?? '', inputMode: 'decimal' },
+  ]
+
   return (
     <tr data-testid="line-row" data-line={line.id} className="border-b border-border/60">
       <td className="py-0.5 pr-2 max-md:sticky max-md:left-0 max-md:z-[1] max-md:min-w-[9rem] max-md:bg-bg-primary" style={{ paddingLeft: depth * 16 + 20 }}>
         <div className="flex items-center gap-1">
           {cell('description', line.description, t('bs.h.name'), 'left')}
+          <LineSheet
+            name={line.description}
+            editable={editable}
+            fields={sheetFields}
+            unit={{ value: line.period_unit, label: t(`ql.unit.${line.period_unit}` as MessageKey) }}
+            unitOptions={PERIOD_UNITS.map((unit) => ({ value: unit, label: t(`ql.unit.${unit}` as MessageKey) }))}
+            onUnit={(value) => onPatch({ period_unit: value as BudgetLineUpdate['period_unit'] })}
+            net={result?.net}
+            cost={result?.cost_net}
+            margin={percentText(result?.margin_percent)}
+            onCommit={(column, text) => {
+              const body = bodyFor(column, text)
+              if (body) onPatch(body)
+            }}
+            onDuplicate={onDuplicate}
+            onRemove={onRemove}
+          />
           {finished && <FinishedMarker />}
           {difference && (
             <span

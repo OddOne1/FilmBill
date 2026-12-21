@@ -173,6 +173,31 @@ describe('editing', () => {
     await waitFor(() => expect(calculatedFetches()).toBe(before + 1))
   })
 
+  it('the phone’s line sheet sends the same PATCH as the table cell, and shows the engine’s numbers read-only', async () => {
+    vi.mocked(api.patch).mockResolvedValue({} as never)
+    render(<BudgetPage />)
+    await screen.findByTestId('budget-sheet')
+    fireEvent.click(screen.getByRole('button', { name: 'Open the details of Gaffer' }))
+
+    const sheet = await screen.findByTestId('line-sheet')
+    const results = within(sheet).getByTestId('line-sheet-results')
+    // Sum and cost are what the API calculated for the line, not worked out here.
+    const gaffer = screen.getAllByTestId('line-row').find((row) => row.getAttribute('data-line') === 'l-gaffer')!
+    expect(results).toHaveTextContent(within(gaffer).getByTestId('line-price').textContent!)
+    expect(results).toHaveTextContent(within(gaffer).getByTestId('line-cost').textContent!)
+
+    const price = within(sheet).getByLabelText('Price')
+    fireEvent.change(price, { target: { value: '1.234,56' } })
+    fireEvent.blur(price)
+    await waitFor(() => expect(api.patch).toHaveBeenCalled())
+    expect(vi.mocked(api.patch).mock.calls[0]).toEqual(['/budgets/b1/lines/l-gaffer', { unit_price: '1234.56' }])
+
+    vi.mocked(api.patch).mockClear()
+    fireEvent.change(within(sheet).getByLabelText('Unit'), { target: { value: 'flat' } })
+    await waitFor(() => expect(api.patch).toHaveBeenCalled())
+    expect(vi.mocked(api.patch).mock.calls[0]).toEqual(['/budgets/b1/lines/l-gaffer', { period_unit: 'flat' }])
+  })
+
   it('typing a number over a ref clears the ref', async () => {
     vi.mocked(api.patch).mockResolvedValue({} as never)
     render(<BudgetPage />)
