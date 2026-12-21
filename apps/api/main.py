@@ -17,6 +17,8 @@ from .routers import (
     companies,
     crew,
     crew_assignments,
+    crew_links,
+    crew_links_public,
     time_tracking,
     calendar_connections,
     calendar_sync,
@@ -131,6 +133,8 @@ app.include_router(number_series.router)
 app.include_router(parties.router)
 app.include_router(crew.router)
 app.include_router(crew_assignments.router)
+app.include_router(crew_links.router)
+app.include_router(crew_links_public.router)
 app.include_router(time_tracking.router)
 app.include_router(calendar_sync.router)
 app.include_router(calendar_connections.router)

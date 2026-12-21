@@ -561,6 +561,28 @@ describe('the layout that uses the window (P1b-4 part 4)', () => {
     expect(screen.getByTestId('contacts-td-name-p1')).toHaveTextContent('Küniglberg')
   })
 
+  it('on a phone each row is a card: name on top, roles line, labelled ways to reach the person, no internal columns', async () => {
+    mockApi([
+      makeParty({
+        country: 'AT',
+        city: 'Wien',
+        primary_email: 'office@orf.at',
+        primary_phone: '+43 1 870',
+        tags: ['Broadcaster'],
+      }),
+    ])
+    render(<PartiesPage />)
+    await screen.findByText('ORF')
+    const td = (key: string) => screen.getByTestId(`contacts-td-${key}-p1`)
+    expect(screen.getByTestId('contacts-table').className).toContain('phone-cards')
+    expect(td('name')).toHaveAttribute('data-primary')
+    expect(td('roles')).toHaveAttribute('data-wide')
+    expect(td('email')).toHaveAttribute('data-label', 'Email')
+    expect(td('phone')).toHaveAttribute('data-label', 'Phone')
+    expect(td('city')).toHaveAttribute('data-phone-hide')
+    expect(td('tags')).toHaveAttribute('data-phone-hide')
+  })
+
   it('the picker hides a column and the browser remembers it', async () => {
     window.localStorage.clear()
     mockApi()

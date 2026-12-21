@@ -77,6 +77,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | PO1 | Purchase orders, first slice: draft/issued/cancelled orders with a gap-free number, commitments on issue, Orders tab on the budget, glossary word "Set aside" | [`80-filmbill-PO1-purchase-orders.md`](80-filmbill-PO1-purchase-orders.md) | _this PR_ | pending |
 | COMP1 | Company-wide calendars on the dashboard: Company, Projects & info, People, Equipment, Mine | [`77-filmbill-COMP1-company-calendars.md`](77-filmbill-COMP1-company-calendars.md) | _this PR_ | pending |
 | COMP2 | The dashboard calendars in a person's own calendar app: crew and equipment as sync categories, one address per calendar | [`78-filmbill-COMP2-calendar-addresses.md`](78-filmbill-COMP2-calendar-addresses.md) | _this PR_ | pending |
+| CL1 | Crew confirm links, slice 1: a no-login page where crew accept or decline a booking (API, migration 0067, email and copy link); web, approved call sheets and reminders follow | [`80-filmbill-CL1-crew-confirm-links.md`](80-filmbill-CL1-crew-confirm-links.md) | _this PR_ | pending |
 | PH1 | Phone usability: audit of every screen, rules P1–P12, slices PH1–PH10; PH1 = the phone shell (sidebar becomes a drawer, 16 px form fields) | [`../design/phone-usability.md`](../design/phone-usability.md) | _this PR_ | pending |
 | P0b | Foundations: companies, roles, number series, audit, money, codegen | [`03-filmbill-P0b-foundations.md`](03-filmbill-P0b-foundations.md) | — | superseded — split into P0b-0, P0b-1, P0b-2 |
 
