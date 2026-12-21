@@ -344,6 +344,7 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 36.2 Tap into any dropdown or text box (a quote's Language, Payment terms, intro text). *Expect* Safari does **not** zoom the page in. (Until now it did for dropdowns and text areas.)
 - [ ] 36.3 Open a draft quote. *Expect* each line's fields (Amount, Days, Unit, Price, Discount, VAT) and the small arrow and bin buttons are big enough to hit without a mis-tap.
 - [ ] 36.4 On the Mac nothing looks different.
+- [ ] 36.5 Lists as cards (second batch). On the iPhone open Contacts, Catalog (each tab), a project's Documents → Call sheets, and Invoices → Overdue. *Expect* each row is a card (name big on top, roles / categories under it, then labelled details such as Email, Phone, Unit, Rate). The Columns button is gone on the phone (it only changes the Mac table). Finance and the other detail tables scroll sideways inside their box for now.
 
 ## 37. Notes and @mentions (new, 2026-12-20)
 - [ ] 37.1 Open a project → **Documents** → **Notes** (the last sub tab). *Expect* an empty list with a sentence, a row of round buttons (All, Project, each stop) and a box at the bottom.

@@ -85,7 +85,7 @@ Severity: **A** = cannot do the job on a phone, **B** = can, but badly,
 | Project → Crew, Time, Gear, Locations, Call sheets, Deliverables, Settings | B | All sit inside the sideways-scrolling page (F3). Individual tab bodies *read only*: crew status table, time grid (days × people) and locations map need their own pass. | PH5 |
 | Budgets (list in tab) | B | Fine once F3 is fixed. | PH5 |
 | **Budget sheet / Costs / Tracking / Extras** | A | The money screen. Name, Amount, Days, Unit, price columns are one wide row; the sheet clips after the second column; 148 tap targets under 36 px, 68 inputs under 16 px. Needs: pinned first column, a compact line "card" for editing one line, 44 px steppers. Biggest slice. | PH7 |
-| Quotes list / Invoices list / Finance | B | Quotes and Invoices **fixed** as cards (same `phone-cards` pattern). Finance tiles stack well; its tables use the scroll fallback. | PH4 ✓ |
+| Quotes list / Invoices list / Finance | B | Quotes and Invoices **fixed** as cards (same `phone-cards` pattern); Contacts, Catalog items, Crew people, Call sheets and Overdue too. Finance tiles stack well; its table (rows expand) still uses the scroll fallback. | PH4 ✓ |
 | Quote editor | B | Header and actions fine (buttons wrap into rows). The **lines** already have a phone grid in `globals.css` (`.ql-*`) — good — but the 139 small targets and the finalize/send dialogs need the P3 / P7 pass. Finalized quote and the send window: *read only*. | PH6 |
 | Invoice detail, credit notes, payments, plans | B | *Read only*; shares the quote components. | PH6 |
 | Contacts list | B | Rows readable (Name / Type); the Columns picker, search box (cut to "Name, nur") and the tab strip (F4) need work. The column re-order needs buttons (F12). | PH4 |

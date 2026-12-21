@@ -71,7 +71,7 @@ export function CrewPeopleList({
   }
   return (
     <>
-      <table data-testid="crew-people-list" className="mt-4 w-full border-collapse text-sm">
+      <table data-testid="crew-people-list" className="phone-cards mt-4 w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
             <th className="py-2 pr-3 font-medium">{t('ct.crew.colName')}</th>
@@ -82,7 +82,7 @@ export function CrewPeopleList({
         <tbody>
           {page.members.map((member) => (
             <tr key={member.id} data-testid="crew-people-row" className="border-b border-border/60 align-top">
-              <td className="py-2 pr-3">
+              <td data-primary className="py-2 pr-3">
                 <Link href={`/contacts/${member.id}`} className="font-medium text-text-primary hover:underline">
                   {member.name}
                 </Link>
@@ -91,7 +91,7 @@ export function CrewPeopleList({
                   <span className="ml-2 rounded bg-bg-tertiary px-1.5 py-0.5 text-2xs text-text-secondary">{t('ct.crew.archived')}</span>
                 )}
               </td>
-              <td className="py-2 pr-3">
+              <td data-wide className="py-2 pr-3">
                 <div className="flex flex-wrap gap-1">
                   {(member.crew_roles ?? []).map((role) => (
                     <Link
@@ -106,7 +106,7 @@ export function CrewPeopleList({
                 </div>
               </td>
               {canSeeRates && (
-                <td data-testid="crew-people-rate" className="whitespace-nowrap py-2 pr-3 text-right text-text-primary">
+                <td data-label={t('ct.crew.colRate')} data-testid="crew-people-rate" className="whitespace-nowrap py-2 pr-3 text-right text-text-primary">
                   {!member.rate_low
                     ? '—'
                     : member.rate_high && member.rate_high !== member.rate_low
