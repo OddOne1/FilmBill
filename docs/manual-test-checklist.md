@@ -338,3 +338,9 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 35.1 Projects, Quotes, Invoices (and a project's Documents → Quotes / Invoices). *Expect* each row is a card: the name or number big on top (tap opens it), the customer under it, then small captions (Client, Status, Dates, Net …) in two columns. No table header, nothing cut off.
 - [ ] 35.2 On the Mac the same lists are tables, unchanged.
 - [ ] 35.3 Page padding. On the iPhone open Contacts, Projects, a quote, an invoice, My schedule. *Expect* text and cards start about 16 px from the screen edge (not 32 px). On the Mac nothing changed.
+
+## 36. Dialogs, buttons and fields on the iPhone (new, 2026-12-20)
+- [ ] 36.1 Quotes → New quote. *Expect* the dialog slides up as a sheet from the bottom edge, full width, with its own scrolling; the buttons at the bottom wrap onto two lines if needed and the cross at the top right is easy to hit. Try one more dialog (delete a draft, add a widget on the dashboard).
+- [ ] 36.2 Tap into any dropdown or text box (a quote's Language, Payment terms, intro text). *Expect* Safari does **not** zoom the page in. (Until now it did for dropdowns and text areas.)
+- [ ] 36.3 Open a draft quote. *Expect* each line's fields (Amount, Days, Unit, Price, Discount, VAT) and the small arrow and bin buttons are big enough to hit without a mis-tap.
+- [ ] 36.4 On the Mac nothing looks different.
