@@ -11,95 +11,112 @@
  * those overrides fall back to.
  */
 
+/*
+ * Look B ("Soft and friendly", chosen by Mathias 2026-12-21).
+ *
+ * Night is the dark default, Sand and navy the light default. They are only
+ * defaults: every colour below is still overridden per theme by Settings ->
+ * Branding -> Theme colors, and `lib/color-utils.ts` (DEFAULT_*_TOKENS) holds
+ * the same base values for that editor — change one, change the other (a
+ * test compares them).
+ *
+ * Shape tokens (radius, button radius) are shared by both themes.
+ */
+
 :root,
 [data-theme="dark"] {
-  /* Background — dark theme */
-  --bg-primary: #0d0d10;
-  --bg-secondary: #16161a;
-  --bg-tertiary: #1e1e24;
-  --bg-elevated: #24242c;
-  --bg-hover: #2a2a34;
+  /* Background — Night */
+  --bg-primary: #0e1630;
+  --bg-secondary: #172251;
+  --bg-tertiary: #1e2b63;
+  --bg-elevated: #1e2b63;
+  --bg-hover: #263577;
 
   /* Borders */
-  --border-primary: #2e2e3a;
-  --border-secondary: #222230;
-  --border-focus: #5b8def;
+  --border-primary: #2a3877;
+  --border-secondary: #223066;
+  --border-focus: #7cc6ff;
 
   /* Text */
-  --text-primary: #eaeaed;
-  --text-secondary: #94949e;
-  --text-tertiary: #5e5e6e;
-  --text-inverse: #0d0d10;
+  --text-primary: #eef1fb;
+  --text-secondary: #aab4da;
+  --text-tertiary: #8590bb;
+  --text-inverse: #0e1630;
 
-  /* Accent — blue */
-  --accent: #5b8def;
-  --accent-hover: #7aa3f5;
-  --accent-muted: #253556;
+  /* Accent — sky blue */
+  --accent: #3db0ff;
+  --accent-hover: #6cc4ff;
+  --accent-muted: #123a73;
   /* Text drawn on top of --accent-colored surfaces (buttons, badges, etc). */
-  --accent-foreground: #0d0d10;
+  --accent-foreground: #04122c;
 
   /* Chrome (top bar + left nav rail). Defaults follow the rest of the theme
      via var() indirection — a custom nav color (set in Branding settings ->
      Theme colors) overrides these three with solid hex values; until then
-     the nav rail just looks like the rest of the chrome, same as before the
-     navy/ivory test. See theme-colors-initializer.tsx. */
+     the nav rail just looks like the rest of the chrome. See
+     theme-colors-initializer.tsx. */
   --nav-bg: var(--bg-secondary);
   --nav-border: var(--border-primary);
   --nav-text: var(--text-primary);
 
   /* Status */
-  --status-success: #34d399;
-  --status-warning: #fbbf24;
-  --status-error: #f87171;
-  --status-info: #60a5fa;
+  --status-success: #5ee3a1;
+  --status-warning: #ffc83d;
+  --status-error: #ff8a80;
+  --status-info: #8ccfff;
   --status-turquoise: #2dd4bf;
-  --status-draft: #e4e4e7;
+  --status-draft: #d7dcf0;
 
-  /* Fonts */
-  --font-sans: var(--font-geist), system-ui, -apple-system, sans-serif;
+  /* Fonts: Figtree, then DM Sans for what Figtree's Latin subset lacks. */
+  --font-sans: var(--font-figtree), var(--font-dm-sans), system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
 
   /* Spacing rhythm */
   --space-unit: 4px;
 
-  /* Radius */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  /* Radius: soft. Tailwind's rounded-* classes read these (tailwind.config.ts). */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  /* Buttons are pills. */
+  --radius-btn: 999px;
 }
 
 [data-theme="light"] {
-  --bg-primary: #ffffff;
-  --bg-secondary: #f8f8fa;
-  --bg-tertiary: #f0f0f4;
-  --bg-elevated: #ffffff;
-  --bg-hover: #eaeaef;
+  /* Sand and navy */
+  --bg-primary: #f4efe3;
+  --bg-secondary: #fffdf7;
+  --bg-tertiary: #f8f3e6;
+  --bg-elevated: #fffdf7;
+  --bg-hover: #ede6d2;
 
-  --border-primary: #e0e0e6;
-  --border-secondary: #d0d0d8;
-  --border-focus: #4a7de8;
+  --border-primary: #d9d0b6;
+  --border-secondary: #e6dfcb;
+  --border-focus: #0a78c8;
 
-  --text-primary: #1a1a2e;
-  --text-secondary: #5a5a6e;
-  --text-tertiary: #8a8a9e;
-  --text-inverse: #ffffff;
+  --text-primary: #233e7e;
+  --text-secondary: #51659a;
+  --text-tertiary: #6c7ba3;
+  --text-inverse: #f2ecda;
 
-  --accent: #4a7de8;
-  --accent-hover: #3a6dd8;
-  --accent-muted: #e8eef8;
-  --accent-foreground: #ffffff;
+  --accent: #233e7e;
+  --accent-hover: #1a2f63;
+  --accent-muted: #dfe3f1;
+  --accent-foreground: #f2ecda;
 
   --nav-bg: var(--bg-secondary);
   --nav-border: var(--border-primary);
   --nav-text: var(--text-primary);
 
-  --status-success: #16a34a;
-  --status-warning: #ca8a04;
-  --status-error: #dc2626;
-  --status-info: #2563eb;
+  --status-success: #17744a;
+  --status-warning: #7d5400;
+  --status-error: #b3261e;
+  --status-info: #0b5fb5;
   --status-turquoise: #0d9488;
-  --status-draft: #71717a;
+  --status-draft: #55648a;
 }
 
 @tailwind base;

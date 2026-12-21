@@ -20,7 +20,19 @@ const dmSans = localFont({
   weight: "100 1000",
   style: "normal",
   display: "swap",
-  variable: "--font-sans",
+  variable: "--font-dm-sans",
+  preload: false,
+});
+
+// Look B (Mathias, 2026-12-21): Figtree, self-hosted the same way (OFL, see
+// fonts/figtree/README.md). Latin only; DM Sans above covers the rest of the
+// characters, then the system font. `--font-sans` in globals.css chains them.
+const figtree = localFont({
+  src: "../fonts/figtree/Figtree-Latin-Variable.woff2",
+  weight: "300 900",
+  style: "normal",
+  display: "swap",
+  variable: "--font-figtree",
   preload: true,
 });
 
@@ -102,7 +114,7 @@ export default async function RootLayout({
   const formality = isFormality(formalityCookie) ? formalityCookie : "sie";
 
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning className={figtree.variable + " " + dmSans.variable}>
       <head>
         {/* Inline script to apply theme BEFORE paint -- prevents flash */}
         <script
@@ -111,7 +123,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={dmSans.variable + " font-sans antialiased"}>
+      <body className="font-sans antialiased">
         <ThemeInitializer />
         <FaviconInitializer />
         <ThemeColorsInitializer />
