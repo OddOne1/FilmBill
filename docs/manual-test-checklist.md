@@ -365,3 +365,7 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 ## 39. Project calendar on the iPhone (new, 2026-12-21)
 - [ ] 39.1 A project → Calendar. *Expect* under the month grid a list "Strips this month": one row per strip with its name, dates and place. Tap a row. *Expect* the strip's panel opens and the page scrolls to it. Tapping a bar in the grid does the same.
 - [ ] 39.2 Catalog → Equipment: the List | Planner switch is easy to tap. On the Mac the agenda list is not there.
+
+## 40. Designer and Branding on the iPhone, budget view switch (new, 2026-12-21)
+- [ ] 40.1 Settings → Design (and Admin → Branding if you are the installation admin) on the iPhone. *Expect* a line at the top saying the screen is made for a larger display and that you can read it here. It opens and scrolls; editing is not promised. On the Mac the line is not there.
+- [ ] 40.2 A budget → Under / over budget (or Forecast final cost). *Expect* the row of views (Planned, Ordered, Spent …) scrolls sideways inside its own box; the page itself does not move.

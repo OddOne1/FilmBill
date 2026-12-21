@@ -133,6 +133,8 @@ describe('Admin tabs', () => {
 
     expect(await screen.findByText('BRANDING SETTINGS')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Branding' })).toHaveAttribute('aria-selected', 'true')
+    // On a phone the screen says it is made for a larger display (hidden from 768 px up).
+    expect(screen.getByTestId('phone-hint').className.split(/\s+/)).toContain('md:hidden')
   })
 
   it('lets a company owner who is not an installation administrator reach the company rules, and nothing else', async () => {

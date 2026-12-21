@@ -9,6 +9,7 @@ import { designApi, errorText, type Catalog } from '@/components/design/design-a
 import { ThemesTab } from '@/components/design/themes-tab'
 import { LayoutsTab } from '@/components/design/layouts-tab'
 import { useT } from '@/components/shared/i18n-provider'
+import { PhoneHint } from '@/components/shared/phone-hint'
 
 /**
  * Settings → Branding → Design (D1): the company's document themes and
@@ -46,7 +47,8 @@ export default function DesignPage() {
   }
 
   return (
-    <div className="space-y-5 p-6">
+    <div className="space-y-5 p-4 md:p-6">
+      <PhoneHint />
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-muted">
           <LayoutTemplate className="h-5 w-5 text-accent" />
