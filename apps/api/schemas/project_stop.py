@@ -181,6 +181,65 @@ class FigureInvoices(BaseModel):
     overdue: Money
 
 
+class FigureSold(BaseModel):
+    """What was promised to the customer ("verkauft"), net.
+
+    Quotes count first. A budget that was sold without a quote counts at its
+    locked price, once, and only when no quote was made from it (`source` says
+    which). Accepted extras are billed on top of either (Mathias, 2026-12-18)."""
+
+    #: "quotes" | "budget" | "none". "none" = nothing sold yet: the screen
+    #: says "No quote yet", and every figure below is None, never 0.
+    source: Literal["quotes", "budget", "none"]
+    quoted_net: Money
+    from_budget_net: Money
+    extras_agreed_net: Optional[Money] = None
+    #: Quoted (or from budget) plus accepted extras. None when `source` is "none".
+    total_net: Optional[Money] = None
+
+
+class FigureBilled(BaseModel):
+    """What was invoiced, net of credit notes, and what is left to invoice."""
+
+    invoiced_net: Money
+    credited_net: Money
+    #: Invoiced less credit notes.
+    billed_net: Money
+    paid: Money
+    open: Money
+    overdue: Money
+    #: Sold less billed, never below 0. None when nothing is sold or the
+    #: extras cannot be seen by this role (then the number would be wrong).
+    to_bill_net: Optional[Money] = None
+    #: Billed more than was sold: the screen says so instead of a negative.
+    billed_above_sold: bool = False
+
+
+class FigureMargin(BaseModel):
+    """Margin as money and as a share of sold. Each is None unless every part
+    it is built from is visible to this role and exists."""
+
+    #: Sold less forecast cost (EFC): the headline.
+    forecast_net: Optional[Money] = None
+    forecast_percent: Optional[Money] = None
+    #: Billed less spent so far: the cash-style number under the headline.
+    so_far_net: Optional[Money] = None
+    so_far_percent: Optional[Money] = None
+
+
+class FigureStatus(BaseModel):
+    """How the stop is doing, decided on the server so the screen never
+    compares money. `over`: forecast cost above the cost estimate. `watch`:
+    spent at 90 % of the estimate or more. `ok`: neither. `none`: there is
+    no budget to judge by (or the role may not see it)."""
+
+    level: Literal["ok", "watch", "over", "none"]
+    #: Forecast less estimate when `over`.
+    over_by: Optional[Money] = None
+    #: Spent as a share of the estimate; None without an estimate.
+    spent_percent: Optional[Money] = None
+
+
 class StopFigures(BaseModel):
     """One stop's figures, or the project level's (`stop_id` None)."""
 
@@ -189,6 +248,10 @@ class StopFigures(BaseModel):
     budget: Optional[FigureBudget] = None
     quotes: Optional[FigureQuotes] = None
     invoices: Optional[FigureInvoices] = None
+    sold: Optional[FigureSold] = None
+    billed: Optional[FigureBilled] = None
+    margin: Optional[FigureMargin] = None
+    status: FigureStatus = FigureStatus(level="none")
 
 
 class ProjectFigures(BaseModel):

@@ -10,7 +10,7 @@ Written by Claude from Mathias's messages of 2026-12-18 and 2026-12-20 ("continu
 
 Slices 2–3 (web): the public page `/c/[token]` and the producer's chips, Ask window, Copy link and Ask everyone.
 
-Slice 4 (migration 0068, decision D302): approved call sheets. `call_sheet_approvals` and `call_sheet_deliveries`, permission `callsheets.approve`, `GET/POST .../revisions/{n}/approve(/preview|/stop)`, `POST /projects/{id}/crew/{assignment_id}/link/updates`, the crew page's call sheet section (PDF after a yes, "Got it"), the Approve window and badges on the call sheet screen, Celery `callsheet_approvals.run` (delayed, `apply_async(countdown)`) and `.run_due` (every 5 minutes, catches what a restart lost).
+Slice 4 (migration 0068, decision D303): approved call sheets. `call_sheet_approvals` and `call_sheet_deliveries`, permission `callsheets.approve`, `GET/POST .../revisions/{n}/approve(/preview|/stop)`, `POST /projects/{id}/crew/{assignment_id}/link/updates`, the crew page's call sheet section (PDF after a yes, "Got it"), the Approve window and badges on the call sheet screen, Celery `callsheet_approvals.run` (delayed, `apply_async(countdown)`) and `.run_due` (every 5 minutes, catches what a restart lost).
 
 Not built: automatic reminders (the manual Remind button exists).
 
