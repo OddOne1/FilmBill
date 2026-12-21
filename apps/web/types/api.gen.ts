@@ -17730,7 +17730,7 @@ export interface components {
          */
         InvoiceCreate: {
             /** Language */
-            language?: ("de" | "en") | null;
+            language?: ("en" | "de") | null;
             /**
              * Party Id
              * Format: uuid
@@ -18001,7 +18001,7 @@ export interface components {
         /** InvoiceFromQuote */
         InvoiceFromQuote: {
             /** Language */
-            language?: ("de" | "en") | null;
+            language?: ("en" | "de") | null;
         };
         /** InvoiceList */
         InvoiceList: {
@@ -18102,7 +18102,7 @@ export interface components {
             /** Intro Text */
             intro_text?: string | null;
             /** Language */
-            language?: ("de" | "en") | null;
+            language?: ("en" | "de") | null;
             /** Party Id */
             party_id?: string | null;
             /** Payment Terms Choice */
