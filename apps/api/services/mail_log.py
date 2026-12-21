@@ -47,6 +47,8 @@ MAIL_KINDS = (
     "document",
     #: A released call sheet revision sent to one crew member.
     "call_sheet",
+    #: N1: a notification (a mention in a note) sent as mail to a team member.
+    "notification",
     #: A crew confirm link (or a reminder about one) sent to one crew member.
     "crew_link",
     "other",
@@ -73,6 +75,7 @@ MAIL_TASK_KINDS = {
     "apps.api.tasks.email_tasks.send_invite_email": "invite",
     "apps.api.tasks.email_tasks.send_document_email": "document",
     "apps.api.tasks.email_tasks.send_call_sheet_email": "call_sheet",
+    "apps.api.tasks.email_tasks.send_notification_email": "notification",
     "apps.api.tasks.email_tasks.send_crew_link_email": "crew_link",
     "apps.api.tasks.email_tasks.send_call_sheet_update_email": "call_sheet",
 }

@@ -500,6 +500,39 @@ def send_invite_email(
         self.retry(exc=exc)
 
 
+@shared_task(bind=True, queue="email_low", max_retries=3, default_retry_delay=60)
+def send_notification_email(
+    self,
+    to_email: str,
+    *,
+    subject: str,
+    heading: str,
+    text: str,
+    link: str,
+    button: str,
+    quote: Optional[str] = None,
+    language: str = "en",
+):
+    """Mail one team member what their in-app notification says (N1).
+
+    The text is already written in the recipient's language by the caller, so
+    the worker needs no access to the notes, and a note a person may no longer
+    read is never re-read here. `quote` is the note's text, passed only when
+    the note is not management-only (mail leaves the app's access control).
+    """
+    try:
+        html_body = render_template(
+            "email/notification.html", subject=subject, heading=heading, text=text, link=link, button=button, quote=quote,
+            language=language,
+        )
+        text_body = f"{text}\n\n{quote}\n\n{link}" if quote else f"{text}\n\n{link}"
+        _send_logged(self, "notification", to_email, subject, html_body, text_body)
+        return {"status": "sent", "to": to_email}
+    except Exception as exc:
+        _log_failure(self, "notification", to_email, exc, subject=subject)
+        self.retry(exc=exc)
+
+
 # ============================================================================
 # HOUSEKEEPING
 # ============================================================================
