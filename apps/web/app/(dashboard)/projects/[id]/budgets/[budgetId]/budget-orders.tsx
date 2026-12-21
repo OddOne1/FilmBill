@@ -29,6 +29,7 @@ interface LineDraft {
   unit: string
   unit_price: string
   place: string
+  tax_code_id: string
 }
 
 interface Draft {
@@ -42,7 +43,15 @@ interface Draft {
 }
 
 let lineKey = 0
-const blankLine = (place: string): LineDraft => ({ key: ++lineKey, description: '', quantity: '1', unit: '', unit_price: '', place })
+const blankLine = (place: string, tax_code_id = ''): LineDraft => ({
+  key: ++lineKey,
+  description: '',
+  quantity: '1',
+  unit: '',
+  unit_price: '',
+  place,
+  tax_code_id,
+})
 
 function draftOf(order: PurchaseOrder, placeOf: (sectionId: string, lineId: string | null | undefined) => string): Draft {
   return {
@@ -59,6 +68,7 @@ function draftOf(order: PurchaseOrder, placeOf: (sectionId: string, lineId: stri
       unit: line.unit ?? '',
       unit_price: line.unit_price,
       place: placeOf(line.section_id, line.line_id),
+      tax_code_id: line.tax_code_id ?? '',
     })),
   }
 }
@@ -80,6 +90,7 @@ export function OrdersTab({
   const budget = sheet.budget
   const projectId = budget.project_id
   const [orders, setOrders] = React.useState<PurchaseOrder[] | null>(null)
+  const [taxCodes, setTaxCodes] = React.useState<NonNullable<PurchaseOrderList['tax_codes']>>([])
   const [error, setError] = React.useState<string | null>(null)
   const [editing, setEditing] = React.useState<Draft | null>(null)
   const [cancelling, setCancelling] = React.useState<PurchaseOrder | null>(null)
@@ -95,6 +106,7 @@ export function OrdersTab({
     try {
       const list = await api.get<PurchaseOrderList>(`/projects/${projectId}/purchase-orders`)
       setOrders((list.orders ?? []).filter((order) => order.budget_id === budget.id))
+      setTaxCodes(list.tax_codes ?? [])
       setError(null)
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : t('po.loadFailed'))
@@ -153,6 +165,7 @@ export function OrdersTab({
           draft={editing}
           places={places}
           suppliers={suppliers}
+          taxCodes={taxCodes}
           budgetId={budget.id}
           projectId={projectId}
           onCancel={() => setEditing(null)}
@@ -197,6 +210,11 @@ export function OrdersTab({
                 </li>
               ))}
             </ul>
+            <p data-testid="po-gross" className="mt-2 text-xs text-text-secondary">
+              {order.gross != null && order.vat != null
+                ? t('po.gross', { net: formatAmount(order.total), vat: formatAmount(order.vat), gross: formatAmount(order.gross) })
+                : t('po.grossUnknown')}
+            </p>
             {order.status === 'cancelled' && order.cancel_reason && (
               <p className="mt-2 text-xs text-text-secondary">{t('po.cancelledBecause', { reason: order.cancel_reason })}</p>
             )}
@@ -332,6 +350,7 @@ function OrderForm({
   draft: initial,
   places,
   suppliers,
+  taxCodes,
   budgetId,
   projectId,
   onCancel,
@@ -340,6 +359,7 @@ function OrderForm({
   draft: Draft
   places: ReturnType<typeof placesOf>
   suppliers: { id: string; name: string }[]
+  taxCodes: NonNullable<PurchaseOrderList['tax_codes']>
   budgetId: string
   projectId: string
   onCancel: () => void
@@ -376,6 +396,7 @@ function OrderForm({
         unit_price: toApiAmount(line.unit_price),
         section_id: place.section_id,
         line_id: place.line_id,
+        tax_code_id: line.tax_code_id || null,
       }
     }),
   })
@@ -487,6 +508,19 @@ function OrderForm({
                 </option>
               ))}
             </select>
+            <select
+              aria-label={t('po.f.tax')}
+              value={line.tax_code_id}
+              onChange={(event) => setLine(line.key, { tax_code_id: event.target.value })}
+              className={`${field} sm:col-span-2`}
+            >
+              <option value="">{t('po.f.taxNone')}</option>
+              {taxCodes.map((code) => (
+                <option key={code.id} value={code.id}>
+                  {code.code} · {code.name}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               disabled={draft.lines.length === 1}
@@ -501,7 +535,10 @@ function OrderForm({
       </ul>
       <button
         type="button"
-        onClick={() => setDraft({ ...draft, lines: [...draft.lines, blankLine(draft.lines[draft.lines.length - 1]?.place ?? places[0]?.value ?? '')] })}
+        onClick={() => setDraft({ ...draft, lines: [
+              ...draft.lines,
+              blankLine(draft.lines[draft.lines.length - 1]?.place ?? places[0]?.value ?? '', draft.lines[draft.lines.length - 1]?.tax_code_id ?? ''),
+            ] })}
         className="rounded border border-border px-2 py-1 text-xs"
       >
         {t('po.addLine')}

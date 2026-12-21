@@ -58,7 +58,7 @@ let orders: PurchaseOrder[] = []
 
 function mockApi() {
   vi.mocked(api.get).mockImplementation(async (path: string) => {
-    if (path === '/projects/p1/purchase-orders') return { orders } as never
+    if (path === '/projects/p1/purchase-orders') return { orders, tax_codes: [{ id: 'tc20', code: 'AT-20', name: '20 % USt', rate: '20.0000' }] } as never
     if (path.startsWith('/parties')) return { parties: [{ id: 'sup1', name: 'Kamera Verleih' }], total: 1 } as never
     return {} as never
   })
@@ -165,5 +165,42 @@ describe('the Orders tab', () => {
     await screen.findByTestId('po-row')
     expect(screen.queryByTestId('po-issue')).toBeNull()
     expect(screen.getByText(/budget is closed/i)).toBeInTheDocument()
+  })
+
+  it('shows net, VAT and gross as the API sent them, and says when VAT is not known yet', async () => {
+    orders = [
+      order({ vat: '280.00', gross: '1680.00' } as Partial<PurchaseOrder>),
+      order({ id: 'o2', vat: null, gross: null } as Partial<PurchaseOrder>),
+    ]
+    renderTab()
+    const notes = await screen.findAllByTestId('po-gross')
+    expect(notes[0].textContent).toMatch(/VAT/)
+    expect(notes[0].textContent).toMatch(/Gross/)
+    expect(notes[1].textContent).toMatch(/once every line has a tax code/)
+  })
+
+  it('sends the chosen tax code with the line, and a line with none sends null', async () => {
+    renderTab()
+    fireEvent.click(await screen.findByTestId('po-new'))
+    const form = await screen.findByTestId('po-form')
+    fireEvent.change(await within(form).findByLabelText('Supplier'), { target: { value: 'sup1' } })
+    fireEvent.change(within(form).getByLabelText('What is ordered'), { target: { value: 'Lens set' } })
+    fireEvent.change(within(form).getByLabelText('Price per unit'), { target: { value: '100' } })
+    expect(within(form).getByLabelText('Tax code')).toHaveValue('')
+    vi.mocked(api.post).mockResolvedValue(order() as never)
+    fireEvent.click(within(form).getByTestId('po-save'))
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    expect(((vi.mocked(api.post).mock.calls[0][1] as { lines: Record<string, unknown>[] }).lines[0]).tax_code_id).toBeNull()
+
+    vi.mocked(api.post).mockClear()
+    fireEvent.click(await screen.findByTestId('po-new'))
+    const second = await screen.findByTestId('po-form')
+    fireEvent.change(await within(second).findByLabelText('Supplier'), { target: { value: 'sup1' } })
+    fireEvent.change(within(second).getByLabelText('What is ordered'), { target: { value: 'Lens set' } })
+    fireEvent.change(within(second).getByLabelText('Price per unit'), { target: { value: '100' } })
+    fireEvent.change(within(second).getByLabelText('Tax code'), { target: { value: 'tc20' } })
+    fireEvent.click(within(second).getByTestId('po-save'))
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    expect(((vi.mocked(api.post).mock.calls[0][1] as { lines: Record<string, unknown>[] }).lines[0]).tax_code_id).toBe('tc20')
   })
 })

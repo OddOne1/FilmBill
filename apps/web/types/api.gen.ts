@@ -22789,6 +22789,8 @@ export interface components {
              * Format: uuid
              */
             section_id: string;
+            /** Tax Code Id */
+            tax_code_id?: string | null;
             /** Unit */
             unit?: string | null;
             /**
@@ -22834,6 +22836,12 @@ export interface components {
             section_id: string;
             /** Section Name */
             section_name?: string | null;
+            /** Tax Code */
+            tax_code?: string | null;
+            /** Tax Code Id */
+            tax_code_id?: string | null;
+            /** Tax Rate */
+            tax_rate?: string | null;
             /** Unit */
             unit?: string | null;
             /**
@@ -22847,6 +22855,8 @@ export interface components {
         PurchaseOrderList: {
             /** Orders */
             orders: components["schemas"]["PurchaseOrderOut"][];
+            /** Tax Codes */
+            tax_codes?: components["schemas"]["PurchaseOrderTaxCode"][];
         };
         /** PurchaseOrderOut */
         PurchaseOrderOut: {
@@ -22866,6 +22876,8 @@ export interface components {
             created_at: string;
             /** Delivery Note */
             delivery_note?: string | null;
+            /** Gross */
+            gross?: string | null;
             /**
              * Id
              * Format: uuid
@@ -22911,6 +22923,26 @@ export interface components {
              * @example 1250.00
              */
             total: string;
+            /** Vat */
+            vat?: string | null;
+        };
+        /** PurchaseOrderTaxCode */
+        PurchaseOrderTaxCode: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Rate
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1.5000
+             */
+            rate: string;
         };
         /**
          * PurchaseOrderUpdate
