@@ -8746,6 +8746,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Notes */
+        get: operations["list_notes_projects__project_id__notes_get"];
+        put?: never;
+        /** Create Note */
+        post: operations["create_note_projects__project_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/notes/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Note People */
+        get: operations["note_people_projects__project_id__notes_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Note */
+        patch: operations["update_note_projects__project_id__notes__note_id__patch"];
+        trace?: never;
+    };
+    "/projects/{project_id}/notes/{note_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Note */
+        post: operations["remove_note_projects__project_id__notes__note_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/purchase-orders": {
         parameters: {
             query?: never;
@@ -20547,10 +20616,134 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** NoteAuthor */
+        NoteAuthor: {
+            /**
+             * Former
+             * @default false
+             */
+            former: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** NoteCreate */
+        NoteCreate: {
+            /** Body */
+            body: string;
+            /** Day Id */
+            day_id?: string | null;
+            /**
+             * Management Only
+             * @default false
+             */
+            management_only: boolean;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Stop Id */
+            stop_id?: string | null;
+        };
+        /** NoteList */
+        NoteList: {
+            /** Notes */
+            notes: components["schemas"]["NoteResponse"][];
+        };
+        /** NotePart */
+        NotePart: {
+            /**
+             * Former
+             * @default false
+             */
+            former: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "mention";
+            /** Text */
+            text: string;
+            /** User Id */
+            user_id?: string | null;
+        };
+        /** NotePeople */
+        NotePeople: {
+            /** People */
+            people: components["schemas"]["NotePerson"][];
+        };
+        /** NotePerson */
+        NotePerson: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** NoteRequest */
         NoteRequest: {
             /** Note */
             note?: string | null;
+        };
+        /** NoteResponse */
+        NoteResponse: {
+            author?: components["schemas"]["NoteAuthor"] | null;
+            /** Body */
+            body: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Can Remove */
+            can_remove: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Day Date */
+            day_date?: string | null;
+            /** Day Id */
+            day_id?: string | null;
+            /**
+             * Day Removed
+             * @default false
+             */
+            day_removed: boolean;
+            /** Day Stop Id */
+            day_stop_id?: string | null;
+            /** Edited At */
+            edited_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Management Only */
+            management_only: boolean;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Parts */
+            parts: components["schemas"]["NotePart"][];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Removed
+             * @default false
+             */
+            removed: boolean;
+            /** Stop Id */
+            stop_id?: string | null;
+        };
+        /** NoteUpdate */
+        NoteUpdate: {
+            /** Body */
+            body: string;
         };
         /** NotificationResponse */
         NotificationResponse: {
@@ -20587,7 +20780,7 @@ export interface components {
          *     enum, deliberately, so the set stays a decision rather than free text.
          * @enum {string}
          */
-        NotificationType: "account" | "team" | "document" | "catalog" | "crew" | "project";
+        NotificationType: "account" | "team" | "document" | "catalog" | "crew" | "project" | "note" | "task";
         /**
          * NumberPreviewRequest
          * @description Ask what a series would issue — without issuing it.
@@ -41776,6 +41969,189 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectLocations"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notes_projects__project_id__notes_get: {
+        parameters: {
+            query?: {
+                /** @description Notes of this stop, including its days' notes. */
+                stop_id?: string | null;
+                /** @description Notes of this day. */
+                day_id?: string | null;
+                /** @description Only notes on the whole project. */
+                project_level?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_note_projects__project_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    note_people_projects__project_id__notes_people_get: {
+        parameters: {
+            query?: {
+                /** @description Only people who can read a management-only note. */
+                management_only?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotePeople"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_note_projects__project_id__notes__note_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_note_projects__project_id__notes__note_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

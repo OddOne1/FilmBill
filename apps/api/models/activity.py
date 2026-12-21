@@ -38,6 +38,11 @@ class NotificationType(str, PyEnum):
     #: TT2. Something about a project's working hours: "Anna is recorded with
     #: 14:00 h on 06.07., above the legal limit".
     project = "project"
+    #: N1. Somebody mentioned you in a note: "Anna mentioned you on Graz".
+    note = "note"
+    #: N2. A task was assigned to you, or someone ticked off yours, or your
+    #: daily task digest.
+    task = "task"
 
 
 class ActivityLog(Base):

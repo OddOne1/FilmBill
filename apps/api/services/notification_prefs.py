@@ -26,17 +26,14 @@ from typing import Any, Optional
 # The categories the settings page offers. Anything not in here has no
 # control in the UI, so it is NOT gated — see is_known_category().
 #
-# EMPTY IN P0a, and that is a statement rather than a gap. FreeFrame's six
-# categories were about comments, uploads and asset status; FilmBill has no
-# such events yet and inventing billing-flavoured names for controls that
-# gate nothing would recreate the exact failure this module exists to
-# prevent. The categories arrive with the events they describe — documents
-# in P2 (revised, sent, overdue), receipts in P5, tasks in P7 — each one
-# added here and to the settings page in the same change.
+# One category per kind of event a person can switch off, added here and to
+# the settings page in the same change as the event it describes (a control
+# that gates nothing is a false statement). Today: `mentions` (N1, somebody
+# mentioned you in a note). The `tasks` category arrives with the task list.
 #
-# Until then the only live control is `email_frequency`, which needs no
-# category: `never` suppresses every email regardless.
-CATEGORIES: frozenset[str] = frozenset()
+# `email_frequency` needs no category: `never` suppresses every email
+# regardless.
+CATEGORIES: frozenset[str] = frozenset({"mentions"})
 
 ALL_ON = "all_on"
 IN_APP = "in_app"

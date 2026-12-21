@@ -1037,6 +1037,12 @@ CASES: dict[str, object] = {
     },
     "POST /purchase-orders/{order_id}/issue": {"body": {}},
     "POST /purchase-orders/{order_id}/cancel": {"body": {"reason": "Stolen"}},
+    # N1: notes and mentions. B's project and B's note.
+    "GET /projects/{project_id}/notes": {"body": None},
+    "GET /projects/{project_id}/notes/people": {"body": None},
+    "POST /projects/{project_id}/notes": {"body": {"body": "Stolen"}},
+    "PATCH /projects/{project_id}/notes/{note_id}": {"body": {"body": "Stolen"}},
+    "POST /projects/{project_id}/notes/{note_id}/remove": {"body": None},
     # D277: recurring invoices. The list names no row; a schedule and an invoice are B's.
     "GET /recurring-invoices": {"body": None},
     "POST /invoices/{doc_id}/recurring": {"body": {"every_months": 1, "first_run": "2030-01-01"}},
@@ -1123,6 +1129,7 @@ OTHER_COMPANY_ROWS = {
     "{schedule_id}": "recurring_in_b",
     "{deliverable_id}": "deliverable_in_b",
     "{order_id}": "purchase_order_in_b",
+    "{note_id}": "note_in_b",
     "{entry_id}": "time_entry_in_b",
     "{overtime_sheet_id}": "overtime_sheet_in_b",
     "{sheet_line_id}": "overtime_sheet_line_in_b",
@@ -1400,6 +1407,11 @@ def two_companies(pg_db):
         order_date=date(2030, 1, 1), status="draft",
     )
     pg_db.add(purchase_order_in_b)
+    # N1: B's project has a note, so the note id names a real row.
+    from apps.api.models.note import ProjectNote
+
+    note_in_b = ProjectNote(company_id=company_b.id, project_id=project_in_b.id, body="Their secret note")
+    pg_db.add(note_in_b)
     # TT1: B's person worked a day on B's strip.
     from datetime import time as _time
 
@@ -1442,6 +1454,7 @@ def two_companies(pg_db):
         "overtime_sheet_line_in_b": overtime_sheet_line_in_b,
         "deliverable_in_b": deliverable_in_b,
         "purchase_order_in_b": purchase_order_in_b,
+        "note_in_b": note_in_b,
         "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,
         "invoice_in_b": invoice_in_b,

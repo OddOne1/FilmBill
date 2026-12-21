@@ -27,6 +27,7 @@ import { CallSheetsList } from '@/components/callsheet/call-sheets-list'
 import { CreateQuoteButton, QuotesTable } from '@/components/quotes/quotes-list'
 import { InvoicesTable, NewInvoiceButton } from '@/components/invoices/invoices-list'
 import { DeliverablesTab } from '@/components/deliverables/deliverables-tab'
+import { NotesTab } from '@/components/notes/notes-tab'
 import { usePermissions } from '@/hooks/use-permissions'
 import { TimeTab } from '@/components/time/time-tab'
 import { ProjectSettings } from '@/components/time/project-settings'
@@ -139,6 +140,7 @@ export default function ProjectDetailPage() {
     callsheets: can('callsheets.view'),
     quotes: can('quotes.view'),
     invoices: can('invoices.view'),
+    notes: can('notes.view'),
   }
   const subTabs = (SUB_TABS[tab] ?? []).filter((key) => subAllowed[key])
   // A sub tab the person may not open (or none named) is the first they may.
@@ -320,6 +322,9 @@ export default function ProjectDetailPage() {
               canMove={can('invoices.edit') && access.canEdit}
               onMoved={reloadStops}
             />
+          )}
+          {tab === 'documents' && sub === 'notes' && (
+            <NotesTab project={project} stops={stops} words={words} stopFilter={stopFilter} />
           )}
           {tab === 'deliverables' && <DeliverablesTab projectId={project.id} canEdit={access.canEdit} />}
           {tab === 'settings' && (

@@ -58,6 +58,7 @@ from .crew_link import CrewLink, CrewLinkEvent
 from .dunning import DunningNotice, DunningSettings
 from .recurring import RecurringInvoice
 from .deliverable import Deliverable, DeliverableRound
+from .note import NoteMention, ProjectNote
 from .time_entry import TimeEntry
 from .overtime_sheet import OvertimeSheet, OvertimeSheetLine
 from .purchase_order import PurchaseOrder, PurchaseOrderLine
