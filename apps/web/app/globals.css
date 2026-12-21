@@ -592,3 +592,23 @@ input[type='date']::-webkit-date-and-time-value {
     justify-content: center;
   }
 }
+
+/* Phone: a text-only button written without a height (the "Edit", "Rename",
+   "Switch off", "{number}" kind: a few words in a `text-xs`) is 16–22 px tall.
+   Give it a 40 px box. Buttons that set their own height (`h-…`: the shared
+   Button, chips, steppers) and the segmented / tab controls keep it. */
+@media (max-width: 767px) {
+  main button:not([role]):not([class*="h-"]):not(:has(> svg:only-child)) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+}
+
+/* Phone: a file picker is as wide as its file name and pushed the whole page
+   sideways on the import screens. */
+@media (max-width: 767px) {
+  input[type="file"] {
+    max-width: 100%;
+  }
+}
