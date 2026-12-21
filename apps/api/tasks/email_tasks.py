@@ -834,3 +834,102 @@ def send_call_sheet_email(
         db.close()
     return {"status": "sent", "to": to_email}
 
+
+
+@shared_task(bind=True, queue="email_low", max_retries=3, default_retry_delay=60)
+def send_crew_link_email(
+    self,
+    to_email: str,
+    *,
+    link_id: str,
+    company_id: str,
+    user_id: Optional[str],
+    to: str,
+    subject: str,
+    body: str,
+    kind: str = "ask",
+):
+    """Send ONE crew member the message that carries their confirm link.
+
+    One message per address. Once the server HAS accepted the message nothing
+    below may send it again: the bookkeeping after it never raises into a retry.
+    """
+    import logging
+    import uuid as _uuid
+
+    from ..database import SessionLocal
+    from ..models.company import Company
+    from ..models.crew import CrewAssignment
+    from ..models.crew_link import CrewLink
+    from ..models.user import User
+    from ..services import crew_link_email_service as ce
+    from ..services import quote_email_service as qe
+    from ..services.email_service import EmailService
+    from ..services.mail_log import record_mail
+
+    log = logging.getLogger(__name__)
+    sender_id = _uuid.UUID(user_id) if user_id else None
+    db = SessionLocal()
+    link = assignment = None
+    label = "Crew confirm link" if kind != "remind" else "Crew confirm link reminder"
+    try:
+        link = db.get(CrewLink, _uuid.UUID(link_id))
+        assignment = db.get(CrewAssignment, link.assignment_id) if link is not None else None
+        if link is None or assignment is None or str(link.company_id) != str(company_id) or link.revoked_at is not None:
+            record_mail(
+                kind="crew_link", status="failed", to_address=to_email, subject=label,
+                detail="The link was replaced or removed, so nothing was sent.",
+                task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+            )
+            return {"status": "failed", "reason": "link not found"}
+        sender = db.get(User, sender_id) if sender_id else None
+        company = db.get(Company, link.company_id)
+        delivery = EmailService().deliver_message(
+            to=[to],
+            subject=subject,
+            html_body=qe.html_from_text(body),
+            text_body=body,
+            cc=[],
+            bcc=[],
+            reply_to=sender.email if sender is not None else None,
+            from_name=company.display_name if company is not None else None,
+            attachments=[],
+        )
+        if not delivery:
+            raise MailSendFailed(
+                getattr(delivery, "error", None) or "The mail server did not accept the message.", delivery
+            )
+        record_mail(
+            kind="crew_link", status="sent", to_address=to_email,
+            from_address=getattr(delivery, "from_address", None), subject=label,
+            transport=getattr(delivery, "transport", None),
+            detail=getattr(delivery, "reply", None) or "accepted by the mail server",
+            task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+        )
+    except Exception as exc:
+        db.rollback()
+        _log_failure(self, "crew_link", to_email, exc, subject=label)
+        if _is_final_attempt(self) and link is not None and assignment is not None:
+            try:
+                ce.after_failed(
+                    db, link=link, assignment=assignment, to=to, user_id=sender_id,
+                    error=str(exc) or type(exc).__name__,
+                )
+                db.commit()
+            except Exception:
+                db.rollback()
+                log.warning("Could not record the failed crew link email", exc_info=True)
+        db.close()
+        self.retry(exc=exc)
+        return None
+
+    # The server has the message; a retry would send a second copy.
+    try:
+        ce.after_accepted(db, link=link, assignment=assignment, to=to, user_id=sender_id, kind=kind)
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.warning("The crew link email was sent but its record could not be written", exc_info=True)
+    finally:
+        db.close()
+    return {"status": "sent"}

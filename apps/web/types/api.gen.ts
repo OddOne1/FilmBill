@@ -3663,6 +3663,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/confirm/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Page */
+        get: operations["read_page_confirm__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/confirm/{token}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Answer */
+        post: operations["post_answer_confirm__token__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/confirm/{token}/change-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Change Request */
+        post: operations["post_change_request_confirm__token__change_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/confirm/{token}/job.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Ics */
+        get: operations["read_ics_confirm__token__job_ics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/confirm/{token}/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Updates */
+        post: operations["post_updates_confirm__token__updates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/credit-notes": {
         parameters: {
             query?: never;
@@ -7874,6 +7959,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/crew-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Chips
+         * @description Who was asked, how, and what they answered. Reads only.
+         */
+        get: operations["list_chips_projects__project_id__crew_links_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/crew/status": {
         parameters: {
             query?: never;
@@ -7914,6 +8019,108 @@ export interface paths {
          *     new role without a rate copies the person's effective rate in it.
          */
         patch: operations["update_crew_projects__project_id__crew__assignment_id__patch"];
+        trace?: never;
+    };
+    "/projects/{project_id}/crew/{assignment_id}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Ask
+         * @description Queue the message, one email per address. The link's history gets its
+         *     "asked by email" line when the mail server takes each message.
+         */
+        post: operations["send_ask_projects__project_id__crew__assignment_id__ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/crew/{assignment_id}/ask/compose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compose Ask
+         * @description What the review window shows. A POST because it makes the link when there is none.
+         */
+        post: operations["compose_ask_projects__project_id__crew__assignment_id__ask_compose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/crew/{assignment_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Link
+         * @description The live link for this person on this strip (made when there is none), the
+         *     address and a ready message to paste. Making a link tells nobody anything.
+         */
+        post: operations["make_link_projects__project_id__crew__assignment_id__link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/crew/{assignment_id}/link/copied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Copied
+         * @description The producer copied the link or the message: the history says so (FilmBill cannot see it arrive).
+         */
+        post: operations["link_copied_projects__project_id__crew__assignment_id__link_copied_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/crew/{assignment_id}/link/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate Link
+         * @description A new address; the old one stops working at once.
+         */
+        post: operations["rotate_link_projects__project_id__crew__assignment_id__link_rotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/projects/{project_id}/crew/{assignment_id}/remove": {
@@ -10378,6 +10585,56 @@ export interface components {
             note?: string | null;
             /** Price Hint */
             price_hint?: string | null;
+        };
+        /** AskCompose */
+        AskCompose: {
+            /** Body */
+            body: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "de";
+            /** Link */
+            link: string;
+            /** Subject */
+            subject: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["AskSuggestion"][];
+            /** To */
+            to: string[];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /** AskQueued */
+        AskQueued: {
+            /** Queued */
+            queued: number;
+        };
+        /** AskRequest */
+        AskRequest: {
+            /** Body */
+            body: string;
+            /**
+             * Kind
+             * @default ask
+             * @enum {string}
+             */
+            kind: "ask" | "remind";
+            /** Subject */
+            subject: string;
+            /** To */
+            to: string[];
+        };
+        /** AskSuggestion */
+        AskSuggestion: {
+            /** Address */
+            address: string;
+            /** Label */
+            label?: string | null;
         };
         /** AssetList */
         AssetList: {
@@ -14140,6 +14397,15 @@ export interface components {
             /** Refusal */
             refusal?: string | null;
         };
+        /** CopiedBody */
+        CopiedBody: {
+            /**
+             * What
+             * @default link
+             * @enum {string}
+             */
+            what: "link" | "message";
+        };
         /**
          * CostEntryDuplicate
          * @description An entry that looks like the one just written. **Not** a refusal.
@@ -14781,6 +15047,168 @@ export interface components {
             item_id: string;
             /** Name */
             name: string;
+        };
+        /** CrewLinkAnswer */
+        CrewLinkAnswer: {
+            /**
+             * Answer
+             * @enum {string}
+             */
+            answer: "yes" | "no";
+            /** Reason */
+            reason?: string | null;
+            /** Terms Hash */
+            terms_hash: string;
+        };
+        /** CrewLinkChangeRequest */
+        CrewLinkChangeRequest: {
+            /** Note */
+            note?: string | null;
+        };
+        /** CrewLinkChip */
+        CrewLinkChip: {
+            /** Answer */
+            answer?: ("yes" | "no") | null;
+            /** Answered At */
+            answered_at?: string | null;
+            /** Asked At */
+            asked_at?: string | null;
+            /** Asked Via */
+            asked_via?: ("email" | "copied") | null;
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /**
+             * Change Requested
+             * @default false
+             */
+            change_requested: boolean;
+            /**
+             * Changed
+             * @default false
+             */
+            changed: boolean;
+            /**
+             * Expired
+             * @default false
+             */
+            expired: boolean;
+            /** Has Link */
+            has_link: boolean;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+            /** Reason */
+            reason?: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Updates On
+             * @default false
+             */
+            updates_on: boolean;
+        };
+        /** CrewLinkChips */
+        CrewLinkChips: {
+            /** Chips */
+            chips: components["schemas"]["CrewLinkChip"][];
+        };
+        /** CrewLinkDay */
+        CrewLinkDay: {
+            /** Call Time */
+            call_time?: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Day Type */
+            day_type: string;
+            /** Location */
+            location?: string | null;
+            /** Wrap Time */
+            wrap_time?: string | null;
+        };
+        /** CrewLinkInfo */
+        CrewLinkInfo: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Message */
+            message: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * CrewLinkPage
+         * @description Everything the page may show. No rate, no budget, no other person.
+         */
+        CrewLinkPage: {
+            /** Answered At */
+            answered_at?: string | null;
+            /**
+             * Change Requested
+             * @default false
+             */
+            change_requested: boolean;
+            /**
+             * Changed
+             * @default false
+             */
+            changed: boolean;
+            /** Company Name */
+            company_name: string;
+            /** Company Phone */
+            company_phone?: string | null;
+            /** Contact Name */
+            contact_name?: string | null;
+            /**
+             * Days
+             * @default []
+             */
+            days: components["schemas"]["CrewLinkDay"][];
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "de";
+            /** Location */
+            location?: string | null;
+            /** Map Url */
+            map_url?: string | null;
+            /** Person Name */
+            person_name: string;
+            /** Project Name */
+            project_name?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Role Name */
+            role_name?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ask" | "yes" | "no" | "cancelled" | "expired";
+            /** Strip Name */
+            strip_name?: string | null;
+            /** Terms Hash */
+            terms_hash?: string | null;
+            /**
+             * Updates On
+             * @default false
+             */
+            updates_on: boolean;
+        };
+        /** CrewLinkUpdates */
+        CrewLinkUpdates: {
+            /** On */
+            on: boolean;
         };
         /** CrewMemberResponse */
         CrewMemberResponse: {
@@ -19892,7 +20320,7 @@ export interface components {
          *     enum, deliberately, so the set stays a decision rather than free text.
          * @enum {string}
          */
-        NotificationType: "account" | "team" | "document" | "catalog" | "project" | "note" | "task";
+        NotificationType: "account" | "team" | "document" | "catalog" | "crew" | "project" | "note" | "task";
         /**
          * NumberPreviewRequest
          * @description Ask what a series would issue — without issuing it.
@@ -30999,6 +31427,183 @@ export interface operations {
             };
         };
     };
+    read_page_confirm__token__get: {
+        parameters: {
+            query?: {
+                lang?: string | null;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewLinkPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_answer_confirm__token__answer_post: {
+        parameters: {
+            query?: {
+                lang?: string | null;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrewLinkAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewLinkPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_change_request_confirm__token__change_request_post: {
+        parameters: {
+            query?: {
+                lang?: string | null;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrewLinkChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewLinkPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_ics_confirm__token__job_ics_get: {
+        parameters: {
+            query?: {
+                lang?: string | null;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_updates_confirm__token__updates_post: {
+        parameters: {
+            query?: {
+                lang?: string | null;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrewLinkUpdates"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewLinkPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_credit_notes_credit_notes_get: {
         parameters: {
             query?: {
@@ -39234,6 +39839,39 @@ export interface operations {
             };
         };
     };
+    list_chips_projects__project_id__crew_links_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewLinkChips"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_crew_status_bulk_projects__project_id__crew_status_post: {
         parameters: {
             query?: never;
@@ -39296,6 +39934,184 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CrewAssignmentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_ask_projects__project_id__crew__assignment_id__ask_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskQueued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compose_ask_projects__project_id__crew__assignment_id__ask_compose_post: {
+        parameters: {
+            query?: {
+                kind?: "ask" | "remind";
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskCompose"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_link_projects__project_id__crew__assignment_id__link_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewLinkInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_copied_projects__project_id__crew__assignment_id__link_copied_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopiedBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_link_projects__project_id__crew__assignment_id__link_rotate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewLinkInfo"];
                 };
             };
             /** @description Validation Error */

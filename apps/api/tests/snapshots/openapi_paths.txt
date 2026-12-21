@@ -52,6 +52,8 @@ GET /company/tax/codes
 GET /company/tax/id-check-policy
 GET /company/tax/no-tax-categories
 GET /company/tax/rules
+GET /confirm/{token}
+GET /confirm/{token}/job.ics
 GET /credit-notes
 GET /credit-notes/{doc_id}
 GET /credit-notes/{doc_id}/draft.pdf
@@ -137,6 +139,7 @@ GET /projects/{project_id}/calendar
 GET /projects/{project_id}/calendar-sync
 GET /projects/{project_id}/call-sheets
 GET /projects/{project_id}/crew
+GET /projects/{project_id}/crew-links
 GET /projects/{project_id}/days
 GET /projects/{project_id}/delete-check
 GET /projects/{project_id}/deliverables
@@ -330,6 +333,9 @@ POST /company/tax/country-change/preview
 POST /company/tax/no-tax-cases
 POST /company/tax/propose
 POST /company/tax/rates
+POST /confirm/{token}/answer
+POST /confirm/{token}/change-request
+POST /confirm/{token}/updates
 POST /credit-notes/{doc_id}/adjustments
 POST /credit-notes/{doc_id}/adjustments/{adjustment_id}/remove
 POST /credit-notes/{doc_id}/discard
@@ -449,6 +455,11 @@ POST /projects/{project_id}/budgets
 POST /projects/{project_id}/budgets/example
 POST /projects/{project_id}/call-sheets
 POST /projects/{project_id}/crew/status
+POST /projects/{project_id}/crew/{assignment_id}/ask
+POST /projects/{project_id}/crew/{assignment_id}/ask/compose
+POST /projects/{project_id}/crew/{assignment_id}/link
+POST /projects/{project_id}/crew/{assignment_id}/link/copied
+POST /projects/{project_id}/crew/{assignment_id}/link/rotate
 POST /projects/{project_id}/crew/{assignment_id}/remove
 POST /projects/{project_id}/crew/{assignment_id}/status
 POST /projects/{project_id}/days

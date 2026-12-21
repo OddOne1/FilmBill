@@ -10,16 +10,16 @@
 **Down** refuses while notes exist (they would be lost), turns `note` and
 `task` notifications into `account` ones and rebuilds the enum.
 
-Revision ID: 0067_notes
-Revises: 0066_letter_layouts
+Revision ID: 0068_notes
+Revises: 0067_crew_links
 """
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0067_notes"
-down_revision: Union[str, Sequence[str], None] = "0066_letter_layouts"
+revision: str = "0068_notes"
+down_revision: Union[str, Sequence[str], None] = "0067_crew_links"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -76,7 +76,7 @@ def downgrade() -> None:
     op.drop_table("project_notes")
     op.execute("UPDATE notifications SET type = 'account' WHERE type IN ('note', 'task')")
     op.execute("ALTER TYPE notificationtype RENAME TO notificationtype_nt")
-    op.execute("CREATE TYPE notificationtype AS ENUM ('account', 'team', 'document', 'catalog', 'project')")
+    op.execute("CREATE TYPE notificationtype AS ENUM ('account', 'team', 'document', 'catalog', 'project', 'crew')")
     op.execute(
         "ALTER TABLE notifications ALTER COLUMN type TYPE notificationtype "
         "USING type::text::notificationtype"
