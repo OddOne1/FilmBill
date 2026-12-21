@@ -33,3 +33,13 @@ Parked by Mathias when the crew confirm links were designed (`docs/design/crew-c
 |---|---|---|---|
 | L1 | **SMS** to crew with their confirm link and approved call sheets. | A paid SMS API (Twilio and similar) is proprietary and breaks the open-source rule. The open-source route is a spare Android phone with a SIM running a self-hosted SMS gateway app (Apache-2.0 [Likely]); in its private server mode wake-ups still go through the vendor's push service [Likely], which needs a decision under the rule, and carriers may throttle bulk text [Guessing]. | parked |
 | L2 | **WhatsApp** messages to crew. | The only official route is Meta's WhatsApp Business Platform: proprietary API, business verification, approved templates, per-conversation fees [Likely], so it breaks the rule. Open-source reverse-engineered libraries break WhatsApp's terms and get numbers banned [Likely]. Copy message covers the manual use. | parked |
+
+## Later: purchasing and supplier costs (design 2026-12-20)
+Designed in `docs/design/purchasing-and-actuals.md` after a review of Saturation.io's features (Mathias, 2026-12-20). In scope, in this order: purchase orders that set money aside (PO1), a receipts inbox with a phone capture page (RC1), opt-in approvals (AP1), optional bank statement upload (BK1), receipt reading (RC2), opt-in coding rules (CR1). Parked or dropped:
+
+| # | Idea | Why |
+|---|---|---|
+| P1 | **SEPA credit-transfer file** for paying approved supplier bills. | Dropped by Mathias: without a bank connection there is no need. |
+| P2 | **Live bank connection.** | Not against it in principle, but keeping it and its legal rules current is a burden, and the providers' interfaces are proprietary. Statement file upload replaces it. |
+| P3 | **Drawn approval-flow canvas and three-way matching** (order, receiving report, invoice). | Heavy; the rule table comes first. |
+| P4 | **MCP server** (point an AI at the workspace). | Opt in only and self-hosted, since the data is financial; later. |
