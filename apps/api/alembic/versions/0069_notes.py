@@ -10,16 +10,16 @@
 **Down** refuses while notes exist (they would be lost), turns `note` and
 `task` notifications into `account` ones and rebuilds the enum.
 
-Revision ID: 0068_notes
-Revises: 0067_crew_links
+Revision ID: 0069_notes
+Revises: 0068_call_sheet_approvals
 """
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0068_notes"
-down_revision: Union[str, Sequence[str], None] = "0067_crew_links"
+revision: str = "0069_notes"
+down_revision: Union[str, Sequence[str], None] = "0068_call_sheet_approvals"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

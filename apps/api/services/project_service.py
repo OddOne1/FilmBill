@@ -440,6 +440,8 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     "overtime_sheets", "overtime_sheet_lines",
     # Notes between team members (N1): working material of the project, no stored files; they go with it.
     "project_notes", "note_mentions",
+    # An approval and its mails belong to a released call sheet revision, which blocks the delete first.
+    "call_sheet_approvals", "call_sheet_deliveries",
 })
 
 

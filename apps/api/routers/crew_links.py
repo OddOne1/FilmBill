@@ -28,7 +28,7 @@ from ..schemas.crew_links import (
     CrewLinkChips,
     CrewLinkInfo,
 )
-from ..services import audit, crew_assignment_service, crew_link_email_service as email_service, crew_link_service as service
+from ..services import audit, callsheet_approval_service as approvals, crew_assignment_service, crew_link_email_service as email_service, crew_link_service as service
 from ..services.permissions import scoped
 from .crew_assignments import _not_found, _project, can_change, can_view
 
@@ -63,7 +63,8 @@ def list_chips(
 ):
     """Who was asked, how, and what they answered. Reads only."""
     project = _project(db, membership, project_id)
-    return CrewLinkChips(chips=[CrewLinkChip(**c) for c in service.chips(db, membership.company_id, project.id)])
+    raw = service.chips(db, membership.company_id, project.id)
+    return CrewLinkChips(chips=[CrewLinkChip(**c) for c in approvals.decorate_chips(db, membership.company_id, project.id, raw)])
 
 
 @router.post("/projects/{project_id}/crew/{assignment_id}/link", response_model=CrewLinkInfo)
@@ -84,6 +85,42 @@ def make_link(
         _refuse(error)
     db.commit()
     return _info(db, assignment, link, token, membership)
+
+
+class UpdatesBody(BaseModel):
+    on: bool
+
+
+@router.post("/projects/{project_id}/crew/{assignment_id}/link/updates", response_model=CrewLinkChip)
+def set_updates(
+    project_id: uuid.UUID,
+    assignment_id: uuid.UUID,
+    body: UpdatesBody,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_change),
+):
+    """Switch the automatic call sheet emails on or off for one person (the choice for people booked by
+    phone, who never said yes by link). Turning them on sends the latest approved call sheet once."""
+    from ..tasks.callsheet_tasks import dispatch_deliveries
+
+    assignment = _assignment(db, membership, project_id, assignment_id)
+    late: list = []
+    try:
+        link, _ = service.ensure_link(db, assignment, user_id=membership.user.id)
+        if link.updates_on != body.on:
+            link.updates_on = body.on
+            service.record_event(
+                db, link, "updates_on" if body.on else "updates_off", actor=membership.user.id, payload={"how": "by the producer"}
+            )
+        if body.on:
+            late = approvals.catch_up(db, link)
+    except service.LinkError as error:
+        db.rollback()
+        _refuse(error)
+    db.commit()
+    dispatch_deliveries(late)
+    chip = next(c for c in service.chips(db, membership.company_id, assignment.project_id) if c["assignment_id"] == assignment.id)
+    return CrewLinkChip(**approvals.decorate_chips(db, membership.company_id, assignment.project_id, [chip])[0])
 
 
 class CopiedBody(BaseModel):

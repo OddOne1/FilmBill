@@ -168,7 +168,8 @@ def test_the_schedule_is_exactly_what_is_meant_to_be_scheduled(celery_app):
     be added here, in the same diff as the worker that consumes it.
     """
     assert set(celery_app.conf.beat_schedule) == {
-        "tax-id-checks-run-due", "mail-log-prune", "recurring-invoices-run-due", "calendar-push-run-all"
+        "tax-id-checks-run-due", "mail-log-prune", "recurring-invoices-run-due", "calendar-push-run-all",
+        "callsheet-approvals-run-due",
     }
 
     # M1: the mail log's 90-day retention, daily, on the maintenance worker

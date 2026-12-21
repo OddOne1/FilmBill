@@ -80,6 +80,28 @@ function selectBlock(id: string) {
 const lastPost = (path: string) => [...stub.calls.posts].reverse().find((p) => p.path === path)
 
 describe('the list and a new call sheet', () => {
+  it('says which revision is approved in the list, and nothing when none is', async () => {
+    const get = holder.api.get
+    const withApproved = (n: number | null) => {
+      holder.api = {
+        ...holder.api,
+        get: (path: unknown, ...rest: unknown[]) => {
+          const answer = get(path, ...rest) as Promise<{ call_sheets?: Record<string, unknown>[] }>
+          if (path !== `/projects/${PROJECT_ID}/call-sheets`) return answer
+          return answer.then((r) => ({ ...r, call_sheets: r.call_sheets!.map((c) => ({ ...c, approved_revision: n })) }))
+        },
+      } as never
+    }
+    withApproved(1)
+    const first = render(<CallSheetsList projectId={PROJECT_ID} canEdit />)
+    expect((await screen.findByTestId('approved-chip', {}, WAIT)).textContent).toBe('Approved: revision 1')
+    first.unmount()
+    withApproved(null)
+    render(<CallSheetsList projectId={PROJECT_ID} canEdit />)
+    await screen.findByTestId('call-sheet-row', {}, WAIT)
+    expect(screen.queryByTestId('approved-chip')).toBeNull()
+  })
+
   it('lists the sheets with their latest release and makes a new one that opens the editor', async () => {
     render(<CallSheetsList projectId={PROJECT_ID} canEdit />)
     const row = await screen.findByTestId('call-sheet-row', {}, WAIT)
@@ -241,6 +263,64 @@ describe('the editor', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as sent' }))
     await waitFor(() => expect(lastPost(`/call-sheets/${SHEET_ID}/revisions/1/mark-sent`)).toBeTruthy(), WAIT)
     expect(lastPost(`/call-sheets/${SHEET_ID}/revisions/1/mark-sent`)!.body).toEqual({ via: 'print', recipients: 'Ben, Clara', note: null })
+  })
+
+  /** The revisions answer with an approval on revision 1, the way the API draws it. */
+  function withApproval(approval: Record<string, unknown> | null) {
+    const get = holder.api.get
+    holder.api = {
+      ...holder.api,
+      get: (path: unknown, ...rest: unknown[]) => {
+        const answer = get(path, ...rest) as Promise<{ revisions?: Record<string, unknown>[] }>
+        if (path !== `/call-sheets/${SHEET_ID}/revisions`) return answer
+        return answer.then((r) => ({ ...r, revisions: r.revisions!.map((rev) => ({ ...rev, approval })) }))
+      },
+    } as never
+  }
+  const approval = (extra: Record<string, unknown> = {}) => ({
+    approved_at: '2026-07-01T10:05:00Z', approved_by_name: 'Test cs-producer', due_at: '2026-07-01T10:15:00Z',
+    send_mode: 'now', state: 'pending', mails_sent: 0, mails_failed: 0, mails_queued: 0, stopped_at: null, queued_at: null, ...extra,
+  })
+
+  it('offers Approve on the newest revision to someone who may, and opens the window', async () => {
+    seed([...EDIT, 'callsheets.approve'])
+    use({ released: true })
+    await openEditor()
+    const revision = within(screen.getByTestId('revisions')).getByTestId('revision')
+    fireEvent.click(within(revision).getByTestId('approve'))
+    await waitFor(() => expect(stub.calls.gets).toContain(`/call-sheets/${SHEET_ID}/revisions/1/approve/preview`), WAIT)
+  })
+
+  it('tells someone who may not approve why there is no Approve button', async () => {
+    use({ released: true })
+    await openEditor()
+    const revision = within(screen.getByTestId('revisions')).getByTestId('revision')
+    expect(within(revision).queryByTestId('approve')).toBeNull()
+    expect(within(revision).getByTestId('approve-why').textContent).toMatch(/approve/i)
+  })
+
+  it('shows a pending approval with its time and lets a producer stop it', async () => {
+    seed([...EDIT, 'callsheets.approve'])
+    use({ released: true })
+    withApproval(approval())
+    await openEditor()
+    const revision = within(screen.getByTestId('revisions')).getByTestId('revision')
+    expect(within(revision).getByTestId('approval-badge').textContent).toMatch(/Approved, goes out/)
+    expect(within(revision).getByTestId('approval-banner').textContent).toContain('Revision 1')
+    expect(within(revision).queryByTestId('approve')).toBeNull()
+    fireEvent.click(within(revision).getByTestId('approval-stop'))
+    await waitFor(() => expect(lastPost(`/call-sheets/${SHEET_ID}/revisions/1/approve/stop`)).toBeTruthy(), WAIT)
+  })
+
+  it('shows an approval that is live without a Stop button', async () => {
+    seed([...EDIT, 'callsheets.approve'])
+    use({ released: true })
+    withApproval(approval({ state: 'live', due_at: null, queued_at: '2026-07-01T10:15:00Z', mails_sent: 2 }))
+    await openEditor()
+    const revision = within(screen.getByTestId('revisions')).getByTestId('revision')
+    expect(within(revision).getByTestId('approval-badge').textContent).toContain('2 sent')
+    expect(within(revision).queryByTestId('approval-stop')).toBeNull()
+    expect(within(revision).queryByTestId('approval-banner')).toBeNull()
   })
 
   it('opens the review-and-send window right after a release; closing it sends nothing', async () => {

@@ -12,6 +12,9 @@ import { cn } from '@/lib/utils'
 import { datesBetween, dayLabel as dayLabelIn, type IsoDate } from '@/lib/calendar-dates'
 import type { MessageKey } from '@/lib/i18n/keys'
 import { useCalendarWords } from './shared'
+import { CrewLinkBar } from '@/components/crew-links/crew-link-controls'
+import { AskEveryone } from '@/components/crew-links/ask-everyone'
+import { useCrewLinks } from '@/components/crew-links/use-crew-links'
 import type {
   CalendarStrip,
   CrewAssignment,
@@ -19,6 +22,7 @@ import type {
   CrewAvailability,
   CrewAvailabilityPerson,
   CrewClash,
+  CrewLinkChip,
   CrewRoleSuggestions,
   RoleAvailability,
   CrewStripCounts,
@@ -113,6 +117,12 @@ export function StripCrew({
   const [busy, setBusy] = React.useState(false)
   const [focusId, setFocusId] = React.useState<string | null>(null)
   const [laborItems, setLaborItems] = React.useState<{ item_id: string; name: string }[]>([])
+  const links = useCrewLinks(projectId)
+  // The mail server answers a moment after Send; look again once it has.
+  const refreshLinks = React.useCallback(async () => {
+    await links.refresh()
+    setTimeout(() => void links.refresh(), 6000)
+  }, [links])
 
   React.useEffect(() => {
     setWarnings([])
@@ -200,6 +210,8 @@ export function StripCrew({
             projectId={projectId}
             strip={strip}
             assignment={assignment}
+            chip={links.chipFor(assignment.id)}
+            refreshLinks={refreshLinks}
             laborItems={laborItems}
             canEdit={canEdit}
             canSeeRates={canSeeRates}
@@ -210,6 +222,10 @@ export function StripCrew({
           />
         ))}
       </ul>
+
+      {canEdit && onStrip.length > 0 && (
+        <AskEveryone projectId={projectId} assignments={onStrip} chipFor={links.chipFor} onDone={refreshLinks} />
+      )}
 
       {gone.length > 0 && (
         <details data-testid="strip-crew-gone" className="mt-2 text-xs">
@@ -259,6 +275,8 @@ function CrewRow({
   projectId,
   strip,
   assignment,
+  chip,
+  refreshLinks,
   laborItems,
   canEdit,
   canSeeRates,
@@ -270,6 +288,8 @@ function CrewRow({
   projectId: string
   strip: CalendarStrip
   assignment: CrewAssignment
+  chip: CrewLinkChip | null
+  refreshLinks: () => void | Promise<void>
   laborItems: { item_id: string; name: string }[]
   canEdit: boolean
   canSeeRates: boolean
@@ -382,6 +402,7 @@ function CrewRow({
           </div>
         )}
       </div>
+      <CrewLinkBar projectId={projectId} assignment={assignment} chip={chip} canEdit={canEdit} onChanged={refreshLinks} />
       {confirming && (
         <div role="alertdialog" aria-label={t('sc.cancelName', { name })} data-testid="strip-crew-confirm" className="mt-2 flex flex-wrap items-center gap-2 rounded bg-status-error/10 px-2 py-1.5 text-xs">
           <span className="text-text-primary">

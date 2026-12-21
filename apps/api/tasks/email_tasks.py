@@ -933,3 +933,112 @@ def send_crew_link_email(
     finally:
         db.close()
     return {"status": "sent"}
+
+
+@shared_task(bind=True, queue="email_low", max_retries=3, default_retry_delay=60)
+def send_call_sheet_update_email(self, to_email: str, *, delivery_id: str):
+    """Send ONE crew member the approved call sheet: the stored PDF and their own link (CL1).
+
+    A delivery that is already `sent` is skipped, so a duplicate task never mails twice. The
+    approval's wording, the person's name and link are built at send time, and a stopped
+    approval or a replaced link sends nothing. Once the server HAS accepted the message
+    nothing below may send it again: the bookkeeping after it never raises into a retry.
+    """
+    import logging
+    import uuid as _uuid
+
+    from ..database import SessionLocal
+    from ..models.call_sheet_approval import CallSheetDelivery
+    from ..models.company import Company
+    from ..models.user import User
+    from ..services import callsheet_approval_service as approvals
+    from ..services import callsheet_email_service as ce
+    from ..services import quote_email_service as qe
+    from ..services.email_service import Attachment, EmailService
+    from ..services.mail_log import record_mail
+
+    log = logging.getLogger(__name__)
+    db = SessionLocal()
+    delivery = message = None
+    label = None
+    try:
+        delivery = db.get(CallSheetDelivery, _uuid.UUID(delivery_id))
+        if delivery is None:
+            record_mail(
+                kind="call_sheet", status="failed", to_address=to_email,
+                detail="The delivery could not be found, so nothing was sent.",
+                task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+            )
+            return {"status": "failed", "reason": "delivery not found"}
+        if delivery.state == "sent":
+            return {"status": "skipped", "reason": "already sent"}
+        message = approvals.message_for(db, delivery)
+        if message is None:
+            delivery.state = "failed"
+            delivery.error = "The approval was stopped or the link was replaced, so nothing was sent."
+            db.commit()
+            record_mail(
+                kind="call_sheet", status="failed", to_address=to_email,
+                detail=delivery.error, task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+            )
+            return {"status": "failed", "reason": "approval stopped"}
+        label = ce.log_subject(message.row, message.rev)
+        try:
+            pdf = ce.fetch_pdf(message.rev)
+        except qe.StoredPdfMismatch:
+            error = "The stored PDF of this call sheet no longer matches the file made at release, so it was not sent. Tell your administrator."
+            record_mail(
+                kind="call_sheet", status="failed", to_address=to_email, subject=label, detail=error,
+                task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+            )
+            approvals.after_failed(db, delivery, message, error)
+            db.commit()
+            return {"status": "failed", "reason": "pdf changed"}
+
+        sender = db.get(User, message.approval.approved_by) if message.approval.approved_by else None
+        company = db.get(Company, message.row.company_id)
+        sent = EmailService().deliver_message(
+            to=[message.to],
+            subject=message.subject,
+            html_body=qe.html_from_text(message.body),
+            text_body=message.body,
+            cc=[],
+            bcc=[],
+            reply_to=sender.email if sender is not None else None,
+            from_name=company.display_name if company is not None else None,
+            attachments=[Attachment(message.attachment_name, pdf)],
+        )
+        if not sent:
+            raise MailSendFailed(getattr(sent, "error", None) or "The mail server did not accept the message.", sent)
+        record_mail(
+            kind="call_sheet", status="sent", to_address=to_email,
+            from_address=getattr(sent, "from_address", None), subject=label,
+            transport=getattr(sent, "transport", None),
+            detail=getattr(sent, "reply", None) or "accepted by the mail server",
+            task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+        )
+    except Exception as exc:
+        db.rollback()
+        _log_failure(self, "call_sheet", to_email, exc, subject=label)
+        if _is_final_attempt(self) and delivery is not None:
+            try:
+                delivery = db.get(CallSheetDelivery, delivery.id)
+                approvals.after_failed(db, delivery, message, str(exc) or type(exc).__name__)
+                db.commit()
+            except Exception:
+                db.rollback()
+                log.warning("Could not record the failed call sheet update email", exc_info=True)
+        db.close()
+        self.retry(exc=exc)
+        return None
+
+    # The server has the message; a retry would send a second copy.
+    try:
+        approvals.after_accepted(db, delivery, message)
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.warning("The call sheet update email was sent but its record could not be written", exc_info=True)
+    finally:
+        db.close()
+    return {"status": "sent"}

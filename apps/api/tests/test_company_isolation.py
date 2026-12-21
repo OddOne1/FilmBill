@@ -767,6 +767,7 @@ CASES: dict[str, object] = {
     "POST /projects/{project_id}/crew/{assignment_id}/link": {"body": None},
     "POST /projects/{project_id}/crew/{assignment_id}/link/copied": {"body": {"what": "link"}},
     "POST /projects/{project_id}/crew/{assignment_id}/link/rotate": {"body": None},
+    "POST /projects/{project_id}/crew/{assignment_id}/link/updates": {"body": {"on": True}},
     "POST /projects/{project_id}/crew/{assignment_id}/ask/compose": {"body": None},
     "POST /projects/{project_id}/crew/{assignment_id}/ask": {
         "body": {"to": ["anna@example.com"], "subject": "Are you free?", "body": "Please answer."}
@@ -953,6 +954,10 @@ CASES: dict[str, object] = {
     "GET /call-sheets/{sheet_id}/revisions/{number}/email-draft": {"body": None},
     "POST /call-sheets/{sheet_id}/revisions/{number}/send-email": {"body": {"to": ["stolen@example.com"], "subject": "s", "body": "b"}},
     "GET /call-sheets/{sheet_id}/events": {"body": None},
+    # CL1: approving a revision lets it mail itself to the crew; B's sheet must not be approvable, previewed or stopped by A.
+    "GET /call-sheets/{sheet_id}/revisions/{number}/approve/preview": {"body": None},
+    "POST /call-sheets/{sheet_id}/revisions/{number}/approve": {"body": {"send": "none"}},
+    "POST /call-sheets/{sheet_id}/revisions/{number}/approve/stop": {"body": None},
     # Q1: quotes. `POST /quotes` names B's budget and customer in the BODY:
     # A must not quote B's budget, so it is a "must 404" case although its
     # path has no placeholder (`_targets_another_companys_row`).

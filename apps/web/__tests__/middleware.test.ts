@@ -51,6 +51,17 @@ describe('public routes', () => {
     expect(redirectedTo(await middleware(request('/invite/some-long-token')))).toBeNull()
   })
 
+  it('lets a crew confirm link through — the crew member has no account', async () => {
+    expect(redirectedTo(await middleware(request('/c/some-long-token')))).toBeNull()
+  })
+
+  it.each(['/contacts', '/calendar', '/c', '/crew'])(
+    'keeps %s behind login: the /c/ exemption is that prefix only, not every path that starts with c',
+    async (path) => {
+      expect(redirectedTo(await middleware(request(path, { fb_setup_done: '1' })))).toBe('/login')
+    },
+  )
+
   it('does NOT treat /share/ as public any more', async () => {
     // The route is gone; the exemption must not outlive it.
     expect(redirectedTo(await middleware(request('/share/anything')))).toBe('/login')

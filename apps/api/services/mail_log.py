@@ -77,6 +77,7 @@ MAIL_TASK_KINDS = {
     "apps.api.tasks.email_tasks.send_call_sheet_email": "call_sheet",
     "apps.api.tasks.email_tasks.send_notification_email": "notification",
     "apps.api.tasks.email_tasks.send_crew_link_email": "crew_link",
+    "apps.api.tasks.email_tasks.send_call_sheet_update_email": "call_sheet",
 }
 
 #: Reasons written on `not_sent` rows. Admin-only text: these appear in the
