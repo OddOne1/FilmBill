@@ -3392,6 +3392,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/company/task-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Company Reminder */
+        get: operations["get_company_reminder_company_task_reminders_get"];
+        /**
+         * Put Company Reminder
+         * @description The company's daily reminder: time and days ahead. Its time zone is the
+         *     company's own (Company settings); a project may use another.
+         */
+        put: operations["put_company_reminder_company_task_reminders_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/company/tax/classes": {
         parameters: {
             query?: never;
@@ -9075,6 +9097,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/task-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project Reminder */
+        get: operations["get_project_reminder_projects__project_id__task_reminders_get"];
+        /**
+         * Put Project Reminder
+         * @description A project's own reminder. A field left empty follows the company.
+         */
+        put: operations["put_project_reminder_projects__project_id__task_reminders_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tasks */
+        get: operations["list_tasks_projects__project_id__tasks_get"];
+        put?: never;
+        /** Create Task */
+        post: operations["create_task_projects__project_id__tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/tasks/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Task People */
+        get: operations["task_people_projects__project_id__tasks_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/tasks/starter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Starter Tasks */
+        post: operations["add_starter_tasks_projects__project_id__tasks_starter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Task */
+        patch: operations["update_task_projects__project_id__tasks__task_id__patch"];
+        trace?: never;
+    };
+    "/projects/{project_id}/tasks/{task_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Done */
+        post: operations["mark_done_projects__project_id__tasks__task_id__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/tasks/{task_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Task */
+        post: operations["delete_task_projects__project_id__tasks__task_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/tasks/{task_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen */
+        post: operations["reopen_projects__project_id__tasks__task_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/time/day": {
         parameters: {
             query?: never;
@@ -10274,6 +10437,26 @@ export interface paths {
          *     in browsers without an override already set for this origin.
          */
         post: operations["upload_site_logo_site_settings_logo_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Tasks
+         * @description The caller's own open tasks, overdue first: the dashboard's My tasks.
+         */
+        get: operations["my_tasks_tasks_mine_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14470,6 +14653,18 @@ export interface components {
             kinds?: string[];
             /** Percent */
             percent?: string | null;
+        };
+        /** CompanyReminderResponse */
+        CompanyReminderResponse: {
+            /** Lead Days */
+            lead_days: number;
+            /**
+             * Time
+             * Format: time
+             */
+            time: string;
+            /** Timezone */
+            timezone: string;
         };
         /** CompanyResponse */
         CompanyResponse: {
@@ -20619,6 +20814,40 @@ export interface components {
              */
             upcoming: components["schemas"]["MyScheduleEntry"][];
         };
+        /** MyTask */
+        MyTask: {
+            created_by?: components["schemas"]["TaskPerson"] | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Overdue
+             * @default false
+             */
+            overdue: boolean;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Title */
+            title: string;
+        };
+        /** MyTasks */
+        MyTasks: {
+            /** Open Count */
+            open_count: number;
+            /** Overdue Count */
+            overdue_count: number;
+            /** Tasks */
+            tasks: components["schemas"]["MyTask"][];
+        };
         /** NamedToken */
         NamedToken: {
             /** Label */
@@ -22748,6 +22977,11 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ProjectReminderResponse */
+        ProjectReminderResponse: {
+            effective: components["schemas"]["CompanyReminderResponse"];
+            own: components["schemas"]["ReminderSettings"];
+        };
         /** ProjectResponse */
         ProjectResponse: {
             /** Base Hours */
@@ -22907,6 +23141,8 @@ export interface components {
              * Format: uuid
              */
             section_id: string;
+            /** Tax Code Id */
+            tax_code_id?: string | null;
             /** Unit */
             unit?: string | null;
             /**
@@ -22952,6 +23188,12 @@ export interface components {
             section_id: string;
             /** Section Name */
             section_name?: string | null;
+            /** Tax Code */
+            tax_code?: string | null;
+            /** Tax Code Id */
+            tax_code_id?: string | null;
+            /** Tax Rate */
+            tax_rate?: string | null;
             /** Unit */
             unit?: string | null;
             /**
@@ -22965,6 +23207,8 @@ export interface components {
         PurchaseOrderList: {
             /** Orders */
             orders: components["schemas"]["PurchaseOrderOut"][];
+            /** Tax Codes */
+            tax_codes?: components["schemas"]["PurchaseOrderTaxCode"][];
         };
         /** PurchaseOrderOut */
         PurchaseOrderOut: {
@@ -22984,6 +23228,8 @@ export interface components {
             created_at: string;
             /** Delivery Note */
             delivery_note?: string | null;
+            /** Gross */
+            gross?: string | null;
             /**
              * Id
              * Format: uuid
@@ -23029,6 +23275,26 @@ export interface components {
              * @example 1250.00
              */
             total: string;
+            /** Vat */
+            vat?: string | null;
+        };
+        /** PurchaseOrderTaxCode */
+        PurchaseOrderTaxCode: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Rate
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1.5000
+             */
+            rate: string;
         };
         /**
          * PurchaseOrderUpdate
@@ -23543,6 +23809,27 @@ export interface components {
             subject: string;
             /** To */
             to: string[];
+        };
+        /**
+         * ReminderSettings
+         * @description The daily reminder as stored: a project's `None` means "the company's".
+         */
+        ReminderSettings: {
+            /** Lead Days */
+            lead_days?: number | null;
+            /** Time */
+            time?: string | null;
+            /** Timezone */
+            timezone?: string | null;
+        };
+        /** ReminderSettingsUpdate */
+        ReminderSettingsUpdate: {
+            /** Lead Days */
+            lead_days?: number | null;
+            /** Time */
+            time?: string | null;
+            /** Timezone */
+            timezone?: string | null;
         };
         /** RentalFactorGroupResponse */
         RentalFactorGroupResponse: {
@@ -24500,6 +24787,13 @@ export interface components {
             /** Serial Number */
             serial_number: string;
         };
+        /** StarterResult */
+        StarterResult: {
+            /** Added */
+            added: components["schemas"]["TaskResponse"][];
+            /** Skipped */
+            skipped: string[];
+        };
         /** StopCounts */
         StopCounts: {
             /** Budgets */
@@ -24723,6 +25017,116 @@ export interface components {
         SyncQueued: {
             /** Queued */
             queued: boolean;
+        };
+        /** TaskCreate */
+        TaskCreate: {
+            /** Details */
+            details?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Owner Id */
+            owner_id?: string | null;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** TaskList */
+        TaskList: {
+            /** Done Count */
+            done_count: number;
+            /** Open Count */
+            open_count: number;
+            /** Overdue Count */
+            overdue_count: number;
+            /** Tasks */
+            tasks: components["schemas"]["TaskResponse"][];
+        };
+        /** TaskPeople */
+        TaskPeople: {
+            /** People */
+            people: components["schemas"]["TaskPerson"][];
+        };
+        /** TaskPerson */
+        TaskPerson: {
+            /**
+             * Former
+             * @default false
+             */
+            former: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** TaskResponse */
+        TaskResponse: {
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit: boolean;
+            /**
+             * Can Remove
+             * @default false
+             */
+            can_remove: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            created_by?: components["schemas"]["TaskPerson"] | null;
+            /** Details */
+            details?: string | null;
+            /** Done At */
+            done_at?: string | null;
+            done_by?: components["schemas"]["TaskPerson"] | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Overdue
+             * @default false
+             */
+            overdue: boolean;
+            owner?: components["schemas"]["TaskPerson"] | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Status */
+            status: string;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Stop Name */
+            stop_name?: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * TaskUpdate
+         * @description Only the fields that are sent change; `due_date: null` clears the date.
+         */
+        TaskUpdate: {
+            /** Details */
+            details?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Owner Id */
+            owner_id?: string | null;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /**
          * TaxClassResponse
@@ -31865,6 +32269,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyProductionFeeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_company_reminder_company_task_reminders_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyReminderResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_company_reminder_company_task_reminders_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyReminderResponse"];
                 };
             };
             /** @description Validation Error */
@@ -42813,6 +43283,353 @@ export interface operations {
             };
         };
     };
+    get_project_reminder_projects__project_id__task_reminders_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectReminderResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_project_reminder_projects__project_id__task_reminders_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectReminderResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tasks_projects__project_id__tasks_get: {
+        parameters: {
+            query?: {
+                /** @description Only the tasks of this stop. */
+                stop_id?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_task_projects__project_id__tasks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_people_projects__project_id__tasks_people_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskPeople"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_starter_tasks_projects__project_id__tasks_starter_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarterResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_projects__project_id__tasks__task_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_done_projects__project_id__tasks__task_id__done_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_task_projects__project_id__tasks__task_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_projects__project_id__tasks__task_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_day_projects__project_id__time_day_get: {
         parameters: {
             query: {
@@ -45164,6 +45981,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_tasks_tasks_mine_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Only tasks of this project. */
+                project_id?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTasks"];
                 };
             };
             /** @description Validation Error */

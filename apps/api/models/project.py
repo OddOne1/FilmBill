@@ -28,6 +28,7 @@ place, which is the version of this rule a user ever sees.
 
 import uuid
 from datetime import date, datetime
+from datetime import time as dtime
 from decimal import Decimal
 from typing import Any, Optional
 
@@ -212,6 +213,11 @@ class Project(CompanyScoped, Base):
     overtime_factor: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, server_default="1.00")
     #: TT2: hours are recorded on this project at all (the Time tab and the overtime sheet exist).
     time_tracking: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    #: N2: this project's own daily task reminder. NULL = the company's
+    #: (time, time zone, days ahead); each can be overridden on its own.
+    task_reminder_time: Mapped[Optional[dtime]] = mapped_column(Time, nullable=True)
+    task_reminder_timezone: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    task_reminder_lead_days: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

@@ -1,9 +1,10 @@
 import type * as React from 'react'
-import { Bell, CalendarDays, CalendarRange, ListChecks, PiggyBank } from 'lucide-react'
+import { Bell, CalendarDays, CalendarRange, CheckSquare, ListChecks, PiggyBank } from 'lucide-react'
 import type { MessageKey } from '@/lib/i18n/keys'
 import { BudgetOverviewWidget } from '@/components/dashboard/widgets/budget-overview'
 import { CalendarWidget } from '@/components/dashboard/widgets/calendar'
 import { MyScheduleWidget } from '@/components/dashboard/widgets/my-schedule'
+import { MyTasksWidget } from '@/components/dashboard/widgets/my-tasks'
 import { NotificationsWidget } from '@/components/dashboard/widgets/notifications'
 import { TodosWidget } from '@/components/dashboard/widgets/todos'
 
@@ -28,6 +29,12 @@ export const WIDGET_VIEWS: Record<string, WidgetView> = {
     description: 'dashboard.widgetTodosText',
     icon: ListChecks,
     Component: TodosWidget,
+  },
+  my_tasks: {
+    title: 'tk.widgetTitle',
+    description: 'tk.widgetText',
+    icon: CheckSquare,
+    Component: MyTasksWidget,
   },
   notifications: {
     title: 'dashboard.widgetNotifications',

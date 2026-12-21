@@ -224,7 +224,9 @@ jobs:
           # the `-z` check below can print anything useful.
           PASSED=$(grep -oE '[0-9]+ passed' test-output.txt | grep -oE '[0-9]+' | head -1 || true)
           echo "Tests passed: ${PASSED:-0}"
-          # 5399, set at COMP2's close (2026-12-15): CI's own run on main passed
+          # 5642, set at N2's close (2026-12-21): CI's own run on main after N1 passed
+          # 5817 (N2 adds about 60 more), × 0.97 rounded up; it was 5399 at COMP2's close.
+          # 5399, was set at COMP2's close (2026-12-15): CI's own run on main passed
           # 5543, COMP1 and COMP2 add 23 more, × 0.97 rounded up. (5389 at
           # COMP1's close, 5167, set at MS's close
           # (2026-12-11): CI's own run on the stops, billing-plan
@@ -276,8 +278,8 @@ jobs:
           # It will NOT notice ten tests going missing; nothing this shape
           # can. It notices a collapse, which is what it is for. Per
           # CLAUDE.md, the closing commit of every phase moves it back up.
-          if [ -z "$PASSED" ] || [ "$PASSED" -lt 5399 ]; then
-            echo "::error::Expected at least 5399 passing tests, got ${PASSED:-0}."
+          if [ -z "$PASSED" ] || [ "$PASSED" -lt 5642 ]; then
+            echo "::error::Expected at least 5642 passing tests, got ${PASSED:-0}."
             exit 1
           fi
 
@@ -327,8 +329,9 @@ jobs:
           # floor in the step above — and with the same history: this was
           # 120 while the real count was 931, so seven eighths of the
           # real-database suite could have stopped running unnoticed.
-          if [ -z "$PASSED" ] || [ "$PASSED" -lt 3465 ]; then
-            echo "::error::Expected at least 3465 passing real-database tests, got ${PASSED:-0}. A real-database check that does not RUN is not a check."
+          # N2 closing (2026-12-21): 3804 passed on main after N1, × 0.97 rounded up = 3690 (was 3465).
+          if [ -z "$PASSED" ] || [ "$PASSED" -lt 3690 ]; then
+            echo "::error::Expected at least 3690 passing real-database tests, got ${PASSED:-0}. A real-database check that does not RUN is not a check."
             exit 1
           fi
           if [ -n "$SKIPPED" ] && [ "$SKIPPED" -gt 0 ]; then

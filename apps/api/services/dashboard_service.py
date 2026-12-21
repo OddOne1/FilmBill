@@ -88,6 +88,7 @@ REGISTRY: dict[str, Widget] = {
         Widget("notifications", "company.view", default_size="S", settings=(_ROWS,)),
         Widget("my_schedule", "company.view", default_size="S", settings=(_ROWS,)),
         Widget("todos", "company.view", default_size="S", settings=(Setting("rows", (3, 5, 10, 20), 5), _PROJECT)),
+        Widget("my_tasks", "tasks.view", default_size="S", settings=(Setting("rows", (3, 5, 10), 5), _PROJECT)),
         Widget("budget_overview", "budgets.view", default_size="S", settings=(Setting("rows", (3, 5, 10), 5), _PROJECT)),
         Widget(
             "calendar",
@@ -113,11 +114,11 @@ REGISTRY: dict[str, Widget] = {
 #: dropped, so one list can serve a role whose permissions differ by company
 #: settings. Roles missing here start with `_FALLBACK`.
 _DEFAULTS: dict[CompanyRole, tuple[str, ...]] = {
-    CompanyRole.owner: ("todos", "calendar", "budget_overview", "my_schedule", "notifications"),
-    CompanyRole.admin: ("todos", "calendar", "budget_overview", "my_schedule", "notifications"),
-    CompanyRole.producer: ("todos", "calendar", "budget_overview", "my_schedule", "notifications"),
+    CompanyRole.owner: ("todos", "my_tasks", "calendar", "budget_overview", "my_schedule", "notifications"),
+    CompanyRole.admin: ("todos", "my_tasks", "calendar", "budget_overview", "my_schedule", "notifications"),
+    CompanyRole.producer: ("todos", "my_tasks", "calendar", "budget_overview", "my_schedule", "notifications"),
     CompanyRole.accountant: ("todos", "calendar", "budget_overview", "notifications"),
-    CompanyRole.staff: ("calendar", "my_schedule", "notifications"),
+    CompanyRole.staff: ("my_tasks", "calendar", "my_schedule", "notifications"),
     CompanyRole.tax_advisor: ("notifications",),
 }
 _FALLBACK: tuple[str, ...] = ("notifications",)

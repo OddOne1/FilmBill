@@ -161,7 +161,7 @@ _SCOPED_PREFIXES = (
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
-    "/documents", "/quotes", "/quote-options", "/invoices", "/credit-notes",
+    "/documents", "/quotes", "/quote-options", "/invoices", "/credit-notes", "/tasks/mine",
 )
 
 
@@ -1044,6 +1044,21 @@ CASES: dict[str, object] = {
     "POST /projects/{project_id}/notes": {"body": {"body": "Stolen"}},
     "PATCH /projects/{project_id}/notes/{note_id}": {"body": {"body": "Stolen"}},
     "POST /projects/{project_id}/notes/{note_id}/remove": {"body": None},
+    # N2: tasks and the daily reminder. B's project and B's task. `/tasks/mine`
+    # names no row: it is the caller's own tasks, and A has none of B's.
+    "GET /projects/{project_id}/tasks": {"body": None},
+    "GET /projects/{project_id}/tasks/people": {"body": None},
+    "POST /projects/{project_id}/tasks": {"body": {"title": "Stolen"}},
+    "POST /projects/{project_id}/tasks/starter": {"body": None},
+    "PATCH /projects/{project_id}/tasks/{task_id}": {"body": {"title": "Stolen"}},
+    "POST /projects/{project_id}/tasks/{task_id}/done": {"body": None},
+    "POST /projects/{project_id}/tasks/{task_id}/reopen": {"body": None},
+    "POST /projects/{project_id}/tasks/{task_id}/remove": {"body": None},
+    "GET /tasks/mine": {"body": None},
+    "GET /company/task-reminders": {"body": None},
+    "PUT /company/task-reminders": {"body": {"time": "07:00:00", "lead_days": 1}},
+    "GET /projects/{project_id}/task-reminders": {"body": None},
+    "PUT /projects/{project_id}/task-reminders": {"body": {"lead_days": 3}},
     # D277: recurring invoices. The list names no row; a schedule and an invoice are B's.
     "GET /recurring-invoices": {"body": None},
     "POST /invoices/{doc_id}/recurring": {"body": {"every_months": 1, "first_run": "2030-01-01"}},
@@ -1131,6 +1146,7 @@ OTHER_COMPANY_ROWS = {
     "{deliverable_id}": "deliverable_in_b",
     "{order_id}": "purchase_order_in_b",
     "{note_id}": "note_in_b",
+    "{task_id}": "task_in_b",
     "{entry_id}": "time_entry_in_b",
     "{overtime_sheet_id}": "overtime_sheet_in_b",
     "{sheet_line_id}": "overtime_sheet_line_in_b",
@@ -1413,6 +1429,11 @@ def two_companies(pg_db):
 
     note_in_b = ProjectNote(company_id=company_b.id, project_id=project_in_b.id, body="Their secret note")
     pg_db.add(note_in_b)
+    # N2: and a task.
+    from apps.api.models.task import ProjectTask
+
+    task_in_b = ProjectTask(company_id=company_b.id, project_id=project_in_b.id, title="Their secret task", status="open")
+    pg_db.add(task_in_b)
     # TT1: B's person worked a day on B's strip.
     from datetime import time as _time
 
@@ -1456,6 +1477,7 @@ def two_companies(pg_db):
         "deliverable_in_b": deliverable_in_b,
         "purchase_order_in_b": purchase_order_in_b,
         "note_in_b": note_in_b,
+        "task_in_b": task_in_b,
         "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,
         "invoice_in_b": invoice_in_b,

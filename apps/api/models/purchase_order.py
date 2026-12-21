@@ -126,6 +126,11 @@ class PurchaseOrderLine(CompanyScoped, Base):
     line_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("budget_lines.id", ondelete="RESTRICT"), nullable=True
     )
+    #: The company tax code this line is taxed with (PO1b), or none: the
+    #: order is then net only. Never changes the commitment, which is net.
+    tax_code_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tax_codes.id", ondelete="RESTRICT"), nullable=True
+    )
 
     __table_args__ = (
         CheckConstraint("amount > 0", name="ck_purchase_order_lines_amount_positive"),
