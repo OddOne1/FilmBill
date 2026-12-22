@@ -24,6 +24,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from ..billing import documents as engine
+from ..billing.documents import letter as letter_engine
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.document_design import DocumentAsset, DocumentLayout, DocumentTheme
@@ -43,6 +44,17 @@ from ..schemas.document_design import (
     LayoutResponse,
     LayoutSummary,
     LayoutUpdate,
+    LetterAssignment,
+    LetterAssignmentList,
+    LetterBlockInfo,
+    LetterCatalog,
+    LetterDocTypeInfo,
+    LetterLayoutCreate,
+    LetterLayoutList,
+    LetterLayoutResponse,
+    LetterLayoutUpdate,
+    LetterPreviewRequest,
+    LetterUse,
     NamedToken,
     PreviewRequest,
     PreviewResponse,
@@ -53,7 +65,7 @@ from ..schemas.document_design import (
     ThemeResponse,
     ThemeUpdate,
 )
-from ..services import audit, document_design_service as service, document_images
+from ..services import audit, document_design_service as service, document_images, letter_layout_service as letters
 from ..services.document_pdf import pdf_from_rendered
 from ..services.pdf_service import PdfRenderError
 from .files import proxy_url_for
@@ -189,7 +201,8 @@ def _theme_or_404(db, membership, theme_id) -> DocumentTheme:
 
 def _layout_or_404(db, membership, layout_id) -> DocumentLayout:
     row = service.layout(db, membership, layout_id)
-    if row is None:
+    # A letter layout is not a sheet: the sheet routes do not know its shape.
+    if row is None or row.kind != "sheet":
         _not_found()
     return row
 
@@ -549,4 +562,244 @@ def preview_pdf(
         content=pdf,
         media_type="application/pdf",
         headers={"Content-Disposition": 'inline; filename="sheet-preview.pdf"', "Cache-Control": "no-store"},
+    )
+
+
+# ─── letter layouts: quotes, invoices, credit notes (DD2) ───────────────────
+
+
+def _letter_or_404(db, membership, letter_id) -> DocumentLayout:
+    row = letters.layout(db, membership, letter_id)
+    if row is None:
+        _not_found()
+    return row
+
+
+def _letter_responses(db: Session, membership: Membership, rows: list[DocumentLayout]) -> list[LetterLayoutResponse]:
+    names = _theme_names(db, membership, {r.theme_id for r in rows})
+    used = letters.assignments(db, membership)
+    return [
+        LetterLayoutResponse(
+            id=row.id,
+            name=row.name,
+            theme_id=row.theme_id,
+            theme_name=names.get(row.theme_id),
+            version=row.version,
+            is_active=row.is_active,
+            page=row.page,
+            blocks=row.rows,
+            used_for=[
+                LetterAssignment(doc_type=a.doc_type, language=a.language, layout_id=a.layout_id)
+                for a in used
+                if a.layout_id == row.id
+            ],
+            updated_at=row.updated_at,
+        )
+        for row in rows
+    ]
+
+
+def _letter(db: Session, membership: Membership, row: DocumentLayout) -> LetterLayoutResponse:
+    db.refresh(row)
+    return _letter_responses(db, membership, [row])[0]
+
+
+@router.get("/documents/letter/catalog", response_model=LetterCatalog)
+def letter_catalog(membership: Membership = Depends(require("design.view"))):
+    """The blocks a quote, invoice or credit note can be made of, which of
+    them each document cannot do without, and the standard page."""
+    return LetterCatalog(
+        blocks=[LetterBlockInfo(type=b.type, label=b.label, zone=b.zone) for b in letter_engine.BLOCKS.values()],
+        doc_types=[
+            LetterDocTypeInfo(
+                doc_type=doc_type,
+                required=list(letter_engine.required_blocks(doc_type)),
+                standard_blocks=letter_engine.default_layout(doc_type)["blocks"],
+            )
+            for doc_type in letter_engine.model.DOC_TYPES
+        ],
+        languages=list(letter_engine.model.LANGUAGES),
+        presets=list(letter_engine.PRESETS),
+    )
+
+
+@router.get("/documents/letter/layouts", response_model=LetterLayoutList)
+def list_letter_layouts(
+    include_archived: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.view")),
+):
+    rows = letters.layouts(db, membership, include_archived=include_archived)
+    return LetterLayoutList(layouts=_letter_responses(db, membership, rows))
+
+
+@router.post("/documents/letter/layouts", response_model=LetterLayoutResponse, status_code=status.HTTP_201_CREATED)
+def create_letter_layout(
+    body: LetterLayoutCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    _bounded(request)
+    actor = audit.actor_from(request, membership=membership)
+    payload = body.model_dump(mode="json")
+    payload["theme_id"] = body.theme_id
+    row = _run(db, lambda: letters.create(db, membership, payload, actor=actor))
+    return _letter(db, membership, row)
+
+
+@router.get("/documents/letter/layouts/{letter_id}", response_model=LetterLayoutResponse)
+def read_letter_layout(
+    letter_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(require("design.view"))
+):
+    return _letter(db, membership, _letter_or_404(db, membership, letter_id))
+
+
+@router.patch("/documents/letter/layouts/{letter_id}", response_model=LetterLayoutResponse)
+def update_letter_layout(
+    letter_id: uuid.UUID,
+    body: LetterLayoutUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    _bounded(request)
+    row = _letter_or_404(db, membership, letter_id)
+    actor = audit.actor_from(request, membership=membership)
+    changes = body.model_dump(mode="json", exclude_unset=True)
+    if changes.get("theme_id") is not None:
+        changes["theme_id"] = body.theme_id
+    _run(db, lambda: letters.update(db, membership, row, changes, actor=actor))
+    return _letter(db, membership, row)
+
+
+@router.post(
+    "/documents/letter/layouts/{letter_id}/duplicate",
+    response_model=LetterLayoutResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def duplicate_letter_layout(
+    letter_id: uuid.UUID,
+    body: LayoutDuplicate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _letter_or_404(db, membership, letter_id)
+    actor = audit.actor_from(request, membership=membership)
+    copy = _run(db, lambda: letters.duplicate(db, membership, row, body.name, actor=actor))
+    return _letter(db, membership, copy)
+
+
+@router.post("/documents/letter/layouts/{letter_id}/archive", response_model=LetterLayoutResponse)
+def archive_letter_layout(
+    letter_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _letter_or_404(db, membership, letter_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: letters.archive(db, membership, row, actor=actor))
+    return _letter(db, membership, row)
+
+
+@router.post("/documents/letter/layouts/{letter_id}/restore", response_model=LetterLayoutResponse)
+def restore_letter_layout(
+    letter_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _letter_or_404(db, membership, letter_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: letters.restore(db, membership, row, actor=actor))
+    return _letter(db, membership, row)
+
+
+@router.post("/documents/letter/layouts/{letter_id}/use", response_model=LetterLayoutResponse)
+def use_letter_layout(
+    letter_id: uuid.UUID,
+    body: LetterUse,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    """Print this document type with this layout from now on."""
+    row = _letter_or_404(db, membership, letter_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: letters.use(db, membership, row, body.doc_type, body.language, actor=actor))
+    return _letter(db, membership, row)
+
+
+def _assignment_list(db: Session, membership: Membership) -> LetterAssignmentList:
+    return LetterAssignmentList(
+        assignments=[
+            LetterAssignment(doc_type=a.doc_type, language=a.language, layout_id=a.layout_id)
+            for a in letters.assignments(db, membership)
+        ]
+    )
+
+
+@router.get("/documents/letter/assignments", response_model=LetterAssignmentList)
+def list_letter_assignments(
+    db: Session = Depends(get_db), membership: Membership = Depends(require("design.view"))
+):
+    return _assignment_list(db, membership)
+
+
+@router.post("/documents/letter/assignments/standard", response_model=LetterAssignmentList)
+def use_standard_letter_layout(
+    body: LetterUse,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    """Back to the standard page for this document type and language."""
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: letters.use_standard(db, membership, body.doc_type, body.language, actor=actor))
+    return _assignment_list(db, membership)
+
+
+def _letter_rendered(db: Session, membership: Membership, body: LetterPreviewRequest) -> engine.Rendered:
+    payload = body.model_dump(mode="json")
+    payload["theme_id"] = body.theme_id
+    try:
+        return letters.preview(db, membership, payload)
+    except service.DesignError as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from None
+    except LookupError:
+        _not_found()
+
+
+@router.post("/documents/letter/preview", response_model=PreviewResponse)
+def letter_preview(
+    body: LetterPreviewRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.view")),
+):
+    """An unsaved layout over an invented document, as the PDF would be made."""
+    _bounded(request)
+    rendered = _letter_rendered(db, membership, body)
+    return PreviewResponse(html=rendered.html, warnings=rendered.warnings)
+
+
+@router.post("/documents/letter/preview/pdf", responses={200: {"content": {"application/pdf": {}}}})
+def letter_preview_pdf(
+    body: LetterPreviewRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.view")),
+):
+    _bounded(request)
+    rendered = _letter_rendered(db, membership, body)
+    try:
+        pdf = pdf_from_rendered(rendered)
+    except PdfRenderError:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=PDF_FAILED) from None
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'inline; filename="layout-preview.pdf"', "Cache-Control": "no-store"},
     )

@@ -1,0 +1,286 @@
+"""Designing quote, invoice and credit note layouts through the API (DD2).
+
+Real Postgres, the real routes and the real finalize: a layout made over the
+API has to be the page Gotenberg is then asked to print. Only Gotenberg and S3
+are stood in for.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+
+from apps.api.billing.documents.letter import default_layout, required_blocks
+from apps.api.models.audit import AuditEvent
+from apps.api.models.document_design import DocumentLayout, DocumentLayoutAssignment
+
+from .test_quotes_api import (  # noqa: F401 — fixtures are used by name
+    _create,
+    _factors_budget,
+    _finalize,
+    _h,
+    gotenberg,
+    gotenberg_stub,
+    s3,
+    world,
+)
+
+BASE = "/documents/letter"
+GERMAN = {"Accept-Language": "de"}
+
+
+def _blocks(*, drop=(), doc_type="quote"):
+    return [
+        {"id": b["id"], "type": b["type"]}
+        for b in default_layout(doc_type)["blocks"]
+        if b["type"] not in drop
+    ]
+
+
+def _make(client, world, name="Our letter", expect=201, **body):
+    response = client.post(f"{BASE}/layouts", headers=_h(world), json={"name": name, **body})
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _use(client, world, layout_id, doc_type="quote", language=None, expect=200):
+    response = client.post(
+        f"{BASE}/layouts/{layout_id}/use", headers=_h(world), json={"doc_type": doc_type, "language": language}
+    )
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _assigned(client, world):
+    response = client.get(f"{BASE}/assignments", headers=_h(world))
+    assert response.status_code == 200, response.text
+    return {(a["doc_type"], a["language"]): a["layout_id"] for a in response.json()["assignments"]}
+
+
+def _print_quote(client, world, **body):
+    draft = _create(client, world, _factors_budget(client, world), **body)
+    return _finalize(client, world, draft["id"])
+
+
+def test_the_catalog_names_the_blocks_and_what_each_document_cannot_do_without(pg_client, world):
+    catalog = pg_client.get(f"{BASE}/catalog", headers=_h(world)).json()
+    assert {b["type"] for b in catalog["blocks"]} >= {"letterhead", "items_table", "footer_columns"}
+    by_type = {d["doc_type"]: d for d in catalog["doc_types"]}
+    assert set(by_type) == {"quote", "invoice", "credit_note"}
+    assert by_type["invoice"]["required"] == list(required_blocks("invoice"))
+    assert catalog["languages"] == ["de", "en"] and catalog["presets"] == ["din5008_b"]
+
+
+def test_a_new_layout_starts_as_a_copy_of_the_standard_page(pg_client, world):
+    made = _make(pg_client, world)
+    assert [b["type"] for b in made["blocks"]] == [b["type"] for b in default_layout("quote")["blocks"]]
+    assert made["version"] == 1 and made["used_for"] == [] and made["is_active"]
+    listed = pg_client.get(f"{BASE}/layouts", headers=_h(world)).json()["layouts"]
+    assert [row["id"] for row in listed] == [made["id"]]
+
+
+def test_a_layout_made_and_assigned_over_the_api_is_what_gets_printed(pg_client, world, s3, gotenberg_stub):
+    made = _make(pg_client, world, blocks=_blocks(drop=("payment_block", "signature")))
+    used = _use(pg_client, world, made["id"])
+    assert used["used_for"] == [{"doc_type": "quote", "language": None, "layout_id": made["id"]}]
+    _print_quote(pg_client, world)
+    page = gotenberg_stub["pages"][-1].decode()
+    assert 'class="items"' in page and 'class="block validity"' not in page
+
+
+def test_back_to_the_standard_page_prints_the_standard_page_again(pg_client, world, s3, gotenberg_stub):
+    made = _make(pg_client, world, blocks=_blocks(drop=("payment_block",)))
+    _use(pg_client, world, made["id"])
+    response = pg_client.post(f"{BASE}/assignments/standard", headers=_h(world), json={"doc_type": "quote"})
+    assert response.status_code == 200 and response.json() == {"assignments": []}
+    _print_quote(pg_client, world)
+    assert b'class="block validity"' in gotenberg_stub["pages"][-1]
+
+
+def test_choosing_another_layout_replaces_the_one_before_and_keeps_the_history(pg_client, world):
+    first, second = _make(pg_client, world, "First"), _make(pg_client, world, "Second")
+    _use(pg_client, world, first["id"])
+    _use(pg_client, world, first["id"], language="de")
+    _use(pg_client, world, second["id"])
+    assert _assigned(pg_client, world) == {("quote", None): second["id"], ("quote", "de"): first["id"]}
+    rows = world["db"].query(DocumentLayoutAssignment).filter(DocumentLayoutAssignment.language.is_(None)).all()
+    assert sorted((str(r.layout_id), r.is_active) for r in rows) == sorted(
+        [(first["id"], False), (second["id"], True)]
+    )
+    actions = {e.action for e in world["db"].query(AuditEvent).all()}
+    assert {"design_layout.created", "design_layout.assigned", "design_layout.unassigned"} <= actions
+
+
+def test_choosing_the_same_layout_twice_changes_nothing(pg_client, world):
+    made = _make(pg_client, world)
+    _use(pg_client, world, made["id"])
+    _use(pg_client, world, made["id"])
+    assert world["db"].query(DocumentLayoutAssignment).count() == 1
+
+
+def test_a_layout_cannot_be_used_for_a_document_it_cannot_print(pg_client, world):
+    made = _make(pg_client, world, blocks=_blocks(drop=("legal_notes",)))
+    refused = _use(pg_client, world, made["id"], doc_type="invoice", expect=422)
+    assert "Legal notes" in refused["detail"]
+    assert _assigned(pg_client, world) == {}
+    # A quote does not need them.
+    _use(pg_client, world, made["id"], doc_type="quote")
+
+
+def test_a_layout_in_use_cannot_be_changed_into_one_that_stops_finalizing(pg_client, world):
+    made = _make(pg_client, world)
+    _use(pg_client, world, made["id"])
+    response = pg_client.patch(
+        f"{BASE}/layouts/{made['id']}", headers=_h(world), json={"blocks": _blocks(drop=("items_table",))}
+    )
+    assert response.status_code == 422, response.text
+    assert "Items table" in response.json()["detail"]
+    stored = pg_client.get(f"{BASE}/layouts/{made['id']}", headers=_h(world)).json()
+    assert stored["version"] == 1 and "items_table" in [b["type"] for b in stored["blocks"]]
+
+
+def test_the_same_change_is_fine_while_nothing_uses_the_layout(pg_client, world):
+    made = _make(pg_client, world)
+    response = pg_client.patch(
+        f"{BASE}/layouts/{made['id']}", headers=_h(world), json={"blocks": _blocks(drop=("items_table",))}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["version"] == 2
+
+
+def test_a_save_over_someone_elses_save_is_refused(pg_client, world):
+    made = _make(pg_client, world)
+    ok = pg_client.patch(f"{BASE}/layouts/{made['id']}", headers=_h(world), json={"name": "A", "expected_version": 1})
+    assert ok.status_code == 200, ok.text
+    late = pg_client.patch(f"{BASE}/layouts/{made['id']}", headers=_h(world), json={"name": "B", "expected_version": 1})
+    assert late.status_code == 409 and "someone else" in late.json()["detail"]
+
+
+def test_a_layout_in_use_cannot_be_archived_and_an_archived_one_cannot_be_used(pg_client, world):
+    made = _make(pg_client, world)
+    _use(pg_client, world, made["id"], doc_type="invoice")
+    refused = pg_client.post(f"{BASE}/layouts/{made['id']}/archive", headers=_h(world))
+    assert refused.status_code == 422 and "used for invoices" in refused.json()["detail"]
+    german = pg_client.post(f"{BASE}/layouts/{made['id']}/archive", headers={**_h(world), **GERMAN})
+    assert german.json()["detail"].startswith("Das Layout „Our letter“ wird für Rechnungen verwendet.")
+
+    other = _make(pg_client, world, "Spare")
+    archived = pg_client.post(f"{BASE}/layouts/{other['id']}/archive", headers=_h(world))
+    assert archived.status_code == 200 and archived.json()["is_active"] is False
+    assert "archived" in _use(pg_client, world, other["id"], expect=422)["detail"]
+    assert [r["id"] for r in pg_client.get(f"{BASE}/layouts", headers=_h(world)).json()["layouts"]] == [made["id"]]
+    restored = pg_client.post(f"{BASE}/layouts/{other['id']}/restore", headers=_h(world))
+    assert restored.status_code == 200 and restored.json()["is_active"] is True
+
+
+def test_the_missing_block_sentence_is_german_for_a_german_reader(pg_client, world):
+    # Two problems at once: joined first and translated after, neither would be.
+    made = _make(pg_client, world, blocks=_blocks(drop=("legal_notes", "payment_block")))
+    response = pg_client.post(
+        f"{BASE}/layouts/{made['id']}/use", headers={**_h(world), **GERMAN}, json={"doc_type": "invoice"}
+    )
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert "fehlt der Block „Rechtliche Hinweise“" in detail and "fehlt der Block „Zahlungsinformationen“" in detail
+
+
+def test_names_are_unique_and_a_duplicate_gets_its_own(pg_client, world):
+    made = _make(pg_client, world)
+    assert "name" in _make(pg_client, world, "our  LETTER", expect=409)["detail"]
+    copy = pg_client.post(f"{BASE}/layouts/{made['id']}/duplicate", headers=_h(world), json={})
+    assert copy.status_code == 201, copy.text
+    assert copy.json()["name"] != made["name"] and copy.json()["blocks"] == made["blocks"]
+
+
+def test_sheet_screens_never_see_letter_layouts(pg_client, world):
+    made = _make(pg_client, world)
+    listed = pg_client.get("/documents/layouts?include_archived=true", headers=_h(world)).json()["layouts"]
+    assert made["id"] not in [row["id"] for row in listed]
+    assert pg_client.get(f"/documents/layouts/{made['id']}", headers=_h(world)).status_code == 404
+    assert pg_client.patch(
+        f"/documents/layouts/{made['id']}", headers=_h(world), json={"name": "Sheet"}
+    ).status_code == 404
+
+
+def test_letter_routes_never_see_sheet_layouts(pg_client, world):
+    sheet = DocumentLayout(
+        company_id=world["company"].id, name="Sheet", name_key="sheet", kind="sheet", page={}, rows=[]
+    )
+    world["db"].add(sheet)
+    world["db"].commit()
+    assert pg_client.get(f"{BASE}/layouts/{sheet.id}", headers=_h(world)).status_code == 404
+    _use(pg_client, world, str(sheet.id), expect=404)
+
+
+@pytest.mark.parametrize("doc_type", ["quote", "invoice", "credit_note"])
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_the_preview_shows_the_unsaved_page_under_the_companys_own_letterhead(pg_client, world, doc_type, language):
+    response = pg_client.post(
+        f"{BASE}/preview", headers=_h(world), json={"doc_type": doc_type, "language": language}
+    )
+    assert response.status_code == 200, response.text
+    html = response.json()["html"]
+    assert "YON Studio OG" in html and 'class="items"' in html
+    assert ("Kamerapaket" if language == "de" else "Camera package") in html
+    assert world["db"].query(DocumentLayout).count() == 0  # a preview saves nothing
+
+
+def test_the_preview_follows_the_blocks_it_is_given(pg_client, world):
+    full = pg_client.post(f"{BASE}/preview", headers=_h(world), json={}).json()["html"]
+    without = pg_client.post(
+        f"{BASE}/preview", headers=_h(world), json={"blocks": _blocks(drop=("payment_block",))}
+    ).json()["html"]
+    assert 'class="block validity"' in full and 'class="block validity"' not in without
+
+
+def test_the_preview_says_which_block_is_missing(pg_client, world):
+    response = pg_client.post(
+        f"{BASE}/preview", headers=_h(world), json={"blocks": _blocks(drop=("totals",))}
+    )
+    assert response.status_code == 422 and "Totals" in response.json()["detail"]
+
+
+def test_the_preview_as_pdf_sends_the_page_to_gotenberg(pg_client, world, gotenberg_stub):
+    response = pg_client.post(f"{BASE}/preview/pdf", headers=_h(world), json={"doc_type": "invoice"})
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/pdf"
+    assert b'class="items"' in gotenberg_stub["pages"][-1]
+
+
+def test_who_may_look_and_who_may_change(pg_client, world):
+    """design.edit is the people who make the paper go out; a refusal is the
+    same 404 as no membership (`require`)."""
+    made = _make(pg_client, world)
+    seen, changed = set(), set()
+    for role in world["people"]:
+        if pg_client.get(f"{BASE}/layouts", headers=_h(world, role)).status_code == 200:
+            seen.add(role)
+        status = pg_client.post(
+            f"{BASE}/layouts/{made['id']}/use", headers=_h(world, role), json={"doc_type": "quote"}
+        ).status_code
+        assert status in (200, 404), (role, status)
+        if status == 200:
+            changed.add(role)
+    assert changed == {"owner", "admin", "producer"}
+    assert changed < seen and "tax_advisor" not in seen
+
+
+def test_another_companys_layout_and_theme_are_not_found(pg_client, world):
+    made = _make(pg_client, world)
+    foreign = DocumentLayout(
+        company_id=world["other"].id, name="Foreign", name_key="foreign", kind="letter",
+        page={"preset": "din5008_b"}, rows=default_layout("quote")["blocks"],
+    )
+    world["db"].add(foreign)
+    world["db"].commit()
+    for method, path in (
+        ("get", f"{BASE}/layouts/{foreign.id}"),
+        ("post", f"{BASE}/layouts/{foreign.id}/archive"),
+    ):
+        assert getattr(pg_client, method)(path, headers=_h(world)).status_code == 404
+    _use(pg_client, world, str(foreign.id), expect=404)
+    missing = pg_client.patch(
+        f"{BASE}/layouts/{made['id']}", headers=_h(world), json={"theme_id": str(uuid.uuid4())}
+    )
+    assert missing.status_code == 404

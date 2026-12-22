@@ -32,6 +32,7 @@ PRESETS = ("din5008_b",)
 DEFAULT_PRESET = "din5008_b"
 
 DOC_TYPES = ("quote", "invoice", "credit_note")
+LANGUAGES = ("de", "en")
 
 DOC_NAMES = {"quote": "quote", "invoice": "invoice", "credit_note": "credit note"}
 
@@ -101,7 +102,7 @@ def layout_problems(layout: Any, doc_type: str | None, labels: dict[str, str]) -
             what = (
                 "It prints something the law requires on an invoice or credit note, so it cannot be removed."
                 if doc_type != "quote" and kind not in ("letterhead", "items_table", "totals", "document_title")
-                else "A " + doc + " cannot be printed without it."
+                else "The document cannot be printed without it."
             )
             problems.append(f"The layout for a {doc} is missing the {labels[kind]} block. {what}")
     return problems

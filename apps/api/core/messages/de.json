@@ -265,7 +265,26 @@
   "A reply goes to the first note of a conversation, not to another reply.": "Eine Antwort geht an die erste Notiz einer Unterhaltung, nicht an eine andere Antwort.",
   "Only owners, admins, accountants and producers can write a management-only note.": "Nur Inhaber:innen, Administrator:innen, Buchhaltung und Produktionsleitung können eine Notiz nur für die Leitung schreiben.",
   "Only the person who wrote a note can change it.": "Nur die Person, die eine Notiz geschrieben hat, kann sie ändern.",
-  "Only the person who wrote a note, or an owner or admin, can remove it.": "Nur die Person, die eine Notiz geschrieben hat, oder Inhaberschaft und Administration können sie entfernen."
+  "Only the person who wrote a note, or an owner or admin, can remove it.": "Nur die Person, die eine Notiz geschrieben hat, oder Inhaberschaft und Administration können sie entfernen.",
+  "The layout “{name}” is used for {types}. Choose another layout or the standard one for them first.": "Das Layout „{name}“ wird für {types} verwendet. Zuerst dafür ein anderes Layout oder das Standardlayout wählen.",
+  "quotes": "Angebote",
+  "invoices": "Rechnungen",
+  "credit notes": "Gutschriften",
+  "This layout is archived. Restore it before changing it.": "Dieses Layout ist archiviert. Vor dem Ändern wiederherstellen.",
+  "This layout is archived. Restore it before using it.": "Dieses Layout ist archiviert. Vor dem Verwenden wiederherstellen.",
+  "This layout was saved by someone else while you were editing it. Reload it to see their changes, then make yours again.": "Dieses Layout wurde während der Bearbeitung von jemand anderem gespeichert. Neu laden, um die Änderungen zu sehen, und die eigenen dann erneut vornehmen.",
+  "Someone else chose a layout for this document type at the same moment. Reload and look again.": "Für diesen Dokumenttyp wurde im selben Moment ein anderes Layout gewählt. Neu laden und noch einmal prüfen.",
+  "Another layout already has this name. Choose a different name.": "Ein anderes Layout hat bereits diesen Namen. Einen anderen Namen wählen.",
+  "The layout is not readable. Open it in the designer and save it again.": "Das Layout ist nicht lesbar. Im Designer öffnen und neu speichern.",
+  "This layout is not a letter layout, so it cannot be used for a quote, invoice or credit note.": "Dies ist kein Brieflayout und kann daher nicht für Angebote, Rechnungen oder Gutschriften verwendet werden.",
+  "The layout's envelope window is not one FilmBill knows. Choose DIN 5008 Form B.": "Das Fensterkuvert-Format des Layouts ist FilmBill unbekannt. DIN 5008 Form B wählen.",
+  "The layout has no blocks. Add at least the letterhead and the items table.": "Das Layout hat keine Blöcke. Mindestens Briefkopf und Positionstabelle hinzufügen.",
+  "Block {number} is not a block FilmBill knows. Remove it.": "Block {number} ist FilmBill unbekannt. Bitte entfernen.",
+  "The {block} block has no unique id. Save the layout again in the designer.": "Der Block „{block}“ hat keine eindeutige Kennung. Das Layout im Designer neu speichern.",
+  "The layout has the {block} block twice. A letter has only one.": "Der Block „{block}“ kommt im Layout zweimal vor. Ein Brief hat ihn nur einmal.",
+  "The letterhead has to be the first block, because it holds the address window.": "Der Briefkopf muss der erste Block sein, weil er das Adressfenster enthält.",
+  "The layout for a {doc} is missing the {block} block. It prints something the law requires on an invoice or credit note, so it cannot be removed.": "Im Layout für {doc} fehlt der Block „{block}“. Er druckt gesetzlich vorgeschriebene Angaben und kann nicht entfernt werden.",
+  "The layout for a {doc} is missing the {block} block. The document cannot be printed without it.": "Im Layout für {doc} fehlt der Block „{block}“. Ohne ihn kann das Dokument nicht gedruckt werden."
  },
  "words": {
   "quote": "Angebot",
@@ -295,6 +314,18 @@
   "active": "aktiv",
   "person": "Person",
   "organisation": "Organisation",
-  "department": "Abteilung"
+  "department": "Abteilung",
+  "Letterhead and address window": "Briefkopf und Adressfenster",
+  "Title": "Titel",
+  "Correction note": "Korrekturhinweis",
+  "Billing line": "Abrechnungszeile",
+  "Introduction": "Einleitung",
+  "Items table": "Positionstabelle",
+  "Totals": "Summen",
+  "Legal notes": "Rechtliche Hinweise",
+  "Payment information": "Zahlungsinformationen",
+  "Closing text": "Schlusstext",
+  "Signature": "Unterschrift",
+  "Footer (company, legal, bank)": "Fußzeile (Firma, Rechtliches, Bank)"
  }
 }

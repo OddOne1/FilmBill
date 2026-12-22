@@ -31,6 +31,8 @@ from decimal import Decimal
 import pytest
 from fastapi.openapi.utils import get_openapi
 
+from apps.api.billing.documents.letter import default_layout
+from apps.api.models.document_design import DocumentLayout
 from apps.api.models.party import PartyVatCheck
 
 from apps.api.models.company import CompanyRole
@@ -920,6 +922,19 @@ CASES: dict[str, object] = {
     "POST /documents/layouts/{layout_id}/duplicate": {"body": {}},
     "POST /documents/layouts/{layout_id}/archive": {"body": None},
     "POST /documents/layouts/{layout_id}/restore": {"body": None},
+    "GET /documents/letter/catalog": {"body": None},
+    "GET /documents/letter/layouts": {"body": None},
+    "POST /documents/letter/layouts": {"body": {"name": "Stolen letter"}},
+    "GET /documents/letter/layouts/{letter_id}": {"body": None},
+    "PATCH /documents/letter/layouts/{letter_id}": {"body": {"name": "Stolen"}},
+    "POST /documents/letter/layouts/{letter_id}/duplicate": {"body": {}},
+    "POST /documents/letter/layouts/{letter_id}/archive": {"body": None},
+    "POST /documents/letter/layouts/{letter_id}/restore": {"body": None},
+    "POST /documents/letter/layouts/{letter_id}/use": {"body": {"doc_type": "quote"}},
+    "GET /documents/letter/assignments": {"body": None},
+    "POST /documents/letter/assignments/standard": {"body": {"doc_type": "quote"}},
+    "POST /documents/letter/preview": {"body": {}},
+    "POST /documents/letter/preview/pdf": {"body": {}},
     "GET /documents/assets": {"body": None},
     # Not `_TINY_PNG`: its data stream is broken (Pillow refuses to decode
     # it), which the device case never noticed because it always expects
@@ -1135,6 +1150,7 @@ OTHER_COMPANY_ROWS = {
     "{attachment_id}": "attachment_in_b",
     "{theme_id}": "theme_in_b",
     "{layout_id}": "layout_in_b",
+    "{letter_id}": "letter_layout_in_b",
     "{asset_id}": "asset_in_b",
     "{sheet_id}": "call_sheet_in_b",
     "{quote_id}": "quote_in_b",
@@ -1358,6 +1374,13 @@ def two_companies(pg_db):
     theme_in_b = make_document_theme(pg_db, company_b, name="Their style")
     layout_in_b = make_document_layout(pg_db, company_b, name="Their sheet", theme=theme_in_b)
     asset_in_b = make_document_asset(pg_db, company_b)
+    # DD2: B's letter layout (its own kind; the sheet one above 404s there anyway).
+    letter_layout_in_b = DocumentLayout(
+        company_id=company_b.id, name="Their letter", name_key="their letter", kind="letter",
+        page={"preset": "din5008_b"}, rows=default_layout("quote")["blocks"],
+    )
+    pg_db.add(letter_layout_in_b)
+    pg_db.commit()
     # C1: B's call sheet on B's strip, with a released revision 1.
     from types import SimpleNamespace
 
@@ -1487,6 +1510,7 @@ def two_companies(pg_db):
         "revision_number_in_b": SimpleNamespace(id=1),
         "theme_in_b": theme_in_b,
         "layout_in_b": layout_in_b,
+        "letter_layout_in_b": letter_layout_in_b,
         "asset_in_b": asset_in_b,
         "location_in_b": location_in_b,
         "stay_in_b": stay_in_b,

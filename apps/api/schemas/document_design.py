@@ -295,3 +295,104 @@ class DesignCatalog(BaseModel):
     default_page: LayoutPage
     sample_sizes: list[int]
     max_depth: int
+
+
+# ─── letter layouts (DD2): quotes, invoices, credit notes ───────────────────
+
+LetterDocType = Literal["quote", "invoice", "credit_note"]
+LetterLanguage = Literal["de", "en"]
+
+
+class LetterBlockContent(BaseModel):
+    id: str = Field(max_length=64)
+    type: str = Field(max_length=32)
+
+
+class LetterPage(BaseModel):
+    preset: str = Field(default="din5008_b", max_length=32)
+
+
+class LetterLayoutCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120)
+    theme_id: Optional[uuid.UUID] = None
+    page: Optional[LetterPage] = None
+    #: Left out: a copy of the standard page.
+    blocks: Optional[list[LetterBlockContent]] = Field(default=None, max_length=40)
+
+
+class LetterLayoutUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    theme_id: Optional[uuid.UUID] = None
+    page: Optional[LetterPage] = None
+    blocks: Optional[list[LetterBlockContent]] = Field(default=None, max_length=40)
+    expected_version: Optional[int] = None
+
+
+class LetterUse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doc_type: LetterDocType
+    #: Left out: every language that has no layout of its own.
+    language: Optional[LetterLanguage] = None
+
+
+class LetterAssignment(BaseModel):
+    doc_type: LetterDocType
+    language: Optional[LetterLanguage]
+    layout_id: uuid.UUID
+
+
+class LetterAssignmentList(BaseModel):
+    assignments: list[LetterAssignment]
+
+
+class LetterLayoutResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+    theme_id: Optional[uuid.UUID]
+    theme_name: Optional[str]
+    version: int
+    is_active: bool
+    page: LetterPage
+    blocks: list[LetterBlockContent]
+    used_for: list[LetterAssignment]
+    updated_at: dt.datetime
+
+
+class LetterLayoutList(BaseModel):
+    layouts: list[LetterLayoutResponse]
+
+
+class LetterBlockInfo(BaseModel):
+    type: str
+    label: str
+    zone: Literal["head", "body", "footer"]
+
+
+class LetterDocTypeInfo(BaseModel):
+    doc_type: LetterDocType
+    #: The block types a layout for this document cannot do without.
+    required: list[str]
+    standard_blocks: list[LetterBlockContent]
+
+
+class LetterCatalog(BaseModel):
+    blocks: list[LetterBlockInfo]
+    doc_types: list[LetterDocTypeInfo]
+    languages: list[LetterLanguage]
+    presets: list[str]
+
+
+class LetterPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doc_type: LetterDocType = "quote"
+    language: LetterLanguage = "de"
+    theme_id: Optional[uuid.UUID] = None
+    page: Optional[LetterPage] = None
+    #: Left out: the standard page.
+    blocks: Optional[list[LetterBlockContent]] = Field(default=None, max_length=40)

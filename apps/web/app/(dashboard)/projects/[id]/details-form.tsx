@@ -36,9 +36,15 @@ export function ProjectDetailsForm({
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
 
-  React.useEffect(() => {
+  // A saved or another project drops the draft. Done while rendering, not in
+  // an effect: an effect also runs after the first draw, and wiped whatever
+  // was typed in between.
+  const shown = `${project.id}:${project.updated_at}`
+  const [draftFor, setDraftFor] = React.useState(shown)
+  if (draftFor !== shown) {
+    setDraftFor(shown)
     setDraft({})
-  }, [project.id, project.updated_at])
+  }
 
   React.useEffect(() => {
     if (!canEdit || !canViewParties) return
