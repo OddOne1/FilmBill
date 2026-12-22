@@ -80,7 +80,12 @@ def _content(blocks: list, page: Optional[dict]) -> dict:
     """What is stored: the preset and the blocks, without the block settings
     no renderer reads yet."""
     stored = [
-        {"id": str(b.get("id") or ""), "type": b.get("type"), "settings": {}}
+        {
+            "id": str(b.get("id") or ""),
+            "type": b.get("type"),
+            "settings": {},
+            **({"place": dict(b["place"])} if b.get("place") else {}),
+        }
         for b in blocks
     ]
     preset = (page or {}).get("preset") or letter_engine.model.DEFAULT_PRESET

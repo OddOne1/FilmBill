@@ -10,7 +10,7 @@ Pure, like the rest of `billing/documents`: no database, no web framework,
 no network.
 """
 
-from . import model
+from . import grid, model
 from .blocks import BLOCKS, LABELS as BLOCK_LABELS, LetterBlock
 from .default import default_layout
 from .model import PRESETS, SCHEMA_VERSION, layout_problems, required_blocks

@@ -49,6 +49,7 @@ from ..schemas.document_design import (
     LetterBlockInfo,
     LetterCatalog,
     LetterDocTypeInfo,
+    LetterGrid,
     LetterLayoutCreate,
     LetterLayoutList,
     LetterLayoutResponse,
@@ -642,7 +643,11 @@ def letter_catalog(membership: Membership = Depends(require("design.view"))):
     """The blocks a quote, invoice or credit note can be made of, which of
     them each document cannot do without, and the standard page."""
     return LetterCatalog(
-        blocks=[LetterBlockInfo(type=b.type, label=b.label, zone=b.zone) for b in letter_engine.BLOCKS.values()],
+        grid=LetterGrid(columns=letter_engine.grid.COLUMNS, row_mm=letter_engine.grid.ROW_MM),
+        blocks=[
+            LetterBlockInfo(type=b.type, label=b.label, zone=b.zone, movable=b.type not in letter_engine.grid.FIXED)
+            for b in letter_engine.BLOCKS.values()
+        ],
         doc_types=[
             LetterDocTypeInfo(
                 doc_type=doc_type,

@@ -284,3 +284,47 @@ def test_another_companys_layout_and_theme_are_not_found(pg_client, world):
         f"{BASE}/layouts/{made['id']}", headers=_h(world), json={"theme_id": str(uuid.uuid4())}
     )
     assert missing.status_code == 404
+
+
+def _placed(places):
+    return [{**b, **({"place": places[b["type"]]} if b["type"] in places else {})} for b in _blocks()]
+
+
+BESIDE = {
+    "totals": {"x": 6, "y": 0, "w": 6, "h": 6},
+    "legal_notes": {"x": 0, "y": 0, "w": 6, "h": 2},
+    "payment_block": {"x": 0, "y": 2, "w": 6, "h": 4},
+    "closing_text": {"x": 0, "y": 7, "w": 8, "h": 2},
+    "signature": {"x": 8, "y": 7, "w": 4, "h": 2},
+}
+
+
+def test_placed_blocks_are_stored_and_printed_where_they_were_put(pg_client, world, s3, gotenberg_stub):
+    made = _make(pg_client, world, blocks=_placed(BESIDE))
+    assert {b["type"]: b["place"] for b in made["blocks"] if b["place"]} == BESIDE
+    _use(pg_client, world, made["id"])
+    quote = _print_quote(pg_client, world)
+    page = gotenberg_stub["pages"][-1].decode()
+    assert "grid-column:7/span 6" in page  # the totals, on the right
+    # The finalized document keeps its places when the layout changes later.
+    changed = pg_client.patch(f"{BASE}/layouts/{made['id']}", headers=_h(world), json={"blocks": _blocks()})
+    assert changed.status_code == 200, changed.text
+    shown = pg_client.get(f"/quotes/{quote['id']}/preview", headers=_h(world))
+    assert shown.status_code == 200 and "grid-column:7/span 6" in shown.json()["html"]
+
+
+def test_overlapping_blocks_cannot_be_saved(pg_client, world):
+    overlapping = {**BESIDE, "signature": {"x": 6, "y": 0, "w": 6, "h": 2}}
+    refused = pg_client.post(
+        f"{BASE}/layouts", headers={**_h(world), **GERMAN}, json={"name": "O", "blocks": _placed(overlapping)}
+    )
+    assert refused.status_code == 422, refused.text
+    assert "überlappen" in refused.json()["detail"]
+    assert world["db"].query(DocumentLayout).count() == 0
+
+
+def test_the_catalog_says_what_can_be_moved_and_how_big_the_grid_is(pg_client, world):
+    catalog = pg_client.get(f"{BASE}/catalog", headers=_h(world)).json()
+    assert catalog["grid"] == {"columns": 12, "row_mm": 5}
+    fixed = {b["type"] for b in catalog["blocks"] if not b["movable"]}
+    assert fixed == {"letterhead", "items_table", "footer_columns"}

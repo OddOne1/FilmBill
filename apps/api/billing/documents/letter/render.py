@@ -15,6 +15,7 @@ from ..quote import labels as L
 from ..quote.render import PAGE, QuoteAssets, _css, footer_html
 from ..render import LayoutRefused, Rendered
 from ..theme import resolve_theme
+from . import grid
 from .blocks import BLOCKS, LABELS, LetterContext
 from .model import layout_problems
 
@@ -38,21 +39,22 @@ def render_letter(
     resolved = resolve_theme(theme)
     ctx = LetterContext.of(data, resolved, assets)
     head = ""
-    body: list[str] = []
+    printed: dict[str, str] = {}
     for block in layout["blocks"]:
         kind = BLOCKS[block["type"]]
         if kind.zone == "head":
             head = kind.render(ctx)
         elif kind.zone == "body":
-            body.append(kind.render(ctx))
+            printed[block["type"]] = kind.render(ctx)
+    markup, grid_css = _body(layout["blocks"], printed)
     has_footer = any(block["type"] == "footer_columns" for block in layout["blocks"])
     watermark = (
         f'<div class="watermark">{escape(L.label("draft_watermark", ctx.lang))}</div>' if data.get("draft") else ""
     )
     html = (
         f'<!doctype html>\n<html lang="{ctx.lang}"><head><meta charset="utf-8"><title>{escape(ctx.title)}</title>'
-        f"<style>{_css(resolved, fonts or {})}</style></head><body>{watermark}"
-        f'<div class="page">{head}<div class="body">{"".join(body)}</div></div></body></html>'
+        f"<style>{_css(resolved, fonts or {})}{grid_css}</style></head><body>{watermark}"
+        f'<div class="page">{head}<div class="body">{markup}</div></div></body></html>'
     )
     return Rendered(
         html=html,
@@ -60,3 +62,20 @@ def render_letter(
         geometry=PAGE,
         warnings=list(dict.fromkeys(resolved.warnings)),
     )
+
+
+def _body(blocks: list[dict], printed: dict[str, str]) -> tuple[str, str]:
+    """The body's markup, and the extra stylesheet it needs (none unless a
+    zone places its blocks)."""
+    above, below = grid.zones(blocks)
+    parts: list[str] = []
+    css = ""
+    for zone, table in ((above, True), (below, False)):
+        if grid.is_placed(zone):
+            parts.append(grid.render_zone([(b, printed[b["type"]]) for b in zone]))
+            css = grid.CSS
+        else:
+            parts.extend(printed[b["type"]] for b in zone)
+        if table and "items_table" in printed:
+            parts.append(printed["items_table"])
+    return "".join(parts), css
