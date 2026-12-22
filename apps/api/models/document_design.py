@@ -1,6 +1,6 @@
 """Document themes, layouts and images (D1).
 
-Three company-scoped tables, none ever deleted (`is_active` archives a theme
+Company-scoped tables, none ever deleted (`is_active` archives a theme
 or a layout and removes an image):
 
 * `document_themes` — the palette, the two font roles and the seven named
@@ -14,6 +14,9 @@ or a layout and removes an image):
   for a document type and language. NULL language means "any language"; at
   most one active row per company, type and language. No row means the
   built-in default layout (`billing/documents/letter/default.py`).
+* `document_theme_favourites` (DD2) — the theme a company prefers for one
+  document type. A layout's own theme wins over it; it wins over the
+  company's default theme. At most one active row per company and type.
 * `document_assets` — images for logos and free text: PNG, JPEG or WebP,
   decoded and re-encoded by the server; never an SVG (an SVG can name
   outside URLs). The bytes live in the bucket; the row says what they are.
@@ -49,6 +52,8 @@ except ImportError:  # pragma: no cover
 
 
 LAYOUT_KINDS: tuple[str, ...] = ("sheet", "letter")
+#: The document types a theme can be the favourite for.
+FAVOURITE_TYPES: tuple[str, ...] = ("quote", "invoice", "credit_note", "call_sheet")
 
 
 class DocumentTheme(CompanyScoped, Base):
@@ -177,4 +182,34 @@ class DocumentLayoutAssignment(CompanyScoped, Base):
             postgresql_where=text("is_active"),
         ),
         Index("ix_document_layout_assignments_layout", "layout_id"),
+    )
+
+
+class DocumentThemeFavourite(CompanyScoped, Base):
+    __tablename__ = "document_theme_favourites"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    doc_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    theme_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("document_themes.id", ondelete="RESTRICT"), nullable=False
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "doc_type IN ('quote', 'invoice', 'credit_note', 'call_sheet')",
+            name="ck_document_theme_favourites_type",
+        ),
+        Index(
+            "uq_document_theme_favourites_active",
+            "company_id",
+            "doc_type",
+            unique=True,
+            postgresql_where=text("is_active"),
+        ),
+        Index("ix_document_theme_favourites_theme", "theme_id"),
     )

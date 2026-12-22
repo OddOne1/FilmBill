@@ -56,6 +56,7 @@ from ..schemas.document_design import (
     LetterPreviewRequest,
     LetterUse,
     NamedToken,
+    ThemeFavourite,
     PreviewRequest,
     PreviewResponse,
     ThemeContent,
@@ -115,6 +116,7 @@ def _bounded(request: Request) -> None:
 
 def _themes(db: Session, membership: Membership, rows: list[DocumentTheme]) -> list[ThemeResponse]:
     users = service.theme_users(db, membership.company_id, [r.id for r in rows])
+    favourites = service.favourite_types(db, membership.company_id, [r.id for r in rows])
     return [
         ThemeResponse(
             id=row.id,
@@ -126,6 +128,7 @@ def _themes(db: Session, membership: Membership, rows: list[DocumentTheme]) -> l
             is_active=row.is_active,
             schema_version=row.schema_version,
             used_by=users.get(row.id, []),
+            favourite_for=favourites.get(row.id, []),
             created_at=row.created_at,
             updated_at=row.updated_at,
         )
@@ -314,6 +317,36 @@ def make_default_theme(
     _run(db, lambda: service.make_default(db, membership, row, actor=actor))
     db.refresh(row)
     return _themes(db, membership, [row])[0]
+
+
+@router.post("/documents/themes/{theme_id}/favourite", response_model=ThemeResponse)
+def make_favourite_theme(
+    theme_id: uuid.UUID,
+    body: ThemeFavourite,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    """The theme this document type is printed with, unless its layout names
+    its own. One per company and type."""
+    row = _theme_or_404(db, membership, theme_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: service.set_favourite(db, membership, row, body.doc_type, actor=actor))
+    db.refresh(row)
+    return _themes(db, membership, [row])[0]
+
+
+@router.post("/documents/theme-favourites/clear", response_model=ThemeList)
+def clear_favourite_theme(
+    body: ThemeFavourite,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    """Back to the company's default theme for this document type."""
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: service.clear_favourite(db, membership, body.doc_type, actor=actor))
+    return ThemeList(themes=_themes(db, membership, service.themes(db, membership)))
 
 
 @router.post("/documents/themes/{theme_id}/archive", response_model=ThemeResponse)

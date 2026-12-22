@@ -22,13 +22,22 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..billing import documents as engine
 from ..billing.documents import letter as letter_engine
 from ..config import settings as app_settings
 from ..models.company import Company
-from ..models.document_design import DocumentAsset, DocumentLayout, DocumentLayoutAssignment, DocumentTheme
+from ..core.i18n import tr
+from ..models.document_design import (
+    FAVOURITE_TYPES,
+    DocumentAsset,
+    DocumentLayout,
+    DocumentLayoutAssignment,
+    DocumentTheme,
+    DocumentThemeFavourite,
+)
 from ..models.site_settings import SiteSettings
 from . import audit, document_images, s3_service
 from .document_fonts import bundled_fonts
@@ -36,6 +45,7 @@ from .permissions import scoped
 
 THEME_FIELDS = ("name", "palette", "fonts", "text_styles", "is_default", "is_active")
 LAYOUT_FIELDS = ("name", "kind", "theme_id", "version", "is_active", "block_count")
+FAVOURITE_FIELDS = ("doc_type", "theme_id", "is_active")
 ASSET_FIELDS = ("s3_key", "content_type", "bytes", "width", "height", "sha256", "alt_text", "is_active")
 
 
@@ -81,6 +91,90 @@ def default_theme_row(db: Session, company_id: uuid.UUID) -> Optional[DocumentTh
             DocumentTheme.is_active.is_(True),
         )
         .first()
+    )
+
+
+def theme_row_for(db: Session, company_id: uuid.UUID, doc_type: str) -> Optional[DocumentTheme]:
+    """The theme a document of this type is printed with when its layout
+    names none: the company's favourite for the type, else its default."""
+    favourite = (
+        db.query(DocumentTheme)
+        .join(DocumentThemeFavourite, DocumentThemeFavourite.theme_id == DocumentTheme.id)
+        .filter(
+            DocumentThemeFavourite.company_id == company_id,
+            DocumentThemeFavourite.doc_type == doc_type,
+            DocumentThemeFavourite.is_active.is_(True),
+            DocumentTheme.company_id == company_id,
+            DocumentTheme.is_active.is_(True),
+        )
+        .first()
+    )
+    return favourite or default_theme_row(db, company_id)
+
+
+def favourite_types(db: Session, company_id: uuid.UUID, theme_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[str]]:
+    """Which document types each of these themes is the favourite for."""
+    if not theme_ids:
+        return {}
+    rows = (
+        db.query(DocumentThemeFavourite.theme_id, DocumentThemeFavourite.doc_type)
+        .filter(
+            DocumentThemeFavourite.company_id == company_id,
+            DocumentThemeFavourite.theme_id.in_(theme_ids),
+            DocumentThemeFavourite.is_active.is_(True),
+        )
+        .all()
+    )
+    found: dict[uuid.UUID, list[str]] = {}
+    for theme_id, doc_type in rows:
+        found.setdefault(theme_id, []).append(doc_type)
+    return {key: sorted(value, key=FAVOURITE_TYPES.index) for key, value in found.items()}
+
+
+def _current_favourite(db: Session, company_id, doc_type: str) -> Optional[DocumentThemeFavourite]:
+    return (
+        db.query(DocumentThemeFavourite)
+        .filter(
+            DocumentThemeFavourite.company_id == company_id,
+            DocumentThemeFavourite.doc_type == doc_type,
+            DocumentThemeFavourite.is_active.is_(True),
+        )
+        .first()
+    )
+
+
+def clear_favourite(db: Session, membership, doc_type: str, *, actor) -> None:
+    """Back to the company's default theme for this document type."""
+    current = _current_favourite(db, membership.company_id, doc_type)
+    if current is None:
+        return
+    before = audit.snapshot(current, FAVOURITE_FIELDS)
+    current.is_active = False
+    db.flush()
+    audit.record(
+        db, actor, current, "design_theme.favourite_cleared", before, audit.snapshot(current, FAVOURITE_FIELDS),
+        fields=FAVOURITE_FIELDS,
+    )
+
+
+def set_favourite(db: Session, membership, row: DocumentTheme, doc_type: str, *, actor) -> None:
+    if not row.is_active:
+        raise DesignError("This theme is archived. Restore it before making it a favourite.")
+    current = _current_favourite(db, membership.company_id, doc_type)
+    if current is not None and current.theme_id == row.id:
+        return
+    clear_favourite(db, membership, doc_type, actor=actor)
+    new = DocumentThemeFavourite(company_id=membership.company_id, doc_type=doc_type, theme_id=row.id)
+    db.add(new)
+    try:
+        db.flush()
+    except IntegrityError:
+        raise DesignConflict(
+            "Someone else chose a favourite for this document type at the same moment. Reload and look again."
+        ) from None
+    audit.record(
+        db, actor, new, "design_theme.favourite_set", None, audit.snapshot(new, FAVOURITE_FIELDS),
+        fields=FAVOURITE_FIELDS,
     )
 
 
@@ -227,6 +321,15 @@ def archive_theme(db: Session, membership, row: DocumentTheme, *, actor) -> Docu
     if users:
         raise DesignError(
             f"This theme is used by the layout “{users[0]}”. Give that layout another theme first, then archive this one."
+        )
+    types = favourite_types(db, row.company_id, [row.id]).get(row.id)
+    if types:
+        words = {"quote": "quotes", "invoice": "invoices", "credit_note": "credit notes", "call_sheet": "call sheets"}
+        raise DesignError(
+            tr(
+                "This theme is the favourite for {types}. Choose another favourite for them first, then archive this one.",
+                types=", ".join(tr(words[t]) for t in types),
+            )
         )
     before = audit.snapshot(row, THEME_FIELDS)
     row.is_active = False
@@ -581,7 +684,7 @@ def preview(db: Session, membership, body: dict) -> engine.Rendered:
             raise LookupError("theme")
         theme_dict = theme_content(row)
     else:
-        theme_dict = theme_content(default_theme_row(db, membership.company_id))
+        theme_dict = theme_content(theme_row_for(db, membership.company_id, "call_sheet"))
     size = body.get("sample_size") or 10
     return engine.render_document(
         content,
@@ -658,7 +761,7 @@ def letter_choice(db: Session, company_id: uuid.UUID, doc_type: str, language: O
     in a layout that would make it invalid. The default layout cannot fail."""
     row = assigned_layout_row(db, company_id, doc_type, language)
     if row is None:
-        return LetterChoice(layout=letter_engine.default_layout(doc_type), theme=theme_content(default_theme_row(db, company_id)), source="default")
+        return LetterChoice(layout=letter_engine.default_layout(doc_type), theme=theme_content(theme_row_for(db, company_id, doc_type)), source="default")
     noun = {"quote": "quote", "invoice": "invoice", "credit_note": "credit note"}.get(doc_type, doc_type)
     how_to = "Change the layout in Settings, Design, or take it off this document type so the standard layout is used."
     if not row.is_active or row.kind != "letter":
@@ -672,7 +775,7 @@ def letter_choice(db: Session, company_id: uuid.UUID, doc_type: str, language: O
         theme_row = db.query(DocumentTheme).filter(DocumentTheme.id == row.theme_id, DocumentTheme.company_id == company_id, DocumentTheme.is_active.is_(True)).first()
     return LetterChoice(
         layout=content,
-        theme=theme_content(theme_row or default_theme_row(db, company_id)),
+        theme=theme_content(theme_row or theme_row_for(db, company_id, doc_type)),
         source="assigned",
         layout_id=str(row.id),
         layout_version=row.version,

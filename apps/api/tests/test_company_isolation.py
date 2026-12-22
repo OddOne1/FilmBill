@@ -914,6 +914,8 @@ CASES: dict[str, object] = {
     "POST /documents/themes/{theme_id}/default": {"body": None},
     "POST /documents/themes/{theme_id}/archive": {"body": None},
     "POST /documents/themes/{theme_id}/restore": {"body": None},
+    "POST /documents/themes/{theme_id}/favourite": {"body": {"doc_type": "quote"}},
+    "POST /documents/theme-favourites/clear": {"body": {"doc_type": "quote"}},
     "GET /documents/layouts": {"body": None},
     "POST /documents/layouts": {"body": {"name": "Stolen sheet", "rows": []}},
     "POST /documents/layouts/check": {"body": {"rows": []}},

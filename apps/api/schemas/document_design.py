@@ -152,8 +152,16 @@ class ThemeResponse(ThemeContent):
     schema_version: int
     #: Active layouts using this theme by name.
     used_by: list[str]
+    #: Document types this theme is the favourite for.
+    favourite_for: list[str]
     created_at: dt.datetime
     updated_at: dt.datetime
+
+
+class ThemeFavourite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doc_type: Literal["quote", "invoice", "credit_note", "call_sheet"]
 
 
 class ThemeList(BaseModel):

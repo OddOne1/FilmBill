@@ -284,7 +284,11 @@
   "The layout has the {block} block twice. A letter has only one.": "Der Block „{block}“ kommt im Layout zweimal vor. Ein Brief hat ihn nur einmal.",
   "The letterhead has to be the first block, because it holds the address window.": "Der Briefkopf muss der erste Block sein, weil er das Adressfenster enthält.",
   "The layout for a {doc} is missing the {block} block. It prints something the law requires on an invoice or credit note, so it cannot be removed.": "Im Layout für {doc} fehlt der Block „{block}“. Er druckt gesetzlich vorgeschriebene Angaben und kann nicht entfernt werden.",
-  "The layout for a {doc} is missing the {block} block. The document cannot be printed without it.": "Im Layout für {doc} fehlt der Block „{block}“. Ohne ihn kann das Dokument nicht gedruckt werden."
+  "The layout for a {doc} is missing the {block} block. The document cannot be printed without it.": "Im Layout für {doc} fehlt der Block „{block}“. Ohne ihn kann das Dokument nicht gedruckt werden.",
+  "This theme is the favourite for {types}. Choose another favourite for them first, then archive this one.": "Dieses Theme ist der Favorit für {types}. Zuerst dafür einen anderen Favoriten wählen, dann archivieren.",
+  "This theme is archived. Restore it before making it a favourite.": "Dieses Theme ist archiviert. Vor dem Festlegen als Favorit wiederherstellen.",
+  "Someone else chose a favourite for this document type at the same moment. Reload and look again.": "Für diesen Dokumenttyp wurde im selben Moment ein anderer Favorit gewählt. Neu laden und noch einmal prüfen.",
+  "call sheets": "Dispositionen"
  },
  "words": {
   "quote": "Angebot",

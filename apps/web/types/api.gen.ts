@@ -5646,6 +5646,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/theme-favourites/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear Favourite Theme
+         * @description Back to the company's default theme for this document type.
+         */
+        post: operations["clear_favourite_theme_documents_theme_favourites_clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/themes": {
         parameters: {
             query?: never;
@@ -5730,6 +5750,27 @@ export interface paths {
         put?: never;
         /** Duplicate Theme */
         post: operations["duplicate_theme_documents_themes__theme_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/themes/{theme_id}/favourite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Favourite Theme
+         * @description The theme this document type is printed with, unless its layout names
+         *     its own. One per company and type.
+         */
+        post: operations["make_favourite_theme_documents_themes__theme_id__favourite_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -26166,6 +26207,14 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** ThemeFavourite */
+        ThemeFavourite: {
+            /**
+             * Doc Type
+             * @enum {string}
+             */
+            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet";
+        };
         /** ThemeList */
         ThemeList: {
             /** Themes */
@@ -26178,6 +26227,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Favourite For */
+            favourite_for: string[];
             /** Fonts */
             fonts?: {
                 [key: string]: string;
@@ -36995,6 +37046,41 @@ export interface operations {
             };
         };
     };
+    clear_favourite_theme_documents_theme_favourites_clear_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThemeFavourite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_themes_documents_themes_get: {
         parameters: {
             query?: {
@@ -37218,6 +37304,43 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_favourite_theme_documents_themes__theme_id__favourite_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                theme_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThemeFavourite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
