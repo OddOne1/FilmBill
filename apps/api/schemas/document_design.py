@@ -311,9 +311,22 @@ LetterDocType = Literal["quote", "invoice", "credit_note"]
 LetterLanguage = Literal["de", "en"]
 
 
+class LetterPlace(BaseModel):
+    """Column, row, width and height on the 12-column grid of 5 mm rows."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x: int = Field(ge=0, le=11)
+    y: int = Field(ge=0, le=199)
+    w: int = Field(ge=1, le=12)
+    h: int = Field(ge=1, le=60)
+
+
 class LetterBlockContent(BaseModel):
     id: str = Field(max_length=64)
     type: str = Field(max_length=32)
+    #: Left out: the block follows the one before it at full width.
+    place: Optional[LetterPlace] = None
 
 
 class LetterPage(BaseModel):
@@ -379,6 +392,13 @@ class LetterBlockInfo(BaseModel):
     type: str
     label: str
     zone: Literal["head", "body", "footer"]
+    #: Whether the designer may place it on the grid.
+    movable: bool
+
+
+class LetterGrid(BaseModel):
+    columns: int
+    row_mm: int
 
 
 class LetterDocTypeInfo(BaseModel):
@@ -389,6 +409,7 @@ class LetterDocTypeInfo(BaseModel):
 
 
 class LetterCatalog(BaseModel):
+    grid: LetterGrid
     blocks: list[LetterBlockInfo]
     doc_types: list[LetterDocTypeInfo]
     languages: list[LetterLanguage]

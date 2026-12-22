@@ -5,7 +5,8 @@ A letter layout is JSON::
     {"schema_version": 1, "kind": "letter", "page": {"preset": "din5008_b"},
      "blocks": [{"id": "b1", "type": "letterhead", "settings": {}}, ...]}
 
-The blocks are in print order. `letterhead` is first and carries the
+The blocks are in print order; a block above or below the items table may
+also carry a `place` on a grid (`grid.py`). `letterhead` is first and carries the
 envelope window (the page preset decides where); the footer block is printed
 by Gotenberg on every page, wherever it stands in the list.
 
@@ -22,6 +23,8 @@ Every message names whose problem it is and what to do (rule 17f).
 from __future__ import annotations
 
 from typing import Any
+
+from . import grid
 
 SCHEMA_VERSION = 1
 KIND = "letter"
@@ -94,6 +97,7 @@ def layout_problems(layout: Any, doc_type: str | None, labels: dict[str, str]) -
     first = blocks[0].get("type") if isinstance(blocks[0], dict) else None
     if first != "letterhead" and seen.get("letterhead"):
         problems.append("The letterhead has to be the first block, because it holds the address window.")
+    problems.extend(grid.problems(blocks, labels))
     if doc_type is None:
         return problems
     doc = DOC_NAMES.get(doc_type, doc_type)

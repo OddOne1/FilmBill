@@ -288,7 +288,11 @@
   "This theme is the favourite for {types}. Choose another favourite for them first, then archive this one.": "Dieses Theme ist der Favorit für {types}. Zuerst dafür einen anderen Favoriten wählen, dann archivieren.",
   "This theme is archived. Restore it before making it a favourite.": "Dieses Theme ist archiviert. Vor dem Festlegen als Favorit wiederherstellen.",
   "Someone else chose a favourite for this document type at the same moment. Reload and look again.": "Für diesen Dokumenttyp wurde im selben Moment ein anderer Favorit gewählt. Neu laden und noch einmal prüfen.",
-  "call sheets": "Dispositionen"
+  "call sheets": "Dispositionen",
+  "The {block} block has a fixed place and cannot be moved.": "Der Block „{block}“ hat einen festen Platz und kann nicht verschoben werden.",
+  "The {block} block sits outside the page. Move it back onto the page.": "Der Block „{block}“ liegt außerhalb der Seite. Zurück auf die Seite schieben.",
+  "Some blocks have a position and others do not. Save the layout again in the designer.": "Manche Blöcke haben eine Position, andere nicht. Das Layout im Designer neu speichern.",
+  "The {block} block and the {other} block overlap. Move one of them.": "Die Blöcke „{block}“ und „{other}“ überlappen sich. Einen davon verschieben."
  },
  "words": {
   "quote": "Angebot",

@@ -20120,6 +20120,7 @@ export interface components {
         LetterBlockContent: {
             /** Id */
             id: string;
+            place?: components["schemas"]["LetterPlace"] | null;
             /** Type */
             type: string;
         };
@@ -20127,6 +20128,8 @@ export interface components {
         LetterBlockInfo: {
             /** Label */
             label: string;
+            /** Movable */
+            movable: boolean;
             /** Type */
             type: string;
             /**
@@ -20141,6 +20144,7 @@ export interface components {
             blocks: components["schemas"]["LetterBlockInfo"][];
             /** Doc Types */
             doc_types: components["schemas"]["LetterDocTypeInfo"][];
+            grid: components["schemas"]["LetterGrid"];
             /** Languages */
             languages: ("de" | "en")[];
             /** Presets */
@@ -20157,6 +20161,13 @@ export interface components {
             required: string[];
             /** Standard Blocks */
             standard_blocks: components["schemas"]["LetterBlockContent"][];
+        };
+        /** LetterGrid */
+        LetterGrid: {
+            /** Columns */
+            columns: number;
+            /** Row Mm */
+            row_mm: number;
         };
         /** LetterLayoutCreate */
         LetterLayoutCreate: {
@@ -20220,6 +20231,20 @@ export interface components {
              * @default din5008_b
              */
             preset: string;
+        };
+        /**
+         * LetterPlace
+         * @description Column, row, width and height on the 12-column grid of 5 mm rows.
+         */
+        LetterPlace: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** LetterPreviewRequest */
         LetterPreviewRequest: {
