@@ -1347,7 +1347,7 @@ def _theme(db: Session, membership, row: CallSheet, theme_id=None) -> dict:
         if theme_row is None:
             raise LookupError("theme")
         return design.theme_content(theme_row)
-    return design.theme_content(design.default_theme_row(db, membership.company_id))
+    return design.theme_content(design.theme_row_for(db, membership.company_id, "call_sheet"))
 
 
 def _page_words(language: str) -> tuple[str, str]:

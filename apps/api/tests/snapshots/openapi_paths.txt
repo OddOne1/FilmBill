@@ -408,10 +408,12 @@ POST /documents/letter/preview
 POST /documents/letter/preview/pdf
 POST /documents/preview
 POST /documents/preview/pdf
+POST /documents/theme-favourites/clear
 POST /documents/themes
 POST /documents/themes/{theme_id}/archive
 POST /documents/themes/{theme_id}/default
 POST /documents/themes/{theme_id}/duplicate
+POST /documents/themes/{theme_id}/favourite
 POST /documents/themes/{theme_id}/restore
 POST /email-settings/test
 POST /email-settings/use-server-defaults

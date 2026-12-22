@@ -267,7 +267,7 @@ def preview(db: Session, membership, body: dict) -> engine.Rendered:
         blocks = letter_engine.default_layout(doc_type)["blocks"]
     content = _content(blocks, body.get("page"))
     theme_id = design._theme_ref(db, membership, body.get("theme_id"))
-    theme_row = design.theme(db, membership, theme_id) if theme_id else design.default_theme_row(db, company.id)
+    theme_row = design.theme(db, membership, theme_id) if theme_id else design.theme_row_for(db, company.id, doc_type)
     logo = design._branding_logo(db, company.id)
     try:
         return letter_engine.render_letter(
