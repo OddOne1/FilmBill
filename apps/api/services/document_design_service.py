@@ -251,7 +251,9 @@ def restore_theme(db: Session, membership, row: DocumentTheme, *, actor) -> Docu
 
 
 def layouts(db: Session, membership, *, include_archived: bool = False) -> list[DocumentLayout]:
-    query = scoped(db.query(DocumentLayout), membership)
+    """The SHEET layouts; letter layouts have their own list
+    (`letter_layout_service`), because their blocks are a different shape."""
+    query = scoped(db.query(DocumentLayout), membership).filter(DocumentLayout.kind == "sheet")
     if not include_archived:
         query = query.filter(DocumentLayout.is_active.is_(True))
     return query.order_by(DocumentLayout.is_active.desc(), DocumentLayout.name_key, DocumentLayout.id).all()

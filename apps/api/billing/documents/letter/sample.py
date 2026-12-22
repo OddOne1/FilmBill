@@ -1,0 +1,96 @@
+"""An invented document for the designer's preview.
+
+The shape of `print_data`'s answer with made-up customers and lines, under the
+company's own letterhead, so a layout can be looked at before any real quote
+exists. The amounts are written here as constants that add up; nothing is
+computed (rule 2), and nothing here is ever stored or numbered.
+"""
+
+from __future__ import annotations
+
+import copy
+
+_TEXT = {
+    "de": {
+        "recipient": ["Muster Film GmbH", "Frau Erika Muster", "Beispielgasse 1", "1010 Wien"],
+        "title": "Beispielprojekt",
+        "project": "Beispielprojekt",
+        "group_a": "Kamera",
+        "group_b": "Crew",
+        "line_a": "Kamerapaket",
+        "line_a_text": "Body mit Objektiven",
+        "line_b": "Kameraassistenz",
+        "intro": "Sehr geehrte Frau Muster,\nvielen Dank für Ihre Anfrage.",
+        "closing": "Mit freundlichen Grüßen",
+        "terms": "Zahlbar innerhalb von 14 Tagen ohne Abzug.",
+    },
+    "en": {
+        "recipient": ["Sample Film Ltd", "Ms Jane Sample", "1 Example Street", "London"],
+        "title": "Sample project",
+        "project": "Sample project",
+        "group_a": "Camera",
+        "group_b": "Crew",
+        "line_a": "Camera package",
+        "line_a_text": "Body with lenses",
+        "line_b": "Camera assistant",
+        "intro": "Dear Ms Sample,\nthank you for your enquiry.",
+        "closing": "Kind regards",
+        "terms": "Payable within 14 days without deduction.",
+    },
+}
+
+_NUMBERS = {"quote": "AN-0000", "invoice": "RE-0000", "credit_note": "GS-0000"}
+
+_TOTALS = {
+    "sum_positions": "939.17", "adjustments": [], "net": "939.17",
+    "vat": [{"rate": "20", "net": "939.17", "vat": "187.83"}], "gross": "1127.00",
+}
+_CREDIT_TOTALS = {
+    "sum_positions": "-939.17", "adjustments": [], "net": "-939.17",
+    "vat": [{"rate": "20", "net": "-939.17", "vat": "-187.83"}], "gross": "-1127.00",
+}
+
+
+def sample_document(doc_type: str, language: str, company: dict) -> dict:
+    """A document of `doc_type` in `language` under `company` (a `company_block`)."""
+    words = _TEXT.get(language) or _TEXT["en"]
+    credit = doc_type == "credit_note"
+    sign = "-" if credit else ""
+    data = {
+        "type": doc_type,
+        "language": language,
+        "currency": "EUR",
+        "number": _NUMBERS.get(doc_type, "AN-0000"),
+        "version": 1,
+        "draft": False,
+        "document_date": "2026-03-02",
+        "valid_until": "2026-04-01" if doc_type == "quote" else None,
+        "due_date": "2026-03-16" if doc_type == "invoice" else None,
+        "title": words["title"],
+        "service_period": ["2026-03-09", "2026-03-11"],
+        "customer_no": "K-1000",
+        "project": words["project"],
+        "company": company,
+        "recipient": {"name": words["recipient"][0], "lines": list(words["recipient"]), "vat_id": "ATU00000000"},
+        "rows": [
+            {"type": "group", "depth": 0, "title": words["group_a"], "sum": f"{sign}810.00"},
+            {
+                "type": "line", "depth": 1, "name": words["line_a"], "description": words["line_a_text"],
+                "quantity": f"{sign}2", "period_value": "3", "period_unit": "day", "unit_price": "150.00",
+                "discount": {"mode": "percent", "value": "10"}, "vat_rate": "20", "sum": f"{sign}810.00",
+            },
+            {"type": "group", "depth": 0, "title": words["group_b"], "sum": f"{sign}129.17"},
+            {
+                "type": "line", "depth": 1, "name": words["line_b"], "quantity": f"{sign}1", "period_value": "1",
+                "period_unit": "day", "unit_price": "129.17", "vat_rate": "20", "sum": f"{sign}129.17",
+            },
+        ],
+        "totals": copy.deepcopy(_CREDIT_TOTALS if credit else _TOTALS),
+        "legal_notes": [],
+        "intro_text": words["intro"],
+        "closing_text": words["closing"],
+        "payment_terms": None if credit else words["terms"],
+    }
+    if credit:
+        data["corrects"] = {"number": "RE-0000", "date": "2026-02-20", "reason": None}
+    return data

@@ -5403,6 +5403,208 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/letter/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Letter Assignments */
+        get: operations["list_letter_assignments_documents_letter_assignments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/letter/assignments/standard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Standard Letter Layout
+         * @description Back to the standard page for this document type and language.
+         */
+        post: operations["use_standard_letter_layout_documents_letter_assignments_standard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/letter/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Letter Catalog
+         * @description The blocks a quote, invoice or credit note can be made of, which of
+         *     them each document cannot do without, and the standard page.
+         */
+        get: operations["letter_catalog_documents_letter_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/letter/layouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Letter Layouts */
+        get: operations["list_letter_layouts_documents_letter_layouts_get"];
+        put?: never;
+        /** Create Letter Layout */
+        post: operations["create_letter_layout_documents_letter_layouts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/letter/layouts/{letter_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Letter Layout */
+        get: operations["read_letter_layout_documents_letter_layouts__letter_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Letter Layout */
+        patch: operations["update_letter_layout_documents_letter_layouts__letter_id__patch"];
+        trace?: never;
+    };
+    "/documents/letter/layouts/{letter_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Letter Layout */
+        post: operations["archive_letter_layout_documents_letter_layouts__letter_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/letter/layouts/{letter_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate Letter Layout */
+        post: operations["duplicate_letter_layout_documents_letter_layouts__letter_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/letter/layouts/{letter_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Letter Layout */
+        post: operations["restore_letter_layout_documents_letter_layouts__letter_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/letter/layouts/{letter_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Letter Layout
+         * @description Print this document type with this layout from now on.
+         */
+        post: operations["use_letter_layout_documents_letter_layouts__letter_id__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/letter/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Letter Preview
+         * @description An unsaved layout over an invented document, as the PDF would be made.
+         */
+        post: operations["letter_preview_documents_letter_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/letter/preview/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Letter Preview Pdf */
+        post: operations["letter_preview_pdf_documents_letter_preview_pdf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/preview": {
         parameters: {
             query?: never;
@@ -14342,7 +14544,7 @@ export interface components {
             /** Include Scheduled */
             include_scheduled?: boolean | null;
             /** Language */
-            language?: ("en" | "de") | null;
+            language?: ("de" | "en") | null;
             /** Name */
             name?: string | null;
             /** Theme Id */
@@ -18834,7 +19036,7 @@ export interface components {
          */
         InvoiceCreate: {
             /** Language */
-            language?: ("en" | "de") | null;
+            language?: ("de" | "en") | null;
             /**
              * Party Id
              * Format: uuid
@@ -19105,7 +19307,7 @@ export interface components {
         /** InvoiceFromQuote */
         InvoiceFromQuote: {
             /** Language */
-            language?: ("en" | "de") | null;
+            language?: ("de" | "en") | null;
         };
         /** InvoiceList */
         InvoiceList: {
@@ -19206,7 +19408,7 @@ export interface components {
             /** Intro Text */
             intro_text?: string | null;
             /** Language */
-            language?: ("en" | "de") | null;
+            language?: ("de" | "en") | null;
             /** Party Id */
             party_id?: string | null;
             /** Payment Terms Choice */
@@ -19852,6 +20054,161 @@ export interface components {
             rows?: components["schemas"]["LayoutRow-Input"][] | null;
             /** Theme Id */
             theme_id?: string | null;
+        };
+        /** LetterAssignment */
+        LetterAssignment: {
+            /**
+             * Doc Type
+             * @enum {string}
+             */
+            doc_type: "quote" | "invoice" | "credit_note";
+            /** Language */
+            language: ("de" | "en") | null;
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+        };
+        /** LetterAssignmentList */
+        LetterAssignmentList: {
+            /** Assignments */
+            assignments: components["schemas"]["LetterAssignment"][];
+        };
+        /** LetterBlockContent */
+        LetterBlockContent: {
+            /** Id */
+            id: string;
+            /** Type */
+            type: string;
+        };
+        /** LetterBlockInfo */
+        LetterBlockInfo: {
+            /** Label */
+            label: string;
+            /** Type */
+            type: string;
+            /**
+             * Zone
+             * @enum {string}
+             */
+            zone: "head" | "body" | "footer";
+        };
+        /** LetterCatalog */
+        LetterCatalog: {
+            /** Blocks */
+            blocks: components["schemas"]["LetterBlockInfo"][];
+            /** Doc Types */
+            doc_types: components["schemas"]["LetterDocTypeInfo"][];
+            /** Languages */
+            languages: ("de" | "en")[];
+            /** Presets */
+            presets: string[];
+        };
+        /** LetterDocTypeInfo */
+        LetterDocTypeInfo: {
+            /**
+             * Doc Type
+             * @enum {string}
+             */
+            doc_type: "quote" | "invoice" | "credit_note";
+            /** Required */
+            required: string[];
+            /** Standard Blocks */
+            standard_blocks: components["schemas"]["LetterBlockContent"][];
+        };
+        /** LetterLayoutCreate */
+        LetterLayoutCreate: {
+            /** Blocks */
+            blocks?: components["schemas"]["LetterBlockContent"][] | null;
+            /** Name */
+            name: string;
+            page?: components["schemas"]["LetterPage"] | null;
+            /** Theme Id */
+            theme_id?: string | null;
+        };
+        /** LetterLayoutList */
+        LetterLayoutList: {
+            /** Layouts */
+            layouts: components["schemas"]["LetterLayoutResponse"][];
+        };
+        /** LetterLayoutResponse */
+        LetterLayoutResponse: {
+            /** Blocks */
+            blocks: components["schemas"]["LetterBlockContent"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            page: components["schemas"]["LetterPage"];
+            /** Theme Id */
+            theme_id: string | null;
+            /** Theme Name */
+            theme_name: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Used For */
+            used_for: components["schemas"]["LetterAssignment"][];
+            /** Version */
+            version: number;
+        };
+        /** LetterLayoutUpdate */
+        LetterLayoutUpdate: {
+            /** Blocks */
+            blocks?: components["schemas"]["LetterBlockContent"][] | null;
+            /** Expected Version */
+            expected_version?: number | null;
+            /** Name */
+            name?: string | null;
+            page?: components["schemas"]["LetterPage"] | null;
+            /** Theme Id */
+            theme_id?: string | null;
+        };
+        /** LetterPage */
+        LetterPage: {
+            /**
+             * Preset
+             * @default din5008_b
+             */
+            preset: string;
+        };
+        /** LetterPreviewRequest */
+        LetterPreviewRequest: {
+            /** Blocks */
+            blocks?: components["schemas"]["LetterBlockContent"][] | null;
+            /**
+             * Doc Type
+             * @default quote
+             * @enum {string}
+             */
+            doc_type: "quote" | "invoice" | "credit_note";
+            /**
+             * Language
+             * @default de
+             * @enum {string}
+             */
+            language: "de" | "en";
+            page?: components["schemas"]["LetterPage"] | null;
+            /** Theme Id */
+            theme_id?: string | null;
+        };
+        /** LetterUse */
+        LetterUse: {
+            /**
+             * Doc Type
+             * @enum {string}
+             */
+            doc_type: "quote" | "invoice" | "credit_note";
+            /** Language */
+            language?: ("de" | "en") | null;
         };
         /** LineCreate */
         LineCreate: {
@@ -23325,7 +23682,7 @@ export interface components {
             /** Budget Id */
             budget_id?: string | null;
             /** Language */
-            language?: ("en" | "de") | null;
+            language?: ("de" | "en") | null;
             /**
              * Party Id
              * Format: uuid
@@ -23610,7 +23967,7 @@ export interface components {
             /** Intro Text */
             intro_text?: string | null;
             /** Language */
-            language?: ("en" | "de") | null;
+            language?: ("de" | "en") | null;
             /** Party Id */
             party_id?: string | null;
             /** Payment Terms Choice */
@@ -36108,6 +36465,452 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_letter_assignments_documents_letter_assignments_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterAssignmentList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_standard_letter_layout_documents_letter_assignments_standard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterUse"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterAssignmentList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    letter_catalog_documents_letter_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterCatalog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_letter_layouts_documents_letter_layouts_get: {
+        parameters: {
+            query?: {
+                include_archived?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterLayoutList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_letter_layout_documents_letter_layouts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterLayoutCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_letter_layout_documents_letter_layouts__letter_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_letter_layout_documents_letter_layouts__letter_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterLayoutUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_letter_layout_documents_letter_layouts__letter_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_letter_layout_documents_letter_layouts__letter_id__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutDuplicate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_letter_layout_documents_letter_layouts__letter_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_letter_layout_documents_letter_layouts__letter_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterUse"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    letter_preview_documents_letter_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    letter_preview_pdf_documents_letter_preview_pdf_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */
