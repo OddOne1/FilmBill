@@ -16,7 +16,10 @@ import {
   type TextStyle,
   type ThemeContent,
   type ThemeResponse,
+  THEME_DOC_TYPES,
+  type ThemeDocType,
 } from './design-api'
+import type { MessageKey } from '@/lib/i18n/keys'
 import type { Row } from './layout-ops'
 
 const WEIGHTS = [300, 400, 500, 600, 700, 800]
@@ -215,6 +218,22 @@ function ThemeEditor({
       t('dz.t.saveFailed'),
     )
 
+  // Saved at once, beside whatever is being edited: which documents use the
+  // theme is not part of the theme.
+  const favourite = async (type: ThemeDocType, on: boolean) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      if (on) await designApi.favouriteTheme(theme.id, type)
+      else await designApi.clearFavourite(type)
+      onSaved(theme.id)
+    } catch (e) {
+      setMessage({ kind: 'error', text: errorText(e, t('dz.t.favouriteFailed')) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const fontCategory = (role: string) =>
     catalog.fonts.find((f) => f.id === (draft.fonts ?? {})[role])?.category ?? 'sans'
   const colourOf = (value: string) => (draft.palette ?? {})[value] ?? (value.startsWith('#') ? value : '#111827')
@@ -244,6 +263,24 @@ function ThemeEditor({
             </span>
           ) : null}
         </div>
+
+        <fieldset className="space-y-1">
+          <legend className="text-sm font-semibold text-text-primary">{t('dz.t.favourite')}</legend>
+          <p className="text-[11px] text-text-tertiary">{t('dz.t.favouriteNote')}</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {THEME_DOC_TYPES.map((type) => (
+              <label key={type} className="flex items-center gap-1.5 text-xs text-text-secondary">
+                <input
+                  type="checkbox"
+                  checked={(theme.favourite_for ?? []).includes(type)}
+                  disabled={!canEdit || busy}
+                  onChange={(e) => favourite(type, e.target.checked)}
+                />
+                {t(`dz.doc.type.${type}` as MessageKey)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <section className="space-y-2">
           <h3 className="text-sm font-semibold text-text-primary">{t('dz.t.colours')}</h3>
@@ -474,7 +511,7 @@ function ThemeEditor({
   )
 }
 
-function RestoreButton({ id, kind, onDone }: { id: string; kind: 'theme' | 'layout'; onDone: () => void }) {
+function RestoreButton({ id, kind, onDone }: { id: string; kind: 'theme' | 'layout' | 'letter'; onDone: () => void }) {
   const t = useT()
   const [error, setError] = React.useState<string | null>(null)
   return (
@@ -484,7 +521,11 @@ function RestoreButton({ id, kind, onDone }: { id: string; kind: 'theme' | 'layo
         variant="secondary"
         onClick={async () => {
           try {
-            await (kind === 'theme' ? designApi.restoreTheme(id) : designApi.restoreLayout(id))
+            await (kind === 'theme'
+              ? designApi.restoreTheme(id)
+              : kind === 'letter'
+                ? designApi.restoreLetterLayout(id)
+                : designApi.restoreLayout(id))
             onDone()
           } catch (e) {
             setError(errorText(e, t('dz.restoreFailed')))

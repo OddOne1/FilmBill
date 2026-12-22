@@ -18,6 +18,23 @@ export type LayoutResponse = components['schemas']['LayoutResponse']
 export type LayoutCheck = components['schemas']['LayoutCheck']
 export type AssetResponse = components['schemas']['AssetResponse']
 export type PreviewResponse = components['schemas']['PreviewResponse']
+export type LetterCatalog = components['schemas']['LetterCatalog']
+export type LetterLayout = components['schemas']['LetterLayoutResponse']
+export type LetterBlock = components['schemas']['LetterBlockContent']
+export type LetterPlace = components['schemas']['LetterPlace']
+export type LetterAssignment = components['schemas']['LetterAssignment']
+export type DocType = components['schemas']['LetterAssignment']['doc_type']
+export type ThemeDocType = components['schemas']['ThemeFavourite']['doc_type']
+export type LetterLanguage = 'de' | 'en'
+export const THEME_DOC_TYPES: ThemeDocType[] = ['quote', 'invoice', 'credit_note', 'call_sheet']
+
+export interface LetterPreviewBody {
+  doc_type: DocType
+  language: LetterLanguage
+  theme_id: string | null
+  page: LetterLayout['page']
+  blocks: LetterBlock[]
+}
 
 export const SAMPLE_SIZES = [5, 10, 25, 40] as const
 export type SampleSize = (typeof SAMPLE_SIZES)[number]
@@ -47,6 +64,32 @@ export const designApi = {
   defaultTheme: (id: string) => api.post<ThemeResponse>(`/documents/themes/${id}/default`),
   archiveTheme: (id: string) => api.post<ThemeResponse>(`/documents/themes/${id}/archive`),
   restoreTheme: (id: string) => api.post<ThemeResponse>(`/documents/themes/${id}/restore`),
+  favouriteTheme: (id: string, docType: ThemeDocType) =>
+    api.post<ThemeResponse>(`/documents/themes/${id}/favourite`, { doc_type: docType }),
+  clearFavourite: (docType: ThemeDocType) =>
+    api.post<{ themes: ThemeResponse[] }>('/documents/theme-favourites/clear', { doc_type: docType }),
+
+  letterCatalog: () => api.get<LetterCatalog>('/documents/letter/catalog'),
+  letterLayouts: (includeArchived = false) =>
+    api.get<{ layouts: LetterLayout[] }>(`/documents/letter/layouts${includeArchived ? '?include_archived=true' : ''}`),
+  createLetterLayout: (body: { name: string }) => api.post<LetterLayout>('/documents/letter/layouts', body),
+  updateLetterLayout: (
+    id: string,
+    body: { name?: string; theme_id?: string | null; blocks?: LetterBlock[]; expected_version?: number },
+  ) => api.patch<LetterLayout>(`/documents/letter/layouts/${id}`, body),
+  duplicateLetterLayout: (id: string) => api.post<LetterLayout>(`/documents/letter/layouts/${id}/duplicate`, {}),
+  archiveLetterLayout: (id: string) => api.post<LetterLayout>(`/documents/letter/layouts/${id}/archive`),
+  restoreLetterLayout: (id: string) => api.post<LetterLayout>(`/documents/letter/layouts/${id}/restore`),
+  useLetterLayout: (id: string, docType: DocType, language: LetterLanguage | null) =>
+    api.post<LetterLayout>(`/documents/letter/layouts/${id}/use`, { doc_type: docType, language }),
+  letterAssignments: () => api.get<{ assignments: LetterAssignment[] }>('/documents/letter/assignments'),
+  useStandardLetterLayout: (docType: DocType, language: LetterLanguage | null) =>
+    api.post<{ assignments: LetterAssignment[] }>('/documents/letter/assignments/standard', {
+      doc_type: docType,
+      language,
+    }),
+  letterPreview: (body: LetterPreviewBody) => api.post<PreviewResponse>('/documents/letter/preview', body),
+  letterPreviewPdf: (body: LetterPreviewBody) => api.postForBlob('/documents/letter/preview/pdf', body),
 
   layouts: (includeArchived = false) =>
     api.get<{ layouts: LayoutSummary[] }>(`/documents/layouts${includeArchived ? '?include_archived=true' : ''}`),

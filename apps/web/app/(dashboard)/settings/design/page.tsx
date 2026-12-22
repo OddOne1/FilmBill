@@ -8,13 +8,16 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { designApi, errorText, type Catalog } from '@/components/design/design-api'
 import { ThemesTab } from '@/components/design/themes-tab'
 import { LayoutsTab } from '@/components/design/layouts-tab'
+import { DocumentsTab } from '@/components/design/documents-tab'
 import { useT } from '@/components/shared/i18n-provider'
 import { PhoneHint } from '@/components/shared/phone-hint'
 
+type Tab = 'themes' | 'layouts' | 'documents'
+
 /**
- * Settings → Branding → Design (D1): the company's document themes and
- * sheet layouts. Sheet mode only so far — call sheets (C1); quotes, invoices
- * and letters use the same engine with letter mode, later.
+ * Settings → Branding → Design (D1): the company's document themes, sheet
+ * layouts (call sheets, C1) and document layouts (quotes, invoices and credit
+ * notes, DD2), all on the same engine.
  *
  * `design.view` (everybody but the tax advisor) shows it; `design.edit`
  * (owner, admin, producer) changes it. Without edit everything is there to
@@ -26,7 +29,7 @@ export default function DesignPage() {
   const canView = loaded && can('design.view')
   const canEdit = loaded && can('design.edit')
   // UI-3 part 5: the tab is held in the address.
-  const [tab, setTab] = useUrlParam<'themes' | 'layouts'>('tab', 'themes', { allowed: ['themes', 'layouts'] })
+  const [tab, setTab] = useUrlParam<Tab>('tab', 'themes', { allowed: ['themes', 'layouts', 'documents'] })
   const [catalog, setCatalog] = React.useState<Catalog | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const dirty = React.useRef(false)
@@ -39,7 +42,7 @@ export default function DesignPage() {
       .catch((e) => setError(errorText(e, t('dz.loadFailed'))))
   }, [canView, t])
 
-  const switchTo = (next: 'themes' | 'layouts') => {
+  const switchTo = (next: Tab) => {
     if (next === tab) return
     if (dirty.current && !window.confirm(t('dz.leavePage'))) return
     dirty.current = false
@@ -84,6 +87,7 @@ export default function DesignPage() {
               [
                 ['themes', t('dz.tab.themes')],
                 ['layouts', t('dz.tab.layouts')],
+                ['documents', t('dz.tab.documents')],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -101,7 +105,9 @@ export default function DesignPage() {
               </button>
             ))}
           </div>
-          {catalog ? (
+          {tab === 'documents' ? (
+            <DocumentsTab canEdit={canEdit} onDirtyChange={(d) => (dirty.current = d)} />
+          ) : catalog ? (
             tab === 'themes' ? (
               <ThemesTab catalog={catalog} canEdit={canEdit} />
             ) : (
