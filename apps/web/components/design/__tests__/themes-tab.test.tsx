@@ -68,3 +68,19 @@ describe('editing a theme', () => {
     expect(screen.getByText(/changing designs needs the design editing permission/)).toBeInTheDocument()
   })
 })
+
+describe('a favourite theme per document type', () => {
+  it('is set and cleared at once, without saving the theme', async () => {
+    render(<ThemesTab catalog={clone(fixtures.catalog) as never} canEdit />)
+    await ready()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Invoices' }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Invoices' })).toBeChecked(), WAIT)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Invoices' }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Invoices' })).not.toBeChecked(), WAIT)
+    expect(stub.calls.favourites.map((c) => [c.path.split('/').pop(), c.body.doc_type])).toEqual([
+      ['favourite', 'invoice'],
+      ['clear', 'invoice'],
+    ])
+    expect(stub.calls.patches).toHaveLength(0)
+  })
+})

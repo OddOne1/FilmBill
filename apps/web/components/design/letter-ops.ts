@@ -1,0 +1,165 @@
+/**
+ * What the Documents editor does to a letter layout's blocks (DD2), as pure
+ * functions.
+ *
+ * The blocks are a list in print order. The items table splits the page into
+ * the zone above it and the zone below it; a block's `place` is a column,
+ * row, width and height on its zone's grid. A zone nobody has arranged has no
+ * places and prints in list order, exactly as the standard page; the first
+ * move gives every block of that zone a place.
+ */
+import type { LetterBlock, LetterPlace } from './design-api'
+
+export const COLUMNS = 12
+export const MAX_Y = 199
+export const MAX_H = 60
+
+export type Zone = 'above' | 'below'
+
+/** Blocks the page places, not the designer (mirrors the engine's list;
+ *  the catalog's `movable` says the same). */
+export const FIXED = ['letterhead', 'items_table', 'footer_columns']
+const TABLE = 'items_table'
+
+/** Rows of 5 mm a block gets when it is first placed. */
+const DEFAULT_H: Record<string, number> = {
+  document_title: 3,
+  correction_note: 2,
+  billing_line: 2,
+  intro_text: 3,
+  totals: 6,
+  legal_notes: 3,
+  payment_block: 4,
+  closing_text: 2,
+  signature: 2,
+}
+
+export function zoneBlocks(blocks: LetterBlock[], zone: Zone): LetterBlock[] {
+  const table = blocks.findIndex((b) => b.type === TABLE)
+  return blocks.filter((b, i) => !FIXED.includes(b.type) && (table < 0 || i < table ? 'above' : 'below') === zone)
+}
+
+export const isArranged = (zone: LetterBlock[]) => zone.length > 0 && zone.every((b) => !!b.place)
+
+/** Where each block of a zone stands on screen: its own place, or, in a zone
+ *  nobody has arranged, one under the other with a free row between. */
+export function placesOf(zone: LetterBlock[]): Record<string, LetterPlace> {
+  if (isArranged(zone)) return Object.fromEntries(zone.map((b) => [b.id, b.place as LetterPlace]))
+  let y = 0
+  return Object.fromEntries(
+    zone.map((b) => {
+      const h = DEFAULT_H[b.type] ?? 3
+      const place = { x: 0, y, w: COLUMNS, h }
+      y += h + 1
+      return [b.id, place]
+    }),
+  )
+}
+
+export function collides(a: LetterPlace, b: LetterPlace): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+export function clampPlace(p: LetterPlace): LetterPlace {
+  const w = clamp(Math.round(p.w), 1, COLUMNS)
+  return {
+    x: clamp(Math.round(p.x), 0, COLUMNS - w),
+    y: clamp(Math.round(p.y), 0, MAX_Y),
+    w,
+    h: clamp(Math.round(p.h), 1, MAX_H),
+  }
+}
+
+/** The zone's blocks take these places, and the list follows reading order
+ *  (top to bottom, then left to right), with the rest of the page unchanged. */
+export function arrange(blocks: LetterBlock[], zone: Zone, places: Record<string, LetterPlace>): LetterBlock[] {
+  const own = zoneBlocks(blocks, zone)
+  const current = placesOf(own)
+  const placed = own
+    .map((b) => ({ ...b, place: clampPlace(places[b.id] ?? current[b.id]) }))
+    .sort((a, b) => a.place.y - b.place.y || a.place.x - b.place.x)
+  const ids = new Set(own.map((b) => b.id))
+  let next = 0
+  return blocks.map((b) => (ids.has(b.id) ? placed[next++] : b))
+}
+
+/** One block moved or resized by the keyboard. Null when the spot is taken. */
+export function nudge(
+  blocks: LetterBlock[],
+  zone: Zone,
+  id: string,
+  change: Partial<LetterPlace>,
+): LetterBlock[] | null {
+  const places = placesOf(zoneBlocks(blocks, zone))
+  const from = places[id]
+  const to = clampPlace({
+    x: from.x + (change.x ?? 0),
+    y: from.y + (change.y ?? 0),
+    w: from.w + (change.w ?? 0),
+    h: from.h + (change.h ?? 0),
+  })
+  if (Object.entries(places).some(([other, p]) => other !== id && collides(to, p))) return null
+  return arrange(blocks, zone, { ...places, [id]: to })
+}
+
+/** Under the lowest block of a zone, full width. */
+function atTheEnd(zone: LetterBlock[], type: string): LetterPlace {
+  const bottom = Math.max(0, ...Object.values(placesOf(zone)).map((p) => p.y + p.h))
+  return clampPlace({ x: 0, y: bottom + 1, w: COLUMNS, h: DEFAULT_H[type] ?? 3 })
+}
+
+/** `block` into `zone`: at its end, keeping the zone arranged or not. */
+function intoZone(blocks: LetterBlock[], block: LetterBlock, zone: Zone): LetterBlock[] {
+  const own = zoneBlocks(blocks, zone)
+  const bare: LetterBlock = { id: block.id, type: block.type }
+  const added = isArranged(own) ? { ...bare, place: atTheEnd(own, block.type) } : bare
+  const table = blocks.findIndex((b) => b.type === TABLE)
+  let at: number
+  if (zone === 'above') at = table < 0 ? blocks.length : table
+  else {
+    const footer = blocks.findIndex((b) => b.type === 'footer_columns')
+    at = footer > table ? footer : blocks.length
+  }
+  return [...blocks.slice(0, at), added, ...blocks.slice(at)]
+}
+
+export function moveToZone(blocks: LetterBlock[], id: string, zone: Zone): LetterBlock[] {
+  const block = blocks.find((b) => b.id === id)
+  if (!block) return blocks
+  return intoZone(
+    blocks.filter((b) => b.id !== id),
+    block,
+    zone,
+  )
+}
+
+export function removeBlock(blocks: LetterBlock[], id: string): LetterBlock[] {
+  return blocks.filter((b) => b.id !== id)
+}
+
+/** A block the layout does not have yet, put where the standard page has it. */
+export function addBlock(blocks: LetterBlock[], standard: LetterBlock[], type: string): LetterBlock[] {
+  if (blocks.some((b) => b.type === type)) return blocks
+  const taken = new Set(blocks.map((b) => b.id))
+  let id = `b-${type}`
+  for (let n = 2; taken.has(id); n += 1) id = `b-${type}-${n}`
+  const block = { id, type }
+  if (type === 'letterhead') return [block, ...blocks]
+  if (type === 'footer_columns') return [...blocks, block]
+  const table = blocks.findIndex((b) => b.type === TABLE)
+  if (type === TABLE) {
+    const footer = blocks.findIndex((b) => b.type === 'footer_columns')
+    const at = footer < 0 ? blocks.length : footer
+    return [...blocks.slice(0, at), block, ...blocks.slice(at)]
+  }
+  const standardTable = standard.findIndex((b) => b.type === TABLE)
+  const standardAt = standard.findIndex((b) => b.type === type)
+  return intoZone(blocks, block, table < 0 || standardAt < standardTable ? 'above' : 'below')
+}
+
+/** The blocks as the API takes them. */
+export function toSave(blocks: LetterBlock[]): LetterBlock[] {
+  return blocks.map((b) => (b.place ? { id: b.id, type: b.type, place: b.place } : { id: b.id, type: b.type }))
+}

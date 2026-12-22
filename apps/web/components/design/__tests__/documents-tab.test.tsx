@@ -1,0 +1,219 @@
+/**
+ * The Documents tab (DD2): blocks are placed on the page's grid, what is saved
+ * is what was placed, and which document uses a layout is chosen here.
+ *
+ * The catalog is the API's real answer (`fixtures/api.json`); the layout
+ * answers are typed by the generated types. Dragging needs real geometry, so
+ * these move blocks with the keyboard, which goes through the same rules.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import api from './fixtures/api.json'
+import type { LetterAssignment, LetterCatalog, LetterLayout } from '../design-api'
+import { addBlock, moveToZone, zoneBlocks } from '../letter-ops'
+
+const holder = vi.hoisted(() => ({ api: null as unknown as Record<string, (...args: unknown[]) => unknown> }))
+vi.mock('@/lib/api', () => ({
+  api: new Proxy({}, { get: (_t, key: string) => (...args: unknown[]) => holder.api[key](...args) }),
+}))
+
+import { DocumentsTab } from '../documents-tab'
+
+const catalog = api.letter_catalog as LetterCatalog
+const standard = catalog.doc_types.find((d) => d.doc_type === 'quote')!.standard_blocks
+const WAIT = { timeout: 3000 }
+
+let calls: { method: string; path: string; body?: any }[]
+let layout: LetterLayout
+let assignments: LetterAssignment[]
+
+beforeEach(() => {
+  calls = []
+  assignments = []
+  layout = {
+    id: 'l1',
+    name: 'Our letter',
+    theme_id: null,
+    theme_name: null,
+    version: 3,
+    is_active: true,
+    page: { preset: 'din5008_b' },
+    blocks: standard,
+    used_for: [],
+    updated_at: '2026-12-22T00:00:00Z',
+  }
+  const record = (method: string, path: string, body?: unknown) => calls.push({ method, path, body })
+  holder.api = {
+    get: vi.fn(async (path: string) => {
+      record('get', path)
+      if (path === '/documents/letter/catalog') return catalog
+      if (path.startsWith('/documents/letter/layouts')) return { layouts: [layout] }
+      if (path === '/documents/letter/assignments') return { assignments }
+      if (path.startsWith('/documents/themes')) return { themes: [] }
+      throw new Error(`unexpected GET ${path}`)
+    }),
+    post: vi.fn(async (path: string, body?: any) => {
+      record('post', path, body)
+      if (path === '/documents/letter/preview') return { html: '<p>page</p>', warnings: [] }
+      if (path === '/documents/letter/layouts/l1/use') {
+        assignments = [{ doc_type: body.doc_type, language: body.language, layout_id: 'l1' }]
+        return layout
+      }
+      if (path === '/documents/letter/assignments/standard') {
+        assignments = []
+        return { assignments }
+      }
+      throw new Error(`unexpected POST ${path}`)
+    }),
+    patch: vi.fn(async (path: string, body?: any) => {
+      record('patch', path, body)
+      layout = { ...layout, version: 4, blocks: body.blocks }
+      return layout
+    }),
+  } as never
+})
+
+const sent = (method: string, path: string) => calls.filter((c) => c.method === method && c.path === path)
+const place = (type: string) => screen.getByTestId(`block-${type}`).getAttribute('data-place')
+const press = (type: string, key: string, shiftKey = false) =>
+  fireEvent.keyDown(screen.getByTestId(`block-${type}`), { key, shiftKey })
+
+async function ready() {
+  render(<DocumentsTab canEdit />)
+  await screen.findByTestId('letter-canvas', undefined, WAIT)
+}
+
+describe('arranging the page', () => {
+  it('shows the blocks above and below the table, the fixed parts apart, and nothing to save', async () => {
+    await ready()
+    const above = within(screen.getByTestId('zone-above'))
+    const below = within(screen.getByTestId('zone-below'))
+    expect(above.getByTestId('block-document_title')).toBeInTheDocument()
+    expect(below.getByTestId('block-totals')).toBeInTheDocument()
+    for (const type of ['letterhead', 'items_table', 'footer_columns']) {
+      expect(screen.getByTestId(`fixed-${type}`)).toBeInTheDocument()
+    }
+    expect(screen.getByRole('button', { name: 'Save layout' })).toBeDisabled()
+    expect(screen.getByText('Nothing to save')).toBeInTheDocument()
+  })
+
+  it('a moved and narrowed block is saved with a place for every block of its zone only', async () => {
+    await ready()
+    press('signature', 'ArrowLeft', true) // narrower
+    for (let i = 0; i < 6; i += 1) press('signature', 'ArrowLeft', true)
+    press('signature', 'ArrowRight')
+    expect(place('signature')!.startsWith('1,')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Save layout' }))
+    await waitFor(() => expect(sent('patch', '/documents/letter/layouts/l1')).toHaveLength(1), WAIT)
+    const body = sent('patch', '/documents/letter/layouts/l1')[0].body
+    expect(body.expected_version).toBe(3)
+    const placed = Object.fromEntries(body.blocks.map((b: any) => [b.type, b.place]))
+    expect(placed.signature).toMatchObject({ x: 1, w: 5 })
+    expect(placed.totals).toBeDefined()
+    // The zone above was not touched, so it keeps the standard page's flow.
+    expect(placed.document_title).toBeUndefined()
+  })
+
+  it('shows a saved arrangement where it was left, and keeps it through a save', async () => {
+    const places: Record<string, object> = { totals: { x: 6, y: 0, w: 6, h: 6 }, legal_notes: { x: 0, y: 2, w: 6, h: 3 } }
+    layout.blocks = standard
+      .filter((b) => !['payment_block', 'closing_text', 'signature'].includes(b.type))
+      .map((b) => (places[b.type] ? { ...b, place: places[b.type] as never } : { ...b, place: null }))
+    await ready()
+    expect(place('totals')).toBe('6,0,6,6')
+    expect(place('legal_notes')).toBe('0,2,6,3')
+    expect(screen.getByText('Nothing to save')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Renamed' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save layout' }))
+    await waitFor(() => expect(sent('patch', '/documents/letter/layouts/l1')).toHaveLength(1), WAIT)
+    const blocks = sent('patch', '/documents/letter/layouts/l1')[0].body.blocks
+    expect(blocks.find((b: any) => b.type === 'totals').place).toEqual(places.totals)
+    // A block without a place is sent without the key, not with null.
+    expect(blocks.find((b: any) => b.type === 'document_title')).not.toHaveProperty('place')
+  })
+
+  it('does not move a block onto another, and says why', async () => {
+    await ready()
+    const before = place('legal_notes')
+    press('legal_notes', 'ArrowUp') // into the free row
+    expect(place('legal_notes')).not.toBe(before)
+    const touching = place('legal_notes')
+    press('legal_notes', 'ArrowUp') // the totals are there
+    expect(place('legal_notes')).toBe(touching)
+    expect(screen.getByRole('status')).toHaveTextContent('Another block is in the way')
+  })
+
+  it('moves a block across the items table, removes one and adds it back', async () => {
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Move Introduction below the items table' }))
+    expect(within(screen.getByTestId('zone-below')).getByTestId('block-intro_text')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Signature' }))
+    expect(screen.queryByTestId('block-signature')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Signature' }))
+    expect(within(screen.getByTestId('zone-below')).getByTestId('block-signature')).toBeInTheDocument()
+  })
+
+  it('offers no removal for what the previewed document needs', async () => {
+    await ready()
+    for (const name of ['Remove Title', 'Remove Totals', 'Remove Items table', 'Remove Letterhead and address']) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
+    // A quote can do without payment information; an invoice cannot.
+    expect(screen.getByRole('button', { name: 'Remove Payment information' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Preview as'), { target: { value: 'invoice' } })
+    expect(screen.queryByRole('button', { name: 'Remove Payment information' })).toBeNull()
+  })
+
+  it('previews the unsaved page as the chosen document', async () => {
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Signature' }))
+    fireEvent.change(screen.getByLabelText('Preview as'), { target: { value: 'invoice' } })
+    await waitFor(() => {
+      const last = sent('post', '/documents/letter/preview').at(-1)!.body
+      expect(last.doc_type).toBe('invoice')
+      expect(last.blocks.map((b: any) => b.type)).not.toContain('signature')
+      expect(last).not.toHaveProperty('sample_size')
+    }, WAIT)
+  })
+})
+
+describe('which documents use it', () => {
+  it('chooses the layout for a type and goes back to the standard page', async () => {
+    await ready()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Quotes, German' }))
+    await waitFor(() =>
+      expect(sent('post', '/documents/letter/layouts/l1/use')[0]?.body).toEqual({ doc_type: 'quote', language: 'de' }),
+    )
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Quotes, German' })).toBeChecked(), WAIT)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Quotes, German' }))
+    await waitFor(() =>
+      expect(sent('post', '/documents/letter/assignments/standard')[0]?.body).toEqual({
+        doc_type: 'quote',
+        language: 'de',
+      }),
+    )
+  })
+
+  it('waits for unsaved changes, and says so', async () => {
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Signature' }))
+    expect(screen.getByRole('checkbox', { name: 'Invoices, Both languages' })).toBeDisabled()
+    expect(within(screen.getByTestId('use-for')).getByText(/Save or discard your changes/)).toBeInTheDocument()
+  })
+})
+
+describe('moving between the zones, as a list', () => {
+  it('puts a block moved up just before the table and one moved down before the footer', () => {
+    const up = moveToZone(standard, 'd-totals', 'above')
+    expect(zoneBlocks(up, 'above').at(-1)!.type).toBe('totals')
+    const down = moveToZone(standard, 'd-intro_text', 'below')
+    expect(down.at(-1)!.type).toBe('footer_columns')
+    expect(zoneBlocks(down, 'below').at(-1)!.type).toBe('intro_text')
+  })
+
+  it('adds a missing block on the side of the table the standard page has it', () => {
+    const without = standard.filter((b) => b.type !== 'intro_text' && b.type !== 'totals')
+    expect(zoneBlocks(addBlock(without, standard, 'intro_text'), 'above').map((b) => b.type)).toContain('intro_text')
+    expect(zoneBlocks(addBlock(without, standard, 'totals'), 'below').map((b) => b.type)).toContain('totals')
+  })
+})

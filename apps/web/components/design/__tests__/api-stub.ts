@@ -22,10 +22,11 @@ export interface Calls {
   checks: Json[]
   pdfs: Json[]
   patches: { path: string; body: Json }[]
+  favourites: { path: string; body: Json }[]
 }
 
 export function makeStub(options: { layout?: Json; themes?: Json[]; previewHtml?: (body: Json) => string } = {}) {
-  const calls: Calls = { previews: [], checks: [], pdfs: [], patches: [] }
+  const calls: Calls = { previews: [], checks: [], pdfs: [], patches: [], favourites: [] }
   const layout = options.layout ?? savedLayout()
   const themes = options.themes ?? [theme()]
 
@@ -60,6 +61,16 @@ export function makeStub(options: { layout?: Json; themes?: Json[]; previewHtml?
     if (path === '/documents/layouts/check') {
       calls.checks.push(clone(body))
       return checkFor(body)
+    }
+    if (path.endsWith('/favourite')) {
+      calls.favourites.push({ path, body: clone(body) })
+      themes[0] = { ...themes[0], favourite_for: [body.doc_type] }
+      return clone(themes[0])
+    }
+    if (path === '/documents/theme-favourites/clear') {
+      calls.favourites.push({ path, body: clone(body) })
+      themes[0] = { ...themes[0], favourite_for: [] }
+      return { themes: clone(themes) }
     }
     if (path === '/documents/preview') {
       calls.previews.push(clone(body))
@@ -116,6 +127,7 @@ export function theme(): Json {
     is_active: true,
     schema_version: 1,
     used_by: [],
+    favourite_for: [],
     created_at: '2026-11-28T10:00:00Z',
     updated_at: '2026-11-28T10:00:00Z',
     ...clone(api.catalog.default_theme),

@@ -637,3 +637,19 @@ input[type='date']::-webkit-date-and-time-value {
     min-height: 36px;
   }
 }
+
+/*
+ * The document designer's grid (DD2). The library draws the resize handles in
+ * black and only on hover, which is invisible on a dark theme: they are always
+ * there and take the text colour. Its drag placeholder is red; ours is the accent.
+ */
+.letter-grid .react-grid-item > .react-resizable-handle {
+  opacity: 1;
+}
+.letter-grid .react-grid-item > .react-resizable-handle::after {
+  border-color: currentColor;
+}
+.letter-grid .react-grid-item.react-grid-placeholder {
+  background: currentColor;
+  border-radius: 0.25rem;
+}

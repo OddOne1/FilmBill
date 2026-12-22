@@ -31,3 +31,12 @@ export function blockLabel(type: string, label: string, t: TranslateFn): string 
 export function blockDescription(type: string, description: string, t: TranslateFn): string {
   return BLOCKS.has(type) ? t(`dz.blockDesc.${type}` as MessageKey) : description
 }
+
+const LETTER_BLOCKS = new Set([
+  'letterhead', 'document_title', 'correction_note', 'billing_line', 'intro_text', 'items_table', 'totals',
+  'legal_notes', 'payment_block', 'closing_text', 'signature', 'footer_columns',
+])
+
+export function letterBlockLabel(type: string, label: string, t: TranslateFn): string {
+  return LETTER_BLOCKS.has(type) ? t(`dz.lb.${type}` as MessageKey) : label
+}

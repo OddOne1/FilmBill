@@ -60,6 +60,9 @@ def _answers(client, headers) -> dict:
         response = client.post("/documents/layouts/check", json=layout, headers=headers)
         assert response.status_code == 200, response.text
         out["checks"][name] = response.json()
+    letters = client.get("/documents/letter/catalog", headers=headers)
+    assert letters.status_code == 200, letters.text
+    out["letter_catalog"] = letters.json()
     return out
 
 
@@ -80,6 +83,7 @@ def test_the_web_fixtures_are_what_the_api_answers(pg_client, pg_db):
     assert "grows with its content" in answers["checks"]["r1"]["problems"][0]["message"]
     assert answers["checks"]["widths"]["ok"] is True
     assert answers["checks"]["widths"]["widths_mm"]["hdr"] == 40.0
+    assert answers["letter_catalog"]["grid"] == {"columns": 12, "row_mm": 5}
 
     if os.environ.get("REGEN_WEB_FIXTURES") == "1":
         FIXTURES.parent.mkdir(parents=True, exist_ok=True)
