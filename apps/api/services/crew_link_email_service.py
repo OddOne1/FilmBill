@@ -21,7 +21,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from ..models.audit import AuditEvent
-from ..models.crew import CrewAssignment
+from ..models.crew import ASSIGNMENT_BOOKED, CrewAssignment
 from ..models.crew_link import CrewLink
 from ..models.party import Party, PartyContactPoint
 from . import audit, crew_link_service as links
@@ -31,6 +31,11 @@ MAX_SUBJECT = 200
 MAX_BODY = 5000
 DOUBLE_CLICK_SECONDS = 30
 QUEUED = "crew_link.email_queued"
+
+#: The messages a producer sends: two ask for an answer (the link must stay in
+#: the text), two tell the outcome.
+KINDS = ("ask", "remind", "booked", "filled")
+ASKING = ("ask", "remind")
 
 _EMAIL = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$")
 
@@ -54,6 +59,17 @@ _WORDS = {
             "Hi {first},\n\na quick reminder: we still need your answer for {project} ({strip}){as_role}.\n\n{days}\n{place}"
             "Please answer here, it takes one tap:\n{link}\n\nThank you\n{sender}"
         ),
+        "booked_subject": "You are booked: {project}, {strip}",
+        "booked_body": (
+            "Hi {first},\n\nyou are booked for {project} ({strip}){as_role}.\n\n{days}\n{place}"
+            "Your booking is here:\n{link}\n\n{sheets}Thank you\n{sender}"
+        ),
+        "filled_subject": "Not this time: {project}, {strip}",
+        "filled_body": (
+            "Hi {first},\n\nthank you for your time. We will not need you for {project} ({strip}) this time.\n\n"
+            "We hope to work with you another time.\n\nKind regards\n{sender}"
+        ),
+        "sheets": "We will email you the call sheets.\n\n",
         "as_role": " as {role}",
         "place": "Place: {place}\n\n",
         "copy": "Hi {first}, are you free for {project}, {strip}{as_role}? {dates}. Yes or no here: {link}",
@@ -73,6 +89,17 @@ _WORDS = {
             "Hallo {first},\n\nkurze Erinnerung: Wir brauchen noch Ihre Antwort für {project} ({strip}){as_role}.\n\n{days}\n{place}"
             "Bitte antworten Sie hier, es dauert einen Klick:\n{link}\n\nDanke\n{sender}"
         ),
+        "booked_subject": "Sie sind gebucht: {project}, {strip}",
+        "booked_body": (
+            "Hallo {first},\n\nSie sind für {project} ({strip}){as_role} gebucht.\n\n{days}\n{place}"
+            "Ihre Buchung finden Sie hier:\n{link}\n\n{sheets}Danke\n{sender}"
+        ),
+        "filled_subject": "Diesmal nicht: {project}, {strip}",
+        "filled_body": (
+            "Hallo {first},\n\ndanke für Ihre Zeit. Für {project} ({strip}) brauchen wir Sie diesmal nicht.\n\n"
+            "Wir hoffen, ein anderes Mal mit Ihnen zu arbeiten.\n\nFreundliche Grüße\n{sender}"
+        ),
+        "sheets": "Die Call Sheets schicken wir Ihnen per E-Mail.\n\n",
         "as_role": " als {role}",
         "place": "Ort: {place}\n\n",
         "copy": "Hallo {first}, sind Sie frei für {project}, {strip}{as_role}? {dates}. Ja oder nein hier: {link}",
@@ -149,23 +176,42 @@ def suggestions(db: Session, party: Party) -> list[dict]:
     return out
 
 
+def check_kind(db: Session, assignment: CrewAssignment, kind: str) -> None:
+    """"You're booked" only for a booked person; "not this time" only for someone who is not booked
+    and did not say no themselves."""
+    if kind not in ("booked", "filled"):
+        return
+    name = db.get(Party, assignment.party_id).name
+    if kind == "booked":
+        if assignment.status != ASSIGNMENT_BOOKED:
+            raise links.LinkError(f"{name} is not booked, so there is nothing to confirm. Book them first.")
+        return
+    if assignment.status == ASSIGNMENT_BOOKED:
+        raise links.LinkError(f"{name} is booked. Change the booking first, then tell them.")
+    latest = links.latest_answer(db, assignment)
+    if latest is not None and latest.kind == "answered_no":
+        raise links.LinkError(f"{name} said no, so there is nothing to tell them.")
+
+
 def compose(
     db: Session, membership, assignment: CrewAssignment, link: CrewLink, token: str, *, kind: str = "ask"
 ) -> dict:
     """What the review window shows. Reads only."""
+    check_kind(db, assignment, kind)
     terms = links.terms_for(db, assignment, creator=membership.user)
     party = db.get(Party, assignment.party_id)
     url = links.address(token)
     values = _values(terms, url, sender_name(membership.user), terms.language)
     words = _WORDS[terms.language]
-    prefix = "remind" if kind == "remind" else "ask"
+    values["sheets"] = words["sheets"] if link.updates_on else ""
+    prefix = kind if kind in KINDS else "ask"
     people = suggestions(db, party)
     warnings = []
     if not people:
         warnings.append(
             f"{party.name} has no email address on file. Type one below, add it on the contact, or copy the link and send it yourself."
         )
-    if not terms.days:
+    if not terms.days and kind != "filled":
         warnings.append("This person has no days on the strip yet, so the message lists none. Add their days first.")
     return {
         "to": [p["address"] for p in people[:1]],
@@ -211,6 +257,7 @@ def queue(
     """Check, audit, and return one job per address. No commit, no send: the
     caller commits and THEN hands the jobs to the worker."""
     now = now or datetime.now(timezone.utc)
+    check_kind(db, assignment, kind)
     to_list = clean_addresses(to)
     if not to_list:
         raise links.LinkError("This email has no recipient. Add at least one address to To.")
@@ -228,7 +275,7 @@ def queue(
         raise links.LinkError("This email has no text. Write a short message.")
     if len(body) > MAX_BODY:
         raise links.LinkError(f"The message is longer than {MAX_BODY} characters. Shorten it.")
-    if links.address(token) not in body:
+    if kind in ASKING and links.address(token) not in body:
         raise links.LinkError("The message has lost the link, so the person could not answer. Put the link back into the text.")
     recent = (
         db.query(AuditEvent.id)
@@ -257,8 +304,9 @@ def queue(
 def after_accepted(db: Session, *, link: CrewLink, assignment: CrewAssignment, to: str, user_id, kind: str) -> None:
     """The server took the message: the link's history gets its line. No commit."""
     terms = links.terms_for(db, assignment)
+    recorded = {"remind": "reminded", "booked": "told_booked", "filled": "told_filled"}.get(kind, "sent_email")
     links.record_event(
-        db, link, "reminded" if kind == "remind" else "sent_email", actor=user_id, terms_hash=terms.hash,
+        db, link, recorded, actor=user_id, terms_hash=terms.hash,
         payload={"to": to},
     )
 

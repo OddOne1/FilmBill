@@ -589,3 +589,82 @@ def test_another_companys_producer_sees_nothing_and_a_link_never_shows_another_c
     assert asked.status_code == 404, "an assignment of another company is not found through your own project"
     page = _page(pg_client, token)
     assert page["company_name"] == "YON Studio OG" and "Fremd" not in str(page) and "Clara" not in str(page)
+
+
+# ─── "You're booked" and "not this time" ─────────────────────────────────────
+
+
+def _say_yes(client, token):
+    assert _answer(client, token, _page(client, token), "yes")["state"] == "available"
+
+
+def test_after_choosing_the_producer_mails_the_outcome_and_the_page_and_chips_follow(
+    pg_client, world, job, mailserver, run_worker
+):
+    anna = _token(_make(pg_client, world, job))
+    ben = _token(_make(pg_client, world, job, which="b"))
+    _say_yes(pg_client, anna)
+    _say_yes(pg_client, ben)
+    _status(pg_client, world, job, which="a")
+
+    booked = _compose(pg_client, world, job, kind="booked")
+    assert booked["subject"] == "You are booked: Spot Sommer 2026, Graz shoot"
+    assert "you are booked for" in booked["body"] and booked["link"] in booked["body"]
+    assert "call sheets" in booked["body"], "she said yes, so call sheet emails are on"
+    filled = _compose(pg_client, world, job, kind="filled", which="b")
+    assert filled["subject"] == "Diesmal nicht: Spot Sommer 2026, Graz shoot", "Ben's company writes German"
+    assert "brauchen wir Sie diesmal nicht" in filled["body"] and filled["link"] not in filled["body"]
+    # Writing the window tells nobody and changes nothing.
+    assert mailserver.messages == [] and _page(pg_client, ben)["state"] == "available"
+
+    _ask(pg_client, world, job, subject=booked["subject"], body=booked["body"], kind="booked")
+    response = pg_client.post(
+        f"/projects/{job['project'].id}/crew/{job['b'].id}/ask", headers=_h(world),
+        json={"to": filled["to"], "subject": filled["subject"], "body": filled["body"], "kind": "filled"},
+    )
+    assert response.status_code == 202, response.text
+    assert [m["rcpts"] for m in mailserver.messages] == [["anna@example.com"], ["ben@example.com"]]
+    assert [e.kind for e in _events(world) if e.kind.startswith("told")] == ["told_booked", "told_filled"]
+    assert _page(pg_client, anna)["state"] == "yes"
+    gone = _page(pg_client, ben)
+    assert gone["state"] == "cancelled" and gone["days"] == []
+    # The booking itself is not touched by the message.
+    assert _reload(world, job["b"]).status == "scheduled"
+    chips = _chips(pg_client, world, job)
+    assert chips[str(job["a"].id)]["told"] == "booked" and chips[str(job["a"].id)]["told_at"]
+    assert chips[str(job["b"].id)]["told"] == "filled"
+    # Booking him after all wins over the earlier "not this time".
+    _status(pg_client, world, job, which="b")
+    assert _page(pg_client, ben)["state"] == "yes"
+    assert _chips(pg_client, world, job)[str(job["b"].id)]["told"] is None
+
+
+def test_asking_again_after_not_this_time_opens_the_page_again(pg_client, world, job, mailserver, run_worker):
+    ben = _token(_make(pg_client, world, job, which="b"))
+    filled = _compose(pg_client, world, job, kind="filled", which="b")
+    _ask_as(pg_client, world, job, filled, "filled", which="b")
+    assert _page(pg_client, ben)["state"] == "cancelled"
+    pg_client.post(f"/projects/{job['project'].id}/crew/{job['b'].id}/link/copied", headers=_h(world), json={"what": "link"})
+    assert _page(pg_client, ben)["state"] == "ask"
+    assert _chips(pg_client, world, job)[str(job["b"].id)]["told"] is None
+
+
+def _ask_as(client, world, job, draft, kind, which="a", expect=202):
+    response = client.post(
+        f"/projects/{job['project'].id}/crew/{job[which].id}/ask", headers=_h(world),
+        json={"to": draft["to"] or ["x@example.com"], "subject": draft["subject"], "body": draft["body"], "kind": kind},
+    )
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def test_the_outcome_can_only_be_told_when_it_is_true(pg_client, world, job, queue_only):
+    assert "is not booked" in _compose(pg_client, world, job, kind="booked", expect=422)["detail"]
+    draft = {"to": ["anna@example.com"], "subject": "x", "body": "y"}
+    assert "is not booked" in _ask_as(pg_client, world, job, draft, "booked", expect=422)["detail"]
+    token = _token(_make(pg_client, world, job, which="b"))
+    _answer(pg_client, token, _page(pg_client, token), "no")
+    assert "said no" in _compose(pg_client, world, job, kind="filled", which="b", expect=422)["detail"]
+    _status(pg_client, world, job, which="a")
+    assert "is booked" in _compose(pg_client, world, job, kind="filled", expect=422)["detail"]
+    assert queue_only == []

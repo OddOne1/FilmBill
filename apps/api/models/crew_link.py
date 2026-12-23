@@ -62,6 +62,9 @@ EVENT_KINDS: tuple[str, ...] = (
     "updates_on",
     "updates_off",
     "rotated",
+    # The producer's "you're booked" and "not this time" emails (migration 0075).
+    "told_booked",
+    "told_filled",
 )
 
 

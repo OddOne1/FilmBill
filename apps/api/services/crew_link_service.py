@@ -310,6 +310,26 @@ def latest_answer(db: Session, assignment: CrewAssignment) -> Optional[CrewLinkE
     )
 
 
+#: What can supersede a "not this time": a new ask, or an answer of their own.
+_SINCE_KINDS = ("sent_email", "copied", "reminded", "answered_yes", "answered_no", "told_filled", "told_booked")
+
+
+def told_not_this_time(db: Session, assignment: CrewAssignment) -> bool:
+    """The producer emailed this person "not this time", and has not asked again since."""
+    newest = (
+        db.query(CrewLinkEvent.kind)
+        .join(CrewLink, CrewLink.id == CrewLinkEvent.link_id)
+        .filter(
+            CrewLinkEvent.company_id == assignment.company_id,
+            CrewLink.assignment_id == assignment.id,
+            CrewLinkEvent.kind.in_(_SINCE_KINDS),
+        )
+        .order_by(CrewLinkEvent.at.desc(), CrewLinkEvent.id.desc())
+        .first()
+    )
+    return newest is not None and newest[0] == "told_filled"
+
+
 def last_asked_hash(db: Session, link: CrewLink) -> Optional[str]:
     """The terms as they stood the last time the person was told about this job."""
     row = (
@@ -428,8 +448,9 @@ def view(
     if now > link.expires_at:
         return View(state=STATE_EXPIRED, link=link, assignment=assignment, extra=_header(db, link, assignment, language))
     latest = latest_answer(db, assignment)
-    if assignment.status == ASSIGNMENT_DECLINED and (latest is None or latest.kind != "answered_no"):
-        # Declined by the producer (not picked, or told by phone): the page must
+    declined_by_producer = assignment.status == ASSIGNMENT_DECLINED and (latest is None or latest.kind != "answered_no")
+    if declined_by_producer or (assignment.status == ASSIGNMENT_SCHEDULED and told_not_this_time(db, assignment)):
+        # Declined by the producer, or emailed "not this time": the page must
         # not claim the person said no. It shows no job, like a cancellation.
         return View(state=STATE_CANCELLED, link=link, assignment=assignment, extra=_header(db, link, assignment, language))
     creator = db.get(User, link.created_by) if link.created_by else None
@@ -689,12 +710,17 @@ def chips(db: Session, company_id: uuid.UUID, project_id: uuid.UUID, *, now: Opt
             "assignment_id": row.id, "party_id": row.party_id, "status": row.status, "has_link": link is not None,
             "asked_at": None, "asked_via": None, "answer": None, "answered_at": None, "reason": None,
             "change_requested": False, "updates_on": False, "expired": False, "changed": False,
+            "told": None, "told_at": None,
         }
         if link is not None:
             chip["updates_on"] = link.updates_on
             chip["expired"] = now > link.expires_at
-        asked = answered = None
+        asked = answered = since = booked_mail = None
         for event in history.get(row.id, []):
+            if event.kind in _SINCE_KINDS:
+                since = event
+            if event.kind == "told_booked":
+                booked_mail = event
             current_link = link is not None and event.link_id == link.id
             if event.kind in ("sent_email", "reminded") and current_link:
                 asked = (event, "email")
@@ -711,6 +737,10 @@ def chips(db: Session, company_id: uuid.UUID, project_id: uuid.UUID, *, now: Opt
             chip["answer"] = "yes" if answered.kind == "answered_yes" else "no"
             chip["answered_at"] = answered.at
             chip["reason"] = (answered.payload or {}).get("reason")
+        if row.status == ASSIGNMENT_BOOKED and booked_mail is not None:
+            chip["told"], chip["told_at"] = "booked", booked_mail.at
+        elif row.status != ASSIGNMENT_BOOKED and since is not None and since.kind == "told_filled":
+            chip["told"], chip["told_at"] = "filled", since.at
         if row.status == ASSIGNMENT_SCHEDULED:
             # Against what they said yes to, else against what they were last asked.
             seen = answered if chip["answer"] == "yes" else (asked[0] if asked else None)
