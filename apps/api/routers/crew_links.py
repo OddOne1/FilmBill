@@ -178,13 +178,14 @@ def rotate_link(
 def compose_ask(
     project_id: uuid.UUID,
     assignment_id: uuid.UUID,
-    kind: Literal["ask", "remind"] = "ask",
+    kind: Literal["ask", "remind", "booked", "filled"] = "ask",
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_change),
 ):
     """What the review window shows. A POST because it makes the link when there is none."""
     assignment = _assignment(db, membership, project_id, assignment_id)
     try:
+        email_service.check_kind(db, assignment, kind)
         link, token = service.ensure_link(db, assignment, user_id=membership.user.id)
     except service.LinkError as error:
         db.rollback()

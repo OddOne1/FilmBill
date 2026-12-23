@@ -871,7 +871,11 @@ def send_crew_link_email(
     sender_id = _uuid.UUID(user_id) if user_id else None
     db = SessionLocal()
     link = assignment = None
-    label = "Crew confirm link" if kind != "remind" else "Crew confirm link reminder"
+    label = {
+        "remind": "Crew confirm link reminder",
+        "booked": "Crew booking confirmation",
+        "filled": "Crew not needed this time",
+    }.get(kind, "Crew confirm link")
     try:
         link = db.get(CrewLink, _uuid.UUID(link_id))
         assignment = db.get(CrewAssignment, link.assignment_id) if link is not None else None

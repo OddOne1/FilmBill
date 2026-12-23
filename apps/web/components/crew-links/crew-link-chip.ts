@@ -37,7 +37,9 @@ export function chipParts(chip: CrewLinkChip | null, t: TranslateFn, locale: 'en
   }
 
   if (chip.changed) parts.push({ text: t(chip.answer === 'yes' ? 'cl.chip.changedSinceYes' : 'cl.chip.changed'), tone: 'warn' })
-  if (chip.answer === 'yes' && chip.status === 'scheduled') parts.push({ text: t('cl.chip.notBooked'), tone: 'warn' })
+  if (chip.told === 'filled') parts.push({ text: t('cl.chip.toldFilled', { when: when(chip.told_at) }).trim(), tone: 'muted' })
+  else if (chip.answer === 'yes' && chip.status === 'scheduled') parts.push({ text: t('cl.chip.notBooked'), tone: 'warn' })
+  if (chip.told === 'booked') parts.push({ text: t('cl.chip.toldBooked', { when: when(chip.told_at) }).trim(), tone: 'neutral' })
   if (chip.answer === 'yes' && chip.status === 'booked') {
     parts.push({ text: chip.updates_on ? t('cl.chip.updatesOn') : t('cl.chip.updatesOff'), tone: chip.updates_on ? 'neutral' : 'muted' })
   }

@@ -104,6 +104,9 @@ class CrewLinkChip(BaseModel):
     #: The latest approved call sheet revision with this person on it, and whether they pressed "Got it" for it.
     call_sheet_revision: Optional[int] = None
     call_sheet_acknowledged: bool = False
+    #: The outcome they were emailed: "you're booked", or "not this time".
+    told: Optional[Literal["booked", "filled"]] = None
+    told_at: Optional[dt.datetime] = None
 
 
 class CrewLinkChips(BaseModel):
@@ -129,7 +132,7 @@ class AskRequest(BaseModel):
     to: list[str] = Field(max_length=10)
     subject: str = Field(max_length=300)
     body: str = Field(max_length=6000)
-    kind: Literal["ask", "remind"] = "ask"
+    kind: Literal["ask", "remind", "booked", "filled"] = "ask"
 
 
 class AskQueued(BaseModel):
