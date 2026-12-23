@@ -1368,6 +1368,7 @@
     "doc_types": [
       {
         "doc_type": "quote",
+        "locked_columns": [],
         "required": [
           "letterhead",
           "document_title",
@@ -1380,6 +1381,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1390,6 +1393,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1400,6 +1405,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1410,6 +1417,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1420,6 +1429,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1430,6 +1441,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1440,6 +1453,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1450,6 +1465,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1460,6 +1477,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1470,6 +1489,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1480,6 +1501,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1490,6 +1513,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1499,6 +1524,11 @@
       },
       {
         "doc_type": "invoice",
+        "locked_columns": [
+          "amount",
+          "days",
+          "vat"
+        ],
         "required": [
           "letterhead",
           "document_title",
@@ -1514,6 +1544,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1524,6 +1556,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1534,6 +1568,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1544,6 +1580,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1554,6 +1592,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1564,6 +1604,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1574,6 +1616,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1584,6 +1628,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1594,6 +1640,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1604,6 +1652,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1614,6 +1664,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1624,6 +1676,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1633,6 +1687,11 @@
       },
       {
         "doc_type": "credit_note",
+        "locked_columns": [
+          "amount",
+          "days",
+          "vat"
+        ],
         "required": [
           "letterhead",
           "document_title",
@@ -1648,6 +1707,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1658,6 +1719,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1668,6 +1731,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1678,6 +1743,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1688,6 +1755,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1698,6 +1767,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1708,6 +1779,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1718,6 +1791,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1728,6 +1803,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1738,6 +1815,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1748,6 +1827,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1758,6 +1839,8 @@
             "place": null,
             "settings": {
               "align": null,
+              "column_order": null,
+              "hidden_columns": null,
               "separate": null,
               "size_pt": null
             },
@@ -1770,6 +1853,14 @@
       "columns": 12,
       "row_mm": 5
     },
+    "item_columns": [
+      "description",
+      "amount",
+      "days",
+      "price",
+      "discount",
+      "vat"
+    ],
     "languages": [
       "de",
       "en"

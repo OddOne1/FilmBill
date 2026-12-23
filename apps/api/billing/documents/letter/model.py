@@ -58,10 +58,23 @@ MAX_BLOCKS = 40
 TITLE_SIZE_PT = (8, 36)
 ALIGNMENTS = ("left", "center", "right")
 
+#: The item columns that can be hidden or reordered, in the standard page's
+#: order. The name is always first and the sum always last.
+ITEM_COLUMNS = ("description", "amount", "days", "price", "discount", "vat")
+
+#: Columns a document prints even when the layout hides them: an invoice and a
+#: credit note have to show how much, how long and at which VAT rate.
+#: [Guessing] Not reviewed by the Steuerberater (SCOPE §17).
+LOCKED_COLUMNS: dict[str, tuple[str, ...]] = {
+    "quote": (),
+    "invoice": ("amount", "days", "vat"),
+    "credit_note": ("amount", "days", "vat"),
+}
+
 
 def block_settings(block: dict) -> dict:
     """The settings of `block` that the renderer reads, and only valid ones.
-    The title and the totals have some; the other blocks none yet."""
+    The title, the totals and the items table have some."""
     raw = block.get("settings")
     if not isinstance(raw, dict):
         return {}
@@ -74,7 +87,22 @@ def block_settings(block: dict) -> dict:
             out["align"] = raw["align"]
     elif block.get("type") == "totals" and raw.get("separate") is True:
         out["separate"] = True
+    elif block.get("type") == "items_table":
+        for key in ("column_order", "hidden_columns"):
+            value = raw.get(key)
+            if isinstance(value, list):
+                known = [c for c in value if c in ITEM_COLUMNS]
+                if known:
+                    out[key] = list(dict.fromkeys(known))
     return out
+
+
+def item_columns(settings: dict, doc_type: str) -> tuple[str, ...]:
+    """The columns between name and sum that this document prints, in order.
+    A column the saved order does not name keeps its standard place at the end."""
+    order = list(dict.fromkeys([*settings.get("column_order", []), *ITEM_COLUMNS]))
+    hidden = set(settings.get("hidden_columns", [])) - set(LOCKED_COLUMNS.get(doc_type, ()))
+    return tuple(c for c in order if c not in hidden)
 
 
 def required_blocks(doc_type: str) -> tuple[str, ...]:

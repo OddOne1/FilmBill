@@ -249,7 +249,13 @@ def _period(row: dict, lang: str) -> str:
     return text if unit == "day" else f"{text} {L.unit_label(unit, number, lang)}"
 
 
-def _rows(data: dict, lang: str) -> str:
+#: The items table between its name and its sum column, as the standard page has it.
+ITEM_COLUMNS = ("description", "amount", "days", "price", "discount", "vat")
+
+
+def _rows(data: dict, lang: str, columns: tuple[str, ...] = ITEM_COLUMNS) -> str:
+    # The group and adjustment rows span everything but the sum.
+    span = len(columns) + 1
     currency = data.get("currency") or "EUR"
     out = []
     for row in data.get("rows") or []:
@@ -258,26 +264,28 @@ def _rows(data: dict, lang: str) -> str:
         if kind == "group":
             description = f'<div class="desc">{_text(row.get("description"))}</div>' if row.get("description") else ""
             out.append(
-                f'<tr class="group depth-{depth}"><td class="name" colspan="7"><span class="gtitle">'
+                f'<tr class="group depth-{depth}"><td class="name" colspan="{span}"><span class="gtitle">'
                 f"{escape(row.get('title') or '')}</span>{description}</td>"
                 f'<td class="num">{L.fmt_money(row["sum"], currency, lang)}</td></tr>'
             )
         elif kind == "adjustment":
             out.append(
-                f'<tr class="adjustment depth-{depth}"><td class="name" colspan="7">{escape(row.get("label") or "")}</td>'
+                f'<tr class="adjustment depth-{depth}"><td class="name" colspan="{span}">{escape(row.get("label") or "")}</td>'
                 f'<td class="num">{L.fmt_money(row["amount"], currency, lang)}</td></tr>'
             )
         elif kind == "group_row":
-            description = _text(row.get("description"))
+            cells = {
+                "description": f'<td class="desc">{_text(row.get("description"))}</td>',
+                "amount": f'<td class="num">{L.fmt_number(row["quantity"], lang)}</td>',
+                "days": f'<td class="num">{_period(row, lang)}</td>',
+                "price": f'<td class="num">{L.fmt_money(row["price"], currency, lang)}</td>',
+                "discount": '<td class="num"></td>',
+                "vat": f'<td class="num">{L.fmt_percent(row["vat_rate"], lang) if row.get("vat_rate") is not None else ""}</td>',
+            }
             out.append(
                 f'<tr class="line depth-{depth}"><td class="name"><strong>{escape(row.get("title") or "")}</strong></td>'
-                f'<td class="desc">{description}</td>'
-                f'<td class="num">{L.fmt_number(row["quantity"], lang)}</td>'
-                f'<td class="num">{_period(row, lang)}</td>'
-                f'<td class="num">{L.fmt_money(row["price"], currency, lang)}</td>'
-                f'<td class="num"></td>'
-                f'<td class="num">{L.fmt_percent(row["vat_rate"], lang) if row.get("vat_rate") is not None else ""}</td>'
-                f'<td class="num">{L.fmt_money(row["sum"], currency, lang)}</td></tr>'
+                + "".join(cells[c] for c in columns)
+                + f'<td class="num">{L.fmt_money(row["sum"], currency, lang)}</td></tr>'
             )
         else:
             parts = []
@@ -286,17 +294,31 @@ def _rows(data: dict, lang: str) -> str:
             if row.get("serial"):
                 parts.append(f'<div class="serial">{_text(row["serial"])}</div>')
             factor = row.get("factor")
+            factor_note = ""
             if factor is not None and Decimal(str(factor)) != 1:
-                parts.append(f'<div class="desc">{escape(L.label("factor", lang, f=L.fmt_number(factor, lang)))}</div>')
+                factor_note = f'<div class="desc">{escape(L.label("factor", lang, f=L.fmt_number(factor, lang)))}</div>'
+                parts.append(factor_note)
+            discount = _discount(row.get("discount"), currency, lang)
+            # With the price printed, a factor or discount whose column is
+            # hidden goes under the name, so the sum can still be followed.
+            under_name = ""
+            if "price" in columns:
+                if "description" not in columns:
+                    under_name += factor_note
+                if "discount" not in columns and discount:
+                    under_name += f'<div class="desc">{escape(L.label("col_discount", lang))} {discount}</div>'
+            cells = {
+                "description": f'<td>{"".join(parts)}</td>',
+                "amount": f'<td class="num">{L.fmt_number(row["quantity"], lang)}</td>',
+                "days": f'<td class="num">{_period(row, lang)}</td>',
+                "price": f'<td class="num">{L.fmt_money(row["unit_price"], currency, lang)}</td>',
+                "discount": f'<td class="num">{discount}</td>',
+                "vat": f'<td class="num">{L.fmt_percent(row["vat_rate"], lang) if row.get("vat_rate") is not None else ""}</td>',
+            }
             out.append(
-                f'<tr class="line depth-{depth}"><td class="name">{escape(row.get("name") or "")}</td>'
-                f'<td>{"".join(parts)}</td>'
-                f'<td class="num">{L.fmt_number(row["quantity"], lang)}</td>'
-                f'<td class="num">{_period(row, lang)}</td>'
-                f'<td class="num">{L.fmt_money(row["unit_price"], currency, lang)}</td>'
-                f'<td class="num">{_discount(row.get("discount"), currency, lang)}</td>'
-                f'<td class="num">{L.fmt_percent(row["vat_rate"], lang) if row.get("vat_rate") is not None else ""}</td>'
-                f'<td class="num">{L.fmt_money(row["sum"], currency, lang)}</td></tr>'
+                f'<tr class="line depth-{depth}"><td class="name">{escape(row.get("name") or "")}{under_name}</td>'
+                + "".join(cells[c] for c in columns)
+                + f'<td class="num">{L.fmt_money(row["sum"], currency, lang)}</td></tr>'
             )
     return "".join(out)
 

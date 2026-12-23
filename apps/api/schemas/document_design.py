@@ -322,16 +322,23 @@ class LetterPlace(BaseModel):
     h: int = Field(ge=1, le=60)
 
 
+LetterItemColumn = Literal["description", "amount", "days", "price", "discount", "vat"]
+
+
 class LetterBlockSettings(BaseModel):
     """What can be set on a letter block; a value left out is the standard
     page's look. `size_pt` and `align` are the Title's, `separate` is the
-    Totals', and a block ignores the ones that are not its own."""
+    Totals', `column_order` and `hidden_columns` the items table's (the name is
+    always first and the sum always last), and a block ignores the ones that
+    are not its own."""
 
     model_config = ConfigDict(extra="forbid")
 
     size_pt: Optional[int] = Field(default=None, ge=8, le=36)
     align: Optional[Literal["left", "center", "right"]] = None
     separate: Optional[bool] = None
+    column_order: Optional[list[LetterItemColumn]] = Field(default=None, max_length=6)
+    hidden_columns: Optional[list[LetterItemColumn]] = Field(default=None, max_length=6)
 
 
 class LetterBlockContent(BaseModel):
@@ -418,6 +425,8 @@ class LetterDocTypeInfo(BaseModel):
     doc_type: LetterDocType
     #: The block types a layout for this document cannot do without.
     required: list[str]
+    #: Item columns this document prints even when the layout hides them.
+    locked_columns: list[LetterItemColumn]
     standard_blocks: list[LetterBlockContent]
 
 
@@ -425,6 +434,8 @@ class LetterCatalog(BaseModel):
     grid: LetterGrid
     blocks: list[LetterBlockInfo]
     doc_types: list[LetterDocTypeInfo]
+    #: The item columns that can be hidden or reordered, in standard order.
+    item_columns: list[LetterItemColumn]
     languages: list[LetterLanguage]
     presets: list[str]
 

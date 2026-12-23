@@ -8,7 +8,7 @@
  * places and prints in list order, exactly as the standard page; the first
  * move gives every block of that zone a place.
  */
-import type { LetterBlock, LetterPlace } from './design-api'
+import type { LetterBlock, LetterCatalog, LetterPlace } from './design-api'
 
 export const COLUMNS = 12
 export const MAX_Y = 199
@@ -167,17 +167,52 @@ export const TITLE_SIZES = [10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28, 32, 36]
 export const ALIGNMENTS = ['left', 'center', 'right'] as const
 
 export type TitleSettings = { size_pt?: number; align?: (typeof ALIGNMENTS)[number] }
-export type BlockSettings = TitleSettings & { separate?: boolean }
+export type ItemColumn = LetterCatalog['item_columns'][number]
+export type ColumnSettings = { column_order?: ItemColumn[]; hidden_columns?: ItemColumn[] }
+export type BlockSettings = TitleSettings & ColumnSettings & { separate?: boolean }
 
 /** The settings that are set: the API sends `null` for one left standard. */
 export function settingsOf(block: LetterBlock): BlockSettings {
-  const { size_pt, align, separate } = block.settings ?? {}
-  return { ...(size_pt ? { size_pt } : {}), ...(align ? { align } : {}), ...(separate ? { separate } : {}) }
+  const { size_pt, align, separate, column_order, hidden_columns } = block.settings ?? {}
+  return {
+    ...(size_pt ? { size_pt } : {}),
+    ...(align ? { align } : {}),
+    ...(separate ? { separate } : {}),
+    ...(column_order?.length ? { column_order } : {}),
+    ...(hidden_columns?.length ? { hidden_columns } : {}),
+  }
 }
 
 /** `blocks` with settings of the block of `type` changed; `undefined` is the standard. */
 export function setOf(blocks: LetterBlock[], type: string, change: BlockSettings): LetterBlock[] {
   return blocks.map((b) => (b.type === type ? { ...b, settings: { ...b.settings, ...change } } : b))
+}
+
+/** Every column in the order the layout has them; `standard` is the page's own. */
+export function columnOrder(settings: ColumnSettings, standard: ItemColumn[]): ItemColumn[] {
+  const all = [...(settings.column_order ?? []), ...standard]
+  return all.filter((c, i) => all.indexOf(c) === i)
+}
+
+/** One column one place up or down. The standard order is stored as nothing. */
+export function moveColumn(
+  settings: ColumnSettings,
+  standard: ItemColumn[],
+  column: ItemColumn,
+  step: -1 | 1,
+): ColumnSettings {
+  const order = columnOrder(settings, standard)
+  const at = order.indexOf(column)
+  const to = at + step
+  if (to < 0 || to >= order.length) return { column_order: settings.column_order }
+  ;[order[at], order[to]] = [order[to], order[at]]
+  return { column_order: order.every((c, i) => c === standard[i]) ? undefined : order }
+}
+
+export function showColumn(settings: ColumnSettings, column: ItemColumn, show: boolean): ColumnSettings {
+  const hidden = (settings.hidden_columns ?? []).filter((c) => c !== column)
+  if (!show) hidden.push(column)
+  return { hidden_columns: hidden.length ? hidden : undefined }
 }
 
 /** The blocks as the API takes them. */
