@@ -282,7 +282,8 @@ export function CrewLinkBar({
   const [error, setError] = React.useState<string | null>(null)
   const asked = Boolean(chip?.asked_at)
   const answered = Boolean(chip?.answer)
-  const remindable = asked && !answered && !chip?.expired
+  // A yes for a job that has changed since is open again.
+  const remindable = asked && (!answered || Boolean(chip?.changed)) && !chip?.expired
 
   const newLink = async () => {
     setBusy(true)
@@ -326,7 +327,7 @@ export function CrewLinkBar({
             </button>
           )}
           <CopyButtons projectId={projectId} assignment={assignment} compact onDone={onChanged} />
-          {chip?.has_link && chip.answer === 'yes' && (
+          {chip?.has_link && chip.status === 'booked' && (
             <button type="button" data-testid="crew-link-updates" className={SMALL_BUTTON} disabled={busy} onClick={() => void setUpdates(!chip.updates_on)}>
               {chip.updates_on ? t('cl.updates.turnOff') : t('cl.updates.turnOn')}
             </button>

@@ -74,9 +74,18 @@ from ..schemas.crew_assignments import (
     UnavailabilityResponse,
     UnavailabilityUpdate,
 )
-from ..services import audit, crew_assignment_service as service, crew_roles_service, item_names, location_service, party_service
+from ..services import audit, callsheet_approval_service, crew_assignment_service as service, crew_roles_service, item_names, location_service, party_service
 from ..services.permissions import scoped
 from .locations import ref as location_ref
+
+
+def _mail_call_sheets(deliveries: list) -> None:
+    """After the commit: booking somebody can owe them the approved call sheet (CL1)."""
+    if deliveries:
+        from ..tasks.callsheet_tasks import dispatch_deliveries
+
+        dispatch_deliveries(deliveries)
+
 
 router = APIRouter()
 
@@ -648,7 +657,9 @@ def set_crew_status(
     except service.AssignmentError as error:
         db.rollback()
         _unprocessable(error)
+    late = callsheet_approval_service.catch_up_booked(db, [row] if body.status == ASSIGNMENT_BOOKED else [])
     db.commit()
+    _mail_call_sheets(late)
     return _one(db, membership, row)
 
 
@@ -686,7 +697,9 @@ def set_crew_status_bulk(
         actor=audit.actor_from(request, membership=membership),
         project=project,
     )
+    late = callsheet_approval_service.catch_up_booked(db, result.changed if body.status == ASSIGNMENT_BOOKED else [])
     db.commit()
+    _mail_call_sheets(late)
     names = {row.id: name for row, name in rows}
     return CrewBulkStatusResult(
         changed=len(result.changed),

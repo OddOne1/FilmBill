@@ -3789,7 +3789,7 @@ export interface paths {
         };
         /**
          * Read Sheet Pdf
-         * @description The stored PDF of the latest approved revision, for a person who said yes. Hash-checked.
+         * @description The stored PDF of the latest approved revision, for a booked person. Hash-checked.
          */
         get: operations["read_sheet_pdf_confirm__token__call_sheets__sheet_id___number__pdf_get"];
         put?: never;
@@ -15975,7 +15975,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "ask" | "yes" | "no" | "cancelled" | "expired";
+            state: "ask" | "available" | "yes" | "no" | "cancelled" | "expired";
             /** Strip Name */
             strip_name?: string | null;
             /** Terms Hash */
