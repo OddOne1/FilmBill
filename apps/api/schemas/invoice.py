@@ -37,6 +37,7 @@ class InvoiceUpdate(_Strict):
     party_id: Optional[uuid.UUID] = None
     language: Optional[Language] = None
     view_mode: Optional[Literal["lines", "groups"]] = None
+    head_style: Optional[Literal["letter", "compact"]] = None
     due_date: Optional[date] = None
     service_period_start: Optional[date] = None
     service_period_end: Optional[date] = None

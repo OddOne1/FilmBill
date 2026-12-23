@@ -694,6 +694,12 @@ function HeaderForm({
             <option value="groups">{t('quotes.showGroups')}</option>
           </select>
         </Field>
+        <Field label={t('docs.head')} hint={t('docs.headHint')}>
+          <select aria-label={t('docs.head')} className={fieldClass} value={quote.head_style} disabled={!editable} onChange={(e) => onSave({ head_style: e.target.value as 'letter' | 'compact' })}>
+            <option value="letter">{t('docs.headLetter')}</option>
+            <option value="compact">{t('docs.headCompact')}</option>
+          </select>
+        </Field>
         <Field label={t('docs.subject')}>
           <BlurInput label={t('docs.subject')} value={quote.title ?? ''} disabled={!editable} onSave={text('title')} />
         </Field>

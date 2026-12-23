@@ -33,6 +33,7 @@ export interface LetterPreviewBody {
   language: LetterLanguage
   theme_id: string | null
   page: LetterLayout['page']
+  head_style: 'letter' | 'compact'
   blocks: LetterBlock[]
 }
 

@@ -167,6 +167,12 @@ describe('arranging the page', () => {
     expect(screen.queryByRole('button', { name: 'Remove Payment information' })).toBeNull()
   })
 
+  it('previews the compact head when it is chosen', async () => {
+    await ready()
+    fireEvent.change(screen.getByLabelText('Head in the preview'), { target: { value: 'compact' } })
+    await waitFor(() => expect(sent('post', '/documents/letter/preview').at(-1)!.body.head_style).toBe('compact'), WAIT)
+  })
+
   it('previews the unsaved page as the chosen document', async () => {
     await ready()
     fireEvent.click(screen.getByRole('button', { name: 'Remove Signature' }))

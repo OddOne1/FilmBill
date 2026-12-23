@@ -51,6 +51,7 @@ export function makeQuote(overrides: Partial<QuoteDetail> = {}): QuoteDetail {
     created_at: '2026-12-04T08:00:00Z',
     language: 'de',
     view_mode: 'lines',
+    head_style: 'letter',
     party_id: 'party1',
     recipient: { name: 'ORF Enterprise', lines: ['ORF Enterprise', 'Würzburggasse 30', '1136 Wien'], vat_id: 'ATU16360407', vat_verified: false, business_status: 'business', tax_country: 'AT' },
     title: 'Spot Sommer 2026',

@@ -54,13 +54,14 @@ def render_letter(
             printed[block["type"]] = kind.render(ctx)
     markup, grid_css = _body(layout["blocks"], printed)
     apart_css = _apart_css(resolved.palette["text"]) if ctx.separate_totals else ""
+    head_css = _COMPACT_CSS if data.get("head_style") == "compact" else ""
     has_footer = any(block["type"] == "footer_columns" for block in layout["blocks"])
     watermark = (
         f'<div class="watermark">{escape(L.label("draft_watermark", ctx.lang))}</div>' if data.get("draft") else ""
     )
     html = (
         f'<!doctype html>\n<html lang="{ctx.lang}"><head><meta charset="utf-8"><title>{escape(ctx.title)}</title>'
-        f"<style>{_css(resolved, fonts or {})}{grid_css}{apart_css}</style></head><body>{watermark}"
+        f"<style>{_css(resolved, fonts or {})}{grid_css}{apart_css}{head_css}</style></head><body>{watermark}"
         f'<div class="page">{head}<div class="body">{markup}</div>'
         f'{footer_on_page(data, resolved) if on_screen and has_footer else ""}</div></body></html>'
     )
@@ -70,6 +71,18 @@ def render_letter(
         geometry=PAGE,
         warnings=list(dict.fromkeys(resolved.warnings)),
     )
+
+
+#: The compact head: the sender top left beside the logo (which is 25 mm high),
+#: then the recipient and the document's facts side by side. Both start at the
+#: text edge, 25 mm from the paper's left.
+_COMPACT_CSS = (
+    ".head.compact{height:auto;padding-left:5mm}"
+    ".head.compact .sender{min-height:30mm;max-width:95mm;padding-top:2mm;margin:0}"
+    ".head.compact .cols{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm}"
+    ".head.compact .recipient{flex:1 1 0;min-width:0}"
+    ".head.compact .meta{flex:0 0 70mm;width:70mm}"
+)
 
 
 def _apart_css(line: str) -> str:

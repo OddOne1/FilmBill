@@ -40,6 +40,7 @@ class QuoteUpdate(_Strict):
     party_id: Optional[uuid.UUID] = None
     language: Optional[Language] = None
     view_mode: Optional[ViewMode] = None
+    head_style: Optional[Literal["letter", "compact"]] = None
     valid_until: Optional[date] = None
     service_period_start: Optional[date] = None
     service_period_end: Optional[date] = None
@@ -416,6 +417,7 @@ class QuoteInvoiceRef(BaseModel):
 class QuoteDetail(QuoteSummary):
     language: str
     view_mode: str
+    head_style: Literal["letter", "compact"] = "letter"
     party_id: uuid.UUID
     recipient: RecipientOut
     title: Optional[str] = None
