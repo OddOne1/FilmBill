@@ -1,5 +1,10 @@
 import type { Config } from 'tailwindcss'
 
+/** A colour token that takes Tailwind's opacity modifier. Tailwind 3 cannot put
+ *  `/15` on a plain `var()` colour and writes no CSS at all for such a class. */
+const withOpacity = (token: string) =>
+  `color-mix(in srgb, var(${token}) calc(<alpha-value> * 100%), transparent)`
+
 const config: Config = {
   darkMode: 'class',
   content: [
@@ -36,7 +41,7 @@ const config: Config = {
         nav: {
           bg: 'var(--nav-bg)',
           border: 'var(--nav-border)',
-          text: 'var(--nav-text)',
+          text: withOpacity('--nav-text'),
         },
         status: {
           success: 'var(--status-success)',

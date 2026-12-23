@@ -196,7 +196,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen = false }: SidebarProp
                 collapsed ? 'justify-center h-9 w-9 mx-auto' : 'gap-2.5 px-2.5 h-11 md:h-9',
                 isActive
                   ? 'bg-nav-text/15 text-nav-text'
-                  : 'text-nav-text/60 hover:bg-nav-text/10 hover:text-nav-text',
+                  : 'text-nav-text/75 hover:bg-nav-text/10 hover:text-nav-text',
               )}
               title={collapsed ? t(item.label) : undefined}
             >
@@ -224,7 +224,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen = false }: SidebarProp
           href="/settings/profile"
           title={collapsed ? (user?.name ?? t('nav.account')) : undefined}
           className={cn(
-            'flex w-full items-center rounded-md text-nav-text/60 hover:bg-nav-text/10 hover:text-nav-text transition-colors',
+            'flex w-full items-center rounded-md text-nav-text/75 hover:bg-nav-text/10 hover:text-nav-text transition-colors',
             collapsed ? 'justify-center h-9 w-9 mx-auto' : 'gap-2.5 px-2 py-1.5 max-md:min-h-11',
           )}
         >
@@ -234,7 +234,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen = false }: SidebarProp
               <span className="truncate text-[13px] font-medium text-nav-text leading-tight w-full text-left">
                 {user?.name ?? t('nav.user')}
               </span>
-              <span className="truncate text-[10px] text-nav-text/50 leading-tight w-full text-left">
+              <span className="truncate text-[10px] text-nav-text/75 leading-tight w-full text-left">
                 {user?.email ?? ''}
               </span>
             </div>
@@ -245,7 +245,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen = false }: SidebarProp
         <button
           onClick={onToggle}
           className={cn(
-            'max-md:hidden flex w-full items-center rounded-md text-nav-text/50 hover:bg-nav-text/10 hover:text-nav-text transition-colors',
+            'max-md:hidden flex w-full items-center rounded-md text-nav-text/75 hover:bg-nav-text/10 hover:text-nav-text transition-colors',
             collapsed ? 'justify-center h-8 w-8 mx-auto' : 'gap-2 px-2.5 h-8',
           )}
           title={collapsed ? t('nav.expand') : t('nav.collapse')}
