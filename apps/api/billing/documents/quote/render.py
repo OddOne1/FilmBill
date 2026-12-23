@@ -41,7 +41,7 @@ as typed with its line breaks; no markup a person types reaches the page.
 from __future__ import annotations
 
 import base64
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from html import escape
 from typing import Any, Optional
@@ -91,6 +91,8 @@ def _text(value: Optional[str]) -> str:
 @dataclass(frozen=True)
 class QuoteAssets:
     logo_data_uri: Optional[str] = None
+    #: Pictures a layout uses instead of the logo, by asset id.
+    layout_images: dict[str, str] = field(default_factory=dict)
 
 
 def _font_faces(theme: ResolvedTheme, fonts: dict[str, bytes]) -> str:
@@ -137,7 +139,7 @@ def _css(theme: ResolvedTheme, fonts: dict[str, bytes]) -> str:
         # coordinates minus the page margins.
         + f".head{{position:relative;height:{_mm(b['address_top'] + b['address_height'] - PAGE.top_mm)};"
         + "break-inside:avoid;page-break-inside:avoid}"
-        + f".logo{{position:absolute;right:0;top:{_mm(2)};max-width:{_mm(60)};max-height:{_mm(25)};object-fit:contain}}"
+        + f".logo{{position:absolute;right:0;top:{_mm(2)};width:{_mm(60)};height:{_mm(25)};object-fit:contain;object-position:right top}}"
         + f".address{{position:absolute;left:{_mm(b['address_left'] - PAGE.left_mm)};top:{_mm(b['address_top'] - PAGE.top_mm)};"
         + f"width:{_mm(b['address_width'])};height:{_mm(b['address_height'])};"
         + f"padding-left:{_mm(b['text_left'] - b['address_left'])};overflow:hidden}}"

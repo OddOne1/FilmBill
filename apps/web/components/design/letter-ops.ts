@@ -169,12 +169,22 @@ export const ALIGNMENTS = ['left', 'center', 'right'] as const
 export type TitleSettings = { size_pt?: number; align?: (typeof ALIGNMENTS)[number] }
 export type ItemColumn = LetterCatalog['item_columns'][number]
 export type ColumnSettings = { column_order?: ItemColumn[]; hidden_columns?: ItemColumn[] }
-export type BlockSettings = TitleSettings & ColumnSettings & { separate?: boolean }
+export type LogoSettings = {
+  logo_fit?: 'contain' | 'stretch'
+  logo_crop_left?: number
+  logo_crop_top?: number
+  logo_crop_right?: number
+  logo_crop_bottom?: number
+  logo_asset_id?: string
+}
+export type BlockSettings = TitleSettings & ColumnSettings & LogoSettings & { separate?: boolean }
 
 /** The settings that are set: the API sends `null` for one left standard. */
 export function settingsOf(block: LetterBlock): BlockSettings {
-  const { size_pt, align, separate, column_order, hidden_columns } = block.settings ?? {}
+  const { size_pt, align, separate, column_order, hidden_columns, ...rest } = block.settings ?? {}
+  const logo = Object.fromEntries(Object.entries(rest).filter(([key, value]) => key.startsWith('logo_') && value))
   return {
+    ...(logo as LogoSettings),
     ...(size_pt ? { size_pt } : {}),
     ...(align ? { align } : {}),
     ...(separate ? { separate } : {}),

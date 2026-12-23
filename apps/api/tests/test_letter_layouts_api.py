@@ -7,14 +7,19 @@ are stood in for.
 
 from __future__ import annotations
 
+import base64
+import io
 import re
 import uuid
 
 import pytest
+from PIL import Image
 
 from apps.api.billing.documents.letter import default_layout, required_blocks
 from apps.api.models.audit import AuditEvent
-from apps.api.models.document_design import DocumentLayout, DocumentLayoutAssignment
+from apps.api.models.company import Company
+from apps.api.models.document_design import DocumentAsset, DocumentLayout, DocumentLayoutAssignment
+from apps.api.services import s3_service
 
 from .test_quotes_api import (  # noqa: F401 — fixtures are used by name
     _create,
@@ -520,4 +525,96 @@ def test_the_catalog_names_the_item_columns_and_the_locked_ones(pg_client, world
 @pytest.mark.parametrize("settings", [{"hidden_columns": ["name"]}, {"column_order": ["sum"]}])
 def test_the_name_and_the_sum_cannot_be_hidden_or_moved(pg_client, world, settings):
     refused = pg_client.post(f"{BASE}/layouts", headers=_h(world), json={"name": "C", "blocks": _columns(**settings)})
+    assert refused.status_code == 422, refused.text
+
+
+def _letterhead(**settings):
+    return [{**b, **({"settings": settings} if b["type"] == "letterhead" else {})} for b in _blocks()]
+
+
+def _png(width, height, color, inner=None):
+    """A PNG, optionally with a red rectangle `inner` = (box) inside."""
+    image = Image.new("RGBA", (width, height), color)
+    if inner:
+        image.paste((255, 0, 0, 255), inner)
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
+
+
+def _upload(client, world, data, expect=201):
+    response = client.post("/documents/assets", headers=_h(world), files={"file": ("logo.png", data, "image/png")})
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _logo(html):
+    """(style attribute, the picture) of the logo box."""
+    tag = re.search(r'<img class="logo" src="data:image/png;base64,([^"]+)" alt=""([^>]*)>', html)
+    assert tag, "no logo on the page"
+    return tag.group(2), Image.open(io.BytesIO(base64.b64decode(tag.group(1))))
+
+
+def test_the_logo_box_stretches_and_crops_the_picture_the_layout_names(pg_client, world, s3, gotenberg_stub):
+    # Red in the middle of a much larger white file: the "logo sits small inside" case.
+    asset = _upload(pg_client, world, _png(200, 100, (255, 255, 255, 255), inner=(80, 40, 120, 60)))
+    crop = dict(logo_crop_left=40, logo_crop_right=40, logo_crop_top=40, logo_crop_bottom=40)
+    blocks = _letterhead(logo_asset_id=asset["id"], logo_fit="stretch", **crop)
+
+    html = pg_client.post(f"{BASE}/preview", headers=_h(world), json={"blocks": blocks}).json()["html"]
+    style, picture = _logo(html)
+    assert "object-fit:fill" in style
+    assert picture.size == (40, 20) and picture.convert("RGB").getcolors() == [(800, (255, 0, 0))]
+
+    made = _make(pg_client, world, blocks=blocks)
+    stored = next(b for b in made["blocks"] if b["type"] == "letterhead")["settings"]
+    assert stored["logo_asset_id"] == asset["id"] and stored["logo_crop_left"] == 40
+    _use(pg_client, world, made["id"])
+    quote = _print_quote(pg_client, world)
+    assert _logo(gotenberg_stub["pages"][-1].decode())[1].size == (40, 20)
+
+    # The layout holds the picture: it cannot be removed, and a finalized
+    # quote still shows it after the layout moved on.
+    refused = pg_client.post(f"/documents/assets/{asset['id']}/remove", headers=_h(world))
+    assert refused.status_code == 422 and made["name"] in refused.json()["detail"]
+    pg_client.patch(f"{BASE}/layouts/{made['id']}", headers=_h(world), json={"blocks": _blocks()})
+    assert pg_client.post(f"/documents/assets/{asset['id']}/remove", headers=_h(world)).status_code == 200
+    shown = pg_client.get(f"/quotes/{quote['id']}/preview", headers=_h(world)).json()["html"]
+    assert _logo(shown)[1].size == (40, 20)
+    # But a new save may not pick up a removed picture.
+    again = pg_client.post(f"{BASE}/layouts", headers=_h(world), json={"name": "B", "blocks": blocks})
+    assert again.status_code == 422, again.text
+
+
+def test_the_companys_own_logo_is_cropped_when_the_layout_names_no_picture(pg_client, world, s3):
+    company = world["db"].query(Company).filter(Company.id == world["company"].id).one()
+    company.logo_s3_key = f"documents/{company.id}/main.png"
+    world["db"].commit()
+    s3_service.put_object(company.logo_s3_key, _png(100, 50, (0, 0, 255, 255)), content_type="image/png")
+
+    def size(blocks):
+        response = pg_client.post(f"{BASE}/preview", headers=_h(world), json={"blocks": blocks})
+        assert response.status_code == 200, response.text
+        return _logo(response.json()["html"])
+
+    style, picture = size(_blocks())
+    assert style == "" and picture.size == (100, 50)
+    assert size(_letterhead(logo_crop_left=10, logo_crop_bottom=20))[1].size == (90, 40)
+
+
+def test_another_companys_picture_is_not_found_and_nothing_is_stored(pg_client, world, s3):
+    asset = _upload(pg_client, world, _png(10, 10, (0, 0, 0, 255)))
+    row = world["db"].query(DocumentAsset).filter(DocumentAsset.id == uuid.UUID(asset["id"])).one()
+    row.company_id = world["other"].id
+    world["db"].commit()
+    blocks = _letterhead(logo_asset_id=asset["id"])
+    for path, body in (("preview", {"blocks": blocks}), ("layouts", {"name": "X", "blocks": blocks})):
+        response = pg_client.post(f"{BASE}/{path}", headers=_h(world), json=body)
+        assert response.status_code == 404, response.text
+    assert world["db"].query(DocumentLayout).count() == 0
+
+
+@pytest.mark.parametrize("settings", [{"logo_crop_left": 60}, {"logo_fit": "cover"}, {"logo_asset_id": "x"}])
+def test_a_logo_setting_the_page_cannot_print_is_refused(pg_client, world, settings):
+    refused = pg_client.post(f"{BASE}/layouts", headers=_h(world), json={"name": "L", "blocks": _letterhead(**settings)})
     assert refused.status_code == 422, refused.text

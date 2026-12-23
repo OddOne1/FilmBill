@@ -50,6 +50,9 @@ beforeEach(() => {
       if (path.startsWith('/documents/letter/layouts')) return { layouts: [layout] }
       if (path === '/documents/letter/assignments') return { assignments }
       if (path.startsWith('/documents/themes')) return { themes: [] }
+      if (path === '/documents/assets') {
+        return { assets: [{ id: 'a1', original_name: 'small-logo.png', width: 200, height: 100, used_by: [], url: null }] }
+      }
       throw new Error(`unexpected GET ${path}`)
     }),
     post: vi.fn(async (path: string, body?: any) => {
@@ -195,6 +198,27 @@ describe('how blocks look and where their words come from', () => {
     expect(settings.document_title).toEqual({ size_pt: 22, align: 'right' })
     expect(settings.totals).toEqual({ separate: true })
     expect(settings.intro_text).toBeUndefined()
+  })
+
+  it('saves how the logo fills its box, what is cut off and which picture it is', async () => {
+    await ready()
+    fireEvent.click(screen.getByRole('radio', { name: 'Stretch to fit' }))
+    fireEvent.change(screen.getByRole('slider', { name: 'Cut off on the left' }), { target: { value: '20' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another picture' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose' }, WAIT))
+    expect(await screen.findByText('small-logo.png', {}, WAIT)).toBeInTheDocument()
+    const settings = await save()
+    expect(settings.letterhead).toEqual({ logo_fit: 'stretch', logo_crop_left: 20, logo_asset_id: 'a1' })
+  })
+
+  it('going back to the company logo, scaled and uncut, leaves nothing to save', async () => {
+    await ready()
+    expect(screen.getByTestId('logo-picture')).toHaveTextContent('Your company logo (from Branding)')
+    fireEvent.click(screen.getByRole('radio', { name: 'Stretch to fit' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Scale to fit' }))
+    fireEvent.change(screen.getByRole('slider', { name: 'Cut off at the top' }), { target: { value: '10' } })
+    fireEvent.change(screen.getByRole('slider', { name: 'Cut off at the top' }), { target: { value: '0' } })
+    expect(screen.getByText('Nothing to save')).toBeInTheDocument()
   })
 
   it('hides and reorders the item columns, between a fixed name and sum', async () => {
