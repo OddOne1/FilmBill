@@ -249,6 +249,9 @@ class Party(CompanyScoped, Base):
     #: ("Redaktion Kultur") is harmless, and a CHECK that refused it would be
     #: a rule somebody works around by putting it in the name.
     title: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    #: Person-only. How a letter greets them: `mr`, `ms`, `neutral` (by full
+    #: name), or nothing (the general greeting).
+    salutation: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     position: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
     # ── Hats ─────────────────────────────────────────────────────────
@@ -394,6 +397,10 @@ class Party(CompanyScoped, Base):
         CheckConstraint(
             "type <> 'person' OR name_addition IS NULL",
             name="ck_parties_name_addition_not_person",
+        ),
+        CheckConstraint(
+            "salutation IS NULL OR (type = 'person' AND salutation IN ('mr', 'ms', 'neutral'))",
+            name="ck_parties_salutation",
         ),
         # P1b-4 part 2. Only a person is a sole proprietor.
         CheckConstraint(

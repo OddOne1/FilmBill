@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from ..billing import documents as engine
 from ..billing.documents import letter as letter_engine
 from ..billing.documents.letter.sample import SAMPLE_CONTACT, sample_document
+from ..billing.documents.salutation import greeting
 from ..billing.documents.quote import QuoteAssets
 from ..billing.documents.quote import labels as quote_labels
 from ..core.i18n import tr, translate
@@ -267,9 +268,10 @@ def _preset_texts(db: Session, company_id, doc_type: str, language: str, documen
     """The company's preset texts, as a new document of this
     type would start with them (Settings → Document texts), filled with the
     invented document's own names and dates."""
-    from .quote_service import fill_text, text_template
+    from .quote_service import TEXT_VARIABLES, fill_text, text_template
 
     values = {
+        "salutation": greeting(None, language),
         "customer_name": document["recipient"]["name"],
         "project_name": document["project"],
         "valid_until": quote_labels.fmt_date(document["valid_until"], language),
@@ -277,7 +279,7 @@ def _preset_texts(db: Session, company_id, doc_type: str, language: str, documen
         "contact_name": SAMPLE_CONTACT,
     }
     return {
-        f"{kind}_text": fill_text(text_template(db, company_id, language, kind, doc_type), values)
+        f"{kind}_text": fill_text(text_template(db, company_id, language, kind, doc_type), values, TEXT_VARIABLES)
         for kind in DOCUMENT_TEXT_KINDS
     }
 
@@ -285,7 +287,7 @@ def _preset_texts(db: Session, company_id, doc_type: str, language: str, documen
 def preview(db: Session, membership, body: dict, *, on_screen: bool = False) -> engine.Rendered:
     """An unsaved layout over an invented document, under the company's own
     letterhead, logo, theme and preset texts."""
-    from .quote_service import company_block
+    from .quote_service import company_block, fill_amounts
 
     company = db.query(Company).filter(Company.id == membership.company_id).one()
     doc_type = body.get("doc_type") or "quote"
@@ -300,6 +302,7 @@ def preview(db: Session, membership, body: dict, *, on_screen: bool = False) -> 
     logo = design._branding_logo(db, company.id)
     document = sample_document(doc_type, language, company_block(db, company))
     document.update(_preset_texts(db, company.id, doc_type, language, document))
+    fill_amounts(document)
     try:
         return letter_engine.render_letter(
             content,

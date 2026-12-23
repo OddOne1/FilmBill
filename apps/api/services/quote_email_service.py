@@ -123,6 +123,12 @@ def sender_name(user: User) -> str:
 
 def email_values(db: Session, doc: Document, user: User, company) -> dict[str, str]:
     values = qs.text_values(db, doc)
+    # A finalized document's amounts are the ones it was printed with.
+    version = qs.versions(db, [doc.id]).get(doc.id)
+    totals = (version.snapshot.get("totals") if version is not None else None) or qs.compute(db, doc).totals or {}
+    for name, key in (("total_net", "net"), ("total_gross", "gross")):
+        if totals.get(key) is not None:
+            values[name] = qs.quote_labels.fmt_money(totals[key], doc.currency, doc.language)
     values["number"] = doc.number or ""
     values["sender_name"] = sender_name(user)
     values["company_name"] = company.display_name

@@ -78,3 +78,27 @@ export function PersonNameFields({
     </div>
   )
 }
+
+export type Salutation = '' | 'mr' | 'ms' | 'neutral'
+
+/** How a letter greets this person. Empty keeps the general greeting. */
+export function SalutationField({ value, onChange }: { value: Salutation; onChange: (next: Salutation) => void }) {
+  const t = useT()
+  return (
+    <label className="block text-xs font-medium text-text-secondary">
+      {t('ct.pn.salutation')}
+      <select
+        aria-label={t('ct.pn.salutation')}
+        value={value}
+        onChange={(event) => onChange(event.target.value as Salutation)}
+        className="mt-1 w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm text-text-primary"
+      >
+        <option value="">{t('ct.pn.salutationNone')}</option>
+        <option value="ms">{t('ct.pn.salutationMs')}</option>
+        <option value="mr">{t('ct.pn.salutationMr')}</option>
+        <option value="neutral">{t('ct.pn.salutationNeutral')}</option>
+      </select>
+      <span className="mt-1 block text-[11px] font-normal text-text-tertiary">{t('ct.pn.salutationHint')}</span>
+    </label>
+  )
+}

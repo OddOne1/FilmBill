@@ -43,6 +43,9 @@ VatStatus = Literal[
 ]
 
 
+Salutation = Literal["mr", "ms", "neutral"]
+
+
 class PartyAddressResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -241,6 +244,7 @@ class PartyResponse(BaseModel):
     register_number: Optional[str] = None
     register_court: Optional[str] = None
     title: Optional[str] = None
+    salutation: Optional[str] = None
     position: Optional[str] = None
     is_customer: bool = False
     is_supplier: bool = False
@@ -380,6 +384,7 @@ class PartyWrite(BaseModel):
     register_number: Optional[str] = Field(default=None, max_length=64)
     register_court: Optional[str] = Field(default=None, max_length=255)
     title: Optional[str] = Field(default=None, max_length=64)
+    salutation: Optional[Salutation] = None
     position: Optional[str] = Field(default=None, max_length=255)
     is_customer: Optional[bool] = None
     is_supplier: Optional[bool] = None
@@ -426,6 +431,7 @@ class PartyPersonCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: Optional[str] = Field(default=None, max_length=64)
+    salutation: Optional[Salutation] = None
     first_name: Optional[str] = Field(default=None, max_length=255)
     middle_name: Optional[str] = Field(default=None, max_length=255)
     last_name: Optional[str] = Field(default=None, max_length=255)

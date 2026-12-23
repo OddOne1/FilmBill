@@ -50,6 +50,10 @@ export function TextBoxField({
   const t = useT()
   const own = options.filter((o) => o.kind === kind)
   const picked = own.findIndex((o) => o.body.trim() === value.trim())
+  // Amounts change with the lines, so the draft keeps them in braces.
+  const note = /\{(total_net|total_gross|due_date)\}/.test(value)
+    ? [hint, t('quote.amountHint')].filter(Boolean).join(' ')
+    : hint
   return (
     <div className="space-y-1">
       {editable && own.length > 1 && (
@@ -71,7 +75,7 @@ export function TextBoxField({
           </select>
         </label>
       )}
-      <Field label={label} hint={hint}>
+      <Field label={label} hint={note}>
         {/* Keyed by the value: the box takes a picked or re-translated text. */}
         <BlurInput key={value} label={label} multiline value={value} disabled={!editable} onSave={onSave} />
       </Field>

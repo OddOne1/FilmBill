@@ -1027,7 +1027,7 @@ def test_refresh_from_the_budget_needs_a_confirmation(pg_client, world):
     assert done["totals"]["net"] == "28729.78"
 
 
-def test_company_texts_fill_the_four_variables(pg_client, world):
+def test_company_texts_fill_the_variables(pg_client, world):
     template = "Hallo {customer_name}, zu {project_name}: gültig bis {valid_until}. {contact_name} {unknown}"
     response = pg_client.put("/company/document-texts/quote/de/intro", headers=_h(world), json={"body": template})
     assert response.status_code == 200 and response.json()["is_default"] is False
@@ -1035,7 +1035,7 @@ def test_company_texts_fill_the_four_variables(pg_client, world):
     valid = date.fromisoformat(quote["valid_until"]).strftime("%d.%m.%Y")
     assert quote["intro_text"] == f"Hallo ORF Enterprise, zu Spot Sommer 2026: gültig bis {valid}. Owner Tester {{unknown}}"
     listed = pg_client.get("/company/document-texts", headers=_h(world)).json()
-    assert listed["variables"] == ["customer_name", "project_name", "valid_until", "contact_name"]
+    assert listed["variables"] == ["salutation", "customer_name", "project_name", "valid_until", "contact_name"]
     reset = pg_client.put("/company/document-texts/quote/de/intro", headers=_h(world), json={"body": ""}).json()
     assert reset["is_default"] is True
     assert pg_client.put("/company/document-texts/quote/de/intro", headers=_h(world, "accountant"), json={"body": "x"}).status_code == 404

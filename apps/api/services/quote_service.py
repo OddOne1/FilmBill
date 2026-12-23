@@ -60,6 +60,7 @@ from ..billing.documents import letter as design_engine_letter
 from ..billing.documents.quote import QuoteAssets, render_quote
 from ..billing.documents.quote import labels as quote_labels
 from ..billing.documents.quote.epc import epc_payload
+from ..billing.documents.salutation import greeting
 from ..billing.parties.resolver import recipient_buyer_type, tax_inputs
 from ..billing.tax import Override
 from ..core.countries import countries
@@ -81,7 +82,7 @@ from ..models.document import (
     DocumentVersion,
 )
 from ..models.number_series import NumberSeries
-from ..models.party import Party
+from ..models.party import PARTY_PERSON, Party
 from ..models.project import Budget, BudgetLine, BudgetSection, Project, ProjectStop
 from ..models.tax import TaxClass, TaxCode
 from ..models.user import User
@@ -313,6 +314,15 @@ def resolve_recipient(db: Session, company: Company, party_row: Party) -> dict:
         ),
         "email": resolved.email.value or None,
         "einvoice_routing": dict(resolved.einvoice_routing.value or {}) or None,
+        # Who the greeting names, when the customer is a person.
+        "person": (
+            {
+                "salutation": party_row.salutation, "title": party_row.title, "name": party_row.name,
+                "first_name": party_row.first_name, "last_name": party_row.last_name,
+            }
+            if party_row.type == PARTY_PERSON
+            else None
+        ),
     }
 
 
@@ -824,7 +834,7 @@ def _print_rows(doc: Document, t: Tree, result, parsed, tables: TaxTables, warni
 #: `document_texts` replaces them.
 DEFAULT_TEXTS: dict[tuple[str, str], str] = {
     ("de", "intro"): (
-        "Sehr geehrte Damen und Herren,\n\n"
+        "{salutation},\n\n"
         "vielen Dank für Ihre Anfrage zum Projekt {project_name}. "
         "Gerne unterbreiten wir Ihnen folgendes Angebot:"
     ),
@@ -833,7 +843,7 @@ DEFAULT_TEXTS: dict[tuple[str, str], str] = {
         "Mit freundlichen Grüßen\n{contact_name}"
     ),
     ("en", "intro"): (
-        "Dear Sir or Madam,\n\n"
+        "{salutation},\n\n"
         "Thank you for your enquiry about {project_name}. "
         "We are pleased to offer the following:"
     ),
@@ -863,7 +873,7 @@ DEFAULT_TEXTS: dict[tuple[str, str], str] = {
 #: written by Claude for I1, to be read by Mathias (SCOPE D-row).
 INVOICE_TEXTS: dict[tuple[str, str], str] = {
     ("de", "intro"): (
-        "Sehr geehrte Damen und Herren,\n\n"
+        "{salutation},\n\n"
         "für unsere Leistungen im Projekt {project_name} erlauben wir uns, Ihnen Folgendes in Rechnung zu stellen:"
     ),
     ("de", "closing"): (
@@ -871,7 +881,7 @@ INVOICE_TEXTS: dict[tuple[str, str], str] = {
         "Mit freundlichen Grüßen\n{contact_name}"
     ),
     ("en", "intro"): (
-        "Dear Sir or Madam,\n\n"
+        "{salutation},\n\n"
         "for our services on {project_name} we invoice you as follows:"
     ),
     ("en", "closing"): (
@@ -898,7 +908,7 @@ INVOICE_TEXTS: dict[tuple[str, str], str] = {
 }
 CREDIT_NOTE_TEXTS: dict[tuple[str, str], str] = {
     ("de", "intro"): (
-        "Sehr geehrte Damen und Herren,\n\n"
+        "{salutation},\n\n"
         "zu unserer Rechnung stellen wir Ihnen folgende Korrektur aus:"
     ),
     ("de", "closing"): (
@@ -906,7 +916,7 @@ CREDIT_NOTE_TEXTS: dict[tuple[str, str], str] = {
         "Mit freundlichen Grüßen\n{contact_name}"
     ),
     ("en", "intro"): (
-        "Dear Sir or Madam,\n\n"
+        "{salutation},\n\n"
         "we are issuing the following correction to our invoice:"
     ),
     ("en", "closing"): (
@@ -934,7 +944,10 @@ DEFAULT_TEXTS_BY_TYPE = {QUOTE: DEFAULT_TEXTS, INVOICE: INVOICE_TEXTS, CREDIT_NO
 # company writes them: there is no sentence FilmBill could put there unasked.
 for _texts in DEFAULT_TEXTS_BY_TYPE.values():
     _texts.update({(language, kind): "" for language in ("de", "en") for kind in ("notes", "extra")})
-TEXT_VARIABLES = ("customer_name", "project_name", "valid_until", "contact_name")
+TEXT_VARIABLES = ("salutation", "customer_name", "project_name", "valid_until", "contact_name")
+#: Amounts are not known when a text is written, and change with the lines, so
+#: they stay in braces on the draft and are filled in when it is printed.
+AMOUNT_VARIABLES = ("total_net", "total_gross")
 #: The email texts know the number and who is sending (Q3).
 EMAIL_VARIABLES = TEXT_VARIABLES + ("number", "sender_name", "company_name")
 
@@ -948,9 +961,11 @@ def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
     email = kind.startswith("email_")
     names = EMAIL_VARIABLES if email else TEXT_VARIABLES
     if document_type == QUOTE:
-        return names
+        return names + AMOUNT_VARIABLES
     names = tuple(n for n in names if n != "valid_until")
-    return names + ("due_date", "payment_request") if (email and document_type == INVOICE) else names
+    if document_type == INVOICE:
+        names += ("due_date", "payment_request") if email else ("due_date",)
+    return names + AMOUNT_VARIABLES
 
 
 def text_templates(db: Session, company_id, language: str, kind: str, document_type: str = QUOTE) -> list[DocumentText]:
@@ -1014,6 +1029,7 @@ def text_values(db: Session, doc: Document, project_row: Optional[Project] = Non
     project_row = project_row or (db.get(Project, doc.project_id) if doc.project_id else None)
     stop_row = db.get(ProjectStop, doc.stop_id) if doc.stop_id else None
     return {
+        "salutation": greeting((doc.recipient or {}).get("person"), doc.language),
         "customer_name": (doc.recipient or {}).get("name") or "",
         # A quote without a project (Q2) names its subject instead. A document
         # listed under a stop names the stop too ("Series – Stop 3 – Köln").
@@ -1279,6 +1295,21 @@ def _fill_texts(
         setattr(doc, f"{kind}_text", text or None)
 
 
+def _untouched_texts(db: Session, doc: Document) -> dict[str, str]:
+    """The boxes still holding a saved or built-in text, with that text."""
+    values = text_values(db, doc)
+    found: dict[str, str] = {}
+    for kind in DOCUMENT_TEXT_KINDS:
+        offered = [text_template(db, doc.company_id, doc.language, kind, doc.type)]
+        offered += [t.body for t in text_templates(db, doc.company_id, doc.language, kind, doc.type)]
+        current = getattr(doc, f"{kind}_text") or ""
+        for body in offered:
+            if fill_text(body, values) == current:
+                found[kind] = body
+                break
+    return found
+
+
 # ─── Edit (draft only) ──────────────────────────────────────────────────────
 
 
@@ -1306,18 +1337,14 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
     editable(doc)
     before = audit.snapshot(doc, HEADER_AUDITED)
     company = membership.company
-    untouched: list[str] = []
-    if "language" in changes and changes["language"] != doc.language:
-        if changes["language"] not in DOCUMENT_LANGUAGES:
-            raise QuoteError(f"Choose German or English as the {noun(doc)}'s language.")
-        # A box still holding one of the old language's texts follows the new
-        # language; one changed by hand stays as it is.
-        values = text_values(db, doc)
-        for kind in DOCUMENT_TEXT_KINDS:
-            offered = [t.body for t in text_templates(db, doc.company_id, doc.language, kind, doc.type)]
-            offered.append(text_template(db, doc.company_id, doc.language, kind, doc.type))
-            if (getattr(doc, f"{kind}_text") or "") in [fill_text(body, values) for body in offered]:
-                untouched.append(kind)
+    new_language = "language" in changes and changes["language"] != doc.language
+    new_party = "party_id" in changes and changes["party_id"] != doc.party_id
+    if new_language and changes["language"] not in DOCUMENT_LANGUAGES:
+        raise QuoteError(f"Choose German or English as the {noun(doc)}'s language.")
+    # A box still holding a saved or built-in text is refilled after a change
+    # of language or customer; one changed by hand stays as it is.
+    untouched = _untouched_texts(db, doc) if (new_language or new_party) else {}
+    if new_language:
         doc.language = changes["language"]
     if "party_id" in changes and changes["party_id"] != doc.party_id:
         row = _check_customer(party(db, membership, changes["party_id"]))
@@ -1373,7 +1400,14 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
             raise QuoteError(f"Say why the whole {noun(doc)} uses a different tax code. The reason is kept in the audit log.")
         doc.tax_override_code = code
         doc.tax_override_reason = reason if code else None
-    _fill_texts(db, doc, kinds=[k for k in untouched if f"{k}_text" not in changes])
+    refill = {k: body for k, body in untouched.items() if f"{k}_text" not in changes}
+    if new_language:
+        _fill_texts(db, doc, kinds=list(refill))
+    elif refill:
+        # The same text as before, with the new customer's names.
+        values = text_values(db, doc)
+        for kind, body in refill.items():
+            setattr(doc, f"{kind}_text", fill_text(body, values) or None)
     propose_lines(db, company, doc, active_lines(db, doc))
     after = audit.snapshot(doc, HEADER_AUDITED)
     action = act(doc, "tax_override") if before.get("tax_override_code") != after.get("tax_override_code") else act(doc, "updated")
@@ -2242,6 +2276,7 @@ def print_data(
             "override_reason": doc.tax_override_reason,
         },
     }
+    fill_amounts(data)
     # The payment QR (EPC/GiroCode): the text a banking app reads, snapshotted with the invoice so the
     # stored PDF and a later re-render agree. Only on a numbered invoice, in euro, with a valid IBAN.
     data["payment_qr"] = None
@@ -2269,6 +2304,22 @@ def print_data(
 
         data["einvoice"] = einvoice_service.block(db, doc, data, computed, tables, recipient)
     return data
+
+
+def fill_amounts(data: dict) -> None:
+    """Put the amounts, and an invoice's due date, into the printed texts."""
+    totals = data.get("totals") or {}
+    currency, language = data.get("currency") or "EUR", data.get("language")
+    values = {
+        name: quote_labels.fmt_money(totals[key], currency, language)
+        for name, key in (("total_net", "net"), ("total_gross", "gross"))
+        if totals.get(key) is not None
+    }
+    if data.get("type") == INVOICE and data.get("due_date"):
+        values["due_date"] = quote_labels.fmt_date(data["due_date"], language)
+    for kind in DOCUMENT_TEXT_KINDS:
+        if data.get(f"{kind}_text"):
+            data[f"{kind}_text"] = fill_text(data[f"{kind}_text"], values, tuple(values))
 
 
 def _theme(db: Session, company_id) -> dict:

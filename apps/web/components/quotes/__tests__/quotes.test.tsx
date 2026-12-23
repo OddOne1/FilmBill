@@ -218,6 +218,15 @@ describe('the quote screen', () => {
     await waitFor(() => expect((screen.getByRole('textbox', { name: 'Intro text' }) as HTMLTextAreaElement).value).toBe('Hallo,'))
   })
 
+  it('says when an amount in braces is filled in on the PDF', async () => {
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/quotes/q1') return makeQuote({ closing_text: 'Summe {total_gross}' }) as never
+      return { html: '', warnings: [] } as never
+    })
+    render(<QuoteDetailScreen quoteId="q1" />)
+    expect(await screen.findByText(/filled in on the PDF/)).toBeInTheDocument()
+  })
+
   it('marks a finalized quote sent and shows it in the history', async () => {
     serve(finalizedQuote())
     render(<QuoteDetailScreen quoteId="q1" />)

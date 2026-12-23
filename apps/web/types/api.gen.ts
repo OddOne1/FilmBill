@@ -22382,6 +22382,8 @@ export interface components {
             register_court?: string | null;
             /** Register Number */
             register_number?: string | null;
+            /** Salutation */
+            salutation?: ("mr" | "ms" | "neutral") | null;
             /** Tags */
             tags?: string[] | null;
             /** Tax Country */
@@ -22460,6 +22462,8 @@ export interface components {
             phone?: string | null;
             /** Position */
             position?: string | null;
+            /** Salutation */
+            salutation?: ("mr" | "ms" | "neutral") | null;
             /**
              * Tags
              * @default []
@@ -22620,6 +22624,8 @@ export interface components {
              * @default false
              */
             restricted_withheld: boolean;
+            /** Salutation */
+            salutation?: string | null;
             /**
              * Tags
              * @default []
@@ -22955,6 +22961,8 @@ export interface components {
             register_court?: string | null;
             /** Register Number */
             register_number?: string | null;
+            /** Salutation */
+            salutation?: ("mr" | "ms" | "neutral") | null;
             /** Tags */
             tags?: string[] | null;
             /** Tax Country */
