@@ -61,7 +61,7 @@ describe('asking', () => {
     render(<CrewConfirmPage token="tok" />)
     expect(await screen.findByText('Summer Spot')).toBeInTheDocument()
     expect(screen.getByText('Gaffer')).toBeInTheDocument()
-    expect(screen.getByText(/you are booked for these days/i)).toBeInTheDocument()
+    expect(screen.getByText(/it does not book you yet/i)).toBeInTheDocument()
     expect(screen.getByText('Call 07:30 · Wrap 18:00')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /open in map/i })).toHaveAttribute('href', ASK.map_url)
   })
@@ -72,10 +72,10 @@ describe('asking', () => {
     expect(calls.map((c) => c.method)).toEqual(['GET'])
   })
 
-  it('books the person with the terms they saw when they press Yes', async () => {
+  it('sends a yes bound to the terms they saw', async () => {
     const user = userEvent.setup()
     render(<CrewConfirmPage token="tok" />)
-    await user.click(await screen.findByRole('button', { name: /yes, i can do it/i }))
+    await user.click(await screen.findByRole('button', { name: /yes, i am available/i }))
     const post = calls.find((c) => c.method === 'POST')
     expect(post?.url).toContain('/confirm/tok/answer')
     expect(post?.body).toEqual({ answer: 'yes', terms_hash: 'hash-1' })
@@ -91,21 +91,36 @@ describe('asking', () => {
     expect(post?.body).toEqual({ answer: 'no', terms_hash: 'hash-1', reason: 'On another set' })
   })
 
-  it('shows the confirmation after yes, with the calendar file and the stop button', async () => {
+  it('after a yes says they are NOT booked yet, and offers nothing that belongs to a booking', async () => {
     const user = userEvent.setup()
     render(<CrewConfirmPage token="tok" />)
     responder = (_u, method) =>
       method === 'POST'
-        ? { status: 200, json: { ...ASK, state: 'yes', answered_at: '2026-12-20T10:00:00Z', updates_on: true } }
+        ? { status: 200, json: { ...ASK, state: 'available', answered_at: '2026-12-20T10:00:00Z', updates_on: true } }
         : { status: 200, json: ASK }
-    await user.click(await screen.findByRole('button', { name: /yes, i can do it/i }))
+    await user.click(await screen.findByRole('button', { name: /yes, i am available/i }))
+    expect(await screen.findByText('You said you are available')).toBeInTheDocument()
+    expect(screen.getByText(/you are not booked yet\. acme film has been told/i)).toBeInTheDocument()
+    expect(screen.queryByText('You are booked')).not.toBeInTheDocument()
+    // The job stays readable, and they can still tell the producer something changed.
+    expect(screen.getByText('Summer Spot')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /i need to change my answer/i })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /add to my calendar/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /emails about this job/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/no call sheet yet/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /yes, i am available/i })).not.toBeInTheDocument()
+  })
+
+  it('once booked, says so, with the calendar file and the stop button', async () => {
+    responder = () => ({ status: 200, json: { ...ASK, state: 'yes', answered_at: '2026-12-20T10:00:00Z', updates_on: true } })
+    render(<CrewConfirmPage token="tok" />)
     expect(await screen.findByText('You are booked')).toBeInTheDocument()
+    expect(screen.getByText('Acme Film has booked you for this job.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /add to my calendar/i })).toHaveAttribute(
       'href',
       expect.stringContaining('/confirm/tok/job.ics'),
     )
     expect(screen.getByRole('button', { name: /stop emails about this job/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /yes, i can do it/i })).not.toBeInTheDocument()
   })
 
   it('warns, reloads and asks again when the job changed under the person', async () => {
@@ -116,11 +131,11 @@ describe('asking', () => {
       method === 'POST'
         ? { status: 409, json: { detail: 'changed' } }
         : { status: 200, json: { ...ASK, terms_hash: 'hash-2' } }
-    await user.click(screen.getByRole('button', { name: /yes, i can do it/i }))
+    await user.click(screen.getByRole('button', { name: /yes, i am available/i }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/changed while you were looking/i)
     // The next press carries the new terms, not the stale ones.
-    responder = () => ({ status: 200, json: { ...ASK, terms_hash: 'hash-2', state: 'yes' } })
-    await user.click(screen.getByRole('button', { name: /yes, i can do it/i }))
+    responder = () => ({ status: 200, json: { ...ASK, terms_hash: 'hash-2', state: 'available' } })
+    await user.click(screen.getByRole('button', { name: /yes, i am available/i }))
     const posts = calls.filter((c) => c.method === 'POST')
     expect(posts[posts.length - 1].body).toEqual({ answer: 'yes', terms_hash: 'hash-2' })
   })
@@ -206,13 +221,13 @@ describe('the call sheet after a yes', () => {
 
 describe('the other states', () => {
   it.each([
-    ['cancelled', /this booking was cancelled/i],
+    ['cancelled', /you are not booked for this job/i],
     ['expired', /this link has expired/i],
   ])('says so plainly when the link is %s, and offers no buttons to answer', async (state, title) => {
     responder = () => ({ status: 200, json: { ...ASK, state, days: [], terms_hash: null } })
     render(<CrewConfirmPage token="tok" />)
     expect(await screen.findByText(title)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /yes, i can do it/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /yes, i am available/i })).not.toBeInTheDocument()
   })
 
   it('says the link does not work on a 404, with no retry button', async () => {
@@ -238,7 +253,7 @@ describe('language', () => {
     render(<CrewConfirmPage token="tok" />)
     expect(await screen.findByText(/Ja, ich habe Zeit/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /english/i }))
-    expect(await screen.findByText(/Yes, I can do it/)).toBeInTheDocument()
+    expect(await screen.findByText(/Yes, I am available/)).toBeInTheDocument()
     await waitFor(() => expect(calls[calls.length - 1].url).toContain('lang=en'))
   })
 })

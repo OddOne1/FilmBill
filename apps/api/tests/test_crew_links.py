@@ -110,6 +110,21 @@ def _answer(client, token, page, answer="yes", expect=200, reason=None, hash_=No
     return response.json()
 
 
+def _status(client, world, job, which="a", status="booked", note=None):
+    """The producer's own route."""
+    response = client.post(
+        f"/projects/{job['project'].id}/crew/{job[which].id}/status", headers=_h(world), json={"status": status, "note": note}
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _chips(client, world, job):
+    response = client.get(f"/projects/{job['project'].id}/crew-links", headers=_h(world))
+    assert response.status_code == 200, response.text
+    return {c["assignment_id"]: c for c in response.json()["chips"]}
+
+
 def _reload(world, row):
     world["db"].expire_all()
     return world["db"].get(CrewAssignment, row.id)
@@ -201,29 +216,61 @@ def test_the_page_follows_the_language_and_the_hash_does_not(pg_client, world, j
 # ─── Answering ──────────────────────────────────────────────────────────────
 
 
-def test_yes_books_the_person_through_the_producers_own_path_and_switches_updates_on(pg_client, world, job):
-    info = _make(pg_client, world, job)
-    token = _token(info)
+def test_yes_books_nobody_it_records_that_they_are_available_and_switches_updates_on(pg_client, world, job):
+    token = _token(_make(pg_client, world, job))
     page = _page(pg_client, token)
     done = _answer(pg_client, token, page, "yes")
-    assert done["state"] == "yes" and done["updates_on"] is True and done["answered_at"]
+    assert done["state"] == "available" and done["updates_on"] is True and done["answered_at"]
 
     row = _reload(world, job["a"])
-    assert row.status == "booked" and row.booked_by is None and row.booked_on is not None
-    assert row.status_note.startswith("Confirmed by link, ")
-    audits = world["db"].query(AuditEvent).filter(AuditEvent.entity_id.in_([row.id, uuid.UUID(info["url"].rsplit("/", 1)[1][:0] or str(row.id))])).all()
-    changed = [a for a in audits if a.action == "crew_assignment.status_changed"]
-    assert changed and all(a.user_id is None for a in changed), "nobody logged in, and the audit log says so"
+    assert row.status == "scheduled" and row.booked_on is None and row.booked_by is None and row.status_note is None
+    assert world["db"].query(AuditEvent).filter(AuditEvent.action == "crew_assignment.status_changed").count() == 0
+    answered = world["db"].query(AuditEvent).filter(AuditEvent.action == "crew_link.answered").one()
+    assert answered.user_id is None, "nobody logged in, and the audit log says so"
     link = world["db"].query(CrewLink).filter(CrewLink.assignment_id == row.id).one()
     assert link.updates_on is True
     assert [e.kind for e in _events(world)] == ["created", "answered_yes", "updates_on"]
-    # The producers are told; the person who made the link is among them.
+    # The producers are told, and told that booking is still theirs to do.
     notes = world["db"].query(Notification).filter(Notification.type == NotificationType.crew).all()
-    assert notes and all("Anna Berger" in n.title and "confirmed" in n.title for n in notes)
+    assert notes and all("Anna Berger is available for" in n.title and "not booked yet" in n.body for n in notes)
     assert world["people"]["owner"].id in {n.user_id for n in notes}
     assert world["people"]["staff"].id not in {n.user_id for n in notes}, "staff may not edit projects"
-    # Ben, on the same strip, is untouched.
-    assert _reload(world, job["b"]).status == "scheduled"
+
+
+def test_several_people_can_say_yes_and_the_producer_books_the_one_they_want(pg_client, world, job):
+    anna = _token(_make(pg_client, world, job))
+    ben = _token(_make(pg_client, world, job, which="b"))
+    for token in (anna, ben):
+        assert _answer(pg_client, token, _page(pg_client, token), "yes")["state"] == "available"
+    _status(pg_client, world, job, which="a")
+    assert _page(pg_client, anna)["state"] == "yes"
+    assert _page(pg_client, ben)["state"] == "available", "the other one is not booked by anything that happened to Anna"
+    chips = _chips(pg_client, world, job)
+    assert (chips[str(job["a"].id)]["answer"], chips[str(job["a"].id)]["status"]) == ("yes", "booked")
+    assert (chips[str(job["b"].id)]["answer"], chips[str(job["b"].id)]["status"]) == ("yes", "scheduled")
+
+
+def test_a_yes_holds_only_for_the_job_as_it_stood(pg_client, world, job):
+    token = _token(_make(pg_client, world, job))
+    _answer(pg_client, token, _page(pg_client, token), "yes")
+    assert _chips(pg_client, world, job)[str(job["a"].id)]["changed"] is False
+    job["block"].default_call_time = time(9, 30)
+    world["db"].commit()
+    page = _page(pg_client, token)
+    assert page["state"] == "ask" and page["changed"] is True
+    chip = _chips(pg_client, world, job)[str(job["a"].id)]
+    assert chip["answer"] == "yes" and chip["changed"] is True
+    assert _answer(pg_client, token, page, "yes")["state"] == "available"
+    assert _chips(pg_client, world, job)[str(job["a"].id)]["changed"] is False
+
+
+def test_somebody_the_producer_declines_is_not_told_that_they_said_no(pg_client, world, job):
+    token = _token(_make(pg_client, world, job))
+    _answer(pg_client, token, _page(pg_client, token), "yes")
+    _status(pg_client, world, job, status="declined")
+    page = _page(pg_client, token)
+    assert page["state"] == "cancelled" and page["project_name"] is None and page["days"] == []
+    assert pg_client.get(f"/confirm/{token}/job.ics", headers=_ip()).status_code == 409
 
 
 def test_no_declines_with_the_reason_and_leaves_updates_off(pg_client, world, job):
@@ -242,11 +289,11 @@ def test_a_second_answer_is_refused_and_changing_it_only_tells_the_producer(pg_c
     _answer(pg_client, token, page, "yes")
     refused = _answer(pg_client, token, page, "no", expect=409)
     assert "answered already" in refused["detail"]
-    assert _reload(world, job["a"]).status == "booked"
+    assert _reload(world, job["a"]).status == "scheduled"
 
     asked = pg_client.post(f"/confirm/{token}/change-request", headers=_ip(), json={"note": "My flight moved"})
     assert asked.status_code == 200 and asked.json()["change_requested"] is True
-    assert _reload(world, job["a"]).status == "booked", "a change request moves nothing by itself"
+    assert _reload(world, job["a"]).status == "scheduled", "a change request moves nothing by itself"
     titles = [n.title for n in world["db"].query(Notification).filter(Notification.type == NotificationType.crew)]
     assert any("wants to change their answer" in t for t in titles)
     early = _token(_make(pg_client, world, job, which="b"))
@@ -266,7 +313,7 @@ def test_an_answer_to_terms_that_changed_is_refused_and_nothing_moves(pg_client,
     assert _events(world, "answered_yes") == []
     fresh = _page(pg_client, token)
     assert fresh["days"][0]["call_time"] == "09:30:00" and fresh["terms_hash"] != seen["terms_hash"]
-    assert _answer(pg_client, token, fresh, "yes")["state"] == "yes"
+    assert _answer(pg_client, token, fresh, "yes")["state"] == "available"
 
 
 def test_the_page_says_when_the_job_changed_after_the_person_was_asked(pg_client, world, job):
@@ -291,8 +338,8 @@ def test_somebody_else_cannot_answer_for_another_job_through_this_link(pg_client
     _make(pg_client, world, job)
     page = _page(pg_client, ben_token)
     assert page["person_name"] == "Ben" and len(page["days"]) == 1
-    _answer(pg_client, ben_token, page, "yes")
-    assert _reload(world, job["b"]).status == "booked" and _reload(world, job["a"]).status == "scheduled"
+    _answer(pg_client, ben_token, page, "no")
+    assert _reload(world, job["b"]).status == "declined" and _reload(world, job["a"]).status == "scheduled"
 
 
 def test_the_answer_route_is_limited_per_link(pg_client, world, job):
@@ -348,7 +395,9 @@ def test_a_new_link_stops_the_old_one_at_once_and_keeps_the_answers(pg_client, w
     assert new != old
     _page(pg_client, old, expect=404)
     page = _page(pg_client, new)
-    assert page["state"] == "yes" and page["updates_on"] is True, "the answer and the updates survive a new address"
+    assert page["state"] == "available" and page["updates_on"] is True, "the answer and the updates survive a new address"
+    chip = _chips(pg_client, world, job)[str(job["a"].id)]
+    assert chip["answer"] == "yes" and chip["answered_at"]
     assert [e.kind for e in _events(world, "rotated")] == ["rotated"]
 
 
@@ -376,7 +425,7 @@ def test_stopping_the_emails_tells_the_producer_and_leaves_the_booking_alone(pg_
     _answer(pg_client, token, _page(pg_client, token), "yes")
     stopped = pg_client.post(f"/confirm/{token}/updates", headers=_ip(), json={"on": False})
     assert stopped.status_code == 200 and stopped.json()["updates_on"] is False
-    assert _reload(world, job["a"]).status == "booked"
+    assert _reload(world, job["a"]).status == "scheduled"
     assert [e.kind for e in _events(world, "updates_off")] == ["updates_off"]
     assert any("stopped the emails" in n.title for n in world["db"].query(Notification).filter(Notification.type == NotificationType.crew))
     again = pg_client.post(f"/confirm/{token}/updates", headers=_ip(), json={"on": True})
@@ -422,7 +471,7 @@ def test_the_chips_say_who_was_asked_how_and_what_they_answered(pg_client, world
     assert now["has_link"] and now["asked_via"] == "copied" and now["answer"] is None
     _answer(pg_client, token, _page(pg_client, token), "yes")
     done = chips()[str(job["a"].id)]
-    assert done["answer"] == "yes" and done["updates_on"] is True and done["status"] == "booked"
+    assert done["answer"] == "yes" and done["updates_on"] is True and done["status"] == "scheduled"
     assert chips()[str(job["b"].id)]["has_link"] is False
 
 

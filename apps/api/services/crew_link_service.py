@@ -3,9 +3,14 @@
 **What a link is.** One live link per crew assignment. Its address is a
 bearer secret, so the page holds nothing worth stealing: the job's days, call
 and wrap, place and role, never a rate, a budget, another person or another
-booking. A link can settle an open question (a `scheduled` booking becomes
-`booked` or `declined`) and nothing else; once the booking is answered the
-person can only *ask* the producer for a change.
+booking. A link can answer an open question and nothing else.
+
+**A yes books nobody** (Mathias, 2026-12-23): a producer may ask several people
+for the same job. A yes is recorded as "available" (an event on the link, the
+booking stays `scheduled`) and the producer books whom they want. A no sets
+the booking to `declined`. After an answer the person can only *ask* the
+producer for a change. A yes counts for the job as it stood: when the days,
+times, place or role change before the person is booked, the page asks again.
 
 **A read never changes anything.** Mail scanners open links, so `view` only
 reads (`touch` writes a diagnostic timestamp that is never shown as "read").
@@ -16,7 +21,7 @@ terms (role, strip, days, call, wrap, place). The answer must send that hash
 back; if the producer changed the job meanwhile it is refused with
 `Changed` and the page shows the new terms.
 
-**The status moves through the producers' own path**
+**A no moves the status through the producers' own path**
 (`crew_assignment_service.set_status`), with an `Actor` that has no user, so
 the audit log, the clash rules and the dashboard to-dos all see a normal
 booking change.
@@ -65,7 +70,8 @@ NO_DAYS_VALIDITY = timedelta(days=30)
 ASKED_KINDS = ("sent_email", "copied", "reminded")
 
 STATE_ASK = "ask"
-STATE_YES = "yes"
+STATE_AVAILABLE = "available"  # said yes, not booked
+STATE_YES = "yes"  # booked
 STATE_NO = "no"
 STATE_CANCELLED = "cancelled"
 STATE_EXPIRED = "expired"
@@ -288,6 +294,22 @@ def events(db: Session, link: CrewLink) -> list[CrewLinkEvent]:
     )
 
 
+def latest_answer(db: Session, assignment: CrewAssignment) -> Optional[CrewLinkEvent]:
+    """The person's last yes or no, over every link this booking ever had: a
+    new link must not forget what was said on the old one."""
+    return (
+        db.query(CrewLinkEvent)
+        .join(CrewLink, CrewLink.id == CrewLinkEvent.link_id)
+        .filter(
+            CrewLinkEvent.company_id == assignment.company_id,
+            CrewLink.assignment_id == assignment.id,
+            CrewLinkEvent.kind.in_(("answered_yes", "answered_no")),
+        )
+        .order_by(CrewLinkEvent.at.desc(), CrewLinkEvent.id.desc())
+        .first()
+    )
+
+
 def last_asked_hash(db: Session, link: CrewLink) -> Optional[str]:
     """The terms as they stood the last time the person was told about this job."""
     row = (
@@ -405,25 +427,31 @@ def view(
         return View(state=STATE_CANCELLED, link=link, assignment=assignment, extra=_header(db, link, assignment, language))
     if now > link.expires_at:
         return View(state=STATE_EXPIRED, link=link, assignment=assignment, extra=_header(db, link, assignment, language))
+    latest = latest_answer(db, assignment)
+    if assignment.status == ASSIGNMENT_DECLINED and (latest is None or latest.kind != "answered_no"):
+        # Declined by the producer (not picked, or told by phone): the page must
+        # not claim the person said no. It shows no job, like a cancellation.
+        return View(state=STATE_CANCELLED, link=link, assignment=assignment, extra=_header(db, link, assignment, language))
     creator = db.get(User, link.created_by) if link.created_by else None
     terms = terms_for(db, assignment, creator=creator, language=language)
     out = View(state=STATE_ASK, link=link, assignment=assignment, terms=terms)
+    said_yes = latest is not None and latest.kind == "answered_yes"
     if assignment.status == ASSIGNMENT_BOOKED:
         out.state = STATE_YES
     elif assignment.status == ASSIGNMENT_DECLINED:
         out.state = STATE_NO
+    elif said_yes and latest.terms_hash == terms.hash:
+        out.state = STATE_AVAILABLE
     else:
         asked = last_asked_hash(db, link)
-        out.changed = asked is not None and asked != terms.hash
+        out.changed = said_yes or (asked is not None and asked != terms.hash)
+    if out.state != STATE_ASK and latest is not None:
+        out.answered_at = latest.at
+        out.reason = (latest.payload or {}).get("reason")
     if out.state != STATE_ASK:
-        history = events(db, link)
-        for e in reversed(history):
-            if e.kind in ("answered_yes", "answered_no"):
-                out.answered_at = e.at
-                out.reason = (e.payload or {}).get("reason")
-                break
         out.change_requested = any(
-            e.kind == "change_requested" and (out.answered_at is None or e.at >= out.answered_at) for e in history
+            e.kind == "change_requested" and (out.answered_at is None or e.at >= out.answered_at)
+            for e in events(db, link)
         )
     return out
 
@@ -484,8 +512,9 @@ def answer(
     user_agent: Optional[str] = None,
     now: Optional[datetime] = None,
 ) -> View:
-    """The person says yes or no to an open question. Raises `Changed` when the
-    job is not what they looked at, `Unavailable` when there is nothing to answer."""
+    """The person says yes or no to an open question. A yes books nothing; a no
+    sets the booking to `declined`. Raises `Changed` when the job is not what
+    they looked at, `Unavailable` when there is nothing to answer."""
     now = now or datetime.now(timezone.utc)
     current = view(db, link, now=now)
     if current.state == STATE_CANCELLED:
@@ -504,12 +533,12 @@ def answer(
     reason = (reason or "").strip()[:500] or None
     actor = audit.Actor(user_id=None, company_id=link.company_id, ip=(ip or None) and ip[:64],
                         user_agent=(user_agent or None) and user_agent[:512])
-    stamp = _local_stamp(company, now)
-    note = f"Confirmed by link, {stamp}" if yes else (f"Declined by link, {stamp}: {reason}" if reason else f"Declined by link, {stamp}")
-    assignments.set_status(
-        db, row=assignment, name=party.name, wanted=ASSIGNMENT_BOOKED if yes else ASSIGNMENT_DECLINED,
-        note=note, actor=actor,
-    )
+    if not yes:
+        stamp = _local_stamp(company, now)
+        note = f"Declined by link, {stamp}: {reason}" if reason else f"Declined by link, {stamp}"
+        assignments.set_status(
+            db, row=assignment, name=party.name, wanted=ASSIGNMENT_DECLINED, note=note, actor=actor,
+        )
     record_event(
         db, link, "answered_yes" if yes else "answered_no", terms_hash=current.terms.hash,
         payload={"reason": reason} if reason else {},
@@ -525,8 +554,10 @@ def answer(
     where = f"{current.terms.strip_name} · {current.terms.project_name}"
     notify_planners(
         db, link,
-        f"{party.name} {'confirmed' if yes else 'declined'} {current.terms.strip_name}",
-        f"{party.name} {'said yes to' if yes else 'said no to'} {where} by link." + (f" “{reason}”" if reason else ""),
+        f"{party.name} {'is available for' if yes else 'declined'} {current.terms.strip_name}",
+        f"{party.name} said yes to {where} by link. They are not booked yet: book them on the crew list."
+        if yes
+        else f"{party.name} said no to {where} by link." + (f" “{reason}”" if reason else ""),
         assignment.project_id,
     )
     return view(db, link, now=now)
@@ -538,7 +569,7 @@ def request_change(
     """After an answer, the person can only tell the producer they want to change it."""
     now = now or datetime.now(timezone.utc)
     current = view(db, link, now=now)
-    if current.state not in (STATE_YES, STATE_NO):
+    if current.state not in (STATE_AVAILABLE, STATE_YES, STATE_NO):
         raise Unavailable("There is no answer to change yet. Please answer the question first.")
     note = (note or "").strip()[:500] or None
     party = db.get(Party, current.assignment.party_id)
@@ -571,7 +602,7 @@ def set_updates(db: Session, link: CrewLink, *, on: bool, now: Optional[datetime
             notify_planners(
                 db, link, f"{party.name} stopped the emails about {current.terms.strip_name}",
                 f"{party.name} no longer gets updates for {current.terms.strip_name} · {current.terms.project_name}. "
-                "Their booking is unchanged.",
+                "Their booking status is unchanged.",
                 current.assignment.project_id,
             )
     return view(db, link, now=now)
@@ -635,24 +666,22 @@ def chips(db: Session, company_id: uuid.UUID, project_id: uuid.UUID, *, now: Opt
         .all()
     )
     ids = [r.id for r in rows]
-    by_assignment = {
-        link.assignment_id: link
-        for link in (
-            db.query(CrewLink)
-            .filter(CrewLink.company_id == company_id, CrewLink.assignment_id.in_(ids), CrewLink.revoked_at.is_(None))
-            .all()
-            if ids
-            else []
-        )
-    }
+    links_ = (
+        db.query(CrewLink).filter(CrewLink.company_id == company_id, CrewLink.assignment_id.in_(ids)).all()
+        if ids
+        else []
+    )
+    by_assignment = {link.assignment_id: link for link in links_ if link.revoked_at is None}
+    owner = {link.id: link.assignment_id for link in links_}
+    # Every link's events: an answer given on a replaced link still counts.
     history: dict[uuid.UUID, list[CrewLinkEvent]] = {}
-    if by_assignment:
+    if links_:
         for event in (
             db.query(CrewLinkEvent)
-            .filter(CrewLinkEvent.company_id == company_id, CrewLinkEvent.link_id.in_([l.id for l in by_assignment.values()]))
+            .filter(CrewLinkEvent.company_id == company_id, CrewLinkEvent.link_id.in_(list(owner)))
             .order_by(CrewLinkEvent.at, CrewLinkEvent.id)
         ):
-            history.setdefault(event.link_id, []).append(event)
+            history.setdefault(owner[event.link_id], []).append(event)
     out = []
     for row in rows:
         link = by_assignment.get(row.id)
@@ -664,23 +693,28 @@ def chips(db: Session, company_id: uuid.UUID, project_id: uuid.UUID, *, now: Opt
         if link is not None:
             chip["updates_on"] = link.updates_on
             chip["expired"] = now > link.expires_at
-            asked = answered = None
-            for event in history.get(link.id, []):
-                if event.kind in ("sent_email", "reminded"):
-                    asked = (event, "email")
-                elif event.kind == "copied":
-                    asked = (event, "copied")
-                elif event.kind in ("answered_yes", "answered_no"):
-                    answered = event
-                elif event.kind == "change_requested" and answered is not None:
-                    chip["change_requested"] = True
-            if asked is not None:
-                chip["asked_at"], chip["asked_via"] = asked[0].at, asked[1]
-            if answered is not None:
-                chip["answer"] = "yes" if answered.kind == "answered_yes" else "no"
-                chip["answered_at"] = answered.at
-                chip["reason"] = (answered.payload or {}).get("reason")
-            if row.status == ASSIGNMENT_SCHEDULED and asked is not None and asked[0].terms_hash:
-                chip["changed"] = asked[0].terms_hash != terms_for(db, row).hash
+        asked = answered = None
+        for event in history.get(row.id, []):
+            current_link = link is not None and event.link_id == link.id
+            if event.kind in ("sent_email", "reminded") and current_link:
+                asked = (event, "email")
+            elif event.kind == "copied" and current_link:
+                asked = (event, "copied")
+            elif event.kind in ("answered_yes", "answered_no"):
+                answered = event
+                chip["change_requested"] = False
+            elif event.kind == "change_requested" and answered is not None:
+                chip["change_requested"] = True
+        if asked is not None:
+            chip["asked_at"], chip["asked_via"] = asked[0].at, asked[1]
+        if answered is not None:
+            chip["answer"] = "yes" if answered.kind == "answered_yes" else "no"
+            chip["answered_at"] = answered.at
+            chip["reason"] = (answered.payload or {}).get("reason")
+        if row.status == ASSIGNMENT_SCHEDULED:
+            # Against what they said yes to, else against what they were last asked.
+            seen = answered if chip["answer"] == "yes" else (asked[0] if asked else None)
+            if seen is not None and seen.terms_hash:
+                chip["changed"] = seen.terms_hash != terms_for(db, row).hash
         out.append(chip)
     return out

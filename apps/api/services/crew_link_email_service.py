@@ -46,7 +46,8 @@ _WORDS = {
         "ask_body": (
             "Hi {first},\n\ncan you work on {project} ({strip}){as_role}?\n\n{days}\n{place}"
             "Please answer here, it takes one tap:\n{link}\n\n"
-            "If you say yes, we email you the call sheets and changes for this job. You can stop that on the same page.\n\n"
+            "Saying yes tells us you are available. It does not book you yet: we will let you know. "
+            "If you are booked, we email you the call sheets for this job. You can stop that on the same page.\n\n"
             "Thank you\n{sender}"
         ),
         "remind_body": (
@@ -63,7 +64,8 @@ _WORDS = {
         "ask_body": (
             "Hallo {first},\n\nkönnen Sie bei {project} ({strip}){as_role} dabei sein?\n\n{days}\n{place}"
             "Bitte antworten Sie hier, es dauert einen Klick:\n{link}\n\n"
-            "Wenn Sie zusagen, schicken wir Ihnen die Call Sheets und Änderungen zu diesem Job per E-Mail. "
+            "Mit Ja sagen Sie uns, dass Sie Zeit haben. Damit sind Sie noch nicht gebucht: Wir melden uns bei Ihnen. "
+            "Wenn Sie gebucht werden, schicken wir Ihnen die Call Sheets zu diesem Job per E-Mail. "
             "Das können Sie auf derselben Seite wieder abstellen.\n\n"
             "Danke\n{sender}"
         ),
