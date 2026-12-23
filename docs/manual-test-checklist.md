@@ -423,3 +423,7 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 46.2 Open an old bookmark of the quotes or invoices list. *Expect* the same page, now with the tabs.
 - [ ] 46.3 On the iPhone: menu → Finance, then tap through the three tabs. *Expect* nothing scrolls sideways.
 - [ ] 46.4 Look at the side menu on any page. *Expect* the page you are on has a shaded background; the others do not. Check light and dark mode.
+
+## 47. Tinted boxes and borders (new, 2026-12-23)
+- [ ] 47.1 Open a draft quote with no lines and click **Finalize…**. *Expect* the blocking note in a red-tinted box and the other notes in amber-tinted boxes, light and dark.
+- [ ] 47.2 Look through your usual screens. *Expect* nothing has become hard to read.
