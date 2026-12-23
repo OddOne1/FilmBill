@@ -72,6 +72,7 @@ from ..models.document import (
     DOCUMENT_LANGUAGES,
     DOCUMENT_TEXT_KINDS,
     PAYMENT_TERMS_CHOICES,
+    HEAD_STYLES,
     VIEW_MODES,
     Document,
     DocumentAdjustment,
@@ -106,7 +107,7 @@ MAX_TEXT = 5000
 MAX_REASON = 2000
 
 HEADER_AUDITED = (
-    "party_id", "language", "view_mode", "valid_until", "due_date", "service_period_start", "service_period_end",
+    "party_id", "language", "view_mode", "head_style", "valid_until", "due_date", "service_period_start", "service_period_end",
     "title", "payment_terms_choice", "payment_terms_text", "intro_text", "closing_text", "notes_text",
     "extra_text", "reference", "contact_user_id", "contact_text", "tax_override_code", "tax_override_reason", "project_id",
 )
@@ -1368,6 +1369,10 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
         if changes["view_mode"] not in VIEW_MODES:
             raise QuoteError("Choose Lines or Groups only as the view.")
         doc.view_mode = changes["view_mode"]
+    if "head_style" in changes:
+        if changes["head_style"] not in HEAD_STYLES:
+            raise QuoteError("Choose Letter or Compact as the head.")
+        doc.head_style = changes["head_style"]
     for name in ("valid_until", "due_date", "service_period_start", "service_period_end"):
         if name in changes:
             setattr(doc, name, changes[name])
@@ -2282,6 +2287,8 @@ def print_data(
         # Q2 one print through the same template.
         "payment_terms": payment_terms_printed(doc.payment_terms_choice, doc.payment_terms_text, doc.language),
         "view_mode": doc.view_mode,
+        # Only when compact: a letter head prints as it always has.
+        **({"head_style": "compact"} if doc.head_style == "compact" else {}),
         "rows": computed.rows,
         "totals": {k: v for k, v in (computed.totals or {}).items() if k != "net_by_tax_ref"},
         "legal_notes": legal_notes(tables, computed.totals or {}, doc.language),
@@ -2931,7 +2938,7 @@ def _clone(
         intro_text=doc.intro_text, closing_text=doc.closing_text, linked_budget_id=doc.linked_budget_id,
         notes_text=doc.notes_text, extra_text=doc.extra_text,
         reference=doc.reference, contact_user_id=doc.contact_user_id, contact_text=doc.contact_text,
-        view_mode=doc.view_mode, tax_override_code=doc.tax_override_code, tax_override_reason=doc.tax_override_reason,
+        view_mode=doc.view_mode, head_style=doc.head_style, tax_override_code=doc.tax_override_code, tax_override_reason=doc.tax_override_reason,
         budget_net_at_copy=doc.budget_net_at_copy, created_by=actor.user_id,
     )
     db.add(copy)

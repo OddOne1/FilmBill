@@ -19317,6 +19317,12 @@ export interface components {
             /** Groups */
             groups: components["schemas"]["GroupOut"][];
             /**
+             * Head Style
+             * @default letter
+             * @enum {string}
+             */
+            head_style: "letter" | "compact";
+            /**
              * Id
              * Format: uuid
              */
@@ -19583,6 +19589,8 @@ export interface components {
             due_date?: string | null;
             /** Extra Text */
             extra_text?: string | null;
+            /** Head Style */
+            head_style?: ("letter" | "compact") | null;
             /** Intro Text */
             intro_text?: string | null;
             /** Language */
@@ -20434,6 +20442,12 @@ export interface components {
              * @enum {string}
              */
             doc_type: "quote" | "invoice" | "credit_note";
+            /**
+             * Head Style
+             * @default letter
+             * @enum {string}
+             */
+            head_style: "letter" | "compact";
             /**
              * Language
              * @default de
@@ -24043,6 +24057,12 @@ export interface components {
             /** Groups */
             groups: components["schemas"]["GroupOut"][];
             /**
+             * Head Style
+             * @default letter
+             * @enum {string}
+             */
+            head_style: "letter" | "compact";
+            /**
              * Id
              * Format: uuid
              */
@@ -24228,6 +24248,8 @@ export interface components {
             contact_user_id?: string | null;
             /** Extra Text */
             extra_text?: string | null;
+            /** Head Style */
+            head_style?: ("letter" | "compact") | null;
             /** Intro Text */
             intro_text?: string | null;
             /** Language */

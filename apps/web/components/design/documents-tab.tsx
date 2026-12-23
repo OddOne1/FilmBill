@@ -219,6 +219,7 @@ function DocumentEditor({
   const [blocks, setBlocks] = React.useState<LetterBlock[]>(savedBlocks)
   const [docType, setDocType] = React.useState<DocType>(saved.used_for[0]?.doc_type ?? 'quote')
   const [language, setLanguage] = React.useState<LetterLanguage>(saved.used_for[0]?.language ?? 'de')
+  const [headStyle, setHeadStyle] = React.useState<'letter' | 'compact'>('letter')
   const [busy, setBusy] = React.useState(false)
   const [message, setMessage] = React.useState<string | null>(null)
   const editable = canEdit && saved.is_active
@@ -237,8 +238,8 @@ function DocumentEditor({
 
   const info = catalog.doc_types.find((d) => d.doc_type === docType)
   const previewBody = React.useMemo(
-    () => ({ doc_type: docType, language, theme_id: themeId, page: saved.page, blocks }),
-    [docType, language, themeId, saved.page, blocks],
+    () => ({ doc_type: docType, language, theme_id: themeId, page: saved.page, head_style: headStyle, blocks }),
+    [docType, language, themeId, saved.page, headStyle, blocks],
   )
 
   const act = async (what: () => Promise<LetterLayout>, fallback: string, done: (result: LetterLayout) => void) => {
@@ -316,6 +317,17 @@ function DocumentEditor({
           >
             <option value="de">{t('dz.doc.lang.de')}</option>
             <option value="en">{t('dz.doc.lang.en')}</option>
+          </select>
+        </Field>
+        <Field label={t('dz.doc.previewHead')} hint={t('dz.doc.previewHeadHint')}>
+          <select
+            aria-label={t('dz.doc.previewHead')}
+            className={cn(fieldClass, 'w-52')}
+            value={headStyle}
+            onChange={(e) => setHeadStyle(e.target.value as 'letter' | 'compact')}
+          >
+            <option value="letter">{t('docs.headLetter')}</option>
+            <option value="compact">{t('docs.headCompact')}</option>
           </select>
         </Field>
       </div>
