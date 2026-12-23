@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
 import { letterBlockLabel } from './words'
+import { LogoControls } from './logo-controls'
 import type { LetterBlock, LetterCatalog, LetterPlace } from './design-api'
 import {
   addBlock,
@@ -288,6 +289,7 @@ export function LetterCanvas({
     </label>
   )
 
+  const letterhead = blocks.find((b) => b.type === 'letterhead')
   const table = blocks.find((b) => b.type === 'items_table')
   const columnSettings = table ? settingsOf(table) : {}
   const columnName = (column: ItemColumn) => t(`dz.col.${column}` as MessageKey)
@@ -339,6 +341,13 @@ export function LetterCanvas({
 
   return (
     <div className="space-y-2" data-testid="letter-canvas">
+      {letterhead && (
+        <LogoControls
+          settings={settingsOf(letterhead)}
+          canEdit={canEdit}
+          onChange={(next) => change(setOf(blocks, 'letterhead', next))}
+        />
+      )}
       {titleControls}
       {totalsControl}
       {columnControls}

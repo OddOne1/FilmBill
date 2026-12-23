@@ -22,6 +22,7 @@ Every message names whose problem it is and what to do (rule 17f).
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from . import grid
@@ -52,11 +53,17 @@ REQUIRED: dict[str, tuple[str, ...]] = {
 
 MAX_BLOCKS = 40
 
-#: What can be set on a block. Left out, a setting means the standard page's
-#: look (title 15 pt and centred, totals directly under the items table), so
-#: an untouched layout prints as before.
+#: What can be set on a block. Left out, the title is 15 pt and centred, the
+#: totals stand directly under the items table, the logo is scaled to fit and
+#: every column shows. The standard page (`default.py`) sets the totals apart.
 TITLE_SIZE_PT = (8, 36)
 ALIGNMENTS = ("left", "center", "right")
+
+#: How the logo fills its box of fixed size, and how much of the image can be
+#: cut off per side, in percent. Left out: scaled to fit, nothing cut off.
+LOGO_FITS = ("contain", "stretch")
+CROP_MAX = 45
+CROP_KEYS = ("logo_crop_left", "logo_crop_top", "logo_crop_right", "logo_crop_bottom")
 
 #: The item columns that can be hidden or reordered, in the standard page's
 #: order. The name is always first and the sum always last.
@@ -74,12 +81,23 @@ LOCKED_COLUMNS: dict[str, tuple[str, ...]] = {
 
 def block_settings(block: dict) -> dict:
     """The settings of `block` that the renderer reads, and only valid ones.
-    The title, the totals and the items table have some."""
+    The letterhead (its logo), the title, the totals and the items table have some."""
     raw = block.get("settings")
     if not isinstance(raw, dict):
         return {}
     out: dict = {}
-    if block.get("type") == "document_title":
+    if block.get("type") == "letterhead":
+        if raw.get("logo_fit") == "stretch":
+            out["logo_fit"] = "stretch"
+        for key in CROP_KEYS:
+            if type(raw.get(key)) is int and 1 <= raw[key] <= CROP_MAX:
+                out[key] = raw[key]
+        if raw.get("logo_asset_id"):
+            try:
+                out["logo_asset_id"] = str(uuid.UUID(str(raw["logo_asset_id"])))
+            except ValueError:
+                pass
+    elif block.get("type") == "document_title":
         size = raw.get("size_pt")
         if type(size) is int and TITLE_SIZE_PT[0] <= size <= TITLE_SIZE_PT[1]:
             out["size_pt"] = size
@@ -95,6 +113,15 @@ def block_settings(block: dict) -> dict:
                 if known:
                     out[key] = list(dict.fromkeys(known))
     return out
+
+
+def logo_asset_id(layout: dict) -> str | None:
+    """The image this layout prints in the logo box instead of the main logo."""
+    for block in layout.get("blocks") or []:
+        found = block_settings(block).get("logo_asset_id")
+        if found:
+            return found
+    return None
 
 
 def item_columns(settings: dict, doc_type: str) -> tuple[str, ...]:

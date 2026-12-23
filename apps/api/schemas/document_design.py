@@ -328,7 +328,9 @@ LetterItemColumn = Literal["description", "amount", "days", "price", "discount",
 class LetterBlockSettings(BaseModel):
     """What can be set on a letter block; a value left out is the standard
     page's look. `size_pt` and `align` are the Title's, `separate` is the
-    Totals', `column_order` and `hidden_columns` the items table's (the name is
+    Totals', the `logo_` ones the letterhead's (how the picture fills the logo
+    box, what is cut off each side in percent, and another picture than the
+    company's logo), `column_order` and `hidden_columns` the items table's (the name is
     always first and the sum always last), and a block ignores the ones that
     are not its own."""
 
@@ -337,6 +339,12 @@ class LetterBlockSettings(BaseModel):
     size_pt: Optional[int] = Field(default=None, ge=8, le=36)
     align: Optional[Literal["left", "center", "right"]] = None
     separate: Optional[bool] = None
+    logo_fit: Optional[Literal["contain", "stretch"]] = None
+    logo_crop_left: Optional[int] = Field(default=None, ge=0, le=45)
+    logo_crop_top: Optional[int] = Field(default=None, ge=0, le=45)
+    logo_crop_right: Optional[int] = Field(default=None, ge=0, le=45)
+    logo_crop_bottom: Optional[int] = Field(default=None, ge=0, le=45)
+    logo_asset_id: Optional[uuid.UUID] = None
     column_order: Optional[list[LetterItemColumn]] = Field(default=None, max_length=6)
     hidden_columns: Optional[list[LetterItemColumn]] = Field(default=None, max_length=6)
 

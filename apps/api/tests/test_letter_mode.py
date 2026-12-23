@@ -63,7 +63,7 @@ def test_the_goldens_are_not_empty_and_say_what_they_pin():
     # A golden that is an empty file would make the test above meaningless.
     for name in CASES:
         text = (GOLDEN / f"{name}.html").read_text(encoding="utf-8")
-        assert 'class="items"' in text and 'class="head"' in text and "<title>" in text
+        assert 'class="items' in text and 'class="head"' in text and "<title>" in text
 
 
 def test_the_layout_decides_the_order_of_the_page():
@@ -71,13 +71,13 @@ def test_the_layout_decides_the_order_of_the_page():
     layout = default_layout("quote")
     by_type = {block["type"]: block for block in layout["blocks"]}
     default_html = render_letter(layout, data, None, None).html
-    assert default_html.index('class="items"') < default_html.index('class="totals"')
+    assert default_html.index('class="items') < default_html.index('class="totals"')
     swapped = copy.deepcopy(layout)
     blocks = swapped["blocks"]
     i, j = blocks.index(by_type["items_table"]), blocks.index(by_type["totals"])
     blocks[i], blocks[j] = blocks[j], blocks[i]
     html = render_letter(swapped, data, None, None).html
-    assert html.index('class="totals"') < html.index('class="items"')
+    assert html.index('class="totals"') < html.index('class="items')
 
 
 def test_a_quote_may_leave_out_what_the_law_does_not_require():
@@ -178,7 +178,7 @@ def test_the_companys_own_layout_is_what_gets_printed_and_stored(pg_client, worl
     quote = _finalize(pg_client, world, _quote(pg_client, world)["id"])
     page = gotenberg_stub["pages"][-1].decode()
     # The positive marker: the block the layout kept is there, the one it left out is not.
-    assert 'class="items"' in page and 'class="block validity"' not in page
+    assert 'class="items' in page and 'class="block validity"' not in page
     snapshot = _version(db, quote["id"]).layout_snapshot
     assert snapshot["source"] == "assigned" and snapshot["layout_id"] == str(layout.id)
     assert snapshot["layout_version"] == layout.version

@@ -33,6 +33,7 @@ from ..quote.render import (
     _totals,
 )
 from ..theme import ResolvedTheme
+from .logo import cropped
 from .model import item_columns
 
 
@@ -85,11 +86,12 @@ def _letterhead(ctx: LetterContext) -> str:
     data, lang = ctx.data, ctx.lang
     company = data.get("company") or {}
     recipient = data.get("recipient") or {}
-    logo = (
-        f'<img class="logo" src="{escape(ctx.assets.logo_data_uri, quote=True)}" alt="">'
-        if ctx.assets.logo_data_uri and ctx.assets.logo_data_uri.startswith("data:image/")
-        else ""
-    )
+    # The layout's own picture if it has one, else the company's logo.
+    source = ctx.assets.layout_images.get(ctx.settings.get("logo_asset_id")) or ctx.assets.logo_data_uri
+    logo = ""
+    if source and source.startswith("data:image/"):
+        stretch = ' style="object-fit:fill"' if ctx.settings.get("logo_fit") == "stretch" else ""
+        logo = f'<img class="logo" src="{escape(cropped(source, ctx.settings), quote=True)}" alt=""{stretch}>'
     city = " ".join(x for x in (company.get("zip"), company.get("city")) if x)
     return_line = " · ".join(x for x in (company.get("name"), company.get("street"), city) if x)
     sender = _lines([company.get("street"), city, company.get("phone"), company.get("email")])

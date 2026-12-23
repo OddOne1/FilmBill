@@ -553,13 +553,18 @@ def asset_users(db: Session, company_id) -> dict[str, list[str]]:
     """`{asset id: [active layout names]}` for the company."""
     out: dict[str, list[str]] = {}
     rows = (
-        db.query(DocumentLayout.name, DocumentLayout.rows)
+        db.query(DocumentLayout.name, DocumentLayout.rows, DocumentLayout.kind)
         .filter(DocumentLayout.company_id == company_id, DocumentLayout.is_active.is_(True))
         .order_by(DocumentLayout.name_key)
         .all()
     )
-    for name, layout_rows in rows:
-        for asset_id in _asset_ids(layout_rows or []):
+    for name, layout_rows, kind in rows:
+        # A letter layout stores its blocks flat; the logo box is what uses an image.
+        if kind == "letter":
+            used = [i for i in [letter_engine.model.logo_asset_id({"blocks": layout_rows or []})] if i]
+        else:
+            used = _asset_ids(layout_rows or [])
+        for asset_id in used:
             out.setdefault(asset_id, []).append(name)
     return out
 
@@ -642,6 +647,28 @@ def _branding_logo(db: Session, company_id) -> Optional[engine.Asset]:
         if data and kind:
             return engine.Asset(data_uri=document_images.data_uri(data, kind), alt="Logo")
     return None
+
+
+def letter_images(db: Session, company_id, layout: Optional[dict]) -> dict[str, str]:
+    """The picture a letter layout puts in the logo box, by asset id. A removed
+    one still loads: a finalized document's page names it."""
+    wanted = letter_engine.model.logo_asset_id(layout or {})
+    if not wanted:
+        return {}
+    row = (
+        db.query(DocumentAsset)
+        .filter(DocumentAsset.company_id == company_id, DocumentAsset.id == uuid.UUID(wanted))
+        .first()
+    )
+    data = _read(row.s3_key) if row else None
+    return {wanted: document_images.data_uri(data, row.content_type)} if data else {}
+
+
+def check_letter_image(db: Session, membership, layout: dict) -> None:
+    """Another company's image is a 404, a removed one is refused."""
+    wanted = letter_engine.model.logo_asset_id(layout)
+    if wanted and not _own_assets(db, membership, [wanted])[wanted].is_active:
+        raise DesignError("The logo picture of this layout was removed. Choose another one.")
 
 
 def render_assets(db: Session, membership, rows: list) -> dict[str, Any]:

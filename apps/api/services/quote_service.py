@@ -2239,9 +2239,12 @@ def _theme(db: Session, company_id) -> dict:
     return design.theme_content(design.default_theme_row(db, company_id))
 
 
-def _assets(db: Session, company_id) -> QuoteAssets:
+def _assets(db: Session, company_id, layout: Optional[dict] = None) -> QuoteAssets:
     logo = design._branding_logo(db, company_id)
-    return QuoteAssets(logo_data_uri=logo.data_uri if logo is not None else None)
+    return QuoteAssets(
+        logo_data_uri=logo.data_uri if logo is not None else None,
+        layout_images=design.letter_images(db, company_id, layout),
+    )
 
 
 def render_with_snapshot(
@@ -2262,7 +2265,7 @@ def render_with_snapshot(
             )
         else:
             choice = design.letter_choice(db, company_id, data.get("type") or QUOTE, data.get("language"))
-        rendered = render_quote(data, choice.theme, bundled_fonts(), _assets(db, company_id), layout=choice.layout)
+        rendered = render_quote(data, choice.theme, bundled_fonts(), _assets(db, company_id, choice.layout), layout=choice.layout)
     except design_engine.LayoutRefused as error:
         raise QuoteError(f"The layout cannot print this document. {' '.join(error.problems)}") from error
     except design.DesignError as error:

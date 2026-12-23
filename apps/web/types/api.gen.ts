@@ -20152,7 +20152,9 @@ export interface components {
          * LetterBlockSettings
          * @description What can be set on a letter block; a value left out is the standard
          *     page's look. `size_pt` and `align` are the Title's, `separate` is the
-         *     Totals', `column_order` and `hidden_columns` the items table's (the name is
+         *     Totals', the `logo_` ones the letterhead's (how the picture fills the logo
+         *     box, what is cut off each side in percent, and another picture than the
+         *     company's logo), `column_order` and `hidden_columns` the items table's (the name is
          *     always first and the sum always last), and a block ignores the ones that
          *     are not its own.
          */
@@ -20163,6 +20165,18 @@ export interface components {
             column_order?: ("description" | "amount" | "days" | "price" | "discount" | "vat")[] | null;
             /** Hidden Columns */
             hidden_columns?: ("description" | "amount" | "days" | "price" | "discount" | "vat")[] | null;
+            /** Logo Asset Id */
+            logo_asset_id?: string | null;
+            /** Logo Crop Bottom */
+            logo_crop_bottom?: number | null;
+            /** Logo Crop Left */
+            logo_crop_left?: number | null;
+            /** Logo Crop Right */
+            logo_crop_right?: number | null;
+            /** Logo Crop Top */
+            logo_crop_top?: number | null;
+            /** Logo Fit */
+            logo_fit?: ("contain" | "stretch") | null;
             /** Separate */
             separate?: boolean | null;
             /** Size Pt */
