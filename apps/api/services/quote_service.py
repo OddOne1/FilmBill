@@ -60,6 +60,7 @@ from ..billing.documents import letter as design_engine_letter
 from ..billing.documents.quote import QuoteAssets, render_quote
 from ..billing.documents.quote import labels as quote_labels
 from ..billing.documents.quote.epc import epc_payload
+from ..billing.documents.salutation import greeting
 from ..billing.parties.resolver import recipient_buyer_type, tax_inputs
 from ..billing.tax import Override
 from ..core.countries import countries
@@ -81,7 +82,7 @@ from ..models.document import (
     DocumentVersion,
 )
 from ..models.number_series import NumberSeries
-from ..models.party import Party
+from ..models.party import PARTY_PERSON, Party
 from ..models.project import Budget, BudgetLine, BudgetSection, Project, ProjectStop
 from ..models.tax import TaxClass, TaxCode
 from ..models.user import User
@@ -313,6 +314,15 @@ def resolve_recipient(db: Session, company: Company, party_row: Party) -> dict:
         ),
         "email": resolved.email.value or None,
         "einvoice_routing": dict(resolved.einvoice_routing.value or {}) or None,
+        # Who the greeting names, when the customer is a person.
+        "person": (
+            {
+                "salutation": party_row.salutation, "title": party_row.title, "name": party_row.name,
+                "first_name": party_row.first_name, "last_name": party_row.last_name,
+            }
+            if party_row.type == PARTY_PERSON
+            else None
+        ),
     }
 
 
@@ -934,9 +944,14 @@ DEFAULT_TEXTS_BY_TYPE = {QUOTE: DEFAULT_TEXTS, INVOICE: INVOICE_TEXTS, CREDIT_NO
 # company writes them: there is no sentence FilmBill could put there unasked.
 for _texts in DEFAULT_TEXTS_BY_TYPE.values():
     _texts.update({(language, kind): "" for language in ("de", "en") for kind in ("notes", "extra")})
-TEXT_VARIABLES = ("customer_name", "project_name", "valid_until", "contact_name")
-#: The email texts know the number and who is sending (Q3).
-EMAIL_VARIABLES = TEXT_VARIABLES + ("number", "sender_name", "company_name")
+#: Filled in when a text is put into a document's box.
+TEXT_VARIABLES = (
+    "salutation", "customer_name", "first_name", "last_name", "customer_number",
+    "project_name", "valid_until", "contact_name", "company_name",
+)
+#: Not known when a text is written, or changing until the document is
+#: finalized: they stay in braces in the box and are filled in when it is printed.
+PRINT_VARIABLES = ("number", "document_date", "reference", "service_period", "total_net", "total_vat", "total_gross")
 
 
 def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
@@ -946,11 +961,13 @@ def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
     its intro and closing text are written when the draft is made, before any
     due date exists, so they know neither. A credit note has neither."""
     email = kind.startswith("email_")
-    names = EMAIL_VARIABLES if email else TEXT_VARIABLES
+    names = TEXT_VARIABLES + PRINT_VARIABLES + (("sender_name",) if email else ())
     if document_type == QUOTE:
         return names
     names = tuple(n for n in names if n != "valid_until")
-    return names + ("due_date", "payment_request") if (email and document_type == INVOICE) else names
+    if document_type == INVOICE:
+        names += ("due_date", "payment_request") if email else ("due_date",)
+    return names
 
 
 def text_templates(db: Session, company_id, language: str, kind: str, document_type: str = QUOTE) -> list[DocumentText]:
@@ -1008,13 +1025,22 @@ def fill_text(template: str, values: dict[str, str], variables: tuple[str, ...] 
     return out
 
 
-def text_values(db: Session, doc: Document, project_row: Optional[Project] = None) -> dict[str, str]:
+def text_values(
+    db: Session, doc: Document, project_row: Optional[Project] = None, *, recipient: Optional[dict] = None
+) -> dict[str, str]:
     from . import project_stop_service
 
     project_row = project_row or (db.get(Project, doc.project_id) if doc.project_id else None)
     stop_row = db.get(ProjectStop, doc.stop_id) if doc.stop_id else None
+    recipient = recipient if recipient is not None else (doc.recipient or {})
+    person = recipient.get("person") or {}
     return {
-        "customer_name": (doc.recipient or {}).get("name") or "",
+        "salutation": greeting(person, doc.language),
+        "first_name": person.get("first_name") or "",
+        "last_name": person.get("last_name") or "",
+        "customer_number": recipient.get("customer_no") or "",
+        "company_name": db.get(Company, doc.company_id).display_name,
+        "customer_name": recipient.get("name") or "",
         # A quote without a project (Q2) names its subject instead. A document
         # listed under a stop names the stop too ("Series – Stop 3 – Köln").
         "project_name": (
@@ -1279,6 +1305,21 @@ def _fill_texts(
         setattr(doc, f"{kind}_text", text or None)
 
 
+def _untouched_texts(db: Session, doc: Document) -> dict[str, str]:
+    """The boxes still holding a saved or built-in text, with that text."""
+    values = text_values(db, doc)
+    found: dict[str, str] = {}
+    for kind in DOCUMENT_TEXT_KINDS:
+        offered = [text_template(db, doc.company_id, doc.language, kind, doc.type)]
+        offered += [t.body for t in text_templates(db, doc.company_id, doc.language, kind, doc.type)]
+        current = getattr(doc, f"{kind}_text") or ""
+        for body in offered:
+            if fill_text(body, values) == current:
+                found[kind] = body
+                break
+    return found
+
+
 # ─── Edit (draft only) ──────────────────────────────────────────────────────
 
 
@@ -1306,18 +1347,14 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
     editable(doc)
     before = audit.snapshot(doc, HEADER_AUDITED)
     company = membership.company
-    untouched: list[str] = []
-    if "language" in changes and changes["language"] != doc.language:
-        if changes["language"] not in DOCUMENT_LANGUAGES:
-            raise QuoteError(f"Choose German or English as the {noun(doc)}'s language.")
-        # A box still holding one of the old language's texts follows the new
-        # language; one changed by hand stays as it is.
-        values = text_values(db, doc)
-        for kind in DOCUMENT_TEXT_KINDS:
-            offered = [t.body for t in text_templates(db, doc.company_id, doc.language, kind, doc.type)]
-            offered.append(text_template(db, doc.company_id, doc.language, kind, doc.type))
-            if (getattr(doc, f"{kind}_text") or "") in [fill_text(body, values) for body in offered]:
-                untouched.append(kind)
+    new_language = "language" in changes and changes["language"] != doc.language
+    new_party = "party_id" in changes and changes["party_id"] != doc.party_id
+    if new_language and changes["language"] not in DOCUMENT_LANGUAGES:
+        raise QuoteError(f"Choose German or English as the {noun(doc)}'s language.")
+    # A box still holding a saved or built-in text is refilled after a change
+    # of language or customer; one changed by hand stays as it is.
+    untouched = _untouched_texts(db, doc) if (new_language or new_party) else {}
+    if new_language:
         doc.language = changes["language"]
     if "party_id" in changes and changes["party_id"] != doc.party_id:
         row = _check_customer(party(db, membership, changes["party_id"]))
@@ -1373,7 +1410,14 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
             raise QuoteError(f"Say why the whole {noun(doc)} uses a different tax code. The reason is kept in the audit log.")
         doc.tax_override_code = code
         doc.tax_override_reason = reason if code else None
-    _fill_texts(db, doc, kinds=[k for k in untouched if f"{k}_text" not in changes])
+    refill = {k: body for k, body in untouched.items() if f"{k}_text" not in changes}
+    if new_language:
+        _fill_texts(db, doc, kinds=list(refill))
+    elif refill:
+        # The same text as before, with the new customer's names.
+        values = text_values(db, doc)
+        for kind, body in refill.items():
+            setattr(doc, f"{kind}_text", fill_text(body, values) or None)
     propose_lines(db, company, doc, active_lines(db, doc))
     after = audit.snapshot(doc, HEADER_AUDITED)
     action = act(doc, "tax_override") if before.get("tax_override_code") != after.get("tax_override_code") else act(doc, "updated")
@@ -2242,6 +2286,7 @@ def print_data(
             "override_reason": doc.tax_override_reason,
         },
     }
+    fill_placeholders(data, text_values(db, doc, project_row, recipient=recipient))
     # The payment QR (EPC/GiroCode): the text a banking app reads, snapshotted with the invoice so the
     # stored PDF and a later re-render agree. Only on a numbered invoice, in euro, with a valid IBAN.
     data["payment_qr"] = None
@@ -2269,6 +2314,37 @@ def print_data(
 
         data["einvoice"] = einvoice_service.block(db, doc, data, computed, tables, recipient)
     return data
+
+
+def print_values(data: dict) -> dict[str, str]:
+    """The placeholders only the printed document can fill."""
+    totals = data.get("totals") or {}
+    currency, language = data.get("currency") or "EUR", data.get("language")
+    money = lambda value: quote_labels.fmt_money(value, currency, language)  # noqa: E731
+    period = [quote_labels.fmt_date(day, language) for day in (data.get("service_period") or [])[:2] if day]
+    values = {
+        "document_date": quote_labels.fmt_date(data.get("document_date"), language),
+        "reference": data.get("reference") or "",
+        "service_period": " – ".join(dict.fromkeys(period)),
+        "due_date": quote_labels.fmt_date(data.get("due_date"), language),
+    }
+    if totals.get("net") is not None and totals.get("gross") is not None:
+        values["total_net"] = money(totals["net"])
+        values["total_gross"] = money(totals["gross"])
+        values["total_vat"] = money(Decimal(str(totals["gross"])) - Decimal(str(totals["net"])))
+    # A draft has no number yet: it stays in braces until there is one.
+    if data.get("number"):
+        values["number"] = data["number"]
+    return values
+
+
+def fill_placeholders(data: dict, values: dict[str, str]) -> None:
+    """Fill what is still in braces in the printed texts, whether it came with
+    a saved text or was typed into the box."""
+    values = {**values, **print_values(data)}
+    for key in (*(f"{kind}_text" for kind in DOCUMENT_TEXT_KINDS), "payment_terms"):
+        if data.get(key):
+            data[key] = fill_text(data[key], values, tuple(values))
 
 
 def _theme(db: Session, company_id) -> dict:

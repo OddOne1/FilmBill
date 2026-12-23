@@ -24,6 +24,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from ..core.i18n import tr
+from ..billing.documents.salutation import greeting
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.document import Document, DocumentText
@@ -781,7 +782,8 @@ def refresh_from_budget(
 @router.get("/quotes/{quote_id}/text-options", response_model=TextOptions)
 def text_options(quote_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
     """The texts this quote's boxes can take, in its language."""
-    return TextOptions(options=service.text_options(db, _quote(db, membership, quote_id)))
+    doc = _quote(db, membership, quote_id)
+    return TextOptions(options=service.text_options(db, doc), variables=list(service.variables_for("intro", doc.type)))
 
 
 @router.get("/quotes/{quote_id}/preview", response_model=PreviewResponse)
@@ -1238,7 +1240,18 @@ def remove_document_text(
 @router.post("/company/document-texts/preview", response_model=DocumentTextPreview)
 def preview_document_text(body: DocumentTextPreviewIn, membership: Membership = Depends(can_edit)):
     """The template filled with sample values, as the settings screen shows it."""
+    last_name = "Muster" if body.language == "de" else "Example"
     sample = {
+        "salutation": greeting({"salutation": "ms", "last_name": last_name}, body.language),
+        "first_name": "Anna",
+        "last_name": last_name,
+        "customer_number": "K-1001",
+        "document_date": service.quote_labels.fmt_date(date.today(), body.language),
+        "reference": "PO-4711",
+        "service_period": service.quote_labels.fmt_date(date.today(), body.language),
+        "total_net": service.quote_labels.fmt_money("1000.00", "EUR", body.language),
+        "total_vat": service.quote_labels.fmt_money("200.00", "EUR", body.language),
+        "total_gross": service.quote_labels.fmt_money("1200.00", "EUR", body.language),
         "customer_name": "Muster GmbH" if body.language == "de" else "Example Ltd",
         "project_name": "Sommerkampagne" if body.language == "de" else "Summer campaign",
         "valid_until": service.quote_labels.fmt_date(date.today(), body.language),

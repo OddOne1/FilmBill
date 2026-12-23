@@ -585,6 +585,8 @@ class TextOption(BaseModel):
 
 class TextOptions(BaseModel):
     options: list[TextOption]
+    #: The placeholders this document's boxes can use.
+    variables: list[str] = []
 
 
 class DocumentTextPreviewIn(_Strict):

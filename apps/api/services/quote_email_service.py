@@ -123,6 +123,10 @@ def sender_name(user: User) -> str:
 
 def email_values(db: Session, doc: Document, user: User, company) -> dict[str, str]:
     values = qs.text_values(db, doc)
+    # A finalized document's amounts and dates are the ones it was printed with.
+    version = qs.versions(db, [doc.id]).get(doc.id)
+    printed = version.snapshot if version is not None else qs.print_data(db, doc, draft=True)
+    values.update(qs.print_values(printed))
     values["number"] = doc.number or ""
     values["sender_name"] = sender_name(user)
     values["company_name"] = company.display_name
@@ -274,8 +278,11 @@ def queue(
         raise qs.QuoteError(
             f"A {qs.noun(locked)} goes to at most {MAX_RECIPIENTS} addresses in one email. Remove some, or send it twice."
         )
-    subject = (subject or "").strip()
-    body = (body or "").strip()
+    # A placeholder typed into the send window is filled like one in a saved text.
+    values = email_values(db, locked, membership.user, membership.company)
+    names = qs.variables_for("email_body", locked.type)
+    subject = qs.fill_text((subject or "").strip(), values, names)
+    body = qs.fill_text((body or "").strip(), values, names)
     if not subject:
         raise qs.QuoteError("This email has no subject. Add a short subject line.")
     if "\r" in subject or "\n" in subject:

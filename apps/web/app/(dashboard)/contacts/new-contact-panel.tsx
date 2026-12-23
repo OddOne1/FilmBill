@@ -6,6 +6,8 @@ import { Input } from '@/components/ui/input'
 import {
   EMPTY_PERSON_NAME,
   PersonNameFields,
+  SalutationField,
+  type Salutation,
   hasPersonName,
   personNamePayload,
   type PersonName,
@@ -52,6 +54,7 @@ export function NewPartyPanel({
   const [nameAddition, setNameAddition] = React.useState('')
   const [personName, setPersonName] = React.useState<PersonName>(EMPTY_PERSON_NAME)
   const [title, setTitle] = React.useState('')
+  const [salutation, setSalutation] = React.useState<Salutation>('')
   const [position, setPosition] = React.useState('')
   const [people, setPeople] = React.useState<PersonRow[]>([])
   const [parentId, setParentId] = React.useState('')
@@ -89,6 +92,7 @@ export function NewPartyPanel({
               type,
               ...personNamePayload(personName),
               title: title.trim() || null,
+              salutation: salutation || null,
               position: position.trim() || null,
               parent_id: parentId || null,
             }
@@ -160,6 +164,7 @@ export function NewPartyPanel({
 
         {isPerson ? (
           <>
+            <SalutationField value={salutation} onChange={setSalutation} />
             <label className="block text-xs font-medium text-text-secondary">
               {t('ct.new.titleField')}
               <Input

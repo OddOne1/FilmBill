@@ -215,7 +215,9 @@ def validate_names(party_type: str, current: Optional[Party], changes: dict) -> 
                 "First, middle and last name are for people. An organisation "
                 "or department has one name and an optional additional line."
             )
-    elif after("name_addition"):
+    if party_type != PARTY_PERSON and after("salutation"):
+        raise PartyError("A form of address is for a person. Set it on the person's contact.")
+    if party_type == PARTY_PERSON and after("name_addition"):
         raise PartyError(
             "The additional line is for organisations and departments. For a "
             "person, put it in the position instead."

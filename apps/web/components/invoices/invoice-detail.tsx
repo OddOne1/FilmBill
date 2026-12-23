@@ -14,7 +14,7 @@ import { saveBlob } from '@/lib/save-file'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
 import { BlurInput } from '../quotes/quote-inputs'
-import { TextBoxField, useTextOptions } from '../quotes/text-box-field'
+import { PlaceholderList, TextBoxField, useTextOptions } from '../quotes/text-box-field'
 import { ActionDialog } from '../quotes/quote-dialogs'
 import { DocumentApiContext, LinesEditor } from '../quotes/quote-lines'
 import { AdditionsPanel } from './invoice-additions'
@@ -621,7 +621,7 @@ function HeaderForm({
   onSave: (body: Record<string, unknown>) => void
 }) {
   const t = useT()
-  const options = useTextOptions(api, doc.id, doc.language, editable)
+  const choices = useTextOptions(api, doc.id, doc.language, editable)
   const text = (key: string) => (next: string) => onSave({ [key]: next.trim() === '' ? null : next })
   const noun = credit ? 'credit note' : 'invoice'
   return (
@@ -688,17 +688,22 @@ function HeaderForm({
             <PaymentTerms quote={doc} editable={editable} onSave={(body) => onSave(body as Record<string, unknown>)} />
           </FullRow>
         )}
+        {editable && (
+          <FullRow>
+            <PlaceholderList variables={choices.variables} />
+          </FullRow>
+        )}
         <FullRow>
-          <TextBoxField kind="intro" label={t('quote.introText')} value={doc.intro_text ?? ''} options={options} editable={editable} onSave={text('intro_text')} />
+          <TextBoxField kind="intro" label={t('quote.introText')} value={doc.intro_text ?? ''} choices={choices} editable={editable} onSave={text('intro_text')} />
         </FullRow>
         <FullRow>
-          <TextBoxField kind="closing" label={t('quote.closingText')} value={doc.closing_text ?? ''} options={options} editable={editable} onSave={text('closing_text')} />
+          <TextBoxField kind="closing" label={t('quote.closingText')} value={doc.closing_text ?? ''} choices={choices} editable={editable} onSave={text('closing_text')} />
         </FullRow>
         <FullRow>
-          <TextBoxField kind="notes" label={t('quote.notesText')} hint={t('quote.notesHint')} value={doc.notes_text ?? ''} options={options} editable={editable} onSave={text('notes_text')} />
+          <TextBoxField kind="notes" label={t('quote.notesText')} hint={t('quote.notesHint')} value={doc.notes_text ?? ''} choices={choices} editable={editable} onSave={text('notes_text')} />
         </FullRow>
         <FullRow>
-          <TextBoxField kind="extra" label={t('quote.extraText')} hint={t('quote.extraHint')} value={doc.extra_text ?? ''} options={options} editable={editable} onSave={text('extra_text')} />
+          <TextBoxField kind="extra" label={t('quote.extraText')} hint={t('quote.extraHint')} value={doc.extra_text ?? ''} choices={choices} editable={editable} onSave={text('extra_text')} />
         </FullRow>
       </FormGrid>
       <span className="sr-only">{noun}</span>

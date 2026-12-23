@@ -68,6 +68,7 @@ describe('Add person', () => {
     fireEvent.change(screen.getByTestId('hierarchy-person-position'), { target: { value: 'Redaktion' } })
     fireEvent.change(screen.getByTestId('hierarchy-person-email'), { target: { value: 'maria@orf.at' } })
     fireEvent.click(screen.getByTestId('hierarchy-person-crew'))
+    fireEvent.change(screen.getByLabelText('Form of address'), { target: { value: 'ms' } })
     // The free-text "Crew roles" question is gone: Roles & rates is the one place.
     expect(screen.queryByLabelText('Crew roles')).toBeNull()
     fireEvent.click(screen.getByTestId('hierarchy-save'))
@@ -80,6 +81,7 @@ describe('Add person', () => {
         middle_name: null,
         last_name: 'Huber',
         title: null,
+        salutation: 'ms',
         position: 'Redaktion',
         email: 'maria@orf.at',
         phone: null,
