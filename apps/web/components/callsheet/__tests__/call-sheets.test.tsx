@@ -124,6 +124,23 @@ describe('the list and a new call sheet', () => {
     })
   })
 
+  it('a new call sheet starts in the project’s main language', async () => {
+    const get = holder.api.get
+    holder.api = {
+      ...holder.api,
+      get: (path: unknown, ...rest: unknown[]) =>
+        path === `/projects/${PROJECT_ID}` ? Promise.resolve({ id: PROJECT_ID, language: 'de' }) : get(path, ...rest),
+    } as never
+    render(<CallSheetsList projectId={PROJECT_ID} canEdit />)
+    fireEvent.click(await screen.findByRole('button', { name: /new call sheet/i }, WAIT))
+    const make = await screen.findByRole('button', { name: 'Make the call sheet' }, WAIT)
+    await waitFor(() => expect((screen.getByLabelText(/^Language/) as HTMLSelectElement).value).toBe('de'), WAIT)
+    await waitFor(() => expect((make as HTMLButtonElement).disabled).toBe(false), WAIT)
+    fireEvent.click(make)
+    await waitFor(() => expect(lastPost(`/projects/${PROJECT_ID}/call-sheets`)).toBeTruthy(), WAIT)
+    expect(lastPost(`/projects/${PROJECT_ID}/call-sheets`)!.body.language).toBe('de')
+  })
+
   it('sends only the ticked days', async () => {
     render(<CallSheetsList projectId={PROJECT_ID} canEdit />)
     fireEvent.click(await screen.findByRole('button', { name: /new call sheet/i }, WAIT))

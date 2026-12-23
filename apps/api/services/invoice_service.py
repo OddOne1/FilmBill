@@ -412,7 +412,7 @@ def create(db: Session, membership, *, party_row: Party, language: Optional[str]
     q._check_customer(party_row)
     company = membership.company
     recipient = q.resolve_recipient(db, company, party_row)
-    lang = q._language(language, recipient, company)
+    lang = q._language(language, recipient, company, project_row)
     subject = q._clean(title, what="subject", limit=255)
     doc = _new_document(
         db, membership, doc_type=INVOICE, party_row=party_row, recipient=recipient, language=lang,

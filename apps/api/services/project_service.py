@@ -70,6 +70,7 @@ PROJECT_AUDITED: tuple[str, ...] = (
     "notes",
     "stop_label",
     "stop_label_plural",
+    "language",
     "base_hours",
     "overtime_all_in",
     "default_break_minutes",
@@ -131,6 +132,7 @@ def create_project(
     description: Optional[str] = None,
     status: str = "planning",
     notes: Optional[str] = None,
+    language: Optional[str] = None,
     actor: Optional[audit.Actor] = None,
 ) -> Project:
     """A project with its number, in the CALLER's transaction. No commit.
@@ -157,6 +159,7 @@ def create_project(
         start_date=start_date,
         end_date=end_date,
         notes=notes,
+        language=language,
         # Filled in two statements down. Not nullable in the database, so the
         # flush below is the first point at which it has to be right.
         project_number="",

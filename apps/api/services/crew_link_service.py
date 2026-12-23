@@ -165,8 +165,9 @@ class View:
     extra: dict = field(default_factory=dict)
 
 
-def language_for(party: Party, company: Company) -> str:
-    for value in (party.language, company.default_language):
+def language_for(party: Party, company: Company, project: Optional[Project] = None) -> str:
+    """The project's main language, else the person's, else the company's."""
+    for value in (project.language if project is not None else None, party.language, company.default_language):
         if value and value.lower().startswith("de"):
             return "de"
         if value and value.lower().startswith("en"):
@@ -202,7 +203,7 @@ def terms_for(
     project = db.get(Project, assignment.project_id)
     block = db.get(ProjectBlock, assignment.block_id)
     party = db.get(Party, assignment.party_id)
-    language = language if language in ("en", "de") else language_for(party, company)
+    language = language if language in ("en", "de") else language_for(party, company, project)
     role = db.get(Item, assignment.role_item_id) if assignment.role_item_id else None
     pdays = {
         d.date: d
@@ -433,7 +434,7 @@ def _header(db: Session, link: CrewLink, assignment: CrewAssignment, language: O
         "company_phone": company.phone,
         "contact_name": " ".join(p for p in (creator.first_name, creator.last_name) if p) if creator else None,
         "person_name": party.first_name or party.name,
-        "language": language if language in ("en", "de") else language_for(party, company),
+        "language": language if language in ("en", "de") else language_for(party, company, db.get(Project, assignment.project_id)),
     }
 
 

@@ -984,7 +984,7 @@ CASES: dict[str, object] = {
     # path has no placeholder (`_targets_another_companys_row`).
     "GET /quotes": {"body": None},
     "POST /quotes": {"body": {}, "body_rows": {"budget_id": "budget_in_b", "party_id": "party_in_b"}},
-    "GET /projects/{project_id}/quote-options": {"body": None},
+    "GET /projects/{project_id}/quote-options": {"body": None, "query_rows": {"party_id": "party_in_b"}},
     "GET /quotes/{quote_id}": {"body": None},
     "PATCH /quotes/{quote_id}": {"body": {"title": "Stolen"}},
     "POST /quotes/{quote_id}/lines": {"body": {"name": "Stolen", "unit_price": "1"}},
@@ -1013,7 +1013,7 @@ CASES: dict[str, object] = {
     "POST /quotes/{quote_id}/discard": {"body": {}},
     # Q2: groups, removing, moving, picking, a budget from a quote; and the
     # New quote dialog's options when there is no project.
-    "GET /quote-options": {"body": None},
+    "GET /quote-options": {"body": None, "query_rows": {"party_id": "party_in_b"}},
     "GET /quotes/{quote_id}/pick-options": {"body": None},
     "POST /quotes/{quote_id}/lines/pick": {"body": {"picks": [{"source": "item", "id": "00000000-0000-4000-8000-000000000001"}]}},
     "POST /quotes/{quote_id}/groups": {"body": {"title": "Stolen"}},

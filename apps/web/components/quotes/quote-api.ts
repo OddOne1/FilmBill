@@ -88,9 +88,11 @@ export const quoteApi = {
     const text = query.toString()
     return api.get<S['QuoteList']>(`/quotes${text ? `?${text}` : ''}`)
   },
-  options: (projectId: string) => api.get<QuoteOptions>(`/projects/${projectId}/quote-options`),
+  options: (projectId: string, partyId?: string) =>
+    api.get<QuoteOptions>(`/projects/${projectId}/quote-options${partyId ? `?party_id=${partyId}` : ''}`),
   /** Q2: the New quote dialog's defaults when no project is chosen. */
-  optionsWithoutProject: () => api.get<QuoteOptions>('/quote-options'),
+  optionsWithoutProject: (partyId?: string) =>
+    api.get<QuoteOptions>(`/quote-options${partyId ? `?party_id=${partyId}` : ''}`),
   create: (body: S['QuoteCreate']) => api.post<QuoteDetail>('/quotes', body),
   createBudget: (id: string) => api.post<QuoteDetail>(`/quotes/${id}/create-budget`, {}),
   refreshCheck: (id: string) => api.get<RefreshCheck>(`/quotes/${id}/refresh-check`),

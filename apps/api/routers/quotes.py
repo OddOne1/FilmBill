@@ -449,9 +449,21 @@ def list_quotes(
     return QuoteList(quotes=_summaries(db, rows))
 
 
+def _default_language(db: Session, membership: Membership, party_id, project_row) -> str:
+    """The language the New dialogs offer, by the same rule a new document uses."""
+    recipient: dict = {}
+    if party_id is not None:
+        row = service.party(db, membership, party_id)
+        if row is None:
+            _not_found()
+        recipient = service.resolve_recipient(db, membership.company, row)
+    return service._language(None, recipient, membership.company, project_row)
+
+
 @router.get("/projects/{project_id}/quote-options", response_model=QuoteOptions)
 def quote_options(
     project_id: uuid.UUID,
+    party_id: Optional[uuid.UUID] = None,
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_edit),
 ):
@@ -467,15 +479,11 @@ def quote_options(
         .all()
     )
     default_party = None
-    language = None
     if project_row.client_party_id:
         party_row = service.party(db, membership, project_row.client_party_id)
         if party_row is not None and party_row.is_active and party_row.is_customer:
             default_party = party_row.id
-            recipient = service.resolve_recipient(db, membership.company, party_row)
-            language = service._language(None, recipient, membership.company)
-    if language is None:
-        language = service._language(None, {}, membership.company)
+    language = _default_language(db, membership, party_id or default_party, project_row)
     return QuoteOptions(
         budgets=[
             BudgetOption(
@@ -496,9 +504,13 @@ def quote_options(
 
 
 @router.get("/quote-options", response_model=QuoteOptions)
-def quote_options_without_project(membership: Membership = Depends(can_edit)):
+def quote_options_without_project(
+    party_id: Optional[uuid.UUID] = None,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
     """Q2: the New quote dialog without a project: no budgets, the language."""
-    return QuoteOptions(budgets=[], default_party_id=None, default_language=service._language(None, {}, membership.company))
+    return QuoteOptions(budgets=[], default_party_id=None, default_language=_default_language(db, membership, party_id, None))
 
 
 # ─── Create and edit ────────────────────────────────────────────────────────
