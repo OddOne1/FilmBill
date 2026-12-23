@@ -305,6 +305,8 @@ def preview(db: Session, membership, body: dict, *, on_screen: bool = False) -> 
     document = sample_document(doc_type, language, company_block(db, company))
     document.update(_preset_texts(db, company.id, doc_type, language, document))
     fill_placeholders(document, {})
+    if body.get("head_style") == "compact":
+        document["head_style"] = "compact"
     try:
         return letter_engine.render_letter(
             content,

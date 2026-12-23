@@ -98,6 +98,23 @@ def _letterhead(ctx: LetterContext) -> str:
     meta = "".join(
         f"<tr><th>{escape(key)}</th><td>{escape(value)}</td></tr>" for key, value in _meta_rows(data, lang)
     )
+    sender_block = (
+        f'<div class="sender"><strong>{escape(company.get("name") or "")}</strong>'
+        + (f"<br>{sender}" if sender else "")
+        + "</div>"
+    )
+    if data.get("head_style") == "compact":
+        # No envelope window: the addresses move up under the logo's height,
+        # and everything flows, so a long address pushes the title down.
+        return (
+            '<div class="head compact">'
+            + logo
+            + sender_block
+            + '<div class="cols">'
+            + f'<div class="recipient">{_lines(recipient.get("lines") or [])}</div>'
+            + f'<table class="meta"><tbody>{meta}</tbody></table>'
+            + "</div></div>"
+        )
     # The information block is placed absolutely, so it cannot push the title
     # down by itself: give the head the height the block needs. A document
     # with a due date, a quote reference, a service period, a contact and a
@@ -115,9 +132,7 @@ def _letterhead(ctx: LetterContext) -> str:
         + f'<div class="recipient">{_lines(recipient.get("lines") or [])}</div>'
         + "</div>"
         + '<div class="info">'
-        + f'<div class="sender"><strong>{escape(company.get("name") or "")}</strong>'
-        + (f"<br>{sender}" if sender else "")
-        + "</div>"
+        + sender_block
         + f'<table class="meta"><tbody>{meta}</tbody></table>'
         + "</div></div>"
     )

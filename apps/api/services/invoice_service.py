@@ -360,6 +360,7 @@ def create_from_quote(
     doc.contact_user_id = quote_row.contact_user_id or doc.contact_user_id
     doc.contact_text = quote_row.contact_text
     doc.view_mode = quote_row.view_mode
+    doc.head_style = quote_row.head_style
     doc.payment_terms_choice = quote_row.payment_terms_choice
     doc.payment_terms_text = quote_row.payment_terms_text
     doc.tax_override_code = quote_row.tax_override_code
@@ -448,6 +449,7 @@ def copy_invoice(db: Session, membership, invoice: Document, *, actor: audit.Act
     doc.contact_user_id = invoice.contact_user_id or doc.contact_user_id
     doc.contact_text = invoice.contact_text
     doc.view_mode = invoice.view_mode
+    doc.head_style = invoice.head_style
     doc.payment_terms_choice = invoice.payment_terms_choice
     doc.payment_terms_text = invoice.payment_terms_text
     doc.service_period_start = invoice.service_period_start
@@ -503,6 +505,7 @@ def create_credit_note(db: Session, membership, invoice: Document, *, reason: Op
         chain_id=new_id, version=1, status="draft", language=invoice.language, currency=invoice.currency,
         party_id=invoice.party_id, recipient=dict(invoice.recipient or {}), title=invoice.title,
         reference=invoice.reference, contact_user_id=actor.user_id, view_mode=invoice.view_mode,
+        head_style=invoice.head_style,
         service_period_start=invoice.service_period_start, service_period_end=invoice.service_period_end,
         tax_override_code=invoice.tax_override_code, tax_override_reason=invoice.tax_override_reason,
         source_document_id=invoice.id, credit_reason=reason, created_by=actor.user_id,

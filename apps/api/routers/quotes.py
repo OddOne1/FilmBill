@@ -263,6 +263,7 @@ def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
         **summary.model_dump(),
         language=doc.language,
         view_mode=doc.view_mode,
+        head_style=doc.head_style,
         party_id=doc.party_id,
         recipient=RecipientOut(
             **{k: (doc.recipient or {}).get(k) for k in ("name", "vat_id", "business_status", "tax_country")},

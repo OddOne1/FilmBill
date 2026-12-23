@@ -80,6 +80,7 @@ DOCUMENT_TYPES: tuple[str, ...] = ("quote", "invoice", "credit_note")
 DOCUMENT_STATUSES: tuple[str, ...] = ("draft", "finalized", "sent", "accepted", "declined")
 DOCUMENT_LANGUAGES: tuple[str, ...] = ("de", "en")
 VIEW_MODES: tuple[str, ...] = ("lines", "groups")
+HEAD_STYLES: tuple[str, ...] = ("letter", "compact")
 #: Q2: the payment terms a document prints, chosen from a short list; the
 #: free text is printed under the chosen wording, or alone with `blank`.
 PAYMENT_TERMS_CHOICES: tuple[str, ...] = ("net14", "net30", "blank")
@@ -152,6 +153,9 @@ class Document(CompanyScoped, Base):
     #: The contact printed on the document, as typed (wins over the user's name).
     contact_text: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     view_mode: Mapped[str] = mapped_column(String(8), nullable=False, server_default="lines")
+    #: How the head is printed: `letter` with the envelope window, or `compact`
+    #: with the addresses moved up, for a document that is sent by email.
+    head_style: Mapped[str] = mapped_column(String(8), nullable=False, server_default="letter")
     #: A per-document tax override: every line takes this code (§6.3).
     tax_override_code: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     tax_override_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -213,6 +217,7 @@ class Document(CompanyScoped, Base):
         CheckConstraint(_in("status", DOCUMENT_STATUSES), name="ck_documents_status"),
         CheckConstraint(_in("language", DOCUMENT_LANGUAGES), name="ck_documents_language"),
         CheckConstraint(_in("view_mode", VIEW_MODES), name="ck_documents_view_mode"),
+        CheckConstraint(_in("head_style", HEAD_STYLES), name="ck_documents_head_style"),
         CheckConstraint(_in("payment_terms_choice", PAYMENT_TERMS_CHOICES), name="ck_documents_payment_terms_choice"),
         CheckConstraint("version >= 1", name="ck_documents_version"),
         CheckConstraint("status = 'draft' OR number IS NOT NULL", name="ck_documents_numbered"),

@@ -218,6 +218,20 @@ describe('the quote screen', () => {
     await waitFor(() => expect((screen.getByRole('textbox', { name: 'Intro text' }) as HTMLTextAreaElement).value).toBe('Hallo,'))
   })
 
+  it('saves the compact head on the quote', async () => {
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/quotes/q1') return makeQuote() as never
+      return { html: '', warnings: [], options: [] } as never
+    })
+    vi.mocked(api.patch).mockResolvedValue(makeQuote({ head_style: 'compact' }) as never)
+    render(<QuoteDetailScreen quoteId="q1" />)
+    const head = (await screen.findByRole('combobox', { name: 'Head' })) as HTMLSelectElement
+    expect(head.value).toBe('letter')
+    fireEvent.change(head, { target: { value: 'compact' } })
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/quotes/q1', { head_style: 'compact' }))
+    await waitFor(() => expect(head.value).toBe('compact'))
+  })
+
   it('adds a placeholder at the cursor and says what braces become', async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
       if (path === '/quotes/q1') return makeQuote({ closing_text: 'Gruss an ' }) as never

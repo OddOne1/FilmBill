@@ -455,5 +455,7 @@ class LetterPreviewRequest(BaseModel):
     language: LetterLanguage = "de"
     theme_id: Optional[uuid.UUID] = None
     page: Optional[LetterPage] = None
+    #: How the head is previewed; on a document it is chosen there.
+    head_style: Literal["letter", "compact"] = "letter"
     #: Left out: the standard page.
     blocks: Optional[list[LetterBlockContent]] = Field(default=None, max_length=40)
