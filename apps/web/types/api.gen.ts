@@ -20152,11 +20152,17 @@ export interface components {
          * LetterBlockSettings
          * @description What can be set on a letter block; a value left out is the standard
          *     page's look. `size_pt` and `align` are the Title's, `separate` is the
-         *     Totals', and a block ignores the ones that are not its own.
+         *     Totals', `column_order` and `hidden_columns` the items table's (the name is
+         *     always first and the sum always last), and a block ignores the ones that
+         *     are not its own.
          */
         LetterBlockSettings: {
             /** Align */
             align?: ("left" | "center" | "right") | null;
+            /** Column Order */
+            column_order?: ("description" | "amount" | "days" | "price" | "discount" | "vat")[] | null;
+            /** Hidden Columns */
+            hidden_columns?: ("description" | "amount" | "days" | "price" | "discount" | "vat")[] | null;
             /** Separate */
             separate?: boolean | null;
             /** Size Pt */
@@ -20169,6 +20175,8 @@ export interface components {
             /** Doc Types */
             doc_types: components["schemas"]["LetterDocTypeInfo"][];
             grid: components["schemas"]["LetterGrid"];
+            /** Item Columns */
+            item_columns: ("description" | "amount" | "days" | "price" | "discount" | "vat")[];
             /** Languages */
             languages: ("de" | "en")[];
             /** Presets */
@@ -20181,6 +20189,8 @@ export interface components {
              * @enum {string}
              */
             doc_type: "quote" | "invoice" | "credit_note";
+            /** Locked Columns */
+            locked_columns: ("description" | "amount" | "days" | "price" | "discount" | "vat")[];
             /** Required */
             required: string[];
             /** Standard Blocks */

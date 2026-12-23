@@ -1,6 +1,6 @@
 # Crew confirm links and automatic updates — design
 
-**Changed 2026-12-23 (SCOPE D313, overrides the text below):** a yes by link does **not** book. It records "available"; the producer books whom they want, and automatic call sheet emails go to booked people only. Automatic reminders are a later wish (`docs/backlog.md` L3).
+**Changed 2026-12-23 (SCOPE D314, overrides the text below):** a yes by link does **not** book. It records "available"; the producer books whom they want, and automatic call sheet emails go to booked people only. Automatic reminders are a later wish (`docs/backlog.md` L3).
 
 **Status: design only, nothing built (2026-12-18).** Written from Mathias's ask: crew accept or decline a booking, or acknowledge a call sheet, from a link with **no login**; **saying yes switches on automatic updates**, above all the call sheets before the shoot, and **a call sheet needs an Approved state before anything goes out by itself**. He chose **email**, plus **Copy link** so the producer can send it through whatever the crew actually reads; **SMS and WhatsApp are parked** in `docs/backlog.md` (L1, L2). Standing rule (2026-12-10): everything FilmBill uses or implements is open source or self-built, no proprietary APIs or SDKs. He also asked for great phone use, so the crew page is designed phone first (§2).
 

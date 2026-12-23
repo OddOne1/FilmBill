@@ -197,6 +197,42 @@ describe('how blocks look and where their words come from', () => {
     expect(settings.intro_text).toBeUndefined()
   })
 
+  it('hides and reorders the item columns, between a fixed name and sum', async () => {
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Move Price up' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Discount' }))
+    const settings = await save()
+    expect(settings.items_table).toEqual({
+      column_order: ['description', 'amount', 'price', 'days', 'discount', 'vat'],
+      hidden_columns: ['discount'],
+    })
+    // Neither name nor sum is offered.
+    expect(screen.queryByRole('checkbox', { name: 'Name' })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Sum' })).toBeNull()
+    expect(screen.getByText(/Invoices and credit notes always print/)).toBeInTheDocument()
+  })
+
+  it('moving a column back and showing it again leaves nothing to save', async () => {
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Move Days down' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move Days up' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'VAT' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'VAT' }))
+    expect(screen.getByText('Nothing to save')).toBeInTheDocument()
+  })
+
+  it('shows the columns an invoice cannot hide as ticked and locked, and says why', async () => {
+    await ready()
+    fireEvent.change(screen.getByLabelText('Preview as'), { target: { value: 'invoice' } })
+    for (const name of ['Amount', 'Days', 'VAT']) {
+      const box = screen.getByRole('checkbox', { name })
+      expect(box).toBeChecked()
+      expect(box).toBeDisabled()
+    }
+    expect(screen.getByRole('checkbox', { name: 'Price' })).toBeEnabled()
+    expect(screen.getAllByText('always printed here')).toHaveLength(3)
+  })
+
   it('choosing the standard values again leaves nothing to save', async () => {
     await ready()
     fireEvent.click(screen.getByRole('button', { name: 'Left' }))
