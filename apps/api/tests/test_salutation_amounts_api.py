@@ -1,6 +1,8 @@
-"""The greeting by name and the amount placeholders in document texts (DD2)."""
+"""The greeting by name and the placeholders in document texts (DD2)."""
 
 from __future__ import annotations
+
+from datetime import date
 
 import pytest
 
@@ -47,26 +49,56 @@ def _anna(world):
     return row
 
 
+def _greet_by_name(client, world, language="de"):
+    """The company's own main intro text: the built-in one stays general."""
+    response = client.put(
+        f"/company/document-texts/quote/{language}/intro", headers=_h(world), json={"body": "{salutation},\n\nHallo."}
+    )
+    assert response.status_code == 200, response.text
+
+
 def _draft(client, world, **body):
     return _create(client, world, _factors_budget(client, world), **body)
 
 
-def test_a_new_quote_greets_a_person_by_name_and_an_organisation_generally(pg_client, world):
+def test_the_greeting_is_used_only_where_the_company_adds_it(pg_client, world):
     anna = _anna(world)
     budget = _factors_budget(pg_client, world)
-    assert _create(pg_client, world, budget, party=anna)["intro_text"].startswith("Sehr geehrte Frau Mag. Huber,\n")
-    assert _create(pg_client, world, budget)["intro_text"].startswith("Sehr geehrte Damen und Herren,\n")
+    assert _create(pg_client, world, budget, party=anna)["intro_text"].startswith("Sehr geehrte Damen und Herren,\n")
+    _greet_by_name(pg_client, world)
+    assert _create(pg_client, world, budget, party=anna)["intro_text"] == "Sehr geehrte Frau Mag. Huber,\n\nHallo."
+    assert _create(pg_client, world, budget)["intro_text"] == "Sehr geehrte Damen und Herren,\n\nHallo."
 
 
 def test_changing_the_customer_greets_the_new_one_and_keeps_a_rewritten_box(pg_client, world):
     anna = _anna(world)
+    _greet_by_name(pg_client, world)
+    _greet_by_name(pg_client, world, "en")
     quote = _draft(pg_client, world)
     pg_client.patch(f"/quotes/{quote['id']}", headers=_h(world), json={"closing_text": "Bis bald."})
     changed = pg_client.patch(f"/quotes/{quote['id']}", headers=_h(world), json={"party_id": str(anna.id)}).json()
-    assert changed["intro_text"].startswith("Sehr geehrte Frau Mag. Huber,\n")
+    assert changed["intro_text"] == "Sehr geehrte Frau Mag. Huber,\n\nHallo."
     assert changed["closing_text"] == "Bis bald."
     english = pg_client.patch(f"/quotes/{quote['id']}", headers=_h(world), json={"language": "en"}).json()
-    assert english["intro_text"].startswith("Dear Mag. Huber,\n")
+    assert english["intro_text"] == "Dear Mag. Huber,\n\nHallo."
+
+
+def test_a_placeholder_typed_into_a_box_is_filled_on_the_printed_document(pg_client, world, s3, gotenberg_stub):
+    quote = _draft(pg_client, world)
+    typed = "An {customer_name}, Projekt {project_name}, Kunde {customer_number}. Angebot {number}. {unknown}"
+    saved = pg_client.patch(
+        f"/quotes/{quote['id']}", headers=_h(world),
+        json={"closing_text": typed, "payment_terms_text": "Zahlbar: {total_vat} USt, Datum {document_date}."},
+    ).json()
+    assert saved["closing_text"] == typed
+    draft = pg_client.get(f"/quotes/{quote['id']}/preview", headers=_h(world)).json()["html"]
+    # A draft has no number yet; the rest is already there.
+    assert "An ORF Enterprise, Projekt Spot Sommer 2026, Kunde K-1001. Angebot {number}. {unknown}" in draft
+    done = _finalize(pg_client, world, quote["id"])
+    printed = gotenberg_stub["pages"][-1].decode()
+    assert f"Angebot {done['number']}. {{unknown}}" in printed
+    day = date.fromisoformat(done["document_date"]).strftime("%d.%m.%Y")
+    assert f"Zahlbar: € 5.745,96 USt, Datum {day}." in printed
 
 
 def test_amounts_stay_in_braces_on_the_draft_and_are_printed_and_frozen(pg_client, world, s3, gotenberg_stub):

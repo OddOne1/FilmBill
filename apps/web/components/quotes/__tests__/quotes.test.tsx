@@ -218,13 +218,22 @@ describe('the quote screen', () => {
     await waitFor(() => expect((screen.getByRole('textbox', { name: 'Intro text' }) as HTMLTextAreaElement).value).toBe('Hallo,'))
   })
 
-  it('says when an amount in braces is filled in on the PDF', async () => {
+  it('adds a placeholder at the cursor and says what braces become', async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
-      if (path === '/quotes/q1') return makeQuote({ closing_text: 'Summe {total_gross}' }) as never
+      if (path === '/quotes/q1') return makeQuote({ closing_text: 'Gruss an ' }) as never
+      if (path === '/quotes/q1/text-options') return { options: [], variables: ['customer_name'] } as never
       return { html: '', warnings: [] } as never
     })
+    vi.mocked(api.patch).mockResolvedValue(makeQuote({ closing_text: 'Gruss an {customer_name}' }) as never)
     render(<QuoteDetailScreen quoteId="q1" />)
-    expect(await screen.findByText(/filled in on the PDF/)).toBeInTheDocument()
+    const chip = await screen.findByRole('button', { name: 'Insert {customer_name}', hidden: true })
+    const box = screen.getByRole('textbox', { name: 'Closing text' }) as HTMLTextAreaElement
+    box.focus()
+    box.setSelectionRange(box.value.length, box.value.length)
+    fireEvent.click(chip)
+    fireEvent.blur(box)
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/quotes/q1', { closing_text: 'Gruss an {customer_name}' }))
+    expect(await screen.findByText(/Words in braces are filled in/)).toBeInTheDocument()
   })
 
   it('marks a finalized quote sent and shows it in the history', async () => {

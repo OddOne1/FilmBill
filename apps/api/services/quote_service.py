@@ -834,7 +834,7 @@ def _print_rows(doc: Document, t: Tree, result, parsed, tables: TaxTables, warni
 #: `document_texts` replaces them.
 DEFAULT_TEXTS: dict[tuple[str, str], str] = {
     ("de", "intro"): (
-        "{salutation},\n\n"
+        "Sehr geehrte Damen und Herren,\n\n"
         "vielen Dank für Ihre Anfrage zum Projekt {project_name}. "
         "Gerne unterbreiten wir Ihnen folgendes Angebot:"
     ),
@@ -843,7 +843,7 @@ DEFAULT_TEXTS: dict[tuple[str, str], str] = {
         "Mit freundlichen Grüßen\n{contact_name}"
     ),
     ("en", "intro"): (
-        "{salutation},\n\n"
+        "Dear Sir or Madam,\n\n"
         "Thank you for your enquiry about {project_name}. "
         "We are pleased to offer the following:"
     ),
@@ -873,7 +873,7 @@ DEFAULT_TEXTS: dict[tuple[str, str], str] = {
 #: written by Claude for I1, to be read by Mathias (SCOPE D-row).
 INVOICE_TEXTS: dict[tuple[str, str], str] = {
     ("de", "intro"): (
-        "{salutation},\n\n"
+        "Sehr geehrte Damen und Herren,\n\n"
         "für unsere Leistungen im Projekt {project_name} erlauben wir uns, Ihnen Folgendes in Rechnung zu stellen:"
     ),
     ("de", "closing"): (
@@ -881,7 +881,7 @@ INVOICE_TEXTS: dict[tuple[str, str], str] = {
         "Mit freundlichen Grüßen\n{contact_name}"
     ),
     ("en", "intro"): (
-        "{salutation},\n\n"
+        "Dear Sir or Madam,\n\n"
         "for our services on {project_name} we invoice you as follows:"
     ),
     ("en", "closing"): (
@@ -908,7 +908,7 @@ INVOICE_TEXTS: dict[tuple[str, str], str] = {
 }
 CREDIT_NOTE_TEXTS: dict[tuple[str, str], str] = {
     ("de", "intro"): (
-        "{salutation},\n\n"
+        "Sehr geehrte Damen und Herren,\n\n"
         "zu unserer Rechnung stellen wir Ihnen folgende Korrektur aus:"
     ),
     ("de", "closing"): (
@@ -916,7 +916,7 @@ CREDIT_NOTE_TEXTS: dict[tuple[str, str], str] = {
         "Mit freundlichen Grüßen\n{contact_name}"
     ),
     ("en", "intro"): (
-        "{salutation},\n\n"
+        "Dear Sir or Madam,\n\n"
         "we are issuing the following correction to our invoice:"
     ),
     ("en", "closing"): (
@@ -944,12 +944,14 @@ DEFAULT_TEXTS_BY_TYPE = {QUOTE: DEFAULT_TEXTS, INVOICE: INVOICE_TEXTS, CREDIT_NO
 # company writes them: there is no sentence FilmBill could put there unasked.
 for _texts in DEFAULT_TEXTS_BY_TYPE.values():
     _texts.update({(language, kind): "" for language in ("de", "en") for kind in ("notes", "extra")})
-TEXT_VARIABLES = ("salutation", "customer_name", "project_name", "valid_until", "contact_name")
-#: Amounts are not known when a text is written, and change with the lines, so
-#: they stay in braces on the draft and are filled in when it is printed.
-AMOUNT_VARIABLES = ("total_net", "total_gross")
-#: The email texts know the number and who is sending (Q3).
-EMAIL_VARIABLES = TEXT_VARIABLES + ("number", "sender_name", "company_name")
+#: Filled in when a text is put into a document's box.
+TEXT_VARIABLES = (
+    "salutation", "customer_name", "first_name", "last_name", "customer_number",
+    "project_name", "valid_until", "contact_name", "company_name",
+)
+#: Not known when a text is written, or changing until the document is
+#: finalized: they stay in braces in the box and are filled in when it is printed.
+PRINT_VARIABLES = ("number", "document_date", "reference", "service_period", "total_net", "total_vat", "total_gross")
 
 
 def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
@@ -959,13 +961,13 @@ def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
     its intro and closing text are written when the draft is made, before any
     due date exists, so they know neither. A credit note has neither."""
     email = kind.startswith("email_")
-    names = EMAIL_VARIABLES if email else TEXT_VARIABLES
+    names = TEXT_VARIABLES + PRINT_VARIABLES + (("sender_name",) if email else ())
     if document_type == QUOTE:
-        return names + AMOUNT_VARIABLES
+        return names
     names = tuple(n for n in names if n != "valid_until")
     if document_type == INVOICE:
         names += ("due_date", "payment_request") if email else ("due_date",)
-    return names + AMOUNT_VARIABLES
+    return names
 
 
 def text_templates(db: Session, company_id, language: str, kind: str, document_type: str = QUOTE) -> list[DocumentText]:
@@ -1023,14 +1025,22 @@ def fill_text(template: str, values: dict[str, str], variables: tuple[str, ...] 
     return out
 
 
-def text_values(db: Session, doc: Document, project_row: Optional[Project] = None) -> dict[str, str]:
+def text_values(
+    db: Session, doc: Document, project_row: Optional[Project] = None, *, recipient: Optional[dict] = None
+) -> dict[str, str]:
     from . import project_stop_service
 
     project_row = project_row or (db.get(Project, doc.project_id) if doc.project_id else None)
     stop_row = db.get(ProjectStop, doc.stop_id) if doc.stop_id else None
+    recipient = recipient if recipient is not None else (doc.recipient or {})
+    person = recipient.get("person") or {}
     return {
-        "salutation": greeting((doc.recipient or {}).get("person"), doc.language),
-        "customer_name": (doc.recipient or {}).get("name") or "",
+        "salutation": greeting(person, doc.language),
+        "first_name": person.get("first_name") or "",
+        "last_name": person.get("last_name") or "",
+        "customer_number": recipient.get("customer_no") or "",
+        "company_name": db.get(Company, doc.company_id).display_name,
+        "customer_name": recipient.get("name") or "",
         # A quote without a project (Q2) names its subject instead. A document
         # listed under a stop names the stop too ("Series – Stop 3 – Köln").
         "project_name": (
@@ -2276,7 +2286,7 @@ def print_data(
             "override_reason": doc.tax_override_reason,
         },
     }
-    fill_amounts(data)
+    fill_placeholders(data, text_values(db, doc, project_row, recipient=recipient))
     # The payment QR (EPC/GiroCode): the text a banking app reads, snapshotted with the invoice so the
     # stored PDF and a later re-render agree. Only on a numbered invoice, in euro, with a valid IBAN.
     data["payment_qr"] = None
@@ -2306,20 +2316,35 @@ def print_data(
     return data
 
 
-def fill_amounts(data: dict) -> None:
-    """Put the amounts, and an invoice's due date, into the printed texts."""
+def print_values(data: dict) -> dict[str, str]:
+    """The placeholders only the printed document can fill."""
     totals = data.get("totals") or {}
     currency, language = data.get("currency") or "EUR", data.get("language")
+    money = lambda value: quote_labels.fmt_money(value, currency, language)  # noqa: E731
+    period = [quote_labels.fmt_date(day, language) for day in (data.get("service_period") or [])[:2] if day]
     values = {
-        name: quote_labels.fmt_money(totals[key], currency, language)
-        for name, key in (("total_net", "net"), ("total_gross", "gross"))
-        if totals.get(key) is not None
+        "document_date": quote_labels.fmt_date(data.get("document_date"), language),
+        "reference": data.get("reference") or "",
+        "service_period": " – ".join(dict.fromkeys(period)),
+        "due_date": quote_labels.fmt_date(data.get("due_date"), language),
     }
-    if data.get("type") == INVOICE and data.get("due_date"):
-        values["due_date"] = quote_labels.fmt_date(data["due_date"], language)
-    for kind in DOCUMENT_TEXT_KINDS:
-        if data.get(f"{kind}_text"):
-            data[f"{kind}_text"] = fill_text(data[f"{kind}_text"], values, tuple(values))
+    if totals.get("net") is not None and totals.get("gross") is not None:
+        values["total_net"] = money(totals["net"])
+        values["total_gross"] = money(totals["gross"])
+        values["total_vat"] = money(Decimal(str(totals["gross"])) - Decimal(str(totals["net"])))
+    # A draft has no number yet: it stays in braces until there is one.
+    if data.get("number"):
+        values["number"] = data["number"]
+    return values
+
+
+def fill_placeholders(data: dict, values: dict[str, str]) -> None:
+    """Fill what is still in braces in the printed texts, whether it came with
+    a saved text or was typed into the box."""
+    values = {**values, **print_values(data)}
+    for key in (*(f"{kind}_text" for kind in DOCUMENT_TEXT_KINDS), "payment_terms"):
+        if data.get(key):
+            data[key] = fill_text(data[key], values, tuple(values))
 
 
 def _theme(db: Session, company_id) -> dict:

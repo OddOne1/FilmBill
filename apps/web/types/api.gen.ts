@@ -26382,6 +26382,11 @@ export interface components {
         TextOptions: {
             /** Options */
             options: components["schemas"]["TextOption"][];
+            /**
+             * Variables
+             * @default []
+             */
+            variables: string[];
         };
         /** TextStyle */
         TextStyle: {

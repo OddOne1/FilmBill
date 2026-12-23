@@ -272,6 +272,8 @@ def _preset_texts(db: Session, company_id, doc_type: str, language: str, documen
 
     values = {
         "salutation": greeting(None, language),
+        "customer_number": document["customer_no"],
+        "company_name": document["company"].get("name") or "",
         "customer_name": document["recipient"]["name"],
         "project_name": document["project"],
         "valid_until": quote_labels.fmt_date(document["valid_until"], language),
@@ -287,7 +289,7 @@ def _preset_texts(db: Session, company_id, doc_type: str, language: str, documen
 def preview(db: Session, membership, body: dict, *, on_screen: bool = False) -> engine.Rendered:
     """An unsaved layout over an invented document, under the company's own
     letterhead, logo, theme and preset texts."""
-    from .quote_service import company_block, fill_amounts
+    from .quote_service import company_block, fill_placeholders
 
     company = db.query(Company).filter(Company.id == membership.company_id).one()
     doc_type = body.get("doc_type") or "quote"
@@ -302,7 +304,7 @@ def preview(db: Session, membership, body: dict, *, on_screen: bool = False) -> 
     logo = design._branding_logo(db, company.id)
     document = sample_document(doc_type, language, company_block(db, company))
     document.update(_preset_texts(db, company.id, doc_type, language, document))
-    fill_amounts(document)
+    fill_placeholders(document, {})
     try:
         return letter_engine.render_letter(
             content,
