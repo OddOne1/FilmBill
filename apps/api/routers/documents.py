@@ -68,6 +68,7 @@ from ..schemas.document_design import (
     MailLayoutUpdate,
     MailPreviewRequest,
     MailPreviewResponse,
+    MailUse,
     NamedToken,
     ThemeFavourite,
     PreviewRequest,
@@ -1020,7 +1021,7 @@ def restore_mail_layout(
 @router.post("/documents/mail/layouts/{mail_id}/use", response_model=MailLayoutResponse)
 def use_mail_layout(
     mail_id: uuid.UUID,
-    body: LetterUse,
+    body: MailUse,
     request: Request,
     db: Session = Depends(get_db),
     membership: Membership = Depends(require("design.edit")),
@@ -1043,7 +1044,7 @@ def list_mail_assignments(db: Session = Depends(get_db), membership: Membership 
 
 @router.post("/documents/mail/assignments/standard", response_model=MailAssignmentList)
 def use_plain_mail(
-    body: LetterUse,
+    body: MailUse,
     request: Request,
     db: Session = Depends(get_db),
     membership: Membership = Depends(require("design.edit")),

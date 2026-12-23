@@ -13,20 +13,21 @@ import { RestoreButton, useUnsavedGuard } from './themes-tab'
 import {
   designApi,
   errorText,
-  type DocType,
   type LetterLanguage,
   type MailAssignment,
   type MailBlock,
   type MailCatalog,
+  type MailDocType,
   type MailLayout,
   type ThemeResponse,
 } from './design-api'
 
-const DOC_TYPES: DocType[] = ['quote', 'invoice', 'credit_note']
+const DOC_TYPES: MailDocType[] = ['quote', 'invoice', 'credit_note', 'reminder']
 
 /**
  * Settings → Design → Emails (DD4): the layouts of the mails that quotes,
- * invoices and credit notes are sent with, and which mail uses which.
+ * invoices, credit notes and payment reminders are sent with, and which mail
+ * uses which.
  */
 export function EmailsTab({ canEdit, onDirtyChange }: { canEdit: boolean; onDirtyChange?: (dirty: boolean) => void }) {
   const t = useT()
@@ -187,7 +188,7 @@ function MailEditor({
   const [name, setName] = React.useState(saved.name)
   const [themeId, setThemeId] = React.useState(saved.theme_id)
   const [blocks, setBlocks] = React.useState<MailBlock[]>(savedBlocks)
-  const [docType, setDocType] = React.useState<DocType>(saved.used_for[0]?.doc_type ?? 'quote')
+  const [docType, setDocType] = React.useState<MailDocType>(saved.used_for[0]?.doc_type ?? 'quote')
   const [language, setLanguage] = React.useState<LetterLanguage>(saved.used_for[0]?.language ?? 'de')
   const [busy, setBusy] = React.useState(false)
   const [message, setMessage] = React.useState<string | null>(null)
@@ -241,7 +242,7 @@ function MailEditor({
             aria-label={t('dz.doc.previewAs')}
             className={cn(fieldClass, 'w-40')}
             value={docType}
-            onChange={(e) => setDocType(e.target.value as DocType)}
+            onChange={(e) => setDocType(e.target.value as MailDocType)}
           >
             {DOC_TYPES.map((type) => (
               <option key={type} value={type}>
@@ -340,6 +341,7 @@ function MailEditor({
       </div>
 
       <UseFor
+        types={DOC_TYPES}
         saved={saved}
         layouts={layouts}
         assignments={assignments}

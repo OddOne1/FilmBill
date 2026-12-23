@@ -91,6 +91,7 @@ LABELS: dict[str, dict[str, str]] = {
     "mail_amount_quote": {"de": "Angebotssumme brutto", "en": "Quote total incl. VAT"},
     "mail_amount_invoice": {"de": "Rechnungsbetrag", "en": "Invoice amount"},
     "mail_amount_credit_note": {"de": "Gutschriftsbetrag", "en": "Credit amount"},
+    "mail_amount_reminder": {"de": "Offener Betrag", "en": "Amount open"},
     "customer_no": {"de": "Kundennummer", "en": "Customer no."},
     "project": {"de": "Projekt", "en": "Project"},
     "reference": {"de": "Ihre Referenz", "en": "Your reference"},

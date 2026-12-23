@@ -270,6 +270,7 @@
   "The layout “{name}” is used for {types}. Choose another layout or the standard one for them first.": "Das Layout „{name}“ wird für {types} verwendet. Zuerst dafür ein anderes Layout oder das Standardlayout wählen.",
   "quotes": "Angebote",
   "invoices": "Rechnungen",
+  "payment reminders": "Zahlungserinnerungen",
   "credit notes": "Gutschriften",
   "This layout is archived. Restore it before changing it.": "Dieses Layout ist archiviert. Vor dem Ändern wiederherstellen.",
   "This layout is archived. Restore it before using it.": "Dieses Layout ist archiviert. Vor dem Verwenden wiederherstellen.",

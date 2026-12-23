@@ -10,6 +10,8 @@ from __future__ import annotations
 import io
 import re
 import uuid
+from datetime import date
+from decimal import Decimal
 from unittest.mock import patch
 
 from PIL import Image
@@ -19,6 +21,8 @@ from apps.api.models.audit import AuditEvent
 from apps.api.models.company import Company
 from apps.api.models.document_design import DocumentLayoutAssignment
 
+from .test_dunning import _late, _send as _remind
+from .test_invoices_api import _pay
 from .test_quote_email import (  # noqa: F401 — fixtures are used by name
     CUSTOMER_MAIL,
     TYPED_BODY,
@@ -256,3 +260,52 @@ def test_a_document_with_no_project_and_no_title_does_not_say_zum_projekt_nothin
             assert not out.rstrip().endswith("–"), out
     named = fill_text(" zum Projekt {project_name}.", {"project_name": "Werbespot"}, ("project_name",))
     assert named == " zum Projekt Werbespot."
+
+
+# ─── payment reminders ──────────────────────────────────────────────────────
+
+
+def _part_paid_late_invoice(client, world):
+    _address(world, world["orf"])
+    invoice = _late(client, world, 25)
+    _pay(client, world, invoice["id"], "100.00")
+    return invoice
+
+
+def _german_money(value) -> str:
+    return "€ " + f"{value:,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+
+
+def test_a_reminder_with_its_own_layout_shows_what_is_still_open(
+    pg_client, world, s3, gotenberg_stub, mailserver, run_worker
+):
+    layout = _make(pg_client, world)
+    _use(pg_client, world, layout["id"], doc_type="reminder")
+    invoice = _part_paid_late_invoice(pg_client, world)
+    _remind(pg_client, world, invoice["id"], 1, subject="Erinnerung", body="Bitte zahlen.")
+
+    message = mailserver.parsed()
+    html = _html(message)
+    gross = Decimal(invoice["totals"]["gross"])
+    assert "Offener Betrag" in html and _german_money(gross - 100) in html
+    assert _german_money(gross) not in html
+    assert "Bitte zahlen." in html and invoice["number"] in html
+    assert "application/pdf" in _parts(message)
+    event = world["db"].query(AuditEvent).filter(
+        AuditEvent.entity_id == uuid.UUID(invoice["id"]), AuditEvent.action == "invoice.emailed"
+    ).one()
+    assert event.changes["email_layout"][1]["id"] == layout["id"]
+
+
+def test_the_invoice_layout_does_not_dress_a_reminder(pg_client, world, s3, gotenberg_stub, mailserver, run_worker):
+    _use(pg_client, world, _make(pg_client, world)["id"], doc_type="invoice")
+    invoice = _part_paid_late_invoice(pg_client, world)
+    _remind(pg_client, world, invoice["id"], 1)
+    assert "role=\"presentation\"" not in _html(mailserver.parsed())
+
+
+def test_the_reminder_preview_uses_the_reminders_words(pg_client, world):
+    body = pg_client.post(f"{BASE}/preview", headers=_h(world), json={"doc_type": "reminder"}).json()
+    assert body["subject"].startswith("Zahlungserinnerung: Rechnung ")
+    assert "keinen Zahlungseingang" in body["html"] and "Offener Betrag" in body["html"]
+    assert "{" not in body["text"]

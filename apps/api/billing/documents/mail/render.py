@@ -189,7 +189,9 @@ class _Mail:
     def summary(self, settings: dict) -> None:
         data, lang = self.data, self.lang
         kind = data.get("doc_type") or "quote"
-        title = L.label(kind, lang)
+        # A reminder is about an invoice, and shows what of it is still open.
+        of_invoice = kind in ("invoice", "reminder")
+        title = L.label("invoice" if of_invoice else kind, lang)
         if data.get("number"):
             title = f"{title} {data['number']}"
         rows: list[tuple[str, str]] = []
@@ -197,7 +199,7 @@ class _Mail:
             rows.append((L.label("date", lang), L.fmt_date(data["date"], lang)))
         if kind == "quote" and data.get("valid_until"):
             rows.append((L.label("valid_until", lang), L.fmt_date(data["valid_until"], lang)))
-        if kind == "invoice" and data.get("due_date"):
+        if of_invoice and data.get("due_date"):
             rows.append((L.label("due_date", lang), L.fmt_date(data["due_date"], lang)))
         if data.get("amount") is not None:
             amount = L.fmt_money(data["amount"], data.get("currency") or "EUR", lang)
@@ -309,7 +311,7 @@ def render_mail(
 
     `data` holds `language`, `doc_type`, `subject`, `message` (what the sender
     wrote), `number`, `date`, `due_date`, `valid_until`, `amount` (the stored
-    gross, never computed here), `currency`, `company` (a `company_block`),
+    gross, or what a reminder says is open; never computed here), `currency`, `company` (a `company_block`),
     `sender_name` and `values` (the words free texts may use in braces)."""
     resolved = resolve_theme(theme)
     mail = _Mail(resolved, data, pictures, inline_data)

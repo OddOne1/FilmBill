@@ -2,8 +2,8 @@
 
 An email layout is a `document_layouts` row with `kind = email` whose `rows`
 are the stacked blocks (`billing/documents/mail`). "Use for" rows in
-`document_layout_assignments` say which quote, invoice or credit note mails are
-sent with it, per language or for any; they are stored as `email_quote` and so
+`document_layout_assignments` say which quote, invoice, credit note or payment
+reminder mails are sent with it, per language or for any; they are stored as `email_quote` and so
 on, so that they never mix with the rows that choose a page for printing. A
 type without a row is sent as it always was: the written words and the PDF.
 
@@ -151,7 +151,11 @@ def duplicate(db: Session, membership, row: DocumentLayout, name: Optional[str],
 
 
 def _type_word(doc_type: str) -> str:
-    return {"quote": tr("quotes"), "invoice": tr("invoices"), "credit_note": tr("credit notes")}.get(doc_type, doc_type)
+    words = {
+        "quote": tr("quotes"), "invoice": tr("invoices"), "credit_note": tr("credit notes"),
+        "reminder": tr("payment reminders"),
+    }
+    return words.get(doc_type, doc_type)
 
 
 def archive(db: Session, membership, row: DocumentLayout, *, actor) -> DocumentLayout:
@@ -263,7 +267,9 @@ def _pictures(db: Session, company_id, blocks: list) -> dict[str, mail_engine.Pi
 
 
 def _theme(db: Session, company_id, theme_id, doc_type: str) -> dict:
-    row = design.active_theme(db, company_id, theme_id) or design.theme_row_for(db, company_id, doc_type)
+    # A reminder looks like the invoice it is about.
+    favourite = "invoice" if doc_type == "reminder" else doc_type
+    row = design.active_theme(db, company_id, theme_id) or design.theme_row_for(db, company_id, favourite)
     return design.theme_content(row)
 
 
@@ -275,14 +281,17 @@ def chosen(db: Session, company_id, doc_type: str, language: Optional[str]) -> O
 
 
 def render_for(
-    db: Session, doc: Document, version: DocumentVersion, *, sender: Optional[User], subject: str, message: str
+    db: Session, doc: Document, version: DocumentVersion, *, sender: Optional[User], subject: str, message: str,
+    reminder: Optional[dict] = None,
 ) -> Optional[tuple[mail_engine.RenderedMail, DocumentLayout]]:
     """The designed mail for a finalized document, or None when the company
-    uses no email layout for it. Amounts and dates are the stored ones."""
+    uses no email layout for it. Amounts and dates are the stored ones; for a
+    payment reminder the amount is what the reminder itself says is open."""
     from . import quote_email_service as qe
     from .quote_service import company_block
 
-    row = chosen(db, doc.company_id, doc.type, doc.language)
+    doc_type = "reminder" if reminder else doc.type
+    row = chosen(db, doc.company_id, doc_type, doc.language)
     if row is None:
         return None
     content = mail_engine.content([{"id": b.get("id"), "type": b.get("type"), "settings": b.get("settings")} for b in row.rows])
@@ -293,21 +302,21 @@ def render_for(
     printed: dict[str, Any] = version.snapshot or {}
     data = {
         "language": doc.language,
-        "doc_type": doc.type,
+        "doc_type": doc_type,
         "subject": subject,
         "message": message,
         "number": doc.number,
         "date": printed.get("document_date"),
         "valid_until": printed.get("valid_until"),
         "due_date": printed.get("due_date"),
-        "amount": (printed.get("totals") or {}).get("gross"),
+        "amount": reminder["open"] if reminder else (printed.get("totals") or {}).get("gross"),
         "currency": printed.get("currency"),
         "company": company_block(db, company),
         "sender_name": qe.sender_name(sender) if sender is not None else "",
         "values": qe.email_values(db, doc, sender, company),
     }
     rendered = mail_engine.render_mail(
-        content, data, _theme(db, doc.company_id, row.theme_id, doc.type), _pictures(db, doc.company_id, content["blocks"])
+        content, data, _theme(db, doc.company_id, row.theme_id, doc_type), _pictures(db, doc.company_id, content["blocks"])
     )
     return rendered, row
 
@@ -316,7 +325,7 @@ def preview(db: Session, membership, body: dict) -> tuple[str, mail_engine.Rende
     """`(subject, mail)`: an unsaved layout over an invented document, with the
     company's own details, logo, theme and email text. Raises LookupError (404) for another
     company's theme or picture; an unfinished block is reported, not refused."""
-    from . import quote_email_service as qe
+    from . import dunning_service as dunning, quote_email_service as qe
     from .quote_service import TEXT_VARIABLES, company_block, fill_text, print_values, text_template
 
     company = db.query(Company).filter(Company.id == membership.company_id).one()
@@ -326,7 +335,8 @@ def preview(db: Session, membership, body: dict) -> tuple[str, mail_engine.Rende
     content = mail_engine.content(blocks if blocks is not None else mail_engine.default_blocks())
     _check_pictures(db, membership, content["blocks"])
     theme_id = design._theme_ref(db, membership, body.get("theme_id"))
-    document = sample_document(doc_type, language, company_block(db, company))
+    document_type = "invoice" if doc_type == "reminder" else doc_type
+    document = sample_document(document_type, language, company_block(db, company))
     sender = qe.sender_name(membership.user)
     values = {
         **print_values(document),
@@ -344,10 +354,13 @@ def preview(db: Session, membership, body: dict) -> tuple[str, mail_engine.Rende
             date=quote_labels.fmt_date(document.get("due_date"), language), number=document["number"],
         ),
     }
-    subject, message = (
-        fill_text(text_template(db, company.id, language, kind, doc_type), values, tuple(values) or TEXT_VARIABLES)
-        for kind in ("email_subject", "email_body")
-    )
+    if doc_type == "reminder":
+        subject, message = dunning.sample_wording(document, language, sender, company.display_name)
+    else:
+        subject, message = (
+            fill_text(text_template(db, company.id, language, kind, doc_type), values, tuple(values) or TEXT_VARIABLES)
+            for kind in ("email_subject", "email_body")
+        )
     data = {
         "language": language,
         "doc_type": doc_type,

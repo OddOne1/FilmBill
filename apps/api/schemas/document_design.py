@@ -466,6 +466,9 @@ class LetterPreviewRequest(BaseModel):
 MailBlockType = Literal["logo", "message", "summary", "button", "text", "signature", "image", "divider", "footer"]
 
 
+MailDocType = Literal["quote", "invoice", "credit_note", "reminder"]
+
+
 class MailBlockSettings(BaseModel):
     """What can be set on an email block; a block ignores what is not its own.
     `label_*` and `url` are the button's, `text_*` the free text's, `width` and
@@ -528,8 +531,16 @@ class MailLayoutUpdate(BaseModel):
     expected_version: Optional[int] = None
 
 
+class MailUse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doc_type: MailDocType
+    #: Left out: every language that has no layout of its own.
+    language: Optional[LetterLanguage] = None
+
+
 class MailAssignment(BaseModel):
-    doc_type: LetterDocType
+    doc_type: MailDocType
     language: Optional[LetterLanguage]
     layout_id: uuid.UUID
 
@@ -557,7 +568,7 @@ class MailLayoutList(BaseModel):
 class MailPreviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    doc_type: LetterDocType = "quote"
+    doc_type: MailDocType = "quote"
     language: LetterLanguage = "de"
     theme_id: Optional[uuid.UUID] = None
     #: Left out: the blocks a new layout starts with.

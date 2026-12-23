@@ -656,16 +656,17 @@ def send_document_email(
 
         sender = db.get(User, sender_id) if sender_id else None
         company = db.get(Company, doc.company_id)
-        # DD4: the company's email layout, if it chose one for this mail. A
-        # payment reminder keeps the plain words. Should the layout fail to
+        # DD4: the company's email layout, if it chose one for this mail (a
+        # payment reminder has its own choice). Should the layout fail to
         # render, the plain mail goes out rather than none.
         designed = None
-        if not reminder:
-            try:
-                designed = mail_layouts.render_for(db, doc, version, sender=sender, subject=subject, message=body)
-            except Exception:
-                db.rollback()
-                log.warning("The email layout could not be rendered; sending the plain mail", exc_info=True)
+        try:
+            designed = mail_layouts.render_for(
+                db, doc, version, sender=sender, subject=subject, message=body, reminder=reminder
+            )
+        except Exception:
+            db.rollback()
+            log.warning("The email layout could not be rendered; sending the plain mail", exc_info=True)
         page, layout = designed if designed else (None, None)
         used_layout = None if layout is None else {"id": str(layout.id), "name": layout.name, "version": layout.version}
         delivery = EmailService().deliver_message(
