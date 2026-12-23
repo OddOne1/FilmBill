@@ -82,7 +82,10 @@ VIEW_MODES: tuple[str, ...] = ("lines", "groups")
 #: free text is printed under the chosen wording, or alone with `blank`.
 PAYMENT_TERMS_CHOICES: tuple[str, ...] = ("net14", "net30", "blank")
 DISPATCH_METHODS: tuple[str, ...] = ("downloaded", "marked_sent", "emailed")
-TEXT_KINDS: tuple[str, ...] = ("intro", "closing", "email_subject", "email_body")
+#: The texts a document copies when it is made (`notes` prints under the legal
+#: notes, `extra` in the layout's own text block), then the email texts.
+DOCUMENT_TEXT_KINDS: tuple[str, ...] = ("intro", "closing", "notes", "extra")
+TEXT_KINDS: tuple[str, ...] = DOCUMENT_TEXT_KINDS + ("email_subject", "email_body")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -136,6 +139,10 @@ class Document(CompanyScoped, Base):
     payment_terms_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     intro_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     closing_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: Printed under the automatic legal notes, never instead of them.
+    notes_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: Printed by the layout's own text block.
+    extra_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     reference: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     contact_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True

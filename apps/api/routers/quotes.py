@@ -273,6 +273,8 @@ def _detail(db: Session, membership: Membership, doc: Document) -> QuoteDetail:
         payment_terms_printed=service.payment_terms_printed(doc.payment_terms_choice, doc.payment_terms_text, doc.language),
         intro_text=doc.intro_text,
         closing_text=doc.closing_text,
+        notes_text=doc.notes_text,
+        extra_text=doc.extra_text,
         reference=doc.reference,
         contact_user_id=doc.contact_user_id,
         contact_text=doc.contact_text,

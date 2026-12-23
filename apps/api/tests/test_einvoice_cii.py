@@ -372,3 +372,10 @@ def test_a_plan_invoice_with_a_credit_balance_is_a_negative_quantity_never_a_neg
 def test_the_xml_is_deterministic_for_the_same_snapshot():
     assert build_xml(snapshot()) == build_xml(copy.deepcopy(snapshot()))
     assert Decimal(one(parse(build_xml(snapshot())), SUM + "/ram:GrandTotalAmount")) == Decimal("5628.00")
+
+
+def test_the_companys_own_note_is_in_the_structured_data_too():
+    notes = "//rsm:ExchangedDocument/ram:IncludedNote/ram:Content"
+    assert values(parse(build_xml(snapshot())), notes) == []
+    xml = build_xml(snapshot(notes_text="Es gelten unsere AGB."))
+    assert values(parse(xml), notes) == ["Es gelten unsere AGB."]

@@ -34,7 +34,7 @@ export function blockDescription(type: string, description: string, t: Translate
 
 const LETTER_BLOCKS = new Set([
   'letterhead', 'document_title', 'correction_note', 'billing_line', 'intro_text', 'items_table', 'totals',
-  'legal_notes', 'payment_block', 'closing_text', 'signature', 'footer_columns',
+  'legal_notes', 'payment_block', 'closing_text', 'signature', 'footer_columns', 'custom_text',
 ])
 
 export function letterBlockLabel(type: string, label: string, t: TranslateFn): string {

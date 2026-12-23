@@ -404,3 +404,49 @@ def test_a_new_layout_sets_the_totals_apart_and_can_be_told_not_to(pg_client, wo
     # Off again, and on the page without a layout: the standard look.
     for joined in (page(_blocks()), page(None)):
         assert 'class="apart"' not in joined and '<table class="items">' in joined and ".apart" not in joined
+
+
+def _preset(client, world, kind, body, document_type="quote"):
+    saved = client.put(f"/company/document-texts/{document_type}/de/{kind}", headers=_h(world), json={"body": body})
+    assert saved.status_code == 200, saved.text
+
+
+def _with_own_block():
+    blocks = _blocks()
+    return blocks[:-1] + [{"id": "own", "type": "custom_text"}, blocks[-1]]
+
+
+def test_preset_notes_and_own_text_start_on_a_document_and_print_as_edited(pg_client, world, s3, gotenberg_stub):
+    _preset(pg_client, world, "notes", "Es gelten unsere AGB, {customer_name}.")
+    _preset(pg_client, world, "extra", "Drehtermine nach Absprache.")
+    made = _make(pg_client, world, blocks=_with_own_block())
+    _use(pg_client, world, made["id"])
+    draft = _create(pg_client, world, _factors_budget(pg_client, world))
+    assert draft["notes_text"].startswith("Es gelten unsere AGB, ORF") and draft["extra_text"] == "Drehtermine nach Absprache."
+    changed = pg_client.patch(
+        f"/quotes/{draft['id']}", headers=_h(world), json={"extra_text": "Nur für dieses Angebot."}
+    )
+    assert changed.status_code == 200, changed.text
+    quote = _finalize(pg_client, world, draft["id"])
+    page = gotenberg_stub["pages"][-1].decode()
+    assert '<div class="block own">Nur für dieses Angebot.</div>' in page
+    assert "Drehtermine nach Absprache." not in page
+    assert "Es gelten unsere AGB" in page.split('<div class="notes">', 1)[1].split("</div>", 1)[0]
+    # A finalized document keeps its words when the preset changes.
+    _preset(pg_client, world, "notes", "Etwas anderes.")
+    shown = pg_client.get(f"/quotes/{quote['id']}/preview", headers=_h(world)).json()["html"]
+    assert "Es gelten unsere AGB" in shown and "Etwas anderes." not in shown
+
+
+def test_without_a_preset_nothing_new_is_on_the_document(pg_client, world):
+    draft = _create(pg_client, world, _factors_budget(pg_client, world))
+    assert draft["notes_text"] is None and draft["extra_text"] is None
+    html = pg_client.post(f"{BASE}/preview", headers=_h(world), json={"blocks": _with_own_block()}).json()["html"]
+    assert 'class="block own"' not in html
+
+
+def test_the_preview_shows_the_preset_note_and_own_text(pg_client, world):
+    _preset(pg_client, world, "notes", "Unser Zusatz.")
+    _preset(pg_client, world, "extra", "Unser Textblock.")
+    html = pg_client.post(f"{BASE}/preview", headers=_h(world), json={"blocks": _with_own_block()}).json()["html"]
+    assert "<p>Unser Zusatz.</p>" in html and '<div class="block own">Unser Textblock.</div>' in html

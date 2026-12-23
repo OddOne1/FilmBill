@@ -69,6 +69,7 @@ from ..models.audit import AuditEvent
 from ..models.company import Company, CompanyBankAccount
 from ..models.document import (
     DOCUMENT_LANGUAGES,
+    DOCUMENT_TEXT_KINDS,
     PAYMENT_TERMS_CHOICES,
     VIEW_MODES,
     Document,
@@ -105,8 +106,8 @@ MAX_REASON = 2000
 
 HEADER_AUDITED = (
     "party_id", "language", "view_mode", "valid_until", "due_date", "service_period_start", "service_period_end",
-    "title", "payment_terms_choice", "payment_terms_text", "intro_text", "closing_text", "reference",
-    "contact_user_id", "contact_text", "tax_override_code", "tax_override_reason", "project_id",
+    "title", "payment_terms_choice", "payment_terms_text", "intro_text", "closing_text", "notes_text",
+    "extra_text", "reference", "contact_user_id", "contact_text", "tax_override_code", "tax_override_reason", "project_id",
 )
 LINE_FIELDS = (
     "name", "description", "serial_text", "quantity", "period_value", "period_unit", "factor", "unit_price",
@@ -929,6 +930,10 @@ CREDIT_NOTE_TEXTS: dict[tuple[str, str], str] = {
     ),
 }
 DEFAULT_TEXTS_BY_TYPE = {QUOTE: DEFAULT_TEXTS, INVOICE: INVOICE_TEXTS, CREDIT_NOTE: CREDIT_NOTE_TEXTS}
+# The note under the legal notes and the own text block say nothing until the
+# company writes them: there is no sentence FilmBill could put there unasked.
+for _texts in DEFAULT_TEXTS_BY_TYPE.values():
+    _texts.update({(language, kind): "" for language in ("de", "en") for kind in ("notes", "extra")})
 TEXT_VARIABLES = ("customer_name", "project_name", "valid_until", "contact_name")
 #: The email texts know the number and who is sending (Q3).
 EMAIL_VARIABLES = TEXT_VARIABLES + ("number", "sender_name", "company_name")
@@ -1234,8 +1239,9 @@ def create(
 
 def _fill_texts(db: Session, doc: Document, project_row: Optional[Project] = None) -> None:
     values = text_values(db, doc, project_row)
-    doc.intro_text = fill_text(text_template(db, doc.company_id, doc.language, "intro", doc.type), values)
-    doc.closing_text = fill_text(text_template(db, doc.company_id, doc.language, "closing", doc.type), values)
+    for kind in DOCUMENT_TEXT_KINDS:
+        text = fill_text(text_template(db, doc.company_id, doc.language, kind, doc.type), values)
+        setattr(doc, f"{kind}_text", text or None)
 
 
 # ─── Edit (draft only) ──────────────────────────────────────────────────────
@@ -1270,9 +1276,10 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
         if changes["language"] not in DOCUMENT_LANGUAGES:
             raise QuoteError(f"Choose German or English as the {noun(doc)}'s language.")
         values = text_values(db, doc)
-        texts_were_default = (
-            (doc.intro_text or "") == fill_text(text_template(db, doc.company_id, doc.language, "intro", doc.type), values)
-            and (doc.closing_text or "") == fill_text(text_template(db, doc.company_id, doc.language, "closing", doc.type), values)
+        texts_were_default = all(
+            (getattr(doc, f"{kind}_text") or "")
+            == fill_text(text_template(db, doc.company_id, doc.language, kind, doc.type), values)
+            for kind in DOCUMENT_TEXT_KINDS
         )
         doc.language = changes["language"]
     if "party_id" in changes and changes["party_id"] != doc.party_id:
@@ -1304,7 +1311,8 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
         doc.payment_terms_choice = changes["payment_terms_choice"]
     for name, what, limit in (
         ("title", "subject", 255), ("payment_terms_text", "payment terms", MAX_TEXT), ("intro_text", "intro text", MAX_TEXT),
-        ("closing_text", "closing text", MAX_TEXT), ("reference", "reference", 255), ("contact_text", "contact", 255),
+        ("closing_text", "closing text", MAX_TEXT), ("notes_text", "note", MAX_TEXT), ("extra_text", "own text", MAX_TEXT),
+        ("reference", "reference", 255), ("contact_text", "contact", 255),
     ):
         if name in changes:
             setattr(doc, name, _clean(changes[name], what=what, limit=limit))
@@ -2184,6 +2192,8 @@ def print_data(
         "company": company_block(db, company),
         "intro_text": doc.intro_text,
         "closing_text": doc.closing_text,
+        "notes_text": doc.notes_text,
+        "extra_text": doc.extra_text,
         # One string, as Q1 snapshots have it, so a stored Q1 snapshot and a
         # Q2 one print through the same template.
         "payment_terms": payment_terms_printed(doc.payment_terms_choice, doc.payment_terms_text, doc.language),
@@ -2800,6 +2810,7 @@ def _clone(
         title=title if title is not None else _next_version_title(db, doc),
         payment_terms_choice=doc.payment_terms_choice, payment_terms_text=doc.payment_terms_text,
         intro_text=doc.intro_text, closing_text=doc.closing_text, linked_budget_id=doc.linked_budget_id,
+        notes_text=doc.notes_text, extra_text=doc.extra_text,
         reference=doc.reference, contact_user_id=doc.contact_user_id, contact_text=doc.contact_text,
         view_mode=doc.view_mode, tax_override_code=doc.tax_override_code, tax_override_reason=doc.tax_override_reason,
         budget_net_at_copy=doc.budget_net_at_copy, created_by=actor.user_id,

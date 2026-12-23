@@ -90,6 +90,8 @@ def sample_document(doc_type: str, language: str, company: dict) -> dict:
         # caller fills them in.
         "intro_text": None,
         "closing_text": None,
+        "notes_text": None,
+        "extra_text": None,
         "payment_terms": None if credit else words["terms"],
     }
     if credit:

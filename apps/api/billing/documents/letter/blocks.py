@@ -190,7 +190,9 @@ def _totals_block(ctx: LetterContext) -> str:
 
 
 def _legal_notes(ctx: LetterContext) -> str:
-    notes = "".join(f"<p>{_text(note)}</p>" for note in ctx.data.get("legal_notes") or [])
+    # The company's own note follows the notes the law requires, never replaces them.
+    own = [ctx.data["notes_text"]] if ctx.data.get("notes_text") else []
+    notes = "".join(f"<p>{_text(note)}</p>" for note in [*(ctx.data.get("legal_notes") or []), *own])
     return f'<div class="notes">{notes}</div>' if notes else ""
 
 
@@ -235,6 +237,11 @@ def _signature(ctx: LetterContext) -> str:
     return f'<div class="contact">{escape(text)}</div>' if text else ""
 
 
+def _custom_text(ctx: LetterContext) -> str:
+    text = ctx.data.get("extra_text")
+    return f'<div class="block own">{_text(text)}</div>' if text else ""
+
+
 def _footer_marker(ctx: LetterContext) -> str:
     # Printed by Gotenberg's footer page on every page, not in the flow.
     return ""
@@ -258,6 +265,7 @@ BLOCKS: dict[str, LetterBlock] = _blocks(
     LetterBlock("payment_block", "Payment information", "body", _payment_block),
     LetterBlock("closing_text", "Closing text", "body", _closing_text),
     LetterBlock("signature", "Signature", "body", _signature),
+    LetterBlock("custom_text", "Own text", "body", _custom_text),
     LetterBlock("footer_columns", "Footer (company, legal, bank)", "footer", _footer_marker),
 )
 

@@ -26,6 +26,7 @@ from ..billing.documents.quote import QuoteAssets
 from ..billing.documents.quote import labels as quote_labels
 from ..core.i18n import tr, translate
 from ..models.company import Company
+from ..models.document import DOCUMENT_TEXT_KINDS
 from ..models.document_design import DocumentLayout, DocumentLayoutAssignment
 from . import audit
 from . import document_design_service as design
@@ -267,7 +268,7 @@ def use_standard(db: Session, membership, doc_type: str, language: Optional[str]
 
 
 def _preset_texts(db: Session, company_id, doc_type: str, language: str, document: dict) -> dict:
-    """The company's introduction and closing text, as a new document of this
+    """The company's preset texts, as a new document of this
     type would start with them (Settings → Document texts), filled with the
     invented document's own names and dates."""
     from .quote_service import fill_text, text_template
@@ -281,7 +282,7 @@ def _preset_texts(db: Session, company_id, doc_type: str, language: str, documen
     }
     return {
         f"{kind}_text": fill_text(text_template(db, company_id, language, kind, doc_type), values)
-        for kind in ("intro", "closing")
+        for kind in DOCUMENT_TEXT_KINDS
     }
 
 

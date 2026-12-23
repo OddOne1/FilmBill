@@ -397,6 +397,10 @@ def build_xml(data: dict, profile: str = EN16931) -> bytes:
     header.date("IssueDateTime", data["document_date"])
     if is_credit and data.get("corrects", {}).get("reason"):
         header.add("IncludedNote").add("Content", _text(data["corrects"]["reason"]))
+    # The company's own note under the legal notes is on the printed page, so
+    # the structured data says it too.
+    if data.get("notes_text"):
+        header.add("IncludedNote").add("Content", _text(data["notes_text"]))
 
     trade = top.add("SupplyChainTradeTransaction", ns=NS_RSM)
 

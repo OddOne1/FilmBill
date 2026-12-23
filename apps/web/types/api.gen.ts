@@ -17292,7 +17292,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "intro" | "closing" | "email_subject" | "email_body";
+            kind: "intro" | "closing" | "notes" | "extra" | "email_subject" | "email_body";
             /**
              * Language
              * @enum {string}
@@ -17324,7 +17324,7 @@ export interface components {
              * @default intro
              * @enum {string}
              */
-            kind: "intro" | "closing" | "email_subject" | "email_body";
+            kind: "intro" | "closing" | "notes" | "extra" | "email_subject" | "email_body";
             /**
              * Language
              * @enum {string}
@@ -19178,6 +19178,8 @@ export interface components {
              * @default []
              */
             emails: components["schemas"]["EmailOut"][];
+            /** Extra Text */
+            extra_text?: string | null;
             /** Finalized At */
             finalized_at?: string | null;
             /** Gross */
@@ -19207,6 +19209,8 @@ export interface components {
             linked_budget?: components["schemas"]["LinkedBudget"] | null;
             /** Net */
             net?: string | null;
+            /** Notes Text */
+            notes_text?: string | null;
             /** Number */
             number?: string | null;
             /** Open */
@@ -19447,10 +19451,14 @@ export interface components {
             credit_reason?: string | null;
             /** Due Date */
             due_date?: string | null;
+            /** Extra Text */
+            extra_text?: string | null;
             /** Intro Text */
             intro_text?: string | null;
             /** Language */
             language?: ("de" | "en") | null;
+            /** Notes Text */
+            notes_text?: string | null;
             /** Party Id */
             party_id?: string | null;
             /** Payment Terms Choice */
@@ -23858,6 +23866,8 @@ export interface components {
              * @default []
              */
             emails: components["schemas"]["EmailOut"][];
+            /** Extra Text */
+            extra_text?: string | null;
             /** Finalized At */
             finalized_at?: string | null;
             /** Gross */
@@ -23885,6 +23895,8 @@ export interface components {
             linked_budget?: components["schemas"]["LinkedBudget"] | null;
             /** Net */
             net?: string | null;
+            /** Notes Text */
+            notes_text?: string | null;
             /** Number */
             number?: string | null;
             /**
@@ -24046,10 +24058,14 @@ export interface components {
             contact_text?: string | null;
             /** Contact User Id */
             contact_user_id?: string | null;
+            /** Extra Text */
+            extra_text?: string | null;
             /** Intro Text */
             intro_text?: string | null;
             /** Language */
             language?: ("de" | "en") | null;
+            /** Notes Text */
+            notes_text?: string | null;
             /** Party Id */
             party_id?: string | null;
             /** Payment Terms Choice */
