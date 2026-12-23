@@ -145,12 +145,12 @@ export function Header({ onSearchOpen, onMenuOpen }: HeaderProps) {
               ) : crumb.href ? (
                 <Link
                   href={crumb.href}
-                  className="text-nav-text/70 hover:text-nav-text transition-colors max-md:hidden"
+                  className="text-nav-text/75 hover:text-nav-text transition-colors max-md:hidden"
                 >
                   {crumb.label}
                 </Link>
               ) : (
-                <span className="text-nav-text/70 max-md:hidden">{crumb.label}</span>
+                <span className="text-nav-text/75 max-md:hidden">{crumb.label}</span>
               )}
             </React.Fragment>
           )
@@ -167,11 +167,11 @@ export function Header({ onSearchOpen, onMenuOpen }: HeaderProps) {
         <button
           onClick={onSearchOpen}
           aria-label={t('header.search')}
-          className="flex items-center justify-center gap-1.5 rounded-md border border-nav-border bg-nav-text/5 px-2.5 py-1 text-xs text-nav-text/70 hover:border-nav-text/50 hover:text-nav-text transition-colors max-md:h-9 max-md:w-9 max-md:px-0"
+          className="flex items-center justify-center gap-1.5 rounded-md border border-nav-border bg-nav-text/5 px-2.5 py-1 text-xs text-nav-text/75 hover:border-nav-text/50 hover:text-nav-text transition-colors max-md:h-9 max-md:w-9 max-md:px-0"
         >
           <Search className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">{t('header.search')}</span>
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded border border-nav-border bg-nav-text/10 px-1 py-0.5 font-mono text-[10px] text-nav-text/70">
+          <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded border border-nav-border bg-nav-text/10 px-1 py-0.5 font-mono text-[10px] text-nav-text/75">
             <span>⌘</span>K
           </kbd>
         </button>

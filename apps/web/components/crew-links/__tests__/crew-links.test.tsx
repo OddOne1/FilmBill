@@ -94,12 +94,35 @@ describe('chips', () => {
     expect(copied.text).toContain('cl.chip.askedCopied')
   })
 
-  it('puts a yes in green with the state of the emails, and a no with its reason', () => {
-    const yes = chipParts(chip({ has_link: true, answer: 'yes', answered_at: '2026-12-19T10:00:00Z', updates_on: true }), t, 'en')
-    expect(yes[0]).toMatchObject({ tone: 'good' })
-    expect(yes.map((p) => p.text)).toContain('cl.chip.updatesOn')
-    const no = chipParts(chip({ has_link: true, answer: 'no', answered_at: '2026-12-19T10:00:00Z', reason: 'On another set' }), t, 'en')
+  it('puts a yes in green and says Not booked yet until the person is booked', () => {
+    const said = chip({ has_link: true, answer: 'yes', answered_at: '2026-12-19T10:00:00Z', updates_on: true })
+    const open = chipParts(said, t, 'en')
+    expect(open[0]).toMatchObject({ tone: 'good' })
+    expect(open.map((p) => p.text)).toContain('cl.chip.notBooked')
+    // Nobody unbooked gets call sheets, so the chip must not claim they do.
+    expect(open.map((p) => p.text)).not.toContain('cl.chip.updatesOn')
+
+    const booked = chipParts({ ...said, status: 'booked' }, t, 'en').map((p) => p.text)
+    expect(booked).toContain('cl.chip.updatesOn')
+    expect(booked).not.toContain('cl.chip.notBooked')
+  })
+
+  it('warns when the job changed after a yes, and shows a no with its reason', () => {
+    const stale = chipParts(chip({ has_link: true, answer: 'yes', changed: true }), t, 'en')
+    expect(stale.map((p) => p.text)).toContain('cl.chip.changedSinceYes')
+    const no = chipParts(chip({ has_link: true, status: 'declined', answer: 'no', answered_at: '2026-12-19T10:00:00Z', reason: 'On another set' }), t, 'en')
     expect(no.map((p) => p.text).join(' ')).toContain('On another set')
+    expect(no.map((p) => p.text)).not.toContain('cl.chip.notBooked')
+  })
+
+  it('offers the call sheet email switch to a booked person with a link, answered or not', () => {
+    const show = (c: CrewLinkChip) => render(<CrewLinkBar projectId="p1" assignment={assignment()} chip={c} canEdit onChanged={vi.fn()} />)
+    const saidYes = show(chip({ has_link: true, answer: 'yes' }))
+    expect(screen.queryByTestId('crew-link-updates')).not.toBeInTheDocument()
+    saidYes.unmount()
+    // Booked by phone: no answer by link, and still the producer can switch them on.
+    show(chip({ has_link: true, status: 'booked' }))
+    expect(screen.getByTestId('crew-link-updates')).toBeInTheDocument()
   })
 
   it('a wish to change the answer outranks the answer, and a changed job warns beside "asked"', () => {

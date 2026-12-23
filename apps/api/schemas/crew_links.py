@@ -6,7 +6,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-State = Literal["ask", "yes", "no", "cancelled", "expired"]
+#: `available` is a yes that nobody has booked yet; `yes` is booked.
+State = Literal["ask", "available", "yes", "no", "cancelled", "expired"]
 
 
 # ─── The public page ────────────────────────────────────────────────────────
@@ -56,7 +57,7 @@ class CrewLinkPage(BaseModel):
     reason: Optional[str] = None
     change_requested: bool = False
     updates_on: bool = False
-    #: Only after a yes: the latest approved call sheet(s) with this person on them.
+    #: Only for a booked person: the latest approved call sheet(s) with this person on them.
     call_sheets: list[CrewLinkSheet] = []
 
 

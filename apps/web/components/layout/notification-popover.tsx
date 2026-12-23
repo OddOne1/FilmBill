@@ -232,7 +232,7 @@ export function NotificationBell() {
               : t('notifications.title')
           }
           className={cn(
-            'relative flex h-7 w-7 items-center justify-center rounded-md border max-md:h-9 max-md:w-9 border-nav-border text-nav-text/70 transition-colors hover:border-nav-text/50 hover:text-nav-text',
+            'relative flex h-7 w-7 items-center justify-center rounded-md border max-md:h-9 max-md:w-9 border-nav-border text-nav-text/75 transition-colors hover:border-nav-text/50 hover:text-nav-text',
             open && 'border-nav-text/50 bg-nav-text/10 text-nav-text',
           )}
         >

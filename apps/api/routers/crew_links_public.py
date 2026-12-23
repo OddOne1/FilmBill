@@ -174,10 +174,7 @@ def post_answer(
     except (service.LinkError, crew_assignment_service.AssignmentError) as error:
         db.rollback()
         _refuse(error)
-    # A yes after a call sheet was approved: the person gets the latest one once, right now.
-    late = approvals.catch_up(db, link) if view.state == "yes" else []
     db.commit()
-    _mail(late)
     return page(service.view(db, link, language=lang) if lang else view, db)
 
 
@@ -228,7 +225,7 @@ def post_updates(
 def _yes(db: Session, link: CrewLink, language: str | None) -> service.View:
     current = service.view(db, link, language=language)
     if current.state != "yes":
-        # The PDF and "Got it" belong to a person who said yes; for everybody else it is as if they do not exist.
+        # The PDF and "Got it" belong to a booked person; for everybody else it is as if they do not exist.
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
     return current
 
@@ -265,7 +262,7 @@ def read_sheet_pdf(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    """The stored PDF of the latest approved revision, for a person who said yes. Hash-checked."""
+    """The stored PDF of the latest approved revision, for a booked person. Hash-checked."""
     from ..services.quote_email_service import StoredPdfMismatch
 
     link = _link(db, token, request)

@@ -9,13 +9,13 @@ What this file is ABOUT, and what it deliberately does not replace:
     arrives is read back: one address, the stored PDF with its hash, the
     person's own link in the text.
   * **once.** A person is mailed a revision once: a second run, the beat net
-    on top of the delayed task, a second approval and a later yes all find
+    on top of the delayed task, a second approval and a later booking all find
     the delivery row. The unique constraint is checked with a real insert.
   * **Stop works inside the grace period and only there.**
   * **who is left out is said.** Updates off, no link, no address and an
     expired link are listed in the window with the reason.
   * **a link answers for its own person.** The PDF and "Got it" are the
-    person's, only after a yes, only for the latest approved revision.
+    person's, only once booked, only for the latest approved revision.
 
 The world is the call sheet suite's, moved into the future so that links have
 not expired: Anna and Ben booked, Clara scheduled, the sheet on the second day.
@@ -505,7 +505,25 @@ def test_somebody_who_stopped_the_emails_gets_nothing_and_turning_them_on_again_
     assert len(mailserver.messages) == 1, "mailed this revision once; switching on again does not repeat it"
 
 
-def test_a_late_yes_by_link_gets_the_latest_approved_sheet_once_right_then(pg_client, future, s3, gotenberg_stub, mailserver, run_worker):
+def _book(client, world, name):
+    assignment = world["assignments"][name]
+    response = client.post(
+        f"/projects/{world['project'].id}/crew/{assignment.id}/status", headers=_h(world), json={"status": "booked", "note": None}
+    )
+    assert response.status_code == 200, response.text
+
+
+def _say_yes(client, token):
+    page = _page(client, token)
+    answered = client.post(f"/confirm/{token}/answer", headers=_ip(), json={"answer": "yes", "terms_hash": page["terms_hash"]})
+    assert answered.status_code == 200, answered.text
+    return answered.json()
+
+
+@pytest.mark.parametrize("bulk", [False, True])
+def test_a_yes_alone_mails_nothing_and_booking_sends_the_latest_approved_sheet_once(
+    pg_client, future, s3, gotenberg_stub, mailserver, run_worker, bulk
+):
     sheet = _sheet(pg_client, future)
     _link(pg_client, future, "Anna Berger")
     _updates(pg_client, future, "Anna Berger")
@@ -514,18 +532,41 @@ def test_a_late_yes_by_link_gets_the_latest_approved_sheet_once_right_then(pg_cl
     _run_due(future)
     assert len(mailserver.messages) == 1
 
-    # Clara was only scheduled when the sheet went out; she is on its day. She says yes by link now.
+    # Clara was only scheduled when the sheet went out; she is on its day. Her yes books nothing and mails nothing.
     token = _token(_link(pg_client, future, "Clara Wagner"))
-    page = _page(pg_client, token)
-    answered = pg_client.post(f"/confirm/{token}/answer", headers=_ip(), json={"answer": "yes", "terms_hash": page["terms_hash"]})
-    assert answered.status_code == 200 and answered.json()["state"] == "yes"
+    answered = _say_yes(pg_client, token)
+    assert answered["state"] == "available" and answered["call_sheets"] == []
+    assert len(mailserver.messages) == 1
+
+    if bulk:
+        response = pg_client.post(
+            f"/projects/{future['project'].id}/crew/status", headers=_h(future),
+            json={"assignment_ids": [str(future["assignments"]["Clara Wagner"].id)], "status": "booked", "note": None},
+        )
+        assert response.status_code == 200 and response.json()["changed"] == 1, response.text
+    else:
+        _book(pg_client, future, "Clara Wagner")
     assert [m["rcpts"] for m in mailserver.messages] == [["anna@example.com"], ["clara@example.com"]]
-    assert [s["revision"] for s in answered.json()["call_sheets"]] == [1]
+    page = _page(pg_client, token)
+    assert page["state"] == "yes" and [s["revision"] for s in page["call_sheets"]] == [1]
     text = mailserver.parsed(1).get_body(("plain",)).get_content()
     assert text.startswith("Hi Clara,") and token in text
 
 
-def test_approve_only_opens_the_page_at_once_and_mails_nobody_not_even_a_late_yes(pg_client, future, s3, gotenberg_stub, mailserver, run_worker):
+def test_an_approval_that_goes_out_skips_people_who_are_available_but_not_booked(
+    pg_client, future, s3, gotenberg_stub, mailserver, run_worker
+):
+    sheet = _sheet(pg_client, future)
+    _link(pg_client, future, "Anna Berger")
+    _updates(pg_client, future, "Anna Berger")
+    assert _say_yes(pg_client, _token(_link(pg_client, future, "Clara Wagner")))["updates_on"] is True
+    _approve(pg_client, future, sheet)
+    _due_now(future)
+    _run_due(future)
+    assert [m["rcpts"] for m in mailserver.messages] == [["anna@example.com"]]
+
+
+def test_approve_only_opens_the_page_at_once_and_mails_nobody_not_even_a_later_booking(pg_client, future, s3, gotenberg_stub, mailserver, run_worker):
     sheet = _sheet(pg_client, future)
     token = _token(_link(pg_client, future, "Anna Berger"))
     _updates(pg_client, future, "Anna Berger")
@@ -536,6 +577,7 @@ def test_approve_only_opens_the_page_at_once_and_mails_nobody_not_even_a_late_ye
     clara = _token(_link(pg_client, future, "Clara Wagner"))
     page = _page(pg_client, clara)
     pg_client.post(f"/confirm/{clara}/answer", headers=_ip(), json={"answer": "yes", "terms_hash": page["terms_hash"]})
+    _book(pg_client, future, "Clara Wagner")
     assert mailserver.messages == []
 
 
