@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
 import { GridLayout, getCompactor, type Layout } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
@@ -11,6 +12,7 @@ import { letterBlockLabel } from './words'
 import type { LetterBlock, LetterCatalog, LetterPlace } from './design-api'
 import {
   addBlock,
+  ALIGNMENTS,
   arrange,
   COLUMNS,
   MAX_H,
@@ -18,6 +20,11 @@ import {
   nudge,
   placesOf,
   removeBlock,
+  setOf,
+  settingsOf,
+  TITLE,
+  TITLE_SIZES,
+  type TitleSettings,
   zoneBlocks,
   type Zone,
 } from './letter-ops'
@@ -30,6 +37,9 @@ const TEXT_WIDTH_MM = 165
  * drag only passed over.
  */
 const STAY_PUT = getCompactor(null, false, true)
+const TEXT_ALIGN = { left: 'text-left', center: 'text-center', right: 'text-right' }
+/** Blocks whose words are the company's preset texts (Settings → Document texts). */
+const PRESET_TEXT = ['intro_text', 'closing_text']
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -68,6 +78,7 @@ export function LetterCanvas({
   standard,
   required,
   canEdit,
+  canEditTexts = false,
   onChange,
 }: {
   blocks: LetterBlock[]
@@ -77,6 +88,8 @@ export function LetterCanvas({
   /** Block types the previewed document cannot do without. */
   required: string[]
   canEdit: boolean
+  /** May change the preset texts, so the blocks that print them link there. */
+  canEditTexts?: boolean
   onChange: (blocks: LetterBlock[]) => void
 }) {
   const t = useT()
@@ -92,6 +105,48 @@ export function LetterCanvas({
     setTaken(false)
     onChange(next)
   }
+
+  const title = blocks.find((b) => b.type === TITLE)
+  const titleSettings = title ? settingsOf(title) : {}
+  const align = titleSettings.align ?? 'center'
+
+  const titleControls = title && (
+    <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-secondary">
+      <legend className="sr-only">{label(TITLE)}</legend>
+      <label className="flex items-center gap-2">
+        {t('dz.doc.titleSize')}
+        <select
+          className="h-7 rounded border border-border bg-bg-primary px-1 text-xs text-text-primary"
+          disabled={!canEdit}
+          value={titleSettings.size_pt ?? ''}
+          onChange={(e) => change(setOf(blocks, TITLE, { size_pt: e.target.value ? Number(e.target.value) : undefined }))}
+        >
+          <option value="">{t('dz.doc.titleStandard')}</option>
+          {TITLE_SIZES.map((size) => (
+            <option key={size} value={size}>
+              {size} pt
+            </option>
+          ))}
+        </select>
+      </label>
+      <div role="group" aria-label={t('dz.doc.titleAlign')} className="flex items-center gap-1">
+        <span className="mr-1">{t('dz.doc.titleAlign')}</span>
+        {ALIGNMENTS.map((value) => (
+          <Button
+            key={value}
+            size="sm"
+            variant={align === value ? 'primary' : 'secondary'}
+            aria-pressed={align === value}
+            disabled={!canEdit}
+            // The centre is the standard page's, so choosing it stores nothing.
+            onClick={() => change(setOf(blocks, TITLE, { align: value === 'center' ? undefined : (value as TitleSettings['align']) }))}
+          >
+            {t(`dz.doc.align.${value}` as 'dz.doc.align.left')}
+          </Button>
+        ))}
+      </div>
+    </fieldset>
+  )
 
   const bar = (type: string, note: string, className: string) =>
     has(type) && (
@@ -173,9 +228,22 @@ export function LetterCanvas({
                   canEdit && 'cursor-move',
                 )}
               >
-                <span className="truncate">
+                <span className={cn('truncate', block.type === TITLE && ['flex-1', TEXT_ALIGN[align]])}>
                   {label(block.type)}
                   {required.includes(block.type) && <span className="text-text-tertiary"> · {t('dz.doc.required')}</span>}
+                  {PRESET_TEXT.includes(block.type) && canEditTexts && (
+                    <>
+                      <span className="text-text-tertiary"> · </span>
+                      <Link
+                        href="/settings/company/document-texts"
+                        target="_blank"
+                        aria-label={t('dz.doc.editPresetOf', { block: label(block.type) })}
+                        className="no-drag text-accent underline"
+                      >
+                        {t('dz.doc.editPreset')}
+                      </Link>
+                    </>
+                  )}
                 </span>
                 {canEdit && (
                   <span className="flex shrink-0 items-center">
@@ -198,8 +266,23 @@ export function LetterCanvas({
     )
   }
 
+  const totals = blocks.find((b) => b.type === 'totals')
+  const totalsControl = totals && (
+    <label className="flex items-center gap-2 text-xs text-text-secondary">
+      <input
+        type="checkbox"
+        checked={!!settingsOf(totals).separate}
+        disabled={!canEdit}
+        onChange={(e) => change(setOf(blocks, 'totals', { separate: e.target.checked || undefined }))}
+      />
+      {t('dz.doc.separate')}
+    </label>
+  )
+
   return (
     <div className="space-y-2" data-testid="letter-canvas">
+      {titleControls}
+      {totalsControl}
       <div ref={ref} className="max-w-[640px] space-y-2">
         {bar('letterhead', t('dz.doc.fixedAddress'), 'h-20')}
         {zoneView('above')}
@@ -223,6 +306,7 @@ export function LetterCanvas({
         </div>
       )}
       <p className="text-[11px] text-text-tertiary">{t('dz.doc.canvasNote')}</p>
+      <p className="text-[11px] text-text-tertiary">{t('dz.doc.textsNote')}</p>
     </div>
   )
 }

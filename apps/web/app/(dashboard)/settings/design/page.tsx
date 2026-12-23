@@ -106,7 +106,7 @@ export default function DesignPage() {
             ))}
           </div>
           {tab === 'documents' ? (
-            <DocumentsTab canEdit={canEdit} onDirtyChange={(d) => (dirty.current = d)} />
+            <DocumentsTab canEdit={canEdit} canEditTexts={loaded && can('quotes.edit')} onDirtyChange={(d) => (dirty.current = d)} />
           ) : catalog ? (
             tab === 'themes' ? (
               <ThemesTab catalog={catalog} canEdit={canEdit} />

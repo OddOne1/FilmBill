@@ -20,6 +20,7 @@ export type Zone = 'above' | 'below'
  *  the catalog's `movable` says the same). */
 export const FIXED = ['letterhead', 'items_table', 'footer_columns']
 const TABLE = 'items_table'
+export const TITLE = 'document_title'
 
 /** Rows of 5 mm a block gets when it is first placed. */
 const DEFAULT_H: Record<string, number> = {
@@ -159,7 +160,33 @@ export function addBlock(blocks: LetterBlock[], standard: LetterBlock[], type: s
   return intoZone(blocks, block, table < 0 || standardAt < standardTable ? 'above' : 'below')
 }
 
+/** The sizes offered for the title, in points; the standard page has 15. */
+export const TITLE_SIZES = [10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28, 32, 36]
+export const ALIGNMENTS = ['left', 'center', 'right'] as const
+
+export type TitleSettings = { size_pt?: number; align?: (typeof ALIGNMENTS)[number] }
+export type BlockSettings = TitleSettings & { separate?: boolean }
+
+/** The settings that are set: the API sends `null` for one left standard. */
+export function settingsOf(block: LetterBlock): BlockSettings {
+  const { size_pt, align, separate } = block.settings ?? {}
+  return { ...(size_pt ? { size_pt } : {}), ...(align ? { align } : {}), ...(separate ? { separate } : {}) }
+}
+
+/** `blocks` with settings of the block of `type` changed; `undefined` is the standard. */
+export function setOf(blocks: LetterBlock[], type: string, change: BlockSettings): LetterBlock[] {
+  return blocks.map((b) => (b.type === type ? { ...b, settings: { ...b.settings, ...change } } : b))
+}
+
 /** The blocks as the API takes them. */
 export function toSave(blocks: LetterBlock[]): LetterBlock[] {
-  return blocks.map((b) => (b.place ? { id: b.id, type: b.type, place: b.place } : { id: b.id, type: b.type }))
+  return blocks.map((b) => {
+    const settings = settingsOf(b)
+    return {
+      id: b.id,
+      type: b.type,
+      ...(b.place ? { place: b.place } : {}),
+      ...(Object.keys(settings).length ? { settings } : {}),
+    }
+  })
 }

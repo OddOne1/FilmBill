@@ -21,8 +21,9 @@ from sqlalchemy.orm import Session
 
 from ..billing import documents as engine
 from ..billing.documents import letter as letter_engine
-from ..billing.documents.letter.sample import sample_document
+from ..billing.documents.letter.sample import SAMPLE_CONTACT, sample_document
 from ..billing.documents.quote import QuoteAssets
+from ..billing.documents.quote import labels as quote_labels
 from ..core.i18n import tr, translate
 from ..models.company import Company
 from ..models.document_design import DocumentLayout, DocumentLayoutAssignment
@@ -77,13 +78,13 @@ def _sentences(problems: list[str]) -> str:
 
 
 def _content(blocks: list, page: Optional[dict]) -> dict:
-    """What is stored: the preset and the blocks, without the block settings
-    no renderer reads yet."""
+    """What is stored: the preset and the blocks, each with only the settings
+    the renderer reads."""
     stored = [
         {
             "id": str(b.get("id") or ""),
             "type": b.get("type"),
-            "settings": {},
+            "settings": letter_engine.model.block_settings(b),
             **({"place": dict(b["place"])} if b.get("place") else {}),
         }
         for b in blocks
@@ -116,7 +117,13 @@ def create(db: Session, membership, body: dict, *, actor) -> DocumentLayout:
     name = design._clean_name(body.get("name"), "layout")
     blocks = body.get("blocks")
     if blocks is None:
-        blocks = letter_engine.default_layout("quote")["blocks"]
+        # A new layout starts as the standard page, with the totals set apart
+        # from the items table (Mathias, 2026-12-23). The page printed without
+        # any layout stays as it was.
+        blocks = [
+            {**b, "settings": {"separate": True}} if b["type"] == "totals" else b
+            for b in letter_engine.default_layout("quote")["blocks"]
+        ]
     content = _checked(_content(blocks, body.get("page")), [None])
     theme_id = design._theme_ref(db, membership, body.get("theme_id"))
     design._ensure_layout_name_free(db, membership.company_id, KIND, design.name_key(name), None)
@@ -259,9 +266,28 @@ def use_standard(db: Session, membership, doc_type: str, language: Optional[str]
 # ─── preview ────────────────────────────────────────────────────────────────
 
 
-def preview(db: Session, membership, body: dict) -> engine.Rendered:
+def _preset_texts(db: Session, company_id, doc_type: str, language: str, document: dict) -> dict:
+    """The company's introduction and closing text, as a new document of this
+    type would start with them (Settings → Document texts), filled with the
+    invented document's own names and dates."""
+    from .quote_service import fill_text, text_template
+
+    values = {
+        "customer_name": document["recipient"]["name"],
+        "project_name": document["project"],
+        "valid_until": quote_labels.fmt_date(document["valid_until"], language),
+        "due_date": quote_labels.fmt_date(document["due_date"], language),
+        "contact_name": SAMPLE_CONTACT,
+    }
+    return {
+        f"{kind}_text": fill_text(text_template(db, company_id, language, kind, doc_type), values)
+        for kind in ("intro", "closing")
+    }
+
+
+def preview(db: Session, membership, body: dict, *, on_screen: bool = False) -> engine.Rendered:
     """An unsaved layout over an invented document, under the company's own
-    letterhead, logo and theme."""
+    letterhead, logo, theme and preset texts."""
     from .quote_service import company_block
 
     company = db.query(Company).filter(Company.id == membership.company_id).one()
@@ -274,13 +300,16 @@ def preview(db: Session, membership, body: dict) -> engine.Rendered:
     theme_id = design._theme_ref(db, membership, body.get("theme_id"))
     theme_row = design.theme(db, membership, theme_id) if theme_id else design.theme_row_for(db, company.id, doc_type)
     logo = design._branding_logo(db, company.id)
+    document = sample_document(doc_type, language, company_block(db, company))
+    document.update(_preset_texts(db, company.id, doc_type, language, document))
     try:
         return letter_engine.render_letter(
             content,
-            sample_document(doc_type, language, company_block(db, company)),
+            document,
             design.theme_content(theme_row),
             bundled_fonts(),
             QuoteAssets(logo_data_uri=logo.data_uri if logo is not None else None),
+            on_screen=on_screen,
         )
     except engine.LayoutRefused as error:
         raise design.DesignError(_sentences(error.problems)) from None

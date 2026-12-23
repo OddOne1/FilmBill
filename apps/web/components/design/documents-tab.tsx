@@ -46,7 +46,16 @@ const LETTER_SOURCE: PreviewSource = {
  * Settings → Design → Documents (DD2): the layouts of quotes, invoices and
  * credit notes, and which document uses which.
  */
-export function DocumentsTab({ canEdit, onDirtyChange }: { canEdit: boolean; onDirtyChange?: (dirty: boolean) => void }) {
+export function DocumentsTab({
+  canEdit,
+  canEditTexts = false,
+  onDirtyChange,
+}: {
+  canEdit: boolean
+  /** May change the preset texts (`quotes.edit`). */
+  canEditTexts?: boolean
+  onDirtyChange?: (dirty: boolean) => void
+}) {
   const t = useT()
   const [catalog, setCatalog] = React.useState<LetterCatalog | null>(null)
   const [layouts, setLayouts] = React.useState<LetterLayout[] | null>(null)
@@ -167,6 +176,7 @@ export function DocumentsTab({ canEdit, onDirtyChange }: { canEdit: boolean; onD
           layouts={layouts ?? []}
           assignments={assignments}
           canEdit={canEdit}
+          canEditTexts={canEditTexts}
           onDirtyChange={setDirty}
           onChanged={(id) => {
             setDirty(false)
@@ -186,6 +196,7 @@ function DocumentEditor({
   layouts,
   assignments,
   canEdit,
+  canEditTexts,
   onDirtyChange,
   onChanged,
   onUsed,
@@ -196,6 +207,7 @@ function DocumentEditor({
   layouts: LetterLayout[]
   assignments: LetterAssignment[]
   canEdit: boolean
+  canEditTexts: boolean
   onDirtyChange: (dirty: boolean) => void
   onChanged: (id: string) => void
   onUsed: () => void
@@ -210,9 +222,16 @@ function DocumentEditor({
   const [busy, setBusy] = React.useState(false)
   const [message, setMessage] = React.useState<string | null>(null)
   const editable = canEdit && saved.is_active
+  // The preset texts are edited in another tab: coming back shows the new ones.
+  const [returned, setReturned] = React.useState(0)
+  React.useEffect(() => {
+    const again = () => setReturned((n) => n + 1)
+    window.addEventListener('focus', again)
+    return () => window.removeEventListener('focus', again)
+  }, [])
 
   const dirty =
-    name !== saved.name || themeId !== saved.theme_id || JSON.stringify(blocks) !== JSON.stringify(savedBlocks)
+    name !== saved.name || themeId !== saved.theme_id || JSON.stringify(toSave(blocks)) !== JSON.stringify(savedBlocks)
   useUnsavedGuard(dirty)
   React.useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
 
@@ -368,6 +387,7 @@ function DocumentEditor({
           standard={info?.standard_blocks ?? []}
           required={info?.required ?? []}
           canEdit={editable}
+          canEditTexts={canEditTexts}
           onChange={setBlocks}
         />
         <div className="min-h-[640px]">
@@ -376,6 +396,7 @@ function DocumentEditor({
             sampleSize={5}
             showSampleSize={false}
             source={LETTER_SOURCE}
+            refreshToken={returned}
           />
         </div>
       </div>

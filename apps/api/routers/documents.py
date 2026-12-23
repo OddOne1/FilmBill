@@ -799,11 +799,13 @@ def use_standard_letter_layout(
     return _assignment_list(db, membership)
 
 
-def _letter_rendered(db: Session, membership: Membership, body: LetterPreviewRequest) -> engine.Rendered:
+def _letter_rendered(
+    db: Session, membership: Membership, body: LetterPreviewRequest, *, on_screen: bool = False
+) -> engine.Rendered:
     payload = body.model_dump(mode="json")
     payload["theme_id"] = body.theme_id
     try:
-        return letters.preview(db, membership, payload)
+        return letters.preview(db, membership, payload, on_screen=on_screen)
     except service.DesignError as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from None
     except LookupError:
@@ -817,9 +819,10 @@ def letter_preview(
     db: Session = Depends(get_db),
     membership: Membership = Depends(require("design.view")),
 ):
-    """An unsaved layout over an invented document, as the PDF would be made."""
+    """An unsaved layout over an invented document, as the PDF would be made,
+    with the footer drawn on the page."""
     _bounded(request)
-    rendered = _letter_rendered(db, membership, body)
+    rendered = _letter_rendered(db, membership, body, on_screen=True)
     return PreviewResponse(html=rendered.html, warnings=rendered.warnings)
 
 

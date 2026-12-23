@@ -444,6 +444,24 @@ def footer_html(data: dict, theme: ResolvedTheme) -> str:
     )
 
 
+def footer_on_page(data: dict, theme: ResolvedTheme) -> str:
+    """The footer's three columns at the bottom of the on-screen page.
+
+    Only for a preview: in the PDF, Gotenberg prints `footer_html` on every
+    page, so the on-screen page would otherwise show no footer at all."""
+    columns = footer_columns(data.get("company") or {}, L.language_of(data.get("language")))
+    cells = "".join(
+        f'<div style="flex:1 1 0;text-align:{align}">{_lines(rows)}</div>'
+        for rows, align in zip(columns, ("left", "center", "right"))
+    )
+    return (
+        f'<div class="screen-footer" style="position:absolute;left:{_mm(FORM_B["text_left"])};'
+        f'right:{_mm(PAGE.right_mm)};bottom:5mm;display:flex;justify-content:space-between;gap:4mm;'
+        f'border-top:0.2mm solid {theme.palette["border"]};padding-top:1.5mm;font-family:sans-serif;'
+        f'font-size:6.5pt;line-height:1.3;color:{theme.palette["muted"]}">{cells}</div>'
+    )
+
+
 def render_quote(
     data: dict[str, Any],
     theme: dict | None,
