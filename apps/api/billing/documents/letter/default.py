@@ -27,6 +27,10 @@ def default_layout(doc_type: str) -> dict:
             "schema_version": SCHEMA_VERSION,
             "kind": KIND,
             "page": {"preset": DEFAULT_PRESET},
-            "blocks": [{"id": f"d-{kind}", "type": kind, "settings": {}} for kind in kinds],
+            "blocks": [
+                # The totals stand apart from the items table (Mathias, 2026-12-23).
+                {"id": f"d-{kind}", "type": kind, "settings": {"separate": True} if kind == "totals" else {}}
+                for kind in kinds
+            ],
         }
     )

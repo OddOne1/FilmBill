@@ -1193,9 +1193,14 @@ def test_a_45_line_quote_runs_over_pages_with_the_header_and_footer_on_each(pg_c
     pages = _pdf_pages(pdf)
     assert len(pages) >= 2, f"45 lines fit on {len(pages)} page"
     total = len(pages)
+    # The column header repeats on every page the table runs onto. The closing
+    # text may run over onto a further page, which has no table to head.
+    table_pages = [i for i, page in enumerate(pages, start=1) if re.search(r"Position \d{2}", page)]
+    assert len(table_pages) >= 2, f"the table is on pages {table_pages} only"
     for index, page in enumerate(pages, start=1):
         # The header row is set in capitals by CSS; the text layer says so too.
-        assert "BEZEICHNUNG" in page and "SUMME" in page, f"page {index} has no column header"
+        if index in table_pages:
+            assert "BEZEICHNUNG" in page and "SUMME" in page, f"page {index} has no column header"
         assert f"Seite {index} von {total}" in page, f"page {index} has no page number"
         assert "YON Studio OG" in page and "FN 123456a" in page, f"page {index} has no footer"
         assert "None" not in page
@@ -1208,7 +1213,8 @@ def test_a_45_line_quote_runs_over_pages_with_the_header_and_footer_on_each(pg_c
     # The totals block is a fixed block: it never splits across pages.
     totals_pages = [i for i, page in enumerate(pages) if "Summe Positionen" in page or "Gesamtbetrag brutto" in page]
     assert len(set(totals_pages)) == 1, f"the totals block is split over pages {totals_pages}"
-    assert "€ " + "{:,.2f}".format(Decimal(done["totals"]["gross"])).replace(",", "X").replace(".", ",").replace("X", ".") in pages[-1]
+    assert totals_pages[0] + 1 >= table_pages[-1], "the totals are printed before the table ends"
+    assert "€ " + "{:,.2f}".format(Decimal(done["totals"]["gross"])).replace(",", "X").replace(".", ",").replace("X", ".") in pages[totals_pages[0]]
 
 
 def test_the_real_draft_pdf_says_draft_and_has_no_number(pg_client, world, gotenberg):

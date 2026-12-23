@@ -68,7 +68,7 @@ def test_blocks_land_on_the_columns_and_rows_they_were_given():
 
 def test_the_table_stays_between_the_two_zones():
     html = _render(_layout({**ABOVE, **BELOW}))
-    first, table, second = html.index('class="grid"'), html.index('class="items"'), html.rindex('class="grid"')
+    first, table, second = html.index('class="grid"'), html.index('class="items'), html.rindex('class="grid"')
     assert first < table < second
 
 

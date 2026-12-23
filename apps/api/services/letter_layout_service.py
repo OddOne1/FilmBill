@@ -118,14 +118,9 @@ def create(db: Session, membership, body: dict, *, actor) -> DocumentLayout:
     name = design._clean_name(body.get("name"), "layout")
     blocks = body.get("blocks")
     if blocks is None:
-        # A new layout starts as the standard page, with the totals set apart
-        # from the items table (Mathias, 2026-12-23). The page printed without
-        # any layout stays as it was.
-        blocks = [
-            {**b, "settings": {"separate": True}} if b["type"] == "totals" else b
-            for b in letter_engine.default_layout("quote")["blocks"]
-        ]
+        blocks = letter_engine.default_layout("quote")["blocks"]
     content = _checked(_content(blocks, body.get("page")), [None])
+    design.check_letter_image(db, membership, content)
     theme_id = design._theme_ref(db, membership, body.get("theme_id"))
     design._ensure_layout_name_free(db, membership.company_id, KIND, design.name_key(name), None)
     row = DocumentLayout(
@@ -166,6 +161,7 @@ def update(db: Session, membership, row: DocumentLayout, changes: dict, *, actor
         # Every type it is used for must still be printable after the save.
         used_for = list(dict.fromkeys(a.doc_type for a in _uses(db, membership, row.id)))
         content = _checked(_content(blocks, page), [None, *used_for])
+        design.check_letter_image(db, membership, content)
         row.page, row.rows = content["page"], content["blocks"]
     row.version = (row.version or 1) + 1
     db.flush()
@@ -298,6 +294,7 @@ def preview(db: Session, membership, body: dict, *, on_screen: bool = False) -> 
     if blocks is None:
         blocks = letter_engine.default_layout(doc_type)["blocks"]
     content = _content(blocks, body.get("page"))
+    design.check_letter_image(db, membership, content)
     theme_id = design._theme_ref(db, membership, body.get("theme_id"))
     theme_row = design.theme(db, membership, theme_id) if theme_id else design.theme_row_for(db, company.id, doc_type)
     logo = design._branding_logo(db, company.id)
@@ -309,7 +306,10 @@ def preview(db: Session, membership, body: dict, *, on_screen: bool = False) -> 
             document,
             design.theme_content(theme_row),
             bundled_fonts(),
-            QuoteAssets(logo_data_uri=logo.data_uri if logo is not None else None),
+            QuoteAssets(
+                logo_data_uri=logo.data_uri if logo is not None else None,
+                layout_images=design.letter_images(db, company.id, content),
+            ),
             on_screen=on_screen,
         )
     except engine.LayoutRefused as error:
