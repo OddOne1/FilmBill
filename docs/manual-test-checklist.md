@@ -422,3 +422,4 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 46.1 Side menu → **Finance**. *Expect* three tabs at the top: Overview, Quotes, Invoices. Each opens its list; the header reads Finance › Quotes and Finance › Invoices.
 - [ ] 46.2 Open an old bookmark of the quotes or invoices list. *Expect* the same page, now with the tabs.
 - [ ] 46.3 On the iPhone: menu → Finance, then tap through the three tabs. *Expect* nothing scrolls sideways.
+- [ ] 46.4 Look at the side menu on any page. *Expect* the page you are on has a shaded background; the others do not. Check light and dark mode.
