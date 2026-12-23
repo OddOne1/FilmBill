@@ -7,8 +7,6 @@ import {
   Archive,
   ChevronsLeft,
   Clapperboard,
-  FileText,
-  Receipt,
   LayoutDashboard,
   Tags,
   TrendingUp,
@@ -18,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 import { useSiteSettings } from '@/hooks/use-site-settings'
 import { usePermissions } from '@/hooks/use-permissions'
+import { financePageAt, financePagesFor } from '@/lib/finance-pages'
 import { useThemeStore } from '@/stores/theme-store'
 import { Avatar } from '@/components/shared/avatar'
 import { ARCHIVE_NAV_ENABLED } from '@/lib/nav-flags'
@@ -37,14 +36,14 @@ interface NavItem {
    *  so a wrong answer here shows a menu item that 404s rather than opening
    *  anything. */
   permission?: string
-  /** Or any one of these (an entry two roles reach by different keys). */
-  anyOf?: string[]
+  /** The Finance section: shown for any of its pages, linking to the first. */
+  finance?: boolean
   /** A switch an entry is drawn behind, read on every render. */
   shown?: () => boolean
 }
 
-// Parties, Catalog, Projects, Quotes and Invoices land with the phases that build
-// them (SCOPE §13); each one is a line here.
+// Parties, Catalog, Projects and Finance land with the phases that build them
+// (SCOPE §13); each one is a line here.
 //
 // Archive was present from P0b-1 even though P5 fills it in, because
 // `archive.view` is a tax advisor's ONLY permission. UI-1 hides it until P5
@@ -56,19 +55,12 @@ const navItems: NavItem[] = [
   // includes staff — a crew member may see which days are shoot days — but
   // the budgets inside are closed to them (`budgets.view`, D77).
   { href: '/projects', label: 'nav.projects', icon: Clapperboard, permission: 'projects.view' },
-  // Q1. Quotes. `quotes.view` is the budget-price set (owner, admin,
-  // accountant, producer): staff and the tax advisor see no entry, and every
-  // quote route answers them 404.
-  { href: '/quotes', label: 'nav.quotes', icon: FileText, permission: 'quotes.view' },
-  // I1. Invoices (and, on a tab, credit notes). `invoices.view` is the same
-  // set as quotes: owner, admin, accountant, producer.
-  { href: '/invoices', label: 'nav.invoices', icon: Receipt, permission: 'invoices.view' },
-  // FIN1. What categories, items, people, customers and projects earn and
-  // cost. `reports.view` (owner, admin, accountant, and the tax advisor where
-  // the company allows advisor reports) sees every project; `finance.view`
-  // adds producers, who see only the projects shared with them. Pay per
-  // person is in it, so staff get no entry and the API answers them 404.
-  { href: '/finance', label: 'nav.finance', icon: TrendingUp, anyOf: ['reports.view', 'finance.view'] },
+  // Finance: the overview (FIN1), Quotes (Q1) and Invoices (I1) are one
+  // section with tabs (Mathias, 2026-12-23). The entry is drawn for anybody
+  // who may open at least one of them and leads to the first of those, so a
+  // person with quotes but no finance figures still gets to their quotes.
+  // Staff hold none of the keys and get no entry.
+  { href: '/finance', label: 'nav.finance', icon: TrendingUp, finance: true },
   // A1. The price list, and the calculator that runs on the same engine
   // every quote and invoice will. `catalog.view` is held by everybody except
   // the tax advisor — staff included, because looking up what a truck costs
@@ -185,14 +177,19 @@ export function Sidebar({ collapsed, onToggle, mobileOpen = false }: SidebarProp
           // be the whole sidebar.
           .filter((item) => !item.shown || item.shown())
           .filter((item) => !item.permission || (companiesLoaded && can(item.permission)))
-          .filter((item) => !item.anyOf || (companiesLoaded && item.anyOf.some((key) => can(key))))
+          .flatMap((item) => {
+            if (!item.finance) return [item]
+            const first = companiesLoaded ? financePagesFor(can)[0] : undefined
+            return first ? [{ ...item, href: first.href }] : []
+          })
           .map((item) => {
-          const isActive =
-            item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
+          const isActive = item.finance
+            ? financePageAt(pathname) !== undefined
+            : item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
           const Icon = item.icon
           return (
             <Link
-              key={item.href}
+              key={item.label}
               href={item.href}
               className={cn(
                 'group relative flex items-center rounded-md transition-colors duration-100',

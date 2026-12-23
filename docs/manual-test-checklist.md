@@ -16,7 +16,7 @@ For a full click-through on the test server (web `http://192.168.1.100:3100`). T
 ---
 
 ## 2. Layout and navigation (changed: sidebar and page layout)
-- [ ] 2.1 Sidebar order. *Expect* Dashboard, Projects, Quotes, Invoices, Catalog, Contacts, with no section headings.
+- [ ] 2.1 Sidebar order. *Expect* Dashboard, Projects, Finance, Catalog, Contacts, with no section headings.
 - [ ] 2.2 Open each item. *Expect* every page loads without an error box.
 - [ ] 2.4 Resize the window narrow (iPad width). *Expect* the quote and invoice pages stay usable, nothing runs off the screen.
 
@@ -418,3 +418,7 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 45.7 On the iPhone: the tiles sit two to a row, text is readable, nothing runs off the screen.
 - [ ] 45.8 *Guessed:* "personal information" is read as your own days. Tell me if you meant something else, and which further numbers you want (tasks, notes, documents).
 
+## 46. Finance holds quotes and invoices (new, 2026-12-23)
+- [ ] 46.1 Side menu → **Finance**. *Expect* three tabs at the top: Overview, Quotes, Invoices. Each opens its list; the header reads Finance › Quotes and Finance › Invoices.
+- [ ] 46.2 Open an old bookmark of the quotes or invoices list. *Expect* the same page, now with the tabs.
+- [ ] 46.3 On the iPhone: menu → Finance, then tap through the three tabs. *Expect* nothing scrolls sideways.
