@@ -226,6 +226,7 @@ def _document_cases(prefix: str) -> dict:
         f"PATCH {item}/adjustments/{{adjustment_id}}": {"body": {"label": "Stolen"}},
         f"POST {item}/adjustments/{{adjustment_id}}/remove": {"body": {}},
         f"GET {item}/preview": {"body": None},
+        f"GET {item}/text-options": {"body": None},
         f"GET {item}/draft.pdf": {"body": None},
         f"GET {item}/finalize-check": {"body": None},
         f"POST {item}/finalize": {"body": {}},
@@ -1101,6 +1102,14 @@ CASES: dict[str, object] = {
     "GET /company/document-texts": {"body": None},
     "PUT /company/document-texts/{document_type}/{language}/{kind}": {"body": {"body": "Stolen"}},
     "POST /company/document-texts/preview": {"body": {"language": "de", "body": "Hallo {customer_name}"}},
+    # DD2j: several saved texts per box. Changing and deleting name B's text; a
+    # draft's list of texts names B's document.
+    "POST /company/document-texts": {
+        "body": {"document_type": "quote", "language": "de", "kind": "intro", "name": "Stolen", "body": "Stolen"}
+    },
+    "PATCH /company/document-texts/{text_id}": {"body": {"body": "Stolen"}},
+    "DELETE /company/document-texts/{text_id}": {"body": None},
+    "GET /quotes/{quote_id}/text-options": {"body": None},
     # Pure arithmetic, no stored row — and still a company endpoint.
     "POST /calc/preview": {
         "body": {
@@ -1156,6 +1165,7 @@ OTHER_COMPANY_ROWS = {
     "{asset_id}": "asset_in_b",
     "{sheet_id}": "call_sheet_in_b",
     "{quote_id}": "quote_in_b",
+    "{text_id}": "text_in_b",
     # I1: B's invoice (and, for `/credit-notes`, B's credit note: `_send`
     # swaps it in) and a payment recorded on B's invoice.
     "{doc_id}": "invoice_in_b",
@@ -1421,6 +1431,13 @@ def two_companies(pg_db):
         source_document_id=invoice_in_b.id,
     )
     pg_db.add(credit_note_in_b)
+    from apps.api.models.document import DocumentText
+
+    text_in_b = DocumentText(
+        company_id=company_b.id, document_type="quote", language="de", kind="intro",
+        name="Theirs", body="Their words", is_main=True,
+    )
+    pg_db.add(text_in_b)
     from apps.api.models.document import DocumentPayment
 
     payment_in_b = DocumentPayment(
@@ -1507,6 +1524,7 @@ def two_companies(pg_db):
         "quote_in_b": quote_in_b,
         "invoice_in_b": invoice_in_b,
         "credit_note_in_b": credit_note_in_b,
+        "text_in_b": text_in_b,
         "payment_in_b": payment_in_b,
         "call_sheet_in_b": call_sheet_in_b,
         "revision_number_in_b": SimpleNamespace(id=1),

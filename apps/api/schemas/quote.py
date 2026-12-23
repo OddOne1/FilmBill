@@ -537,9 +537,15 @@ class DocumentTextOut(BaseModel):
     language: Language
     kind: TextKind
     body: str
+    #: The built-in text: nothing of the company's own is stored for it.
     is_default: bool
     #: The variables this text can use (the email texts know more).
     variables: list[str] = []
+    #: The template's id and name; null for the built-in text.
+    id: Optional[uuid.UUID] = None
+    name: Optional[str] = None
+    #: What a new document of this language starts with.
+    is_main: bool = True
 
 
 class DocumentTextList(BaseModel):
@@ -549,6 +555,36 @@ class DocumentTextList(BaseModel):
 
 class DocumentTextIn(_Strict):
     body: str = Field(max_length=5000)
+
+
+class DocumentTextCreate(_Strict):
+    document_type: Literal["quote", "invoice", "credit_note"]
+    language: Language
+    kind: TextKind
+    name: str = Field(min_length=1, max_length=80)
+    body: str = Field(min_length=1, max_length=5000)
+
+
+class DocumentTextUpdate(_Strict):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    body: Optional[str] = Field(default=None, min_length=1, max_length=5000)
+    #: Make this the one a new document of its language starts with.
+    is_main: Optional[Literal[True]] = None
+
+
+class TextOption(BaseModel):
+    """A text one box of a document can take, already filled in."""
+
+    kind: TextKind
+    id: Optional[uuid.UUID] = None
+    #: Null for the built-in text.
+    name: Optional[str] = None
+    body: str
+    is_main: bool
+
+
+class TextOptions(BaseModel):
+    options: list[TextOption]
 
 
 class DocumentTextPreviewIn(_Strict):

@@ -25,6 +25,7 @@ import { ActionDialog, AnotherInvoiceDialog, DecisionDialog, FinalizeDialog, Ref
 import { BillingPlanPanel } from './billing-plan'
 import { EmailComposer, EmailsPanel } from './quote-email'
 import { BlurInput } from './quote-inputs'
+import { TextBoxField, useTextOptions } from './text-box-field'
 import { LinesEditor } from './quote-lines'
 import {
   PAYMENT_TERMS_LABELS,
@@ -665,6 +666,7 @@ function HeaderForm({
   onSave: (body: QuoteUpdate) => void
 }) {
   const t = useT()
+  const options = useTextOptions(quoteApi, quote.id, quote.language, editable)
   const text = (key: keyof QuoteUpdate) => (next: string) => onSave({ [key]: next.trim() === '' ? null : next } as QuoteUpdate)
   return (
     <section aria-label={t('quote.detailsLabel')} className="space-y-3">
@@ -714,24 +716,16 @@ function HeaderForm({
           <PaymentTerms quote={quote} editable={editable} onSave={onSave} />
         </FullRow>
         <FullRow>
-          <Field label={t('quote.introText')}>
-            <BlurInput label={t('quote.introText')} multiline value={quote.intro_text ?? ''} disabled={!editable} onSave={text('intro_text')} />
-          </Field>
+          <TextBoxField kind="intro" label={t('quote.introText')} value={quote.intro_text ?? ''} options={options} editable={editable} onSave={text('intro_text')} />
         </FullRow>
         <FullRow>
-          <Field label={t('quote.closingText')}>
-            <BlurInput label={t('quote.closingText')} multiline value={quote.closing_text ?? ''} disabled={!editable} onSave={text('closing_text')} />
-          </Field>
+          <TextBoxField kind="closing" label={t('quote.closingText')} value={quote.closing_text ?? ''} options={options} editable={editable} onSave={text('closing_text')} />
         </FullRow>
         <FullRow>
-          <Field label={t('quote.notesText')} hint={t('quote.notesHint')}>
-            <BlurInput label={t('quote.notesText')} multiline value={quote.notes_text ?? ''} disabled={!editable} onSave={text('notes_text')} />
-          </Field>
+          <TextBoxField kind="notes" label={t('quote.notesText')} hint={t('quote.notesHint')} value={quote.notes_text ?? ''} options={options} editable={editable} onSave={text('notes_text')} />
         </FullRow>
         <FullRow>
-          <Field label={t('quote.extraText')} hint={t('quote.extraHint')}>
-            <BlurInput label={t('quote.extraText')} multiline value={quote.extra_text ?? ''} disabled={!editable} onSave={text('extra_text')} />
-          </Field>
+          <TextBoxField kind="extra" label={t('quote.extraText')} hint={t('quote.extraHint')} value={quote.extra_text ?? ''} options={options} editable={editable} onSave={text('extra_text')} />
         </FullRow>
       </FormGrid>
     </section>
