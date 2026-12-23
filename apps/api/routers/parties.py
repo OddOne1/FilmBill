@@ -119,6 +119,7 @@ PARTY_AUDITED = (
     "register_number",
     "register_court",
     "title",
+    "salutation",
     "position",
     "tags",
     "einvoice_routing",
@@ -235,7 +236,7 @@ def _party_response(
                 "id", "type", "parent_id", "name", "first_name", "middle_name",
                 "last_name", "name_addition", "is_sole_proprietor",
                 "business_name", "trading_name", "legal_form",
-                "register_number", "register_court", "title", "position",
+                "register_number", "register_court", "title", "salutation", "position",
                 "is_customer", "is_supplier", "is_partner", "is_crew",
                 "party_number", "language", "default_currency", "payment_terms_days",
                 "payment_terms_text", "po_reference", "notes",
@@ -404,7 +405,7 @@ def _create_child_person(
     subject = f"Person {index}"
     changes = {
         key: row.get(key)
-        for key in ("title", "first_name", "middle_name", "last_name", "position")
+        for key in ("title", "salutation", "first_name", "middle_name", "last_name", "position")
     }
     party_service.clean_name_changes(changes)
     try:

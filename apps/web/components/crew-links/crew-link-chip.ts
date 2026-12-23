@@ -9,7 +9,8 @@ export type ChipPart = { text: string; tone: ChipTone }
  * What to say about one person's link: one main sentence, then any extras.
  *
  * Priority, strongest first: wants to change the answer, link expired, said
- * yes or no, asked, not asked. "Job changed since asked" and the state of the
+ * yes or no, asked, not asked. A yes books nobody, so "Not booked yet" sits
+ * next to it until the producer books them. "Job changed" and the state of the
  * emails come on top, because a producer must see them next to a yes.
  */
 export function chipParts(chip: CrewLinkChip | null, t: TranslateFn, locale: 'en' | 'de'): ChipPart[] {
@@ -35,11 +36,14 @@ export function chipParts(chip: CrewLinkChip | null, t: TranslateFn, locale: 'en
     parts.push({ text: t('cl.chip.notAsked'), tone: 'muted' })
   }
 
-  if (chip.changed && !chip.answer) parts.push({ text: t('cl.chip.changed'), tone: 'warn' })
-  if (chip.answer === 'yes') {
+  if (chip.changed) parts.push({ text: t(chip.answer === 'yes' ? 'cl.chip.changedSinceYes' : 'cl.chip.changed'), tone: 'warn' })
+  if (chip.told === 'filled') parts.push({ text: t('cl.chip.toldFilled', { when: when(chip.told_at) }).trim(), tone: 'muted' })
+  else if (chip.answer === 'yes' && chip.status === 'scheduled') parts.push({ text: t('cl.chip.notBooked'), tone: 'warn' })
+  if (chip.told === 'booked') parts.push({ text: t('cl.chip.toldBooked', { when: when(chip.told_at) }).trim(), tone: 'neutral' })
+  if (chip.answer === 'yes' && chip.status === 'booked') {
     parts.push({ text: chip.updates_on ? t('cl.chip.updatesOn') : t('cl.chip.updatesOff'), tone: chip.updates_on ? 'neutral' : 'muted' })
   }
-  if (chip.answer === 'yes' && chip.call_sheet_revision) {
+  if (chip.status === 'booked' && chip.call_sheet_revision) {
     parts.push(
       chip.call_sheet_acknowledged
         ? { text: t('cl.chip.gotIt', { n: chip.call_sheet_revision }), tone: 'good' }

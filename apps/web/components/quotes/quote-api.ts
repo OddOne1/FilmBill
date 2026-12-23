@@ -33,6 +33,7 @@ export type PickOption = S['PickOption']
 export type EmailDraft = S['EmailDraft']
 export type EmailOut = S['EmailOut']
 export type TextKind = S['DocumentTextOut']['kind']
+export type TextOption = S['TextOption']
 /** The three kinds of document whose wording a company can set (I2 added the last two). */
 export type TextDocumentType = 'quote' | 'invoice' | 'credit_note'
 export type TreeNode = S['TreeNode']
@@ -65,6 +66,7 @@ export function documentApi<D extends QuoteDetail = QuoteDetail>(prefix: string)
     pick: (id: string, body: S['PickRequest']) => api.post<D>(`${prefix}/${id}/lines/pick`, body),
     addAdjustment: (id: string, body: S['AdjustmentIn']) => api.post<D>(`${prefix}/${id}/adjustments`, body),
     removeAdjustment: (id: string, adjustmentId: string) => api.post<D>(`${prefix}/${id}/adjustments/${adjustmentId}/remove`, {}),
+    textOptions: (id: string) => api.get<S['TextOptions']>(`${prefix}/${id}/text-options`),
     preview: (id: string) => api.get<S['PreviewResponse']>(`${prefix}/${id}/preview`),
     draftPdf: (id: string) => api.download(`${prefix}/${id}/draft.pdf`),
     pdf: (id: string) => api.download(`${prefix}/${id}/pdf`),
@@ -86,9 +88,11 @@ export const quoteApi = {
     const text = query.toString()
     return api.get<S['QuoteList']>(`/quotes${text ? `?${text}` : ''}`)
   },
-  options: (projectId: string) => api.get<QuoteOptions>(`/projects/${projectId}/quote-options`),
+  options: (projectId: string, partyId?: string) =>
+    api.get<QuoteOptions>(`/projects/${projectId}/quote-options${partyId ? `?party_id=${partyId}` : ''}`),
   /** Q2: the New quote dialog's defaults when no project is chosen. */
-  optionsWithoutProject: () => api.get<QuoteOptions>('/quote-options'),
+  optionsWithoutProject: (partyId?: string) =>
+    api.get<QuoteOptions>(`/quote-options${partyId ? `?party_id=${partyId}` : ''}`),
   create: (body: S['QuoteCreate']) => api.post<QuoteDetail>('/quotes', body),
   createBudget: (id: string) => api.post<QuoteDetail>(`/quotes/${id}/create-budget`, {}),
   refreshCheck: (id: string) => api.get<RefreshCheck>(`/quotes/${id}/refresh-check`),
@@ -107,6 +111,9 @@ export const quoteApi = {
   texts: () => api.get<DocumentTextList>('/company/document-texts'),
   setText: (language: Language, kind: TextKind, body: string, documentType: TextDocumentType = 'quote') =>
     api.put<DocumentText>(`/company/document-texts/${documentType}/${language}/${kind}`, { body }),
+  addText: (body: S['DocumentTextCreate']) => api.post<DocumentText>('/company/document-texts', body),
+  changeText: (id: string, body: S['DocumentTextUpdate']) => api.patch<DocumentText>(`/company/document-texts/${id}`, body),
+  removeText: (id: string) => api.delete<void>(`/company/document-texts/${id}`),
   previewText: (language: Language, body: string, kind: TextKind = 'intro', documentType: TextDocumentType = 'quote') =>
     api.post<S['DocumentTextPreview']>('/company/document-texts/preview', { language, body, kind, document_type: documentType }),
   /** Q3: the composer's starting point. Sends nothing. */

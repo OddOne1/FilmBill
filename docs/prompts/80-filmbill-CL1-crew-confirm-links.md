@@ -12,6 +12,10 @@ Slices 2–3 (web): the public page `/c/[token]` and the producer's chips, Ask w
 
 Slice 4 (migration 0068, decision D303): approved call sheets. `call_sheet_approvals` and `call_sheet_deliveries`, permission `callsheets.approve`, `GET/POST .../revisions/{n}/approve(/preview|/stop)`, `POST /projects/{id}/crew/{assignment_id}/link/updates`, the crew page's call sheet section (PDF after a yes, "Got it"), the Approve window and badges on the call sheet screen, Celery `callsheet_approvals.run` (delayed, `apply_async(countdown)`) and `.run_due` (every 5 minutes, catches what a restart lost).
 
-Not built: automatic reminders (the manual Remind button exists).
+Change after Mathias's answers (2026-12-23, decision D317): a yes books nobody. New page state `available`; `scheduled` bookings stay so until the producer books; booking sends the approved call sheet (`catch_up_booked` on the single and bulk status routes); a producer's decline or removal shows "You are not booked for this job". No migration.
 
-**Assumptions to confirm** ([Guessing]): yes books straight away; the link lasts 7 days past the last day; German wording uses Sie; the page shows only role, strip, days, call/wrap, place and the producer's contact.
+Outcome emails (2026-12-23, decision D318, migration 0075): "you're booked" and "not this time", from the crew row or for several at once, text shown before sending.
+
+Not built: automatic reminders (backlog L3; the manual Remind button exists).
+
+**Assumptions to confirm** ([Guessing]): the link lasts 7 days past the last day; German wording uses Sie; the page shows only role, strip, days, call/wrap, place and the producer's contact.

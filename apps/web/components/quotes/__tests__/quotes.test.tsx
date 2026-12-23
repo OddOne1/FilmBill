@@ -196,6 +196,46 @@ describe('the quote screen', () => {
     expect(await screen.findByText('Quote AN-2026-0014')).toBeTruthy()
   })
 
+  it('offers the saved texts of a box on a draft and saves the one picked', async () => {
+    const options = [
+      { kind: 'intro', id: null, name: null, body: 'Sehr geehrte Damen und Herren,', is_main: true },
+      { kind: 'intro', id: 't1', name: 'Kurz', body: 'Hallo,', is_main: false },
+      { kind: 'closing', id: null, name: null, body: 'Gruss', is_main: true },
+    ]
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/quotes/q1') return makeQuote() as never
+      if (path === '/quotes/q1/text-options') return { options } as never
+      return { html: '', warnings: [] } as never
+    })
+    vi.mocked(api.patch).mockResolvedValue(makeQuote({ intro_text: 'Hallo,' }) as never)
+    render(<QuoteDetailScreen quoteId="q1" />)
+    const list = (await screen.findByRole('combobox', { name: 'Saved text for Intro text' })) as HTMLSelectElement
+    expect(Array.from(list.options).map((o) => o.textContent)).toEqual(['Built-in text (main)', 'Kurz'])
+    // One saved text only: nothing to pick from.
+    expect(screen.queryByRole('combobox', { name: 'Saved text for Closing text' })).toBeNull()
+    fireEvent.change(list, { target: { value: '1' } })
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/quotes/q1', { intro_text: 'Hallo,' }))
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Intro text' }) as HTMLTextAreaElement).value).toBe('Hallo,'))
+  })
+
+  it('adds a placeholder at the cursor and says what braces become', async () => {
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/quotes/q1') return makeQuote({ closing_text: 'Gruss an ' }) as never
+      if (path === '/quotes/q1/text-options') return { options: [], variables: ['customer_name'] } as never
+      return { html: '', warnings: [] } as never
+    })
+    vi.mocked(api.patch).mockResolvedValue(makeQuote({ closing_text: 'Gruss an {customer_name}' }) as never)
+    render(<QuoteDetailScreen quoteId="q1" />)
+    const chip = await screen.findByRole('button', { name: 'Insert {customer_name}', hidden: true })
+    const box = screen.getByRole('textbox', { name: 'Closing text' }) as HTMLTextAreaElement
+    box.focus()
+    box.setSelectionRange(box.value.length, box.value.length)
+    fireEvent.click(chip)
+    fireEvent.blur(box)
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/quotes/q1', { closing_text: 'Gruss an {customer_name}' }))
+    expect(await screen.findByText(/Words in braces are filled in/)).toBeInTheDocument()
+  })
+
   it('marks a finalized quote sent and shows it in the history', async () => {
     serve(finalizedQuote())
     render(<QuoteDetailScreen quoteId="q1" />)

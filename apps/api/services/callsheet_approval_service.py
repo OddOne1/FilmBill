@@ -9,7 +9,8 @@ The rules, in the order a producer meets them:
   row of its own (`call_sheet_approvals`).
 * **Who gets it by itself:** people who are booked on the sheet's strip, are
   printed on the sheet, hold a live link with *updates on* (a yes by link switches
-  them on; for someone booked by phone a producer switches them on), and have an
+  them on, and they are mailed only once a producer has booked them; for someone
+  booked by phone a producer switches them on), and have an
   email address. Everyone else is *listed* in the approval window with the reason,
   never dropped silently.
 * **Grace period.** `now` waits ten minutes before anything is queued, and a
@@ -19,8 +20,8 @@ The rules, in the order a producer meets them:
 * **Once.** A person is mailed a revision once: `UNIQUE (revision_id, link_id)`
   in `call_sheet_deliveries`. A second approval, a retry, a beat run on top of
   the delayed task, all find the row and skip it.
-* **Late yes.** Someone who says yes (or switches updates on) after a revision
-  went out gets the latest published revision of each sheet that has them on it,
+* **Late booking.** Someone who is booked (or has updates switched on) after a
+  revision went out gets the latest published revision of each sheet that has them on it,
   once, right then.
 """
 
@@ -412,8 +413,19 @@ def due_approvals(db: Session, *, now: Optional[datetime] = None) -> list[uuid.U
     ]
 
 
+def catch_up_booked(db: Session, assignment_rows: list[CrewAssignment]) -> list[tuple[uuid.UUID, str]]:
+    """A producer has just booked these people: `catch_up` for those who hold a
+    link with updates on. No commit."""
+    ids: list[tuple[uuid.UUID, str]] = []
+    for assignment in assignment_rows:
+        link = links.live_link(db, assignment)
+        if link is not None:
+            ids.extend(catch_up(db, link))
+    return ids
+
+
 def catch_up(db: Session, link: CrewLink, *, now: Optional[datetime] = None) -> list[tuple[uuid.UUID, str]]:
-    """A person has just said yes, or switched updates on: queue the latest published revision
+    """A person has just been booked, or switched updates on: queue the latest published revision
     of each sheet of their strip that has them on it, unless they were mailed it. No commit."""
     now = now or datetime.now(timezone.utc)
     if not link.updates_on or link.revoked_at is not None or now > link.expires_at:

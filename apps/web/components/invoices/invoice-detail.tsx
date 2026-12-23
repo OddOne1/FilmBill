@@ -14,6 +14,7 @@ import { saveBlob } from '@/lib/save-file'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
 import { BlurInput } from '../quotes/quote-inputs'
+import { PlaceholderList, TextBoxField, useTextOptions } from '../quotes/text-box-field'
 import { ActionDialog } from '../quotes/quote-dialogs'
 import { DocumentApiContext, LinesEditor } from '../quotes/quote-lines'
 import { AdditionsPanel } from './invoice-additions'
@@ -443,6 +444,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
       <div className="mt-5 grid gap-6 min-[1700px]:grid-cols-[minmax(0,1fr)_minmax(0,36rem)]">
         <div className="min-w-0 space-y-6">
           <HeaderForm
+            api={docApi}
             doc={doc}
             credit={credit}
             editable={editable}
@@ -609,7 +611,9 @@ function HeaderForm({
   editable,
   reason,
   onSave,
+  api,
 }: {
+  api: Pick<DocumentApi, 'textOptions'>
   doc: InvoiceDetail
   credit: boolean
   editable: boolean
@@ -617,6 +621,7 @@ function HeaderForm({
   onSave: (body: Record<string, unknown>) => void
 }) {
   const t = useT()
+  const choices = useTextOptions(api, doc.id, doc.language, editable)
   const text = (key: string) => (next: string) => onSave({ [key]: next.trim() === '' ? null : next })
   const noun = credit ? 'credit note' : 'invoice'
   return (
@@ -683,25 +688,22 @@ function HeaderForm({
             <PaymentTerms quote={doc} editable={editable} onSave={(body) => onSave(body as Record<string, unknown>)} />
           </FullRow>
         )}
+        {editable && (
+          <FullRow>
+            <PlaceholderList variables={choices.variables} />
+          </FullRow>
+        )}
         <FullRow>
-          <Field label={t('quote.introText')}>
-            <BlurInput label={t('quote.introText')} multiline value={doc.intro_text ?? ''} disabled={!editable} onSave={text('intro_text')} />
-          </Field>
+          <TextBoxField kind="intro" label={t('quote.introText')} value={doc.intro_text ?? ''} choices={choices} editable={editable} onSave={text('intro_text')} />
         </FullRow>
         <FullRow>
-          <Field label={t('quote.closingText')}>
-            <BlurInput label={t('quote.closingText')} multiline value={doc.closing_text ?? ''} disabled={!editable} onSave={text('closing_text')} />
-          </Field>
+          <TextBoxField kind="closing" label={t('quote.closingText')} value={doc.closing_text ?? ''} choices={choices} editable={editable} onSave={text('closing_text')} />
         </FullRow>
         <FullRow>
-          <Field label={t('quote.notesText')} hint={t('quote.notesHint')}>
-            <BlurInput label={t('quote.notesText')} multiline value={doc.notes_text ?? ''} disabled={!editable} onSave={text('notes_text')} />
-          </Field>
+          <TextBoxField kind="notes" label={t('quote.notesText')} hint={t('quote.notesHint')} value={doc.notes_text ?? ''} choices={choices} editable={editable} onSave={text('notes_text')} />
         </FullRow>
         <FullRow>
-          <Field label={t('quote.extraText')} hint={t('quote.extraHint')}>
-            <BlurInput label={t('quote.extraText')} multiline value={doc.extra_text ?? ''} disabled={!editable} onSave={text('extra_text')} />
-          </Field>
+          <TextBoxField kind="extra" label={t('quote.extraText')} hint={t('quote.extraHint')} value={doc.extra_text ?? ''} choices={choices} editable={editable} onSave={text('extra_text')} />
         </FullRow>
       </FormGrid>
       <span className="sr-only">{noun}</span>

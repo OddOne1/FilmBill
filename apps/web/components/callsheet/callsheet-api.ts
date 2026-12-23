@@ -26,7 +26,7 @@ export type ApprovalPreview = S['ApprovalPreview']
 export type RevisionDetail = S['RevisionDetail']
 export type CallSheetEvent = S['CallSheetEventResponse']
 export type SentVia = S['MarkSentRequest']['via']
-export type Language = S['CallSheetCreate']['language']
+export type Language = NonNullable<S['CallSheetCreate']['language']>
 
 /** One line of a block's data as the resolver returns it. */
 export interface BoundLine {

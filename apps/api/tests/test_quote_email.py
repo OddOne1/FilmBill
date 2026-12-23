@@ -567,18 +567,19 @@ def test_the_company_edits_the_email_wording_and_the_next_composer_uses_it(pg_cl
     kinds = {(t["language"], t["kind"]) for t in listed["texts"]}
     assert {("de", "email_subject"), ("de", "email_body"), ("en", "email_subject"), ("en", "email_body")} <= kinds
     intro = next(t for t in listed["texts"] if t["kind"] == "intro")
-    assert "number" not in intro["variables"], "the quote's own texts know no number"
+    # The number is filled when the document is printed; who sends an email is not part of it.
+    assert "number" in intro["variables"] and "sender_name" not in intro["variables"]
 
     preview = pg_client.post(
         "/company/document-texts/preview", headers=_h(world),
         json={"language": "en", "kind": "email_body", "body": "{number} from {company_name} by {sender_name}"},
     ).json()
     assert preview["text"] == "AN-2026-014 from YON Studio OG by Owner Tester"
-    # The intro/closing text keeps its four variables: {number} stays as typed.
+    # A document's own text knows the number, and not who sends an email.
     plain = pg_client.post(
-        "/company/document-texts/preview", headers=_h(world), json={"language": "en", "body": "{number}"}
+        "/company/document-texts/preview", headers=_h(world), json={"language": "en", "body": "{number} {sender_name}"}
     ).json()
-    assert plain["text"] == "{number}"
+    assert plain["text"] == "AN-2026-014 {sender_name}"
 
 
 # ─── 4. Who may, and for whom ───────────────────────────────────────────────
@@ -672,3 +673,13 @@ def test_the_document_task_goes_to_the_mail_queue():
 
     route = celery_app.amqp.router.route({}, send_document_email.name)
     assert route["queue"].name == "email_low"
+
+
+def test_a_placeholder_typed_into_the_send_window_is_filled(pg_client, world, s3, gotenberg_stub, mailserver, run_worker):
+    _address(world, world["orf"])
+    quote = _final(pg_client, world)
+    _send(pg_client, world, quote["id"], subject="Angebot {number}", body="An {customer_name}: {total_gross}. {unknown}")
+    message = mailserver.parsed()
+    text_part = message.get_body(("plain",)).get_content()
+    assert f"An ORF Enterprise: € 34.475,74. {{unknown}}" in text_part
+    assert message["Subject"] == f"Angebot {quote['number']}"

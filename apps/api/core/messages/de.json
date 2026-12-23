@@ -166,6 +166,7 @@
   "The additional line is for organisations and departments. For a person, put it in the position instead.": "Die Zusatzzeile gibt es für Organisationen und Abteilungen. Bei einer Person stattdessen die Position eintragen.",
   "Only a person can be a sole proprietor. An organisation is already a business; leave the box unticked.": "Nur eine Person kann Einzelunternehmer:in sein. Eine Organisation ist bereits ein Unternehmen; das Kästchen frei lassen.",
   "A business name is for a person who works as a sole proprietor. For an organisation, use the trading name.": "Ein Firmenname ist für eine Person, die als Einzelunternehmer:in arbeitet. Bei einer Organisation den Handelsnamen verwenden.",
+  "A form of address is for a person. Set it on the person's contact.": "Eine Anrede gibt es nur für Personen. Beim Kontakt der Person eintragen.",
   "This person has a business name but is not marked as a sole proprietor. Tick “Also works as a business”, or clear the business name.": "Diese Person hat einen Firmennamen, ist aber nicht als Einzelunternehmer:in markiert. „Arbeitet auch als Unternehmen“ ankreuzen oder den Firmennamen leeren.",
   "This person has a middle name but no first or last name. Enter at least one of them.": "Diese Person hat einen Zwischennamen, aber weder Vor- noch Nachnamen. Mindestens einen davon eintragen.",
   "This person's name is made from the first, middle and last name. Change those fields instead of the name.": "Der Name dieser Person setzt sich aus Vor-, Zwischen- und Nachname zusammen. Stattdessen diese Felder ändern.",
@@ -334,7 +335,9 @@
   "Payment information": "Zahlungsinformationen",
   "Closing text": "Schlusstext",
   "Signature": "Unterschrift",
-  "Own text": "Eigener Text",
+  "Your company already has a text called “{name}” for this box. Choose another name.": "Ihr Unternehmen hat für dieses Feld schon einen Text namens „{name}“. Wählen Sie einen anderen Namen.",
+    "Your text needs a name and some words. Fill in both.": "Ihr Text braucht einen Namen und einen Inhalt. Füllen Sie beides aus.",
+    "Own text": "Eigener Text",
   "Footer (company, legal, bank)": "Fußzeile (Firma, Rechtliches, Bank)"
  }
 }

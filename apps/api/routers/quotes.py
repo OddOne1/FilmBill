@@ -24,6 +24,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from ..core.i18n import tr
+from ..billing.documents.salutation import greeting
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.document import Document, DocumentText
@@ -38,6 +39,9 @@ from ..schemas.quote import (
     DispatchOut,
     QuoteDeleted,
     DocumentTextIn,
+    TextOptions,
+    DocumentTextUpdate,
+    DocumentTextCreate,
     DocumentTextList,
     DocumentTextOut,
     DocumentTextPreview,
@@ -445,9 +449,21 @@ def list_quotes(
     return QuoteList(quotes=_summaries(db, rows))
 
 
+def _default_language(db: Session, membership: Membership, party_id, project_row) -> str:
+    """The language the New dialogs offer, by the same rule a new document uses."""
+    recipient: dict = {}
+    if party_id is not None:
+        row = service.party(db, membership, party_id)
+        if row is None:
+            _not_found()
+        recipient = service.resolve_recipient(db, membership.company, row)
+    return service._language(None, recipient, membership.company, project_row)
+
+
 @router.get("/projects/{project_id}/quote-options", response_model=QuoteOptions)
 def quote_options(
     project_id: uuid.UUID,
+    party_id: Optional[uuid.UUID] = None,
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_edit),
 ):
@@ -463,15 +479,11 @@ def quote_options(
         .all()
     )
     default_party = None
-    language = None
     if project_row.client_party_id:
         party_row = service.party(db, membership, project_row.client_party_id)
         if party_row is not None and party_row.is_active and party_row.is_customer:
             default_party = party_row.id
-            recipient = service.resolve_recipient(db, membership.company, party_row)
-            language = service._language(None, recipient, membership.company)
-    if language is None:
-        language = service._language(None, {}, membership.company)
+    language = _default_language(db, membership, party_id or default_party, project_row)
     return QuoteOptions(
         budgets=[
             BudgetOption(
@@ -492,9 +504,13 @@ def quote_options(
 
 
 @router.get("/quote-options", response_model=QuoteOptions)
-def quote_options_without_project(membership: Membership = Depends(can_edit)):
+def quote_options_without_project(
+    party_id: Optional[uuid.UUID] = None,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
     """Q2: the New quote dialog without a project: no budgets, the language."""
-    return QuoteOptions(budgets=[], default_party_id=None, default_language=service._language(None, {}, membership.company))
+    return QuoteOptions(budgets=[], default_party_id=None, default_language=_default_language(db, membership, party_id, None))
 
 
 # ─── Create and edit ────────────────────────────────────────────────────────
@@ -775,6 +791,13 @@ def refresh_from_budget(
 # ─── Preview and PDFs ───────────────────────────────────────────────────────
 
 
+@router.get("/quotes/{quote_id}/text-options", response_model=TextOptions)
+def text_options(quote_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    """The texts this quote's boxes can take, in its language."""
+    doc = _quote(db, membership, quote_id)
+    return TextOptions(options=service.text_options(db, doc), variables=list(service.variables_for("intro", doc.type)))
+
+
 @router.get("/quotes/{quote_id}/preview", response_model=PreviewResponse)
 def preview(quote_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
     """The HTML the PDF is made from. A draft is rendered now, with its
@@ -1040,16 +1063,22 @@ def revise_quote(
 # ─── The company's intro and closing texts ──────────────────────────────────
 
 
-def _text_row(db: Session, membership: Membership, document_type: str, language: str, kind: str) -> Optional[DocumentText]:
-    return (
-        db.query(DocumentText)
-        .filter(
-            DocumentText.company_id == membership.company_id,
-            DocumentText.document_type == document_type,
-            DocumentText.language == language,
-            DocumentText.kind == kind,
-        )
-        .first()
+def _text_rows(db: Session, membership: Membership, document_type: str, language: str, kind: str) -> list[DocumentText]:
+    return service.text_templates(db, membership.company_id, language, kind, document_type)
+
+
+def _main_row(db: Session, membership: Membership, document_type: str, language: str, kind: str) -> Optional[DocumentText]:
+    rows = _text_rows(db, membership, document_type, language, kind)
+    return rows[0] if rows and rows[0].is_main else None
+
+
+def _text_out(row: Optional[DocumentText], document_type: str, language: str, kind: str, *, is_main: bool) -> DocumentTextOut:
+    return DocumentTextOut(
+        document_type=document_type, language=language, kind=kind,
+        body=row.body if row is not None else service.built_in_text(language, kind, document_type),
+        is_default=row is None, id=row.id if row is not None else None,
+        name=row.name if row is not None else None, is_main=is_main,
+        variables=list(service.variables_for(kind, document_type)),
     )
 
 
@@ -1060,19 +1089,36 @@ def _check_text_key(document_type: str, language: str, kind: str) -> None:
 
 @router.get("/company/document-texts", response_model=DocumentTextList)
 def document_texts(db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    """For every box: the main text first (the built-in one while the company
+    has not made one its own), then its other templates."""
     texts = []
     for document_type in TEXT_TYPES:
         for language in ("de", "en"):
             for kind in TEXT_KINDS:
-                row = _text_row(db, membership, document_type, language, kind)
-                texts.append(
-                    DocumentTextOut(
-                        document_type=document_type, language=language, kind=kind,
-                        body=row.body if row is not None else service.DEFAULT_TEXTS_BY_TYPE[document_type][(language, kind)],
-                        is_default=row is None, variables=list(service.variables_for(kind, document_type)),
-                    )
-                )
+                rows = _text_rows(db, membership, document_type, language, kind)
+                if not (rows and rows[0].is_main):
+                    texts.append(_text_out(None, document_type, language, kind, is_main=True))
+                texts.extend(_text_out(row, document_type, language, kind, is_main=row.is_main) for row in rows)
     return DocumentTextList(texts=texts, variables=list(service.TEXT_VARIABLES))
+
+
+def _audit_text(db: Session, membership: Membership, request: Request, action: str, row_id, before, after) -> None:
+    audit.record(
+        db, _actor(request, membership), None, action, before, after,
+        entity_type="document_texts", entity_id=row_id, company_id=membership.company_id,
+    )
+
+
+def _text_values(row: DocumentText) -> dict:
+    return {"name": row.name, "body": row.body, "is_main": row.is_main}
+
+
+def _free_name(rows: list[DocumentText], wanted: str) -> str:
+    taken = {row.name for row in rows}
+    name, n = wanted, 2
+    while name in taken:
+        name, n = f"{wanted} {n}", n + 1
+    return name
 
 
 @router.put("/company/document-texts/{document_type}/{language}/{kind}", response_model=DocumentTextOut)
@@ -1085,41 +1131,139 @@ def set_document_text(
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_edit),
 ):
-    """Set a template. An empty body goes back to the built-in text. Only new
-    drafts use it; a quote already made keeps the text it was given."""
+    """Set the main text of a box. An empty body goes back to the built-in
+    text. Only new drafts use it; a document already made keeps its own."""
     _check_text_key(document_type, language, kind)
-    row = _text_row(db, membership, document_type, language, kind)
+    row = _main_row(db, membership, document_type, language, kind)
     text = body.body.strip()
     before = {"body": row.body} if row is not None else None
     row_id = row.id if row is not None else None
     if not text:
         if row is not None:
             db.delete(row)
+            row = None
     elif row is None:
         row = DocumentText(
             company_id=membership.company_id, document_type=document_type, language=language, kind=kind, body=text,
+            name=_free_name(_text_rows(db, membership, document_type, language, kind), "Standard"), is_main=True,
         )
         db.add(row)
     else:
         row.body = text
     db.flush()
-    audit.record(
-        db, _actor(request, membership), None, "document_text.updated", before, {"body": text or None},
-        entity_type="document_texts", entity_id=row.id if row is not None else row_id,
-        company_id=membership.company_id,
-    )
+    _audit_text(db, membership, request, "document_text.updated", row.id if row is not None else row_id, before, {"body": text or None})
     db.commit()
-    return DocumentTextOut(
-        document_type=document_type, language=language, kind=kind,
-        body=text or service.DEFAULT_TEXTS_BY_TYPE[document_type][(language, kind)], is_default=not text,
-        variables=list(service.variables_for(kind, document_type)),
+    return _text_out(row, document_type, language, kind, is_main=True)
+
+
+def _check_name_free(db: Session, membership: Membership, row_id, document_type: str, language: str, kind: str, name: str) -> None:
+    if any(t.name == name and t.id != row_id for t in _text_rows(db, membership, document_type, language, kind)):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            tr("Your company already has a text called “{name}” for this box. Choose another name.", name=name),
+        )
+
+
+def _own_text(db: Session, membership: Membership, text_id: uuid.UUID) -> DocumentText:
+    row = (
+        db.query(DocumentText)
+        .filter(DocumentText.company_id == membership.company_id, DocumentText.id == text_id)
+        .first()
     )
+    if row is None:
+        _not_found()
+    return row
+
+
+@router.post("/company/document-texts", response_model=DocumentTextOut, status_code=status.HTTP_201_CREATED)
+def add_document_text(
+    body: DocumentTextCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """One more template for a box. It becomes the main one only when told."""
+    _check_text_key(body.document_type, body.language, body.kind)
+    name, text = body.name.strip(), body.body.strip()
+    if not name or not text:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("Your text needs a name and some words. Fill in both."))
+    _check_name_free(db, membership, None, body.document_type, body.language, body.kind, name)
+    row = DocumentText(
+        company_id=membership.company_id, document_type=body.document_type, language=body.language,
+        kind=body.kind, name=name, body=text, is_main=False,
+    )
+    db.add(row)
+    db.flush()
+    _audit_text(db, membership, request, "document_text.created", row.id, None, _text_values(row))
+    db.commit()
+    return _text_out(row, body.document_type, body.language, body.kind, is_main=False)
+
+
+@router.patch("/company/document-texts/{text_id}", response_model=DocumentTextOut)
+def change_document_text(
+    text_id: uuid.UUID,
+    body: DocumentTextUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    row = _own_text(db, membership, text_id)
+    before = _text_values(row)
+    if body.name is not None:
+        name = body.name.strip()
+        if not name:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("Your text needs a name and some words. Fill in both."))
+        _check_name_free(db, membership, row.id, row.document_type, row.language, row.kind, name)
+        row.name = name
+    if body.body is not None:
+        if not body.body.strip():
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("Your text needs a name and some words. Fill in both."))
+        row.body = body.body.strip()
+    if body.is_main and not row.is_main:
+        previous = _main_row(db, membership, row.document_type, row.language, row.kind)
+        if previous is not None:
+            previous.is_main = False
+            db.flush()
+        row.is_main = True
+    db.flush()
+    _audit_text(db, membership, request, "document_text.updated", row.id, before, _text_values(row))
+    db.commit()
+    return _text_out(row, row.document_type, row.language, row.kind, is_main=row.is_main)
+
+
+@router.delete("/company/document-texts/{text_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_document_text(
+    text_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """Removing the main text puts the built-in one back in its place.
+    Documents keep the words they were given."""
+    row = _own_text(db, membership, text_id)
+    before = _text_values(row)
+    row_id = row.id
+    db.delete(row)
+    db.flush()
+    _audit_text(db, membership, request, "document_text.removed", row_id, before, None)
+    db.commit()
 
 
 @router.post("/company/document-texts/preview", response_model=DocumentTextPreview)
 def preview_document_text(body: DocumentTextPreviewIn, membership: Membership = Depends(can_edit)):
     """The template filled with sample values, as the settings screen shows it."""
+    last_name = "Muster" if body.language == "de" else "Example"
     sample = {
+        "salutation": greeting({"salutation": "ms", "last_name": last_name}, body.language),
+        "first_name": "Anna",
+        "last_name": last_name,
+        "customer_number": "K-1001",
+        "document_date": service.quote_labels.fmt_date(date.today(), body.language),
+        "reference": "PO-4711",
+        "service_period": service.quote_labels.fmt_date(date.today(), body.language),
+        "total_net": service.quote_labels.fmt_money("1000.00", "EUR", body.language),
+        "total_vat": service.quote_labels.fmt_money("200.00", "EUR", body.language),
+        "total_gross": service.quote_labels.fmt_money("1200.00", "EUR", body.language),
         "customer_name": "Muster GmbH" if body.language == "de" else "Example Ltd",
         "project_name": "Sommerkampagne" if body.language == "de" else "Summer campaign",
         "valid_until": service.quote_labels.fmt_date(date.today(), body.language),

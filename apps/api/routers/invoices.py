@@ -70,6 +70,7 @@ from ..schemas.quote import (
     PickOptions,
     PickRequest,
     PreviewResponse,
+    TextOptions,
     EmailDraft,
     SendEmailRequest,
 )
@@ -324,6 +325,12 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
         return _detail(db, membership, doc)
 
     # ─── Preview, PDFs, finalize ────────────────────────────────────────────
+
+    @router.get(item + "/text-options", response_model=TextOptions, name=f"text_options_{doc_type}")
+    def text_options(doc_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+        """The texts this document's boxes can take, in its language."""
+        doc = _doc(db, membership, doc_id, doc_type)
+        return TextOptions(options=service.text_options(db, doc), variables=list(service.variables_for("intro", doc.type)))
 
     @router.get(item + "/preview", response_model=PreviewResponse, name=f"preview_{doc_type}")
     def preview(doc_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):

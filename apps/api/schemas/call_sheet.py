@@ -29,7 +29,8 @@ class CallSheetCreate(BaseModel):
     days: Optional[list[dt.date]] = Field(default=None, max_length=120)
     #: A company sheet layout to start from; omitted = the standard call sheet.
     layout_id: Optional[uuid.UUID] = None
-    language: Language = "en"
+    #: Omitted = the project's main language, else English.
+    language: Optional[Language] = None
     include_scheduled: bool = False
     name: Optional[str] = Field(default=None, max_length=120)
 

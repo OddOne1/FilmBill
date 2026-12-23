@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input'
 import {
   EMPTY_PERSON_NAME,
   PersonNameFields,
+  SalutationField,
+  type Salutation,
   hasPersonName,
   personNamePayload,
   type PersonName,
@@ -137,6 +139,7 @@ export function HierarchyTab({
 
 interface PersonDraft extends PersonName {
   title: string
+  salutation: Salutation
   position: string
   email: string
   phone: string
@@ -146,6 +149,7 @@ interface PersonDraft extends PersonName {
 const EMPTY_PERSON: PersonDraft = {
   ...EMPTY_PERSON_NAME,
   title: '',
+  salutation: '',
   position: '',
   email: '',
   phone: '',
@@ -184,6 +188,7 @@ function AddChildDialog({
               parent_id: parent.id,
               ...personNamePayload(person),
               title: person.title.trim() || null,
+              salutation: person.salutation || null,
               position: person.position.trim() || null,
               email: person.email.trim() || null,
               phone: person.phone.trim() || null,
@@ -230,6 +235,7 @@ function AddChildDialog({
 
       {kind === 'person' ? (
         <>
+          <SalutationField value={person.salutation} onChange={(salutation) => setPerson({ ...person, salutation })} />
           <label className="block text-xs font-medium text-text-secondary">
             {t('ct.h.titleField')}
             <Input

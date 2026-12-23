@@ -31,6 +31,7 @@ import { CrewLinkBar } from '../crew-link-controls'
 import { AskEveryone } from '../ask-everyone'
 import { chipParts } from '../crew-link-chip'
 import { copyText } from '../copy-text'
+import { outcomeFor } from '../outcome'
 import type { AskCompose, CrewAssignment, CrewLinkChip } from '@/types'
 
 const t = ((key: string, params?: Record<string, string | number>) =>
@@ -51,7 +52,7 @@ function chip(overrides: Partial<CrewLinkChip> = {}): CrewLinkChip {
   return {
     assignment_id: 'a1', party_id: 'anna', status: 'scheduled', has_link: false, asked_at: null, asked_via: null, answer: null,
     answered_at: null, reason: null, change_requested: false, updates_on: false, expired: false, changed: false,
-    call_sheet_revision: null, call_sheet_acknowledged: false,
+    call_sheet_revision: null, call_sheet_acknowledged: false, told: null, told_at: null,
     ...overrides,
   }
 }
@@ -94,12 +95,35 @@ describe('chips', () => {
     expect(copied.text).toContain('cl.chip.askedCopied')
   })
 
-  it('puts a yes in green with the state of the emails, and a no with its reason', () => {
-    const yes = chipParts(chip({ has_link: true, answer: 'yes', answered_at: '2026-12-19T10:00:00Z', updates_on: true }), t, 'en')
-    expect(yes[0]).toMatchObject({ tone: 'good' })
-    expect(yes.map((p) => p.text)).toContain('cl.chip.updatesOn')
-    const no = chipParts(chip({ has_link: true, answer: 'no', answered_at: '2026-12-19T10:00:00Z', reason: 'On another set' }), t, 'en')
+  it('puts a yes in green and says Not booked yet until the person is booked', () => {
+    const said = chip({ has_link: true, answer: 'yes', answered_at: '2026-12-19T10:00:00Z', updates_on: true })
+    const open = chipParts(said, t, 'en')
+    expect(open[0]).toMatchObject({ tone: 'good' })
+    expect(open.map((p) => p.text)).toContain('cl.chip.notBooked')
+    // Nobody unbooked gets call sheets, so the chip must not claim they do.
+    expect(open.map((p) => p.text)).not.toContain('cl.chip.updatesOn')
+
+    const booked = chipParts({ ...said, status: 'booked' }, t, 'en').map((p) => p.text)
+    expect(booked).toContain('cl.chip.updatesOn')
+    expect(booked).not.toContain('cl.chip.notBooked')
+  })
+
+  it('warns when the job changed after a yes, and shows a no with its reason', () => {
+    const stale = chipParts(chip({ has_link: true, answer: 'yes', changed: true }), t, 'en')
+    expect(stale.map((p) => p.text)).toContain('cl.chip.changedSinceYes')
+    const no = chipParts(chip({ has_link: true, status: 'declined', answer: 'no', answered_at: '2026-12-19T10:00:00Z', reason: 'On another set' }), t, 'en')
     expect(no.map((p) => p.text).join(' ')).toContain('On another set')
+    expect(no.map((p) => p.text)).not.toContain('cl.chip.notBooked')
+  })
+
+  it('offers the call sheet email switch to a booked person with a link, answered or not', () => {
+    const show = (c: CrewLinkChip) => render(<CrewLinkBar projectId="p1" assignment={assignment()} chip={c} canEdit onChanged={vi.fn()} />)
+    const saidYes = show(chip({ has_link: true, answer: 'yes' }))
+    expect(screen.queryByTestId('crew-link-updates')).not.toBeInTheDocument()
+    saidYes.unmount()
+    // Booked by phone: no answer by link, and still the producer can switch them on.
+    show(chip({ has_link: true, status: 'booked' }))
+    expect(screen.getByTestId('crew-link-updates')).toBeInTheDocument()
   })
 
   it('a wish to change the answer outranks the answer, and a changed job warns beside "asked"', () => {
@@ -316,5 +340,72 @@ describe('Ask everyone who is scheduled', () => {
     await user.click(within(list).getByLabelText('Ask Ben Wolf'))
     await user.click(screen.getByRole('button', { name: 'Ask 2 people' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('1 of 2 emails are on their way. Ben Wolf could not be asked')
+  })
+})
+
+describe('after choosing: telling people whether they got the job', () => {
+  const booked = assignment({ id: 'a1', party_name: 'Anna Huber', status: 'booked' })
+  const open = assignment({ id: 'a2', party_id: 'ben', party_name: 'Ben Wolf' })
+  const fresh = assignment({ id: 'a3', party_id: 'cleo', party_name: 'Cleo Lang' })
+  const said = (extra: Partial<CrewLinkChip> = {}) => chip({ has_link: true, answer: 'yes', answered_at: '2026-12-19T10:00:00Z', ...extra })
+
+  it('offers "booked" to a booked person, "not this time" to one who answered, and nothing to one never asked', () => {
+    expect(outcomeFor(booked, said())).toBe('booked')
+    expect(outcomeFor(booked, chip({ told: 'booked' }))).toBeNull()
+    expect(outcomeFor(open, said())).toBe('filled')
+    expect(outcomeFor(open, said({ told: 'filled' }))).toBeNull()
+    expect(outcomeFor(open, chip({ has_link: true, answer: 'no', asked_at: '2026-12-18T10:00:00Z' }))).toBeNull()
+    expect(outcomeFor(fresh, chip())).toBeNull()
+  })
+
+  it('shows what was emailed on the chip, instead of "Not booked yet"', () => {
+    const texts = chipParts(said({ told: 'filled', told_at: '2026-12-20T10:00:00Z' }), t, 'en').map((p) => p.text).join(' ')
+    expect(texts).toContain('cl.chip.toldFilled')
+    expect(texts).not.toContain('cl.chip.notBooked')
+  })
+
+  it('opens the window from the row, needs no link in "not this time", and sends it as that', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.post).mockImplementation(async (path: string) => {
+      if (path.includes('/ask/compose?kind=filled')) {
+        return compose({ to: ['ben@example.com'], subject: 'Not this time', body: 'Hi Ben, not this time.' })
+      }
+      return undefined
+    })
+    render(<CrewLinkBar projectId="p1" assignment={open} chip={said({ assignment_id: 'a2' })} canEdit onChanged={vi.fn()} />)
+    expect(screen.queryByTestId('crew-link-tell-booked')).not.toBeInTheDocument()
+    await user.click(screen.getByTestId('crew-link-tell-filled'))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByDisplayValue('Not this time')
+    // The link buttons belong to asking, not to this message.
+    expect(within(dialog).queryByTestId('crew-link-copy')).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Send email' }))
+    await waitFor(() => expect(posts().some(([path]) => String(path).endsWith('/crew/a2/ask'))).toBe(true))
+    expect(posts().find(([path]) => String(path).endsWith('/crew/a2/ask'))![1]).toMatchObject({ kind: 'filled', body: 'Hi Ben, not this time.' })
+  })
+
+  it('tells several at once: each row says which message, its text can be read, only the ticked are sent', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.post).mockImplementation(async (path: string) => {
+      if (path.includes('/a1/ask/compose?kind=booked')) return compose({ to: ['anna@example.com'], subject: 'You are booked', body: 'Anna, booked.' })
+      if (path.includes('/a2/ask/compose?kind=filled')) return compose({ to: ['ben@example.com'], subject: 'Not this time', body: 'Ben, not this time.' })
+      return undefined
+    })
+    const chips = (id: string) => (id === 'a3' ? chip() : said({ assignment_id: id, status: id === 'a1' ? 'booked' : 'scheduled' }))
+    render(<AskEveryone mode="outcome" projectId="p1" assignments={[booked, open, fresh]} chipFor={chips} onDone={vi.fn()} />)
+    await user.click(screen.getByTestId('crew-link-tell-all'))
+    const list = await screen.findByTestId('crew-link-all-list')
+    await within(list).findByText('ben@example.com')
+    expect(within(list).queryByText('Cleo Lang')).not.toBeInTheDocument()
+    expect(within(list).getByText('Anna, booked.')).toBeInTheDocument()
+    expect(within(list).getByText('Ben, not this time.')).toBeInTheDocument()
+    expect(within(list).getAllByRole('checkbox').every((b) => !(b as HTMLInputElement).checked)).toBe(true)
+
+    await user.click(within(list).getByLabelText('Email Ben Wolf'))
+    await user.click(screen.getByRole('button', { name: 'Email 1 person' }))
+    await waitFor(() => expect(posts().some(([path]) => String(path).endsWith('/crew/a2/ask'))).toBe(true))
+    const sent = posts().filter(([path]) => /\/ask$/.test(String(path)))
+    expect(sent).toHaveLength(1)
+    expect(sent[0][1]).toMatchObject({ kind: 'filled' })
   })
 })

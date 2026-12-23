@@ -12,6 +12,7 @@ import { LOCALE_NAMES } from '@/lib/i18n'
 import type { AskCompose, CrewAssignment, CrewLinkChip, CrewLinkInfo } from '@/types'
 import { chipParts, type ChipTone } from './crew-link-chip'
 import { copyText } from './copy-text'
+import { outcomeFor, type Outcome } from './outcome'
 
 const TONE: Record<ChipTone, string> = {
   neutral: 'bg-bg-tertiary text-text-secondary',
@@ -43,10 +44,18 @@ export function CrewLinkChips({ chip }: { chip: CrewLinkChip | null }) {
   )
 }
 
+const DIALOG_WORDS = {
+  ask: { title: 'cl.dialog.title', description: 'cl.dialog.description' },
+  remind: { title: 'cl.dialog.remindTitle', description: 'cl.dialog.description' },
+  booked: { title: 'cl.dialog.bookedTitle', description: 'cl.dialog.bookedDescription' },
+  filled: { title: 'cl.dialog.filledTitle', description: 'cl.dialog.filledDescription' },
+} as const
+
 /**
- * The review window for asking one person by email (CL1). The producer sees
- * and may edit everything that will be sent, the link must stay in the text,
- * and nothing leaves until Send is pressed.
+ * The review window for one email to one person (CL1): asking them, reminding
+ * them, or telling them the outcome. The producer sees and may edit everything
+ * that will be sent and nothing leaves until Send is pressed. In the two that
+ * ask for an answer the link must stay in the text.
  */
 export function AskDialog({
   open,
@@ -60,7 +69,7 @@ export function AskDialog({
   onOpenChange: (open: boolean) => void
   projectId: string
   assignment: CrewAssignment
-  kind: 'ask' | 'remind'
+  kind: 'ask' | 'remind' | Outcome
   onQueued: () => void | Promise<void>
 }) {
   const t = useT()
@@ -94,6 +103,7 @@ export function AskDialog({
     }
   }, [open, base, kind, t])
 
+  const asking = kind === 'ask' || kind === 'remind'
   const recipients = [...to, ...parseAddresses(toText)]
   const why = !draft
     ? error
@@ -105,7 +115,7 @@ export function AskDialog({
         ? t('cl.dialog.whySubject')
         : !body.trim()
           ? t('cl.dialog.whyBody')
-          : !body.includes(draft.link)
+          : asking && !body.includes(draft.link)
             ? t('cl.dialog.whyLink')
             : null
   const addable = (draft?.suggestions ?? []).filter((s) => !recipients.some((r) => r.toLowerCase() === s.address.toLowerCase()))
@@ -129,15 +139,15 @@ export function AskDialog({
       open={open}
       onOpenChange={onOpenChange}
       wide
-      title={kind === 'remind' ? t('cl.dialog.remindTitle', { name }) : t('cl.dialog.title', { name })}
-      description={t('cl.dialog.description', { name })}
+      title={t(DIALOG_WORDS[kind].title, { name })}
+      description={t(DIALOG_WORDS[kind].description, { name })}
       action={t('cl.dialog.send')}
       busyLabel={t('cl.dialog.sending')}
       why={why}
       onConfirm={() => void send()}
       error={error}
       busy={busy}
-      extraActions={draft ? <CopyButtons projectId={projectId} assignment={assignment} compact /> : undefined}
+      extraActions={draft && asking ? <CopyButtons projectId={projectId} assignment={assignment} compact /> : undefined}
     >
       <div className="space-y-3">
         {draft?.warnings.map((w) => (
@@ -168,7 +178,7 @@ export function AskDialog({
         <Field label={t('cl.dialog.subject')}>
           <input aria-label={t('cl.dialog.subject')} className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} />
         </Field>
-        <Field label={t('cl.dialog.message')} hint={t('cl.dialog.linkKept')}>
+        <Field label={t('cl.dialog.message')} hint={asking ? t('cl.dialog.linkKept') : undefined}>
           <AutoGrowTextarea
             aria-label={t('cl.dialog.message')}
             className={cn(fieldClass, 'h-auto min-h-[12rem] resize-y py-2 leading-relaxed')}
@@ -275,14 +285,16 @@ export function CrewLinkBar({
   onChanged: () => void | Promise<void>
 }) {
   const t = useT()
-  const [dialog, setDialog] = React.useState<'ask' | 'remind' | null>(null)
+  const [dialog, setDialog] = React.useState<'ask' | 'remind' | Outcome | null>(null)
   const [confirming, setConfirming] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [note, setNote] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const asked = Boolean(chip?.asked_at)
   const answered = Boolean(chip?.answer)
-  const remindable = asked && !answered && !chip?.expired
+  // A yes for a job that has changed since is open again.
+  const remindable = asked && (!answered || Boolean(chip?.changed)) && !chip?.expired
+  const outcome = outcomeFor(assignment, chip)
 
   const newLink = async () => {
     setBusy(true)
@@ -325,8 +337,13 @@ export function CrewLinkBar({
               {t('cl.remind')}
             </button>
           )}
+          {outcome && (
+            <button type="button" data-testid={`crew-link-tell-${outcome}`} className={SMALL_BUTTON} onClick={() => setDialog(outcome)}>
+              {t(outcome === 'booked' ? 'cl.tellBooked' : 'cl.tellFilled')}
+            </button>
+          )}
           <CopyButtons projectId={projectId} assignment={assignment} compact onDone={onChanged} />
-          {chip?.has_link && chip.answer === 'yes' && (
+          {chip?.has_link && chip.status === 'booked' && (
             <button type="button" data-testid="crew-link-updates" className={SMALL_BUTTON} disabled={busy} onClick={() => void setUpdates(!chip.updates_on)}>
               {chip.updates_on ? t('cl.updates.turnOff') : t('cl.updates.turnOn')}
             </button>

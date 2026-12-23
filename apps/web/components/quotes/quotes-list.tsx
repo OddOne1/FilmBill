@@ -26,6 +26,7 @@ import {
 } from './quote-api'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
 import { useT } from '@/components/shared/i18n-provider'
+import { useStartingLanguage } from './use-starting-language'
 
 export function StatusBadge({ status, withdrawn }: { status: string; withdrawn?: boolean }) {
   const words = useQuoteWords()
@@ -310,7 +311,7 @@ export function CreateQuoteDialog({
   const [customers, setCustomers] = React.useState<{ id: string; name: string }[]>([])
   const [chosenBudget, setChosenBudget] = React.useState('')
   const [partyId, setPartyId] = React.useState('')
-  const [language, setLanguage] = React.useState<Language>('de')
+  const [language, setLanguage] = useStartingLanguage(open, projectId, partyId)
   const [viewMode, setViewMode] = React.useState<'lines' | 'groups'>('lines')
   const [stopId, setStopId] = React.useState('')
   const [busy, setBusy] = React.useState(false)
@@ -333,7 +334,6 @@ export function CreateQuoteDialog({
       .then((o) => {
         if (!live) return
         setOptions(o)
-        setLanguage(o.default_language)
         setPartyId((current) => current || o.default_party_id || '')
         const preferred = o.budgets.find((b) => b.id === budgetId) ?? o.budgets[0]
         setChosenBudget(preferred?.id ?? '')
@@ -507,7 +507,7 @@ export function NewQuoteDialog({
   const [projects, setProjects] = React.useState<{ id: string; name: string }[]>([])
   const [partyId, setPartyId] = React.useState('')
   const [projectId, setProjectId] = React.useState('')
-  const [language, setLanguage] = React.useState<Language>('de')
+  const [language, setLanguage] = useStartingLanguage(open, projectId, partyId)
   const [title, setTitle] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -536,7 +536,6 @@ export function NewQuoteDialog({
     ;(projectId ? quoteApi.options(projectId) : quoteApi.optionsWithoutProject())
       .then((o) => {
         if (!live) return
-        setLanguage(o.default_language)
         if (o.default_party_id) setPartyId((current) => current || o.default_party_id || '')
       })
       .catch(() => undefined)

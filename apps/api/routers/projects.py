@@ -184,6 +184,7 @@ def _project_response(
         notes=project.notes,
         stop_label=project.stop_label,
         stop_label_plural=project.stop_label_plural,
+        language=project.language,
         base_hours=project.base_hours,
         overtime_all_in=project.overtime_all_in,
         time_tracking=project.time_tracking,
@@ -298,6 +299,7 @@ def create_project(
             description=body.description,
             status=body.status,
             notes=body.notes,
+            language=body.language,
             actor=audit.actor_from(request, membership=membership),
         )
     except project_service.ProjectError as error:

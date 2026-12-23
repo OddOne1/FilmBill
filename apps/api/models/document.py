@@ -42,6 +42,8 @@ from datetime import date, datetime
 from typing import Any, Optional
 
 from sqlalchemy import (
+    false as sa_false,
+    text as sql_text,
     DDL,
     BigInteger,
     Boolean,
@@ -505,7 +507,9 @@ class DocumentPayment(CompanyScoped, Base):
 
 
 class DocumentText(CompanyScoped, Base):
-    """A company's intro or closing text per document type × language."""
+    """A company's text template for one box of a document type, in one
+    language. Several can exist; the `is_main` one is what a new document
+    starts with, and without one the built-in text is used."""
 
     __tablename__ = "document_texts"
 
@@ -514,12 +518,18 @@ class DocumentText(CompanyScoped, Base):
     language: Mapped[str] = mapped_column(String(2), nullable=False)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    name: Mapped[str] = mapped_column(String(80), nullable=False, server_default="Standard")
+    is_main: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=sa_false())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
     __table_args__ = (
-        UniqueConstraint("company_id", "document_type", "language", "kind", name="uq_document_texts_key"),
+        UniqueConstraint("company_id", "document_type", "language", "kind", "name", name="uq_document_texts_name"),
+        Index(
+            "uq_document_texts_main", "company_id", "document_type", "language", "kind",
+            unique=True, postgresql_where=sql_text("is_main"),
+        ),
         CheckConstraint(_in("language", DOCUMENT_LANGUAGES), name="ck_document_texts_language"),
         CheckConstraint(_in("kind", TEXT_KINDS), name="ck_document_texts_kind"),
     )

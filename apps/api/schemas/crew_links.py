@@ -6,7 +6,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-State = Literal["ask", "yes", "no", "cancelled", "expired"]
+#: `available` is a yes that nobody has booked yet; `yes` is booked.
+State = Literal["ask", "available", "yes", "no", "cancelled", "expired"]
 
 
 # ─── The public page ────────────────────────────────────────────────────────
@@ -56,7 +57,7 @@ class CrewLinkPage(BaseModel):
     reason: Optional[str] = None
     change_requested: bool = False
     updates_on: bool = False
-    #: Only after a yes: the latest approved call sheet(s) with this person on them.
+    #: Only for a booked person: the latest approved call sheet(s) with this person on them.
     call_sheets: list[CrewLinkSheet] = []
 
 
@@ -103,6 +104,9 @@ class CrewLinkChip(BaseModel):
     #: The latest approved call sheet revision with this person on it, and whether they pressed "Got it" for it.
     call_sheet_revision: Optional[int] = None
     call_sheet_acknowledged: bool = False
+    #: The outcome they were emailed: "you're booked", or "not this time".
+    told: Optional[Literal["booked", "filled"]] = None
+    told_at: Optional[dt.datetime] = None
 
 
 class CrewLinkChips(BaseModel):
@@ -128,7 +132,7 @@ class AskRequest(BaseModel):
     to: list[str] = Field(max_length=10)
     subject: str = Field(max_length=300)
     body: str = Field(max_length=6000)
-    kind: Literal["ask", "remind"] = "ask"
+    kind: Literal["ask", "remind", "booked", "filled"] = "ask"
 
 
 class AskQueued(BaseModel):

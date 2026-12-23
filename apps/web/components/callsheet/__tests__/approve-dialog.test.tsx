@@ -143,7 +143,7 @@ describe('Approve window', () => {
 
 const chip = (extra: Partial<CrewLinkChip>): CrewLinkChip =>
   ({
-    assignment_id: 'a1', has_link: true, answer: 'yes', answered_at: '2026-07-01T10:00:00Z', asked_at: '2026-07-01T09:00:00Z',
+    assignment_id: 'a1', status: 'booked', has_link: true, answer: 'yes', answered_at: '2026-07-01T10:00:00Z', asked_at: '2026-07-01T09:00:00Z',
     asked_via: 'email', changed: false, change_requested: false, expired: false, updates_on: true, reason: null,
     call_sheet_revision: null, call_sheet_acknowledged: false, ...extra,
   }) as CrewLinkChip
@@ -159,7 +159,7 @@ describe('the producer chip knows who pressed Got it', () => {
     expect(parts.some((p) => p.text.startsWith('cl.chip.notGotIt:'))).toBe(true)
   })
   it('does not hold a person who said no to a Got it they could never press', () => {
-    const parts = chipParts(chip({ answer: 'no', call_sheet_revision: 2 }), t, 'en')
+    const parts = chipParts(chip({ status: 'declined', answer: 'no', call_sheet_revision: 2 }), t, 'en')
     expect(parts.some((p) => p.text.includes('otIt'))).toBe(false)
   })
   it('says nothing about call sheets before any was mailed', () => {

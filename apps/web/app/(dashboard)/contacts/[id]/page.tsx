@@ -14,6 +14,8 @@ import { UnavailabilitySection } from './unavailability'
 import { PartyBookingsTab } from './bookings-tab'
 import {
   PersonNameFields,
+  SalutationField,
+  type Salutation,
   personNamePayload,
 } from '@/components/shared/person-name-fields'
 import { Input } from '@/components/ui/input'
@@ -310,6 +312,13 @@ function Inherited({
   )
 }
 
+const SALUTATION_LABEL: Record<Salutation, MessageKey> = {
+  '': 'ct.pn.salutationNone',
+  mr: 'ct.pn.salutationMr',
+  ms: 'ct.pn.salutationMs',
+  neutral: 'ct.pn.salutationNeutral',
+}
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-4 border-b border-border py-2 text-sm last:border-0">
@@ -341,6 +350,7 @@ function BasicsTab({
     last_name: party.last_name ?? '',
     name_addition: party.name_addition ?? '',
     title: party.title ?? '',
+    salutation: (party.salutation ?? '') as Salutation,
     is_sole_proprietor: party.is_sole_proprietor ?? false,
     business_name: party.business_name ?? '',
     register_number: party.register_number ?? '',
@@ -367,6 +377,7 @@ function BasicsTab({
       last_name: party.last_name ?? '',
       name_addition: party.name_addition ?? '',
       title: party.title ?? '',
+      salutation: (party.salutation ?? '') as Salutation,
       is_sole_proprietor: party.is_sole_proprietor ?? false,
       business_name: party.business_name ?? '',
       register_number: party.register_number ?? '',
@@ -394,6 +405,7 @@ function BasicsTab({
         ? {
             ...personNamePayload(draft),
             title: draft.title || null,
+            salutation: draft.salutation || null,
             position: draft.position || null,
             // P1b-4 part 2. One record, person and business at once. The
             // business name is cleared with the box, so an unticked person
@@ -434,6 +446,7 @@ function BasicsTab({
         <Row label={t('cd.b.name')}>{party.name}</Row>
         {isPerson ? (
           <>
+            <Row label={t('ct.pn.salutation')}>{t(SALUTATION_LABEL[(party.salutation ?? '') as Salutation])}</Row>
             <Row label={t('cd.b.title')}>{party.title ?? '—'}</Row>
             <Row label={t('cd.b.position')}>{party.position ?? '—'}</Row>
             {party.is_sole_proprietor && (
@@ -481,6 +494,7 @@ function BasicsTab({
     <div className="space-y-4">
       {isPerson ? (
         <>
+          <SalutationField value={draft.salutation} onChange={(salutation) => setDraft({ ...draft, salutation })} />
           <label className="block text-xs font-medium text-text-secondary">
             {t('cd.b.titleField')}
             <Input

@@ -338,6 +338,7 @@ describe('names (P1b-4)', () => {
         middle_name: 'Maximilian',
         last_name: 'Reisinger',
         title: null,
+        salutation: null,
         position: 'DoP',
         parent_id: null,
       }),

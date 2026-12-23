@@ -385,18 +385,20 @@ export function CrewConfirmPage({ token, initialLang }: { token: string; initial
       </>
     )
   } else {
-    // yes or no: the answer is in, the link now only tells the producer.
+    // available, booked or no: the answer is in, the link now only tells the producer.
+    // `yes` is booked; only a booked person gets call sheets, the calendar entry and the email switch.
     const yes = page.state === 'yes'
+    const available = page.state === 'available'
     content = (
       <>
         <Notice
-          title={yes ? copy.yesTitle : copy.noTitle}
-          body={yes ? copy.yesBody : copy.noBody}
+          title={yes ? copy.yesTitle : available ? copy.availableTitle : copy.noTitle}
+          body={yes ? copy.yesBody(page.company_name) : available ? copy.availableBody(page.company_name) : copy.noBody}
         />
         {page.answered_at && (
           <p className="text-base text-text-secondary">{copy.answeredOn(whenLabel(page.answered_at, language))}</p>
         )}
-        {yes && <Job page={page} lang={language} copy={copy} />}
+        {(yes || available) && <Job page={page} lang={language} copy={copy} />}
         {yes && (
           <CallSheets
             page={page}

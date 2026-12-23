@@ -95,6 +95,10 @@ export function ProjectDetailsForm({
           {project.start_date}
           {project.end_date ? ` – ${project.end_date}` : ''}
         </dd>
+        <dt className="text-text-tertiary">{t('projects.fLanguage')}</dt>
+        <dd className="text-text-primary">
+          {project.language ? t(project.language === 'de' ? 'docs.german' : 'docs.english') : t('projects.languageNotSet')}
+        </dd>
         <dt className="text-text-tertiary">{t('projects.fDescription')}</dt>
         <dd className="text-text-primary">{project.description || '—'}</dd>
         <dt className="text-text-tertiary">{t('projects.fNotes')}</dt>
@@ -159,7 +163,20 @@ export function ProjectDetailsForm({
           </span>
         )}
       </label>
-      <div />
+      <label className="text-xs text-text-secondary">
+        {t('projects.fLanguage')}
+        <select
+          aria-label={t('projects.fLanguage')}
+          value={String(value('language'))}
+          onChange={(e) => setDraft({ ...draft, language: (e.target.value || null) as ProjectUpdate['language'] })}
+          className="mt-1 block w-full rounded-md border border-border bg-bg-primary px-2 py-1.5 text-sm text-text-primary"
+        >
+          <option value="">{t('projects.languageNotSet')}</option>
+          <option value="de">{t('docs.german')}</option>
+          <option value="en">{t('docs.english')}</option>
+        </select>
+        <span className="mt-1 block text-text-tertiary">{t('projects.languageHint')}</span>
+      </label>
       <label className="text-xs text-text-secondary">
         {t('projects.startDate')}
         <Input
