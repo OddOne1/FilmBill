@@ -1,14 +1,14 @@
 """A project's main language (DD2).
 
-Revision ID: 0077_project_language
-Revises: 0076_party_salutation
+Revision ID: 0078_project_language
+Revises: 0077_party_salutation
 """
 
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0077_project_language"
-down_revision = "0076_party_salutation"
+revision = "0078_project_language"
+down_revision = "0077_party_salutation"
 branch_labels = None
 depends_on = None
 
