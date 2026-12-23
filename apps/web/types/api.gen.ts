@@ -14447,12 +14447,8 @@ export interface components {
              * @default false
              */
             include_scheduled: boolean;
-            /**
-             * Language
-             * @default en
-             * @enum {string}
-             */
-            language: "en" | "de";
+            /** Language */
+            language?: ("de" | "en") | null;
             /** Layout Id */
             layout_id?: string | null;
             /** Name */
@@ -23243,6 +23239,8 @@ export interface components {
             description?: string | null;
             /** End Date */
             end_date?: string | null;
+            /** Language */
+            language?: ("de" | "en") | null;
             /** Name */
             name: string;
             /** Notes */
@@ -23628,6 +23626,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Language */
+            language?: ("de" | "en") | null;
             /** Name */
             name: string;
             /** Notes */
@@ -23692,6 +23692,8 @@ export interface components {
             description?: string | null;
             /** End Date */
             end_date?: string | null;
+            /** Language */
+            language?: ("de" | "en") | null;
             /** Name */
             name?: string | null;
             /** Notes */
@@ -44204,7 +44206,9 @@ export interface operations {
     };
     quote_options_projects__project_id__quote_options_get: {
         parameters: {
-            query?: never;
+            query?: {
+                party_id?: string | null;
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };
@@ -45612,7 +45616,9 @@ export interface operations {
     };
     quote_options_without_project_quote_options_get: {
         parameters: {
-            query?: never;
+            query?: {
+                party_id?: string | null;
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };

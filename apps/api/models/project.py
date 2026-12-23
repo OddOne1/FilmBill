@@ -201,6 +201,9 @@ class Project(CompanyScoped, Base):
     #: word. Free text on purpose: the production decides the word.
     stop_label: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     stop_label_plural: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    #: The project's main language: its documents, call sheets and crew emails
+    #: start in it. None = follow the contact, then the company.
+    language: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
     #: Time tracker (TT1). The hours of a normal working day on this project;
     #: what is worked beyond it is overtime. `overtime_all_in` = the contracts
     #: are all-in: hours are still counted, nothing is ever overtime.
@@ -244,6 +247,7 @@ class Project(CompanyScoped, Base):
         UniqueConstraint(
             "company_id", "project_number", name="uq_projects_company_number"
         ),
+        CheckConstraint("language IS NULL OR language IN ('de', 'en')", name="ck_projects_language"),
         Index("ix_projects_company_status", "company_id", "status"),
         Index("ix_projects_company_client", "company_id", "client_party_id"),
     )

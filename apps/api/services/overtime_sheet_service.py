@@ -232,7 +232,7 @@ def create_sheet(db: Session, membership, project: Project, *, stop_id: Optional
     if not groups:
         raise SheetError("There are no days with overtime left for this part of the project. Reload the page; somebody may have made the sheet already.")
     group = groups[0]
-    german = membership.company.default_language == "de"
+    german = (project.language or membership.company.default_language) == "de"
     place = group.stop.name if group.stop else project.name
     sheet = OvertimeSheet(
         company_id=membership.company_id, project_id=project.id, stop_id=stop_id,

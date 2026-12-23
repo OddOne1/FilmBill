@@ -296,7 +296,7 @@ def create_sheet(db: Session, membership, project_row: Project, body: dict, *, a
     block = strip(db, membership, project_row, block_id) if block_id else None
     if block is None:
         raise LookupError("strip")
-    language = _language(body.get("language") or "en")
+    language = _language(body.get("language") or project_row.language or "en")
     days = _days(db, block, body.get("days"))
     layout_id = body.get("layout_id")
     theme_id = None

@@ -811,3 +811,13 @@ def test_a_sheet_of_a_strip_in_a_stop_carries_the_stop_in_its_title(pg_client, w
     world["strip"].stop_id = None
     db.commit()
     assert "1000m · Call sheet" in _preview(pg_client, world, sheet["id"])["html"]
+
+
+def test_a_new_sheet_starts_in_the_projects_language(pg_client, world):
+    set_language = pg_client.patch(f"/projects/{world['project'].id}", headers=_h(world), json={"language": "de"})
+    assert set_language.status_code == 200, set_language.text
+    response = pg_client.post(
+        f"/projects/{world['project'].id}/call-sheets", headers=_h(world), json={"block_id": str(world["strip"].id)}
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["language"] == "de"

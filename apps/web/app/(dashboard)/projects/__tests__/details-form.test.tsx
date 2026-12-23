@@ -6,6 +6,7 @@ import { fireEvent } from '@testing-library/react'
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }) }))
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(async () => null), post: vi.fn(), patch: vi.fn() }, ApiError: class extends Error {} }))
 
+import { api } from '@/lib/api'
 import { ProjectDetailsForm } from '../[id]/details-form'
 
 const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -57,5 +58,26 @@ describe('ProjectDetailsForm', () => {
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(find('stop-label-singular')!.value).toBe('Drehblock')
     expect(find('stop-label-plural')!.value).toBe('Drehblöcke')
+  })
+
+  it('saves the project’s main language, and clears it again', async () => {
+    env.IS_REACT_ACT_ENVIRONMENT = false
+    const project = { id: 'p1', updated_at: 'x', status: 'draft', project_type: 'commercial', language: 'de' }
+    vi.mocked(api.patch).mockResolvedValue(project as never)
+    const box = document.body.appendChild(document.createElement('div'))
+    root = createRoot(box)
+    root.render(
+      <ProjectDetailsForm project={project as never} canEdit canViewParties={false} onSaved={() => {}} words={{ word: 'Stop', words: 'Stops' } as never} />,
+    )
+    const select = () => box.querySelector<HTMLSelectElement>('select[aria-label="Main language"]')!
+    const save = () => [...box.querySelectorAll('button')].find((b) => /save/i.test(b.textContent ?? ''))!
+    await vi.waitFor(() => expect(select().value).toBe('de'))
+    for (const [picked, sent] of [['en', 'en'], ['', null]] as const) {
+      vi.mocked(api.patch).mockClear()
+      fireEvent.change(select(), { target: { value: picked } })
+      await vi.waitFor(() => expect(save().disabled).toBe(false))
+      fireEvent.click(save())
+      await vi.waitFor(() => expect(api.patch).toHaveBeenCalledWith('/projects/p1', { language: sent }))
+    }
   })
 })

@@ -1104,11 +1104,15 @@ def _payment_terms(recipient: dict, language: str) -> tuple[str, Optional[str]]:
 # ─── Create ─────────────────────────────────────────────────────────────────
 
 
-def _language(value: Optional[str], recipient: dict, company: Company) -> str:
+def _language(value: Optional[str], recipient: dict, company: Company, project_row: Optional[Project] = None) -> str:
+    """The language a new document starts in: the one asked for, else the
+    project's main language, else the contact's, else the company's."""
     if value in DOCUMENT_LANGUAGES:
         return value
     if value:
         raise QuoteError("Choose German or English as the quote's language.")
+    if project_row is not None and project_row.language in DOCUMENT_LANGUAGES:
+        return project_row.language
     party_language = (recipient.get("language") or "")[:2]
     if party_language in DOCUMENT_LANGUAGES:
         return party_language
@@ -1247,7 +1251,7 @@ def create(
     elif budget_row is not None:
         # A quote made from a budget is listed where the budget is.
         stop_row = db.get(ProjectStop, budget_row.stop_id) if budget_row.stop_id else None
-    lang = _language(language, recipient, company)
+    lang = _language(language, recipient, company, project_row)
     subject = _clean(title, what="subject", limit=255)
     terms_choice, terms_text = _payment_terms(recipient, lang)
     new_id = uuid.uuid4()

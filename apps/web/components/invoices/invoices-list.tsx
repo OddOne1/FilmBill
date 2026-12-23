@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import type { PartyPage, ProjectPage } from '@/types'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
 import { useT } from '@/components/shared/i18n-provider'
+import { useStartingLanguage } from '@/components/quotes/use-starting-language'
 import { StopCell, type StopColumn } from '@/components/stops/stop-picker'
 import { matchesStop } from '@/lib/stops'
 import {
@@ -246,7 +247,7 @@ export function NewInvoiceDialog({
   const [projects, setProjects] = React.useState<{ id: string; name: string }[]>([])
   const [partyId, setPartyId] = React.useState('')
   const [projectId, setProjectId] = React.useState(presetProjectId ?? '')
-  const [language, setLanguage] = React.useState<'de' | 'en'>('de')
+  const [language, setLanguage] = useStartingLanguage(open, projectId, partyId)
   const [title, setTitle] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)

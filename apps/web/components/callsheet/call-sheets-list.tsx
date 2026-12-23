@@ -11,6 +11,7 @@ import { Field, fieldClass } from '@/components/design/fields'
 import { designApi, errorText, type LayoutSummary } from '@/components/design/design-api'
 import { callSheetApi, shortDay, type CallSheetSummary, type Language } from './callsheet-api'
 import type { components } from '@/types/api.gen'
+import type { Project } from '@/types'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
 import { api } from '@/lib/api'
 import { matchesStop } from '@/lib/stops'
@@ -180,6 +181,7 @@ export function NewCallSheetDialog({
   const [ticked, setTicked] = React.useState<string[]>([])
   const [layoutId, setLayoutId] = React.useState('')
   const [language, setLanguage] = React.useState<Language>('en')
+  const languagePicked = React.useRef(false)
   const [includeScheduled, setIncludeScheduled] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -201,6 +203,24 @@ export function NewCallSheetDialog({
       .then((r) => setLayouts(r.layouts.filter((l) => l.kind === 'sheet')))
       .catch(() => setLayouts([]))
   }, [open, projectId, t])
+
+  // The project's main language; without one, English. A language picked here stays.
+  React.useEffect(() => {
+    if (!open) {
+      languagePicked.current = false
+      return
+    }
+    let live = true
+    api
+      .get<Project>(`/projects/${projectId}`)
+      .then((project) => {
+        if (live && !languagePicked.current) setLanguage(project?.language ?? 'en')
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [open, projectId])
 
   const strip = strips?.find((s) => s.id === stripId)
   const days = strip?.days ?? []
@@ -298,7 +318,7 @@ export function NewCallSheetDialog({
             </select>
           </Field>
           <Field label={t('cs.d.language')} hint={t('cs.d.languageHint')}>
-            <select className={fieldClass} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+            <select className={fieldClass} value={language} onChange={(e) => { languagePicked.current = true; setLanguage(e.target.value as Language) }}>
               <option value="en">{t('cs.lang.en')}</option>
               <option value="de">{t('cs.lang.de')}</option>
             </select>
