@@ -40,7 +40,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, Optional, Sequence
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -953,8 +953,9 @@ def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
     return names + ("due_date", "payment_request") if (email and document_type == INVOICE) else names
 
 
-def text_template(db: Session, company_id, language: str, kind: str, document_type: str = QUOTE) -> str:
-    row = (
+def text_templates(db: Session, company_id, language: str, kind: str, document_type: str = QUOTE) -> list[DocumentText]:
+    """The company's templates for one box in one language, main one first."""
+    return (
         db.query(DocumentText)
         .filter(
             DocumentText.company_id == company_id,
@@ -962,9 +963,41 @@ def text_template(db: Session, company_id, language: str, kind: str, document_ty
             DocumentText.language == language,
             DocumentText.kind == kind,
         )
-        .first()
+        .order_by(DocumentText.is_main.desc(), DocumentText.name)
+        .all()
     )
-    return row.body if row is not None else DEFAULT_TEXTS_BY_TYPE.get(document_type, DEFAULT_TEXTS)[(language, kind)]
+
+
+def built_in_text(language: str, kind: str, document_type: str = QUOTE) -> str:
+    return DEFAULT_TEXTS_BY_TYPE.get(document_type, DEFAULT_TEXTS)[(language, kind)]
+
+
+def text_template(db: Session, company_id, language: str, kind: str, document_type: str = QUOTE) -> str:
+    """What a new document starts with: the main template, else the built-in text."""
+    rows = text_templates(db, company_id, language, kind, document_type)
+    if rows and rows[0].is_main:
+        return rows[0].body
+    return built_in_text(language, kind, document_type)
+
+
+def text_options(db: Session, doc: Document) -> list[dict]:
+    """The texts each box of this document can take, filled in, in the
+    document's language. The main one comes first; `name` is None for the
+    built-in text, which is the main one while no template is."""
+    values = text_values(db, doc)
+    out = []
+    for kind in DOCUMENT_TEXT_KINDS:
+        rows = text_templates(db, doc.company_id, doc.language, kind, doc.type)
+        entries = [(row.id, row.name, row.body, row.is_main) for row in rows]
+        if not (rows and rows[0].is_main):
+            built_in = built_in_text(doc.language, kind, doc.type)
+            if built_in or rows:
+                entries.insert(0, (None, None, built_in, True))
+        out.extend(
+            {"kind": kind, "id": id_, "name": name, "body": fill_text(body, values), "is_main": is_main}
+            for id_, name, body, is_main in entries
+        )
+    return out
 
 
 def fill_text(template: str, values: dict[str, str], variables: tuple[str, ...] = TEXT_VARIABLES) -> str:
@@ -1237,9 +1270,11 @@ def create(
     return doc
 
 
-def _fill_texts(db: Session, doc: Document, project_row: Optional[Project] = None) -> None:
+def _fill_texts(
+    db: Session, doc: Document, project_row: Optional[Project] = None, *, kinds: Sequence[str] = DOCUMENT_TEXT_KINDS
+) -> None:
     values = text_values(db, doc, project_row)
-    for kind in DOCUMENT_TEXT_KINDS:
+    for kind in kinds:
         text = fill_text(text_template(db, doc.company_id, doc.language, kind, doc.type), values)
         setattr(doc, f"{kind}_text", text or None)
 
@@ -1271,16 +1306,18 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
     editable(doc)
     before = audit.snapshot(doc, HEADER_AUDITED)
     company = membership.company
-    texts_were_default = False
+    untouched: list[str] = []
     if "language" in changes and changes["language"] != doc.language:
         if changes["language"] not in DOCUMENT_LANGUAGES:
             raise QuoteError(f"Choose German or English as the {noun(doc)}'s language.")
+        # A box still holding one of the old language's texts follows the new
+        # language; one changed by hand stays as it is.
         values = text_values(db, doc)
-        texts_were_default = all(
-            (getattr(doc, f"{kind}_text") or "")
-            == fill_text(text_template(db, doc.company_id, doc.language, kind, doc.type), values)
-            for kind in DOCUMENT_TEXT_KINDS
-        )
+        for kind in DOCUMENT_TEXT_KINDS:
+            offered = [t.body for t in text_templates(db, doc.company_id, doc.language, kind, doc.type)]
+            offered.append(text_template(db, doc.company_id, doc.language, kind, doc.type))
+            if (getattr(doc, f"{kind}_text") or "") in [fill_text(body, values) for body in offered]:
+                untouched.append(kind)
         doc.language = changes["language"]
     if "party_id" in changes and changes["party_id"] != doc.party_id:
         row = _check_customer(party(db, membership, changes["party_id"]))
@@ -1336,8 +1373,7 @@ def update_header(db: Session, membership, doc: Document, changes: dict, *, acto
             raise QuoteError(f"Say why the whole {noun(doc)} uses a different tax code. The reason is kept in the audit log.")
         doc.tax_override_code = code
         doc.tax_override_reason = reason if code else None
-    if texts_were_default:
-        _fill_texts(db, doc)
+    _fill_texts(db, doc, kinds=[k for k in untouched if f"{k}_text" not in changes])
     propose_lines(db, company, doc, active_lines(db, doc))
     after = audit.snapshot(doc, HEADER_AUDITED)
     action = act(doc, "tax_override") if before.get("tax_override_code") != after.get("tax_override_code") else act(doc, "updated")

@@ -3,6 +3,7 @@
 # See that file for why this is a snapshot rather than a grep.
 DELETE /catalog/categories/{category_id}
 DELETE /company/bank-accounts/{bank_account_id}
+DELETE /company/document-texts/{text_id}
 DELETE /company/members/{membership_id}
 DELETE /dashboard
 DELETE /me/calendar/connections/{connection_id}
@@ -66,6 +67,7 @@ GET /credit-notes/{doc_id}/finalize-check
 GET /credit-notes/{doc_id}/pdf
 GET /credit-notes/{doc_id}/pick-options
 GET /credit-notes/{doc_id}/preview
+GET /credit-notes/{doc_id}/text-options
 GET /credit-notes/{doc_id}/xrechnung.xml
 GET /crew
 GET /crew/availability
@@ -118,6 +120,7 @@ GET /invoices/{doc_id}/pdf
 GET /invoices/{doc_id}/pick-options
 GET /invoices/{doc_id}/preview
 GET /invoices/{doc_id}/reminder-draft
+GET /invoices/{doc_id}/text-options
 GET /invoices/{doc_id}/xrechnung.xml
 GET /locations
 GET /locations/{location_id}
@@ -181,6 +184,7 @@ GET /quotes/{quote_id}/pdf
 GET /quotes/{quote_id}/pick-options
 GET /quotes/{quote_id}/preview
 GET /quotes/{quote_id}/refresh-check
+GET /quotes/{quote_id}/text-options
 GET /recurring-invoices
 GET /setup/status
 GET /site-settings
@@ -211,6 +215,7 @@ PATCH /catalog/rental-factor-groups/{group_id}
 PATCH /catalog/units/{unit_id}
 PATCH /company
 PATCH /company/bank-accounts/{bank_account_id}
+PATCH /company/document-texts/{text_id}
 PATCH /company/members/{membership_id}
 PATCH /company/number-series/{series_id}
 PATCH /company/tax/classes/{tax_class_id}
@@ -341,6 +346,7 @@ POST /catalog/rental-factor-groups
 POST /catalog/units
 POST /companies
 POST /company/bank-accounts
+POST /company/document-texts
 POST /company/document-texts/preview
 POST /company/members
 POST /company/number-series

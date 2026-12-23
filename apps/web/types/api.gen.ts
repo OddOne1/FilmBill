@@ -3122,10 +3122,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Document Texts */
+        /**
+         * Document Texts
+         * @description For every box: the main text first (the built-in one while the company
+         *     has not made one its own), then its other templates.
+         */
         get: operations["document_texts_company_document_texts_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Document Text
+         * @description One more template for a box. It becomes the main one only when told.
+         */
+        post: operations["add_document_text_company_document_texts_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3162,8 +3170,8 @@ export interface paths {
         get?: never;
         /**
          * Set Document Text
-         * @description Set a template. An empty body goes back to the built-in text. Only new
-         *     drafts use it; a quote already made keeps the text it was given.
+         * @description Set the main text of a box. An empty body goes back to the built-in
+         *     text. Only new drafts use it; a document already made keeps its own.
          */
         put: operations["set_document_text_company_document_texts__document_type___language___kind__put"];
         post?: never;
@@ -3171,6 +3179,28 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/company/document-texts/{text_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Document Text
+         * @description Removing the main text puts the built-in one back in its place.
+         *     Documents keep the words they were given.
+         */
+        delete: operations["remove_document_text_company_document_texts__text_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Document Text */
+        patch: operations["change_document_text_company_document_texts__text_id__patch"];
         trace?: never;
     };
     "/company/members": {
@@ -4300,6 +4330,26 @@ export interface paths {
          *     sends it, and the document's `emails` list says what happened.
          */
         post: operations["send_email_credit_note_credit_notes__doc_id__send_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/credit-notes/{doc_id}/text-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Text Options Credit Note
+         * @description The texts this document's boxes can take, in its language.
+         */
+        get: operations["text_options_credit_note_credit_notes__doc_id__text_options_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6729,6 +6779,26 @@ export interface paths {
          *     invoice's Emails list and reminder level say what happened.
          */
         post: operations["send_reminder_invoices__doc_id__send_reminder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{doc_id}/text-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Text Options Invoice
+         * @description The texts this document's boxes can take, in its language.
+         */
+        get: operations["text_options_invoice_invoices__doc_id__text_options_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10482,6 +10552,26 @@ export interface paths {
          *     sends it, and the quote's `emails` list says what happened.
          */
         post: operations["send_email_quotes__quote_id__send_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/text-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Text Options
+         * @description The texts this quote's boxes can take, in its language.
+         */
+        get: operations["text_options_quotes__quote_id__text_options_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -17272,6 +17362,28 @@ export interface components {
              */
             version: number;
         };
+        /** DocumentTextCreate */
+        DocumentTextCreate: {
+            /** Body */
+            body: string;
+            /**
+             * Document Type
+             * @enum {string}
+             */
+            document_type: "quote" | "invoice" | "credit_note";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "intro" | "closing" | "notes" | "extra" | "email_subject" | "email_body";
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "de" | "en";
+            /** Name */
+            name: string;
+        };
         /** DocumentTextIn */
         DocumentTextIn: {
             /** Body */
@@ -17290,8 +17402,15 @@ export interface components {
             body: string;
             /** Document Type */
             document_type: string;
+            /** Id */
+            id?: string | null;
             /** Is Default */
             is_default: boolean;
+            /**
+             * Is Main
+             * @default true
+             */
+            is_main: boolean;
             /**
              * Kind
              * @enum {string}
@@ -17302,6 +17421,8 @@ export interface components {
              * @enum {string}
              */
             language: "de" | "en";
+            /** Name */
+            name?: string | null;
             /**
              * Variables
              * @default []
@@ -17334,6 +17455,15 @@ export interface components {
              * @enum {string}
              */
             language: "de" | "en";
+        };
+        /** DocumentTextUpdate */
+        DocumentTextUpdate: {
+            /** Body */
+            body?: string | null;
+            /** Is Main */
+            is_main?: true | null;
+            /** Name */
+            name?: string | null;
         };
         /** DunningSettingsIn */
         DunningSettingsIn: {
@@ -26221,6 +26351,30 @@ export interface components {
             /** Transport */
             transport?: string | null;
         };
+        /**
+         * TextOption
+         * @description A text one box of a document can take, already filled in.
+         */
+        TextOption: {
+            /** Body */
+            body: string;
+            /** Id */
+            id?: string | null;
+            /** Is Main */
+            is_main: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "intro" | "closing" | "notes" | "extra" | "email_subject" | "email_body";
+            /** Name */
+            name?: string | null;
+        };
+        /** TextOptions */
+        TextOptions: {
+            /** Options */
+            options: components["schemas"]["TextOption"][];
+        };
         /** TextStyle */
         TextStyle: {
             /**
@@ -32320,6 +32474,41 @@ export interface operations {
             };
         };
     };
+    add_document_text_company_document_texts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTextCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_document_text_company_document_texts_preview_post: {
         parameters: {
             query?: never;
@@ -32371,6 +32560,74 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DocumentTextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_document_text_company_document_texts__text_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                text_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_document_text_company_document_texts__text_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                text_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTextUpdate"];
             };
         };
         responses: {
@@ -34410,6 +34667,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    text_options_credit_note_credit_notes__doc_id__text_options_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOptions"];
                 };
             };
             /** @description Validation Error */
@@ -39188,6 +39478,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReminderQueued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    text_options_invoice_invoices__doc_id__text_options_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOptions"];
                 };
             };
             /** @description Validation Error */
@@ -46691,6 +47014,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    text_options_quotes__quote_id__text_options_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOptions"];
                 };
             };
             /** @description Validation Error */

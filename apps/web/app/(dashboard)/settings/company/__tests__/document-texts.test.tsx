@@ -80,6 +80,35 @@ describe('document texts', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('keeps several texts per box: adds one, makes it the main one, deletes another', async () => {
+    const main = { ...rows[0], id: 'm1', name: 'Standard', is_main: true, is_default: false }
+    const other = { ...rows[0], id: 'o1', name: 'SEPA', body: 'direct debit', is_main: false, is_default: false }
+    vi.mocked(api.get).mockResolvedValue({ texts: [main, other], variables: [] } as never)
+    vi.mocked(api.patch).mockResolvedValue({ ...other, is_main: true } as never)
+    ;(api as any).delete = vi.fn().mockResolvedValue(undefined)
+    render(<DocumentTextsPage />)
+    expect(await screen.findByRole('textbox', { name: 'Intro text, English: SEPA' })).toHaveProperty('value', 'direct debit')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use as main text: Intro text, English: SEPA' }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/company/document-texts/o1', { is_main: true }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this text: Intro text, English: SEPA' }))
+    await waitFor(() => expect((api as any).delete).toHaveBeenCalledWith('/company/document-texts/o1'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add another text: Intro text, English' }))
+    const add = screen.getByRole('button', { name: 'Add' })
+    expect(add).toHaveProperty('disabled', true)
+    expect(screen.getByText('Give it a name and a text.')).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Short' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Text of the new template' }), { target: { value: 'Hi.' } })
+    fireEvent.click(add)
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/company/document-texts', {
+        document_type: 'quote', language: 'en', kind: 'intro', name: 'Short', body: 'Hi.',
+      }),
+    )
+  })
+
   it('puts a clicked variable at the cursor, replacing a selection, and carries one when dragged', async () => {
     render(<DocumentTextsPage />)
     fireEvent.click(await screen.findByRole('tab', { name: 'Invoices' }))
