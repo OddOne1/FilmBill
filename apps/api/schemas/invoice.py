@@ -45,6 +45,8 @@ class InvoiceUpdate(_Strict):
     payment_terms_text: Optional[str] = None
     intro_text: Optional[str] = None
     closing_text: Optional[str] = None
+    notes_text: Optional[str] = None
+    extra_text: Optional[str] = None
     reference: Optional[str] = None
     contact_user_id: Optional[uuid.UUID] = None
     contact_text: Optional[str] = None

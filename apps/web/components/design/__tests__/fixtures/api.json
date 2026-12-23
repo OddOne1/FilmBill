@@ -1353,6 +1353,12 @@
         "zone": "body"
       },
       {
+        "label": "Own text",
+        "movable": true,
+        "type": "custom_text",
+        "zone": "body"
+      },
+      {
         "label": "Footer (company, legal, bank)",
         "movable": false,
         "type": "footer_columns",

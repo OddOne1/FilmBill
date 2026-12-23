@@ -48,6 +48,8 @@ class QuoteUpdate(_Strict):
     payment_terms_text: Optional[str] = None
     intro_text: Optional[str] = None
     closing_text: Optional[str] = None
+    notes_text: Optional[str] = None
+    extra_text: Optional[str] = None
     reference: Optional[str] = None
     contact_user_id: Optional[uuid.UUID] = None
     contact_text: Optional[str] = None
@@ -425,6 +427,8 @@ class QuoteDetail(QuoteSummary):
     payment_terms_printed: Optional[str] = None
     intro_text: Optional[str] = None
     closing_text: Optional[str] = None
+    notes_text: Optional[str] = None
+    extra_text: Optional[str] = None
     reference: Optional[str] = None
     contact_user_id: Optional[uuid.UUID] = None
     contact_text: Optional[str] = None
@@ -525,7 +529,7 @@ class QuoteOptions(BaseModel):
     default_language: Language
 
 
-TextKind = Literal["intro", "closing", "email_subject", "email_body"]
+TextKind = Literal["intro", "closing", "notes", "extra", "email_subject", "email_body"]
 
 
 class DocumentTextOut(BaseModel):

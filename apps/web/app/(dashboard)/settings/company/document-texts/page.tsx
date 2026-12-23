@@ -12,11 +12,11 @@ import type { MessageKey } from '@/lib/i18n/keys'
 import { quoteApi, type DocumentText, type Language, type TextDocumentType, type TextKind } from '@/components/quotes/quote-api'
 
 /**
- * Settings → Company → Document texts (Q1, Q3, I2): the intro and closing text
- * a new quote, invoice or credit note starts with, and the subject and text of
+ * Settings → Company → Document texts (Q1, Q3, I2): the texts a new quote,
+ * invoice or credit note starts with, and the subject and text of
  * the email it goes out with, per language, with the variables filled in.
  *
- * A document copies its intro and closing text when it is made; changing a
+ * A document copies its texts when it is made; changing a
  * template here changes the next one, never one already made. The email
  * wording is read when the composer opens. An empty box goes back to the
  * built-in text.
@@ -33,7 +33,11 @@ export default function DocumentTextsPage() {
   const [chosen, setChosen] = React.useState<Partial<Record<TextDocumentType, Language>>>({})
 
   React.useEffect(() => {
+    // A fresh page load (the designer's "Edit preset text" opens one) gets here
+    // before the company is known; asking then only fetches an error.
+    if (!activeCompanyId) return
     let live = true
+    setError(null)
     quoteApi
       .texts()
       .then((r) => {

@@ -209,7 +209,10 @@ describe('how blocks look and where their words come from', () => {
   it('links the blocks with preset texts to them, for someone who may change them', async () => {
     render(<DocumentsTab canEdit canEditTexts />)
     await screen.findByTestId('letter-canvas', undefined, WAIT)
-    for (const block of ['Introduction', 'Closing text']) {
+    fireEvent.click(screen.getByRole('button', { name: 'Own text' }))
+    // Added below the table: the standard page does not have it.
+    expect(within(screen.getByTestId('zone-below')).getByTestId('block-custom_text')).toBeInTheDocument()
+    for (const block of ['Introduction', 'Legal notes', 'Closing text', 'Own text']) {
       const link = screen.getByRole('link', { name: `Edit preset text of ${block} (new tab)` })
       expect(link).toHaveAttribute('href', '/settings/company/document-texts')
       expect(link).toHaveAttribute('target', '_blank')

@@ -693,6 +693,16 @@ function HeaderForm({
             <BlurInput label={t('quote.closingText')} multiline value={doc.closing_text ?? ''} disabled={!editable} onSave={text('closing_text')} />
           </Field>
         </FullRow>
+        <FullRow>
+          <Field label={t('quote.notesText')} hint={t('quote.notesHint')}>
+            <BlurInput label={t('quote.notesText')} multiline value={doc.notes_text ?? ''} disabled={!editable} onSave={text('notes_text')} />
+          </Field>
+        </FullRow>
+        <FullRow>
+          <Field label={t('quote.extraText')} hint={t('quote.extraHint')}>
+            <BlurInput label={t('quote.extraText')} multiline value={doc.extra_text ?? ''} disabled={!editable} onSave={text('extra_text')} />
+          </Field>
+        </FullRow>
       </FormGrid>
       <span className="sr-only">{noun}</span>
     </section>

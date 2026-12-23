@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 
 vi.mock('@/lib/api', () => ({
   api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn() },
@@ -12,6 +12,7 @@ vi.mock('@/lib/api', () => ({
 
 import { api } from '@/lib/api'
 import DocumentTextsPage from '../document-texts/page'
+import { useCompanyStore } from '@/stores/company-store'
 import { seed } from '../../../../../components/quotes/__tests__/quote-fixtures'
 
 /**
@@ -61,6 +62,22 @@ describe('document texts', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Credit notes' }))
     expect(within(screen.getByRole('tabpanel', { name: 'Credit notes' })).getByRole('textbox', { name: 'Credit note Intro text, English' })).toBeTruthy()
+  })
+
+  it('asks for the texts only once the company is known, so a fresh tab shows no error', async () => {
+    const companyId = useCompanyStore.getState().activeCompanyId
+    useCompanyStore.setState({ activeCompanyId: null })
+    // The server refuses the request without a company, as this does.
+    vi.mocked(api.get).mockImplementation((async () => {
+      if (!useCompanyStore.getState().activeCompanyId) throw new Error('X-Company-Id header is required')
+      return { texts: rows, variables: [] }
+    }) as never)
+    render(<DocumentTextsPage />)
+    await act(async () => {})
+    expect(api.get).not.toHaveBeenCalled()
+    act(() => useCompanyStore.setState({ activeCompanyId: companyId }))
+    expect(await screen.findByRole('textbox', { name: 'Email subject, English' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('puts a clicked variable at the cursor, replacing a selection, and carries one when dragged', async () => {

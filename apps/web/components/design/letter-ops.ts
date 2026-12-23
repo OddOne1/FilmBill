@@ -33,6 +33,7 @@ const DEFAULT_H: Record<string, number> = {
   payment_block: 4,
   closing_text: 2,
   signature: 2,
+  custom_text: 3,
 }
 
 export function zoneBlocks(blocks: LetterBlock[], zone: Zone): LetterBlock[] {
@@ -157,7 +158,8 @@ export function addBlock(blocks: LetterBlock[], standard: LetterBlock[], type: s
   }
   const standardTable = standard.findIndex((b) => b.type === TABLE)
   const standardAt = standard.findIndex((b) => b.type === type)
-  return intoZone(blocks, block, table < 0 || standardAt < standardTable ? 'above' : 'below')
+  // A block the standard page does not have (the own text) starts below the table.
+  return intoZone(blocks, block, table < 0 || (standardAt >= 0 && standardAt < standardTable) ? 'above' : 'below')
 }
 
 /** The sizes offered for the title, in points; the standard page has 15. */

@@ -39,7 +39,7 @@ const TEXT_WIDTH_MM = 165
 const STAY_PUT = getCompactor(null, false, true)
 const TEXT_ALIGN = { left: 'text-left', center: 'text-center', right: 'text-right' }
 /** Blocks whose words are the company's preset texts (Settings → Document texts). */
-const PRESET_TEXT = ['intro_text', 'closing_text']
+const PRESET_TEXT = ['intro_text', 'legal_notes', 'closing_text', 'custom_text']
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
