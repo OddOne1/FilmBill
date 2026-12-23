@@ -192,11 +192,14 @@ describe('how blocks look and where their words come from', () => {
     await ready()
     fireEvent.change(screen.getByLabelText('Title size'), { target: { value: '22' } })
     fireEvent.click(screen.getByRole('button', { name: 'Right' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Set the totals apart from the items table' }))
+    // The standard page sets the totals apart already; unticking joins them.
+    const apart = screen.getByRole('checkbox', { name: 'Set the totals apart from the items table' })
+    expect(apart).toBeChecked()
+    fireEvent.click(apart)
     expect(screen.getByRole('button', { name: 'Right' })).toHaveAttribute('aria-pressed', 'true')
     const settings = await save()
     expect(settings.document_title).toEqual({ size_pt: 22, align: 'right' })
-    expect(settings.totals).toEqual({ separate: true })
+    expect(settings.totals.separate).toBeUndefined()
     expect(settings.intro_text).toBeUndefined()
   })
 

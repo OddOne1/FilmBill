@@ -92,7 +92,7 @@ def test_a_layout_made_and_assigned_over_the_api_is_what_gets_printed(pg_client,
     assert used["used_for"] == [{"doc_type": "quote", "language": None, "layout_id": made["id"]}]
     _print_quote(pg_client, world)
     page = gotenberg_stub["pages"][-1].decode()
-    assert 'class="items"' in page and 'class="block validity"' not in page
+    assert 'class="items' in page and 'class="block validity"' not in page
 
 
 def test_back_to_the_standard_page_prints_the_standard_page_again(pg_client, world, s3, gotenberg_stub):
@@ -227,7 +227,7 @@ def test_the_preview_shows_the_unsaved_page_under_the_companys_own_letterhead(pg
     )
     assert response.status_code == 200, response.text
     html = response.json()["html"]
-    assert "YON Studio OG" in html and 'class="items"' in html
+    assert "YON Studio OG" in html and 'class="items' in html
     assert ("Kamerapaket" if language == "de" else "Camera package") in html
     assert world["db"].query(DocumentLayout).count() == 0  # a preview saves nothing
 
@@ -251,7 +251,7 @@ def test_the_preview_as_pdf_sends_the_page_to_gotenberg(pg_client, world, gotenb
     response = pg_client.post(f"{BASE}/preview/pdf", headers=_h(world), json={"doc_type": "invoice"})
     assert response.status_code == 200, response.text
     assert response.headers["content-type"] == "application/pdf"
-    assert b'class="items"' in gotenberg_stub["pages"][-1]
+    assert b'class="items' in gotenberg_stub["pages"][-1]
 
 
 def test_who_may_look_and_who_may_change(pg_client, world):
@@ -407,9 +407,10 @@ def test_a_new_layout_sets_the_totals_apart_and_can_be_told_not_to(pg_client, wo
 
     apart = page(made["blocks"])
     assert '<div class="apart"><table class="totals">' in apart and '<table class="items closed">' in apart
-    # Off again, and on the page without a layout: the standard look.
-    for joined in (page(_blocks()), page(None)):
-        assert 'class="apart"' not in joined and '<table class="items">' in joined and ".apart" not in joined
+    # Without a layout the page sets them apart too; a layout can join them.
+    assert '<div class="apart"><table class="totals">' in page(None)
+    joined = page(_blocks())
+    assert 'class="apart"' not in joined and '<table class="items">' in joined and ".apart" not in joined
 
 
 def _preset(client, world, kind, body, document_type="quote"):

@@ -118,13 +118,7 @@ def create(db: Session, membership, body: dict, *, actor) -> DocumentLayout:
     name = design._clean_name(body.get("name"), "layout")
     blocks = body.get("blocks")
     if blocks is None:
-        # A new layout starts as the standard page, with the totals set apart
-        # from the items table (Mathias, 2026-12-23). The page printed without
-        # any layout stays as it was.
-        blocks = [
-            {**b, "settings": {"separate": True}} if b["type"] == "totals" else b
-            for b in letter_engine.default_layout("quote")["blocks"]
-        ]
+        blocks = letter_engine.default_layout("quote")["blocks"]
     content = _checked(_content(blocks, body.get("page")), [None])
     design.check_letter_image(db, membership, content)
     theme_id = design._theme_ref(db, membership, body.get("theme_id"))

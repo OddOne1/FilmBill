@@ -53,9 +53,9 @@ REQUIRED: dict[str, tuple[str, ...]] = {
 
 MAX_BLOCKS = 40
 
-#: What can be set on a block. Left out, a setting means the standard page's
-#: look (title 15 pt and centred, totals directly under the items table), so
-#: an untouched layout prints as before.
+#: What can be set on a block. Left out, the title is 15 pt and centred, the
+#: totals stand directly under the items table, the logo is scaled to fit and
+#: every column shows. The standard page (`default.py`) sets the totals apart.
 TITLE_SIZE_PT = (8, 36)
 ALIGNMENTS = ("left", "center", "right")
 

@@ -1497,7 +1497,7 @@
               "logo_crop_right": null,
               "logo_crop_top": null,
               "logo_fit": null,
-              "separate": null,
+              "separate": true,
               "size_pt": null
             },
             "type": "totals"
@@ -1732,7 +1732,7 @@
               "logo_crop_right": null,
               "logo_crop_top": null,
               "logo_fit": null,
-              "separate": null,
+              "separate": true,
               "size_pt": null
             },
             "type": "totals"
@@ -1967,7 +1967,7 @@
               "logo_crop_right": null,
               "logo_crop_top": null,
               "logo_fit": null,
-              "separate": null,
+              "separate": true,
               "size_pt": null
             },
             "type": "totals"
