@@ -94,6 +94,10 @@ GET /documents/letter/assignments
 GET /documents/letter/catalog
 GET /documents/letter/layouts
 GET /documents/letter/layouts/{letter_id}
+GET /documents/mail/assignments
+GET /documents/mail/catalog
+GET /documents/mail/layouts
+GET /documents/mail/layouts/{mail_id}
 GET /documents/themes
 GET /documents/themes/{theme_id}
 GET /dunning/overdue
@@ -232,6 +236,7 @@ PATCH /devices/{device_id}/dependencies/{association_id}
 PATCH /devices/{device_id}/units/{device_unit_id}
 PATCH /documents/layouts/{layout_id}
 PATCH /documents/letter/layouts/{letter_id}
+PATCH /documents/mail/layouts/{mail_id}
 PATCH /documents/themes/{theme_id}
 PATCH /email-settings
 PATCH /invoices/{doc_id}
@@ -412,6 +417,13 @@ POST /documents/letter/layouts/{letter_id}/restore
 POST /documents/letter/layouts/{letter_id}/use
 POST /documents/letter/preview
 POST /documents/letter/preview/pdf
+POST /documents/mail/assignments/standard
+POST /documents/mail/layouts
+POST /documents/mail/layouts/{mail_id}/archive
+POST /documents/mail/layouts/{mail_id}/duplicate
+POST /documents/mail/layouts/{mail_id}/restore
+POST /documents/mail/layouts/{mail_id}/use
+POST /documents/mail/preview
 POST /documents/preview
 POST /documents/preview/pdf
 POST /documents/theme-favourites/clear

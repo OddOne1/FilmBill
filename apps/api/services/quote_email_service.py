@@ -121,14 +121,14 @@ def sender_name(user: User) -> str:
     return " ".join(p for p in (user.first_name, user.last_name) if p) or user.email
 
 
-def email_values(db: Session, doc: Document, user: User, company) -> dict[str, str]:
+def email_values(db: Session, doc: Document, user: Optional[User], company) -> dict[str, str]:
     values = qs.text_values(db, doc)
     # A finalized document's amounts and dates are the ones it was printed with.
     version = qs.versions(db, [doc.id]).get(doc.id)
     printed = version.snapshot if version is not None else qs.print_data(db, doc, draft=True)
     values.update(qs.print_values(printed))
     values["number"] = doc.number or ""
-    values["sender_name"] = sender_name(user)
+    values["sender_name"] = sender_name(user) if user is not None else ""
     values["company_name"] = company.display_name
     if doc.type == qs.INVOICE:
         # The same sentence the PDF carries: with the due date when there is
@@ -370,6 +370,7 @@ def after_accepted(
     copy_to_me: bool,
     user_id: Optional[uuid.UUID],
     reply: Optional[str],
+    layout: Optional[dict] = None,
 ) -> None:
     """The server took the message: dispatch row, status, audit. No commit."""
     db.add(
@@ -386,7 +387,12 @@ def after_accepted(
     db.flush()
     audit.record(
         db, audit.Actor(user_id=user_id, company_id=doc.company_id), doc, qs.act(doc, "emailed"),
-        {"status": before}, {"status": doc.status, "to": to, "cc": cc, "sha256": version.pdf_sha256},
+        {"status": before},
+        {
+            "status": doc.status, "to": to, "cc": cc, "sha256": version.pdf_sha256,
+            # Which email layout the message was sent with; None for the plain one.
+            **({"email_layout": layout} if layout else {}),
+        },
     )
 
 

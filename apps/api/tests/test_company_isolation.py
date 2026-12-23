@@ -32,6 +32,7 @@ import pytest
 from fastapi.openapi.utils import get_openapi
 
 from apps.api.billing.documents.letter import default_layout
+from apps.api.billing.documents import mail as mail_engine
 from apps.api.models.document_design import DocumentLayout
 from apps.api.models.party import PartyVatCheck
 
@@ -938,6 +939,18 @@ CASES: dict[str, object] = {
     "POST /documents/letter/assignments/standard": {"body": {"doc_type": "quote"}},
     "POST /documents/letter/preview": {"body": {}},
     "POST /documents/letter/preview/pdf": {"body": {}},
+    "GET /documents/mail/catalog": {"body": None},
+    "GET /documents/mail/layouts": {"body": None},
+    "POST /documents/mail/layouts": {"body": {"name": "Stolen mail"}},
+    "GET /documents/mail/layouts/{mail_id}": {"body": None},
+    "PATCH /documents/mail/layouts/{mail_id}": {"body": {"name": "Stolen"}},
+    "POST /documents/mail/layouts/{mail_id}/duplicate": {"body": {}},
+    "POST /documents/mail/layouts/{mail_id}/archive": {"body": None},
+    "POST /documents/mail/layouts/{mail_id}/restore": {"body": None},
+    "POST /documents/mail/layouts/{mail_id}/use": {"body": {"doc_type": "quote"}},
+    "GET /documents/mail/assignments": {"body": None},
+    "POST /documents/mail/assignments/standard": {"body": {"doc_type": "quote"}},
+    "POST /documents/mail/preview": {"body": {}},
     "GET /documents/assets": {"body": None},
     # Not `_TINY_PNG`: its data stream is broken (Pillow refuses to decode
     # it), which the device case never noticed because it always expects
@@ -1162,6 +1175,7 @@ OTHER_COMPANY_ROWS = {
     "{theme_id}": "theme_in_b",
     "{layout_id}": "layout_in_b",
     "{letter_id}": "letter_layout_in_b",
+    "{mail_id}": "mail_layout_in_b",
     "{asset_id}": "asset_in_b",
     "{sheet_id}": "call_sheet_in_b",
     "{quote_id}": "quote_in_b",
@@ -1392,6 +1406,12 @@ def two_companies(pg_db):
         page={"preset": "din5008_b"}, rows=default_layout("quote")["blocks"],
     )
     pg_db.add(letter_layout_in_b)
+    # DD4: and B's email layout.
+    mail_layout_in_b = DocumentLayout(
+        company_id=company_b.id, name="Their mail", name_key="their mail", kind="email",
+        rows=mail_engine.default_blocks(),
+    )
+    pg_db.add(mail_layout_in_b)
     pg_db.commit()
     # C1: B's call sheet on B's strip, with a released revision 1.
     from types import SimpleNamespace
@@ -1531,6 +1551,7 @@ def two_companies(pg_db):
         "theme_in_b": theme_in_b,
         "layout_in_b": layout_in_b,
         "letter_layout_in_b": letter_layout_in_b,
+        "mail_layout_in_b": mail_layout_in_b,
         "asset_in_b": asset_in_b,
         "location_in_b": location_in_b,
         "stay_in_b": stay_in_b,

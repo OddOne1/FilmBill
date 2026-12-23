@@ -2084,5 +2084,138 @@
     "presets": [
       "din5008_b"
     ]
+  },
+  "mail_catalog": {
+    "blocks": [
+      {
+        "label": "Logo",
+        "required": false,
+        "single": true,
+        "type": "logo"
+      },
+      {
+        "label": "Message",
+        "required": true,
+        "single": true,
+        "type": "message"
+      },
+      {
+        "label": "Document summary",
+        "required": false,
+        "single": true,
+        "type": "summary"
+      },
+      {
+        "label": "Button",
+        "required": false,
+        "single": false,
+        "type": "button"
+      },
+      {
+        "label": "Free text",
+        "required": false,
+        "single": false,
+        "type": "text"
+      },
+      {
+        "label": "Signature",
+        "required": false,
+        "single": true,
+        "type": "signature"
+      },
+      {
+        "label": "Picture",
+        "required": false,
+        "single": false,
+        "type": "image"
+      },
+      {
+        "label": "Divider",
+        "required": false,
+        "single": false,
+        "type": "divider"
+      },
+      {
+        "label": "Company details",
+        "required": true,
+        "single": true,
+        "type": "footer"
+      }
+    ],
+    "default_blocks": [
+      {
+        "id": "logo",
+        "settings": {
+          "align": "left",
+          "asset_id": null,
+          "colour": null,
+          "label_de": null,
+          "label_en": null,
+          "show_bank": null,
+          "text_de": null,
+          "text_en": null,
+          "url": null,
+          "width": 180
+        },
+        "type": "logo"
+      },
+      {
+        "id": "message",
+        "settings": {
+          "align": null,
+          "asset_id": null,
+          "colour": null,
+          "label_de": null,
+          "label_en": null,
+          "show_bank": null,
+          "text_de": null,
+          "text_en": null,
+          "url": null,
+          "width": null
+        },
+        "type": "message"
+      },
+      {
+        "id": "summary",
+        "settings": {
+          "align": null,
+          "asset_id": null,
+          "colour": null,
+          "label_de": null,
+          "label_en": null,
+          "show_bank": null,
+          "text_de": null,
+          "text_en": null,
+          "url": null,
+          "width": null
+        },
+        "type": "summary"
+      },
+      {
+        "id": "footer",
+        "settings": {
+          "align": null,
+          "asset_id": null,
+          "colour": null,
+          "label_de": null,
+          "label_en": null,
+          "show_bank": null,
+          "text_de": null,
+          "text_en": null,
+          "url": null,
+          "width": null
+        },
+        "type": "footer"
+      }
+    ],
+    "default_logo_width": 180,
+    "image_width": [
+      60,
+      536
+    ],
+    "logo_width": [
+      60,
+      320
+    ]
   }
 }

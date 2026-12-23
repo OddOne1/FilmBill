@@ -618,6 +618,7 @@ def send_document_email(
     from ..models.company import Company
     from ..models.document import Document, DocumentVersion
     from ..models.user import User
+    from ..services import mail_layout_service as mail_layouts
     from ..services import quote_email_service as qe
     from ..services import quote_service as qs
     from ..services.email_service import Attachment, EmailService
@@ -655,11 +656,24 @@ def send_document_email(
 
         sender = db.get(User, sender_id) if sender_id else None
         company = db.get(Company, doc.company_id)
+        # DD4: the company's email layout, if it chose one for this mail. A
+        # payment reminder keeps the plain words. Should the layout fail to
+        # render, the plain mail goes out rather than none.
+        designed = None
+        if not reminder:
+            try:
+                designed = mail_layouts.render_for(db, doc, version, sender=sender, subject=subject, message=body)
+            except Exception:
+                db.rollback()
+                log.warning("The email layout could not be rendered; sending the plain mail", exc_info=True)
+        page, layout = designed if designed else (None, None)
+        used_layout = None if layout is None else {"id": str(layout.id), "name": layout.name, "version": layout.version}
         delivery = EmailService().deliver_message(
             to=to,
             subject=subject,
-            html_body=qe.html_from_text(body),
-            text_body=body,
+            html_body=page.html if page else qe.html_from_text(body),
+            text_body=page.text if page else body,
+            inline_images=page.images if page else (),
             cc=cc,
             bcc=[sender.email] if (copy_to_me and sender is not None) else [],
             reply_to=sender.email if sender is not None else None,
@@ -696,7 +710,7 @@ def send_document_email(
     try:
         qe.after_accepted(
             db, doc=doc, version=version, to=to, cc=cc, copy_to_me=copy_to_me, user_id=sender_id,
-            reply=getattr(delivery, "reply", None),
+            reply=getattr(delivery, "reply", None), layout=used_layout,
         )
         if reminder:
             from ..services import dunning_service

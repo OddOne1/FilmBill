@@ -1018,9 +1018,19 @@ def text_options(db: Session, doc: Document) -> list[dict]:
     return out
 
 
+#: The words that lead into a project's name in the built-in texts. A document
+#: with neither project nor title drops them, or a sentence reads "zum Projekt .".
+_PROJECT_PHRASES = tuple(
+    f"{lead} {{project_name}}" for lead in (" zum Projekt", " im Projekt", " about", " for", " on", " –")
+)
+
+
 def fill_text(template: str, values: dict[str, str], variables: tuple[str, ...] = TEXT_VARIABLES) -> str:
     """Replace the known variables; any other brace is printed as typed."""
     out = template
+    if "project_name" in variables and not values.get("project_name"):
+        for phrase in _PROJECT_PHRASES:
+            out = out.replace(phrase, "")
     for key in variables:
         out = out.replace("{" + key + "}", values.get(key) or "")
     return out

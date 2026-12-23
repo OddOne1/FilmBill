@@ -5656,6 +5656,190 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/mail/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Mail Assignments */
+        get: operations["list_mail_assignments_documents_mail_assignments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/mail/assignments/standard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Plain Mail
+         * @description Back to the plain mail for this document type and language.
+         */
+        post: operations["use_plain_mail_documents_mail_assignments_standard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/mail/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mail Catalog
+         * @description The blocks an email layout can be made of.
+         */
+        get: operations["mail_catalog_documents_mail_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/mail/layouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Mail Layouts */
+        get: operations["list_mail_layouts_documents_mail_layouts_get"];
+        put?: never;
+        /** Create Mail Layout */
+        post: operations["create_mail_layout_documents_mail_layouts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/mail/layouts/{mail_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Mail Layout */
+        get: operations["read_mail_layout_documents_mail_layouts__mail_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Mail Layout */
+        patch: operations["update_mail_layout_documents_mail_layouts__mail_id__patch"];
+        trace?: never;
+    };
+    "/documents/mail/layouts/{mail_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Mail Layout */
+        post: operations["archive_mail_layout_documents_mail_layouts__mail_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/mail/layouts/{mail_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate Mail Layout */
+        post: operations["duplicate_mail_layout_documents_mail_layouts__mail_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/mail/layouts/{mail_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Mail Layout */
+        post: operations["restore_mail_layout_documents_mail_layouts__mail_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/mail/layouts/{mail_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Mail Layout
+         * @description Send this document type's mails with this layout from now on.
+         */
+        post: operations["use_mail_layout_documents_mail_layouts__mail_id__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/mail/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail Preview
+         * @description An unsaved layout over an invented document, as the mail would be made.
+         */
+        post: operations["mail_preview_documents_mail_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/preview": {
         parameters: {
             query?: never;
@@ -20964,6 +21148,98 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MailAssignment */
+        MailAssignment: {
+            /**
+             * Doc Type
+             * @enum {string}
+             */
+            doc_type: "quote" | "invoice" | "credit_note";
+            /** Language */
+            language: ("de" | "en") | null;
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+        };
+        /** MailAssignmentList */
+        MailAssignmentList: {
+            /** Assignments */
+            assignments: components["schemas"]["MailAssignment"][];
+        };
+        /** MailBlockContent */
+        MailBlockContent: {
+            /** Id */
+            id: string;
+            settings?: components["schemas"]["MailBlockSettings"] | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "logo" | "message" | "summary" | "button" | "text" | "signature" | "image" | "divider" | "footer";
+        };
+        /** MailBlockInfo */
+        MailBlockInfo: {
+            /** Label */
+            label: string;
+            /** Required */
+            required: boolean;
+            /** Single */
+            single: boolean;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "logo" | "message" | "summary" | "button" | "text" | "signature" | "image" | "divider" | "footer";
+        };
+        /**
+         * MailBlockSettings
+         * @description What can be set on an email block; a block ignores what is not its own.
+         *     `label_*` and `url` are the button's, `text_*` the free text's, `width` and
+         *     `asset_id` the logo's and the picture's, `show_bank` the company details'.
+         */
+        MailBlockSettings: {
+            /** Align */
+            align?: ("left" | "center" | "right") | null;
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Colour */
+            colour?: ("accent" | "primary") | null;
+            /** Label De */
+            label_de?: string | null;
+            /** Label En */
+            label_en?: string | null;
+            /** Show Bank */
+            show_bank?: boolean | null;
+            /** Text De */
+            text_de?: string | null;
+            /** Text En */
+            text_en?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Width */
+            width?: number | null;
+        };
+        /** MailCatalog */
+        MailCatalog: {
+            /** Blocks */
+            blocks: components["schemas"]["MailBlockInfo"][];
+            /** Default Blocks */
+            default_blocks: components["schemas"]["MailBlockContent"][];
+            /** Default Logo Width */
+            default_logo_width: number;
+            /** Image Width */
+            image_width: [
+                number,
+                number
+            ];
+            /** Logo Width */
+            logo_width: [
+                number,
+                number
+            ];
+        };
         /** MailConfigInEffect */
         MailConfigInEffect: {
             /** Fields */
@@ -20998,6 +21274,58 @@ export interface components {
             origin: "saved" | "server_default";
             /** Value */
             value?: string | null;
+        };
+        /** MailLayoutCreate */
+        MailLayoutCreate: {
+            /** Blocks */
+            blocks?: components["schemas"]["MailBlockContent"][] | null;
+            /** Name */
+            name: string;
+            /** Theme Id */
+            theme_id?: string | null;
+        };
+        /** MailLayoutList */
+        MailLayoutList: {
+            /** Layouts */
+            layouts: components["schemas"]["MailLayoutResponse"][];
+        };
+        /** MailLayoutResponse */
+        MailLayoutResponse: {
+            /** Blocks */
+            blocks: components["schemas"]["MailBlockContent"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Theme Id */
+            theme_id: string | null;
+            /** Theme Name */
+            theme_name: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Used For */
+            used_for: components["schemas"]["MailAssignment"][];
+            /** Version */
+            version: number;
+        };
+        /** MailLayoutUpdate */
+        MailLayoutUpdate: {
+            /** Blocks */
+            blocks?: components["schemas"]["MailBlockContent"][] | null;
+            /** Expected Version */
+            expected_version?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Theme Id */
+            theme_id?: string | null;
         };
         /** MailLogEntry */
         MailLogEntry: {
@@ -21047,6 +21375,36 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /** MailPreviewRequest */
+        MailPreviewRequest: {
+            /** Blocks */
+            blocks?: components["schemas"]["MailBlockContent"][] | null;
+            /**
+             * Doc Type
+             * @default quote
+             * @enum {string}
+             */
+            doc_type: "quote" | "invoice" | "credit_note";
+            /**
+             * Language
+             * @default de
+             * @enum {string}
+             */
+            language: "de" | "en";
+            /** Theme Id */
+            theme_id?: string | null;
+        };
+        /** MailPreviewResponse */
+        MailPreviewResponse: {
+            /** Html */
+            html: string;
+            /** Subject */
+            subject: string;
+            /** Text */
+            text: string;
+            /** Warnings */
+            warnings: string[];
         };
         /** MailStatus */
         MailStatus: {
@@ -37374,6 +37732,416 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_mail_assignments_documents_mail_assignments_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAssignmentList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_plain_mail_documents_mail_assignments_standard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterUse"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAssignmentList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mail_catalog_documents_mail_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailCatalog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_mail_layouts_documents_mail_layouts_get: {
+        parameters: {
+            query?: {
+                include_archived?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailLayoutList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_mail_layout_documents_mail_layouts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailLayoutCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_mail_layout_documents_mail_layouts__mail_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                mail_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_mail_layout_documents_mail_layouts__mail_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                mail_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailLayoutUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_mail_layout_documents_mail_layouts__mail_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                mail_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_mail_layout_documents_mail_layouts__mail_id__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                mail_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutDuplicate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_mail_layout_documents_mail_layouts__mail_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                mail_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_mail_layout_documents_mail_layouts__mail_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                mail_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterUse"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailLayoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mail_preview_documents_mail_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailPreviewResponse"];
                 };
             };
             /** @description Validation Error */

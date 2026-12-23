@@ -9,15 +9,16 @@ import { designApi, errorText, type Catalog } from '@/components/design/design-a
 import { ThemesTab } from '@/components/design/themes-tab'
 import { LayoutsTab } from '@/components/design/layouts-tab'
 import { DocumentsTab } from '@/components/design/documents-tab'
+import { EmailsTab } from '@/components/design/emails-tab'
 import { useT } from '@/components/shared/i18n-provider'
 import { PhoneHint } from '@/components/shared/phone-hint'
 
-type Tab = 'themes' | 'layouts' | 'documents'
+type Tab = 'themes' | 'layouts' | 'documents' | 'emails'
 
 /**
  * Settings → Branding → Design (D1): the company's document themes, sheet
- * layouts (call sheets, C1) and document layouts (quotes, invoices and credit
- * notes, DD2), all on the same engine.
+ * layouts (call sheets, C1), document layouts (quotes, invoices and credit
+ * notes, DD2) and the layouts of the emails they are sent with (DD4).
  *
  * `design.view` (everybody but the tax advisor) shows it; `design.edit`
  * (owner, admin, producer) changes it. Without edit everything is there to
@@ -29,7 +30,7 @@ export default function DesignPage() {
   const canView = loaded && can('design.view')
   const canEdit = loaded && can('design.edit')
   // UI-3 part 5: the tab is held in the address.
-  const [tab, setTab] = useUrlParam<Tab>('tab', 'themes', { allowed: ['themes', 'layouts', 'documents'] })
+  const [tab, setTab] = useUrlParam<Tab>('tab', 'themes', { allowed: ['themes', 'layouts', 'documents', 'emails'] })
   const [catalog, setCatalog] = React.useState<Catalog | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const dirty = React.useRef(false)
@@ -88,6 +89,7 @@ export default function DesignPage() {
                 ['themes', t('dz.tab.themes')],
                 ['layouts', t('dz.tab.layouts')],
                 ['documents', t('dz.tab.documents')],
+                ['emails', t('dz.tab.emails')],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -107,6 +109,8 @@ export default function DesignPage() {
           </div>
           {tab === 'documents' ? (
             <DocumentsTab canEdit={canEdit} canEditTexts={loaded && can('quotes.edit')} onDirtyChange={(d) => (dirty.current = d)} />
+          ) : tab === 'emails' ? (
+            <EmailsTab canEdit={canEdit} onDirtyChange={(d) => (dirty.current = d)} />
           ) : catalog ? (
             tab === 'themes' ? (
               <ThemesTab catalog={catalog} canEdit={canEdit} />

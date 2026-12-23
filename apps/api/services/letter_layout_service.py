@@ -56,7 +56,8 @@ def layout(db: Session, membership, layout_id: uuid.UUID) -> Optional[DocumentLa
 def assignments(db: Session, membership) -> list[DocumentLayoutAssignment]:
     return (
         scoped(db.query(DocumentLayoutAssignment), membership)
-        .filter(DocumentLayoutAssignment.is_active.is_(True))
+        # Email layouts (DD4) keep their own rows in the same table.
+        .filter(DocumentLayoutAssignment.is_active.is_(True), DocumentLayoutAssignment.doc_type.in_(letter_engine.model.DOC_TYPES))
         .order_by(DocumentLayoutAssignment.doc_type, DocumentLayoutAssignment.language.nulls_first())
         .all()
     )

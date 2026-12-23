@@ -419,25 +419,34 @@ function DocumentEditor({
         layouts={layouts}
         assignments={assignments}
         blocked={!canEdit ? t('dz.readOnly') : !saved.is_active ? t('dz.doc.archivedNote') : dirty ? t('dz.doc.saveFirst') : null}
+        note={t('dz.doc.useForNote')}
+        assign={designApi.useLetterLayout}
+        unassign={designApi.useStandardLetterLayout}
         onUsed={onUsed}
       />
     </div>
   )
 }
 
-/** Which documents are printed with this layout. A layout for one language
- *  wins over the one for both. */
-function UseFor({
+/** Which documents are printed (or, for emails, sent) with this layout. A
+ *  layout for one language wins over the one for both. */
+export function UseFor({
   saved,
   layouts,
   assignments,
   blocked,
+  note,
+  assign,
+  unassign,
   onUsed,
 }: {
-  saved: LetterLayout
-  layouts: LetterLayout[]
+  saved: { id: string }
+  layouts: { id: string; name: string }[]
   assignments: LetterAssignment[]
   blocked: string | null
+  note: string
+  assign: (id: string, type: DocType, language: LetterLanguage | null) => Promise<unknown>
+  unassign: (type: DocType, language: LetterLanguage | null) => Promise<unknown>
   onUsed: () => void
 }) {
   const t = useT()
@@ -448,8 +457,8 @@ function UseFor({
     setBusy(true)
     setError(null)
     try {
-      if (on) await designApi.useLetterLayout(saved.id, type, language)
-      else await designApi.useStandardLetterLayout(type, language)
+      if (on) await assign(saved.id, type, language)
+      else await unassign(type, language)
       onUsed()
     } catch (e) {
       setError(errorText(e, t('dz.doc.useFailed')))
@@ -461,7 +470,7 @@ function UseFor({
   return (
     <section className="space-y-2 border-t border-border pt-3" data-testid="use-for">
       <h3 className="text-sm font-semibold text-text-primary">{t('dz.doc.useFor')}</h3>
-      <p className="text-[11px] text-text-tertiary">{t('dz.doc.useForNote')}</p>
+      <p className="text-[11px] text-text-tertiary">{note}</p>
       {blocked && <p className="text-xs text-text-secondary">{blocked}</p>}
       {error && (
         <p role="alert" className="text-xs text-status-error">

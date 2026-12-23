@@ -26,6 +26,12 @@ export type LetterAssignment = components['schemas']['LetterAssignment']
 export type DocType = components['schemas']['LetterAssignment']['doc_type']
 export type ThemeDocType = components['schemas']['ThemeFavourite']['doc_type']
 export type LetterLanguage = 'de' | 'en'
+export type MailCatalog = components['schemas']['MailCatalog']
+export type MailLayout = components['schemas']['MailLayoutResponse']
+export type MailBlock = components['schemas']['MailBlockContent']
+export type MailBlockSettings = components['schemas']['MailBlockSettings']
+export type MailAssignment = components['schemas']['MailAssignment']
+export type MailPreview = components['schemas']['MailPreviewResponse']
 export const THEME_DOC_TYPES: ThemeDocType[] = ['quote', 'invoice', 'credit_note', 'call_sheet']
 
 export interface LetterPreviewBody {
@@ -35,6 +41,13 @@ export interface LetterPreviewBody {
   page: LetterLayout['page']
   head_style: 'letter' | 'compact'
   blocks: LetterBlock[]
+}
+
+export interface MailPreviewBody {
+  doc_type: DocType
+  language: LetterLanguage
+  theme_id: string | null
+  blocks: MailBlock[]
 }
 
 export const SAMPLE_SIZES = [5, 10, 25, 40] as const
@@ -91,6 +104,24 @@ export const designApi = {
     }),
   letterPreview: (body: LetterPreviewBody) => api.post<PreviewResponse>('/documents/letter/preview', body),
   letterPreviewPdf: (body: LetterPreviewBody) => api.postForBlob('/documents/letter/preview/pdf', body),
+
+  mailCatalog: () => api.get<MailCatalog>('/documents/mail/catalog'),
+  mailLayouts: (includeArchived = false) =>
+    api.get<{ layouts: MailLayout[] }>(`/documents/mail/layouts${includeArchived ? '?include_archived=true' : ''}`),
+  createMailLayout: (body: { name: string }) => api.post<MailLayout>('/documents/mail/layouts', body),
+  updateMailLayout: (
+    id: string,
+    body: { name?: string; theme_id?: string | null; blocks?: MailBlock[]; expected_version?: number },
+  ) => api.patch<MailLayout>(`/documents/mail/layouts/${id}`, body),
+  duplicateMailLayout: (id: string) => api.post<MailLayout>(`/documents/mail/layouts/${id}/duplicate`, {}),
+  archiveMailLayout: (id: string) => api.post<MailLayout>(`/documents/mail/layouts/${id}/archive`),
+  restoreMailLayout: (id: string) => api.post<MailLayout>(`/documents/mail/layouts/${id}/restore`),
+  useMailLayout: (id: string, docType: DocType, language: LetterLanguage | null) =>
+    api.post<MailLayout>(`/documents/mail/layouts/${id}/use`, { doc_type: docType, language }),
+  mailAssignments: () => api.get<{ assignments: MailAssignment[] }>('/documents/mail/assignments'),
+  usePlainMail: (docType: DocType, language: LetterLanguage | null) =>
+    api.post<{ assignments: MailAssignment[] }>('/documents/mail/assignments/standard', { doc_type: docType, language }),
+  mailPreview: (body: MailPreviewBody) => api.post<MailPreview>('/documents/mail/preview', body),
 
   layouts: (includeArchived = false) =>
     api.get<{ layouts: LayoutSummary[] }>(`/documents/layouts${includeArchived ? '?include_archived=true' : ''}`),

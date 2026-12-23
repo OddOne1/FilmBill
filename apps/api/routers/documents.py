@@ -25,6 +25,8 @@ from sqlalchemy.orm import Session
 
 from ..billing import documents as engine
 from ..billing.documents import letter as letter_engine
+from ..billing.documents import mail as mail_engine
+from ..core.i18n import translate
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..models.document_design import DocumentAsset, DocumentLayout, DocumentTheme
@@ -56,6 +58,16 @@ from ..schemas.document_design import (
     LetterLayoutUpdate,
     LetterPreviewRequest,
     LetterUse,
+    MailAssignment,
+    MailAssignmentList,
+    MailBlockInfo,
+    MailCatalog,
+    MailLayoutCreate,
+    MailLayoutList,
+    MailLayoutResponse,
+    MailLayoutUpdate,
+    MailPreviewRequest,
+    MailPreviewResponse,
     NamedToken,
     ThemeFavourite,
     PreviewRequest,
@@ -67,7 +79,7 @@ from ..schemas.document_design import (
     ThemeResponse,
     ThemeUpdate,
 )
-from ..services import audit, document_design_service as service, document_images, letter_layout_service as letters
+from ..services import audit, document_design_service as service, document_images, letter_layout_service as letters, mail_layout_service as mails
 from ..services.document_pdf import pdf_from_rendered
 from ..services.pdf_service import PdfRenderError
 from .files import proxy_url_for
@@ -845,4 +857,222 @@ def letter_preview_pdf(
         content=pdf,
         media_type="application/pdf",
         headers={"Content-Disposition": 'inline; filename="layout-preview.pdf"', "Cache-Control": "no-store"},
+    )
+
+
+# ─── email layouts (DD4) ─────────────────────────────────────────────────────
+
+
+def _mail_or_404(db, membership, mail_id) -> DocumentLayout:
+    row = mails.layout(db, membership, mail_id)
+    if row is None:
+        _not_found()
+    return row
+
+
+def _mail_assignment(assignment) -> MailAssignment:
+    return MailAssignment(
+        doc_type=mails.doc_type_of(assignment), language=assignment.language, layout_id=assignment.layout_id
+    )
+
+
+def _mail_responses(db: Session, membership: Membership, rows: list[DocumentLayout]) -> list[MailLayoutResponse]:
+    names = _theme_names(db, membership, {r.theme_id for r in rows})
+    used = mails.assignments(db, membership)
+    return [
+        MailLayoutResponse(
+            id=row.id,
+            name=row.name,
+            theme_id=row.theme_id,
+            theme_name=names.get(row.theme_id),
+            version=row.version,
+            is_active=row.is_active,
+            blocks=row.rows,
+            used_for=[_mail_assignment(a) for a in used if a.layout_id == row.id],
+            updated_at=row.updated_at,
+        )
+        for row in rows
+    ]
+
+
+def _mail(db: Session, membership: Membership, row: DocumentLayout) -> MailLayoutResponse:
+    db.refresh(row)
+    return _mail_responses(db, membership, [row])[0]
+
+
+def _mail_blocks(blocks) -> Optional[list[dict]]:
+    return None if blocks is None else [b.model_dump(mode="json", exclude_none=True) for b in blocks]
+
+
+@router.get("/documents/mail/catalog", response_model=MailCatalog)
+def mail_catalog(membership: Membership = Depends(require("design.view"))):
+    """The blocks an email layout can be made of."""
+    return MailCatalog(
+        blocks=[
+            MailBlockInfo(
+                type=kind, label=label, required=kind in mail_engine.REQUIRED, single=kind in mail_engine.model.SINGLE
+            )
+            for kind, label in mail_engine.BLOCK_LABELS.items()
+        ],
+        default_blocks=mail_engine.default_blocks(),
+        logo_width=mail_engine.model.LOGO_WIDTH,
+        default_logo_width=mail_engine.model.DEFAULT_LOGO_WIDTH,
+        image_width=mail_engine.model.IMAGE_WIDTH,
+    )
+
+
+@router.get("/documents/mail/layouts", response_model=MailLayoutList)
+def list_mail_layouts(
+    include_archived: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.view")),
+):
+    return MailLayoutList(
+        layouts=_mail_responses(db, membership, mails.layouts(db, membership, include_archived=include_archived))
+    )
+
+
+@router.post("/documents/mail/layouts", response_model=MailLayoutResponse, status_code=status.HTTP_201_CREATED)
+def create_mail_layout(
+    body: MailLayoutCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    _bounded(request)
+    actor = audit.actor_from(request, membership=membership)
+    payload = {"name": body.name, "theme_id": body.theme_id, "blocks": _mail_blocks(body.blocks)}
+    row = _run(db, lambda: mails.create(db, membership, payload, actor=actor))
+    return _mail(db, membership, row)
+
+
+@router.get("/documents/mail/layouts/{mail_id}", response_model=MailLayoutResponse)
+def read_mail_layout(
+    mail_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(require("design.view"))
+):
+    return _mail(db, membership, _mail_or_404(db, membership, mail_id))
+
+
+@router.patch("/documents/mail/layouts/{mail_id}", response_model=MailLayoutResponse)
+def update_mail_layout(
+    mail_id: uuid.UUID,
+    body: MailLayoutUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    _bounded(request)
+    row = _mail_or_404(db, membership, mail_id)
+    actor = audit.actor_from(request, membership=membership)
+    changes = body.model_dump(mode="json", exclude_unset=True)
+    if "theme_id" in changes:
+        changes["theme_id"] = body.theme_id
+    if "blocks" in changes:
+        changes["blocks"] = _mail_blocks(body.blocks)
+    _run(db, lambda: mails.update(db, membership, row, changes, actor=actor))
+    return _mail(db, membership, row)
+
+
+@router.post(
+    "/documents/mail/layouts/{mail_id}/duplicate",
+    response_model=MailLayoutResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def duplicate_mail_layout(
+    mail_id: uuid.UUID,
+    body: LayoutDuplicate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _mail_or_404(db, membership, mail_id)
+    actor = audit.actor_from(request, membership=membership)
+    copy = _run(db, lambda: mails.duplicate(db, membership, row, body.name, actor=actor))
+    return _mail(db, membership, copy)
+
+
+@router.post("/documents/mail/layouts/{mail_id}/archive", response_model=MailLayoutResponse)
+def archive_mail_layout(
+    mail_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _mail_or_404(db, membership, mail_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: mails.archive(db, membership, row, actor=actor))
+    return _mail(db, membership, row)
+
+
+@router.post("/documents/mail/layouts/{mail_id}/restore", response_model=MailLayoutResponse)
+def restore_mail_layout(
+    mail_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    row = _mail_or_404(db, membership, mail_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: mails.restore(db, membership, row, actor=actor))
+    return _mail(db, membership, row)
+
+
+@router.post("/documents/mail/layouts/{mail_id}/use", response_model=MailLayoutResponse)
+def use_mail_layout(
+    mail_id: uuid.UUID,
+    body: LetterUse,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    """Send this document type's mails with this layout from now on."""
+    row = _mail_or_404(db, membership, mail_id)
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: mails.use(db, membership, row, body.doc_type, body.language, actor=actor))
+    return _mail(db, membership, row)
+
+
+def _mail_assignment_list(db: Session, membership: Membership) -> MailAssignmentList:
+    return MailAssignmentList(assignments=[_mail_assignment(a) for a in mails.assignments(db, membership)])
+
+
+@router.get("/documents/mail/assignments", response_model=MailAssignmentList)
+def list_mail_assignments(db: Session = Depends(get_db), membership: Membership = Depends(require("design.view"))):
+    return _mail_assignment_list(db, membership)
+
+
+@router.post("/documents/mail/assignments/standard", response_model=MailAssignmentList)
+def use_plain_mail(
+    body: LetterUse,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.edit")),
+):
+    """Back to the plain mail for this document type and language."""
+    actor = audit.actor_from(request, membership=membership)
+    _run(db, lambda: mails.use_standard(db, membership, body.doc_type, body.language, actor=actor))
+    return _mail_assignment_list(db, membership)
+
+
+@router.post("/documents/mail/preview", response_model=MailPreviewResponse)
+def mail_preview(
+    body: MailPreviewRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("design.view")),
+):
+    """An unsaved layout over an invented document, as the mail would be made."""
+    _bounded(request)
+    payload = {
+        "doc_type": body.doc_type, "language": body.language, "theme_id": body.theme_id,
+        "blocks": _mail_blocks(body.blocks),
+    }
+    try:
+        subject, rendered = mails.preview(db, membership, payload)
+    except service.DesignError as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from None
+    except LookupError:
+        _not_found()
+    return MailPreviewResponse(
+        subject=subject, html=rendered.html, text=rendered.text, warnings=[translate(w) for w in rendered.warnings]
     )

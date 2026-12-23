@@ -7,11 +7,12 @@ or a layout and removes an image):
   text styles (`billing/documents/theme.py`). One DEFAULT per company, by a
   partial unique index; the name is unique among the active themes.
 * `document_layouts` — the page and the rows (`billing/documents/model.py`),
-  validated by the engine on every write. `kind` is `sheet` today; `letter`
-  is reserved for the documents phase and refused until then. `version`
+  validated by the engine on every write. `kind` is `sheet` (call sheets),
+  `letter` (quotes, invoices, credit notes) or `email` (DD4: the blocks of the
+  mail they are sent with, `billing/documents/mail`). `version`
   counts saves. `theme_id` NULL means "the company's default theme".
-* `document_layout_assignments` (DD1) — which letter layout a company uses
-  for a document type and language. NULL language means "any language"; at
+* `document_layout_assignments` (DD1) — which letter or email layout a company
+  uses for a document type and language (`email_quote` … are the mails). NULL language means "any language"; at
   most one active row per company, type and language. No row means the
   built-in default layout (`billing/documents/letter/default.py`).
 * `document_theme_favourites` (DD2) — the theme a company prefers for one
@@ -51,7 +52,7 @@ except ImportError:  # pragma: no cover
     from models.company import CompanyScoped
 
 
-LAYOUT_KINDS: tuple[str, ...] = ("sheet", "letter")
+LAYOUT_KINDS: tuple[str, ...] = ("sheet", "letter", "email")
 #: The document types a theme can be the favourite for.
 FAVOURITE_TYPES: tuple[str, ...] = ("quote", "invoice", "credit_note", "call_sheet")
 
@@ -111,7 +112,7 @@ class DocumentLayout(CompanyScoped, Base):
     )
 
     __table_args__ = (
-        CheckConstraint("kind IN ('sheet', 'letter')", name="ck_document_layouts_kind"),
+        CheckConstraint("kind IN ('sheet', 'letter', 'email')", name="ck_document_layouts_kind"),
         Index(
             "uq_document_layouts_company_name_active",
             "company_id",
@@ -172,7 +173,10 @@ class DocumentLayoutAssignment(CompanyScoped, Base):
     )
 
     __table_args__ = (
-        CheckConstraint("doc_type IN ('quote', 'invoice', 'credit_note')", name="ck_document_layout_assignments_type"),
+        CheckConstraint(
+            "doc_type IN ('quote', 'invoice', 'credit_note', 'email_quote', 'email_invoice', 'email_credit_note')",
+            name="ck_document_layout_assignments_type",
+        ),
         Index(
             "uq_document_layout_assignments_active",
             "company_id",
