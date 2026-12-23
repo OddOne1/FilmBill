@@ -20,8 +20,6 @@ _TEXT = {
         "line_a": "Kamerapaket",
         "line_a_text": "Body mit Objektiven",
         "line_b": "Kameraassistenz",
-        "intro": "Sehr geehrte Frau Muster,\nvielen Dank für Ihre Anfrage.",
-        "closing": "Mit freundlichen Grüßen",
         "terms": "Zahlbar innerhalb von 14 Tagen ohne Abzug.",
     },
     "en": {
@@ -33,11 +31,12 @@ _TEXT = {
         "line_a": "Camera package",
         "line_a_text": "Body with lenses",
         "line_b": "Camera assistant",
-        "intro": "Dear Ms Sample,\nthank you for your enquiry.",
-        "closing": "Kind regards",
         "terms": "Payable within 14 days without deduction.",
     },
 }
+
+#: Stands for the person named in a closing text.
+SAMPLE_CONTACT = "Alex Muster"
 
 _NUMBERS = {"quote": "AN-0000", "invoice": "RE-0000", "credit_note": "GS-0000"}
 
@@ -87,8 +86,10 @@ def sample_document(doc_type: str, language: str, company: dict) -> dict:
         ],
         "totals": copy.deepcopy(_CREDIT_TOTALS if credit else _TOTALS),
         "legal_notes": [],
-        "intro_text": words["intro"],
-        "closing_text": words["closing"],
+        # The introduction and closing text are the company's presets; the
+        # caller fills them in.
+        "intro_text": None,
+        "closing_text": None,
         "payment_terms": None if credit else words["terms"],
     }
     if credit:

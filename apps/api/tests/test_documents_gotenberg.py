@@ -134,6 +134,7 @@ def test_a_placed_block_pushes_the_ones_below_down_when_its_text_is_longer(goten
             x, y, w, h = places[entry["type"]]
             entry["place"] = {"x": x, "y": y, "w": w, "h": h}
     data = sample_document("quote", "de", {"name": "YON Studio OG"})
+    data.update({"intro_text": "Guten Tag,", "closing_text": "Mit freundlichen Grüßen"})
     data["intro_text"] = "ANFANGSZEILE\n" + "\n".join(f"Zeile {n}" for n in range(1, 16)) + "\nSCHLUSSZEILE"
     data["closing_text"] = "GRUSSFORMEL"
     data["signature"] = "UNTERSCHRIFTNAME"

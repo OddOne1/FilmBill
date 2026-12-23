@@ -218,7 +218,9 @@ describe('finalizing an invoice', () => {
     checks: [],
     totals: { gross: '4788.00' },
     out_of_order: null,
-    due_date: '2026-12-22',
+    // Far ahead: the dialog refuses a due date before the invoice date, which
+    // is today's, so a near date fails this file from that day on.
+    due_date: '2099-01-05',
     ...extra,
   })
 
@@ -233,12 +235,12 @@ describe('finalizing an invoice', () => {
     vi.mocked(api.post).mockResolvedValue(finalizedInvoice() as never)
     render(<InvoiceDetailScreen kind="invoice" documentId="i1" />)
     fireEvent.click(await screen.findByTestId('finalize'))
-    await waitFor(() => expect((within(screen.getByRole('dialog')).getByLabelText('Due date') as HTMLInputElement).value).toBe('2026-12-22'))
+    await waitFor(() => expect((within(screen.getByRole('dialog')).getByLabelText('Due date') as HTMLInputElement).value).toBe('2099-01-05'))
     fireEvent.click(await screen.findByRole('button', { name: 'Finalize as AR-2026-0002' }))
     await waitFor(() => expect(api.post).toHaveBeenCalled())
     const [path, body] = vi.mocked(api.post).mock.calls[0]
     expect(path).toBe('/invoices/i1/finalize')
-    expect(body).toMatchObject({ due_date: '2026-12-22', confirm_out_of_order: false })
+    expect(body).toMatchObject({ due_date: '2099-01-05', confirm_out_of_order: false })
   })
 
   it('blocks on the missing service date and says it beside the button', async () => {

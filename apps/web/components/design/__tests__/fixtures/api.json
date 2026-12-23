@@ -1372,61 +1372,121 @@
           {
             "id": "d-letterhead",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "letterhead"
           },
           {
             "id": "d-document_title",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "document_title"
           },
           {
             "id": "d-correction_note",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "correction_note"
           },
           {
             "id": "d-billing_line",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "billing_line"
           },
           {
             "id": "d-intro_text",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "intro_text"
           },
           {
             "id": "d-items_table",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "items_table"
           },
           {
             "id": "d-totals",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "totals"
           },
           {
             "id": "d-legal_notes",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "legal_notes"
           },
           {
             "id": "d-payment_block",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "payment_block"
           },
           {
             "id": "d-closing_text",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "closing_text"
           },
           {
             "id": "d-signature",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "signature"
           },
           {
             "id": "d-footer_columns",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "footer_columns"
           }
         ]
@@ -1446,61 +1506,121 @@
           {
             "id": "d-letterhead",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "letterhead"
           },
           {
             "id": "d-document_title",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "document_title"
           },
           {
             "id": "d-correction_note",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "correction_note"
           },
           {
             "id": "d-billing_line",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "billing_line"
           },
           {
             "id": "d-intro_text",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "intro_text"
           },
           {
             "id": "d-items_table",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "items_table"
           },
           {
             "id": "d-totals",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "totals"
           },
           {
             "id": "d-legal_notes",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "legal_notes"
           },
           {
             "id": "d-payment_block",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "payment_block"
           },
           {
             "id": "d-closing_text",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "closing_text"
           },
           {
             "id": "d-signature",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "signature"
           },
           {
             "id": "d-footer_columns",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "footer_columns"
           }
         ]
@@ -1520,61 +1640,121 @@
           {
             "id": "d-letterhead",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "letterhead"
           },
           {
             "id": "d-document_title",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "document_title"
           },
           {
             "id": "d-correction_note",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "correction_note"
           },
           {
             "id": "d-billing_line",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "billing_line"
           },
           {
             "id": "d-intro_text",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "intro_text"
           },
           {
             "id": "d-items_table",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "items_table"
           },
           {
             "id": "d-totals",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "totals"
           },
           {
             "id": "d-legal_notes",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "legal_notes"
           },
           {
             "id": "d-payment_block",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "payment_block"
           },
           {
             "id": "d-closing_text",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "closing_text"
           },
           {
             "id": "d-signature",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "signature"
           },
           {
             "id": "d-footer_columns",
             "place": null,
+            "settings": {
+              "align": null,
+              "separate": null,
+              "size_pt": null
+            },
             "type": "footer_columns"
           }
         ]

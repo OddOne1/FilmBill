@@ -52,6 +52,30 @@ REQUIRED: dict[str, tuple[str, ...]] = {
 
 MAX_BLOCKS = 40
 
+#: What can be set on a block. Left out, a setting means the standard page's
+#: look (title 15 pt and centred, totals directly under the items table), so
+#: an untouched layout prints as before.
+TITLE_SIZE_PT = (8, 36)
+ALIGNMENTS = ("left", "center", "right")
+
+
+def block_settings(block: dict) -> dict:
+    """The settings of `block` that the renderer reads, and only valid ones.
+    The title and the totals have some; the other blocks none yet."""
+    raw = block.get("settings")
+    if not isinstance(raw, dict):
+        return {}
+    out: dict = {}
+    if block.get("type") == "document_title":
+        size = raw.get("size_pt")
+        if type(size) is int and TITLE_SIZE_PT[0] <= size <= TITLE_SIZE_PT[1]:
+            out["size_pt"] = size
+        if raw.get("align") in ALIGNMENTS:
+            out["align"] = raw["align"]
+    elif block.get("type") == "totals" and raw.get("separate") is True:
+        out["separate"] = True
+    return out
+
 
 def required_blocks(doc_type: str) -> tuple[str, ...]:
     return REQUIRED.get(doc_type, REQUIRED["quote"])

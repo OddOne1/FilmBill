@@ -328,3 +328,79 @@ def test_the_catalog_says_what_can_be_moved_and_how_big_the_grid_is(pg_client, w
     assert catalog["grid"] == {"columns": 12, "row_mm": 5}
     fixed = {b["type"] for b in catalog["blocks"] if not b["movable"]}
     assert fixed == {"letterhead", "items_table", "footer_columns"}
+
+
+def _titled(**settings):
+    return [{**b, **({"settings": settings} if b["type"] == "document_title" else {})} for b in _blocks()]
+
+
+def test_the_title_takes_its_size_and_position_and_a_finalized_quote_keeps_them(pg_client, world, s3, gotenberg_stub):
+    made = _make(pg_client, world, blocks=_titled(size_pt=22, align="left"))
+    title = next(b for b in made["blocks"] if b["type"] == "document_title")
+    assert {k: v for k, v in title["settings"].items() if v is not None} == {"size_pt": 22, "align": "left"}
+    _use(pg_client, world, made["id"])
+    quote = _print_quote(pg_client, world)
+    page = gotenberg_stub["pages"][-1].decode()
+    assert '<div class="title" style="font-size:22pt;text-align:left">' in page
+    # The project name follows the alignment and keeps its own size.
+    assert '<div class="subtitle" style="text-align:left">' in page
+    pg_client.patch(f"{BASE}/layouts/{made['id']}", headers=_h(world), json={"blocks": _blocks()})
+    shown = pg_client.get(f"/quotes/{quote['id']}/preview", headers=_h(world)).json()["html"]
+    assert "font-size:22pt" in shown
+
+
+def test_an_untouched_title_prints_without_a_style(pg_client, world):
+    made = _make(pg_client, world)
+    title = next(b for b in made["blocks"] if b["type"] == "document_title")
+    assert not any((title["settings"] or {}).values())
+    html = pg_client.post(f"{BASE}/preview", headers=_h(world), json={}).json()["html"]
+    assert '<div class="title">' in html
+
+
+@pytest.mark.parametrize("settings", [{"size_pt": 90}, {"align": "justify"}, {"colour": "red"}])
+def test_a_title_setting_the_page_cannot_print_is_refused(pg_client, world, settings):
+    refused = pg_client.post(f"{BASE}/layouts", headers=_h(world), json={"name": "T", "blocks": _titled(**settings)})
+    assert refused.status_code == 422, refused.text
+    assert world["db"].query(DocumentLayout).count() == 0
+
+
+def test_the_preview_starts_with_the_companys_own_preset_texts(pg_client, world):
+    for kind, body in (("intro", "Servus {customer_name}, zum Projekt {project_name}."), ("closing", "Baba, {contact_name}")):
+        saved = pg_client.put(f"/company/document-texts/quote/de/{kind}", headers=_h(world), json={"body": body})
+        assert saved.status_code == 200, saved.text
+    html = pg_client.post(f"{BASE}/preview", headers=_h(world), json={}).json()["html"]
+    assert "Servus Muster Film GmbH, zum Projekt Beispielprojekt." in html
+    assert "Baba, Alex Muster" in html
+    # Invoices have their own presets, and the quote's are not borrowed.
+    invoice = pg_client.post(f"{BASE}/preview", headers=_h(world), json={"doc_type": "invoice"}).json()["html"]
+    assert "Servus" not in invoice and 'class="intro"' in invoice
+
+
+def test_the_screen_preview_shows_the_footer_from_the_company_details(pg_client, world, gotenberg_stub):
+    html = pg_client.post(f"{BASE}/preview", headers=_h(world), json={}).json()["html"]
+    footer = html.split('class="screen-footer"', 1)[1]
+    assert "ATU12345678" in footer and "Handelsgericht Wien" in footer and "Neubaugasse 1" in footer
+    without = pg_client.post(
+        f"{BASE}/preview", headers=_h(world), json={"blocks": _blocks(drop=("footer_columns",))}
+    ).json()["html"]
+    assert "screen-footer" not in without
+    # The PDF gets the footer from Gotenberg on every page, so not a second one.
+    pg_client.post(f"{BASE}/preview/pdf", headers=_h(world), json={})
+    assert b"screen-footer" not in gotenberg_stub["pages"][-1]
+
+
+def test_a_new_layout_sets_the_totals_apart_and_can_be_told_not_to(pg_client, world):
+    made = _make(pg_client, world)
+    totals = next(b for b in made["blocks"] if b["type"] == "totals")
+    assert totals["settings"]["separate"] is True
+
+    def page(blocks):
+        response = pg_client.post(f"{BASE}/preview", headers=_h(world), json={"blocks": blocks})
+        assert response.status_code == 200, response.text
+        return response.json()["html"]
+
+    apart = page(made["blocks"])
+    assert '<div class="apart"><table class="totals">' in apart and '<table class="items closed">' in apart
+    # Off again, and on the page without a layout: the standard look.
+    for joined in (page(_blocks()), page(None)):
+        assert 'class="apart"' not in joined and '<table class="items">' in joined and ".apart" not in joined

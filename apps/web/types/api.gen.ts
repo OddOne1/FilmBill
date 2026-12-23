@@ -5579,7 +5579,8 @@ export interface paths {
         put?: never;
         /**
          * Letter Preview
-         * @description An unsaved layout over an invented document, as the PDF would be made.
+         * @description An unsaved layout over an invented document, as the PDF would be made,
+         *     with the footer drawn on the page.
          */
         post: operations["letter_preview_documents_letter_preview_post"];
         delete?: never;
@@ -20121,6 +20122,7 @@ export interface components {
             /** Id */
             id: string;
             place?: components["schemas"]["LetterPlace"] | null;
+            settings?: components["schemas"]["LetterBlockSettings"] | null;
             /** Type */
             type: string;
         };
@@ -20137,6 +20139,20 @@ export interface components {
              * @enum {string}
              */
             zone: "head" | "body" | "footer";
+        };
+        /**
+         * LetterBlockSettings
+         * @description What can be set on a letter block; a value left out is the standard
+         *     page's look. `size_pt` and `align` are the Title's, `separate` is the
+         *     Totals', and a block ignores the ones that are not its own.
+         */
+        LetterBlockSettings: {
+            /** Align */
+            align?: ("left" | "center" | "right") | null;
+            /** Separate */
+            separate?: boolean | null;
+            /** Size Pt */
+            size_pt?: number | null;
         };
         /** LetterCatalog */
         LetterCatalog: {

@@ -177,6 +177,54 @@ describe('arranging the page', () => {
   })
 })
 
+describe('how blocks look and where their words come from', () => {
+  const save = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Save layout' }))
+    await waitFor(() => expect(sent('patch', '/documents/letter/layouts/l1')).toHaveLength(1), WAIT)
+    const blocks = sent('patch', '/documents/letter/layouts/l1')[0].body.blocks
+    return Object.fromEntries(blocks.map((b: any) => [b.type, b.settings]))
+  }
+
+  it('saves the size and position of the title and the totals set apart', async () => {
+    await ready()
+    fireEvent.change(screen.getByLabelText('Title size'), { target: { value: '22' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Right' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Set the totals apart from the items table' }))
+    expect(screen.getByRole('button', { name: 'Right' })).toHaveAttribute('aria-pressed', 'true')
+    const settings = await save()
+    expect(settings.document_title).toEqual({ size_pt: 22, align: 'right' })
+    expect(settings.totals).toEqual({ separate: true })
+    expect(settings.intro_text).toBeUndefined()
+  })
+
+  it('choosing the standard values again leaves nothing to save', async () => {
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Left' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Centre' }))
+    fireEvent.change(screen.getByLabelText('Title size'), { target: { value: '18' } })
+    fireEvent.change(screen.getByLabelText('Title size'), { target: { value: '' } })
+    expect(screen.getByText('Nothing to save')).toBeInTheDocument()
+  })
+
+  it('links the blocks with preset texts to them, for someone who may change them', async () => {
+    render(<DocumentsTab canEdit canEditTexts />)
+    await screen.findByTestId('letter-canvas', undefined, WAIT)
+    for (const block of ['Introduction', 'Closing text']) {
+      const link = screen.getByRole('link', { name: `Edit preset text of ${block} (new tab)` })
+      expect(link).toHaveAttribute('href', '/settings/company/document-texts')
+      expect(link).toHaveAttribute('target', '_blank')
+    }
+  })
+
+  it('offers no link to someone who may not, and renders the preview again on return', async () => {
+    await ready()
+    expect(screen.queryByRole('link')).toBeNull()
+    await waitFor(() => expect(sent('post', '/documents/letter/preview')).toHaveLength(1), WAIT)
+    fireEvent.focus(window)
+    await waitFor(() => expect(sent('post', '/documents/letter/preview')).toHaveLength(2), WAIT)
+  })
+})
+
 describe('which documents use it', () => {
   it('chooses the layout for a type and goes back to the standard page', async () => {
     await ready()

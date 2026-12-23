@@ -21,7 +21,7 @@ COMPANY = {"name": "YON Studio OG"}
 
 def _data(language="de", **changes):
     data = sample_document("quote", language, COMPANY)
-    data.update(changes)
+    data.update({"intro_text": "Guten Tag,", "closing_text": "Mit freundlichen Grüßen", **changes})
     return data
 
 

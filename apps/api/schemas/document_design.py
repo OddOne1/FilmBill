@@ -322,7 +322,20 @@ class LetterPlace(BaseModel):
     h: int = Field(ge=1, le=60)
 
 
+class LetterBlockSettings(BaseModel):
+    """What can be set on a letter block; a value left out is the standard
+    page's look. `size_pt` and `align` are the Title's, `separate` is the
+    Totals', and a block ignores the ones that are not its own."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    size_pt: Optional[int] = Field(default=None, ge=8, le=36)
+    align: Optional[Literal["left", "center", "right"]] = None
+    separate: Optional[bool] = None
+
+
 class LetterBlockContent(BaseModel):
+    settings: Optional[LetterBlockSettings] = None
     id: str = Field(max_length=64)
     type: str = Field(max_length=32)
     #: Left out: the block follows the one before it at full width.

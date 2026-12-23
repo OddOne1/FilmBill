@@ -12,7 +12,7 @@ correction has no correction block's text, a quote without a QR has no QR.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html import escape
 from typing import Any, Callable, Optional
 
@@ -43,6 +43,10 @@ class LetterContext:
     lang: str
     kind: str
     billing: dict[str, Any]
+    #: The settings of the block being printed (`model.block_settings`).
+    settings: dict[str, Any] = field(default_factory=dict)
+    #: The totals are set apart, so the items table closes with its own line.
+    separate_totals: bool = False
 
     @classmethod
     def of(cls, data: dict[str, Any], theme: ResolvedTheme, assets: Optional[QuoteAssets]) -> "LetterContext":
@@ -118,9 +122,21 @@ def _letterhead(ctx: LetterContext) -> str:
 
 def _document_title(ctx: LetterContext) -> str:
     subtitle = ctx.data.get("title") or ""
-    return f'<div class="title">{escape(ctx.title)}</div>' + (
-        f'<div class="subtitle">{escape(subtitle)}</div>' if subtitle else ""
+    settings = ctx.settings
+    # The size is the heading's; the project name under it keeps its own and
+    # follows the alignment.
+    align = f"text-align:{settings['align']}" if "align" in settings else ""
+    size = f"font-size:{settings['size_pt']}pt" if "size_pt" in settings else ""
+    return f'<div class="title"{_style(size, align)}>{escape(ctx.title)}</div>' + (
+        f'<div class="subtitle"{_style(align)}>{escape(subtitle)}</div>' if subtitle else ""
     )
+
+
+def _style(*rules: str) -> str:
+    """A `style` attribute for the rules that are set; nothing at all without
+    any, so the standard page's markup stays byte for byte."""
+    joined = ";".join(rule for rule in rules if rule)
+    return f' style="{joined}"' if joined else ""
 
 
 def _correction_note(ctx: LetterContext) -> str:
@@ -164,11 +180,13 @@ def _items_table(ctx: LetterContext) -> str:
             ("col_price", "num"), ("col_discount", "num"), ("col_vat", "num"), ("col_sum", "num"),
         )
     )
-    return f'<table class="items"><thead><tr>{columns}</tr></thead><tbody>{_rows(ctx.data, lang)}</tbody></table>'
+    closed = " closed" if ctx.separate_totals else ""
+    return f'<table class="items{closed}"><thead><tr>{columns}</tr></thead><tbody>{_rows(ctx.data, lang)}</tbody></table>'
 
 
 def _totals_block(ctx: LetterContext) -> str:
-    return _totals(ctx.data, ctx.lang)
+    totals = _totals(ctx.data, ctx.lang)
+    return f'<div class="apart">{totals}</div>' if ctx.separate_totals else totals
 
 
 def _legal_notes(ctx: LetterContext) -> str:
