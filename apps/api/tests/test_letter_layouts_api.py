@@ -7,6 +7,7 @@ are stood in for.
 
 from __future__ import annotations
 
+import re
 import uuid
 
 import pytest
@@ -450,3 +451,73 @@ def test_the_preview_shows_the_preset_note_and_own_text(pg_client, world):
     _preset(pg_client, world, "extra", "Unser Textblock.")
     html = pg_client.post(f"{BASE}/preview", headers=_h(world), json={"blocks": _with_own_block()}).json()["html"]
     assert "<p>Unser Zusatz.</p>" in html and '<div class="block own">Unser Textblock.</div>' in html
+
+
+def _columns(**settings):
+    return [{**b, **({"settings": settings} if b["type"] == "items_table" else {})} for b in _blocks()]
+
+
+def _table(html):
+    """(header texts, cells per row with their span) of the items table."""
+    table = re.search(r'<table class="items[^"]*">(.*?)</table>', html, re.S).group(1)
+    head, body = table.split("<tbody>", 1)
+    header = re.findall(r"<th[^>]*>([^<]*)</th>", head)
+    spans = [
+        sum(int(span or 1) for span in re.findall(r'<td(?: class="[^"]*")?(?: colspan="(\d+)")?>', row))
+        for row in re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S)
+    ]
+    return header, spans
+
+
+def test_item_columns_are_hidden_and_reordered_between_name_and_sum(pg_client, world):
+    blocks = _columns(column_order=["vat", "price", "amount"], hidden_columns=["days", "discount"])
+    made = _make(pg_client, world, blocks=blocks)
+    stored = next(b for b in made["blocks"] if b["type"] == "items_table")["settings"]
+    assert stored["column_order"] == ["vat", "price", "amount"] and stored["hidden_columns"] == ["days", "discount"]
+    html = pg_client.post(f"{BASE}/preview", headers=_h(world), json={"blocks": blocks}).json()["html"]
+    header, spans = _table(html)
+    assert header == ["Bezeichnung", "USt", "Preis", "Menge", "Beschreibung / Seriennr.", "Summe"]
+    # Group and adjustment rows still reach exactly to the sum column.
+    assert len(spans) > 2 and set(spans) == {len(header)}
+    # The hidden discount is said under the name, so the sum can be followed.
+    assert '<div class="desc">Rabatt 10' in html
+
+
+def test_a_hidden_factor_and_discount_go_under_the_name(pg_client, world, s3, gotenberg_stub):
+    made = _make(pg_client, world, blocks=_columns(hidden_columns=["description", "discount"]))
+    _use(pg_client, world, made["id"])
+    _print_quote(pg_client, world)
+    page = gotenberg_stub["pages"][-1].decode()
+    name = page.split("Alexa 35", 1)[1].split("</td>", 1)[0]
+    assert "3,5" in name
+    primes = page.split("Signature Primes", 1)[1].split("</td>", 1)[0]
+    assert "Rabatt" in primes and "55,55" in primes
+
+
+def test_an_invoice_prints_quantity_days_and_vat_even_when_the_layout_hides_them(pg_client, world):
+    everything = ["description", "amount", "days", "price", "discount", "vat"]
+    blocks = [
+        {**b, **({"settings": {"hidden_columns": everything}} if b["type"] == "items_table" else {})}
+        for b in _blocks(doc_type="invoice")
+    ]
+
+    def header(doc_type):
+        response = pg_client.post(f"{BASE}/preview", headers=_h(world), json={"doc_type": doc_type, "blocks": blocks})
+        assert response.status_code == 200, response.text
+        return _table(response.json()["html"])[0]
+
+    assert header("invoice") == ["Bezeichnung", "Menge", "Tage", "USt", "Summe"]
+    assert header("quote") == ["Bezeichnung", "Summe"]
+
+
+def test_the_catalog_names_the_item_columns_and_the_locked_ones(pg_client, world):
+    catalog = pg_client.get(f"{BASE}/catalog", headers=_h(world)).json()
+    assert catalog["item_columns"] == ["description", "amount", "days", "price", "discount", "vat"]
+    locked = {d["doc_type"]: d["locked_columns"] for d in catalog["doc_types"]}
+    assert locked == {"quote": [], "invoice": ["amount", "days", "vat"], "credit_note": ["amount", "days", "vat"]}
+
+
+@pytest.mark.parametrize("settings", [{"hidden_columns": ["name"]}, {"column_order": ["sum"]}])
+def test_the_name_and_the_sum_cannot_be_hidden_or_moved(pg_client, world, settings):
+    refused = pg_client.post(f"{BASE}/layouts", headers=_h(world), json={"name": "C", "blocks": _columns(**settings)})
+    assert refused.status_code == 422, refused.text

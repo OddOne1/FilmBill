@@ -8,6 +8,7 @@ import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import { letterBlockLabel } from './words'
 import type { LetterBlock, LetterCatalog, LetterPlace } from './design-api'
 import {
@@ -20,8 +21,13 @@ import {
   nudge,
   placesOf,
   removeBlock,
+  columnOrder,
+  moveColumn,
   setOf,
   settingsOf,
+  showColumn,
+  type ColumnSettings,
+  type ItemColumn,
   TITLE,
   TITLE_SIZES,
   type TitleSettings,
@@ -79,6 +85,7 @@ export function LetterCanvas({
   required,
   canEdit,
   canEditTexts = false,
+  lockedColumns = [],
   onChange,
 }: {
   blocks: LetterBlock[]
@@ -90,6 +97,8 @@ export function LetterCanvas({
   canEdit: boolean
   /** May change the preset texts, so the blocks that print them link there. */
   canEditTexts?: boolean
+  /** Item columns the previewed document prints even when hidden. */
+  lockedColumns?: ItemColumn[]
   onChange: (blocks: LetterBlock[]) => void
 }) {
   const t = useT()
@@ -279,10 +288,60 @@ export function LetterCanvas({
     </label>
   )
 
+  const table = blocks.find((b) => b.type === 'items_table')
+  const columnSettings = table ? settingsOf(table) : {}
+  const columnName = (column: ItemColumn) => t(`dz.col.${column}` as MessageKey)
+  const setColumns = (next: ColumnSettings) => change(setOf(blocks, 'items_table', next))
+  const arrow = (column: ItemColumn, step: -1 | 1, atEnd: boolean) => (
+    <button
+      type="button"
+      // At the end of the list there is nowhere to go, so no button is shown.
+      className={cn('rounded p-0.5 text-text-tertiary hover:bg-bg-hover hover:text-text-primary', atEnd && 'invisible')}
+      aria-label={t(step < 0 ? 'dz.doc.columnUp' : 'dz.doc.columnDown', { column: columnName(column) })}
+      onClick={() => setColumns(moveColumn(columnSettings, catalog.item_columns, column, step))}
+    >
+      {step < 0 ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
+    </button>
+  )
+  const order = columnOrder(columnSettings, catalog.item_columns)
+  const columnControls = table && (
+    <fieldset className="text-xs text-text-secondary">
+      <legend className="mb-1">{t('dz.doc.columns')}</legend>
+      <ol className="space-y-0.5">
+        {order.map((column, index) => {
+          const locked = lockedColumns.includes(column)
+          return (
+            <li key={column} className="flex items-center gap-2" data-testid={`column-${column}`}>
+              {canEdit && (
+                <span className="flex">
+                  {arrow(column, -1, index === 0)}
+                  {arrow(column, 1, index === order.length - 1)}
+                </span>
+              )}
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={locked || !columnSettings.hidden_columns?.includes(column)}
+                  disabled={!canEdit || locked}
+                  onChange={(e) => setColumns(showColumn(columnSettings, column, e.target.checked))}
+                />
+                {columnName(column)}
+              </label>
+              {locked && <span className="text-text-tertiary">{t('dz.doc.columnLocked')}</span>}
+            </li>
+          )
+        })}
+      </ol>
+      <p className="mt-1 text-[11px] text-text-tertiary">{t('dz.doc.columnsFixed')}</p>
+      {!lockedColumns.length && <p className="text-[11px] text-text-tertiary">{t('dz.doc.columnsInvoiceNote')}</p>}
+    </fieldset>
+  )
+
   return (
     <div className="space-y-2" data-testid="letter-canvas">
       {titleControls}
       {totalsControl}
+      {columnControls}
       <div ref={ref} className="max-w-[640px] space-y-2">
         {bar('letterhead', t('dz.doc.fixedAddress'), 'h-20')}
         {zoneView('above')}

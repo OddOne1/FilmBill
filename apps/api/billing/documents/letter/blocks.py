@@ -33,6 +33,7 @@ from ..quote.render import (
     _totals,
 )
 from ..theme import ResolvedTheme
+from .model import item_columns
 
 
 @dataclass
@@ -173,15 +174,17 @@ def _intro_text(ctx: LetterContext) -> str:
 
 def _items_table(ctx: LetterContext) -> str:
     lang = ctx.lang
+    shown = item_columns(ctx.settings, ctx.kind)
     columns = "".join(
         f'<th class="{cls}">{escape(L.label(key, lang))}</th>'
         for key, cls in (
-            ("col_name", ""), ("col_description", ""), ("col_amount", "num"), ("col_days", "num"),
-            ("col_price", "num"), ("col_discount", "num"), ("col_vat", "num"), ("col_sum", "num"),
+            ("col_name", ""),
+            *((f"col_{c}", "" if c == "description" else "num") for c in shown),
+            ("col_sum", "num"),
         )
     )
     closed = " closed" if ctx.separate_totals else ""
-    return f'<table class="items{closed}"><thead><tr>{columns}</tr></thead><tbody>{_rows(ctx.data, lang)}</tbody></table>'
+    return f'<table class="items{closed}"><thead><tr>{columns}</tr></thead><tbody>{_rows(ctx.data, lang, shown)}</tbody></table>'
 
 
 def _totals_block(ctx: LetterContext) -> str:

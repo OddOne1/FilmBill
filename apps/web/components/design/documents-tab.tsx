@@ -388,6 +388,7 @@ function DocumentEditor({
           required={info?.required ?? []}
           canEdit={editable}
           canEditTexts={canEditTexts}
+          lockedColumns={info?.locked_columns ?? []}
           onChange={setBlocks}
         />
         <div className="min-h-[640px]">
