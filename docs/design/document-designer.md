@@ -79,6 +79,8 @@ The good news first: **the XML is built from data, not from the picture, so any 
 
 **Text messages (SMS/WhatsApp) for crew confirmation** belong to the other thread, which has the open-source caveat (WhatsApp is not open). The designer only supplies a plain **text** message type: wording with variables and a length counter, no layout. Not in the first builds.
 
+**Built 2026-12-23 (DD4a, SCOPE D324):** the email layouts for quotes, invoices and credit notes, as described above with these differences: blocks are a single stack (no rows), there is no dark-mode preview, the summary card carries no button, and reminders, call sheet mails, crew mails and system mail are unchanged. Code: `apps/api/billing/documents/mail/`, `services/mail_layout_service.py`, routes under `/documents/mail`, Settings → Design → Emails. **Not checked:** how real mail programs show it.
+
 ## 6. Variables and wording
 
 Existing per-type wording with variables stays the source for the *words* (`variables_for`). The designer places them: the `message_body`, `intro_text`, `closing_text` and `free_text` blocks insert `{{variable}}` tokens from the type's list, shown as chips in the editor. Unknown variables are refused on save with a sentence; a missing value prints nothing (never the literal braces). Variable text is escaped. Amounts are variables of the snapshot already formatted by `labels.py` (rule 1/2: the designer never computes money).

@@ -2,10 +2,11 @@ import logging
 import smtplib
 from dataclasses import dataclass
 from email.mime.application import MIMEApplication
+from email.mime.image import MIMEImage
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.utils import formataddr, formatdate, make_msgid
-from typing import Optional, Sequence
+from typing import Any, Optional, Sequence
 import boto3
 from botocore.exceptions import ClientError
 from ..config import settings
@@ -305,13 +306,29 @@ class EmailService:
         reply_to: Optional[str] = None,
         from_name: Optional[str] = None,
         attachments: Sequence[Attachment] = (),
+        inline_images: Sequence[Any] = (),
     ) -> MIMEMultipart:
         """The MIME message. Bcc recipients are NOT in it: they are only
-        recipients of the transaction (see `deliver_message`)."""
+        recipients of the transaction (see `deliver_message`).
+
+        `inline_images` (`cid`, `data`, `content_type`) are the pictures the
+        HTML refers to as `cid:…`; they travel with it as related parts."""
         body = MIMEMultipart("alternative")
         if text_body:
             body.attach(MIMEText(text_body, "plain", "utf-8"))
-        body.attach(MIMEText(html_body, "html", "utf-8"))
+        page = MIMEText(html_body, "html", "utf-8")
+        if inline_images:
+            related = MIMEMultipart("related", type="text/html")
+            related.attach(page)
+            for image in inline_images:
+                subtype = image.content_type.split("/", 1)[1]
+                part = MIMEImage(image.data, _subtype=subtype)
+                part.add_header("Content-ID", f"<{image.cid}>")
+                part.add_header("Content-Disposition", "inline", filename=f"{image.cid.split('@')[0]}.{subtype}")
+                related.attach(part)
+            body.attach(related)
+        else:
+            body.attach(page)
         if attachments:
             msg = MIMEMultipart("mixed")
             msg.attach(body)
@@ -346,6 +363,7 @@ class EmailService:
         reply_to: Optional[str] = None,
         from_name: Optional[str] = None,
         attachments: Sequence[Attachment] = (),
+        inline_images: Sequence[Any] = (),
     ) -> Delivery:
         """Send one message to several people, with files. Never raises.
 
@@ -363,7 +381,7 @@ class EmailService:
             recipients = list(dict.fromkeys([*to, *cc, *bcc]))
             msg = self.build_message(
                 to=to, subject=subject, html_body=html_body, text_body=text_body, cc=cc,
-                reply_to=reply_to, from_name=from_name, attachments=attachments,
+                reply_to=reply_to, from_name=from_name, attachments=attachments, inline_images=inline_images,
             )
             if self.provider == "ses":
                 ok = self._send_raw_via_ses(msg, recipients)

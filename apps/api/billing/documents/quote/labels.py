@@ -87,6 +87,10 @@ LABELS: dict[str, dict[str, str]] = {
     "number": {"de": "Angebotsnummer", "en": "Quote number"},
     "date": {"de": "Datum", "en": "Date"},
     "valid_until": {"de": "Gültig bis", "en": "Valid until"},
+    # DD4: the amount line of the summary in an email.
+    "mail_amount_quote": {"de": "Angebotssumme brutto", "en": "Quote total incl. VAT"},
+    "mail_amount_invoice": {"de": "Rechnungsbetrag", "en": "Invoice amount"},
+    "mail_amount_credit_note": {"de": "Gutschriftsbetrag", "en": "Credit amount"},
     "customer_no": {"de": "Kundennummer", "en": "Customer no."},
     "project": {"de": "Projekt", "en": "Project"},
     "reference": {"de": "Ihre Referenz", "en": "Your reference"},

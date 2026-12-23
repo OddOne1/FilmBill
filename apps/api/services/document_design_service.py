@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from ..billing import documents as engine
 from ..billing.documents import letter as letter_engine
+from ..billing.documents import mail as mail_engine
 from ..config import settings as app_settings
 from ..models.company import Company
 from ..core.i18n import tr
@@ -90,6 +91,16 @@ def default_theme_row(db: Session, company_id: uuid.UUID) -> Optional[DocumentTh
             DocumentTheme.is_default.is_(True),
             DocumentTheme.is_active.is_(True),
         )
+        .first()
+    )
+
+
+def active_theme(db: Session, company_id: uuid.UUID, theme_id: Optional[uuid.UUID]) -> Optional[DocumentTheme]:
+    if theme_id is None:
+        return None
+    return (
+        db.query(DocumentTheme)
+        .filter(DocumentTheme.id == theme_id, DocumentTheme.company_id == company_id, DocumentTheme.is_active.is_(True))
         .first()
     )
 
@@ -562,6 +573,8 @@ def asset_users(db: Session, company_id) -> dict[str, list[str]]:
         # A letter layout stores its blocks flat; the logo box is what uses an image.
         if kind == "letter":
             used = [i for i in [letter_engine.model.logo_asset_id({"blocks": layout_rows or []})] if i]
+        elif kind == "email":
+            used = mail_engine.asset_ids(layout_rows or [])
         else:
             used = _asset_ids(layout_rows or [])
         for asset_id in used:
@@ -633,8 +646,9 @@ class Preview:
     rendered: engine.Rendered
 
 
-def _branding_logo(db: Session, company_id) -> Optional[engine.Asset]:
-    """The company's logo, else the installation's light logo (Branding)."""
+def _branding_logo_bytes(db: Session, company_id) -> Optional[tuple[bytes, str]]:
+    """The company's logo, else the installation's light logo (Branding), with
+    what kind of picture it is."""
     company = db.get(Company, company_id)
     keys = [getattr(company, "logo_s3_key", None)]
     site = db.query(SiteSettings).first()
@@ -645,8 +659,13 @@ def _branding_logo(db: Session, company_id) -> Optional[engine.Asset]:
         data = _read(key)
         kind = document_images.sniff(data or b"")
         if data and kind:
-            return engine.Asset(data_uri=document_images.data_uri(data, kind), alt="Logo")
+            return data, kind
     return None
+
+
+def _branding_logo(db: Session, company_id) -> Optional[engine.Asset]:
+    logo = _branding_logo_bytes(db, company_id)
+    return None if logo is None else engine.Asset(data_uri=document_images.data_uri(*logo), alt="Logo")
 
 
 def letter_images(db: Session, company_id, layout: Optional[dict]) -> dict[str, str]:
@@ -797,9 +816,7 @@ def letter_choice(db: Session, company_id: uuid.UUID, doc_type: str, language: O
     problems = letter_engine.layout_problems(content, doc_type, letter_engine.BLOCK_LABELS)
     if problems:
         raise DesignError(f"Your company's {noun} layout “{row.name}” cannot print this {noun}. {problems[0]} {how_to}")
-    theme_row = None
-    if row.theme_id:
-        theme_row = db.query(DocumentTheme).filter(DocumentTheme.id == row.theme_id, DocumentTheme.company_id == company_id, DocumentTheme.is_active.is_(True)).first()
+    theme_row = active_theme(db, company_id, row.theme_id)
     return LetterChoice(
         layout=content,
         theme=theme_content(theme_row or theme_row_for(db, company_id, doc_type)),

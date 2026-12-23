@@ -459,3 +459,115 @@ class LetterPreviewRequest(BaseModel):
     head_style: Literal["letter", "compact"] = "letter"
     #: Left out: the standard page.
     blocks: Optional[list[LetterBlockContent]] = Field(default=None, max_length=40)
+
+
+# ─── email layouts (DD4) ─────────────────────────────────────────────────────
+
+MailBlockType = Literal["logo", "message", "summary", "button", "text", "signature", "image", "divider", "footer"]
+
+
+class MailBlockSettings(BaseModel):
+    """What can be set on an email block; a block ignores what is not its own.
+    `label_*` and `url` are the button's, `text_*` the free text's, `width` and
+    `asset_id` the logo's and the picture's, `show_bank` the company details'."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    align: Optional[Literal["left", "center", "right"]] = None
+    width: Optional[int] = Field(default=None, ge=60, le=536)
+    asset_id: Optional[uuid.UUID] = None
+    label_de: Optional[str] = Field(default=None, max_length=80)
+    label_en: Optional[str] = Field(default=None, max_length=80)
+    url: Optional[str] = Field(default=None, max_length=500)
+    colour: Optional[Literal["accent", "primary"]] = None
+    text_de: Optional[str] = Field(default=None, max_length=2000)
+    text_en: Optional[str] = Field(default=None, max_length=2000)
+    show_bank: Optional[bool] = None
+
+
+class MailBlockContent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(max_length=64)
+    type: MailBlockType
+    settings: Optional[MailBlockSettings] = None
+
+
+class MailBlockInfo(BaseModel):
+    type: MailBlockType
+    label: str
+    #: A saved layout needs it.
+    required: bool
+    #: At most one in a layout.
+    single: bool
+
+
+class MailCatalog(BaseModel):
+    blocks: list[MailBlockInfo]
+    default_blocks: list[MailBlockContent]
+    logo_width: tuple[int, int]
+    default_logo_width: int
+    image_width: tuple[int, int]
+
+
+class MailLayoutCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120)
+    theme_id: Optional[uuid.UUID] = None
+    #: Left out: logo, message, document summary and company details.
+    blocks: Optional[list[MailBlockContent]] = Field(default=None, max_length=20)
+
+
+class MailLayoutUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    theme_id: Optional[uuid.UUID] = None
+    blocks: Optional[list[MailBlockContent]] = Field(default=None, max_length=20)
+    expected_version: Optional[int] = None
+
+
+class MailAssignment(BaseModel):
+    doc_type: LetterDocType
+    language: Optional[LetterLanguage]
+    layout_id: uuid.UUID
+
+
+class MailAssignmentList(BaseModel):
+    assignments: list[MailAssignment]
+
+
+class MailLayoutResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+    theme_id: Optional[uuid.UUID]
+    theme_name: Optional[str]
+    version: int
+    is_active: bool
+    blocks: list[MailBlockContent]
+    used_for: list[MailAssignment]
+    updated_at: dt.datetime
+
+
+class MailLayoutList(BaseModel):
+    layouts: list[MailLayoutResponse]
+
+
+class MailPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doc_type: LetterDocType = "quote"
+    language: LetterLanguage = "de"
+    theme_id: Optional[uuid.UUID] = None
+    #: Left out: the blocks a new layout starts with.
+    blocks: Optional[list[MailBlockContent]] = Field(default=None, max_length=20)
+
+
+class MailPreviewResponse(BaseModel):
+    subject: str
+    #: The mail as it is sent, except that its pictures are written into it.
+    html: str
+    #: The plain-text part, for mail programs that show no HTML.
+    text: str
+    warnings: list[str]

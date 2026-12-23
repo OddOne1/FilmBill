@@ -511,7 +511,7 @@ function ThemeEditor({
   )
 }
 
-function RestoreButton({ id, kind, onDone }: { id: string; kind: 'theme' | 'layout' | 'letter'; onDone: () => void }) {
+function RestoreButton({ id, kind, onDone }: { id: string; kind: 'theme' | 'layout' | 'letter' | 'mail'; onDone: () => void }) {
   const t = useT()
   const [error, setError] = React.useState<string | null>(null)
   return (
@@ -525,6 +525,8 @@ function RestoreButton({ id, kind, onDone }: { id: string; kind: 'theme' | 'layo
               ? designApi.restoreTheme(id)
               : kind === 'letter'
                 ? designApi.restoreLetterLayout(id)
+                : kind === 'mail'
+                  ? designApi.restoreMailLayout(id)
                 : designApi.restoreLayout(id))
             onDone()
           } catch (e) {
