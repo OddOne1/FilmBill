@@ -70,7 +70,7 @@ describe('ProjectDetailsForm', () => {
       <ProjectDetailsForm project={project as never} canEdit canViewParties={false} onSaved={() => {}} words={{ word: 'Stop', words: 'Stops' } as never} />,
     )
     const select = () => box.querySelector<HTMLSelectElement>('select[aria-label="Main language"]')!
-    const save = () => [...box.querySelectorAll('button')].find((b) => /save/i.test(b.textContent ?? ''))!
+    const save = () => Array.from(box.querySelectorAll('button')).find((b) => /save/i.test(b.textContent ?? ''))!
     await vi.waitFor(() => expect(select().value).toBe('de'))
     for (const [picked, sent] of [['en', 'en'], ['', null]] as const) {
       vi.mocked(api.patch).mockClear()
