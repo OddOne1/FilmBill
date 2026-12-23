@@ -69,7 +69,7 @@ beforeEach(() => {
 describe('the shell in German', () => {
   it('names the sidebar entries in German', () => {
     render(inGerman(<Sidebar collapsed={false} onToggle={() => {}} />))
-    for (const word of ['Übersicht', 'Projekte', 'Angebote', 'Rechnungen', 'Katalog', 'Kontakte', 'Einklappen']) {
+    for (const word of ['Übersicht', 'Projekte', 'Finanzen', 'Katalog', 'Kontakte', 'Einklappen']) {
       expect(screen.getByText(word)).toBeInTheDocument()
     }
     expect(screen.queryByText('Quotes')).not.toBeInTheDocument()
