@@ -827,3 +827,43 @@ describe('Project → Crew: adding and booking from the tab', () => {
     expect(within(cards[1]).getByTestId('strip-crew-read-only')).toHaveTextContent('needs the project edit permission')
   })
 })
+
+describe('crew links on the strip', () => {
+  it('looks at the links again once someone is booked, so the chip stops saying "Not booked yet"', async () => {
+    useCompanyStore.setState({ activeCompanyId: 'c-links' })
+    // The API's side of the chip: it carries the booking status of the moment.
+    let status: 'scheduled' | 'booked' = 'scheduled'
+    routeGets([person()])
+    const other = vi.mocked(api.get).getMockImplementation()!
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/projects/p1/crew-links') {
+        return {
+          chips: [{
+            assignment_id: 'a1', status, has_link: true, asked_at: '2026-07-01T10:00:00Z', asked_via: 'email',
+            answer: 'yes', answered_at: '2026-07-01T11:00:00Z', updates_on: true, told: null, told_at: null,
+          }],
+        }
+      }
+      return other(path)
+    })
+    vi.mocked(api.post).mockImplementation(async () => {
+      status = 'booked'
+      return assignment({ status: 'booked' })
+    })
+    function Booking() {
+      const [now, setNow] = React.useState<'scheduled' | 'booked'>('scheduled')
+      return (
+        <StripCrew projectId="p1" strip={SHOOT} crew={crewStrip([assignment({ status: now, clashes: [] })])}
+          canEdit canSeeRates currency="EUR" onChanged={() => setNow(status)} />
+      )
+    }
+    render(<Booking />)
+    expect(await screen.findByText('Not booked yet')).toBeInTheDocument()
+    expect(screen.queryByText('Gets emails about this job')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark booked' }))
+    expect(await screen.findByText('Gets emails about this job')).toBeInTheDocument()
+    expect(screen.getByTestId('crew-link-tell-booked')).toBeInTheDocument()
+    expect(screen.getByTestId('crew-link-tell-all')).toHaveTextContent('Email who got the job')
+  })
+})

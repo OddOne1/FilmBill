@@ -5,16 +5,16 @@ It now holds named templates; the one marked main is what a new document
 starts with. Every existing text becomes the main one, called "Standard", so
 new documents start as before.
 
-Revision ID: 0075_document_text_templates
-Revises: 0074_document_note_texts
+Revision ID: 0076_document_text_templates
+Revises: 0075_crew_link_told
 """
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0075_document_text_templates"
-down_revision: Union[str, Sequence[str], None] = "0074_document_note_texts"
+revision: str = "0076_document_text_templates"
+down_revision: Union[str, Sequence[str], None] = "0075_crew_link_told"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

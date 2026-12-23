@@ -11466,7 +11466,7 @@ export interface components {
              * @default ask
              * @enum {string}
              */
-            kind: "ask" | "remind";
+            kind: "ask" | "remind" | "booked" | "filled";
             /** Subject */
             subject: string;
             /** To */
@@ -15972,6 +15972,10 @@ export interface components {
             reason?: string | null;
             /** Status */
             status: string;
+            /** Told */
+            told?: ("booked" | "filled") | null;
+            /** Told At */
+            told_at?: string | null;
             /**
              * Updates On
              * @default false
@@ -42749,7 +42753,7 @@ export interface operations {
     compose_ask_projects__project_id__crew__assignment_id__ask_compose_post: {
         parameters: {
             query?: {
-                kind?: "ask" | "remind";
+                kind?: "ask" | "remind" | "booked" | "filled";
             };
             header?: {
                 "X-Company-Id"?: string | null;

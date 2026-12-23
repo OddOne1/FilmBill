@@ -124,6 +124,17 @@ export function StripCrew({
     setTimeout(() => void links.refresh(), 6000)
   }, [links])
 
+  // Booking somebody changes what their chip says ("not booked yet", the emails
+  // switch), so look at the links again whenever a status on the strip moves.
+  const statuses = (crew?.assignments ?? []).map((a) => `${a.id}:${a.status}`).join()
+  const seenStatuses = React.useRef(statuses)
+  const refreshChips = links.refresh
+  React.useEffect(() => {
+    if (seenStatuses.current === statuses) return
+    seenStatuses.current = statuses
+    void refreshChips()
+  }, [statuses, refreshChips])
+
   React.useEffect(() => {
     setWarnings([])
     setFocusId(null)
@@ -224,7 +235,10 @@ export function StripCrew({
       </ul>
 
       {canEdit && onStrip.length > 0 && (
-        <AskEveryone projectId={projectId} assignments={onStrip} chipFor={links.chipFor} onDone={refreshLinks} />
+        <div className="flex flex-wrap items-start gap-x-2">
+          <AskEveryone projectId={projectId} assignments={onStrip} chipFor={links.chipFor} onDone={refreshLinks} />
+          <AskEveryone mode="outcome" projectId={projectId} assignments={onStrip} chipFor={links.chipFor} onDone={refreshLinks} />
+        </div>
       )}
 
       {gone.length > 0 && (
