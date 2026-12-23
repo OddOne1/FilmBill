@@ -6,7 +6,8 @@ vi.mock('@/lib/api', () => ({
   setActiveCompanyId: vi.fn(),
   ApiError: class extends Error {},
 }))
-vi.mock('next/navigation', () => ({ usePathname: () => '/' }))
+let pathname = '/'
+vi.mock('next/navigation', () => ({ usePathname: () => pathname }))
 // The Archive switch (UI-1 part 5). The module that DEFINES it is replaced,
 // with a getter so each test can flip it: the gate tests below are about
 // the permission check that comes back with P5, so they run with it on, and
@@ -56,6 +57,7 @@ function seed(permissions: string[], role: CompanySummary['role']) {
 
 describe('sidebar navigation gating', () => {
   beforeEach(() => {
+    pathname = '/'
     archiveNav = true
     vi.clearAllMocks()
     useNotificationStore.setState({ unreadCount: 0, fetchNotifications: vi.fn() } as never)
@@ -218,28 +220,60 @@ describe('Archive hidden until P5 (UI-1)', () => {
   })
 })
 
-describe('Quotes (Q1)', () => {
-  it('is shown to an accountant, who sees budget prices, with no heading above it', () => {
-    seed(['company.view', 'projects.view', 'budgets.view', 'quotes.view'], 'accountant')
-    render(<Sidebar collapsed={false} onToggle={() => {}} />)
-    const link = screen.getByText('Quotes').closest('a')
-    expect(link).toHaveAttribute('href', '/quotes')
-    expect(screen.queryByText('Documents')).not.toBeInTheDocument()
+describe('Finance holds the overview, quotes and invoices', () => {
+  const finance = () => screen.getByText('Finance').closest('a')
+  const draw = () => render(<Sidebar collapsed={false} onToggle={() => {}} />)
+
+  beforeEach(() => {
+    pathname = '/'
+  })
+
+  it('is one entry: no Quotes or Invoices entry beside it', () => {
+    seed(['company.view', 'reports.view', 'quotes.view', 'invoices.view'], 'owner')
+    draw()
+    expect(finance()).toHaveAttribute('href', '/finance')
+    expect(screen.queryByText('Quotes')).not.toBeInTheDocument()
+    expect(screen.queryByText('Invoices')).not.toBeInTheDocument()
+  })
+
+  it('leads somebody without the finance figures to their quotes', () => {
+    seed(['company.view', 'projects.view', 'quotes.view', 'invoices.view'], 'producer')
+    draw()
+    expect(finance()).toHaveAttribute('href', '/quotes')
+  })
+
+  it('leads somebody who only has invoices to the invoices', () => {
+    seed(['company.view', 'invoices.view'], 'accountant')
+    draw()
+    expect(finance()).toHaveAttribute('href', '/invoices')
   })
 
   it('is absent for staff', () => {
     // Staff hold projects.view (still drawn) — so the absence below is the
     // gate, not an empty sidebar.
     seed(['company.view', 'projects.view', 'catalog.view'], 'staff')
-    render(<Sidebar collapsed={false} onToggle={() => {}} />)
+    draw()
     expect(screen.getByText('Projects')).toBeInTheDocument()
-    expect(screen.queryByText('Quotes')).not.toBeInTheDocument()
-    expect(screen.queryByText('Documents')).not.toBeInTheDocument()
+    expect(screen.queryByText('Finance')).not.toBeInTheDocument()
+  })
+
+  it.each(['/finance', '/quotes', '/quotes/q1', '/invoices', '/credit-notes/c1'])('is the marked entry on %s', (at) => {
+    pathname = at
+    seed(['company.view', 'reports.view', 'quotes.view', 'invoices.view'], 'owner')
+    draw()
+    expect(finance()?.className).toContain('bg-nav-text/15')
+  })
+
+  it('is not marked elsewhere', () => {
+    pathname = '/projects'
+    seed(['company.view', 'projects.view', 'reports.view'], 'owner')
+    draw()
+    expect(finance()?.className).not.toContain('bg-nav-text/15 ')
   })
 })
 
 describe('Order of the entries', () => {
-  it('is Dashboard, Projects, Quotes, Invoices, Catalog, Contacts, and nothing else on the way', () => {
+  it('is Dashboard, Projects, Finance, Catalog, Contacts, and nothing else on the way', () => {
     seed(
       ['company.view', 'projects.view', 'budgets.view', 'quotes.view', 'invoices.view', 'catalog.view', 'parties.view'],
       'owner',
@@ -248,6 +282,6 @@ describe('Order of the entries', () => {
     const nav = screen.getByRole('navigation')
     expect(
       Array.from(nav.children).map((el) => el.textContent?.trim()),
-    ).toEqual(['Dashboard', 'Projects', 'Quotes', 'Invoices', 'Catalog', 'Contacts'])
+    ).toEqual(['Dashboard', 'Projects', 'Finance', 'Catalog', 'Contacts'])
   })
 })

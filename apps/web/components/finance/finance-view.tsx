@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
 import { fieldClass } from '@/components/design/fields'
+import { FinanceTabs } from '@/components/finance/finance-tabs'
+import { TabStrip } from '@/components/shared/tab-strip'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { FinanceDetail, FinanceDetailRow, FinanceOverview, FinanceRow, FinanceTab, ProjectPage } from '@/types'
@@ -61,6 +63,7 @@ export function FinanceView() {
   if (loaded && !can('reports.view') && !can('finance.view')) {
     return (
       <div className="p-4 md:p-8">
+        <FinanceTabs current="overview" />
         <h1 className="text-lg font-semibold text-text-primary">{t('finance.title')}</h1>
         <p className="mt-2 text-sm text-text-secondary">{t('finance.noAccess')}</p>
       </div>
@@ -108,6 +111,7 @@ function FinanceBody() {
 
   return (
     <div className="max-w-6xl space-y-4 p-4 md:p-8">
+      <FinanceTabs current="overview" />
       <div>
         <h1 className="text-lg font-semibold text-text-primary">{t('finance.title')}</h1>
         <p className="text-sm text-text-secondary">{t('finance.intro')}</p>
@@ -210,26 +214,16 @@ function FinanceBody() {
         </>
       )}
 
-      <div role="tablist" aria-label={t('finance.tabs')} className="flex flex-wrap gap-1 border-b border-border">
-        {TABS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => {
-              setOpen(null)
-              setTab(key)
-            }}
-            className={cn(
-              '-mb-px border-b-2 px-3 py-1.5 text-sm',
-              tab === key ? 'border-accent text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary',
-            )}
-          >
-            {t(TAB_LABEL[key])}
-          </button>
-        ))}
-      </div>
+      <TabStrip
+        variant="sub"
+        label={t('finance.tabs')}
+        value={tab}
+        onChange={(key) => {
+          setOpen(null)
+          setTab(key)
+        }}
+        items={TABS.map((key) => ({ key, label: t(TAB_LABEL[key]) }))}
+      />
 
       {!data && !error && !periodBackwards && <p className="text-sm text-text-tertiary">{t('finance.loading')}</p>}
       {data && !periodBackwards && (

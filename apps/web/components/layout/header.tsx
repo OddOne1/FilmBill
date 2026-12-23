@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation'
 import { Menu, Search, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { useBreadcrumbStore } from '@/stores/breadcrumb-store'
+import { usePermissions } from '@/hooks/use-permissions'
+import { financePageAt, financePagesFor } from '@/lib/finance-pages'
 import { CompanySwitcher } from './company-switcher'
 import { NotificationBell } from './notification-popover'
 import { UserMenu } from './user-menu'
@@ -97,7 +99,15 @@ export function Header({ onSearchOpen, onMenuOpen }: HeaderProps) {
   const t = useT()
   const pathname = usePathname()
   const { labels, extraCrumbs } = useBreadcrumbStore()
+  const { can, loaded } = usePermissions()
   const urlCrumbs = buildBreadcrumbs(pathname, labels, t)
+  // Quotes and Invoices kept their addresses but are pages of Finance now:
+  // the trail says so, and leads to the first page this person may open.
+  const section = financePageAt(pathname)
+  const financeHome = loaded ? financePagesFor(can)[0] : undefined
+  if (section && section.key !== 'overview' && financeHome) {
+    urlCrumbs.unshift({ label: t('crumb.finance'), href: financeHome.href })
+  }
   const breadcrumbs = [...urlCrumbs, ...extraCrumbs.map((c) => ({ label: c.label, href: c.href ?? '' }))]
 
   return (
