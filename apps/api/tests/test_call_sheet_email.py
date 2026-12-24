@@ -30,6 +30,7 @@ from .test_call_sheets_api import (  # noqa: F401 — fixtures are used by name
     world,
 )
 from .test_quote_email import mailserver, queue_only, run_worker  # noqa: F401
+from .test_mail_layouts import _blocks, _make as _layout, _use
 
 
 def _body(**over):
@@ -231,3 +232,28 @@ def test_a_stored_pdf_that_changed_is_never_sent(pg_client, world, s3, gotenberg
     (row,) = _mail_rows(world)
     assert row.status == "failed" and "no longer matches" in row.detail
     assert _events(world, sheet["id"]) == []
+
+
+# ─── A designed mail (DD4c) ─────────────────────────────────────────────────
+
+
+def test_a_chosen_email_layout_dresses_the_call_sheet_mail_and_keeps_the_pdf(
+    pg_client, world, s3, gotenberg_stub, mailserver, run_worker
+):
+    layout = _layout(pg_client, world, blocks=_blocks(
+        {"id": "b", "type": "button", "settings": {"label_en": "Answer", "url": "{link}"}},
+        {"id": "t", "type": "text", "settings": {"text_en": "For {project_name}"}},
+    ))
+    _use(pg_client, world, layout["id"], doc_type="call_sheet")
+    sheet = _released(pg_client, world)
+    rev, stored = _stored(world, s3, sheet["id"])
+    _send(pg_client, world, sheet["id"], to=["anna@example.com"], body="Hello Anna, see attached.")
+
+    message = mailserver.parsed(0)
+    html = message.get_body(preferencelist=("html",)).get_content()
+    assert 'role="presentation"' in html
+    assert "Call sheet Shoot call sheet" in html and "Revision" in html and "14 July 2026" in html
+    assert f"For {world['project'].name}" in html and "Hello Anna, see attached." in html
+    # This send has no personal link, so the button that wants one is left out.
+    assert "Answer" not in html and "{link}" not in html
+    assert list(message.iter_attachments())[0].get_content() == stored

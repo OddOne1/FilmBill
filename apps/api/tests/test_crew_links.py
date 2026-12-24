@@ -41,6 +41,7 @@ from apps.api.services import crew_link_service as service
 
 from .company_factories import make_crew_assignment, make_party, make_project, make_project_block
 from .test_quote_email import mailserver, queue_only, run_worker  # noqa: F401
+from .test_mail_layouts import _blocks, _make as _layout, _use
 from .test_quotes_api import _h, gotenberg_stub, s3, world  # noqa: F401 — fixtures are used by name
 
 START = date.today() + timedelta(days=30)
@@ -668,3 +669,42 @@ def test_the_outcome_can_only_be_told_when_it_is_true(pg_client, world, job, que
     _status(pg_client, world, job, which="a")
     assert "is booked" in _compose(pg_client, world, job, kind="filled", expect=422)["detail"]
     assert queue_only == []
+
+
+# ─── A designed mail (DD4c) ─────────────────────────────────────────────────
+
+
+def _crew_layout(client, world):
+    layout = _layout(client, world, blocks=_blocks(
+        {"id": "b", "type": "button", "settings": {"label_en": "Answer here", "url": "{link}"}},
+        {"id": "t", "type": "text", "settings": {"text_en": "Good to have you, {first_name}."}},
+    ))
+    _use(client, world, layout["id"], doc_type="crew")
+    return layout
+
+
+def test_a_chosen_email_layout_dresses_the_crew_mail_with_the_job_and_the_persons_own_button(
+    pg_client, world, job, mailserver, run_worker
+):
+    _crew_layout(pg_client, world)
+    link = _make(pg_client, world, job)["url"]
+    assert _ask(pg_client, world, job) == {"queued": 1}
+
+    message = mailserver.parsed(0)
+    html = message.get_body(preferencelist=("html",)).get_content()
+    text = message.get_body(preferencelist=("plain",)).get_content()
+    assert 'role="presentation"' in html
+    assert f'href="{link}"' in html and f"Answer here: {link}" in text
+    assert "Graz shoot" in html and "Studio 3, Grazer Stra" in html
+    assert "Good to have you, Anna." in html
+    assert link in text
+
+
+def test_not_this_time_has_no_button_and_no_dates_in_the_designed_mail(pg_client, world, job, mailserver, run_worker):
+    _crew_layout(pg_client, world)
+    _make(pg_client, world, job)
+    _ask_as(pg_client, world, job, _compose(pg_client, world, job, kind="filled"), "filled")
+
+    html = mailserver.parsed(0).get_body(preferencelist=("html",)).get_content()
+    assert 'role="presentation"' in html and "Graz shoot" in html
+    assert "Answer here" not in html and "/c/" not in html and "Studio 3" not in html

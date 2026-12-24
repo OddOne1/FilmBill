@@ -15,7 +15,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -24,6 +24,8 @@ from ..models.audit import AuditEvent
 from ..models.crew import ASSIGNMENT_BOOKED, CrewAssignment
 from ..models.crew_link import CrewLink
 from ..models.party import Party, PartyContactPoint
+from ..billing.documents.quote import labels as L
+from ..billing.documents.salutation import greeting
 from . import audit, crew_link_service as links
 
 MAX_RECIPIENTS = 5
@@ -146,6 +148,61 @@ def _values(terms: links.Terms, url: str, sender: str, language: str) -> dict:
 
 def sender_name(user) -> str:
     return " ".join(p for p in (user.first_name, user.last_name) if p) or user.email
+
+
+def mail_facts(terms: links.Terms, kind: str) -> dict:
+    """The summary box of a designed crew mail: the job, and unless the person
+    is not needed, when and where."""
+    lang = terms.language
+    rows = [(L.label("mail_job", lang), terms.strip_name)]
+    if terms.role_name:
+        rows.append((L.label("mail_role", lang), terms.role_name))
+    if kind != "filled":
+        if terms.days:
+            rows.append((L.label("mail_dates", lang), _short_dates(terms.days, lang)))
+        if terms.location:
+            rows.append((L.label("mail_place", lang), terms.location))
+    return {"title": terms.project_name, "rows": rows}
+
+
+def mail_values(person: dict, project_name: str, language: str) -> dict:
+    """The words a free text block of a designed crew mail may use in braces."""
+    return {
+        "salutation": greeting(person, language),
+        "first_name": person.get("first_name") or "",
+        "last_name": person.get("last_name") or "",
+        "project_name": project_name,
+    }
+
+
+def person_of(party: Party) -> dict:
+    return {
+        "salutation": party.salutation, "title": party.title, "name": party.name,
+        "first_name": party.first_name, "last_name": party.last_name,
+    }
+
+
+def sample_mail(invented: dict, language: str, sender: str) -> dict:
+    """An invented "are you free?" mail for the email designer."""
+    day = date.fromisoformat(str(invented["document_date"])[:10]) + timedelta(days=14)
+    person = {"name": "Alex Muster", "first_name": "Alex", "last_name": "Muster"}
+    place = "Studio 1, 1070 Wien"
+    terms = links.Terms(
+        project_name=invented["project"], strip_name="Wien" if language == "de" else "Vienna",
+        role_name="Oberbeleuchtung" if language == "de" else "Gaffer",
+        days=[links.TermsDay(day + timedelta(days=i), time(8), time(18), place, "shoot") for i in range(2)],
+        location=place, company_name="", company_phone=None, contact_name=None,
+        person_name=person["first_name"], language=language,
+    )
+    url = links.address("example")
+    values = _values(terms, url, sender, language)
+    return {
+        "subject": _WORDS[language]["ask_subject"].format(**values),
+        "message": _WORDS[language]["ask_body"].format(**values),
+        "summary": mail_facts(terms, "ask"),
+        "link": url,
+        "values": mail_values(person, terms.project_name, language),
+    }
 
 
 def copy_message(terms: links.Terms, url: str) -> str:

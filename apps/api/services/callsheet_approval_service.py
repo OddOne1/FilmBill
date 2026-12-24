@@ -476,6 +476,9 @@ class Message:
     rev: CallSheetRevision
     approval: CallSheetApproval
     delivery: CallSheetDelivery
+    #: The person's own page, and who they are, for a designed mail.
+    link: str = ""
+    person: Optional[Party] = None
 
 
 def message_for(db: Session, delivery: CallSheetDelivery) -> Optional[Message]:
@@ -500,6 +503,7 @@ def message_for(db: Session, delivery: CallSheetDelivery) -> Optional[Message]:
         to=delivery.address, subject=approval.subject, body=body,
         attachment_name=f"{row.name} - revision {rev.number}.pdf".replace("/", "-"),
         row=row, rev=rev, approval=approval, delivery=delivery,
+        link=links.address(token), person=party,
     )
 
 

@@ -43,6 +43,7 @@ from apps.api.tasks import callsheet_tasks
 
 from .test_call_sheets_api import DAY1, _create, _h, _release, gotenberg_stub, s3, world  # noqa: F401
 from .test_quote_email import mailserver, queue_only, run_worker  # noqa: F401
+from .test_mail_layouts import _blocks, _make as _layout, _use
 
 SHIFT = (date.today() + timedelta(days=20)) - DAY1
 DAY2 = DAY1 + SHIFT + timedelta(days=1)
@@ -641,3 +642,30 @@ def test_the_beat_net_runs_what_the_delayed_task_missed_and_is_wired_to_a_queue_
     _due_now(future)
     assert len(approvals.due_approvals(future["db"])) == 1
     assert _run_due(future) == 1 and len(mailserver.messages) == 1
+
+
+# ─── A designed mail (DD4c) ─────────────────────────────────────────────────
+
+
+def test_the_approved_sheet_goes_out_designed_with_a_button_to_the_persons_own_page(
+    pg_client, future, s3, gotenberg_stub, mailserver, run_worker
+):
+    layout = _layout(pg_client, future, blocks=_blocks(
+        {"id": "b", "type": "button", "settings": {"label_en": "Your page", "url": "{link}"}},
+        {"id": "t", "type": "text", "settings": {"text_en": "See you, {first_name}."}},
+    ))
+    _use(pg_client, future, layout["id"], doc_type="call_sheet")
+    sheet = _sheet(pg_client, future)
+    _, stored = _stored(future, s3, sheet)
+    token = _token(_link(pg_client, future, "Anna Berger"))
+    _updates(pg_client, future, "Anna Berger")
+    _approve(pg_client, future, sheet)
+    _due_now(future)
+    assert _run_due(future) == 1
+
+    message = mailserver.parsed(0)
+    html = message.get_body(preferencelist=("html",)).get_content()
+    assert 'role="presentation"' in html and "See you, Anna." in html
+    assert f'/c/{token}" style=' in html
+    assert list(message.iter_attachments())[0].get_content() == stored
+    assert _deliveries(future)[0].state == "sent"

@@ -21154,7 +21154,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "reminder";
+            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew";
             /** Language */
             language: ("de" | "en") | null;
             /**
@@ -21385,7 +21385,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "reminder";
+            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew";
             /**
              * Language
              * @default de
@@ -21424,7 +21424,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "reminder";
+            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew";
             /** Language */
             language?: ("de" | "en") | null;
         };

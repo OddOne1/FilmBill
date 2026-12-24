@@ -25,7 +25,7 @@ from ..fonts import DEFAULT_FONT, FONT_FAMILIES
 from ..quote import labels as L
 from ..quote.render import footer_columns
 from ..theme import ResolvedTheme, resolve_theme
-from .model import DEFAULT_LOGO_WIDTH, IMAGE_WIDTH, safe_url
+from .model import DEFAULT_LOGO_WIDTH, IMAGE_WIDTH, PERSONAL_LINK, safe_url
 
 COLUMN_PX = 600
 PADDING_PX = 32
@@ -187,6 +187,12 @@ class _Mail:
         self.text.append(message)
 
     def summary(self, settings: dict) -> None:
+        """The box with the facts: a document's number, dates and amount, or
+        what the caller hands over in `data["summary"]` (call sheet, crew)."""
+        given = self.data.get("summary")
+        if given is not None:
+            self._facts(given["title"], list(given["rows"]), bold_last=False)
+            return
         data, lang = self.data, self.lang
         kind = data.get("doc_type") or "quote"
         # A reminder is about an invoice, and shows what of it is still open.
@@ -204,11 +210,14 @@ class _Mail:
         if data.get("amount") is not None:
             amount = L.fmt_money(data["amount"], data.get("currency") or "EUR", lang)
             rows.append((L.label(f"mail_amount_{kind}", lang), amount))
+        self._facts(title, rows, bold_last=data.get("amount") is not None)
+
+    def _facts(self, title: str, rows: list[tuple[str, str]], *, bold_last: bool) -> None:
         cells = "".join(
             f'<tr><td style="{self.css("p2", extra="padding:3px 12px 3px 0;")}">{escape(name)}</td>'
             f'<td align="right" style="{self.css("p2", extra="padding:3px 0;text-align:right;")}">'
-            f"{'<strong>' if index == len(rows) - 1 and data.get('amount') is not None else ''}{escape(value)}"
-            f"{'</strong>' if index == len(rows) - 1 and data.get('amount') is not None else ''}</td></tr>"
+            f"{'<strong>' if bold_last and index == len(rows) - 1 else ''}{escape(value)}"
+            f"{'</strong>' if bold_last and index == len(rows) - 1 else ''}</td></tr>"
             for index, (name, value) in enumerate(rows)
         )
         self.row(
@@ -224,11 +233,18 @@ class _Mail:
     def button(self, settings: dict) -> None:
         label = settings.get(f"label_{self.lang}") or ""
         url = safe_url(settings.get("url"))
+        personal = url == PERSONAL_LINK
+        if personal:
+            url = safe_url(self.data.get("link"))
         if not label:
             self.warnings.append(_NO_WORDS[("button", self.lang)])
             return
         if not url:
-            self.warnings.append("The button has no web address yet, so it is not shown.")
+            self.warnings.append(
+                "This kind of email has no personal link, so the button with {link} is left out."
+                if personal
+                else "The button has no web address yet, so it is not shown."
+            )
             return
         colour = self.theme.palette[settings.get("colour", "accent")]
         align = settings.get("align", "left")
@@ -312,7 +328,9 @@ def render_mail(
     `data` holds `language`, `doc_type`, `subject`, `message` (what the sender
     wrote), `number`, `date`, `due_date`, `valid_until`, `amount` (the stored
     gross, or what a reminder says is open; never computed here), `currency`, `company` (a `company_block`),
-    `sender_name` and `values` (the words free texts may use in braces)."""
+    `sender_name` and `values` (the words free texts may use in braces). Mails
+    that are not about a document give `summary` (`title`, `rows`) instead, and
+    `link` when the person has their own page."""
     resolved = resolve_theme(theme)
     mail = _Mail(resolved, data, pictures, inline_data)
     for block in layout.get("blocks") or []:

@@ -137,6 +137,9 @@ describe('the email designer', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Payment reminders, Both languages' }))
     await waitFor(() => expect(sent('post', '/documents/mail/layouts/m1/use')).toHaveLength(2), WAIT)
     expect(sent('post', '/documents/mail/layouts/m1/use')[1].body).toEqual({ doc_type: 'reminder', language: null })
+    // So do call sheets and crew mails.
+    expect(screen.getByRole('checkbox', { name: 'Call sheets, Both languages' })).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'Crew emails, Both languages' })).toBeTruthy()
   })
 
   it('offers nothing to change without the right to edit', async () => {

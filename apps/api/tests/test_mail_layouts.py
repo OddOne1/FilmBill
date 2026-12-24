@@ -14,6 +14,7 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
+import pytest
 from PIL import Image
 
 from apps.api.billing.documents import mail as mail_engine
@@ -309,3 +310,46 @@ def test_the_reminder_preview_uses_the_reminders_words(pg_client, world):
     assert body["subject"].startswith("Zahlungserinnerung: Rechnung ")
     assert "keinen Zahlungseingang" in body["html"] and "Offener Betrag" in body["html"]
     assert "{" not in body["text"]
+
+
+# ─── call sheet and crew mails (DD4c) ───────────────────────────────────────
+
+
+@pytest.mark.parametrize("doc_type,subject,fact", [("crew", "Are you free? ", "Gaffer"), ("call_sheet", "Call sheet ", "Revision")])
+def test_the_preview_of_a_call_sheet_and_a_crew_mail_uses_their_own_words(pg_client, world, doc_type, subject, fact):
+    blocks = _blocks(
+        {"id": "b", "type": "button", "settings": {"label_en": "Answer", "url": "{link}"}},
+        {"id": "t", "type": "text", "settings": {"text_en": "Dear {customer_name}"}},
+    )
+    response = pg_client.post(
+        f"{BASE}/preview", headers=_h(world), json={"doc_type": doc_type, "language": "en", "blocks": blocks}
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["subject"].startswith(subject) and fact in body["html"]
+    assert re.search(r'href="[^"]*/c/example"', body["html"])
+    # The world has no logo, which is also reported.
+    assert [w for w in body["warnings"] if "logo" not in w] == ["A free text block uses {customer_name}, which this kind of email cannot fill in."]
+    german = pg_client.post(
+        f"{BASE}/preview", headers={**_h(world), **GERMAN}, json={"doc_type": doc_type, "language": "en", "blocks": blocks}
+    ).json()["warnings"]
+    assert "Ein Textblock verwendet {customer_name}. Diese Art von E-Mail kann das nicht ausfüllen." in german
+
+
+def test_a_button_to_the_personal_link_is_left_out_of_a_quote_and_the_preview_says_so(pg_client, world):
+    blocks = _blocks({"id": "b", "type": "button", "settings": {"label_de": "Antworten", "url": "{link}"}})
+    body = pg_client.post(f"{BASE}/preview", headers=_h(world), json={"language": "de", "blocks": blocks}).json()
+    assert "Antworten" not in body["html"]
+    assert "This kind of email has no personal link, so the button with {link} is left out." in body["warnings"]
+    assert _make(pg_client, world, blocks=blocks)["blocks"][-1]["settings"]["url"] == "{link}"
+
+
+def test_a_layout_used_for_crew_mails_is_stored_apart_and_cannot_be_archived(pg_client, world):
+    layout = _make(pg_client, world)
+    _use(pg_client, world, layout["id"], doc_type="crew")
+    _use(pg_client, world, layout["id"], doc_type="call_sheet")
+    rows = world["db"].query(DocumentLayoutAssignment).filter(DocumentLayoutAssignment.company_id == world["company"].id).all()
+    assert sorted(r.doc_type for r in rows) == ["email_call_sheet", "email_crew"]
+    response = pg_client.post(f"{BASE}/layouts/{layout['id']}/archive", headers=_h(world))
+    assert response.status_code == 422, response.text
+    assert "crew emails" in response.json()["detail"] and "call sheets" in response.json()["detail"]
