@@ -335,7 +335,10 @@ def archive_theme(db: Session, membership, row: DocumentTheme, *, actor) -> Docu
         )
     types = favourite_types(db, row.company_id, [row.id]).get(row.id)
     if types:
-        words = {"quote": "quotes", "invoice": "invoices", "credit_note": "credit notes", "call_sheet": "call sheets"}
+        words = {
+            "quote": "quotes", "invoice": "invoices", "credit_note": "credit notes", "call_sheet": "call sheets",
+            "purchase_order": "purchase orders",
+        }
         raise DesignError(
             tr(
                 "This theme is the favourite for {types}. Choose another favourite for them first, then archive this one.",
@@ -808,7 +811,7 @@ def letter_choice(db: Session, company_id: uuid.UUID, doc_type: str, language: O
     row = assigned_layout_row(db, company_id, doc_type, language)
     if row is None:
         return LetterChoice(layout=letter_engine.default_layout(doc_type), theme=theme_content(theme_row_for(db, company_id, doc_type)), source="default")
-    noun = {"quote": "quote", "invoice": "invoice", "credit_note": "credit note"}.get(doc_type, doc_type)
+    noun = letter_engine.model.DOC_NAMES.get(doc_type, doc_type)
     how_to = "Change the layout in Settings, Design, or take it off this document type so the standard layout is used."
     if not row.is_active or row.kind != "letter":
         raise DesignError(f"Your company's {noun} layout “{row.name}” cannot be used because it is archived. {how_to}")

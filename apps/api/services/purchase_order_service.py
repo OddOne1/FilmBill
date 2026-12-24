@@ -38,6 +38,7 @@ from . import audit
 from . import budget_service
 from . import budget_tracking_service as tracking
 from . import number_series as numbering
+from . import purchase_order_print
 from .permissions import scoped
 from .quote_service import QuoteConflict, QuoteError, resolve_recipient
 
@@ -308,6 +309,9 @@ def issue(db: Session, membership, row: PurchaseOrder, *, actor: audit.Actor) ->
         except tracking.TrackingError as error:
             raise QuoteConflict(str(error)) from None
     db.flush()
+    # The PDF of what was ordered, made now and kept. A PDF service that does not
+    # answer refuses the whole issue, so the number is given back.
+    purchase_order_print.freeze(db, locked)
     audit.record(db, actor, locked, PO_ISSUED, before, _snapshot(locked), fields=PO_AUDITED)
     return locked
 

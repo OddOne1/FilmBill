@@ -34,7 +34,7 @@ export type MailAssignment = components['schemas']['MailAssignment']
 /** The mails that can have a layout: the documents, and payment reminders. */
 export type MailDocType = MailAssignment['doc_type']
 export type MailPreview = components['schemas']['MailPreviewResponse']
-export const THEME_DOC_TYPES: ThemeDocType[] = ['quote', 'invoice', 'credit_note', 'call_sheet']
+export const THEME_DOC_TYPES: ThemeDocType[] = ['quote', 'invoice', 'credit_note', 'call_sheet', 'purchase_order']
 
 export interface LetterPreviewBody {
   doc_type: DocType

@@ -50,8 +50,37 @@ _CREDIT_TOTALS = {
 }
 
 
+def _sample_order(language: str, company: dict) -> dict:
+    """An invented purchase order for the designer."""
+    german = language == "de"
+    supplier = ["Muster Verleih GmbH", "Lagerstraße 2", "1100 Wien"]
+    return {
+        "type": "purchase_order", "language": language, "currency": "EUR", "number": "BE-2026-0007", "version": 1,
+        "draft": False, "document_date": "2026-03-02", "valid_until": None, "due_date": None,
+        "title": "Beispielprojekt" if german else "Sample project",
+        "service_period": [], "customer_no": None, "project": "Beispielprojekt" if german else "Sample project",
+        "company": company,
+        "recipient": {"name": supplier[0], "lines": supplier, "vat_id": "ATU00000000"},
+        "rows": [
+            {"type": "line", "depth": 0, "name": "Lichtpaket" if german else "Lighting package",
+             "quantity": "3", "order_unit": "Tage" if german else "days", "unit_price": "250.00", "vat_rate": "20", "sum": "750.00"},
+            {"type": "line", "depth": 0, "name": "Lieferung und Abholung" if german else "Delivery and pickup",
+             "quantity": "1", "unit_price": "120.00", "vat_rate": "20", "sum": "120.00"},
+        ],
+        "totals": {"sum_positions": "870.00", "adjustments": [], "net": "870.00",
+                   "vat": [{"rate": "20", "net": "870.00", "vat": "174.00"}], "gross": "1044.00"},
+        "legal_notes": [],
+        "delivery_note": "Studio 1, 1070 Wien, 09.03.2026",
+        "payment_terms": "Zahlbar innerhalb von 14 Tagen netto." if german else "Payable within 14 days net.",
+        "supplier_note": "Bitte Lieferschein beilegen." if german else "Please include a delivery note.",
+        "intro_text": None, "closing_text": None, "notes_text": None,
+    }
+
+
 def sample_document(doc_type: str, language: str, company: dict) -> dict:
     """A document of `doc_type` in `language` under `company` (a `company_block`)."""
+    if doc_type == "purchase_order":
+        return _sample_order(language, company)
     words = _TEXT.get(language) or _TEXT["en"]
     credit = doc_type == "credit_note"
     sign = "-" if credit else ""

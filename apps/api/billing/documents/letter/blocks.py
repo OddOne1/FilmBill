@@ -65,7 +65,7 @@ class LetterContext:
     def title(self) -> str:
         """The document's heading, also the HTML `<title>`: the kind of
         document and its number."""
-        kind = self.kind if self.kind in ("quote", "invoice", "credit_note") else "quote"
+        kind = self.kind if self.kind in ("quote", "invoice", "credit_note", "purchase_order") else "quote"
         word = L.label(kind, self.lang)
         if self.kind == "invoice" and self.billing.get("kind") in ("advance", "partial", "final"):
             word = L.label(self.billing["kind"], self.lang)
@@ -216,8 +216,20 @@ def _legal_notes(ctx: LetterContext) -> str:
     return f'<div class="notes">{notes}</div>' if notes else ""
 
 
+def _order_terms(ctx: LetterContext) -> str:
+    """A purchase order's delivery, payment terms and note to the supplier."""
+    parts = "".join(
+        f"<h3>{escape(L.label(label, ctx.lang))}</h3><p>{_text(ctx.data[key])}</p>"
+        for label, key in (("delivery", "delivery_note"), ("payment_terms", "payment_terms"), ("supplier_note", "supplier_note"))
+        if ctx.data.get(key)
+    )
+    return f'<div class="block validity">{parts}</div>' if parts else ""
+
+
 def _payment_block(ctx: LetterContext) -> str:
     data, lang, kind = ctx.data, ctx.lang, ctx.kind
+    if kind == "purchase_order":
+        return _order_terms(ctx)
     validity = (
         f"<p>{escape(L.label('validity', lang, date=L.fmt_date(data['valid_until'], lang)))}</p>"
         if data.get("valid_until") and kind == "quote"

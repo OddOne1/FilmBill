@@ -73,7 +73,8 @@ def test_the_catalog_names_the_blocks_and_what_each_document_cannot_do_without(p
     catalog = pg_client.get(f"{BASE}/catalog", headers=_h(world)).json()
     assert {b["type"] for b in catalog["blocks"]} >= {"letterhead", "items_table", "footer_columns"}
     by_type = {d["doc_type"]: d for d in catalog["doc_types"]}
-    assert set(by_type) == {"quote", "invoice", "credit_note"}
+    assert set(by_type) == {"quote", "invoice", "credit_note", "purchase_order"}
+    assert by_type["purchase_order"]["absent_columns"] == ["description", "days", "discount"]
     assert by_type["invoice"]["required"] == list(required_blocks("invoice"))
     assert catalog["languages"] == ["de", "en"] and catalog["presets"] == ["din5008_b"]
 
@@ -520,7 +521,10 @@ def test_the_catalog_names_the_item_columns_and_the_locked_ones(pg_client, world
     catalog = pg_client.get(f"{BASE}/catalog", headers=_h(world)).json()
     assert catalog["item_columns"] == ["description", "amount", "days", "price", "discount", "vat"]
     locked = {d["doc_type"]: d["locked_columns"] for d in catalog["doc_types"]}
-    assert locked == {"quote": [], "invoice": ["amount", "days", "vat"], "credit_note": ["amount", "days", "vat"]}
+    assert locked == {
+        "quote": [], "invoice": ["amount", "days", "vat"], "credit_note": ["amount", "days", "vat"],
+        "purchase_order": ["amount", "price"],
+    }
 
 
 @pytest.mark.parametrize("settings", [{"hidden_columns": ["name"]}, {"column_order": ["sum"]}])

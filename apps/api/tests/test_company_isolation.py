@@ -1063,6 +1063,7 @@ CASES: dict[str, object] = {
         "body_rows": {"budget_id": "budget_in_b", "party_id": "party_in_b"},
     },
     "GET /purchase-orders/{order_id}": {"body": None},
+    "GET /purchase-orders/{order_id}/pdf": {"body": None},
     "PUT /purchase-orders/{order_id}": {
         "body": {"party_id": "00000000-0000-4000-8000-000000000002", "order_date": "2030-01-02", "lines": []},
         "body_rows": {"party_id": "party_in_b"},

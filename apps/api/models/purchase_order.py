@@ -21,6 +21,7 @@ from datetime import date, datetime
 from typing import Any, Optional
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Date,
     DateTime,
@@ -75,6 +76,12 @@ class PurchaseOrder(CompanyScoped, Base):
     notes_to_supplier: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     #: Supplier and own company data as they were on the day it was issued (rule 4).
     snapshot: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    #: The PDF made at issue, and the layout it was printed with. Empty on a draft
+    #: and on an order issued before orders had a PDF.
+    pdf_key: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    pdf_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    pdf_bytes: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    layout_snapshot: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     issued_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     issued_by: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True

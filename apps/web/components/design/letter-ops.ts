@@ -210,10 +210,13 @@ export function moveColumn(
   standard: ItemColumn[],
   column: ItemColumn,
   step: -1 | 1,
+  /** Columns this document does not offer: stepped over, so they keep their place. */
+  absent: ItemColumn[] = [],
 ): ColumnSettings {
   const order = columnOrder(settings, standard)
   const at = order.indexOf(column)
-  const to = at + step
+  let to = at + step
+  while (to >= 0 && to < order.length && absent.includes(order[to])) to += step
   if (to < 0 || to >= order.length) return { column_order: settings.column_order }
   ;[order[at], order[to]] = [order[to], order[at]]
   return { column_order: order.every((c, i) => c === standard[i]) ? undefined : order }

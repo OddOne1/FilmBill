@@ -1367,6 +1367,7 @@
     ],
     "doc_types": [
       {
+        "absent_columns": [],
         "doc_type": "quote",
         "locked_columns": [],
         "required": [
@@ -1595,6 +1596,7 @@
         ]
       },
       {
+        "absent_columns": [],
         "doc_type": "invoice",
         "locked_columns": [
           "amount",
@@ -1830,6 +1832,7 @@
         ]
       },
       {
+        "absent_columns": [],
         "doc_type": "credit_note",
         "locked_columns": [
           "amount",
@@ -2043,6 +2046,188 @@
               "size_pt": null
             },
             "type": "signature"
+          },
+          {
+            "id": "d-footer_columns",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "footer_columns"
+          }
+        ]
+      },
+      {
+        "absent_columns": [
+          "description",
+          "days",
+          "discount"
+        ],
+        "doc_type": "purchase_order",
+        "locked_columns": [
+          "amount",
+          "price"
+        ],
+        "required": [
+          "letterhead",
+          "document_title",
+          "items_table",
+          "totals"
+        ],
+        "standard_blocks": [
+          {
+            "id": "d-letterhead",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "letterhead"
+          },
+          {
+            "id": "d-document_title",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "document_title"
+          },
+          {
+            "id": "d-intro_text",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "intro_text"
+          },
+          {
+            "id": "d-items_table",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "items_table"
+          },
+          {
+            "id": "d-totals",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": true,
+              "size_pt": null
+            },
+            "type": "totals"
+          },
+          {
+            "id": "d-legal_notes",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "legal_notes"
+          },
+          {
+            "id": "d-payment_block",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "payment_block"
+          },
+          {
+            "id": "d-closing_text",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "closing_text"
           },
           {
             "id": "d-footer_columns",

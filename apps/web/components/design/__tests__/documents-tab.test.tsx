@@ -266,6 +266,17 @@ describe('how blocks look and where their words come from', () => {
     expect(screen.getAllByText('always printed here')).toHaveLength(3)
   })
 
+  it('offers a purchase order only the columns it has, and keeps the place of the others', async () => {
+    await ready()
+    fireEvent.change(screen.getByLabelText('Preview as'), { target: { value: 'purchase_order' } })
+    for (const name of ['Days', 'Discount', 'Description']) expect(screen.queryByRole('checkbox', { name })).toBeNull()
+    for (const name of ['Amount', 'Price']) expect(screen.getByRole('checkbox', { name })).toBeDisabled()
+    // Price goes above Amount in one step: the absent Days between them is stepped over.
+    fireEvent.click(screen.getByRole('button', { name: 'Move Price up' }))
+    const settings = await save()
+    expect(settings.items_table.column_order).toEqual(['description', 'price', 'days', 'amount', 'discount', 'vat'])
+  })
+
   it('choosing the standard values again leaves nothing to save', async () => {
     await ready()
     fireEvent.click(screen.getByRole('button', { name: 'Left' }))

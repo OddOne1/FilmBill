@@ -24,7 +24,7 @@ import {
   type ThemeResponse,
 } from './design-api'
 
-const DOC_TYPES: DocType[] = ['quote', 'invoice', 'credit_note']
+const DOC_TYPES: DocType[] = ['quote', 'invoice', 'credit_note', 'purchase_order']
 const LANGUAGES: (LetterLanguage | null)[] = [null, 'de', 'en']
 
 export const docTypeKey = (type: string) => `dz.doc.type.${type}` as MessageKey
@@ -401,6 +401,7 @@ function DocumentEditor({
           canEdit={editable}
           canEditTexts={canEditTexts}
           lockedColumns={info?.locked_columns ?? []}
+          absentColumns={info?.absent_columns ?? []}
           onChange={setBlocks}
         />
         <div className="min-h-[640px]">

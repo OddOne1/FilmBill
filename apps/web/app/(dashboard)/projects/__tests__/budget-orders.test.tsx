@@ -87,6 +87,25 @@ describe('the Orders tab', () => {
     expect(within(rows[0]).getByTestId('po-status').textContent).toBe('Draft')
   })
 
+  it('offers the order as a PDF to anyone who can see it, and saves what the API sends', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    vi.mocked(api.download).mockResolvedValue(new Blob(['%PDF']) as never)
+    orders = [order({ id: 'o1', status: 'issued', number: 'BE-2026-0001' })]
+    renderTab({ canEdit: false })
+    fireEvent.click(await screen.findByTestId('po-pdf'))
+    await waitFor(() => expect(api.download).toHaveBeenCalledWith('/purchase-orders/o1/pdf'))
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled())
+  })
+
+  it('says why when the PDF cannot be made', async () => {
+    vi.mocked(api.download).mockRejectedValue(new ApiError(502, 'The PDF service did not answer.') as never)
+    orders = [order({ id: 'o1' })]
+    renderTab()
+    fireEvent.click(await screen.findByTestId('po-pdf'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The PDF service did not answer.')
+  })
+
   it('says why a new order cannot be started when there is no supplier to pick', async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
       if (path.startsWith('/parties')) return { parties: [], total: 0 } as never

@@ -16,17 +16,26 @@ What these tests are about:
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from decimal import Decimal
 
 import pytest
 
+from apps.api.billing.documents.letter import default_layout
 from apps.api.models.audit import AuditEvent
 from apps.api.models.project import BudgetCommitment
 from apps.api.models.purchase_order import PurchaseOrder
 from apps.api.services import purchase_order_service
 
-from .test_quotes_api import _h, world  # noqa: F401
+from .test_quotes_api import _h, gotenberg_stub, s3, world  # noqa: F401
+
+
+@pytest.fixture(autouse=True)
+def _pdf_service(pg_client, gotenberg_stub, s3):
+    """Issuing makes and stores the order's PDF. After `pg_client`, which stubs
+    the object store with a mock of its own."""
+    return gotenberg_stub
 
 
 @pytest.fixture
@@ -342,3 +351,113 @@ def test_a_tax_code_of_another_company_is_not_found_and_a_switched_off_one_is_re
 def test_the_list_offers_the_active_tax_codes_for_the_form(pg_client, world, sheet):
     listed = pg_client.get(f"/projects/{world['project']['id']}/purchase-orders", headers=_h(world, "producer")).json()
     assert {c["code"] for c in listed["tax_codes"]} == {c.code for c in _codes(world)}
+
+
+# ─── the order as a document (DD5a) ─────────────────────────────────────────
+
+
+def _pdf(client, world, order_id, expect=200, role="owner"):
+    response = client.get(f"/purchase-orders/{order_id}/pdf", headers=_h(world, role))
+    assert response.status_code == expect, response.text
+    return response
+
+
+def _page(stub) -> str:
+    return stub["pages"][-1].decode()
+
+
+def test_issuing_stores_a_pdf_of_the_order_and_the_download_is_that_file(pg_client, world, sheet, _pdf_service):
+    high = _codes(world)[0]
+    order = _create(pg_client, world, sheet, lines=[_taxed(world, sheet, high, "200.00")], notes_to_supplier="Bring the case")
+    issued = _post(pg_client, world, f"/purchase-orders/{order['id']}/issue")
+
+    page = _page(_pdf_service)
+    assert f"Bestellung {issued['number']}" in page or f"Purchase order {issued['number']}" in page
+    assert world["supplier"].name in page and "Item" in page
+    assert "Pick up at the rental house" in page and "NET30" in page and "Bring the case" in page
+    for amount in (issued["total"], issued["vat"], issued["gross"]):
+        whole, cents = amount.split(".")
+        assert f"{whole}.{cents}" in page or f"{whole},{cents}" in page, amount
+    assert "watermark\"" not in page
+
+    renders = len(_pdf_service["pages"])
+    first = _pdf(pg_client, world, order["id"])
+    assert first.headers["content-type"] == "application/pdf" and issued["number"] in first.headers["content-disposition"]
+    row = world["db"].get(PurchaseOrder, uuid.UUID(order["id"]))
+    world["db"].refresh(row)
+    assert hashlib.sha256(first.content).hexdigest() == row.pdf_sha256 and row.layout_snapshot
+    # Renaming the supplier changes nothing that was ordered.
+    world["supplier"].name = "Somebody else"
+    world["db"].commit()
+    assert _pdf(pg_client, world, order["id"]).content == first.content
+    assert len(_pdf_service["pages"]) == renders, "the stored PDF was rendered again"
+
+
+def test_a_draft_prints_watermarked_without_a_number_and_stores_nothing(pg_client, world, sheet, _pdf_service):
+    order = _create(pg_client, world, sheet)
+    _pdf(pg_client, world, order["id"])
+    page = _page(_pdf_service)
+    assert 'class="watermark"' in page and "BE-" not in page
+    row = world["db"].get(PurchaseOrder, uuid.UUID(order["id"]))
+    assert row.pdf_key is None
+
+
+def test_an_order_without_tax_codes_states_the_net_only_and_says_so(pg_client, world, sheet, _pdf_service):
+    order = _create(pg_client, world, sheet)
+    _post(pg_client, world, f"/purchase-orders/{order['id']}/issue")
+    page = _page(_pdf_service)
+    assert "1.400,00" in page or "1,400.00" in page
+    assert 'class="gross"' not in page and 'class="vat"' not in page
+    assert "netto" in page or "net of VAT" in page
+
+
+def test_a_pdf_service_that_does_not_answer_refuses_the_issue_and_keeps_the_number(pg_client, world, sheet, _pdf_service):
+    order = _create(pg_client, world, sheet)
+    _pdf_service["fail"] = True
+    _post(pg_client, world, f"/purchase-orders/{order['id']}/issue", expect=502)
+    row = world["db"].get(PurchaseOrder, uuid.UUID(order["id"]))
+    world["db"].refresh(row)
+    assert (row.status, row.number) == ("draft", None)
+    _pdf_service["fail"] = False
+    assert _post(pg_client, world, f"/purchase-orders/{order['id']}/issue")["number"].endswith("-0001")
+
+
+def test_an_order_issued_before_there_was_a_pdf_gets_one_on_first_download(pg_client, world, sheet, _pdf_service):
+    order = _create(pg_client, world, sheet)
+    _post(pg_client, world, f"/purchase-orders/{order['id']}/issue")
+    row = world["db"].get(PurchaseOrder, uuid.UUID(order["id"]))
+    world["db"].refresh(row)
+    row.pdf_key = row.pdf_sha256 = None
+    before = world["supplier"].name
+    world["supplier"].name = "Renamed since"
+    world["db"].commit()
+    body = _pdf(pg_client, world, order["id"]).content
+    world["db"].refresh(row)
+    assert hashlib.sha256(body).hexdigest() == row.pdf_sha256
+    # The supplier as frozen at issue, not as the contact reads today.
+    assert before in _page(_pdf_service) and "Renamed since" not in _page(_pdf_service)
+
+
+def test_a_layout_chosen_for_purchase_orders_is_the_one_printed(pg_client, world, sheet, _pdf_service):
+    blocks = [{"id": b["id"], "type": b["type"]} for b in default_layout("purchase_order")["blocks"] if b["type"] != "closing_text"]
+    layout = pg_client.post("/documents/letter/layouts", headers=_h(world), json={"name": "Short order", "blocks": blocks}).json()
+    used = pg_client.post(
+        f"/documents/letter/layouts/{layout['id']}/use", headers=_h(world), json={"doc_type": "purchase_order", "language": None}
+    )
+    assert used.status_code == 200, used.text
+    order = _create(pg_client, world, sheet)
+    _post(pg_client, world, f"/purchase-orders/{order['id']}/issue")
+    page = _page(_pdf_service)
+    assert "best\u00e4tigen Sie" not in page and "Please confirm this order" not in page
+    assert "wir bestellen" in page or "we would like to order" in page
+
+
+def test_the_designer_previews_a_purchase_order_with_a_supplier_and_its_terms(pg_client, world):
+    response = pg_client.post(
+        "/documents/letter/preview", headers=_h(world), json={"doc_type": "purchase_order", "language": "de"}
+    )
+    assert response.status_code == 200, response.text
+    html = response.json()["html"]
+    assert "Bestellung BE-2026-0007" in html and "Muster Verleih GmbH" in html and "Zahlbar innerhalb" in html
+    assert "3 Tage" in html and "wir bestellen wie folgt" in html
+    assert "UID-Nr. Lieferant" in html and "UID-Nr. Kunde" not in html
