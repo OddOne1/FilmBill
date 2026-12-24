@@ -74,6 +74,7 @@ MAIL_TASK_KINDS = {
     "apps.api.tasks.email_tasks.send_security_notice_email": "security_notice",
     "apps.api.tasks.email_tasks.send_invite_email": "invite",
     "apps.api.tasks.email_tasks.send_document_email": "document",
+    "apps.api.tasks.email_tasks.send_purchase_order_email": "document",
     "apps.api.tasks.email_tasks.send_call_sheet_email": "call_sheet",
     "apps.api.tasks.email_tasks.send_notification_email": "notification",
     "apps.api.tasks.email_tasks.send_crew_link_email": "crew_link",
@@ -201,6 +202,7 @@ def record_mail(
     user_id: Optional[uuid.UUID] = None,
     company_id: Optional[uuid.UUID] = None,
     document_id: Optional[uuid.UUID] = None,
+    purchase_order_id: Optional[uuid.UUID] = None,
 ) -> Optional[uuid.UUID]:
     """Write or update one row. Returns its id, or None if it could not.
 
@@ -267,6 +269,8 @@ def record_mail(
                 row.company_id = company_id
             if document_id is not None:
                 row.document_id = document_id
+            if purchase_order_id is not None:
+                row.purchase_order_id = purchase_order_id
             row.updated_at = datetime.now(timezone.utc)
             db.commit()
             return row.id

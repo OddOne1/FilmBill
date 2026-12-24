@@ -940,13 +940,34 @@ CREDIT_NOTE_TEXTS: dict[tuple[str, str], str] = {
         "Kind regards\n{sender_name}\n{company_name}"
     ),
 }
-#: A purchase order to a supplier. [Guessing] — written by Claude.
+#: A purchase order to a supplier, and the email it goes out with.
+#: [Guessing] — written by Claude.
 PURCHASE_ORDER_TEXTS: dict[tuple[str, str], str] = {
     ("de", "intro"): "Guten Tag,\n\nwir bestellen wie folgt:",
     ("de", "closing"): "Bitte bestätigen Sie die Bestellung kurz.\n\nMit freundlichen Grüßen\n{contact_name}",
     ("en", "intro"): "Hello,\n\nwe would like to order the following:",
     ("en", "closing"): "Please confirm this order.\n\nKind regards\n{contact_name}",
+    ("de", "email_subject"): "Bestellung {number} – {project_name}",
+    ("de", "email_body"): (
+        "Guten Tag,\n\n"
+        "anbei erhalten Sie unsere Bestellung {number} zum Projekt {project_name}. "
+        "Bitte bestätigen Sie sie kurz.\n\n"
+        "Freundliche Grüße\n{sender_name}\n{company_name}"
+    ),
+    ("en", "email_subject"): "Purchase order {number} – {project_name}",
+    ("en", "email_body"): (
+        "Hello,\n\n"
+        "please find our purchase order {number} for {project_name} attached. "
+        "Please confirm it.\n\n"
+        "Kind regards\n{sender_name}\n{company_name}"
+    ),
 }
+#: What a purchase order's texts can name. There is no customer on an order and
+#: no due date, so it has its own list.
+PURCHASE_ORDER_VARIABLES = (
+    "salutation", "supplier_name", "project_name", "contact_name", "company_name",
+    "number", "document_date", "total_net", "total_vat", "total_gross",
+)
 DEFAULT_TEXTS_BY_TYPE = {
     QUOTE: DEFAULT_TEXTS, INVOICE: INVOICE_TEXTS, CREDIT_NOTE: CREDIT_NOTE_TEXTS, "purchase_order": PURCHASE_ORDER_TEXTS,
 }
@@ -971,6 +992,8 @@ def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
     its intro and closing text are written when the draft is made, before any
     due date exists, so they know neither. A credit note has neither."""
     email = kind.startswith("email_")
+    if document_type == "purchase_order":
+        return PURCHASE_ORDER_VARIABLES + (("sender_name",) if email else ())
     names = TEXT_VARIABLES + PRINT_VARIABLES + (("sender_name",) if email else ())
     if document_type == QUOTE:
         return names

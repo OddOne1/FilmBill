@@ -235,7 +235,7 @@ def _mail_log_queued(task, args, kwargs):
         # belongs to, so its quote can list it (Q3). UUIDs travel as strings.
         # A call sheet mail has no `document_id` (that column points at
         # `documents`): it names the person and the company only.
-        for key in ("document_id", "user_id", "company_id"):
+        for key in ("document_id", "purchase_order_id", "user_id", "company_id"):
             if kwargs.get(key):
                 extra[key] = uuid.UUID(str(kwargs[key]))
     record_mail(kind=kind, status="queued", to_address=to_address, task_id=task_id, attempts=0, **extra)

@@ -143,3 +143,24 @@ class PurchaseOrderLine(CompanyScoped, Base):
         CheckConstraint("amount > 0", name="ck_purchase_order_lines_amount_positive"),
         Index("ix_purchase_order_lines_order", "purchase_order_id", "position"),
     )
+
+
+class PurchaseOrderDispatch(CompanyScoped, Base):
+    """One email of an order the mail server took (DD5b). Never changed."""
+
+    __tablename__ = "purchase_order_dispatches"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    purchase_order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("purchase_orders.id", ondelete="RESTRICT"), nullable=False
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    pdf_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: `{"to": [...], "cc": [...], "copy_to_sender": bool}`.
+    recipients: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (Index("ix_purchase_order_dispatches_order", "purchase_order_id", "at"),)

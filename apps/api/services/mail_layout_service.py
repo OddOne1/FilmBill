@@ -156,6 +156,7 @@ def _type_word(doc_type: str) -> str:
     words = {
         "quote": tr("quotes"), "invoice": tr("invoices"), "credit_note": tr("credit notes"),
         "reminder": tr("payment reminders"), "call_sheet": tr("call sheets"), "crew": tr("crew emails"),
+        "purchase_order": tr("purchase orders"),
     }
     return words.get(doc_type, doc_type)
 
@@ -320,6 +321,33 @@ def render_for(
     return rendered, row
 
 
+def render_for_order(
+    db: Session, company_id, *, language: str, number: str, date: str, amount: str, net_only: bool,
+    sender: Optional[User], subject: str, message: str, values: dict[str, str],
+) -> Optional[tuple[mail_engine.RenderedMail, DocumentLayout]]:
+    """The designed mail for a purchase order, or None for the plain one."""
+    from . import quote_email_service as qe
+    from .quote_service import company_block
+
+    usable = _usable(db, company_id, "purchase_order", language)
+    if usable is None:
+        return None
+    row, content = usable
+    company = db.get(Company, company_id)
+    data = {
+        "language": language, "doc_type": "purchase_order", "subject": subject, "message": message,
+        "number": number, "date": date, "amount": amount, "net_only": net_only, "currency": "EUR",
+        "company": company_block(db, company),
+        "sender_name": qe.sender_name(sender) if sender is not None else "",
+        "values": values,
+    }
+    rendered = mail_engine.render_mail(
+        content, data, _theme(db, company_id, row.theme_id, "purchase_order"),
+        _pictures(db, company_id, content["blocks"]),
+    )
+    return rendered, row
+
+
 def _usable(db: Session, company_id, doc_type: str, language: Optional[str]) -> Optional[tuple[DocumentLayout, dict]]:
     """The chosen layout and its blocks, or None for the plain mail."""
     row = chosen(db, company_id, doc_type, language)
@@ -421,6 +449,7 @@ def preview(db: Session, membership, body: dict) -> tuple[str, mail_engine.Rende
         "last_name": "",
         "customer_number": document["customer_no"],
         "customer_name": document["recipient"]["name"],
+        "supplier_name": document["recipient"]["name"],
         "project_name": document["project"],
         "valid_until": quote_labels.fmt_date(document.get("valid_until"), language),
         "company_name": company.display_name,

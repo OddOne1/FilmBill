@@ -22,6 +22,7 @@ from ..billing.documents import Rendered
 from ..billing.documents.quote import labels as L
 from ..billing.documents.salutation import greeting
 from ..models.company import Company
+from ..models.document import DOCUMENT_TEXT_KINDS
 from ..models.party import Party
 from ..models.project import Project
 from ..models.purchase_order import PurchaseOrder, PurchaseOrderLine
@@ -127,17 +128,15 @@ def print_data(db: Session, row: PurchaseOrder, *, draft: bool) -> dict:
         "payment_terms": row.payment_terms,
         "supplier_note": row.notes_to_supplier,
     }
-    values = {
+    for kind in DOCUMENT_TEXT_KINDS:
+        data[f"{kind}_text"] = qs.text_template(db, company.id, language, kind, DOC_TYPE) or None
+    qs.fill_placeholders(data, {
         "salutation": greeting(None, language),
-        "customer_name": data["recipient"]["name"] or "",
+        "supplier_name": data["recipient"]["name"] or "",
         "project_name": data["project"] or "",
         "company_name": company.display_name,
         "contact_name": contact or company.display_name,
-    }
-    for kind in ("intro", "closing"):
-        data[f"{kind}_text"] = qs.fill_text(
-            qs.text_template(db, company.id, language, kind, DOC_TYPE), values, tuple(values)
-        )
+    })
     return data
 
 
@@ -152,6 +151,8 @@ def freeze(db: Session, row: PurchaseOrder) -> None:
     data = print_data(db, row, draft=False)
     rendered, layout_snapshot = render(db, row.company_id, data)
     pdf = pdf_from_rendered(rendered)
+    # The email that carries this file later is written in the file's language.
+    row.snapshot = {**(row.snapshot or {}), "language": data["language"]}
     digest = hashlib.sha256(pdf).hexdigest()
     key = f"documents/{row.company_id}/purchase-orders/{row.id}/r{row.revision}-{digest[:16]}.pdf"
     s3_service.put_object(key, pdf, content_type="application/pdf")

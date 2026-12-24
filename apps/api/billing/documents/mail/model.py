@@ -27,7 +27,7 @@ KIND = "email"
 #: The mails that can have a layout. A `reminder` is a payment reminder for an
 #: invoice and `crew` is every mail that carries a person's crew link (asked,
 #: reminded, booked, not needed); each shares one layout, its words differ already.
-DOC_TYPES = ("quote", "invoice", "credit_note", "reminder", "call_sheet", "crew")
+DOC_TYPES = ("quote", "invoice", "credit_note", "reminder", "call_sheet", "crew", "purchase_order")
 #: A button address that stands for the link of the person the mail goes to.
 PERSONAL_LINK = "{link}"
 LANGUAGES = ("de", "en")

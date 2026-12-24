@@ -209,7 +209,9 @@ class _Mail:
             rows.append((L.label("due_date", lang), L.fmt_date(data["due_date"], lang)))
         if data.get("amount") is not None:
             amount = L.fmt_money(data["amount"], data.get("currency") or "EUR", lang)
-            rows.append((L.label(f"mail_amount_{kind}", lang), amount))
+            # An order with a line that names no tax code states its net only.
+            suffix = "_net" if data.get("net_only") else ""
+            rows.append((L.label(f"mail_amount_{kind}{suffix}", lang), amount))
         self._facts(title, rows, bold_last=data.get("amount") is not None)
 
     def _facts(self, title: str, rows: list[tuple[str, str]], *, bold_last: bool) -> None:
@@ -295,7 +297,7 @@ class _Mail:
     def footer(self, settings: dict) -> None:
         first, legal, bank = footer_columns(self.data.get("company") or {}, self.lang)
         # Bank details belong on mails about money; crew and call sheet mails leave them out.
-        money = self.data.get("doc_type") not in ("call_sheet", "crew")
+        money = self.data.get("doc_type") not in ("call_sheet", "crew", "purchase_order")
         groups = [group for group in (first, legal, bank if money and settings.get("show_bank", True) else []) if group]
         if not groups:
             return

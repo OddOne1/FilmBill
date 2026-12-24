@@ -1064,6 +1064,8 @@ CASES: dict[str, object] = {
     },
     "GET /purchase-orders/{order_id}": {"body": None},
     "GET /purchase-orders/{order_id}/pdf": {"body": None},
+    "GET /purchase-orders/{order_id}/email-draft": {"body": None},
+    "POST /purchase-orders/{order_id}/send-email": {"body": {"to": ["a@b.example"], "subject": "x", "body": "y"}},
     "PUT /purchase-orders/{order_id}": {
         "body": {"party_id": "00000000-0000-4000-8000-000000000002", "order_date": "2030-01-02", "lines": []},
         "body_rows": {"party_id": "party_in_b"},

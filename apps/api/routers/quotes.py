@@ -99,7 +99,7 @@ PDF_CHANGED = (
     "The stored PDF of this quote no longer matches the file made at finalize. "
     "Do not send it; tell your administrator."
 )
-TEXT_TYPES = ("quote", "invoice", "credit_note")
+TEXT_TYPES = ("quote", "invoice", "credit_note", "purchase_order")
 
 
 def _not_found():

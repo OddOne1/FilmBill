@@ -730,6 +730,148 @@ def send_document_email(
 
 
 @shared_task(bind=True, queue="email_low", max_retries=3, default_retry_delay=60)
+def send_purchase_order_email(
+    self,
+    to_email: str,
+    *,
+    purchase_order_id: str,
+    company_id: str,
+    user_id: Optional[str],
+    to: list,
+    cc: Optional[list] = None,
+    copy_to_me: bool = False,
+    subject: str,
+    body: str,
+):
+    """Send one issued purchase order to its supplier with its stored PDF.
+
+    The same shape as `send_document_email`: the PDF is checked against its
+    hash (a mismatch is neither sent nor retried), a refusing server is
+    retried and the last failure tells the sender, and nothing after the
+    server accepted the message can send it again.
+    """
+    import logging
+    import uuid as _uuid
+
+    from ..database import SessionLocal
+    from ..models.company import Company
+    from ..models.purchase_order import PurchaseOrder
+    from ..models.user import User
+    from ..services import mail_layout_service as mail_layouts
+    from ..services import purchase_order_email_service as po_mail
+    from ..services import purchase_order_print as order_print
+    from ..services import quote_email_service as qe
+    from ..services import quote_service as qs
+    from ..services.email_service import Attachment, EmailService
+    from ..services.mail_log import record_mail
+
+    log = logging.getLogger(__name__)
+    cc = list(cc or [])
+    order_id = _uuid.UUID(purchase_order_id)
+    sender_id = _uuid.UUID(user_id) if user_id else None
+    db = SessionLocal()
+    order = None
+    label = None
+
+    def give_up(reason: str) -> None:
+        record_mail(
+            kind="document", status="failed", to_address=to_email, subject=label, detail=reason,
+            task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+        )
+        if order is not None:
+            try:
+                po_mail.after_failed(db, order=order, to=to, user_id=sender_id, error=reason)
+                db.commit()
+            except Exception:
+                db.rollback()
+                log.warning("Could not record the failed purchase order email", exc_info=True)
+        db.close()
+
+    try:
+        order = db.get(PurchaseOrder, order_id)
+        if order is None or str(order.company_id) != str(company_id) or not order.pdf_key:
+            order = None
+            give_up("The order could not be found, so nothing was sent.")
+            return {"status": "failed", "reason": "order not found"}
+        label = po_mail.log_subject(order)
+        if order.status != "issued":
+            give_up("This order was cancelled before the email went out, so it was not sent.")
+            return {"status": "failed", "reason": "not issued"}
+        try:
+            pdf = order_print.stored(order)
+        except qs.QuoteError as error:
+            give_up(str(error))
+            return {"status": "failed", "reason": "pdf changed"}
+
+        sender = db.get(User, sender_id) if sender_id else None
+        company = db.get(Company, order.company_id)
+        designed = None
+        try:
+            language = po_mail.language_of(db, order)
+            net, _vat, gross = po_mail._amounts(db, order)
+            designed = mail_layouts.render_for_order(
+                db, order.company_id, language=language, number=order.number,
+                date=order.order_date.isoformat(), amount=gross or net, net_only=gross is None,
+                sender=sender, subject=subject, message=body,
+                values=po_mail.values_for(db, order, sender, company, language),
+            )
+        except Exception:
+            db.rollback()
+            log.warning("The email layout could not be rendered; sending the plain mail", exc_info=True)
+        page, layout = designed if designed else (None, None)
+        used_layout = None if layout is None else {"id": str(layout.id), "name": layout.name, "version": layout.version}
+        delivery = EmailService().deliver_message(
+            to=to,
+            subject=subject,
+            html_body=page.html if page else qe.html_from_text(body),
+            text_body=page.text if page else body,
+            inline_images=page.images if page else (),
+            cc=cc,
+            bcc=[sender.email] if (copy_to_me and sender is not None) else [],
+            reply_to=sender.email if sender is not None else None,
+            from_name=company.display_name if company is not None else None,
+            attachments=[Attachment(po_mail.attachment_name(order), pdf)],
+        )
+        if not delivery:
+            raise MailSendFailed(
+                getattr(delivery, "error", None) or "The mail server did not accept the message.", delivery
+            )
+        record_mail(
+            kind="document", status="sent", to_address=to_email,
+            from_address=getattr(delivery, "from_address", None), subject=label,
+            transport=getattr(delivery, "transport", None),
+            detail=getattr(delivery, "reply", None) or "accepted by the mail server",
+            task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+        )
+    except Exception as exc:
+        db.rollback()
+        _log_failure(self, "document", to_email, exc, subject=label)
+        if _is_final_attempt(self) and order is not None:
+            try:
+                po_mail.after_failed(db, order=order, to=to, user_id=sender_id, error=str(exc) or type(exc).__name__)
+                db.commit()
+            except Exception:
+                db.rollback()
+                log.warning("Could not record the failed purchase order email", exc_info=True)
+        db.close()
+        self.retry(exc=exc)
+        return None
+
+    # The server has the message: a retry would send the supplier a second copy.
+    try:
+        po_mail.after_accepted(
+            db, order=order, to=to, cc=cc, copy_to_me=copy_to_me, user_id=sender_id, layout=used_layout,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.warning("The purchase order email was sent but its record could not be written", exc_info=True)
+    finally:
+        db.close()
+    return {"status": "sent", "to": to_email}
+
+
+@shared_task(bind=True, queue="email_low", max_retries=3, default_retry_delay=60)
 def send_call_sheet_email(
     self,
     to_email: str,
