@@ -132,6 +132,11 @@ describe('the email designer', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Invoices, German' }))
     await waitFor(() => expect(sent('post', '/documents/mail/layouts/m1/use')).toHaveLength(1), WAIT)
     expect(sent('post', '/documents/mail/layouts/m1/use')[0].body).toEqual({ doc_type: 'invoice', language: 'de' })
+    // Payment reminders have their own choice.
+    await waitFor(() => expect((screen.getByRole('checkbox', { name: 'Payment reminders, Both languages' }) as HTMLInputElement).disabled).toBe(false), WAIT)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Payment reminders, Both languages' }))
+    await waitFor(() => expect(sent('post', '/documents/mail/layouts/m1/use')).toHaveLength(2), WAIT)
+    expect(sent('post', '/documents/mail/layouts/m1/use')[1].body).toEqual({ doc_type: 'reminder', language: null })
   })
 
   it('offers nothing to change without the right to edit', async () => {

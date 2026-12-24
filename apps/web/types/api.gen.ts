@@ -21154,7 +21154,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note";
+            doc_type: "quote" | "invoice" | "credit_note" | "reminder";
             /** Language */
             language: ("de" | "en") | null;
             /**
@@ -21385,7 +21385,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note";
+            doc_type: "quote" | "invoice" | "credit_note" | "reminder";
             /**
              * Language
              * @default de
@@ -21417,6 +21417,16 @@ export interface components {
             worker: components["schemas"]["MailWorkerState"];
             /** Worker Last Seen At */
             worker_last_seen_at?: string | null;
+        };
+        /** MailUse */
+        MailUse: {
+            /**
+             * Doc Type
+             * @enum {string}
+             */
+            doc_type: "quote" | "invoice" | "credit_note" | "reminder";
+            /** Language */
+            language?: ("de" | "en") | null;
         };
         /** MailWorkerState */
         MailWorkerState: {
@@ -37787,7 +37797,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LetterUse"];
+                "application/json": components["schemas"]["MailUse"];
             };
         };
         responses: {
@@ -38096,7 +38106,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LetterUse"];
+                "application/json": components["schemas"]["MailUse"];
             };
         };
         responses: {

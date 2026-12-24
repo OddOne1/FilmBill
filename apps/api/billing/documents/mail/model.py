@@ -24,7 +24,9 @@ from typing import Any
 
 SCHEMA_VERSION = 1
 KIND = "email"
-DOC_TYPES = ("quote", "invoice", "credit_note")
+#: The mails that can have a layout. A `reminder` is a payment reminder for an
+#: invoice; the three levels share one layout, their words differ already.
+DOC_TYPES = ("quote", "invoice", "credit_note", "reminder")
 LANGUAGES = ("de", "en")
 
 BLOCK_LABELS = {

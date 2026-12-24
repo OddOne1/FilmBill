@@ -415,6 +415,7 @@ function DocumentEditor({
       </div>
 
       <UseFor
+        types={DOC_TYPES}
         saved={saved}
         layouts={layouts}
         assignments={assignments}
@@ -430,7 +431,8 @@ function DocumentEditor({
 
 /** Which documents are printed (or, for emails, sent) with this layout. A
  *  layout for one language wins over the one for both. */
-export function UseFor({
+export function UseFor<T extends string>({
+  types,
   saved,
   layouts,
   assignments,
@@ -440,20 +442,21 @@ export function UseFor({
   unassign,
   onUsed,
 }: {
+  types: readonly T[]
   saved: { id: string }
   layouts: { id: string; name: string }[]
-  assignments: LetterAssignment[]
+  assignments: { doc_type: T; language: LetterLanguage | null; layout_id: string }[]
   blocked: string | null
   note: string
-  assign: (id: string, type: DocType, language: LetterLanguage | null) => Promise<unknown>
-  unassign: (type: DocType, language: LetterLanguage | null) => Promise<unknown>
+  assign: (id: string, type: T, language: LetterLanguage | null) => Promise<unknown>
+  unassign: (type: T, language: LetterLanguage | null) => Promise<unknown>
   onUsed: () => void
 }) {
   const t = useT()
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
 
-  const toggle = async (type: DocType, language: LetterLanguage | null, on: boolean) => {
+  const toggle = async (type: T, language: LetterLanguage | null, on: boolean) => {
     setBusy(true)
     setError(null)
     try {
@@ -490,7 +493,7 @@ export function UseFor({
             </tr>
           </thead>
           <tbody>
-            {DOC_TYPES.map((type) => (
+            {types.map((type) => (
               <tr key={type} className="border-t border-border">
                 <th scope="row" className="py-1.5 pr-3 text-left font-medium text-text-primary">
                   {t(docTypeKey(type))}

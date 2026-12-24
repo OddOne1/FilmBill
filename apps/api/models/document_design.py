@@ -174,7 +174,8 @@ class DocumentLayoutAssignment(CompanyScoped, Base):
 
     __table_args__ = (
         CheckConstraint(
-            "doc_type IN ('quote', 'invoice', 'credit_note', 'email_quote', 'email_invoice', 'email_credit_note')",
+            "doc_type IN ('quote', 'invoice', 'credit_note', "
+            "'email_quote', 'email_invoice', 'email_credit_note', 'email_reminder')",
             name="ck_document_layout_assignments_type",
         ),
         Index(

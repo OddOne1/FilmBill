@@ -131,8 +131,12 @@ def test_only_the_fields_that_are_sent_change_and_null_clears_the_date(pg_client
 
 
 def test_overdue_means_open_and_dated_before_today_and_an_undated_task_never_is(pg_client, world):
-    late = _add(pg_client, world, "Late", due_date=str(TODAY - timedelta(days=1)))
-    on_time = _add(pg_client, world, "Today", due_date=str(TODAY))
+    # "Today" is the company's, in its own time zone, at the moment the test runs.
+    # A UTC date fixed at import is already yesterday for a Vienna company from
+    # 23:00 UTC, and for everybody once the suite has run past midnight.
+    today = effective_reminder(world["company"], None).today()
+    late = _add(pg_client, world, "Late", due_date=str(today - timedelta(days=1)))
+    on_time = _add(pg_client, world, "Today", due_date=str(today))
     undated = _add(pg_client, world, "Whenever")
     listed = _list(pg_client, world)
     by_id = {t["id"]: t for t in listed["tasks"]}

@@ -257,6 +257,23 @@ def wording(db: Session, membership, doc: Document, level: int, today: Optional[
     return subject_t.format(**filler), body
 
 
+def sample_wording(document: dict, lang: str, sender_name: str, company_name: str) -> tuple[str, str]:
+    """The first reminder's words over an invented invoice, for the email designer."""
+    currency = document.get("currency") or "EUR"
+    subject_t, body_t = WORDING[(lang if lang in ("de", "en") else "en", 1)]
+    filler = {
+        "number": document.get("number") or "",
+        "invoice_date": quote_labels.fmt_date(document.get("document_date"), lang),
+        "due_date": quote_labels.fmt_date(document.get("due_date"), lang),
+        "open": quote_labels.fmt_money((document.get("totals") or {}).get("gross") or "0", currency, lang),
+        "days": str(DEFAULTS[0]),
+        "interest_line": "",
+        "sender_name": sender_name,
+        "company_name": company_name,
+    }
+    return subject_t.format(**filler), body_t.format(**filler)
+
+
 def compose(db: Session, membership, doc: Document, level: int, today: Optional[date] = None) -> dict:
     """The composer's starting point for a reminder: the invoice's recipients and
     attachment, the reminder's own words."""

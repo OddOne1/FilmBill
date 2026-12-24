@@ -31,6 +31,8 @@ export type MailLayout = components['schemas']['MailLayoutResponse']
 export type MailBlock = components['schemas']['MailBlockContent']
 export type MailBlockSettings = components['schemas']['MailBlockSettings']
 export type MailAssignment = components['schemas']['MailAssignment']
+/** The mails that can have a layout: the documents, and payment reminders. */
+export type MailDocType = MailAssignment['doc_type']
 export type MailPreview = components['schemas']['MailPreviewResponse']
 export const THEME_DOC_TYPES: ThemeDocType[] = ['quote', 'invoice', 'credit_note', 'call_sheet']
 
@@ -44,7 +46,7 @@ export interface LetterPreviewBody {
 }
 
 export interface MailPreviewBody {
-  doc_type: DocType
+  doc_type: MailDocType
   language: LetterLanguage
   theme_id: string | null
   blocks: MailBlock[]
@@ -116,10 +118,10 @@ export const designApi = {
   duplicateMailLayout: (id: string) => api.post<MailLayout>(`/documents/mail/layouts/${id}/duplicate`, {}),
   archiveMailLayout: (id: string) => api.post<MailLayout>(`/documents/mail/layouts/${id}/archive`),
   restoreMailLayout: (id: string) => api.post<MailLayout>(`/documents/mail/layouts/${id}/restore`),
-  useMailLayout: (id: string, docType: DocType, language: LetterLanguage | null) =>
+  useMailLayout: (id: string, docType: MailDocType, language: LetterLanguage | null) =>
     api.post<MailLayout>(`/documents/mail/layouts/${id}/use`, { doc_type: docType, language }),
   mailAssignments: () => api.get<{ assignments: MailAssignment[] }>('/documents/mail/assignments'),
-  usePlainMail: (docType: DocType, language: LetterLanguage | null) =>
+  usePlainMail: (docType: MailDocType, language: LetterLanguage | null) =>
     api.post<{ assignments: MailAssignment[] }>('/documents/mail/assignments/standard', { doc_type: docType, language }),
   mailPreview: (body: MailPreviewBody) => api.post<MailPreview>('/documents/mail/preview', body),
 
