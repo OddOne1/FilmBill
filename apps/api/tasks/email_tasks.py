@@ -33,6 +33,9 @@ def render_template(template_name: str, **context) -> str:
         # _send_email below, to avoid circular imports.
         from ..services.email_service import email_logo_url
         context["logo_url"] = email_logo_url()
+    if "colours" not in context:
+        from ..services.email_service import email_colours
+        context["colours"] = email_colours()
     template = jinja_env.get_template(template_name)
     return template.render(**context)
 

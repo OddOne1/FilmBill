@@ -79,7 +79,7 @@ The good news first: **the XML is built from data, not from the picture, so any 
 
 **Text messages (SMS/WhatsApp) for crew confirmation** belong to the other thread, which has the open-source caveat (WhatsApp is not open). The designer only supplies a plain **text** message type: wording with variables and a length counter, no layout. Not in the first builds.
 
-**Built 2026-12-23 (DD4a, SCOPE D324):** the email layouts for quotes, invoices and credit notes, as described above with these differences: blocks are a single stack (no rows), there is no dark-mode preview, the summary card carries no button, and system mail is unchanged. Payment reminders followed (DD4b, SCOPE D325), then call sheet and crew mails (DD4c, SCOPE D326). Code: `apps/api/billing/documents/mail/`, `services/mail_layout_service.py`, routes under `/documents/mail`, Settings → Design → Emails. **Not checked:** how real mail programs show it.
+**Built 2026-12-23 (DD4a, SCOPE D324):** the email layouts for quotes, invoices and credit notes, as described above with these differences: blocks are a single stack (no rows), there is no dark-mode preview, the summary card carries no button, and system mail keeps its fixed layout. Payment reminders followed (DD4b, SCOPE D325), then call sheet and crew mails (DD4c, SCOPE D326). Login and account mails take the Branding logo and colour only (DD4d, SCOPE D327). Code: `apps/api/billing/documents/mail/`, `services/mail_layout_service.py`, routes under `/documents/mail`, Settings → Design → Emails. **Not checked:** how real mail programs show it.
 
 ## 6. Variables and wording
 

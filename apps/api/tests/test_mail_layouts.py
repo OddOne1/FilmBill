@@ -21,6 +21,8 @@ from apps.api.billing.documents import mail as mail_engine
 from apps.api.models.audit import AuditEvent
 from apps.api.models.company import Company
 from apps.api.models.document_design import DocumentLayoutAssignment
+from apps.api.models.site_settings import SiteSettings
+from apps.api.tasks import email_tasks
 
 from .test_dunning import _late, _send as _remind
 from .test_invoices_api import _pay
@@ -356,3 +358,35 @@ def test_a_layout_used_for_crew_mails_is_stored_apart_and_cannot_be_archived(pg_
     response = pg_client.post(f"{BASE}/layouts/{layout['id']}/archive", headers=_h(world))
     assert response.status_code == 422, response.text
     assert "crew emails" in response.json()["detail"] and "call sheets" in response.json()["detail"]
+
+
+# ─── login and account mails (DD4d) ─────────────────────────────────────────
+
+
+def _code_mail_html() -> str:
+    sent = {}
+    with patch.object(email_tasks, "_send_email", side_effect=lambda to, subject, html, text=None: sent.update(html=html) or True):
+        email_tasks.send_magic_code_email.run("u@example.com", "525169", 10, "login")
+    return sent["html"]
+
+
+@pytest.mark.parametrize("light,button,button_text,code", [
+    (None, "#233e7e", "#f2ecda", "#233e7e"),
+    ({"accent": "#AA3300"}, "#AA3300", "#ffffff", "#AA3300"),
+    # Too pale to read as text on white: the code is dark, the button keeps the colour.
+    ({"accent": "#ffee88"}, "#ffee88", "#000000", "#1a1a1a"),
+    # Nothing but a colour reaches the style sheet.
+    ({"accent": "red;} body{display:none"}, "#233e7e", "#f2ecda", "#233e7e"),
+])
+def test_the_login_mail_wears_the_brandings_accent_colour(pg_client, world, light, button, button_text, code):
+    world["db"].query(SiteSettings).delete()
+    world["db"].add(SiteSettings(theme_colors={"light": light} if light else None))
+    world["db"].commit()
+    html = _code_mail_html()
+
+    def rule(name: str) -> str:
+        return re.search(r"\%s \{(.*?)\}" % name, html, flags=re.S).group(1)
+
+    assert f"background-color: {button};" in rule(".button") and f"color: {button_text} !important;" in rule(".button")
+    assert f"color: {code};" in rule(".code")
+    assert "#4F46E5" not in html and "display:none" not in html and "525169" in html
