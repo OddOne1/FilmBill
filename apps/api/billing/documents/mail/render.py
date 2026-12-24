@@ -294,7 +294,9 @@ class _Mail:
 
     def footer(self, settings: dict) -> None:
         first, legal, bank = footer_columns(self.data.get("company") or {}, self.lang)
-        groups = [group for group in (first, legal, bank if settings.get("show_bank", True) else []) if group]
+        # Bank details belong on mails about money; crew and call sheet mails leave them out.
+        money = self.data.get("doc_type") not in ("call_sheet", "crew")
+        groups = [group for group in (first, legal, bank if money and settings.get("show_bank", True) else []) if group]
         if not groups:
             return
         css = self.css("caption", extra="margin:0 0 6px 0;text-align:center;")

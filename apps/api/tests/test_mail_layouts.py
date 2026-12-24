@@ -216,6 +216,7 @@ def test_the_preview_shows_the_companys_own_logo_text_and_details(pg_client, wor
     assert "data:image/png;base64," in body["html"] and "cid:" not in body["html"]
     assert body["subject"].startswith("Invoice ")
     assert "Invoice amount" in body["html"] and world["company"].legal_name in body["html"]
+    assert "IBAN" in body["html"]
     assert "{" not in body["text"]
     assert body["warnings"] == []
 
@@ -327,6 +328,8 @@ def test_the_preview_of_a_call_sheet_and_a_crew_mail_uses_their_own_words(pg_cli
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["subject"].startswith(subject) and fact in body["html"]
+    # A mail to the crew is not about money: the company's details, without the bank account.
+    assert world["company"].legal_name in body["html"] and "IBAN" not in body["html"]
     assert re.search(r'href="[^"]*/c/example"', body["html"])
     # The world has no logo, which is also reported.
     assert [w for w in body["warnings"] if "logo" not in w] == ["A free text block uses {customer_name}, which this kind of email cannot fill in."]
