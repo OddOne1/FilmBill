@@ -5,6 +5,7 @@ import { api, ApiError } from '@/lib/api'
 import { saveBlob } from '@/lib/save-file'
 import { formatAmount } from '@/lib/money'
 import { useT } from '@/components/shared/i18n-provider'
+import { AutoGrowTextarea } from '@/components/ui/auto-grow-textarea'
 import { EmailComposer, EmailsPanel, type EmailApi } from '@/components/quotes/quote-email'
 import type { EmailDraft, TextOption } from '@/components/quotes/quote-api'
 import type { MessageKey } from '@/lib/i18n/keys'
@@ -737,12 +738,12 @@ function OrderTexts({
                 </button>
               )}
             </div>
-            <textarea
+            {/* Grows with the text, so a greeting and a name under it are never cut off. */}
+            <AutoGrowTextarea
               aria-label={label}
               value={value}
               onChange={(event) => onChange(kind, event.target.value === main ? null : event.target.value)}
-              className="w-full rounded border border-border bg-transparent px-2 py-1 text-xs"
-              rows={3}
+              className="min-h-[4rem] w-full resize-y rounded border border-border bg-transparent px-2 py-1 text-xs"
             />
           </div>
         )
