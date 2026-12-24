@@ -74,6 +74,10 @@ class PurchaseOrder(CompanyScoped, Base):
     #: A preset ("NET30") or free text.
     payment_terms: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
     notes_to_supplier: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: This order's own intro and closing text. None follows the company's preset
+    #: (Settings → Document texts) as it reads at issue; "" prints nothing.
+    intro_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    closing_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     #: Supplier and own company data as they were on the day it was issued (rule 4).
     snapshot: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     #: The PDF made at issue, and the layout it was printed with. Empty on a draft

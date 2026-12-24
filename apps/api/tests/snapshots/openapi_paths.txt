@@ -164,6 +164,7 @@ GET /projects/{project_id}/locations
 GET /projects/{project_id}/notes
 GET /projects/{project_id}/notes/people
 GET /projects/{project_id}/numbers
+GET /projects/{project_id}/purchase-order-texts
 GET /projects/{project_id}/purchase-orders
 GET /projects/{project_id}/quote-options
 GET /projects/{project_id}/stops

@@ -615,3 +615,59 @@ def test_the_email_designer_previews_an_order_mail(pg_client, world):
     shown = response.json()
     assert shown["subject"].startswith("Bestellung ") and "{" not in shown["subject"]
     assert "Bestellsumme brutto" in shown["html"]
+
+
+# ─── An order's own intro and closing (DD5c) ─────────────────────────────────
+
+
+def _texts(pg_client, world, role="owner"):
+    response = pg_client.get(
+        f"/projects/{world['project']['id']}/purchase-order-texts", headers=_h(world, role),
+        params={"party_id": str(world["supplier"].id)},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_the_form_is_offered_the_companys_texts_already_filled_in(pg_client, world, sheet):
+    added = pg_client.post(
+        "/company/document-texts", headers=_h(world),
+        json={"document_type": "purchase_order", "language": "de", "kind": "intro", "name": "Kurz",
+              "body": "An {supplier_name}: {number}"},
+    )
+    assert added.status_code == 201, added.text
+    options = [o for o in _texts(pg_client, world)["options"] if o["kind"] == "intro"]
+    assert [(o["name"], o["is_main"]) for o in options] == [(None, True), ("Kurz", False)]
+    # The supplier is known; the number is not yet, so it waits in braces.
+    assert options[1]["body"] == f"An {world['supplier'].name}: {{number}}"
+
+
+def test_an_orders_own_text_is_printed_and_an_empty_one_prints_nothing(pg_client, world, sheet, gotenberg_stub):
+    order = _issued_order(pg_client, world, sheet, intro_text="Nur für diese Bestellung {number}", closing_text="")
+    page = _page(gotenberg_stub)
+    assert f"Nur für diese Bestellung {order['number']}" in page
+    assert "Bitte bestätigen Sie die Bestellung kurz." not in page
+    assert order["intro_text"] == "Nur für diese Bestellung {number}" and order["closing_text"] == ""
+
+
+def test_without_its_own_text_an_order_follows_the_companys_preset_at_issue(pg_client, world, sheet, gotenberg_stub):
+    order = _create(pg_client, world, sheet)
+    assert order["intro_text"] is None
+    saved = pg_client.put(
+        "/company/document-texts/purchase_order/de/intro", headers=_h(world), json={"body": "Neu seit dem Entwurf"}
+    )
+    assert saved.status_code == 200, saved.text
+    _post(pg_client, world, f"/purchase-orders/{order['id']}/issue")
+    assert "Neu seit dem Entwurf" in _page(gotenberg_stub)
+
+
+def test_changing_a_draft_keeps_or_drops_its_own_text_as_sent(pg_client, world, sheet):
+    order = _create(pg_client, world, sheet, intro_text="Eigener Anfang")
+    body = _body(world, sheet, intro_text="Anderer Anfang")
+    del body["budget_id"]
+    changed = pg_client.put(f"/purchase-orders/{order['id']}", headers=_h(world), json=body)
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["intro_text"] == "Anderer Anfang"
+    del body["intro_text"]
+    reverted = pg_client.put(f"/purchase-orders/{order['id']}", headers=_h(world), json=body)
+    assert reverted.json()["intro_text"] is None

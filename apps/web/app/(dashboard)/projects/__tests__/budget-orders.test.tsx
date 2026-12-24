@@ -150,6 +150,33 @@ describe('the Orders tab', () => {
     expect(screen.queryByTestId('po-send')).toBeNull()
   })
 
+  it('prefills a draft’s intro and closing text, and sends only what was changed for this order', async () => {
+    orders = [order({ intro_text: null, closing_text: null })]
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/projects/p1/purchase-orders') return { orders, tax_codes: [] } as never
+      if (path === '/projects/p1/purchase-order-texts?party_id=sup1')
+        return {
+          options: [
+            { kind: 'intro', id: null, name: null, body: 'Guten Tag, wir bestellen:', is_main: true },
+            { kind: 'intro', id: 't2', name: 'Kurz', body: 'Bitte liefern:', is_main: false },
+            { kind: 'closing', id: null, name: null, body: 'Bitte bestätigen.', is_main: true },
+          ],
+        } as never
+      return { parties: [{ id: 'sup1', name: 'Kamera Verleih' }], total: 1 } as never
+    })
+    vi.mocked(api.put).mockResolvedValue(order() as never)
+    renderTab()
+    fireEvent.click(await screen.findByTestId('po-edit'))
+    const intro = (await screen.findByRole('textbox', { name: 'Intro text' })) as HTMLTextAreaElement
+    expect(intro.value).toBe('Guten Tag, wir bestellen:')
+    fireEvent.change(screen.getByLabelText('Saved Intro text'), { target: { value: '1' } })
+    expect(intro.value).toBe('Bitte liefern:')
+    fireEvent.click(screen.getByTestId('po-save'))
+    await waitFor(() =>
+      expect(api.put).toHaveBeenCalledWith('/purchase-orders/o1', expect.objectContaining({ intro_text: 'Bitte liefern:', closing_text: null })),
+    )
+  })
+
   it('says why a new order cannot be started when there is no supplier to pick', async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
       if (path.startsWith('/parties')) return { parties: [], total: 0 } as never

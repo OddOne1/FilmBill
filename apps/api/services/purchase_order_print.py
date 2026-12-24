@@ -128,16 +128,47 @@ def print_data(db: Session, row: PurchaseOrder, *, draft: bool) -> dict:
         "payment_terms": row.payment_terms,
         "supplier_note": row.notes_to_supplier,
     }
+    own = {"intro": row.intro_text, "closing": row.closing_text}
     for kind in DOCUMENT_TEXT_KINDS:
-        data[f"{kind}_text"] = qs.text_template(db, company.id, language, kind, DOC_TYPE) or None
-    qs.fill_placeholders(data, {
+        text = own.get(kind)
+        if text is None:
+            text = qs.text_template(db, company.id, language, kind, DOC_TYPE)
+        data[f"{kind}_text"] = text or None
+    qs.fill_placeholders(
+        data, _box_values(company, language, data["recipient"]["name"], data["project"], contact)
+    )
+    return data
+
+
+def _box_values(company: Company, language: str, supplier: Optional[str], project: Optional[str], contact: str) -> dict[str, str]:
+    """What is known before the order is issued; the rest stays in braces until it is printed."""
+    return {
         "salutation": greeting(None, language),
-        "supplier_name": data["recipient"]["name"] or "",
-        "project_name": data["project"] or "",
+        "supplier_name": supplier or "",
+        "project_name": project or "",
         "company_name": company.display_name,
         "contact_name": contact or company.display_name,
-    })
-    return data
+    }
+
+
+def text_options(db: Session, company: Company, supplier: Party, project: Project, user: User) -> tuple[str, list[dict]]:
+    """`(language, texts)`: what each box of a new or draft order to this
+    supplier can take, filled in; the one marked main is what an order without
+    its own text prints."""
+    language = crew_link_service.language_for(supplier, company, project)
+    contact = " ".join(x for x in (user.first_name, user.last_name) if x)
+    values = _box_values(company, language, qs.resolve_recipient(db, company, supplier).get("name"), project.name, contact)
+    out = []
+    for kind in ("intro", "closing"):
+        rows = qs.text_templates(db, company.id, language, kind, DOC_TYPE)
+        entries = [(r.id, r.name, r.body, r.is_main) for r in rows]
+        if not (rows and rows[0].is_main):
+            entries.insert(0, (None, None, qs.built_in_text(language, kind, DOC_TYPE), True))
+        out.extend(
+            {"kind": kind, "id": id_, "name": name, "body": qs.fill_text(body, values, tuple(values)), "is_main": main}
+            for id_, name, body, main in entries
+        )
+    return language, out
 
 
 def render(db: Session, company_id, data: dict) -> tuple[Rendered, Optional[dict]]:

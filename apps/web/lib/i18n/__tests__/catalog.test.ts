@@ -85,7 +85,7 @@ describe('message catalogues', () => {
       'bp.stopIn', 
       
       
-      'dz.m.block.logo', 'dz.m.align', 'dz.m.width.computer', 'po.pdf', // Logo, Position, Computer, PDF
+      'dz.m.block.logo', 'dz.m.align', 'dz.m.width.computer', 'po.pdf', 'po.texts.standard', // Logo, Position, Computer, PDF
       'dtx.name', 'dz.doc.logo.title', 'dz.b.container', 'dz.b.horizontal', 'dz.b.logo', 'dz.b.phName', 'dz.b.position', 'dz.b.text', 'dz.b.unitMm', 'dz.doc.theme', 'dz.doc.titleStandard', 'dz.e.theme', 'dz.r.link', 'dz.s.col.call', 'dz.s.col.hotel', 'dz.s.col.name', 'dz.s.col.position', 'dz.s.col.wrap', 'dz.s.hotels', 'dz.s.kt.kt_wrap', 'dz.s.tbd', 'dz.s.tbdAria', 
       'dz.block.container', 'dz.block.hotels', 'dz.name', 'dz.palette.text', 'dz.t.title', 'dz.tab.themes', 
       'br.c.textPrimary', 'br.fav.title', 'br.logo.title', 
