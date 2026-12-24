@@ -25,8 +25,11 @@ from typing import Any
 SCHEMA_VERSION = 1
 KIND = "email"
 #: The mails that can have a layout. A `reminder` is a payment reminder for an
-#: invoice; the three levels share one layout, their words differ already.
-DOC_TYPES = ("quote", "invoice", "credit_note", "reminder")
+#: invoice and `crew` is every mail that carries a person's crew link (asked,
+#: reminded, booked, not needed); each shares one layout, its words differ already.
+DOC_TYPES = ("quote", "invoice", "credit_note", "reminder", "call_sheet", "crew")
+#: A button address that stands for the link of the person the mail goes to.
+PERSONAL_LINK = "{link}"
 LANGUAGES = ("de", "en")
 
 BLOCK_LABELS = {
@@ -62,6 +65,8 @@ _URL = re.compile(r"^(https?://[^\s<>\"']+|mailto:[^\s<>\"']+@[^\s<>\"']+)$", re
 def safe_url(value: Any) -> str:
     """`value` when it is a web or mail address a mail may link to, else ""."""
     url = str(value or "").strip()
+    if url == PERSONAL_LINK:
+        return url
     return url if len(url) <= MAX_URL and _URL.match(url) else ""
 
 
@@ -180,7 +185,7 @@ def layout_problems(layout: Any) -> list[str]:
             if not (settings.get("label_de") or settings.get("label_en")):
                 problems.append("The button has no label. Write what the button says.")
             if not safe_url(settings.get("url")):
-                problems.append("The button has no web address. Enter one that starts with https:// or mailto:.")
+                problems.append("The button has no web address. Enter one that starts with https:// or mailto:, or {link}.")
         elif kind == "text" and not (settings.get("text_de") or settings.get("text_en")):
             problems.append("A free text block is empty. Write its text or remove it.")
         elif kind == "image" and not settings.get("asset_id"):

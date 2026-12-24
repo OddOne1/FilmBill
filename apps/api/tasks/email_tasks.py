@@ -756,6 +756,7 @@ def send_call_sheet_email(
     from ..models.company import Company
     from ..models.user import User
     from ..services import callsheet_email_service as ce
+    from ..services import mail_layout_service as mail_layouts
     from ..services import quote_email_service as qe
     from ..services.email_service import Attachment, EmailService
     from ..services.mail_log import record_mail
@@ -797,11 +798,17 @@ def send_call_sheet_email(
 
         sender = db.get(User, sender_id) if sender_id else None
         company = db.get(Company, row.company_id)
+        language = ce.mail_language(row)
+        page = mail_layouts.dressed(
+            db, row.company_id, "call_sheet", language, sender=sender, subject=subject, message=body,
+            facts=lambda: ce.facts_of(db, row, rev, language),
+        )
         delivery = EmailService().deliver_message(
             to=[to],
             subject=subject,
-            html_body=qe.html_from_text(body),
-            text_body=body,
+            html_body=page.html if page else qe.html_from_text(body),
+            text_body=page.text if page else body,
+            inline_images=page.images if page else (),
             cc=[],
             bcc=[],
             reply_to=sender.email if sender is not None else None,
@@ -876,8 +883,11 @@ def send_crew_link_email(
     from ..models.company import Company
     from ..models.crew import CrewAssignment
     from ..models.crew_link import CrewLink
+    from ..models.party import Party
     from ..models.user import User
     from ..services import crew_link_email_service as ce
+    from ..services import crew_link_service as links
+    from ..services import mail_layout_service as mail_layouts
     from ..services import quote_email_service as qe
     from ..services.email_service import EmailService
     from ..services.mail_log import record_mail
@@ -903,11 +913,26 @@ def send_crew_link_email(
             return {"status": "failed", "reason": "link not found"}
         sender = db.get(User, sender_id) if sender_id else None
         company = db.get(Company, link.company_id)
+        terms = links.terms_for(db, assignment, creator=sender)
+
+        def facts() -> dict:
+            token = links.token_of(link)
+            return {
+                "summary": ce.mail_facts(terms, kind),
+                # "Not this time" sends nobody to a page.
+                "link": links.address(token) if token and kind != "filled" else None,
+                "values": ce.mail_values(ce.person_of(db.get(Party, assignment.party_id)), terms.project_name, terms.language),
+            }
+
+        page = mail_layouts.dressed(
+            db, link.company_id, "crew", terms.language, sender=sender, subject=subject, message=body, facts=facts
+        )
         delivery = EmailService().deliver_message(
             to=[to],
             subject=subject,
-            html_body=qe.html_from_text(body),
-            text_body=body,
+            html_body=page.html if page else qe.html_from_text(body),
+            text_body=page.text if page else body,
+            inline_images=page.images if page else (),
             cc=[],
             bcc=[],
             reply_to=sender.email if sender is not None else None,
@@ -972,6 +997,8 @@ def send_call_sheet_update_email(self, to_email: str, *, delivery_id: str):
     from ..models.user import User
     from ..services import callsheet_approval_service as approvals
     from ..services import callsheet_email_service as ce
+    from ..services import crew_link_email_service as crews
+    from ..services import mail_layout_service as mail_layouts
     from ..services import quote_email_service as qe
     from ..services.email_service import Attachment, EmailService
     from ..services.mail_log import record_mail
@@ -1016,11 +1043,24 @@ def send_call_sheet_update_email(self, to_email: str, *, delivery_id: str):
 
         sender = db.get(User, message.approval.approved_by) if message.approval.approved_by else None
         company = db.get(Company, message.row.company_id)
+        language = ce.mail_language(message.row)
+
+        def facts() -> dict:
+            out = ce.facts_of(db, message.row, message.rev, language, link=message.link)
+            if message.person is not None:
+                out["values"] = crews.mail_values(crews.person_of(message.person), out["values"]["project_name"], language)
+            return out
+
+        page = mail_layouts.dressed(
+            db, message.row.company_id, "call_sheet", language, sender=sender, subject=message.subject,
+            message=message.body, facts=facts,
+        )
         sent = EmailService().deliver_message(
             to=[message.to],
             subject=message.subject,
-            html_body=qe.html_from_text(message.body),
-            text_body=message.body,
+            html_body=page.html if page else qe.html_from_text(message.body),
+            text_body=page.text if page else message.body,
+            inline_images=page.images if page else (),
             cc=[],
             bcc=[],
             reply_to=sender.email if sender is not None else None,

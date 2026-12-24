@@ -29,7 +29,8 @@ from sqlalchemy.orm import Session
 from ..models.activity import Notification, NotificationType
 from ..models.audit import AuditEvent
 from ..models.call_sheet import CallSheet, CallSheetEvent, CallSheetRevision
-from . import audit, callsheet_service as cs, quote_email_service as qe, quote_service as qs, s3_service
+from ..billing.documents.quote import labels as L
+from . import audit, callsheet_service as cs, crew_link_service as links, quote_email_service as qe, quote_service as qs, s3_service
 
 #: One message per address, so the limit is about the mail server's patience, not about privacy.
 MAX_RECIPIENTS = 60
@@ -65,6 +66,46 @@ def attachment_name(row: CallSheet, rev: CallSheetRevision) -> str:
     return f"{row.name} - revision {rev.number}.pdf".replace("/", "-")
 
 
+def mail_facts(name: str, project_name: str, number: int, days: list, language: str) -> dict:
+    """The summary box of a designed call sheet mail."""
+    rows = []
+    if project_name:
+        rows.append((L.label("project", language), project_name))
+    rows.append((L.label("mail_revision", language), str(number)))
+    if days:
+        first, last = L.fmt_date(days[0], language), L.fmt_date(days[-1], language)
+        rows.append((L.label("date", language), first if first == last else f"{first} – {last}"))
+    return {"title": L.label("mail_call_sheet", language, name=name), "rows": rows}
+
+
+def facts_of(db: Session, row: CallSheet, rev: CallSheetRevision, language: str, *, link: Optional[str] = None) -> dict:
+    """What the designed mail for this released revision needs; the days are the released ones."""
+    project_name = _project_name(db, row)
+    return {
+        "summary": mail_facts(row.name, project_name, rev.number, (rev.snapshot or {}).get("days") or [], language),
+        "link": link,
+        "values": {"project_name": project_name},
+    }
+
+
+def mail_language(row: CallSheet) -> str:
+    return "de" if cs.language_of(row.language) == "de" else "en"
+
+
+def sample_mail(invented: dict, language: str, sender: str) -> dict:
+    """An invented call sheet mail for the email designer."""
+    words = _WORDS[language]
+    name = "Drehtag 1" if language == "de" else "Shooting day 1"
+    values = {"name": name, "n": 2, "project": invented["project"], "sender": sender, "changes": ""}
+    return {
+        "subject": words["subject"].format(**values),
+        "message": words["body"].format(**values),
+        "summary": mail_facts(name, invented["project"], 2, [str(invented["document_date"])[:10]], language),
+        "link": links.address("example"),
+        "values": {"project_name": invented["project"]},
+    }
+
+
 def suggestions(db: Session, row: CallSheet) -> list[dict]:
     """The strip's booked crew (and scheduled, when the sheet prints them) with an email on file."""
     ctx = cs._context(db, row)
@@ -94,7 +135,7 @@ def compose(db: Session, membership, row: CallSheet, rev: CallSheetRevision) -> 
     """What the window shows: wording, the crew with an email, the attachment, what was sent before. Reads only."""
     cs._editable(row)
     user = membership.user
-    language = "de" if cs.language_of(row.language) == "de" else "en"
+    language = mail_language(row)
     words = _WORDS[language]
     project_name = _project_name(db, row)
     lines = "\n".join(f"- {c}" for c in (rev.changes or []))

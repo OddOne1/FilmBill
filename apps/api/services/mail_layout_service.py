@@ -2,10 +2,11 @@
 
 An email layout is a `document_layouts` row with `kind = email` whose `rows`
 are the stacked blocks (`billing/documents/mail`). "Use for" rows in
-`document_layout_assignments` say which quote, invoice, credit note or payment
-reminder mails are sent with it, per language or for any; they are stored as `email_quote` and so
-on, so that they never mix with the rows that choose a page for printing. A
-type without a row is sent as it always was: the written words and the PDF.
+`document_layout_assignments` say which quote, invoice, credit note, payment
+reminder, call sheet and crew mails are sent with it, per language or for any;
+they are stored as `email_quote` and so on, so that they never mix with the
+rows that choose a page for printing. A type without a row is sent as it always was: the written words and, where the
+mail has one, the PDF.
 
 Every query is company-scoped, every write audited in the caller's transaction.
 """
@@ -13,8 +14,9 @@ Every query is company-scoped, every write audited in the caller's transaction.
 from __future__ import annotations
 
 import logging
+import re
 import uuid
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -153,7 +155,7 @@ def duplicate(db: Session, membership, row: DocumentLayout, name: Optional[str],
 def _type_word(doc_type: str) -> str:
     words = {
         "quote": tr("quotes"), "invoice": tr("invoices"), "credit_note": tr("credit notes"),
-        "reminder": tr("payment reminders"),
+        "reminder": tr("payment reminders"), "call_sheet": tr("call sheets"), "crew": tr("crew emails"),
     }
     return words.get(doc_type, doc_type)
 
@@ -267,8 +269,8 @@ def _pictures(db: Session, company_id, blocks: list) -> dict[str, mail_engine.Pi
 
 
 def _theme(db: Session, company_id, theme_id, doc_type: str) -> dict:
-    # A reminder looks like the invoice it is about.
-    favourite = "invoice" if doc_type == "reminder" else doc_type
+    # A reminder looks like the invoice it is about, a crew mail like a call sheet.
+    favourite = {"reminder": "invoice", "crew": "call_sheet"}.get(doc_type, doc_type)
     row = design.active_theme(db, company_id, theme_id) or design.theme_row_for(db, company_id, favourite)
     return design.theme_content(row)
 
@@ -291,13 +293,10 @@ def render_for(
     from .quote_service import company_block
 
     doc_type = "reminder" if reminder else doc.type
-    row = chosen(db, doc.company_id, doc_type, doc.language)
-    if row is None:
+    usable = _usable(db, doc.company_id, doc_type, doc.language)
+    if usable is None:
         return None
-    content = mail_engine.content([{"id": b.get("id"), "type": b.get("type"), "settings": b.get("settings")} for b in row.rows])
-    if mail_engine.layout_problems(content):
-        log.warning("Email layout %s is not usable any more; the plain mail is sent", row.id)
-        return None
+    row, content = usable
     company = db.get(Company, doc.company_id)
     printed: dict[str, Any] = version.snapshot or {}
     data = {
@@ -321,6 +320,81 @@ def render_for(
     return rendered, row
 
 
+def _usable(db: Session, company_id, doc_type: str, language: Optional[str]) -> Optional[tuple[DocumentLayout, dict]]:
+    """The chosen layout and its blocks, or None for the plain mail."""
+    row = chosen(db, company_id, doc_type, language)
+    if row is None:
+        return None
+    content = mail_engine.content([{"id": b.get("id"), "type": b.get("type"), "settings": b.get("settings")} for b in row.rows])
+    if mail_engine.layout_problems(content):
+        log.warning("Email layout %s is not usable any more; the plain mail is sent", row.id)
+        return None
+    return row, content
+
+
+def dressed(
+    db: Session, company_id, doc_type: str, language: str, *, sender: Optional[User], subject: str, message: str,
+    facts: Callable[[], dict],
+) -> Optional[mail_engine.RenderedMail]:
+    """The designed mail for a call sheet or crew mail, or None for the plain
+    one. `facts` gives `summary`, `link` and `values`, and is only asked when a
+    layout is chosen. It never raises: a mail that cannot be designed still goes
+    out as written."""
+    from . import quote_email_service as qe
+    from .quote_service import company_block
+
+    try:
+        usable = _usable(db, company_id, doc_type, language)
+        if usable is None:
+            return None
+        row, content = usable
+        company = db.get(Company, company_id)
+        data = {
+            "language": language, "doc_type": doc_type, "subject": subject, "message": message,
+            "company": company_block(db, company),
+            "sender_name": qe.sender_name(sender) if sender is not None else "",
+            **facts(),
+        }
+        data["values"] = {"company_name": company.display_name, "sender_name": data["sender_name"], **data.get("values", {})}
+        return mail_engine.render_mail(
+            content, data, _theme(db, company_id, row.theme_id, doc_type), _pictures(db, company_id, content["blocks"])
+        )
+    except Exception:
+        db.rollback()
+        log.warning("The email layout could not be rendered; sending the plain mail", exc_info=True)
+        return None
+
+
+def _preview_event(db: Session, membership, company: Company, doc_type: str, language: str, content: dict, theme_id):
+    """The preview of a call sheet or crew mail, over invented facts. A word in
+    braces that such a mail cannot fill is reported: it would be sent as typed."""
+    from . import callsheet_email_service as sheets, crew_link_email_service as crews, quote_email_service as qe
+    from .quote_service import company_block
+
+    sender = qe.sender_name(membership.user)
+    invented = sample_document("quote", language, company_block(db, company))
+    example = (crews if doc_type == "crew" else sheets).sample_mail(invented, language, sender)
+    values = {"company_name": company.display_name, "sender_name": sender, **example["values"]}
+    subject = example["subject"]
+    data = {
+        "language": language, "doc_type": doc_type, "company": invented["company"], "sender_name": sender,
+        **example, "values": values,
+    }
+    rendered = mail_engine.render_mail(
+        content, data, _theme(db, company.id, theme_id, doc_type), _pictures(db, company.id, content["blocks"]),
+        inline_data=True,
+    )
+    words = " ".join(
+        b["settings"].get(f"text_{language}") or "" for b in content["blocks"] if b.get("type") == "text"
+    )
+    for word in dict.fromkeys(re.findall(r"\{([a-z_]+)\}", words)):
+        if word not in values:
+            rendered.warnings.append(
+                tr("A free text block uses {word}, which this kind of email cannot fill in.", word="{" + word + "}")
+            )
+    return subject, rendered
+
+
 def preview(db: Session, membership, body: dict) -> tuple[str, mail_engine.RenderedMail]:
     """`(subject, mail)`: an unsaved layout over an invented document, with the
     company's own details, logo, theme and email text. Raises LookupError (404) for another
@@ -335,6 +409,8 @@ def preview(db: Session, membership, body: dict) -> tuple[str, mail_engine.Rende
     content = mail_engine.content(blocks if blocks is not None else mail_engine.default_blocks())
     _check_pictures(db, membership, content["blocks"])
     theme_id = design._theme_ref(db, membership, body.get("theme_id"))
+    if doc_type in ("call_sheet", "crew"):
+        return _preview_event(db, membership, company, doc_type, language, content, theme_id)
     document_type = "invoice" if doc_type == "reminder" else doc_type
     document = sample_document(document_type, language, company_block(db, company))
     sender = qe.sender_name(membership.user)
