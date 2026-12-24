@@ -24,7 +24,7 @@ import { seed } from '../../../../../components/quotes/__tests__/quote-fixtures'
 
 type Row = { document_type: string; language: string; kind: string; body: string; is_default: boolean; variables: string[] }
 
-const rows: Row[] = ['quote', 'invoice', 'credit_note'].flatMap((document_type) =>
+const rows: Row[] = ['quote', 'invoice', 'credit_note', 'purchase_order'].flatMap((document_type) =>
   ['intro', 'email_subject'].map((kind) => ({
     document_type,
     language: 'en',
@@ -46,7 +46,7 @@ describe('document texts', () => {
   it('has a tab for each document type and shows only the chosen one', async () => {
     render(<DocumentTextsPage />)
     const tabs = await screen.findAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Quotes', 'Invoices', 'Credit notes'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['Quotes', 'Invoices', 'Credit notes', 'Purchase orders'])
     // Quotes first: its texts are on screen, the invoice's and the credit note's are not.
     expect(screen.getByRole('tab', { name: 'Quotes' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('textbox', { name: 'Email subject, English' })).toBeTruthy()
@@ -62,6 +62,9 @@ describe('document texts', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Credit notes' }))
     expect(within(screen.getByRole('tabpanel', { name: 'Credit notes' })).getByRole('textbox', { name: 'Credit note Intro text, English' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Purchase orders' }))
+    expect(within(screen.getByRole('tabpanel', { name: 'Purchase orders' })).getByRole('textbox', { name: 'Purchase order Email subject, English' })).toBeTruthy()
   })
 
   it('asks for the texts only once the company is known, so a fresh tab shows no error', async () => {

@@ -5,6 +5,8 @@ import { api, ApiError } from '@/lib/api'
 import { saveBlob } from '@/lib/save-file'
 import { formatAmount } from '@/lib/money'
 import { useT } from '@/components/shared/i18n-provider'
+import { EmailComposer, EmailsPanel, type EmailApi } from '@/components/quotes/quote-email'
+import type { EmailDraft } from '@/components/quotes/quote-api'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { BudgetSheet, PurchaseOrder, PurchaseOrderList } from '@/types'
 import { placesOf, today, useSuppliers } from './budget-costs'
@@ -22,6 +24,17 @@ import { toApiAmount } from './budget-tracking'
  * The word for money that is ordered but not yet invoiced is
  * `gl.ordered_open.label` — one place to rename it (D90).
  */
+
+/** What the send window asks of an order: the same four calls as a quote's. */
+const orderEmailApi: EmailApi<PurchaseOrder> = {
+  emailDraft: (id) => api.get<EmailDraft>(`/purchase-orders/${id}/email-draft`),
+  sendEmail: (id, body) => api.post<PurchaseOrder>(`/purchase-orders/${id}/send-email`, body),
+  pdf: (id) => api.download(`/purchase-orders/${id}/pdf`),
+  viewPdf: (id) => api.download(`/purchase-orders/${id}/pdf`),
+}
+
+/** While an email waits to go out, the list is read again this often. */
+export const EMAIL_POLL_MS = 4000
 
 interface LineDraft {
   key: number
@@ -95,6 +108,7 @@ export function OrdersTab({
   const [error, setError] = React.useState<string | null>(null)
   const [editing, setEditing] = React.useState<Draft | null>(null)
   const [cancelling, setCancelling] = React.useState<PurchaseOrder | null>(null)
+  const [sending, setSending] = React.useState<PurchaseOrder | null>(null)
   const places = React.useMemo(() => placesOf(sheet, t), [sheet, t])
   const suppliers = useSuppliers(canPickParty)
 
@@ -117,6 +131,13 @@ export function OrdersTab({
   React.useEffect(() => {
     void load()
   }, [load])
+
+  // The mail worker sends after the window has closed; keep looking until it has said what happened.
+  React.useEffect(() => {
+    if (!orders?.some((order) => order.email_pending)) return
+    const timer = setTimeout(() => void load(), EMAIL_POLL_MS)
+    return () => clearTimeout(timer)
+  }, [orders, load])
 
   const refreshed = async () => {
     await load()
@@ -221,6 +242,11 @@ export function OrdersTab({
             )}
             <div className="mt-2 flex flex-wrap gap-2">
               <PdfButton order={order} />
+              {canEdit && (order.status === 'issued' || order.status === 'closed') && (
+                <button type="button" data-testid="po-send" onClick={() => setSending(order)} className="rounded border border-border px-2 py-1 text-xs">
+                  {t('po.send')}
+                </button>
+              )}
               {canEdit && !closed && (order.status === 'draft' || order.status === 'issued') && (
               <>
                 {order.status === 'draft' && (
@@ -247,6 +273,7 @@ export function OrdersTab({
               </>
               )}
             </div>
+            <EmailsPanel quote={{ emails: order.emails ?? [] }} />
             {cancelling?.id === order.id && (
               <CancelForm order={order} onClose={() => setCancelling(null)} onDone={async () => {
                 setCancelling(null)
@@ -256,6 +283,17 @@ export function OrdersTab({
           </li>
         ))}
       </ul>
+      {sending && (
+        <EmailComposer<PurchaseOrder>
+          quote={sending}
+          open
+          noun="purchase order"
+          emailApi={orderEmailApi}
+          description={t('po.sendDescription')}
+          onOpenChange={(open) => !open && setSending(null)}
+          onQueued={(queued) => setOrders((all) => (all ?? []).map((o) => (o.id === queued.id ? queued : o)))}
+        />
+      )}
     </div>
   )
 }

@@ -269,20 +269,21 @@ def _preset_texts(db: Session, company_id, doc_type: str, language: str, documen
     """The company's preset texts, as a new document of this
     type would start with them (Settings → Document texts), filled with the
     invented document's own names and dates."""
-    from .quote_service import TEXT_VARIABLES, fill_text, text_template
+    from .quote_service import fill_text, text_template
 
     values = {
         "salutation": greeting(None, language),
         "customer_number": document["customer_no"],
         "company_name": document["company"].get("name") or "",
         "customer_name": document["recipient"]["name"],
+        "supplier_name": document["recipient"]["name"],
         "project_name": document["project"],
         "valid_until": quote_labels.fmt_date(document["valid_until"], language),
         "due_date": quote_labels.fmt_date(document["due_date"], language),
         "contact_name": SAMPLE_CONTACT,
     }
     return {
-        f"{kind}_text": fill_text(text_template(db, company_id, language, kind, doc_type), values, TEXT_VARIABLES)
+        f"{kind}_text": fill_text(text_template(db, company_id, language, kind, doc_type), values, tuple(values))
         for kind in DOCUMENT_TEXT_KINDS
     }
 

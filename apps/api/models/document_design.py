@@ -176,7 +176,7 @@ class DocumentLayoutAssignment(CompanyScoped, Base):
         CheckConstraint(
             "doc_type IN ('quote', 'invoice', 'credit_note', 'purchase_order', "
             "'email_quote', 'email_invoice', 'email_credit_note', 'email_reminder', "
-            "'email_call_sheet', 'email_crew')",
+            "'email_call_sheet', 'email_crew', 'email_purchase_order')",
             name="ck_document_layout_assignments_type",
         ),
         Index(

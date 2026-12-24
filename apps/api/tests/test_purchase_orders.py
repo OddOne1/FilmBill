@@ -24,10 +24,13 @@ import pytest
 
 from apps.api.billing.documents.letter import default_layout
 from apps.api.models.audit import AuditEvent
+from apps.api.models.mail_log import MailLog
+from apps.api.models.party import PartyContactPoint
 from apps.api.models.project import BudgetCommitment
-from apps.api.models.purchase_order import PurchaseOrder
+from apps.api.models.purchase_order import PurchaseOrder, PurchaseOrderDispatch
 from apps.api.services import purchase_order_service
 
+from .test_quote_email import eager_celery, mailserver, queue_only, run_worker  # noqa: F401
 from .test_quotes_api import _h, gotenberg_stub, s3, world  # noqa: F401
 
 
@@ -461,3 +464,154 @@ def test_the_designer_previews_a_purchase_order_with_a_supplier_and_its_terms(pg
     assert "Bestellung BE-2026-0007" in html and "Muster Verleih GmbH" in html and "Zahlbar innerhalb" in html
     assert "3 Tage" in html and "wir bestellen wie folgt" in html
     assert "UID-Nr. Lieferant" in html and "UID-Nr. Kunde" not in html
+
+
+# ─── Sending to the supplier (DD5b) ──────────────────────────────────────────
+
+SUPPLIER_MAIL = "bestellung@verleih.example"
+
+
+def _supplier_address(world, value=SUPPLIER_MAIL):
+    world["db"].add(PartyContactPoint(
+        company_id=world["company"].id, party_id=world["supplier"].id, kind="email", value=value,
+        is_primary=True, purpose="general",
+    ))
+    world["db"].commit()
+
+
+def _issued_order(pg_client, world, sheet, **over):
+    return _post(pg_client, world, f"/purchase-orders/{_create(pg_client, world, sheet, **over)['id']}/issue")
+
+
+def _draft(pg_client, world, order, expect=200, role="owner"):
+    response = pg_client.get(f"/purchase-orders/{order['id']}/email-draft", headers=_h(world, role))
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _send(pg_client, world, order, expect=202, **over):
+    body = {"to": [SUPPLIER_MAIL], "cc": [], "subject": "Bestellung {number}", "body": "Guten Tag an {supplier_name}.",
+            "copy_to_me": False, "send_again": False, **over}
+    return _post(pg_client, world, f"/purchase-orders/{order['id']}/send-email", body, expect=expect)
+
+
+def _mail_rows(world, order):
+    world["db"].expire_all()
+    return world["db"].query(MailLog).filter(MailLog.purchase_order_id == uuid.UUID(order["id"])).all()
+
+
+def _sends(world, order):
+    world["db"].expire_all()
+    return world["db"].query(PurchaseOrderDispatch).filter(
+        PurchaseOrderDispatch.purchase_order_id == uuid.UUID(order["id"])
+    ).all()
+
+
+def test_the_send_window_starts_with_the_suppliers_address_and_the_wording(pg_client, world, sheet):
+    _supplier_address(world)
+    order = _issued_order(pg_client, world, sheet)
+    draft = _draft(pg_client, world, order)
+    assert draft["to"] == [SUPPLIER_MAIL] and draft["earlier"] == [] and draft["warnings"] == []
+    assert draft["subject"].startswith(f"Bestellung {order['number']}")
+    assert "unsere Bestellung" in draft["body"] and "{" not in draft["body"]
+    assert draft["attachment_name"] == f"{order['number']}.pdf" and draft["attachment_bytes"] > 0
+
+
+def test_the_companys_own_wording_reaches_the_window_and_the_page(pg_client, world, sheet, gotenberg_stub):
+    for kind, body in (("email_body", "Hallo {supplier_name}, Nummer {number}."), ("intro", "Eigene Einleitung {number}")):
+        saved = pg_client.put(f"/company/document-texts/purchase_order/de/{kind}", headers=_h(world), json={"body": body})
+        assert saved.status_code == 200, saved.text
+    order = _issued_order(pg_client, world, sheet)
+    assert f"Eigene Einleitung {order['number']}" in _page(gotenberg_stub)
+    assert _draft(pg_client, world, order)["body"] == f"Hallo {world['supplier'].name}, Nummer {order['number']}."
+
+
+def test_sending_attaches_the_stored_pdf_and_records_it(pg_client, world, sheet, s3, mailserver, run_worker):
+    _supplier_address(world)
+    order = _issued_order(pg_client, world, sheet)
+    stored = _pdf(pg_client, world, order["id"]).content
+    _send(pg_client, world, order)
+
+    message = mailserver.parsed()
+    assert message["To"] == SUPPLIER_MAIL and message["Subject"] == f"Bestellung {order['number']}"
+    assert world["supplier"].name in message.get_body(("plain",)).get_content()
+    (attached,) = message.iter_attachments()
+    assert attached.get_filename() == f"{order['number']}.pdf" and attached.get_content() == stored
+
+    (row,) = _mail_rows(world, order)
+    assert row.status == "sent" and row.kind == "document" and row.subject == f"Purchase order {order['number']}"
+    (dispatch,) = _sends(world, order)
+    assert dispatch.recipients["to"] == [SUPPLIER_MAIL] and dispatch.pdf_sha256 == hashlib.sha256(stored).hexdigest()
+    shown = pg_client.get(f"/purchase-orders/{order['id']}", headers=_h(world)).json()
+    assert shown["emails"][0]["status"] == "sent" and shown["email_pending"] is False
+    assert world["db"].query(AuditEvent).filter(
+        AuditEvent.entity_id == uuid.UUID(order["id"]), AuditEvent.action == "purchase_order.emailed"
+    ).count() == 1
+
+    # Once more needs a tick.
+    refused = _send(pg_client, world, order, expect=409)
+    assert "already emailed" in refused["detail"]
+    assert _draft(pg_client, world, order)["earlier"][0]["to"] == [SUPPLIER_MAIL]
+
+
+def test_a_draft_or_cancelled_order_cannot_be_sent(pg_client, world, sheet, queue_only):
+    order = _create(pg_client, world, sheet)
+    assert "Issue it first" in _draft(pg_client, world, order, expect=409)["detail"]
+    assert "Issue it first" in _send(pg_client, world, order, expect=409)["detail"]
+    _post(pg_client, world, f"/purchase-orders/{order['id']}/issue")
+    _post(pg_client, world, f"/purchase-orders/{order['id']}/cancel", {"reason": "Not needed"})
+    assert "cancelled" in _send(pg_client, world, order, expect=409)["detail"]
+    assert queue_only == []
+
+
+def test_an_order_cancelled_while_its_mail_waited_is_not_sent(pg_client, world, sheet, s3, mailserver, queue_only):
+    order = _issued_order(pg_client, world, sheet)
+    _send(pg_client, world, order)
+    ((task, args, kwargs),) = queue_only
+    _post(pg_client, world, f"/purchase-orders/{order['id']}/cancel", {"reason": "Not needed"})
+    with eager_celery():
+        task.apply(args=args, kwargs=kwargs).get()
+    assert mailserver.messages == [] and _sends(world, order) == []
+
+
+def test_a_server_that_refuses_is_recorded_as_not_sent(pg_client, world, sheet, s3, mailserver, run_worker):
+    order = _issued_order(pg_client, world, sheet)
+    mailserver.refuse_rcpt = True
+    _send(pg_client, world, order)
+    (row,) = _mail_rows(world, order)
+    assert row.status == "failed" and _sends(world, order) == []
+    shown = pg_client.get(f"/purchase-orders/{order['id']}", headers=_h(world)).json()
+    assert shown["emails"][0]["status"] == "failed" and "Mailbox unavailable" in shown["emails"][0]["detail"]
+
+
+def test_the_orders_email_can_have_its_own_layout(pg_client, world, sheet, s3, mailserver, run_worker):
+    made = pg_client.post("/documents/mail/layouts", headers=_h(world), json={"name": "Orders"})
+    assert made.status_code == 201, made.text
+    used = pg_client.post(
+        f"/documents/mail/layouts/{made.json()['id']}/use", headers=_h(world),
+        json={"doc_type": "purchase_order", "language": None},
+    )
+    assert used.status_code == 200, used.text
+    order = _issued_order(pg_client, world, sheet)
+    _send(pg_client, world, order)
+    html = mailserver.parsed().get_body(("html",)).get_content()
+    assert f"Bestellung {order['number']}" in html and "Bestellsumme netto" in html
+    assert "IBAN" not in html
+
+
+def test_an_order_issued_before_it_had_a_pdf_can_still_be_sent(pg_client, world, sheet, s3):
+    order = _issued_order(pg_client, world, sheet)
+    row = world["db"].get(PurchaseOrder, uuid.UUID(order["id"]))
+    row.pdf_key = row.pdf_sha256 = row.pdf_bytes = None
+    world["db"].commit()
+    assert _draft(pg_client, world, order)["attachment_bytes"] > 0
+
+
+def test_the_email_designer_previews_an_order_mail(pg_client, world):
+    response = pg_client.post(
+        "/documents/mail/preview", headers=_h(world), json={"doc_type": "purchase_order", "language": "de"}
+    )
+    assert response.status_code == 200, response.text
+    shown = response.json()
+    assert shown["subject"].startswith("Bestellung ") and "{" not in shown["subject"]
+    assert "Bestellsumme brutto" in shown["html"]

@@ -22,7 +22,7 @@ import {
   type ThemeResponse,
 } from './design-api'
 
-const DOC_TYPES: MailDocType[] = ['quote', 'invoice', 'credit_note', 'reminder', 'call_sheet', 'crew']
+const DOC_TYPES: MailDocType[] = ['quote', 'invoice', 'credit_note', 'reminder', 'call_sheet', 'crew', 'purchase_order']
 
 /**
  * Settings → Design → Emails (DD4): the layouts of the mails that quotes,

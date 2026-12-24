@@ -92,6 +92,8 @@ LABELS: dict[str, dict[str, str]] = {
     "mail_amount_invoice": {"de": "Rechnungsbetrag", "en": "Invoice amount"},
     "mail_amount_credit_note": {"de": "Gutschriftsbetrag", "en": "Credit amount"},
     "mail_amount_reminder": {"de": "Offener Betrag", "en": "Amount open"},
+    "mail_amount_purchase_order": {"de": "Bestellsumme brutto", "en": "Order total incl. VAT"},
+    "mail_amount_purchase_order_net": {"de": "Bestellsumme netto", "en": "Order total excl. VAT"},
     "mail_call_sheet": {"de": "Call Sheet {name}", "en": "Call sheet {name}"},
     "mail_revision": {"de": "Revision", "en": "Revision"},
     "mail_job": {"de": "Einsatz", "en": "Job"},

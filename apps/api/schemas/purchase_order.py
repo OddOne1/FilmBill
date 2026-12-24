@@ -9,6 +9,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..core.money import Money, Quantity
+from .quote import EmailOut
 
 
 class _Strict(BaseModel):
@@ -98,6 +99,9 @@ class PurchaseOrderOut(BaseModel):
     gross: Optional[Money] = None
     lines: list[PurchaseOrderLineOut]
     created_at: datetime
+    #: What became of each email of this order, newest first (DD5b).
+    emails: list[EmailOut] = []
+    email_pending: bool = False
 
 
 class PurchaseOrderTaxCode(BaseModel):

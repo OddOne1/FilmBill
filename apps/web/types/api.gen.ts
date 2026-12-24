@@ -10021,6 +10021,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/purchase-orders/{order_id}/email-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Email Draft
+         * @description The send window's starting point: the supplier's addresses, the
+         *     company's wording filled in, the attachment. Sends nothing.
+         */
+        get: operations["email_draft_purchase_orders__order_id__email_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/purchase-orders/{order_id}/issue": {
         parameters: {
             query?: never;
@@ -10053,6 +10074,27 @@ export interface paths {
         get: operations["order_pdf_purchase_orders__order_id__pdf_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchase-orders/{order_id}/send-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Email
+         * @description Queue the order's stored PDF for sending. Answers at once: the mail
+         *     worker sends it, and the order's `emails` list says what happened.
+         */
+        post: operations["send_email_purchase_orders__order_id__send_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17571,7 +17613,7 @@ export interface components {
              * Document Type
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order";
             /**
              * Kind
              * @enum {string}
@@ -17644,7 +17686,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order";
             /**
              * Kind
              * @default intro
@@ -21177,7 +21219,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew";
+            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew" | "purchase_order";
             /** Language */
             language: ("de" | "en") | null;
             /**
@@ -21408,7 +21450,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew";
+            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew" | "purchase_order";
             /**
              * Language
              * @default de
@@ -21447,7 +21489,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew";
+            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew" | "purchase_order";
             /** Language */
             language?: ("de" | "en") | null;
         };
@@ -24248,6 +24290,16 @@ export interface components {
             created_at: string;
             /** Delivery Note */
             delivery_note?: string | null;
+            /**
+             * Email Pending
+             * @default false
+             */
+            email_pending: boolean;
+            /**
+             * Emails
+             * @default []
+             */
+            emails: components["schemas"]["EmailOut"][];
             /** Gross */
             gross?: string | null;
             /**
@@ -46404,6 +46456,39 @@ export interface operations {
             };
         };
     };
+    email_draft_purchase_orders__order_id__email_draft_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     issue_order_purchase_orders__order_id__issue_post: {
         parameters: {
             query?: never;
@@ -46458,6 +46543,43 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_email_purchase_orders__order_id__send_email_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderOut"];
                 };
             };
             /** @description Validation Error */

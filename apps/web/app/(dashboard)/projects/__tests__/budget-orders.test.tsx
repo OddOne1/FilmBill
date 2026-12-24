@@ -16,7 +16,7 @@ vi.mock('@/lib/api', () => ({
 }))
 
 import { api, ApiError } from '@/lib/api'
-import { OrdersTab } from '../[id]/budgets/[budgetId]/budget-orders'
+import { EMAIL_POLL_MS, OrdersTab } from '../[id]/budgets/[budgetId]/budget-orders'
 import type { PurchaseOrder } from '@/types'
 import { makeSheet } from './fixtures'
 
@@ -104,6 +104,50 @@ describe('the Orders tab', () => {
     renderTab()
     fireEvent.click(await screen.findByTestId('po-pdf'))
     expect(await screen.findByRole('alert')).toHaveTextContent('The PDF service did not answer.')
+  })
+
+  it('sends an issued order from the same window as a quote, and follows it until the mail server answers', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    vi.mocked(api.download).mockResolvedValue(new Blob(['%PDF']) as never)
+    orders = [order({ status: 'issued', number: 'BE-2026-0001' })]
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/projects/p1/purchase-orders') return { orders, tax_codes: [] } as never
+      if (path === '/purchase-orders/o1/email-draft')
+        return {
+          to: ['bestellung@verleih.example'], suggestions: [], subject: 'Bestellung BE-2026-0001', body: 'Guten Tag', attachment_name: 'BE-2026-0001.pdf',
+          attachment_bytes: 2048, reply_to: 'me@yon.example', from_name: 'YON', earlier: [], warnings: [],
+        } as never
+      return { parties: [], total: 0 } as never
+    })
+    const sent = { id: 'm1', at: '2026-06-03T10:00:00Z', version: 1, status: 'queued', to: 'bestellung@verleih.example', attempts: 0 }
+    vi.mocked(api.post).mockResolvedValue(order({ status: 'issued', number: 'BE-2026-0001', emails: [sent] as never, email_pending: true }) as never)
+    renderTab()
+    fireEvent.click(await screen.findByTestId('po-send'))
+    expect(await screen.findByText('Review and send purchase order BE-2026-0001')).toBeInTheDocument()
+    await screen.findByText('BE-2026-0001.pdf')
+    // What the mail server said arrives with the next read of the list.
+    orders = [order({ status: 'issued', number: 'BE-2026-0001', emails: [{ ...sent, status: 'sent' }] as never, email_pending: false })]
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/purchase-orders/o1/send-email', expect.objectContaining({ to: ['bestellung@verleih.example'], send_again: false })),
+    )
+    expect(await screen.findByTestId('email-row')).toHaveTextContent('bestellung@verleih.example')
+    await waitFor(() => expect(screen.getByTestId('email-row')).toHaveTextContent('Accepted'), { timeout: EMAIL_POLL_MS + 2000 })
+  }, 15000)
+
+  it('offers no send button for a draft or a cancelled order, nor to a reader', async () => {
+    orders = [order(), order({ id: 'o3', status: 'cancelled', number: 'BE-2026-0002' })]
+    renderTab()
+    await screen.findAllByTestId('po-row')
+    expect(screen.queryByTestId('po-send')).toBeNull()
+  })
+
+  it('offers a reader no send button on an issued order', async () => {
+    orders = [order({ status: 'issued', number: 'BE-2026-0001' })]
+    renderTab({ canEdit: false })
+    await screen.findByTestId('po-pdf')
+    expect(screen.queryByTestId('po-send')).toBeNull()
   })
 
   it('says why a new order cannot be started when there is no supplier to pick', async () => {

@@ -33,8 +33,11 @@ from ..schemas.purchase_order import (
     PurchaseOrderUpdate,
     PurchaseOrderTaxCode,
 )
+from ..schemas.quote import EarlierSend, EmailDraft, EmailOut, EmailSuggestion, SendEmailRequest
+from ..services import purchase_order_email_service as order_mail
 from ..services import purchase_order_print as order_print
 from ..services import purchase_order_service as service
+from ..services import quote_service
 from ..services.document_pdf import pdf_from_rendered
 from ..services.permissions import scoped
 from . import quotes as base
@@ -60,6 +63,19 @@ def _out(db: Session, rows: list[PurchaseOrder]) -> list[PurchaseOrderOut]:
     } if any(l.line_id for l in all_lines) else {}
     code_ids = {l.tax_code_id for l in all_lines if l.tax_code_id}
     codes = {c.id: c for c in db.query(TaxCode).filter(TaxCode.id.in_(code_ids))} if code_ids else {}
+    mail = order_mail.mail_rows(db, [r.id for r in rows])
+    mail_names = quote_service.user_names(db, [m.user_id for m in mail])
+    emails: dict[uuid.UUID, list[EmailOut]] = {}
+    revisions = {r.id: r.revision for r in rows}
+    for m in mail:
+        emails.setdefault(m.purchase_order_id, []).append(
+            EmailOut(
+                id=m.id, at=m.created_at, version=revisions[m.purchase_order_id],
+                status=m.status if m.status in ("queued", "sent", "failed") else "failed",
+                to=m.to_address, user_name=mail_names.get(m.user_id), attempts=m.attempts,
+                detail=m.detail if m.status == "failed" else None,
+            )
+        )
     out = []
     for row in rows:
         mine = lines[row.id]
@@ -74,6 +90,7 @@ def _out(db: Session, rows: list[PurchaseOrder]) -> list[PurchaseOrderOut]:
                 notes_to_supplier=row.notes_to_supplier, cancel_reason=row.cancel_reason, issued_at=row.issued_at,
                 cancelled_at=row.cancelled_at, total=service.total_of(mine), created_at=row.created_at,
                 vat=taxed[0] if taxed else None, gross=taxed[1] if taxed else None,
+                emails=emails.get(row.id, []), email_pending=any(e.status == "queued" for e in emails.get(row.id, [])),
                 lines=[
                     PurchaseOrderLineOut(
                         id=l.id, position=l.position, description=l.description, quantity=l.quantity, unit=l.unit,
@@ -192,3 +209,54 @@ def cancel_order(
     base._run(db, lambda: service.cancel(db, membership, row, reason=body.reason, actor=base._actor(request, membership)))
     db.refresh(row)
     return _out(db, [row])[0]
+
+
+# ─── Sending to the supplier (DD5b) ──────────────────────────────────────────
+
+
+def _with_pdf(db: Session, row: PurchaseOrder) -> None:
+    """An order issued before orders had a PDF gets it now."""
+    if not row.pdf_key:
+        base._run(db, lambda: order_print.freeze(db, row))
+
+
+@router.get("/purchase-orders/{order_id}/email-draft", response_model=EmailDraft)
+def email_draft(order_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    """The send window's starting point: the supplier's addresses, the
+    company's wording filled in, the attachment. Sends nothing."""
+    row = _order(db, membership, order_id)
+    base._run(db, lambda: order_mail.require_sendable(row))
+    _with_pdf(db, row)
+    data = base._read(lambda: order_mail.compose(db, membership, row))
+    return EmailDraft(
+        **{**data, "suggestions": [EmailSuggestion(**s) for s in data["suggestions"]],
+           "earlier": [EarlierSend(**e) for e in data["earlier"]]},
+    )
+
+
+@router.post("/purchase-orders/{order_id}/send-email", response_model=PurchaseOrderOut, status_code=status.HTTP_202_ACCEPTED)
+def send_email(
+    order_id: uuid.UUID, body: SendEmailRequest, request: Request, db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """Queue the order's stored PDF for sending. Answers at once: the mail
+    worker sends it, and the order's `emails` list says what happened."""
+    from ..tasks.celery_app import send_task_safe
+    from ..tasks.email_tasks import send_purchase_order_email
+
+    row = _order(db, membership, order_id)
+    base._run(db, lambda: order_mail.require_sendable(row))
+    _with_pdf(db, row)
+    job = base._run(
+        db,
+        lambda: order_mail.queue(
+            db, membership, row, to=body.to, cc=body.cc, subject=body.subject, body=body.body,
+            copy_to_me=body.copy_to_me, send_again=body.send_again, actor=base._actor(request, membership),
+        ),
+    )
+    # After the commit: the worker must find the order as it was checked.
+    send_task_safe(send_purchase_order_email, ", ".join(job["to"]), **job)
+    db.refresh(row)
+    detail = _out(db, [row])[0]
+    detail.email_pending = True
+    return detail
