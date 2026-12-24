@@ -204,7 +204,9 @@ def _meta_rows(data: dict, lang: str) -> list[tuple[str, str]]:
         number = data["number"]
         if int(data.get("version") or 1) > 1:
             number = f"{number} · {L.label('version', lang, n=str(data['version']))}"
-        number_key = {"invoice": "number_invoice", "credit_note": "number_credit_note"}.get(kind, "number")
+        number_key = {
+            "invoice": "number_invoice", "credit_note": "number_credit_note", "purchase_order": "number_purchase_order",
+        }.get(kind, "number")
         rows.append((L.label(number_key, lang), number))
     if data.get("document_date"):
         rows.append((L.label("date", lang), L.fmt_date(data["document_date"], lang)))
@@ -227,7 +229,8 @@ def _meta_rows(data: dict, lang: str) -> list[tuple[str, str]]:
             rows.append((L.label(key, lang), str(data[key])))
     vat_id = (data.get("recipient") or {}).get("vat_id")
     if vat_id:
-        rows.append((L.label("vat_id", lang), str(vat_id)))
+        # A purchase order's address window holds the supplier, not a customer.
+        rows.append((L.label("supplier_vat_id" if kind == "purchase_order" else "vat_id", lang), str(vat_id)))
     return rows
 
 
@@ -311,7 +314,10 @@ def _rows(data: dict, lang: str, columns: tuple[str, ...] = ITEM_COLUMNS) -> str
                     under_name += f'<div class="desc">{escape(L.label("col_discount", lang))} {discount}</div>'
             cells = {
                 "description": f'<td>{"".join(parts)}</td>',
-                "amount": f'<td class="num">{L.fmt_number(row["quantity"], lang)}</td>',
+                # A purchase order line carries its own unit ("3 pcs"); a quote's unit is the period's.
+                "amount": '<td class="num">'
+                + " ".join(x for x in (L.fmt_number(row["quantity"], lang), escape(str(row.get("order_unit") or ""))) if x)
+                + "</td>",
                 "days": f'<td class="num">{_period(row, lang)}</td>',
                 "price": f'<td class="num">{L.fmt_money(row["unit_price"], currency, lang)}</td>',
                 "discount": f'<td class="num">{discount}</td>',
@@ -348,7 +354,9 @@ def _total_rows(totals: dict, lang: str, money, *, positions: bool = True) -> li
     for vat in totals.get("vat") or []:
         text = L.label("vat_line", lang, rate=L.fmt_percent(vat["rate"], lang) if vat.get("rate") is not None else "", base=money(vat["net"]))
         rows.append(f'<tr class="vat"><td>{escape(text)}</td><td class="amount">{money(vat["vat"])}</td></tr>')
-    rows.append(f'<tr class="gross"><td>{L.label("gross", lang)}</td><td class="amount">{money(totals["gross"])}</td></tr>')
+    # A purchase order without tax codes states the net only; the note under it says so.
+    if totals.get("gross") is not None:
+        rows.append(f'<tr class="gross"><td>{L.label("gross", lang)}</td><td class="amount">{money(totals["gross"])}</td></tr>')
     return rows
 
 
@@ -358,7 +366,9 @@ def _totals(data: dict, lang: str) -> str:
     money = lambda v: L.fmt_money(v, currency, lang)  # noqa: E731
     billing = totals.get("billing")
     if not billing:
-        return f'<table class="totals"><tbody>{"".join(_total_rows(totals, lang, money))}</tbody></table>'
+        # An order has no adjustments, so "sum of positions" would repeat the net.
+        rows = _total_rows(totals, lang, money, positions=data.get("type") != "purchase_order")
+        return f'<table class="totals"><tbody>{"".join(rows)}</tbody></table>'
     # P3: an invoice of a billing plan prints the whole service first, then
     # what THIS document bills — a share, or the balance after the earlier
     # invoices — so the customer can see both and how they relate.

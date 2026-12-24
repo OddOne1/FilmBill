@@ -33,7 +33,9 @@ from ..schemas.purchase_order import (
     PurchaseOrderUpdate,
     PurchaseOrderTaxCode,
 )
+from ..services import purchase_order_print as order_print
 from ..services import purchase_order_service as service
+from ..services.document_pdf import pdf_from_rendered
 from ..services.permissions import scoped
 from . import quotes as base
 
@@ -160,6 +162,25 @@ def issue_order(
     base._run(db, lambda: service.issue(db, membership, row, actor=base._actor(request, membership)))
     db.refresh(row)
     return _out(db, [row])[0]
+
+
+@router.get("/purchase-orders/{order_id}/pdf", responses={200: {"content": {"application/pdf": {}}}})
+def order_pdf(order_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    """A draft as a watermarked preview; an issued or cancelled order as the
+    PDF made at issue, byte for byte."""
+    row = _order(db, membership, order_id)
+
+    def make() -> bytes:
+        if row.number is None:
+            rendered, _ = order_print.render(db, row.company_id, order_print.print_data(db, row, draft=True))
+            return pdf_from_rendered(rendered)
+        if row.pdf_key is None:
+            # Issued before orders had a PDF: made once, now, and kept.
+            order_print.freeze(db, row)
+        return order_print.stored(row)
+
+    body = base._run(db, make)
+    return base._pdf_response(body, f"{row.number or 'purchase-order-draft'}.pdf".replace("/", "-"))
 
 
 @router.post("/purchase-orders/{order_id}/cancel", response_model=PurchaseOrderOut)

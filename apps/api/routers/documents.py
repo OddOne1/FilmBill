@@ -666,6 +666,7 @@ def letter_catalog(membership: Membership = Depends(require("design.view"))):
                 doc_type=doc_type,
                 required=list(letter_engine.required_blocks(doc_type)),
                 locked_columns=list(letter_engine.model.LOCKED_COLUMNS[doc_type]),
+                absent_columns=list(letter_engine.model.ABSENT_COLUMNS.get(doc_type, ())),
                 standard_blocks=letter_engine.default_layout(doc_type)["blocks"],
             )
             for doc_type in letter_engine.model.DOC_TYPES

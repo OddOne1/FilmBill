@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { api, ApiError } from '@/lib/api'
+import { saveBlob } from '@/lib/save-file'
 import { formatAmount } from '@/lib/money'
 import { useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
@@ -218,8 +219,10 @@ export function OrdersTab({
             {order.status === 'cancelled' && order.cancel_reason && (
               <p className="mt-2 text-xs text-text-secondary">{t('po.cancelledBecause', { reason: order.cancel_reason })}</p>
             )}
-            {canEdit && !closed && (order.status === 'draft' || order.status === 'issued') && (
-              <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap gap-2">
+              <PdfButton order={order} />
+              {canEdit && !closed && (order.status === 'draft' || order.status === 'issued') && (
+              <>
                 {order.status === 'draft' && (
                   <>
                     <button
@@ -241,8 +244,9 @@ export function OrdersTab({
                 >
                   {t('po.cancel')}
                 </button>
-              </div>
-            )}
+              </>
+              )}
+            </div>
             {cancelling?.id === order.id && (
               <CancelForm order={order} onClose={() => setCancelling(null)} onDone={async () => {
                 setCancelling(null)
@@ -253,6 +257,41 @@ export function OrdersTab({
         ))}
       </ul>
     </div>
+  )
+}
+
+/** The order as a PDF: a watermarked preview for a draft, the stored file once issued. */
+function PdfButton({ order }: { order: PurchaseOrder }) {
+  const t = useT()
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  return (
+    <span className="inline-flex flex-col">
+      <button
+        type="button"
+        data-testid="po-pdf"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          setError(null)
+          try {
+            saveBlob(await api.download(`/purchase-orders/${order.id}/pdf`), `${order.number ?? t('po.pdfDraftName')}.pdf`)
+          } catch (err) {
+            setError(err instanceof ApiError ? err.detail : t('po.pdfFailed'))
+          } finally {
+            setBusy(false)
+          }
+        }}
+        className="rounded border border-border px-2 py-1 text-xs disabled:opacity-50"
+      >
+        {busy ? t('po.pdfMaking') : t('po.pdf')}
+      </button>
+      {error && (
+        <span role="alert" className="mt-1 text-xs text-danger">
+          {error}
+        </span>
+      )}
+    </span>
   )
 }
 

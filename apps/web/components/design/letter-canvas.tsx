@@ -87,6 +87,7 @@ export function LetterCanvas({
   canEdit,
   canEditTexts = false,
   lockedColumns = [],
+  absentColumns = [],
   onChange,
 }: {
   blocks: LetterBlock[]
@@ -100,6 +101,7 @@ export function LetterCanvas({
   canEditTexts?: boolean
   /** Item columns the previewed document prints even when hidden. */
   lockedColumns?: ItemColumn[]
+  absentColumns?: ItemColumn[]
   onChange: (blocks: LetterBlock[]) => void
 }) {
   const t = useT()
@@ -300,12 +302,13 @@ export function LetterCanvas({
       // At the end of the list there is nowhere to go, so no button is shown.
       className={cn('rounded p-0.5 text-text-tertiary hover:bg-bg-hover hover:text-text-primary', atEnd && 'invisible')}
       aria-label={t(step < 0 ? 'dz.doc.columnUp' : 'dz.doc.columnDown', { column: columnName(column) })}
-      onClick={() => setColumns(moveColumn(columnSettings, catalog.item_columns, column, step))}
+      onClick={() => setColumns(moveColumn(columnSettings, catalog.item_columns, column, step, absentColumns))}
     >
       {step < 0 ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
     </button>
   )
-  const order = columnOrder(columnSettings, catalog.item_columns)
+  // A column this document does not have keeps its saved place for the other types.
+  const order = columnOrder(columnSettings, catalog.item_columns).filter((c) => !absentColumns.includes(c))
   const columnControls = table && (
     <fieldset className="text-xs text-text-secondary">
       <legend className="mb-1">{t('dz.doc.columns')}</legend>

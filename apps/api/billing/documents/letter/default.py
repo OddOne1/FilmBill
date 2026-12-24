@@ -19,9 +19,13 @@ _BODY = (
 )
 
 
+#: A purchase order has nothing to correct or bill; the notes under the totals carry "net of VAT".
+_ORDER_BODY = ("document_title", "intro_text", "items_table", "totals", "legal_notes", "payment_block", "closing_text")
+
+
 def default_layout(doc_type: str) -> dict:
     """The built-in layout for `doc_type`. A fresh copy each call."""
-    kinds = ("letterhead", *_BODY, "footer_columns")
+    kinds = ("letterhead", *(_ORDER_BODY if doc_type == "purchase_order" else _BODY), "footer_columns")
     return copy.deepcopy(
         {
             "schema_version": SCHEMA_VERSION,

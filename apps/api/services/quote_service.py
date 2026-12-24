@@ -940,7 +940,16 @@ CREDIT_NOTE_TEXTS: dict[tuple[str, str], str] = {
         "Kind regards\n{sender_name}\n{company_name}"
     ),
 }
-DEFAULT_TEXTS_BY_TYPE = {QUOTE: DEFAULT_TEXTS, INVOICE: INVOICE_TEXTS, CREDIT_NOTE: CREDIT_NOTE_TEXTS}
+#: A purchase order to a supplier. [Guessing] — written by Claude.
+PURCHASE_ORDER_TEXTS: dict[tuple[str, str], str] = {
+    ("de", "intro"): "Guten Tag,\n\nwir bestellen wie folgt:",
+    ("de", "closing"): "Bitte bestätigen Sie die Bestellung kurz.\n\nMit freundlichen Grüßen\n{contact_name}",
+    ("en", "intro"): "Hello,\n\nwe would like to order the following:",
+    ("en", "closing"): "Please confirm this order.\n\nKind regards\n{contact_name}",
+}
+DEFAULT_TEXTS_BY_TYPE = {
+    QUOTE: DEFAULT_TEXTS, INVOICE: INVOICE_TEXTS, CREDIT_NOTE: CREDIT_NOTE_TEXTS, "purchase_order": PURCHASE_ORDER_TEXTS,
+}
 # The note under the legal notes and the own text block say nothing until the
 # company writes them: there is no sentence FilmBill could put there unasked.
 for _texts in DEFAULT_TEXTS_BY_TYPE.values():

@@ -10038,6 +10038,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/purchase-orders/{order_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Order Pdf
+         * @description A draft as a watermarked preview; an issued or cancelled order as the
+         *     PDF made at issue, byte for byte.
+         */
+        get: operations["order_pdf_purchase_orders__order_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quote-options": {
         parameters: {
             query?: never;
@@ -20433,7 +20454,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order";
             /** Language */
             language: ("de" | "en") | null;
             /**
@@ -20520,11 +20541,13 @@ export interface components {
         };
         /** LetterDocTypeInfo */
         LetterDocTypeInfo: {
+            /** Absent Columns */
+            absent_columns: ("description" | "amount" | "days" | "price" | "discount" | "vat")[];
             /**
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order";
             /** Locked Columns */
             locked_columns: ("description" | "amount" | "days" | "price" | "discount" | "vat")[];
             /** Required */
@@ -20625,7 +20648,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order";
             /**
              * Head Style
              * @default letter
@@ -20648,7 +20671,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order";
             /** Language */
             language?: ("de" | "en") | null;
         };
@@ -26857,7 +26880,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet";
+            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order";
         };
         /** ThemeList */
         ThemeList: {
@@ -46401,6 +46424,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_pdf_purchase_orders__order_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */

@@ -35,14 +35,15 @@ KIND = "letter"
 PRESETS = ("din5008_b",)
 DEFAULT_PRESET = "din5008_b"
 
-DOC_TYPES = ("quote", "invoice", "credit_note")
+DOC_TYPES = ("quote", "invoice", "credit_note", "purchase_order")
 LANGUAGES = ("de", "en")
 
-DOC_NAMES = {"quote": "quote", "invoice": "invoice", "credit_note": "credit note"}
+DOC_NAMES = {"quote": "quote", "invoice": "invoice", "credit_note": "credit note", "purchase_order": "purchase order"}
 
 #: Blocks a layout for this document type cannot do without.
 REQUIRED: dict[str, tuple[str, ...]] = {
     "quote": ("letterhead", "document_title", "items_table", "totals"),
+    "purchase_order": ("letterhead", "document_title", "items_table", "totals"),
     "invoice": (
         "letterhead", "document_title", "items_table", "totals", "legal_notes", "payment_block", "footer_columns",
     ),
@@ -74,6 +75,7 @@ ITEM_COLUMNS = ("description", "amount", "days", "price", "discount", "vat")
 #: [Guessing] Not reviewed by the Steuerberater (SCOPE §17).
 LOCKED_COLUMNS: dict[str, tuple[str, ...]] = {
     "quote": (),
+    "purchase_order": ("amount", "price"),
     "invoice": ("amount", "days", "vat"),
     "credit_note": ("amount", "days", "vat"),
 }
@@ -124,12 +126,17 @@ def logo_asset_id(layout: dict) -> str | None:
     return None
 
 
+#: Columns a document of this type has nothing to put in.
+ABSENT_COLUMNS: dict[str, tuple[str, ...]] = {"purchase_order": ("description", "days", "discount")}
+
+
 def item_columns(settings: dict, doc_type: str) -> tuple[str, ...]:
     """The columns between name and sum that this document prints, in order.
     A column the saved order does not name keeps its standard place at the end."""
     order = list(dict.fromkeys([*settings.get("column_order", []), *ITEM_COLUMNS]))
     hidden = set(settings.get("hidden_columns", [])) - set(LOCKED_COLUMNS.get(doc_type, ()))
-    return tuple(c for c in order if c not in hidden)
+    absent = ABSENT_COLUMNS.get(doc_type, ())
+    return tuple(c for c in order if c not in hidden and c not in absent)
 
 
 def required_blocks(doc_type: str) -> tuple[str, ...]:
@@ -184,7 +191,7 @@ def layout_problems(layout: Any, doc_type: str | None, labels: dict[str, str]) -
         if not seen.get(kind):
             what = (
                 "It prints something the law requires on an invoice or credit note, so it cannot be removed."
-                if doc_type != "quote" and kind not in ("letterhead", "items_table", "totals", "document_title")
+                if doc_type in ("invoice", "credit_note") and kind not in ("letterhead", "items_table", "totals", "document_title")
                 else "The document cannot be printed without it."
             )
             problems.append(f"The layout for a {doc} is missing the {labels[kind]} block. {what}")

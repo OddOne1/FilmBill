@@ -177,6 +177,7 @@ GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}
 GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoices
 GET /projects/{project_id}/time/summary
 GET /purchase-orders/{order_id}
+GET /purchase-orders/{order_id}/pdf
 GET /quote-options
 GET /quotes
 GET /quotes/{quote_id}
