@@ -38,6 +38,9 @@ class PurchaseOrderCreate(_Strict):
     delivery_note: Optional[str] = Field(default=None, max_length=5000)
     payment_terms: Optional[str] = Field(default=None, max_length=200)
     notes_to_supplier: Optional[str] = Field(default=None, max_length=5000)
+    #: Null follows the company's preset text; "" prints nothing.
+    intro_text: Optional[str] = Field(default=None, max_length=5000)
+    closing_text: Optional[str] = Field(default=None, max_length=5000)
     lines: list[PurchaseOrderLineIn] = Field(default_factory=list, max_length=200)
 
 
@@ -49,6 +52,9 @@ class PurchaseOrderUpdate(_Strict):
     delivery_note: Optional[str] = Field(default=None, max_length=5000)
     payment_terms: Optional[str] = Field(default=None, max_length=200)
     notes_to_supplier: Optional[str] = Field(default=None, max_length=5000)
+    #: Null follows the company's preset text; "" prints nothing.
+    intro_text: Optional[str] = Field(default=None, max_length=5000)
+    closing_text: Optional[str] = Field(default=None, max_length=5000)
     lines: list[PurchaseOrderLineIn] = Field(max_length=200)
 
 
@@ -88,6 +94,8 @@ class PurchaseOrderOut(BaseModel):
     delivery_note: Optional[str] = None
     payment_terms: Optional[str] = None
     notes_to_supplier: Optional[str] = None
+    intro_text: Optional[str] = None
+    closing_text: Optional[str] = None
     cancel_reason: Optional[str] = None
     issued_at: Optional[datetime] = None
     cancelled_at: Optional[datetime] = None

@@ -9357,6 +9357,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/purchase-order-texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Order Texts
+         * @description The intro and closing texts an order to this supplier can take, in the
+         *     language it would be printed in. Reads only.
+         */
+        get: operations["order_texts_projects__project_id__purchase_order_texts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/purchase-orders": {
         parameters: {
             query?: never;
@@ -24170,8 +24191,12 @@ export interface components {
              * Format: uuid
              */
             budget_id: string;
+            /** Closing Text */
+            closing_text?: string | null;
             /** Delivery Note */
             delivery_note?: string | null;
+            /** Intro Text */
+            intro_text?: string | null;
             /** Lines */
             lines?: components["schemas"]["PurchaseOrderLineIn"][];
             /** Notes To Supplier */
@@ -24283,6 +24308,8 @@ export interface components {
             cancel_reason?: string | null;
             /** Cancelled At */
             cancelled_at?: string | null;
+            /** Closing Text */
+            closing_text?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -24307,6 +24334,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Intro Text */
+            intro_text?: string | null;
             /** Issued At */
             issued_at?: string | null;
             /** Lines */
@@ -24373,8 +24402,12 @@ export interface components {
          * @description A draft, replaced whole: the lines sent are the lines it has afterwards.
          */
         PurchaseOrderUpdate: {
+            /** Closing Text */
+            closing_text?: string | null;
             /** Delivery Note */
             delivery_note?: string | null;
+            /** Intro Text */
+            intro_text?: string | null;
             /** Lines */
             lines: components["schemas"]["PurchaseOrderLineIn"][];
             /** Notes To Supplier */
@@ -44996,6 +45029,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectNumbers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_texts_projects__project_id__purchase_order_texts_get: {
+        parameters: {
+            query: {
+                party_id: string;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOptions"];
                 };
             };
             /** @description Validation Error */

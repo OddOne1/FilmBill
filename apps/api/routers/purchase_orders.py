@@ -33,7 +33,7 @@ from ..schemas.purchase_order import (
     PurchaseOrderUpdate,
     PurchaseOrderTaxCode,
 )
-from ..schemas.quote import EarlierSend, EmailDraft, EmailOut, EmailSuggestion, SendEmailRequest
+from ..schemas.quote import EarlierSend, EmailDraft, EmailOut, EmailSuggestion, SendEmailRequest, TextOptions
 from ..services import purchase_order_email_service as order_mail
 from ..services import purchase_order_print as order_print
 from ..services import purchase_order_service as service
@@ -87,7 +87,8 @@ def _out(db: Session, rows: list[PurchaseOrder]) -> list[PurchaseOrderOut]:
                 id=row.id, project_id=row.project_id, budget_id=row.budget_id, party_id=row.party_id,
                 supplier_name=suppliers.get(row.party_id), number=row.number, revision=row.revision, status=status_word,
                 order_date=row.order_date, delivery_note=row.delivery_note, payment_terms=row.payment_terms,
-                notes_to_supplier=row.notes_to_supplier, cancel_reason=row.cancel_reason, issued_at=row.issued_at,
+                notes_to_supplier=row.notes_to_supplier, cancel_reason=row.cancel_reason,
+                intro_text=row.intro_text, closing_text=row.closing_text, issued_at=row.issued_at,
                 cancelled_at=row.cancelled_at, total=service.total_of(mine), created_at=row.created_at,
                 vat=taxed[0] if taxed else None, gross=taxed[1] if taxed else None,
                 emails=emails.get(row.id, []), email_pending=any(e.status == "queued" for e in emails.get(row.id, [])),
@@ -128,6 +129,21 @@ def list_orders(project_id: uuid.UUID, db: Session = Depends(get_db), membership
     )
 
 
+@router.get("/projects/{project_id}/purchase-order-texts", response_model=TextOptions)
+def order_texts(
+    project_id: uuid.UUID, party_id: uuid.UUID, db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """The intro and closing texts an order to this supplier can take, in the
+    language it would be printed in. Reads only."""
+    project = service.project_of(db, membership, project_id)
+    supplier = scoped(db.query(Party), membership).filter(Party.id == party_id).first()
+    if project is None or supplier is None:
+        base._not_found()
+    _language, options = order_print.text_options(db, membership.company, supplier, project, membership.user)
+    return TextOptions(options=options, variables=list(quote_service.variables_for("intro", order_print.DOC_TYPE)))
+
+
 @router.get("/purchase-orders/{order_id}", response_model=PurchaseOrderOut)
 def get_order(order_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
     return _out(db, [_order(db, membership, order_id)])[0]
@@ -147,6 +163,7 @@ def create_order(
             db, membership, project, budget_id=body.budget_id, party_id=body.party_id, order_date=body.order_date,
             delivery_note=body.delivery_note, payment_terms=body.payment_terms, notes_to_supplier=body.notes_to_supplier,
             lines=body.lines, actor=base._actor(request, membership),
+            intro_text=body.intro_text, closing_text=body.closing_text,
         ),
     )
     db.refresh(row)
@@ -165,6 +182,7 @@ def update_order(
             db, membership, row, party_id=body.party_id, order_date=body.order_date, delivery_note=body.delivery_note,
             payment_terms=body.payment_terms, notes_to_supplier=body.notes_to_supplier, lines=body.lines,
             actor=base._actor(request, membership),
+            intro_text=body.intro_text, closing_text=body.closing_text,
         ),
     )
     db.refresh(row)

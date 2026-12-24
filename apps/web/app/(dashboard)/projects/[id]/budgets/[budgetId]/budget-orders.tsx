@@ -6,7 +6,7 @@ import { saveBlob } from '@/lib/save-file'
 import { formatAmount } from '@/lib/money'
 import { useT } from '@/components/shared/i18n-provider'
 import { EmailComposer, EmailsPanel, type EmailApi } from '@/components/quotes/quote-email'
-import type { EmailDraft } from '@/components/quotes/quote-api'
+import type { EmailDraft, TextOption } from '@/components/quotes/quote-api'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { BudgetSheet, PurchaseOrder, PurchaseOrderList } from '@/types'
 import { placesOf, today, useSuppliers } from './budget-costs'
@@ -53,6 +53,9 @@ interface Draft {
   payment_terms: string
   delivery_note: string
   notes_to_supplier: string
+  /** This order's own texts; null follows the company's preset. */
+  intro_text: string | null
+  closing_text: string | null
   lines: LineDraft[]
 }
 
@@ -75,6 +78,8 @@ function draftOf(order: PurchaseOrder, placeOf: (sectionId: string, lineId: stri
     payment_terms: order.payment_terms ?? '',
     delivery_note: order.delivery_note ?? '',
     notes_to_supplier: order.notes_to_supplier ?? '',
+    intro_text: order.intro_text ?? null,
+    closing_text: order.closing_text ?? null,
     lines: order.lines.map((line) => ({
       key: ++lineKey,
       description: line.description,
@@ -152,6 +157,8 @@ export function OrdersTab({
       payment_terms: '',
       delivery_note: '',
       notes_to_supplier: '',
+      intro_text: null,
+      closing_text: null,
       lines: [blankLine(places[0]?.value ?? '')],
     })
 
@@ -464,6 +471,8 @@ function OrderForm({
     payment_terms: draft.payment_terms.trim() || null,
     delivery_note: draft.delivery_note.trim() || null,
     notes_to_supplier: draft.notes_to_supplier.trim() || null,
+    intro_text: draft.intro_text,
+    closing_text: draft.closing_text,
     lines: draft.lines.map((line) => {
       const place = places.find((row) => row.value === line.place)!
       return {
@@ -628,6 +637,12 @@ function OrderForm({
         className={`${field} w-full`}
         rows={2}
       />
+      <OrderTexts
+        projectId={projectId}
+        partyId={draft.party_id}
+        own={{ intro: draft.intro_text, closing: draft.closing_text }}
+        onChange={(kind, value) => setDraft((current) => ({ ...current, [`${kind}_text`]: value }))}
+      />
       <p className="text-xs text-text-secondary">{t('po.net')}</p>
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" data-testid="po-save" disabled={busy || missing.length > 0} className="rounded bg-accent px-3 py-1.5 text-xs text-white disabled:opacity-50">
@@ -644,5 +659,95 @@ function OrderForm({
         </p>
       )}
     </form>
+  )
+}
+
+const TEXT_KINDS = ['intro', 'closing'] as const
+type OrderTextKind = (typeof TEXT_KINDS)[number]
+
+/**
+ * The order's intro and closing text (DD5c): prefilled with the company's preset
+ * in the language the order will print in, and changeable for this order only.
+ * An untouched box is sent as null, so it follows the preset until issue.
+ */
+function OrderTexts({
+  projectId,
+  partyId,
+  own,
+  onChange,
+}: {
+  projectId: string
+  partyId: string
+  own: Record<OrderTextKind, string | null>
+  onChange: (kind: OrderTextKind, value: string | null) => void
+}) {
+  const t = useT()
+  const [options, setOptions] = React.useState<TextOption[] | null>(null)
+  const [failed, setFailed] = React.useState(false)
+
+  React.useEffect(() => {
+    setOptions(null)
+    setFailed(false)
+    if (!partyId) return
+    let live = true
+    api
+      .get<{ options?: TextOption[] }>(`/projects/${projectId}/purchase-order-texts?party_id=${partyId}`)
+      .then((r) => live && setOptions(r.options ?? []))
+      .catch(() => live && setFailed(true))
+    return () => {
+      live = false
+    }
+  }, [projectId, partyId])
+
+  if (!partyId) return <p className="text-xs text-text-secondary">{t('po.texts.pickSupplier')}</p>
+  if (failed) return <p className="text-xs text-text-secondary">{t('po.texts.failed')}</p>
+  if (options === null) return <p className="text-xs text-text-secondary">{t('po.texts.loading')}</p>
+  return (
+    <div className="space-y-2" data-testid="po-texts">
+      {TEXT_KINDS.map((kind) => {
+        const choices = options.filter((o) => o.kind === kind)
+        const main = choices.find((o) => o.is_main)?.body ?? ''
+        const value = own[kind] ?? main
+        const label = t(`po.texts.${kind}` as MessageKey)
+        return (
+          <div key={kind} className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-medium">{label}</span>
+              {choices.length > 1 && (
+                <select
+                  aria-label={t('po.texts.saved', { what: label })}
+                  className="rounded border border-border bg-transparent px-2 py-0.5 text-xs"
+                  value={choices.findIndex((o) => o.body === value)}
+                  onChange={(event) => {
+                    const picked = choices[Number(event.target.value)]
+                    if (picked) onChange(kind, picked.is_main ? null : picked.body)
+                  }}
+                >
+                  {choices.every((o) => o.body !== value) && <option value={-1}>{t('po.texts.ownText')}</option>}
+                  {choices.map((o, index) => (
+                    <option key={o.id ?? 'built-in'} value={index}>
+                      {o.name ?? t('po.texts.standard')}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {own[kind] !== null && (
+                <button type="button" className="text-accent hover:underline" onClick={() => onChange(kind, null)}>
+                  {t('po.texts.reset')}
+                </button>
+              )}
+            </div>
+            <textarea
+              aria-label={label}
+              value={value}
+              onChange={(event) => onChange(kind, event.target.value === main ? null : event.target.value)}
+              className="w-full rounded border border-border bg-transparent px-2 py-1 text-xs"
+              rows={3}
+            />
+          </div>
+        )
+      })}
+      <p className="text-xs text-text-secondary">{t('po.texts.braces')}</p>
+    </div>
   )
 }

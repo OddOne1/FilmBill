@@ -1058,6 +1058,7 @@ CASES: dict[str, object] = {
     "POST /deliverables/{deliverable_id}/delivered": {"body": {"delivered_on": "2030-01-02"}},
     # PO1: purchase orders. B's project, B's budget and B's order; A's own supplier is not B's.
     "GET /projects/{project_id}/purchase-orders": {"body": None},
+    "GET /projects/{project_id}/purchase-order-texts": {"body": None, "query_rows": {"party_id": "party_in_b"}},
     "POST /projects/{project_id}/purchase-orders": {
         "body": {"budget_id": "00000000-0000-4000-8000-000000000001", "party_id": "00000000-0000-4000-8000-000000000002"},
         "body_rows": {"budget_id": "budget_in_b", "party_id": "party_in_b"},

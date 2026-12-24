@@ -42,7 +42,7 @@ from . import purchase_order_print
 from .permissions import scoped
 from .quote_service import QuoteConflict, QuoteError, resolve_recipient
 
-PO_AUDITED = ("status", "number", "revision", "party_id", "order_date", "payment_terms", "delivery_note", "notes_to_supplier", "cancel_reason")
+PO_AUDITED = ("status", "number", "revision", "party_id", "order_date", "payment_terms", "delivery_note", "notes_to_supplier", "intro_text", "closing_text", "cancel_reason")
 PO_CREATED = "purchase_order.created"
 PO_CHANGED = "purchase_order.changed"
 PO_ISSUED = "purchase_order.issued"
@@ -198,6 +198,11 @@ def _build_lines(db: Session, budget: Budget, lines: list) -> list[dict]:
     return built
 
 
+def _own_text(value: Optional[str]) -> Optional[str]:
+    """None stays None (the company's preset); an emptied box stays empty."""
+    return None if value is None else value.replace("\r\n", "\n").strip()
+
+
 def _snapshot(row: PurchaseOrder) -> dict:
     return audit.snapshot(row, PO_AUDITED)
 
@@ -208,7 +213,7 @@ def _snapshot(row: PurchaseOrder) -> dict:
 def create(
     db: Session, membership, project: Project, *, budget_id, party_id, order_date: Optional[date],
     delivery_note: Optional[str], payment_terms: Optional[str], notes_to_supplier: Optional[str],
-    lines: list, actor: audit.Actor,
+    lines: list, actor: audit.Actor, intro_text: Optional[str] = None, closing_text: Optional[str] = None,
 ) -> PurchaseOrder:
     budget = _budget_of(db, membership, budget_id)
     if budget.project_id != project.id:
@@ -220,6 +225,7 @@ def create(
         company_id=project.company_id, project_id=project.id, budget_id=budget.id, party_id=party_id,
         order_date=order_date or date.today(), delivery_note=(delivery_note or "").strip() or None,
         payment_terms=(payment_terms or "").strip() or None, notes_to_supplier=(notes_to_supplier or "").strip() or None,
+        intro_text=_own_text(intro_text), closing_text=_own_text(closing_text),
         status="draft", revision=1, created_by=actor.user_id,
     )
     db.add(row)
@@ -234,6 +240,7 @@ def create(
 def update(
     db: Session, membership, row: PurchaseOrder, *, party_id, order_date: date, delivery_note: Optional[str],
     payment_terms: Optional[str], notes_to_supplier: Optional[str], lines: list, actor: audit.Actor,
+    intro_text: Optional[str] = None, closing_text: Optional[str] = None,
 ) -> PurchaseOrder:
     if row.status != "draft":
         raise QuoteConflict(f"{_label(row)} has been issued and cannot be changed. Cancel it and make a new order, or ask for a revision.")
@@ -246,6 +253,7 @@ def update(
     row.delivery_note = (delivery_note or "").strip() or None
     row.payment_terms = (payment_terms or "").strip() or None
     row.notes_to_supplier = (notes_to_supplier or "").strip() or None
+    row.intro_text, row.closing_text = _own_text(intro_text), _own_text(closing_text)
     for old in db.query(PurchaseOrderLine).filter(PurchaseOrderLine.purchase_order_id == row.id):
         db.delete(old)
     db.flush()
