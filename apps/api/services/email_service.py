@@ -1,4 +1,5 @@
 import logging
+import re
 import smtplib
 from dataclasses import dataclass
 from email.mime.application import MIMEApplication
@@ -57,6 +58,55 @@ def email_logo_url() -> Optional[str]:
     if not has_logo:
         return None
     return f"{settings.frontend_url}/api/site-settings/logo-image"
+
+
+#: The app's own light accent and the text on it (`DEFAULT_LIGHT_TOKENS` in the web app).
+_ACCENT, _ON_ACCENT = "#233e7e", "#f2ecda"
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _luminance(colour: str) -> float:
+    def channel(value: int) -> float:
+        share = value / 255
+        return share / 12.92 if share <= 0.04045 else ((share + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (channel(int(colour[i : i + 2], 16)) for i in (1, 3, 5))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def email_colours() -> dict[str, str]:
+    """The colours of the login and account mails: the light accent of
+    Settings, Branding, else the app's own.
+
+    `accent` fills the button, `on_accent` is its text, `ink` is the accent as
+    text on white (dark instead, when the accent is too pale to read there) and
+    `tint` is the box behind a code. Only a `#rrggbb` value is used: the string
+    goes into a style sheet."""
+    from ..database import SessionLocal
+    from ..models.site_settings import SiteSettings
+
+    chosen: dict = {}
+    db = SessionLocal()
+    try:
+        row = db.query(SiteSettings).first()
+        chosen = ((row.theme_colors or {}).get("light") or {}) if row else {}
+    except Exception as e:
+        # A branding lookup must never be the reason an email fails to send.
+        logger.warning("Could not resolve email colours: %s", e)
+    finally:
+        db.close()
+
+    accent = str(chosen.get("accent") or "")
+    if not _HEX.match(accent):
+        accent, on_accent = _ACCENT, _ON_ACCENT
+    else:
+        on_accent = str(chosen.get("accentForeground") or "")
+        if not _HEX.match(on_accent):
+            on_accent = "#000000" if _luminance(accent) > 0.18 else "#ffffff"
+    # 3:1 against white is what large or bold text needs.
+    ink = accent if 1.05 / (_luminance(accent) + 0.05) >= 3 else "#1a1a1a"
+    tint = "#" + "".join(f"{round(int(accent[i : i + 2], 16) * 0.08 + 255 * 0.92):02x}" for i in (1, 3, 5))
+    return {"accent": accent, "on_accent": on_accent, "ink": ink, "tint": tint}
 
 
 def _logo_img_tag() -> str:

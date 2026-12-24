@@ -3,11 +3,11 @@
 <h2>{{ heading }}</h2>
 <p>{{ text }}</p>
 {% if quote %}
-<blockquote style="border-left: 3px solid #4F46E5; padding-left: 12px; color: #555; white-space: pre-wrap;">{{ quote }}</blockquote>
+<blockquote style="border-left: 3px solid {{ colours.accent }}; padding-left: 12px; color: #555; white-space: pre-wrap;">{{ quote }}</blockquote>
 {% endif %}
 <p>
   <a href="{{ link }}"
-     style="display: inline-block; padding: 12px 24px; background-color: #4F46E5; color: white; text-decoration: none; border-radius: 6px;">
+     style="display: inline-block; padding: 12px 24px; background-color: {{ colours.accent }}; color: {{ colours.on_accent }}; text-decoration: none; border-radius: 6px;">
     {{ button }}
   </a>
 </p>

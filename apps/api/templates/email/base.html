@@ -29,7 +29,7 @@
             margin-bottom: 24px;
         }
         .logo h1 {
-            color: #4F46E5;
+            color: {{ colours.ink }};
             font-size: 24px;
             margin: 0;
         }
@@ -50,29 +50,26 @@
         .button {
             display: inline-block;
             padding: 12px 24px;
-            background-color: #4F46E5;
-            color: white !important;
+            background-color: {{ colours.accent }};
+            color: {{ colours.on_accent }} !important;
             text-decoration: none;
             border-radius: 6px;
             font-weight: 500;
             margin: 16px 0;
         }
-        .button:hover {
-            background-color: #4338CA;
-        }
         .code {
             font-size: 32px;
             font-weight: bold;
             letter-spacing: 8px;
-            color: #4F46E5;
+            color: {{ colours.ink }};
             text-align: center;
             padding: 24px;
-            background: #F5F3FF;
+            background: {{ colours.tint }};
             border-radius: 8px;
             margin: 16px 0;
         }
         .quote {
-            border-left: 3px solid #4F46E5;
+            border-left: 3px solid {{ colours.accent }};
             padding-left: 16px;
             margin: 16px 0;
             color: #555;
