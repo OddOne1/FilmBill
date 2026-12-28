@@ -156,7 +156,8 @@ def _type_word(doc_type: str) -> str:
     words = {
         "quote": tr("quotes"), "invoice": tr("invoices"), "credit_note": tr("credit notes"),
         "reminder": tr("payment reminders"), "call_sheet": tr("call sheets"), "crew": tr("crew emails"),
-        "purchase_order": tr("purchase orders"),
+        "purchase_order": tr("purchase orders"), "order_confirmation": tr("order confirmations"),
+        "delivery_note": tr("delivery notes"), "equipment_list": tr("equipment lists"), "letter": tr("letters"),
     }
     return words.get(doc_type, doc_type)
 
@@ -348,6 +349,38 @@ def render_for_order(
     return rendered, row
 
 
+def render_for_page(
+    db: Session, company_id, doc_type: str, *, language: str, number: str, date: str, amount: Optional[str],
+    sender: Optional[User], subject: str, message: str, values: dict[str, str],
+) -> Optional[tuple[mail_engine.RenderedMail, DocumentLayout]]:
+    """The designed mail for an order confirmation, delivery note, equipment
+    list or letter (DD7), with its layout; None for the plain one."""
+    from . import quote_email_service as qe
+    from .quote_service import company_block
+
+    try:
+        usable = _usable(db, company_id, doc_type, language)
+        if usable is None:
+            return None
+        row, content = usable
+        company = db.get(Company, company_id)
+        data = {
+            "language": language, "doc_type": doc_type, "subject": subject, "message": message,
+            "number": number or None, "date": date, "amount": amount, "currency": "EUR",
+            "company": company_block(db, company),
+            "sender_name": qe.sender_name(sender) if sender is not None else "",
+            "values": values,
+        }
+        rendered = mail_engine.render_mail(
+            content, data, _theme(db, company_id, row.theme_id, doc_type), _pictures(db, company_id, content["blocks"])
+        )
+        return rendered, row
+    except Exception:
+        db.rollback()
+        log.warning("The email layout could not be rendered; sending the plain mail", exc_info=True)
+        return None
+
+
 def _usable(db: Session, company_id, doc_type: str, language: Optional[str]) -> Optional[tuple[DocumentLayout, dict]]:
     """The chosen layout and its blocks, or None for the plain mail."""
     row = chosen(db, company_id, doc_type, language)
@@ -454,6 +487,9 @@ def preview(db: Session, membership, body: dict) -> tuple[str, mail_engine.Rende
         "valid_until": quote_labels.fmt_date(document.get("valid_until"), language),
         "company_name": company.display_name,
         "sender_name": sender,
+        "subject": document.get("subject") or "",
+        "contact_name": sender,
+        "document_date": quote_labels.fmt_date(document.get("document_date"), language),
         "payment_request": quote_labels.label(
             "payment_due", language,
             date=quote_labels.fmt_date(document.get("due_date"), language), number=document["number"],

@@ -6,7 +6,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from .quote import TextOption, _Strict
+from .quote import EmailOut, TextOption, _Strict
 
 
 class LetterIn(_Strict):
@@ -23,6 +23,8 @@ class LetterOut(BaseModel):
     language: str
     document_date: dt.date
     created_at: dt.datetime
+    #: DD7: the emails it went out with, newest first.
+    emails: list[EmailOut] = []
 
 
 class LetterList(BaseModel):

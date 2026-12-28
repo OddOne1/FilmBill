@@ -1263,3 +1263,130 @@ def send_call_sheet_update_email(self, to_email: str, *, delivery_id: str):
     finally:
         db.close()
     return {"status": "sent"}
+
+
+@shared_task(bind=True, queue="email_low", max_retries=3, default_retry_delay=60)
+def send_page_email(
+    self,
+    to_email: str,
+    *,
+    kind: str,
+    entity_id: str,
+    company_id: str,
+    user_id: Optional[str],
+    send_id: str,
+    to: list,
+    subject: str,
+    body: str,
+    attachment: dict,
+    facts: dict,
+    cc: Optional[list] = None,
+    copy_to_me: bool = False,
+):
+    """Send an order confirmation, delivery note, equipment list or letter (DD7).
+
+    The same shape as `send_purchase_order_email`: the PDF is checked against
+    its hash, a page deleted or cancelled meanwhile does not go out, a refusing
+    server is retried, and nothing after the server accepted the message can
+    send it again.
+    """
+    import logging
+    import uuid as _uuid
+
+    from ..database import SessionLocal
+    from ..models.company import Company
+    from ..models.user import User
+    from ..services import mail_attachments
+    from ..services import mail_layout_service as mail_layouts
+    from ..services import page_email_service as pages
+    from ..services import quote_email_service as qe
+    from ..services import quote_service as qs
+    from ..services.email_service import Attachment, EmailService
+    from ..services.mail_log import record_mail
+
+    log = logging.getLogger(__name__)
+    cc = list(cc or [])
+    ids = dict(
+        kind=kind, entity_id=_uuid.UUID(entity_id), company_id=_uuid.UUID(company_id),
+        user_id=_uuid.UUID(user_id) if user_id else None, send_id=send_id,
+    )
+    label = facts["log_subject"]
+    db = SessionLocal()
+
+    def failed(reason: str) -> None:
+        try:
+            pages.after_failed(db, **ids, to=to, error=reason, subject=label, link=facts["link"])
+            db.commit()
+        except Exception:
+            db.rollback()
+            log.warning("Could not record the failed %s email", kind, exc_info=True)
+
+    def give_up(reason: str) -> None:
+        record_mail(
+            kind="document", status="failed", to_address=to_email, subject=label, detail=reason,
+            task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+        )
+        failed(reason)
+        db.close()
+
+    try:
+        row = db.get(pages.MODELS[kind], ids["entity_id"])
+        if row is None or row.company_id != ids["company_id"] or getattr(row, "status", None) == "cancelled":
+            give_up("It was deleted or cancelled before the email went out, so it was not sent.")
+            return {"status": "failed", "reason": "gone"}
+        try:
+            pdf = mail_attachments.fetch(attachment["key"], attachment["sha256"])
+        except qs.QuoteError as error:
+            give_up(f"{error} Nothing was sent.")
+            return {"status": "failed", "reason": "pdf changed"}
+
+        sender = db.get(User, ids["user_id"]) if ids["user_id"] else None
+        company = db.get(Company, ids["company_id"])
+        designed = mail_layouts.render_for_page(
+            db, ids["company_id"], kind, language=facts["language"], number=facts["number"], date=facts["date"],
+            amount=facts["amount"], sender=sender, subject=subject, message=body, values=facts["values"],
+        )
+        page, layout = designed if designed else (None, None)
+        used_layout = None if layout is None else {"id": str(layout.id), "name": layout.name, "version": layout.version}
+        delivery = EmailService().deliver_message(
+            to=to,
+            subject=subject,
+            html_body=page.html if page else qe.html_from_text(body),
+            text_body=page.text if page else body,
+            inline_images=page.images if page else (),
+            cc=cc,
+            bcc=[sender.email] if (copy_to_me and sender is not None) else [],
+            reply_to=sender.email if sender is not None else None,
+            from_name=company.display_name if company is not None else None,
+            attachments=[Attachment(attachment["name"], pdf)],
+        )
+        if not delivery:
+            raise MailSendFailed(
+                getattr(delivery, "error", None) or "The mail server did not accept the message.", delivery
+            )
+        record_mail(
+            kind="document", status="sent", to_address=to_email,
+            from_address=getattr(delivery, "from_address", None), subject=label,
+            transport=getattr(delivery, "transport", None),
+            detail=getattr(delivery, "reply", None) or "accepted by the mail server",
+            task_id=getattr(self.request, "id", None), attempts=_attempt(self),
+        )
+    except Exception as exc:
+        db.rollback()
+        _log_failure(self, "document", to_email, exc, subject=label)
+        if _is_final_attempt(self):
+            failed(str(exc) or type(exc).__name__)
+        db.close()
+        self.retry(exc=exc)
+        return None
+
+    # The server has the message: a retry would send a second copy.
+    try:
+        pages.after_accepted(db, **ids, to=to, cc=cc, layout=used_layout)
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.warning("The %s email was sent but its record could not be written", kind, exc_info=True)
+    finally:
+        db.close()
+    return {"status": "sent", "to": to_email}

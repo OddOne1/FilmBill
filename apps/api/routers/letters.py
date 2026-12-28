@@ -16,8 +16,11 @@ from ..database import get_db
 from ..middleware.company import Membership, require
 from ..models.letter import Letter
 from ..schemas.letter import LetterIn, LetterList, LetterOut
+from ..schemas.quote import EmailDraft, SendEmailRequest
 from ..services import letter_service as service
+from ..services import page_email_service as pages
 from ..services.permissions import scoped
+from . import page_email_common as mail
 from . import quotes as base
 from .parties import _party_or_404
 
@@ -36,10 +39,15 @@ def _row(db: Session, membership: Membership, letter_id: uuid.UUID) -> Letter:
     return row
 
 
-def _out(row: Letter) -> LetterOut:
-    return LetterOut(
-        id=row.id, subject=row.subject, language=row.language, document_date=row.document_date, created_at=row.created_at
-    )
+def _out(db: Session, rows: list[Letter]) -> list[LetterOut]:
+    sends = pages.history(db, rows[0].company_id, pages.LETTER, [r.id for r in rows]) if rows else {}
+    return [
+        LetterOut(
+            id=row.id, subject=row.subject, language=row.language, document_date=row.document_date,
+            created_at=row.created_at, emails=pages.emails_out(sends.get(row.id, [])),
+        )
+        for row in rows
+    ]
 
 
 def _fields(body: LetterIn) -> dict:
@@ -65,7 +73,7 @@ def list_letters(
     )
     lang = service.language_for(membership.company, party, language)
     return LetterList(
-        letters=[_out(r) for r in rows], language=lang,
+        letters=_out(db, rows), language=lang,
         texts=service.text_options(db, membership.company, party, membership.user, lang),
     )
 
@@ -93,7 +101,7 @@ def make_letter(
         ),
     )
     db.refresh(row)
-    return _out(row)
+    return _out(db, [row])[0]
 
 
 @router.get("/letters/{letter_id}/pdf", responses=_PDF)
@@ -111,3 +119,20 @@ def delete_letter(
     row = _row(db, membership, letter_id)
     base._run(db, lambda: service.delete(db, row, actor=base._actor(request, membership)))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/letters/{letter_id}/email-draft", response_model=EmailDraft)
+def letter_email_draft(letter_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    row = _row(db, membership, letter_id)
+    return mail.draft(db, membership, lambda: pages.of_letter(db, row))
+
+
+@router.post("/letters/{letter_id}/send-email", response_model=LetterOut, status_code=status.HTTP_202_ACCEPTED)
+def send_letter_email(
+    letter_id: uuid.UUID, body: SendEmailRequest, request: Request, db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    row = _row(db, membership, letter_id)
+    mail.send(db, membership, request, body, lambda: pages.of_letter(db, row))
+    db.refresh(row)
+    return _out(db, [row])[0]

@@ -118,7 +118,7 @@ Each is a normal prompt (`docs/prompts/Pn-*.md`), green CI on its own, SCOPE dec
 | **DD5** | **More document types** through the registry, in the order Mathias picks (Q8): dunning letter PDF, order confirmation, delivery/packing list, equipment/rental list, overtime sheet. | Each is a registration + default layout + required-block list. | per type |
 | later | Custom font upload (licence question), per-customer or per-project layout override, text-message kind, template sharing between companies, plugs/weather/map blocks. | | |
 
-**Built 2026-12-28 (DD6a to DD6e, SCOPE D331 to D335):** equipment list and delivery note, order confirmation, reminder letter, overtime sheet and plain letter, each a designer document type. Emailing the order confirmation, delivery note, equipment list and plain letter from FilmBill is not built.
+**Built 2026-12-28 (DD6a to DD6e, SCOPE D331 to D335):** equipment list and delivery note, order confirmation, reminder letter, overtime sheet and plain letter, each a designer document type. **DD7 (D336):** the order confirmation, delivery note, equipment list and plain letter are emailed through the send window, each with its own texts and optional email layout.
 
 ## 10. Verification plan (applies to every slice, rule 13)
 

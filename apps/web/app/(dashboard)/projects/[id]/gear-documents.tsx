@@ -6,12 +6,14 @@ import { saveBlob } from '@/lib/save-file'
 import { useT } from '@/components/shared/i18n-provider'
 import { useCalendarWords } from './calendar/shared'
 import { CancelForm, PageTextBoxes, pageButton as button, pageField as field, type PageTexts } from '@/components/shared/issued-page'
+import { PageEmail } from '@/components/shared/page-email'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { today } from './budgets/[budgetId]/budget-costs'
 import { toApiAmount } from './budgets/[budgetId]/budget-tracking'
 import type { TextOption } from '@/components/quotes/quote-api'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { DeliveryNote, DeliveryNoteDraft, DeliveryNoteList, PartyPage } from '@/types'
+import type { components } from '@/types/api.gen'
 
 /**
  * Project → Gear: the equipment list and the delivery notes (DD6).
@@ -79,6 +81,21 @@ export function GearDocuments({
 
   const fields = scopeFields(choice)
 
+  // What became of the equipment list's emails.
+  const [listEmails, setListEmails] = React.useState<components['schemas']['EmailOut'][]>([])
+  const loadListEmails = React.useCallback(async () => {
+    try {
+      const next = await api.get<components['schemas']['EquipmentListMail']>(`/projects/${projectId}/equipment-list/emails`)
+      setListEmails(next?.emails ?? [])
+    } catch {
+      // Only the status line is missing then; nothing is blocked by it.
+      setListEmails([])
+    }
+  }, [projectId])
+  React.useEffect(() => {
+    void loadListEmails()
+  }, [loadListEmails])
+
   const download = async (path: string, name: string) => {
     setBusy(true)
     setError(null)
@@ -124,6 +141,19 @@ export function GearDocuments({
         >
           {t('dn.list')}
         </button>
+        {fields && (
+          <PageEmail
+            id={projectId}
+            noun="equipment list"
+            base={`/projects/${projectId}/equipment-list`}
+            query={`?${new URLSearchParams(fields)}`}
+            pdfPath={`/projects/${projectId}/equipment-list?${new URLSearchParams(fields)}`}
+            description={t('pm.d.list')}
+            emails={listEmails}
+            canSend={canEdit}
+            onChanged={loadListEmails}
+          />
+        )}
         {canEdit && (
           <button
             type="button"
@@ -179,6 +209,17 @@ export function GearDocuments({
               >
                 {t('dn.pdf')}
               </button>
+              <PageEmail
+                id={note.id}
+                number={note.number}
+                noun="delivery note"
+                base={`/delivery-notes/${note.id}`}
+                pdfPath={`/delivery-notes/${note.id}/pdf`}
+                description={t('pm.d.stored')}
+                emails={note.emails ?? []}
+                canSend={canEdit && note.status === 'issued'}
+                onChanged={load}
+              />
               {canEdit && note.status === 'issued' && (
                 <button type="button" data-testid="dn-cancel" onClick={() => setCancelling(note.id)} className={button}>
                   {t('dn.cancel')}

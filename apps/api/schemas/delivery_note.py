@@ -8,7 +8,7 @@ from typing import Literal, Optional
 
 from pydantic import Field, field_serializer
 
-from .quote import Language, TextOption, _Strict
+from .quote import EmailOut, Language, TextOption, _Strict
 from pydantic import BaseModel
 
 
@@ -67,7 +67,17 @@ class DeliveryNoteOut(BaseModel):
     lines: int
     cancel_reason: Optional[str] = None
     created_at: dt.datetime
+    #: DD7: the emails it went out with, newest first.
+    emails: list[EmailOut] = []
 
 
 class DeliveryNoteList(BaseModel):
     delivery_notes: list[DeliveryNoteOut]
+
+
+class EquipmentListMail(BaseModel):
+    """What the send window needs to know about a project's equipment list (DD7)."""
+
+    id: uuid.UUID
+    number: str = ""
+    emails: list[EmailOut] = []
