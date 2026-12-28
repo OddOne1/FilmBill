@@ -23,6 +23,7 @@ import { invoiceApi, useInvoiceWords } from '../invoices/invoice-api'
 import { StatusBadge } from './quotes-list'
 import { ActionDialog, AnotherInvoiceDialog, DecisionDialog, FinalizeDialog, RefreshDialog, ReviseDialog, WithdrawDialog } from './quote-dialogs'
 import { BillingPlanPanel } from './billing-plan'
+import { OrderConfirmationPanel } from './order-confirmation'
 import { EmailComposer, EmailsPanel } from './quote-email'
 import { BlurInput } from './quote-inputs'
 import { PlaceholderList, TextBoxField, useTextOptions } from './text-box-field'
@@ -418,6 +419,11 @@ export function QuoteDetailScreen({ quoteId }: { quoteId: string }) {
       )}
 
       <EmailsPanel quote={quote} />
+      {quote.status === 'accepted' && (
+        <div className="mt-3">
+          <OrderConfirmationPanel quoteId={quote.id} canEdit={canEdit} />
+        </div>
+      )}
 
       <div className="mt-3">
         <BudgetFromQuote quote={quote} onCreate={() => setDialog('budget')} />

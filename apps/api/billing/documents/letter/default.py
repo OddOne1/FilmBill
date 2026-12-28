@@ -26,7 +26,14 @@ _ORDER_BODY = ("document_title", "intro_text", "items_table", "totals", "legal_n
 #: A delivery note is signed by both sides; an equipment list is only a list.
 _DELIVERY_BODY = ("document_title", "intro_text", "items_table", "closing_text", "signature")
 _LIST_BODY = ("document_title", "intro_text", "items_table", "closing_text")
-_BODIES = {"purchase_order": _ORDER_BODY, "delivery_note": _DELIVERY_BODY, "equipment_list": _LIST_BODY}
+#: An order confirmation corrects nothing and bills nothing; both sides may sign it.
+_CONFIRM_BODY = (
+    "document_title", "intro_text", "items_table", "totals", "legal_notes", "payment_block", "closing_text", "signature",
+)
+_BODIES = {
+    "purchase_order": _ORDER_BODY, "delivery_note": _DELIVERY_BODY, "equipment_list": _LIST_BODY,
+    "order_confirmation": _CONFIRM_BODY,
+}
 
 
 def default_layout(doc_type: str) -> dict:

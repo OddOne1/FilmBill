@@ -136,6 +136,7 @@ GET /me/calendar/connections
 GET /me/crew
 GET /me/notifications
 GET /me/schedule
+GET /order-confirmations/{confirmation_id}/pdf
 GET /parties
 GET /parties/{party_id}
 GET /parties/{party_id}/bookings
@@ -191,6 +192,7 @@ GET /quotes/{quote_id}/billing-plan
 GET /quotes/{quote_id}/draft.pdf
 GET /quotes/{quote_id}/email-draft
 GET /quotes/{quote_id}/finalize-check
+GET /quotes/{quote_id}/order-confirmations
 GET /quotes/{quote_id}/pdf
 GET /quotes/{quote_id}/pick-options
 GET /quotes/{quote_id}/preview
@@ -475,6 +477,7 @@ POST /me/calendar/feed
 POST /me/calendar/feed/revoke
 POST /me/notifications/read-all
 POST /me/notifications/{notification_id}/read
+POST /order-confirmations/{confirmation_id}/cancel
 POST /parties
 POST /parties/{party_id}/addresses
 POST /parties/{party_id}/archive
@@ -579,6 +582,8 @@ POST /quotes/{quote_id}/lines/{line_id}/remove
 POST /quotes/{quote_id}/mark-sent
 POST /quotes/{quote_id}/move
 POST /quotes/{quote_id}/new-version
+POST /quotes/{quote_id}/order-confirmations
+POST /quotes/{quote_id}/order-confirmations/preview
 POST /quotes/{quote_id}/refresh
 POST /quotes/{quote_id}/revise
 POST /quotes/{quote_id}/send-email

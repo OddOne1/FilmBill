@@ -174,7 +174,7 @@ class DocumentLayoutAssignment(CompanyScoped, Base):
 
     __table_args__ = (
         CheckConstraint(
-            "doc_type IN ('quote', 'invoice', 'credit_note', 'purchase_order', 'delivery_note', 'equipment_list', "
+            "doc_type IN ('quote', 'invoice', 'credit_note', 'purchase_order', 'delivery_note', 'equipment_list', 'order_confirmation', "
             "'email_quote', 'email_invoice', 'email_credit_note', 'email_reminder', "
             "'email_call_sheet', 'email_crew', 'email_purchase_order')",
             name="ck_document_layout_assignments_type",
@@ -208,7 +208,7 @@ class DocumentThemeFavourite(CompanyScoped, Base):
     __table_args__ = (
         CheckConstraint(
             "doc_type IN ('quote', 'invoice', 'credit_note', 'call_sheet', 'purchase_order', "
-            "'delivery_note', 'equipment_list')",
+            "'delivery_note', 'equipment_list', 'order_confirmation')",
             name="ck_document_theme_favourites_type",
         ),
         Index(

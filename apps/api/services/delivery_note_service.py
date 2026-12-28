@@ -172,17 +172,7 @@ def text_options(
     """The texts each box of this page can take, filled in."""
     recipient = qs.resolve_recipient(db, company, party) if party is not None else None
     values = _values(db, company, project, recipient, _user_name(user), language)
-    out = []
-    for kind in ("intro", "closing"):
-        rows = qs.text_templates(db, company.id, language, kind, doc_type)
-        entries = [(r.id, r.name, r.body, r.is_main) for r in rows]
-        if not (rows and rows[0].is_main):
-            entries.insert(0, (None, None, qs.built_in_text(language, kind, doc_type), True))
-        out.extend(
-            {"kind": kind, "id": id_, "name": name, "body": qs.fill_text(body, values, tuple(values)), "is_main": main}
-            for id_, name, body, main in entries
-        )
-    return out
+    return qs.page_text_options(db, company.id, language, doc_type, values)
 
 
 def _data(

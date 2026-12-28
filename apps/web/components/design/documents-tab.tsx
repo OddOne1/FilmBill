@@ -24,7 +24,7 @@ import {
   type ThemeResponse,
 } from './design-api'
 
-const DOC_TYPES: DocType[] = ['quote', 'invoice', 'credit_note', 'purchase_order', 'delivery_note', 'equipment_list']
+const DOC_TYPES: DocType[] = ['quote', 'invoice', 'credit_note', 'purchase_order', 'delivery_note', 'equipment_list', 'order_confirmation']
 const LANGUAGES: (LetterLanguage | null)[] = [null, 'de', 'en']
 
 export const docTypeKey = (type: string) => `dz.doc.type.${type}` as MessageKey

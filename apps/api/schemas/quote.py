@@ -560,7 +560,7 @@ class DocumentTextIn(_Strict):
 
 
 class DocumentTextCreate(_Strict):
-    document_type: Literal["quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list"]
+    document_type: Literal["quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list", "order_confirmation"]
     language: Language
     kind: TextKind
     name: str = Field(min_length=1, max_length=80)
@@ -595,7 +595,7 @@ class DocumentTextPreviewIn(_Strict):
     body: str = Field(max_length=5000)
     language: Language
     kind: TextKind = "intro"
-    document_type: Literal["quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list"] = "quote"
+    document_type: Literal["quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list", "order_confirmation"] = "quote"
 
 
 class DocumentTextPreview(BaseModel):

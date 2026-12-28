@@ -7505,6 +7505,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/order-confirmations/{confirmation_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Confirmation */
+        post: operations["cancel_confirmation_order_confirmations__confirmation_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/order-confirmations/{confirmation_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confirmation Pdf
+         * @description The file made at issue, byte for byte.
+         */
+        get: operations["confirmation_pdf_order_confirmations__confirmation_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/parties": {
         parameters: {
             query?: never;
@@ -10800,6 +10837,47 @@ export interface paths {
         put?: never;
         /** New Version */
         post: operations["new_version_quotes__quote_id__new_version_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/order-confirmations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Confirmations */
+        get: operations["list_confirmations_quotes__quote_id__order_confirmations_get"];
+        put?: never;
+        /**
+         * Make Confirmation
+         * @description Number, print and store the confirmation of an accepted quote.
+         */
+        post: operations["make_confirmation_quotes__quote_id__order_confirmations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/order-confirmations/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Confirmation
+         * @description The page as it would print, watermarked and without a number. Saves nothing.
+         */
+        post: operations["preview_confirmation_quotes__quote_id__order_confirmations_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17858,7 +17936,7 @@ export interface components {
              * Document Type
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
             /**
              * Kind
              * @enum {string}
@@ -17931,7 +18009,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
             /**
              * Kind
              * @default intro
@@ -20752,7 +20830,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
             /** Language */
             language: ("de" | "en") | null;
             /**
@@ -20850,7 +20928,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
             /** Locked Columns */
             locked_columns: ("description" | "amount" | "days" | "price" | "discount" | "vat")[];
             /** Required */
@@ -20951,7 +21029,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
             /**
              * Head Style
              * @default letter
@@ -20974,7 +21052,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
             /** Language */
             language?: ("de" | "en") | null;
         };
@@ -22607,6 +22685,65 @@ export interface components {
             first_date?: string | null;
             /** Last Date */
             last_date?: string | null;
+        };
+        /** OrderConfirmationCancel */
+        OrderConfirmationCancel: {
+            /** Reason */
+            reason: string;
+        };
+        /** OrderConfirmationIn */
+        OrderConfirmationIn: {
+            /** Closing Text */
+            closing_text?: string | null;
+            /**
+             * Document Date
+             * Format: date
+             */
+            document_date: string;
+            /** Intro Text */
+            intro_text?: string | null;
+        };
+        /**
+         * OrderConfirmationList
+         * @description What a quote has, and what a new confirmation would start with.
+         */
+        OrderConfirmationList: {
+            /** Can Create */
+            can_create: boolean;
+            /** Order Confirmations */
+            order_confirmations: components["schemas"]["OrderConfirmationOut"][];
+            /**
+             * Texts
+             * @default []
+             */
+            texts: components["schemas"]["TextOption"][];
+        };
+        /** OrderConfirmationOut */
+        OrderConfirmationOut: {
+            /** Cancel Reason */
+            cancel_reason?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Document Date
+             * Format: date
+             */
+            document_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "issued" | "cancelled";
         };
         /** OutOfOrder */
         OutOfOrder: {
@@ -27205,7 +27342,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order" | "delivery_note" | "equipment_list";
+            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
         };
         /** ThemeList */
         ThemeList: {
@@ -41644,6 +41781,77 @@ export interface operations {
             };
         };
     };
+    cancel_confirmation_order_confirmations__confirmation_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                confirmation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderConfirmationCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderConfirmationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmation_pdf_order_confirmations__confirmation_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                confirmation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_parties_parties_get: {
         parameters: {
             query?: {
@@ -48329,6 +48537,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_confirmations_quotes__quote_id__order_confirmations_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderConfirmationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_confirmation_quotes__quote_id__order_confirmations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderConfirmationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderConfirmationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_confirmation_quotes__quote_id__order_confirmations_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderConfirmationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */

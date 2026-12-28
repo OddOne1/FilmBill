@@ -113,6 +113,8 @@ LABELS: dict[str, dict[str, str]] = {
     "handed_over": {"de": "Übergeben von (Datum, Unterschrift)", "en": "Handed over by (date, signature)"},
     "received_by": {"de": "Übernommen von (Datum, Unterschrift)", "en": "Received by (date, signature)"},
     "unit_pieces": {"de": "Stk.", "en": "pcs"},
+    "order_confirmation": {"de": "Auftragsbestätigung", "en": "Order confirmation"},
+    "number_order_confirmation": {"de": "Auftragsnummer", "en": "Order confirmation no."},
     "supplier_note": {"de": "Hinweis", "en": "Note"},
     "supplier_vat_id": {"de": "UID-Nr. Lieferant", "en": "Supplier VAT ID"},
     "net_only": {"de": "Alle Beträge netto, zuzüglich Umsatzsteuer, soweit anwendbar.", "en": "All amounts are net of VAT, which is added where applicable."},

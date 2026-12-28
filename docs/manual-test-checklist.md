@@ -434,3 +434,9 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 48.3 **New delivery note**. *Expect* the project's customer, the gear list and two texts. Change a quantity, add a line, then **Preview** (watermarked, no number).
 - [ ] 48.4 **Make delivery note**. *Expect* a question first, then a number LS-2026-… and two signature lines on the PDF. It cannot be edited; **Cancel note** asks for a reason and keeps it in the list.
 - [ ] 48.5 Settings → Design → Documents: *expect* "Delivery notes" and "Equipment lists" as document types. Settings → Company → Document texts has a tab for each.
+
+## 49. Order confirmation (new, 2026-12-28; DD6b)
+- [ ] 49.1 Open a finalized quote and **Mark accepted**. *Expect* a box "Order confirmation" with **New order confirmation**.
+- [ ] 49.2 Click it, change the intro text, **Preview**. *Expect* the quote's lines and totals, watermarked, no number.
+- [ ] 49.3 **Make order confirmation**. *Expect* a question first, then a number AB-2026-…; the PDF names the quote it answers. **Cancel confirmation** asks for a reason, keeps the number in the list and allows a new one.
+- [ ] 49.4 Settings → Design → Documents and Settings → Company → Document texts: *expect* "Order confirmations".

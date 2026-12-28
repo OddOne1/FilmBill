@@ -206,7 +206,7 @@ def _meta_rows(data: dict, lang: str) -> list[tuple[str, str]]:
             number = f"{number} · {L.label('version', lang, n=str(data['version']))}"
         number_key = {
             "invoice": "number_invoice", "credit_note": "number_credit_note", "purchase_order": "number_purchase_order",
-            "delivery_note": "number_delivery_note",
+            "delivery_note": "number_delivery_note", "order_confirmation": "number_order_confirmation",
         }.get(kind, "number")
         rows.append((L.label(number_key, lang), number))
     if data.get("document_date"):
@@ -219,7 +219,7 @@ def _meta_rows(data: dict, lang: str) -> list[tuple[str, str]]:
     if kind == "credit_note" and corrects.get("number"):
         rows.append((L.label("corrects", lang), str(corrects["number"])))
     quote_ref = data.get("quote_ref") or {}
-    if kind == "invoice" and quote_ref.get("number"):
+    if kind in ("invoice", "order_confirmation") and quote_ref.get("number"):
         rows.append((L.label("quote_ref", lang), str(quote_ref["number"])))
     period = data.get("service_period") or []
     if len(period) == 2 and period[0]:

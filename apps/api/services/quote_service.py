@@ -974,6 +974,8 @@ DEFAULT_TEXTS_BY_TYPE = {
 }
 #: The two pages of a project's gear (DD6): no email goes with them.
 GEAR_TEXT_TYPES = ("delivery_note", "equipment_list")
+#: Pages made beside the documents (DD6): wording for their boxes, none for an email.
+PAGE_TEXT_TYPES = (*GEAR_TEXT_TYPES, "order_confirmation")
 _DELIVERY_TEXTS = {
     ("de", "intro"): "{salutation},\n\nmit diesem Lieferschein übergeben wir Ihnen folgende Geräte zum Projekt {project_name}.",
     ("de", "closing"): "Bitte prüfen Sie die Lieferung auf Vollständigkeit und bestätigen Sie die Übernahme mit Ihrer Unterschrift.",
@@ -981,6 +983,12 @@ _DELIVERY_TEXTS = {
     ("en", "closing"): "Please check that the delivery is complete and confirm receipt with your signature.",
 }
 DEFAULT_TEXTS_BY_TYPE["delivery_note"] = _DELIVERY_TEXTS
+DEFAULT_TEXTS_BY_TYPE["order_confirmation"] = {
+    ("de", "intro"): "{salutation},\n\nvielen Dank für Ihren Auftrag. Wir bestätigen ihn wie folgt.",
+    ("de", "closing"): "Wir freuen uns auf die Zusammenarbeit.",
+    ("en", "intro"): "{salutation},\n\nthank you for your order. We confirm it as follows.",
+    ("en", "closing"): "We look forward to working with you.",
+}
 # An equipment list starts as a bare list.
 DEFAULT_TEXTS_BY_TYPE["equipment_list"] = {(language, kind): "" for language in ("de", "en") for kind in ("intro", "closing")}
 # The note under the legal notes and the own text block say nothing until the
@@ -1006,7 +1014,7 @@ GEAR_VARIABLES = (
 
 def text_kinds(document_type: str) -> tuple[str, ...]:
     """The boxes a document type has wording for."""
-    return DOCUMENT_TEXT_KINDS if document_type in GEAR_TEXT_TYPES else TEXT_KINDS
+    return DOCUMENT_TEXT_KINDS if document_type in PAGE_TEXT_TYPES else TEXT_KINDS
 
 
 def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
@@ -1018,6 +1026,8 @@ def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
     email = kind.startswith("email_")
     if document_type in GEAR_TEXT_TYPES:
         return GEAR_VARIABLES
+    if document_type == "order_confirmation":
+        return tuple(n for n in TEXT_VARIABLES + PRINT_VARIABLES if n != "valid_until")
     if document_type == "purchase_order":
         return PURCHASE_ORDER_VARIABLES + (("sender_name",) if email else ())
     names = TEXT_VARIABLES + PRINT_VARIABLES + (("sender_name",) if email else ())
@@ -1054,6 +1064,21 @@ def text_template(db: Session, company_id, language: str, kind: str, document_ty
     if rows and rows[0].is_main:
         return rows[0].body
     return built_in_text(language, kind, document_type)
+
+
+def page_text_options(db: Session, company_id, language: str, document_type: str, values: dict[str, str]) -> list[dict]:
+    """The intro and closing texts a DD6 page can take, filled in, the main one first."""
+    out = []
+    for kind in ("intro", "closing"):
+        rows = text_templates(db, company_id, language, kind, document_type)
+        entries = [(r.id, r.name, r.body, r.is_main) for r in rows]
+        if not (rows and rows[0].is_main):
+            entries.insert(0, (None, None, built_in_text(language, kind, document_type), True))
+        out.extend(
+            {"kind": kind, "id": id_, "name": name, "body": fill_text(body, values, tuple(values)), "is_main": main}
+            for id_, name, body, main in entries
+        )
+    return out
 
 
 def text_options(db: Session, doc: Document) -> list[dict]:

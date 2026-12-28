@@ -65,7 +65,7 @@ class LetterContext:
     def title(self) -> str:
         """The document's heading, also the HTML `<title>`: the kind of
         document and its number."""
-        kind = self.kind if self.kind in ("quote", "invoice", "credit_note", "purchase_order", *UNPRICED) else "quote"
+        kind = self.kind if self.kind in ("quote", "invoice", "credit_note", "purchase_order", "order_confirmation", *UNPRICED) else "quote"
         word = L.label(kind, self.lang)
         if self.kind == "invoice" and self.billing.get("kind") in ("advance", "partial", "final"):
             word = L.label(self.billing["kind"], self.lang)

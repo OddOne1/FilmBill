@@ -163,6 +163,7 @@ _SCOPED_PREFIXES = (
     "/purchase-orders",
     # DD6. Delivery notes: and another.
     "/delivery-notes",
+    "/order-confirmations",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
@@ -1078,6 +1079,11 @@ CASES: dict[str, object] = {
     },
     "GET /delivery-notes/{delivery_note_id}/pdf": {"body": None},
     "POST /delivery-notes/{delivery_note_id}/cancel": {"body": {"reason": "Stolen"}},
+    "GET /quotes/{quote_id}/order-confirmations": {"body": None},
+    "POST /quotes/{quote_id}/order-confirmations": {"body": {"document_date": "2030-01-01"}},
+    "POST /quotes/{quote_id}/order-confirmations/preview": {"body": {"document_date": "2030-01-01"}},
+    "GET /order-confirmations/{confirmation_id}/pdf": {"body": None},
+    "POST /order-confirmations/{confirmation_id}/cancel": {"body": {"reason": "Stolen"}},
     "GET /purchase-orders/{order_id}": {"body": None},
     "GET /purchase-orders/{order_id}/pdf": {"body": None},
     "GET /purchase-orders/{order_id}/email-draft": {"body": None},
@@ -1207,6 +1213,7 @@ OTHER_COMPANY_ROWS = {
     "{deliverable_id}": "deliverable_in_b",
     "{order_id}": "purchase_order_in_b",
     "{delivery_note_id}": "delivery_note_in_b",
+    "{confirmation_id}": "confirmation_in_b",
     "{note_id}": "note_in_b",
     "{task_id}": "task_in_b",
     "{entry_id}": "time_entry_in_b",
@@ -1514,6 +1521,14 @@ def two_companies(pg_db):
         document_date=date(2030, 1, 1), snapshot={"rows": []}, pdf_key="x", pdf_sha256="0" * 64, pdf_bytes=1,
     )
     pg_db.add(delivery_note_in_b)
+    # DD6b: and an order confirmation of their quote.
+    from apps.api.models.order_confirmation import OrderConfirmation
+
+    confirmation_in_b = OrderConfirmation(
+        company_id=company_b.id, quote_id=quote_in_b.id, number="AB-2030-0001", document_date=date(2030, 1, 1),
+        snapshot={}, pdf_key="x", pdf_sha256="0" * 64, pdf_bytes=1,
+    )
+    pg_db.add(confirmation_in_b)
     # N1: B's project has a note, so the note id names a real row.
     from apps.api.models.note import ProjectNote
 
@@ -1567,6 +1582,7 @@ def two_companies(pg_db):
         "deliverable_in_b": deliverable_in_b,
         "purchase_order_in_b": purchase_order_in_b,
         "delivery_note_in_b": delivery_note_in_b,
+        "confirmation_in_b": confirmation_in_b,
         "note_in_b": note_in_b,
         "task_in_b": task_in_b,
         "recurring_in_b": recurring_in_b,
