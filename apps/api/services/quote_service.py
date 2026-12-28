@@ -975,7 +975,7 @@ DEFAULT_TEXTS_BY_TYPE = {
 #: The two pages of a project's gear (DD6): no email goes with them.
 GEAR_TEXT_TYPES = ("delivery_note", "equipment_list")
 #: Pages made beside the documents (DD6): wording for their boxes, none for an email.
-PAGE_TEXT_TYPES = (*GEAR_TEXT_TYPES, "order_confirmation")
+PAGE_TEXT_TYPES = (*GEAR_TEXT_TYPES, "order_confirmation", "dunning_letter")
 _DELIVERY_TEXTS = {
     ("de", "intro"): "{salutation},\n\nmit diesem Lieferschein übergeben wir Ihnen folgende Geräte zum Projekt {project_name}.",
     ("de", "closing"): "Bitte prüfen Sie die Lieferung auf Vollständigkeit und bestätigen Sie die Übernahme mit Ihrer Unterschrift.",
@@ -988,6 +988,15 @@ DEFAULT_TEXTS_BY_TYPE["order_confirmation"] = {
     ("de", "closing"): "Wir freuen uns auf die Zusammenarbeit.",
     ("en", "intro"): "{salutation},\n\nthank you for your order. We confirm it as follows.",
     ("en", "closing"): "We look forward to working with you.",
+}
+DEFAULT_TEXTS_BY_TYPE["dunning_letter"] = {
+    # The built-in opening differs per reminder level (dunning_letter_service.INTRO); this is the first one's.
+    ("de", "intro"): "{salutation},\n\nzur unten angeführten Rechnung konnten wir bisher keinen Zahlungseingang feststellen. "
+    "Falls Sie bereits bezahlt haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.",
+    ("de", "closing"): "Freundliche Grüße",
+    ("en", "intro"): "{salutation},\n\nwe have not yet received payment of the invoice below. "
+    "If you have already paid, please disregard this letter.",
+    ("en", "closing"): "Kind regards",
 }
 # An equipment list starts as a bare list.
 DEFAULT_TEXTS_BY_TYPE["equipment_list"] = {(language, kind): "" for language in ("de", "en") for kind in ("intro", "closing")}
@@ -1026,7 +1035,7 @@ def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
     email = kind.startswith("email_")
     if document_type in GEAR_TEXT_TYPES:
         return GEAR_VARIABLES
-    if document_type == "order_confirmation":
+    if document_type in ("order_confirmation", "dunning_letter"):
         return tuple(n for n in TEXT_VARIABLES + PRINT_VARIABLES if n != "valid_until")
     if document_type == "purchase_order":
         return PURCHASE_ORDER_VARIABLES + (("sender_name",) if email else ())

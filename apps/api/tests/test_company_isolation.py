@@ -1052,6 +1052,9 @@ CASES: dict[str, object] = {
     # D276: payment reminders. The two settings routes and the list name no row; the
     # draft and the send name B's invoice.
     "GET /dunning/overdue": {"body": None},
+    "GET /invoices/{doc_id}/reminder-letter": {"body": None, "query": {"level": 1}},
+    "POST /invoices/{doc_id}/reminder-letter/preview": {"body": {"level": 1, "pay_by": "2030-01-01"}},
+    "GET /dunning/notices/{notice_id}/letter": {"body": None},
     # D284: deliverables and review rounds. B's project and B's deliverable.
     "GET /projects/{project_id}/deliverables": {"body": None},
     "POST /projects/{project_id}/deliverables": {"body": {"name": "Stolen"}},
@@ -1214,6 +1217,7 @@ OTHER_COMPANY_ROWS = {
     "{order_id}": "purchase_order_in_b",
     "{delivery_note_id}": "delivery_note_in_b",
     "{confirmation_id}": "confirmation_in_b",
+    "{notice_id}": "notice_in_b",
     "{note_id}": "note_in_b",
     "{task_id}": "task_in_b",
     "{entry_id}": "time_entry_in_b",
@@ -1491,6 +1495,14 @@ def two_companies(pg_db):
         company_id=company_b.id, document_id=invoice_in_b.id, paid_on=date(2026, 12, 1), amount=Decimal("1.00"),
     )
     pg_db.add(payment_in_b)
+    # DD6c: and a reminder of it was sent with a letter.
+    from apps.api.models.dunning import DunningNotice
+
+    notice_in_b = DunningNotice(
+        company_id=company_b.id, document_id=invoice_in_b.id, level=1, open_amount=Decimal("1.00"), days_overdue=3,
+        recipients={}, letter_key="x", letter_sha256="0" * 64,
+    )
+    pg_db.add(notice_in_b)
     # D277: B's invoice repeats; A must not reach the schedule.
     from apps.api.models.recurring import RecurringInvoice
 
@@ -1591,6 +1603,7 @@ def two_companies(pg_db):
         "credit_note_in_b": credit_note_in_b,
         "text_in_b": text_in_b,
         "payment_in_b": payment_in_b,
+        "notice_in_b": notice_in_b,
         "call_sheet_in_b": call_sheet_in_b,
         "revision_number_in_b": SimpleNamespace(id=1),
         "theme_in_b": theme_in_b,

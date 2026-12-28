@@ -657,6 +657,20 @@ def send_document_email(
             )
             return {"status": "failed", "reason": "pdf changed"}
 
+        # DD6c: the reminder letter goes first, the invoice behind it.
+        attachments = [Attachment(qe.attachment_name(doc), pdf)]
+        letter = (reminder or {}).get("letter")
+        if letter:
+            from ..services import dunning_letter_service
+
+            try:
+                attachments.insert(
+                    0, Attachment(letter["name"], dunning_letter_service.fetch(letter["key"], letter["sha256"]))
+                )
+            except qs.QuoteError as error:
+                _document_failed_for_good(self, to_email, doc, to, sender_id, f"{error} Nothing was sent.", label)
+                return {"status": "failed", "reason": "letter changed"}
+
         sender = db.get(User, sender_id) if sender_id else None
         company = db.get(Company, doc.company_id)
         # DD4: the company's email layout, if it chose one for this mail (a
@@ -682,7 +696,7 @@ def send_document_email(
             bcc=[sender.email] if (copy_to_me and sender is not None) else [],
             reply_to=sender.email if sender is not None else None,
             from_name=company.display_name if company is not None else None,
-            attachments=[Attachment(qe.attachment_name(doc), pdf)],
+            attachments=attachments,
         )
         if not delivery:
             raise MailSendFailed(

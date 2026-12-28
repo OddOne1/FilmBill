@@ -66,7 +66,10 @@ class LetterContext:
         """The document's heading, also the HTML `<title>`: the kind of
         document and its number."""
         kind = self.kind if self.kind in ("quote", "invoice", "credit_note", "purchase_order", "order_confirmation", *UNPRICED) else "quote"
-        word = L.label(kind, self.lang)
+        if self.kind == "dunning_letter":
+            word = L.label(f"reminder_title_{(self.data.get('reminder') or {}).get('level') or 1}", self.lang)
+        else:
+            word = L.label(kind, self.lang)
         if self.kind == "invoice" and self.billing.get("kind") in ("advance", "partial", "final"):
             word = L.label(self.billing["kind"], self.lang)
         return f"{word} {self.data['number']}" if self.data.get("number") else word
@@ -189,7 +192,36 @@ def _intro_text(ctx: LetterContext) -> str:
     return f'<div class="intro">{_text(text)}</div>' if text else ""
 
 
+def _reminder_table(ctx: LetterContext) -> str:
+    """A reminder letter's table: the one invoice, what has been settled and what is open."""
+    lang, reminder = ctx.lang, ctx.data.get("reminder") or {}
+    currency = ctx.data.get("currency") or "EUR"
+    money = lambda v: L.fmt_money(v or "0", currency, lang)  # noqa: E731
+    columns = "".join(
+        f'<th class="{cls}">{escape(L.label(key, lang))}</th>'
+        for key, cls in (
+            ("col_invoice", ""), ("col_invoice_date", "num"), ("col_due_date", "num"),
+            ("col_invoice_amount", "num"), ("col_settled", "num"), ("col_open", "num"),
+        )
+    )
+    cells = "".join(
+        f'<td class="{cls}">{escape(value)}</td>'
+        for value, cls in (
+            (str(ctx.data.get("number") or ""), "name"),
+            (L.fmt_date(reminder.get("invoice_date"), lang), "num"),
+            (L.fmt_date(reminder.get("due_date"), lang), "num"),
+            (money(reminder.get("gross")), "num"),
+            (money(reminder.get("settled")), "num"),
+            (money(reminder.get("open")), "num"),
+        )
+    )
+    closed = " closed" if ctx.separate_totals else ""
+    return f'<table class="items{closed}"><thead><tr>{columns}</tr></thead><tbody><tr class="line">{cells}</tr></tbody></table>'
+
+
 def _items_table(ctx: LetterContext) -> str:
+    if ctx.kind == "dunning_letter":
+        return _reminder_table(ctx)
     lang = ctx.lang
     shown = item_columns(ctx.settings, ctx.kind)
     priced = ctx.kind not in UNPRICED
@@ -210,7 +242,14 @@ def _items_table(ctx: LetterContext) -> str:
 def _totals_block(ctx: LetterContext) -> str:
     if ctx.kind in UNPRICED:
         return ""
-    totals = _totals(ctx.data, ctx.lang)
+    if ctx.kind == "dunning_letter":
+        amount = L.fmt_money((ctx.data.get("reminder") or {}).get("open") or "0", ctx.data.get("currency") or "EUR", ctx.lang)
+        totals = (
+            f'<table class="totals"><tbody><tr class="gross"><td>{escape(L.label("open_amount", ctx.lang))}</td>'
+            f'<td class="amount">{amount}</td></tr></tbody></table>'
+        )
+    else:
+        totals = _totals(ctx.data, ctx.lang)
     return f'<div class="apart">{totals}</div>' if ctx.separate_totals else totals
 
 
@@ -242,6 +281,9 @@ def _payment_block(ctx: LetterContext) -> str:
         if data.get("valid_until") and kind == "quote"
         else ""
     )
+    if kind == "dunning_letter":
+        pay_by = L.fmt_date((data.get("reminder") or {}).get("pay_by"), lang)
+        validity = f"<p>{escape(L.label('payment_due', lang, date=pay_by, number=data.get('number') or ''))}</p>"
     if kind == "invoice":
         # The payment request: the due date and the number to quote.
         due = L.fmt_date(data["due_date"], lang) if data.get("due_date") else ""

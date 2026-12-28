@@ -340,6 +340,7 @@ def archive_theme(db: Session, membership, row: DocumentTheme, *, actor) -> Docu
             "purchase_order": "purchase orders",
             "delivery_note": "delivery notes", "equipment_list": "equipment lists",
             "order_confirmation": "order confirmations",
+            "dunning_letter": "reminder letters",
         }
         raise DesignError(
             tr(

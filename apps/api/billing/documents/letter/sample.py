@@ -38,7 +38,7 @@ _TEXT = {
 #: Stands for the person named in a closing text.
 SAMPLE_CONTACT = "Alex Muster"
 
-_NUMBERS = {"quote": "AN-0000", "invoice": "RE-0000", "credit_note": "GS-0000", "order_confirmation": "AB-0000"}
+_NUMBERS = {"quote": "AN-0000", "invoice": "RE-0000", "credit_note": "GS-0000", "order_confirmation": "AB-0000", "dunning_letter": "RE-0000"}
 
 _TOTALS = {
     "sum_positions": "939.17", "adjustments": [], "net": "939.17",
@@ -157,6 +157,13 @@ def sample_document(doc_type: str, language: str, company: dict) -> dict:
         "extra_text": None,
         "payment_terms": None if credit else words["terms"],
     }
+    if doc_type == "dunning_letter":
+        data["rows"] = []
+        data["reminder"] = {
+            "level": 1, "invoice_date": "2026-02-02", "due_date": "2026-02-16", "gross": data["totals"]["gross"],
+            "settled": "0.00", "open": data["totals"]["gross"], "pay_by": "2026-03-09",
+        }
+        data["service_period"] = []
     if doc_type == "order_confirmation":
         data["quote_ref"] = {"number": "AN-0000", "date": "2026-02-20"}
     if credit:

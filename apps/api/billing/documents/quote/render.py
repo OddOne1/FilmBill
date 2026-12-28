@@ -207,6 +207,7 @@ def _meta_rows(data: dict, lang: str) -> list[tuple[str, str]]:
         number_key = {
             "invoice": "number_invoice", "credit_note": "number_credit_note", "purchase_order": "number_purchase_order",
             "delivery_note": "number_delivery_note", "order_confirmation": "number_order_confirmation",
+            "dunning_letter": "number_invoice",
         }.get(kind, "number")
         rows.append((L.label(number_key, lang), number))
     if data.get("document_date"):

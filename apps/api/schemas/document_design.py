@@ -161,7 +161,7 @@ class ThemeResponse(ThemeContent):
 class ThemeFavourite(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    doc_type: Literal["quote", "invoice", "credit_note", "call_sheet", "purchase_order", "delivery_note", "equipment_list", "order_confirmation"]
+    doc_type: Literal["quote", "invoice", "credit_note", "call_sheet", "purchase_order", "delivery_note", "equipment_list", "order_confirmation", "dunning_letter"]
 
 
 class ThemeList(BaseModel):
@@ -307,7 +307,7 @@ class DesignCatalog(BaseModel):
 
 # ─── letter layouts (DD2): quotes, invoices, credit notes ───────────────────
 
-LetterDocType = Literal["quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list", "order_confirmation"]
+LetterDocType = Literal["quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list", "order_confirmation", "dunning_letter"]
 LetterLanguage = Literal["de", "en"]
 
 

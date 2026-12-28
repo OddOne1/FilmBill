@@ -199,6 +199,7 @@ def overdue(db: Session, membership, today: Optional[date] = None) -> list[dict]
                 "document": doc, "open": amounts.open, "days_overdue": days,
                 "level": last.level if last else 0, "last_sent_at": last.sent_at if last else None,
                 "suggested_level": suggested,
+                "last_letter_id": last.id if last is not None and last.letter_key else None,
                 "interest": interest_for(amounts.open, settings.interest_rate, days),
             }
         )
@@ -291,7 +292,7 @@ def compose(db: Session, membership, doc: Document, level: int, today: Optional[
 
 def queue(
     db: Session, membership, doc: Document, level: int, *, to, cc, subject, body, copy_to_me, send_again, actor,
-    today: Optional[date] = None,
+    letter: Optional[dict] = None, today: Optional[date] = None,
 ) -> dict:
     """Check and audit, return the worker's arguments (with `reminder`). No commit."""
     _check_level(level)
@@ -312,17 +313,27 @@ def queue(
         "interest": format(interest, "f") if interest is not None and level >= 2 else None,
         "rate": format(rate, "f") if rate is not None and interest is not None and level >= 2 else None,
     }
+    if letter is not None:
+        from . import dunning_letter_service as letters  # it reads this module
+
+        job["reminder"]["letter"] = letters.store_for_sending(
+            db, membership, doc, level, pay_by=letter["pay_by"],
+            texts={"intro": letter.get("intro_text"), "closing": letter.get("closing_text")},
+        )
     return job
 
 
 def record_notice(db: Session, *, doc: Document, reminder: dict, to: list[str], cc: list[str], user_id: Optional[uuid.UUID]) -> None:
     """The mail server took the reminder: write the notice. No commit."""
+    letter = reminder.get("letter") or {}
     db.add(
         DunningNotice(
             company_id=doc.company_id, document_id=doc.id, level=int(reminder["level"]), user_id=user_id,
             recipients={"to": to, "cc": cc}, open_amount=Decimal(reminder["open"]), days_overdue=int(reminder["days"]),
             interest_amount=Decimal(reminder["interest"]) if reminder.get("interest") else None,
             interest_rate=Decimal(reminder["rate"]) if reminder.get("rate") else None,
+            pay_by=date.fromisoformat(letter["pay_by"]) if letter else None,
+            letter_key=letter.get("key"), letter_sha256=letter.get("sha256"),
         )
     )
     db.flush()
