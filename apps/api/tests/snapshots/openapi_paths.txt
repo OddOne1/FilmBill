@@ -79,6 +79,7 @@ GET /dashboard
 GET /dashboard/budget-overview
 GET /dashboard/calendar
 GET /dashboard/todos
+GET /delivery-notes/{delivery_note_id}/email-draft
 GET /delivery-notes/{delivery_note_id}/pdf
 GET /devices
 GET /devices/export.csv
@@ -131,6 +132,7 @@ GET /invoices/{doc_id}/reminder-draft
 GET /invoices/{doc_id}/reminder-letter
 GET /invoices/{doc_id}/text-options
 GET /invoices/{doc_id}/xrechnung.xml
+GET /letters/{letter_id}/email-draft
 GET /letters/{letter_id}/pdf
 GET /locations
 GET /locations/{location_id}
@@ -141,6 +143,7 @@ GET /me/calendar/connections
 GET /me/crew
 GET /me/notifications
 GET /me/schedule
+GET /order-confirmations/{confirmation_id}/email-draft
 GET /order-confirmations/{confirmation_id}/pdf
 GET /parties
 GET /parties/{party_id}
@@ -168,6 +171,8 @@ GET /projects/{project_id}/deliverables
 GET /projects/{project_id}/delivery-note-draft
 GET /projects/{project_id}/delivery-notes
 GET /projects/{project_id}/equipment-list
+GET /projects/{project_id}/equipment-list/email-draft
+GET /projects/{project_id}/equipment-list/emails
 GET /projects/{project_id}/finance-access
 GET /projects/{project_id}/gear
 GET /projects/{project_id}/hospital-suggestions
@@ -403,6 +408,7 @@ POST /deliverables/{deliverable_id}/delivered
 POST /deliverables/{deliverable_id}/rounds
 POST /deliverables/{deliverable_id}/rounds/{number}/close
 POST /delivery-notes/{delivery_note_id}/cancel
+POST /delivery-notes/{delivery_note_id}/send-email
 POST /devices
 POST /devices/import
 POST /devices/import/preview
@@ -473,6 +479,7 @@ POST /invoices/{doc_id}/recurring
 POST /invoices/{doc_id}/reminder-letter/preview
 POST /invoices/{doc_id}/send-email
 POST /invoices/{doc_id}/send-reminder
+POST /letters/{letter_id}/send-email
 POST /locations
 POST /locations/coordinates
 POST /locations/resolve-link
@@ -486,6 +493,7 @@ POST /me/calendar/feed/revoke
 POST /me/notifications/read-all
 POST /me/notifications/{notification_id}/read
 POST /order-confirmations/{confirmation_id}/cancel
+POST /order-confirmations/{confirmation_id}/send-email
 POST /parties
 POST /parties/{party_id}/addresses
 POST /parties/{party_id}/archive
@@ -538,6 +546,7 @@ POST /projects/{project_id}/deliverables
 POST /projects/{project_id}/delivery-notes
 POST /projects/{project_id}/delivery-notes/preview
 POST /projects/{project_id}/discard
+POST /projects/{project_id}/equipment-list/send-email
 POST /projects/{project_id}/gear/status
 POST /projects/{project_id}/gear/{booking_id}/remove
 POST /projects/{project_id}/gear/{booking_id}/status

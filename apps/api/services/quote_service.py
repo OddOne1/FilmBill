@@ -1012,6 +1012,30 @@ DEFAULT_TEXTS_BY_TYPE["letter"] = {
 }
 # An equipment list starts as a bare list.
 DEFAULT_TEXTS_BY_TYPE["equipment_list"] = {(language, kind): "" for language in ("de", "en") for kind in ("intro", "closing")}
+# DD7: the email each of these goes out with.
+for _type, _words in {
+    "order_confirmation": (
+        ("Auftragsbestätigung {number} – {project_name}", "anbei erhalten Sie unsere Auftragsbestätigung {number} zum Projekt {project_name}."),
+        ("Order confirmation {number} – {project_name}", "please find our order confirmation {number} for {project_name} attached."),
+    ),
+    "delivery_note": (
+        ("Lieferschein {number} – {project_name}", "anbei erhalten Sie den Lieferschein {number} zum Projekt {project_name}."),
+        ("Delivery note {number} – {project_name}", "please find delivery note {number} for {project_name} attached."),
+    ),
+    "equipment_list": (
+        ("Geräteliste – {project_name}", "anbei erhalten Sie die Geräteliste zum Projekt {project_name}."),
+        ("Equipment list – {project_name}", "please find the equipment list for {project_name} attached."),
+    ),
+    "letter": (
+        ("{subject}", "anbei erhalten Sie unser Schreiben."),
+        ("{subject}", "please find our letter attached."),
+    ),
+}.items():
+    for _language, (_subject, _sentence), _greeting in zip(("de", "en"), _words, ("Freundliche Grüße", "Kind regards")):
+        DEFAULT_TEXTS_BY_TYPE[_type][(_language, "email_subject")] = _subject
+        DEFAULT_TEXTS_BY_TYPE[_type][(_language, "email_body")] = (
+            f"{{salutation}},\n\n{_sentence}\n\n{_greeting}\n{{sender_name}}\n{{company_name}}"
+        )
 # The note under the legal notes and the own text block say nothing until the
 # company writes them: there is no sentence FilmBill could put there unasked.
 for _texts in DEFAULT_TEXTS_BY_TYPE.values():
@@ -1033,9 +1057,16 @@ GEAR_VARIABLES = (
 )
 
 
+#: The pages that can be emailed on their own (DD7), so they have email wording too.
+#: A reminder letter and an overtime sheet go with the reminder's and the invoice's email.
+EMAIL_PAGE_TYPES = ("delivery_note", "equipment_list", "order_confirmation", "letter")
+
+
 def text_kinds(document_type: str) -> tuple[str, ...]:
     """The boxes a document type has wording for."""
-    return DOCUMENT_TEXT_KINDS if document_type in PAGE_TEXT_TYPES else TEXT_KINDS
+    if document_type in PAGE_TEXT_TYPES and document_type not in EMAIL_PAGE_TYPES:
+        return DOCUMENT_TEXT_KINDS
+    return TEXT_KINDS
 
 
 def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
@@ -1045,13 +1076,16 @@ def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
     its intro and closing text are written when the draft is made, before any
     due date exists, so they know neither. A credit note has neither."""
     email = kind.startswith("email_")
+    sender = ("sender_name",) if email else ()
     if document_type == "letter":
         return (
             "salutation", "customer_name", "first_name", "last_name", "customer_number", "contact_name",
-            "company_name", "document_date",
+            "company_name", "document_date", *(("subject", "sender_name") if email else ()),
         )
     if document_type in (*GEAR_TEXT_TYPES, "overtime_sheet"):
-        return GEAR_VARIABLES
+        return GEAR_VARIABLES + sender
+    if document_type == "order_confirmation" and email:
+        return (*GEAR_VARIABLES, *sender)
     if document_type in ("order_confirmation", "dunning_letter"):
         return tuple(n for n in TEXT_VARIABLES + PRINT_VARIABLES if n != "valid_until")
     if document_type == "purchase_order":

@@ -27,11 +27,14 @@ from ..schemas.delivery_note import (
     DeliveryNoteIn,
     DeliveryNoteList,
     DeliveryNoteOut,
+    EquipmentListMail,
     GearListLine,
 )
-from ..schemas.quote import Language
+from ..schemas.quote import EmailDraft, Language, SendEmailRequest
 from ..services import delivery_note_service as service
+from ..services import page_email_service as pages
 from ..services.permissions import scoped
+from . import page_email_common as mail
 from . import quotes as base
 
 router = APIRouter(tags=["projects"])
@@ -84,12 +87,14 @@ def _out(db: Session, rows: list[DeliveryNote]) -> list[DeliveryNoteOut]:
     names = (
         dict(db.query(Party.id, Party.name).filter(Party.id.in_({r.party_id for r in rows})).all()) if rows else {}
     )
+    sends = pages.history(db, rows[0].company_id, pages.NOTE, [r.id for r in rows]) if rows else {}
     return [
         DeliveryNoteOut(
             id=row.id, number=row.number, status=row.status, document_date=row.document_date, party_id=row.party_id,
             party_name=names.get(row.party_id),
             lines=sum(1 for r in row.snapshot.get("rows", []) if r.get("type") == "line"),
             cancel_reason=row.cancel_reason, created_at=row.created_at,
+            emails=pages.emails_out(sends.get(row.id, [])),
         )
         for row in rows
     ]
@@ -226,3 +231,81 @@ def cancel_delivery_note(
     base._run(db, lambda: service.cancel(db, row, reason=body.reason, actor=base._actor(request, membership)))
     db.refresh(row)
     return _out(db, [row])[0]
+
+
+@router.get("/delivery-notes/{delivery_note_id}/email-draft", response_model=EmailDraft)
+def delivery_note_email_draft(
+    delivery_note_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)
+):
+    row = _note(db, membership, delivery_note_id)
+    return mail.draft(db, membership, lambda: pages.of_note(db, row))
+
+
+@router.post(
+    "/delivery-notes/{delivery_note_id}/send-email", response_model=DeliveryNoteOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def send_delivery_note_email(
+    delivery_note_id: uuid.UUID, body: SendEmailRequest, request: Request, db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    row = _note(db, membership, delivery_note_id)
+    mail.send(db, membership, request, body, lambda: pages.of_note(db, row))
+    db.refresh(row)
+    return _out(db, [row])[0]
+
+
+def _list_mail(db: Session, project: Project) -> EquipmentListMail:
+    sends = pages.history(db, project.company_id, pages.LIST, [project.id])
+    return EquipmentListMail(id=project.id, emails=pages.emails_out(sends.get(project.id, [])))
+
+
+def _list_page(
+    db: Session, membership: Membership, project_id: uuid.UUID, block_id: Optional[uuid.UUID],
+    date_from: Optional[date], date_to: Optional[date], language: Optional[str],
+):
+    project = _project(db, membership, project_id)
+    scope = _scope(db, membership, project, block_id, date_from, date_to)
+    return project, lambda: pages.of_equipment_list(
+        db, membership.company, project, membership.user, scope, language, date.today()
+    )
+
+
+@router.get("/projects/{project_id}/equipment-list/emails", response_model=EquipmentListMail)
+def equipment_list_emails(project_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    return _list_mail(db, _project(db, membership, project_id))
+
+
+@router.get("/projects/{project_id}/equipment-list/email-draft", response_model=EmailDraft)
+def equipment_list_email_draft(
+    project_id: uuid.UUID,
+    block_id: Optional[uuid.UUID] = None,
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
+    language: Optional[Language] = Query(default=None),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    _, page = _list_page(db, membership, project_id, block_id, date_from, date_to, language)
+    return mail.draft(db, membership, page)
+
+
+@router.post(
+    "/projects/{project_id}/equipment-list/send-email", response_model=EquipmentListMail,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def send_equipment_list_email(
+    project_id: uuid.UUID,
+    body: SendEmailRequest,
+    request: Request,
+    block_id: Optional[uuid.UUID] = None,
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
+    language: Optional[Language] = Query(default=None),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """The list is made from the gear as it is when Send is pressed."""
+    project, page = _list_page(db, membership, project_id, block_id, date_from, date_to, language)
+    mail.send(db, membership, request, body, page)
+    return _list_mail(db, project)

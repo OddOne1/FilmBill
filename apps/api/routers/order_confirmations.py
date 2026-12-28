@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..middleware.company import Membership, require
 from ..models.order_confirmation import OrderConfirmation
+from ..schemas.quote import EmailDraft, SendEmailRequest
 from ..schemas.order_confirmation import (
     OrderConfirmationCancel,
     OrderConfirmationIn,
@@ -22,7 +23,9 @@ from ..schemas.order_confirmation import (
     OrderConfirmationOut,
 )
 from ..services import order_confirmation_service as service
+from ..services import page_email_service as pages
 from ..services.permissions import scoped
+from . import page_email_common as mail
 from . import quotes as base
 
 router = APIRouter(tags=["quotes"])
@@ -40,11 +43,16 @@ def _row(db: Session, membership: Membership, confirmation_id: uuid.UUID) -> Ord
     return row
 
 
-def _out(row: OrderConfirmation) -> OrderConfirmationOut:
-    return OrderConfirmationOut(
-        id=row.id, number=row.number, status=row.status, document_date=row.document_date,
-        cancel_reason=row.cancel_reason, created_at=row.created_at,
-    )
+def _out(db: Session, rows: list[OrderConfirmation]) -> list[OrderConfirmationOut]:
+    sends = pages.history(db, rows[0].company_id, pages.CONFIRMATION, [r.id for r in rows]) if rows else {}
+    return [
+        OrderConfirmationOut(
+            id=row.id, number=row.number, status=row.status, document_date=row.document_date,
+            cancel_reason=row.cancel_reason, created_at=row.created_at,
+            emails=pages.emails_out(sends.get(row.id, [])),
+        )
+        for row in rows
+    ]
 
 
 @router.get("/quotes/{quote_id}/order-confirmations", response_model=OrderConfirmationList)
@@ -58,7 +66,7 @@ def list_confirmations(quote_id: uuid.UUID, db: Session = Depends(get_db), membe
     )
     can_create = quote.status == "accepted" and not any(r.status == "issued" for r in rows)
     return OrderConfirmationList(
-        order_confirmations=[_out(r) for r in rows],
+        order_confirmations=_out(db, rows),
         can_create=can_create,
         texts=service.text_options(db, quote) if can_create else [],
     )
@@ -97,7 +105,7 @@ def make_confirmation(
         ),
     )
     db.refresh(row)
-    return _out(row)
+    return _out(db, [row])[0]
 
 
 @router.get("/order-confirmations/{confirmation_id}/pdf", responses=_PDF)
@@ -116,4 +124,26 @@ def cancel_confirmation(
     row = _row(db, membership, confirmation_id)
     base._run(db, lambda: service.cancel(db, row, reason=body.reason, actor=base._actor(request, membership)))
     db.refresh(row)
-    return _out(row)
+    return _out(db, [row])[0]
+
+
+@router.get("/order-confirmations/{confirmation_id}/email-draft", response_model=EmailDraft)
+def confirmation_email_draft(
+    confirmation_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)
+):
+    row = _row(db, membership, confirmation_id)
+    return mail.draft(db, membership, lambda: pages.of_confirmation(db, row))
+
+
+@router.post(
+    "/order-confirmations/{confirmation_id}/send-email", response_model=OrderConfirmationOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def send_confirmation_email(
+    confirmation_id: uuid.UUID, body: SendEmailRequest, request: Request, db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    row = _row(db, membership, confirmation_id)
+    mail.send(db, membership, request, body, lambda: pages.of_confirmation(db, row))
+    db.refresh(row)
+    return _out(db, [row])[0]

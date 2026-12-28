@@ -470,7 +470,10 @@ class LetterPreviewRequest(BaseModel):
 MailBlockType = Literal["logo", "message", "summary", "button", "text", "signature", "image", "divider", "footer"]
 
 
-MailDocType = Literal["quote", "invoice", "credit_note", "reminder", "call_sheet", "crew", "purchase_order"]
+MailDocType = Literal[
+    "quote", "invoice", "credit_note", "reminder", "call_sheet", "crew", "purchase_order", "order_confirmation",
+    "delivery_note", "equipment_list", "letter",
+]
 
 
 class MailBlockSettings(BaseModel):

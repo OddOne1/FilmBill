@@ -297,7 +297,9 @@ class _Mail:
     def footer(self, settings: dict) -> None:
         first, legal, bank = footer_columns(self.data.get("company") or {}, self.lang)
         # Bank details belong on mails about money; crew and call sheet mails leave them out.
-        money = self.data.get("doc_type") not in ("call_sheet", "crew", "purchase_order")
+        money = self.data.get("doc_type") not in (
+            "call_sheet", "crew", "purchase_order", "delivery_note", "equipment_list", "letter",
+        )
         groups = [group for group in (first, legal, bank if money and settings.get("show_bank", True) else []) if group]
         if not groups:
             return

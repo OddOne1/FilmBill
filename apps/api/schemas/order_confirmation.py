@@ -6,7 +6,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from .quote import TextOption, _Strict
+from .quote import EmailOut, TextOption, _Strict
 
 
 class OrderConfirmationIn(_Strict):
@@ -27,6 +27,8 @@ class OrderConfirmationOut(BaseModel):
     document_date: dt.date
     cancel_reason: Optional[str] = None
     created_at: dt.datetime
+    #: DD7: the emails it went out with, newest first.
+    emails: list[EmailOut] = []
 
 
 class OrderConfirmationList(BaseModel):

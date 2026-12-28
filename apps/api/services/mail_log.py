@@ -75,6 +75,7 @@ MAIL_TASK_KINDS = {
     "apps.api.tasks.email_tasks.send_invite_email": "invite",
     "apps.api.tasks.email_tasks.send_document_email": "document",
     "apps.api.tasks.email_tasks.send_purchase_order_email": "document",
+    "apps.api.tasks.email_tasks.send_page_email": "document",
     "apps.api.tasks.email_tasks.send_call_sheet_email": "call_sheet",
     "apps.api.tasks.email_tasks.send_notification_email": "notification",
     "apps.api.tasks.email_tasks.send_crew_link_email": "crew_link",

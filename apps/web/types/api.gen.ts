@@ -4757,6 +4757,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/delivery-notes/{delivery_note_id}/email-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Delivery Note Email Draft */
+        get: operations["delivery_note_email_draft_delivery_notes__delivery_note_id__email_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/delivery-notes/{delivery_note_id}/pdf": {
         parameters: {
             query?: never;
@@ -4771,6 +4788,23 @@ export interface paths {
         get: operations["delivery_note_pdf_delivery_notes__delivery_note_id__pdf_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery-notes/{delivery_note_id}/send-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Delivery Note Email */
+        post: operations["send_delivery_note_email_delivery_notes__delivery_note_id__send_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7143,6 +7177,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/letters/{letter_id}/email-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Letter Email Draft */
+        get: operations["letter_email_draft_letters__letter_id__email_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/letters/{letter_id}/pdf": {
         parameters: {
             query?: never;
@@ -7157,6 +7208,23 @@ export interface paths {
         get: operations["letter_pdf_letters__letter_id__pdf_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/letters/{letter_id}/send-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Letter Email */
+        post: operations["send_letter_email_letters__letter_id__send_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7639,6 +7707,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/order-confirmations/{confirmation_id}/email-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Confirmation Email Draft */
+        get: operations["confirmation_email_draft_order_confirmations__confirmation_id__email_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/order-confirmations/{confirmation_id}/pdf": {
         parameters: {
             query?: never;
@@ -7653,6 +7738,23 @@ export interface paths {
         get: operations["confirmation_pdf_order_confirmations__confirmation_id__pdf_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/order-confirmations/{confirmation_id}/send-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Confirmation Email */
+        post: operations["send_confirmation_email_order_confirmations__confirmation_id__send_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9261,6 +9363,60 @@ export interface paths {
         get: operations["equipment_list_projects__project_id__equipment_list_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/equipment-list/email-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Equipment List Email Draft */
+        get: operations["equipment_list_email_draft_projects__project_id__equipment_list_email_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/equipment-list/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Equipment List Emails */
+        get: operations["equipment_list_emails_projects__project_id__equipment_list_emails_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/equipment-list/send-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Equipment List Email
+         * @description The list is made from the gear as it is when Send is pressed.
+         */
+        post: operations["send_equipment_list_email_projects__project_id__equipment_list_send_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17189,6 +17345,11 @@ export interface components {
              */
             document_date: string;
             /**
+             * Emails
+             * @default []
+             */
+            emails: components["schemas"]["EmailOut"][];
+            /**
              * Id
              * Format: uuid
              */
@@ -18453,6 +18614,27 @@ export interface components {
             address: string;
             /** Label */
             label: string;
+        };
+        /**
+         * EquipmentListMail
+         * @description What the send window needs to know about a project's equipment list (DD7).
+         */
+        EquipmentListMail: {
+            /**
+             * Emails
+             * @default []
+             */
+            emails: components["schemas"]["EmailOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Number
+             * @default
+             */
+            number: string;
         };
         /**
          * EtcRequest
@@ -21236,6 +21418,11 @@ export interface components {
              */
             document_date: string;
             /**
+             * Emails
+             * @default []
+             */
+            emails: components["schemas"]["EmailOut"][];
+            /**
              * Id
              * Format: uuid
              */
@@ -21805,7 +21992,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew" | "purchase_order";
+            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew" | "purchase_order" | "order_confirmation" | "delivery_note" | "equipment_list" | "letter";
             /** Language */
             language: ("de" | "en") | null;
             /**
@@ -22036,7 +22223,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew" | "purchase_order";
+            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew" | "purchase_order" | "order_confirmation" | "delivery_note" | "equipment_list" | "letter";
             /**
              * Language
              * @default de
@@ -22075,7 +22262,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew" | "purchase_order";
+            doc_type: "quote" | "invoice" | "credit_note" | "reminder" | "call_sheet" | "crew" | "purchase_order" | "order_confirmation" | "delivery_note" | "equipment_list" | "letter";
             /** Language */
             language?: ("de" | "en") | null;
         };
@@ -22979,6 +23166,11 @@ export interface components {
              * Format: date
              */
             document_date: string;
+            /**
+             * Emails
+             * @default []
+             */
+            emails: components["schemas"]["EmailOut"][];
             /**
              * Id
              * Format: uuid
@@ -36685,6 +36877,39 @@ export interface operations {
             };
         };
     };
+    delivery_note_email_draft_delivery_notes__delivery_note_id__email_draft_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                delivery_note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delivery_note_pdf_delivery_notes__delivery_note_id__pdf_get: {
         parameters: {
             query?: never;
@@ -36706,6 +36931,43 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_delivery_note_email_delivery_notes__delivery_note_id__send_email_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                delivery_note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteOut"];
                 };
             };
             /** @description Validation Error */
@@ -41391,6 +41653,39 @@ export interface operations {
             };
         };
     };
+    letter_email_draft_letters__letter_id__email_draft_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     letter_pdf_letters__letter_id__pdf_get: {
         parameters: {
             query?: never;
@@ -41412,6 +41707,43 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_letter_email_letters__letter_id__send_email_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
                 };
             };
             /** @description Validation Error */
@@ -42314,6 +42646,39 @@ export interface operations {
             };
         };
     };
+    confirmation_email_draft_order_confirmations__confirmation_id__email_draft_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                confirmation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     confirmation_pdf_order_confirmations__confirmation_id__pdf_get: {
         parameters: {
             query?: never;
@@ -42335,6 +42700,43 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_confirmation_email_order_confirmations__confirmation_id__send_email_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                confirmation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderConfirmationOut"];
                 };
             };
             /** @description Validation Error */
@@ -45541,6 +45943,119 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    equipment_list_email_draft_projects__project_id__equipment_list_email_draft_get: {
+        parameters: {
+            query?: {
+                block_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                language?: ("de" | "en") | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    equipment_list_emails_projects__project_id__equipment_list_emails_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentListMail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_equipment_list_email_projects__project_id__equipment_list_send_email_post: {
+        parameters: {
+            query?: {
+                block_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                language?: ("de" | "en") | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentListMail"];
                 };
             };
             /** @description Validation Error */
