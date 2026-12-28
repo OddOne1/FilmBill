@@ -78,7 +78,7 @@ export function PageEmail({
         </button>
       )}
       {last && (
-        <span data-testid="pm-status" className={`w-full ${last.status === 'failed' ? 'text-status-error' : 'text-text-secondary'}`}>
+        <span data-testid="pm-status" className={`order-last w-full text-xs ${last.status === 'failed' ? 'text-status-error' : 'text-text-secondary'}`}>
           {last.status === 'sent'
             ? t('pm.sent', { to: last.to ?? '', when })
             : last.status === 'queued'
