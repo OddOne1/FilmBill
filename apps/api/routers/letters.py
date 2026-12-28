@@ -21,7 +21,7 @@ from ..services.permissions import scoped
 from . import quotes as base
 from .parties import _party_or_404
 
-router = APIRouter(tags=["contacts"])
+router = APIRouter(tags=["parties"])
 
 can_view = require("parties.view")
 can_edit = require("parties.edit")
