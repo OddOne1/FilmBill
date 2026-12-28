@@ -63,6 +63,7 @@ from .task import ProjectTask, TaskDigestLog
 from .time_entry import TimeEntry
 from .overtime_sheet import OvertimeSheet, OvertimeSheetLine
 from .purchase_order import PurchaseOrder, PurchaseOrderDispatch, PurchaseOrderLine
+from .delivery_note import DeliveryNote
 from .document import (
     BillingPlan,
     BillingPlanItem,
@@ -164,6 +165,7 @@ __all__ = [
     "Deliverable",
     "DeliverableRound",
     "PurchaseOrder",
+    "DeliveryNote",
     "PurchaseOrderLine",
     "PurchaseOrderDispatch",
 ]

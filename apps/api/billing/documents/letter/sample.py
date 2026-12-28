@@ -77,10 +77,44 @@ def _sample_order(language: str, company: dict) -> dict:
     }
 
 
+def _sample_gear(doc_type: str, language: str, company: dict) -> dict:
+    """An invented delivery note or equipment list for the designer."""
+    german = language == "de"
+    words = _TEXT.get(language) or _TEXT["en"]
+    listed = doc_type == "equipment_list"
+    unit = "Stk." if german else "pcs"
+    dates = "09.03. – 11.03.2026"
+
+    def line(name: str, quantity: str) -> dict:
+        return {
+            "type": "line", "depth": 1, "name": name, "quantity": quantity, "order_unit": unit,
+            "description": dates if listed else None,
+        }
+
+    return {
+        "type": doc_type, "language": language, "currency": "EUR",
+        "number": None if listed else "LS-2026-0007", "version": 1, "draft": False,
+        "document_date": "2026-03-09", "valid_until": None, "due_date": None,
+        "title": words["title"], "service_period": ["2026-03-09", "2026-03-11"], "customer_no": "K-1000",
+        "project": words["project"], "company": company,
+        "recipient": {"name": words["recipient"][0], "lines": list(words["recipient"])},
+        "rows": [
+            {"type": "group", "depth": 0, "title": words["group_a"]},
+            line("Kamerakoffer" if german else "Camera case", "1"),
+            line("Objektiv 35 mm" if german else "35 mm lens", "2"),
+            {"type": "group", "depth": 0, "title": "Licht" if german else "Lighting"},
+            line("LED-Panel", "4"),
+        ],
+        "totals": {}, "legal_notes": [], "intro_text": None, "closing_text": None, "notes_text": None,
+    }
+
+
 def sample_document(doc_type: str, language: str, company: dict) -> dict:
     """A document of `doc_type` in `language` under `company` (a `company_block`)."""
     if doc_type == "purchase_order":
         return _sample_order(language, company)
+    if doc_type in ("delivery_note", "equipment_list"):
+        return _sample_gear(doc_type, language, company)
     words = _TEXT.get(language) or _TEXT["en"]
     credit = doc_type == "credit_note"
     sign = "-" if credit else ""

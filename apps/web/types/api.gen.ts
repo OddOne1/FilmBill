@@ -4740,6 +4740,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/delivery-notes/{delivery_note_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Delivery Note */
+        post: operations["cancel_delivery_note_delivery_notes__delivery_note_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery-notes/{delivery_note_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery Note Pdf
+         * @description The file made at issue, byte for byte.
+         */
+        get: operations["delivery_note_pdf_delivery_notes__delivery_note_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices": {
         parameters: {
             query?: never;
@@ -8933,6 +8970,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/delivery-note-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery Note Draft
+         * @description What a new delivery note starts with. Reads only. Without `party_id`
+         *     the project's customer (or the strip's stop's) is proposed.
+         */
+        get: operations["delivery_note_draft_projects__project_id__delivery_note_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/delivery-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Delivery Notes */
+        get: operations["list_delivery_notes_projects__project_id__delivery_notes_get"];
+        put?: never;
+        /**
+         * Make Delivery Note
+         * @description Number, print and store a delivery note. It cannot be changed afterwards.
+         */
+        post: operations["make_delivery_note_projects__project_id__delivery_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/delivery-notes/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Delivery Note
+         * @description The note as it would print, watermarked and without a number. Saves nothing.
+         */
+        post: operations["preview_delivery_note_projects__project_id__delivery_notes_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/discard": {
         parameters: {
             query?: never;
@@ -8950,6 +9049,26 @@ export interface paths {
          *     it. Its project number is not given out again.
          */
         post: operations["discard_project_projects__project_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/equipment-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Equipment List
+         * @description The gear booked and scheduled on the project, as a PDF. Stored nowhere.
+         */
+        get: operations["equipment_list_projects__project_id__equipment_list_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16733,6 +16852,111 @@ export interface components {
              */
             delivered_on: string;
         };
+        /** DeliveryNoteCancel */
+        DeliveryNoteCancel: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * DeliveryNoteDraft
+         * @description Where a new delivery note starts: the Gear tab's list and the texts.
+         */
+        DeliveryNoteDraft: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "de" | "en";
+            /** Lines */
+            lines: components["schemas"]["GearListLine"][];
+            /** Party Id */
+            party_id?: string | null;
+            /** Party Name */
+            party_name?: string | null;
+            /** Texts */
+            texts: components["schemas"]["TextOption"][];
+        };
+        /** DeliveryNoteIn */
+        DeliveryNoteIn: {
+            /** Block Id */
+            block_id?: string | null;
+            /** Closing Text */
+            closing_text?: string | null;
+            /** Date From */
+            date_from?: string | null;
+            /** Date To */
+            date_to?: string | null;
+            /**
+             * Document Date
+             * Format: date
+             */
+            document_date: string;
+            /** Intro Text */
+            intro_text?: string | null;
+            /** Language */
+            language?: ("de" | "en") | null;
+            /** Lines */
+            lines: components["schemas"]["DeliveryNoteLineIn"][];
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+        };
+        /** DeliveryNoteLineIn */
+        DeliveryNoteLineIn: {
+            /** Category */
+            category?: string | null;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Quantity */
+            quantity: number | string;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** DeliveryNoteList */
+        DeliveryNoteList: {
+            /** Delivery Notes */
+            delivery_notes: components["schemas"]["DeliveryNoteOut"][];
+        };
+        /** DeliveryNoteOut */
+        DeliveryNoteOut: {
+            /** Cancel Reason */
+            cancel_reason?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Document Date
+             * Format: date
+             */
+            document_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lines */
+            lines: number;
+            /** Number */
+            number: string;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+            /** Party Name */
+            party_name?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "issued" | "cancelled";
+        };
         /** DependencyCreate */
         DependencyCreate: {
             /**
@@ -17634,7 +17858,7 @@ export interface components {
              * Document Type
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note" | "purchase_order";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
             /**
              * Kind
              * @enum {string}
@@ -17707,7 +17931,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note" | "purchase_order";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
             /**
              * Kind
              * @default intro
@@ -18921,6 +19145,17 @@ export interface components {
             status: "scheduled" | "booked" | "cancelled";
             /** Strip Name */
             strip_name: string;
+        };
+        /** GearListLine */
+        GearListLine: {
+            /** Category */
+            category?: string | null;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
         };
         /** GearNewBooking */
         GearNewBooking: {
@@ -20517,7 +20752,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
             /** Language */
             language: ("de" | "en") | null;
             /**
@@ -20604,13 +20839,18 @@ export interface components {
         };
         /** LetterDocTypeInfo */
         LetterDocTypeInfo: {
+            /**
+             * Absent Blocks
+             * @default []
+             */
+            absent_blocks: string[];
             /** Absent Columns */
             absent_columns: ("description" | "amount" | "days" | "price" | "discount" | "vat")[];
             /**
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
             /** Locked Columns */
             locked_columns: ("description" | "amount" | "days" | "price" | "discount" | "vat")[];
             /** Required */
@@ -20711,7 +20951,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
             /**
              * Head Style
              * @default letter
@@ -20734,7 +20974,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
             /** Language */
             language?: ("de" | "en") | null;
         };
@@ -26965,7 +27205,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order";
+            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order" | "delivery_note" | "equipment_list";
         };
         /** ThemeList */
         ThemeList: {
@@ -35980,6 +36220,77 @@ export interface operations {
             };
         };
     };
+    cancel_delivery_note_delivery_notes__delivery_note_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                delivery_note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryNoteCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delivery_note_pdf_delivery_notes__delivery_note_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                delivery_note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_devices_devices_get: {
         parameters: {
             query?: {
@@ -44210,6 +44521,153 @@ export interface operations {
             };
         };
     };
+    delivery_note_draft_projects__project_id__delivery_note_draft_get: {
+        parameters: {
+            query?: {
+                block_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                language?: ("de" | "en") | null;
+                party_id?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_delivery_notes_projects__project_id__delivery_notes_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_delivery_note_projects__project_id__delivery_notes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_delivery_note_projects__project_id__delivery_notes_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     discard_project_projects__project_id__discard_post: {
         parameters: {
             query?: never;
@@ -44230,6 +44688,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectDeleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    equipment_list_projects__project_id__equipment_list_get: {
+        parameters: {
+            query?: {
+                block_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                language?: ("de" | "en") | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */

@@ -34,7 +34,7 @@ from ..quote.render import (
 )
 from ..theme import ResolvedTheme
 from .logo import cropped
-from .model import item_columns
+from .model import UNPRICED, item_columns
 
 
 @dataclass
@@ -65,7 +65,7 @@ class LetterContext:
     def title(self) -> str:
         """The document's heading, also the HTML `<title>`: the kind of
         document and its number."""
-        kind = self.kind if self.kind in ("quote", "invoice", "credit_note", "purchase_order") else "quote"
+        kind = self.kind if self.kind in ("quote", "invoice", "credit_note", "purchase_order", *UNPRICED) else "quote"
         word = L.label(kind, self.lang)
         if self.kind == "invoice" and self.billing.get("kind") in ("advance", "partial", "final"):
             word = L.label(self.billing["kind"], self.lang)
@@ -192,19 +192,24 @@ def _intro_text(ctx: LetterContext) -> str:
 def _items_table(ctx: LetterContext) -> str:
     lang = ctx.lang
     shown = item_columns(ctx.settings, ctx.kind)
+    priced = ctx.kind not in UNPRICED
+    # On a gear page the description column says on which days, or holds a note; never a serial number.
+    headings = {"equipment_list": {"description": "col_dates"}, "delivery_note": {"description": "col_note"}}.get(ctx.kind, {})
     columns = "".join(
         f'<th class="{cls}">{escape(L.label(key, lang))}</th>'
         for key, cls in (
             ("col_name", ""),
-            *((f"col_{c}", "" if c == "description" else "num") for c in shown),
-            ("col_sum", "num"),
+            *((headings.get(c, f"col_{c}"), "" if c == "description" else "num") for c in shown),
+            *((("col_sum", "num"),) if priced else ()),
         )
     )
     closed = " closed" if ctx.separate_totals else ""
-    return f'<table class="items{closed}"><thead><tr>{columns}</tr></thead><tbody>{_rows(ctx.data, lang, shown)}</tbody></table>'
+    return f'<table class="items{closed}"><thead><tr>{columns}</tr></thead><tbody>{_rows(ctx.data, lang, shown, priced=priced)}</tbody></table>'
 
 
 def _totals_block(ctx: LetterContext) -> str:
+    if ctx.kind in UNPRICED:
+        return ""
     totals = _totals(ctx.data, ctx.lang)
     return f'<div class="apart">{totals}</div>' if ctx.separate_totals else totals
 
@@ -230,6 +235,8 @@ def _payment_block(ctx: LetterContext) -> str:
     data, lang, kind = ctx.data, ctx.lang, ctx.kind
     if kind == "purchase_order":
         return _order_terms(ctx)
+    if kind in UNPRICED:
+        return ""
     validity = (
         f"<p>{escape(L.label('validity', lang, date=L.fmt_date(data['valid_until'], lang)))}</p>"
         if data.get("valid_until") and kind == "quote"
@@ -266,7 +273,16 @@ def _closing_text(ctx: LetterContext) -> str:
 
 def _signature(ctx: LetterContext) -> str:
     text = ctx.data.get("signature")
-    return f'<div class="contact">{escape(text)}</div>' if text else ""
+    named = f'<div class="contact">{escape(text)}</div>' if text else ""
+    if ctx.kind != "delivery_note":
+        return named
+    # Both sides sign on paper: who handed over and who took it.
+    boxes = "".join(
+        '<div style="flex:1;border-top:0.3mm solid;padding-top:1mm;font-size:8pt">'
+        f"{escape(L.label(key, ctx.lang))}</div>"
+        for key in ("handed_over", "received_by")
+    )
+    return named + f'<div style="display:flex;gap:14mm;margin-top:18mm;break-inside:avoid">{boxes}</div>'
 
 
 def _custom_text(ctx: LetterContext) -> str:

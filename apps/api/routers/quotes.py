@@ -99,7 +99,7 @@ PDF_CHANGED = (
     "The stored PDF of this quote no longer matches the file made at finalize. "
     "Do not send it; tell your administrator."
 )
-TEXT_TYPES = ("quote", "invoice", "credit_note", "purchase_order")
+TEXT_TYPES = ("quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list")
 
 
 def _not_found():
@@ -1084,7 +1084,7 @@ def _text_out(row: Optional[DocumentText], document_type: str, language: str, ki
 
 
 def _check_text_key(document_type: str, language: str, kind: str) -> None:
-    if document_type not in TEXT_TYPES or language not in ("de", "en") or kind not in TEXT_KINDS:
+    if document_type not in TEXT_TYPES or language not in ("de", "en") or kind not in service.text_kinds(document_type):
         _not_found()
 
 
@@ -1095,7 +1095,7 @@ def document_texts(db: Session = Depends(get_db), membership: Membership = Depen
     texts = []
     for document_type in TEXT_TYPES:
         for language in ("de", "en"):
-            for kind in TEXT_KINDS:
+            for kind in service.text_kinds(document_type):
                 rows = _text_rows(db, membership, document_type, language, kind)
                 if not (rows and rows[0].is_main):
                     texts.append(_text_out(None, document_type, language, kind, is_main=True))

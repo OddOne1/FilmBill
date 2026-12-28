@@ -73,6 +73,7 @@ from ..models.document import (
     DOCUMENT_TEXT_KINDS,
     PAYMENT_TERMS_CHOICES,
     HEAD_STYLES,
+    TEXT_KINDS,
     VIEW_MODES,
     Document,
     DocumentAdjustment,
@@ -971,6 +972,17 @@ PURCHASE_ORDER_VARIABLES = (
 DEFAULT_TEXTS_BY_TYPE = {
     QUOTE: DEFAULT_TEXTS, INVOICE: INVOICE_TEXTS, CREDIT_NOTE: CREDIT_NOTE_TEXTS, "purchase_order": PURCHASE_ORDER_TEXTS,
 }
+#: The two pages of a project's gear (DD6): no email goes with them.
+GEAR_TEXT_TYPES = ("delivery_note", "equipment_list")
+_DELIVERY_TEXTS = {
+    ("de", "intro"): "{salutation},\n\nmit diesem Lieferschein übergeben wir Ihnen folgende Geräte zum Projekt {project_name}.",
+    ("de", "closing"): "Bitte prüfen Sie die Lieferung auf Vollständigkeit und bestätigen Sie die Übernahme mit Ihrer Unterschrift.",
+    ("en", "intro"): "{salutation},\n\nwith this delivery note we hand over the following equipment for {project_name}.",
+    ("en", "closing"): "Please check that the delivery is complete and confirm receipt with your signature.",
+}
+DEFAULT_TEXTS_BY_TYPE["delivery_note"] = _DELIVERY_TEXTS
+# An equipment list starts as a bare list.
+DEFAULT_TEXTS_BY_TYPE["equipment_list"] = {(language, kind): "" for language in ("de", "en") for kind in ("intro", "closing")}
 # The note under the legal notes and the own text block say nothing until the
 # company writes them: there is no sentence FilmBill could put there unasked.
 for _texts in DEFAULT_TEXTS_BY_TYPE.values():
@@ -985,6 +997,18 @@ TEXT_VARIABLES = (
 PRINT_VARIABLES = ("number", "document_date", "reference", "service_period", "total_net", "total_vat", "total_gross")
 
 
+#: A delivery note names no money and no validity.
+GEAR_VARIABLES = (
+    "salutation", "customer_name", "first_name", "last_name", "customer_number",
+    "project_name", "contact_name", "company_name", "number", "document_date",
+)
+
+
+def text_kinds(document_type: str) -> tuple[str, ...]:
+    """The boxes a document type has wording for."""
+    return DOCUMENT_TEXT_KINDS if document_type in GEAR_TEXT_TYPES else TEXT_KINDS
+
+
 def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
     """The words in braces a text of this kind and document type can use.
 
@@ -992,6 +1016,8 @@ def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
     its intro and closing text are written when the draft is made, before any
     due date exists, so they know neither. A credit note has neither."""
     email = kind.startswith("email_")
+    if document_type in GEAR_TEXT_TYPES:
+        return GEAR_VARIABLES
     if document_type == "purchase_order":
         return PURCHASE_ORDER_VARIABLES + (("sender_name",) if email else ())
     names = TEXT_VARIABLES + PRINT_VARIABLES + (("sender_name",) if email else ())

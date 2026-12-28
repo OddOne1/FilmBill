@@ -161,6 +161,8 @@ _SCOPED_PREFIXES = (
     "/deliverables",
     # PO1. Purchase orders: another top-level path.
     "/purchase-orders",
+    # DD6. Delivery notes: and another.
+    "/delivery-notes",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
@@ -1063,6 +1065,19 @@ CASES: dict[str, object] = {
         "body": {"budget_id": "00000000-0000-4000-8000-000000000001", "party_id": "00000000-0000-4000-8000-000000000002"},
         "body_rows": {"budget_id": "budget_in_b", "party_id": "party_in_b"},
     },
+    "GET /projects/{project_id}/equipment-list": {"body": None},
+    "GET /projects/{project_id}/delivery-note-draft": {"body": None},
+    "GET /projects/{project_id}/delivery-notes": {"body": None},
+    "POST /projects/{project_id}/delivery-notes": {
+        "body": {"document_date": "2030-01-01", "lines": [{"name": "x", "quantity": "1"}]},
+        "body_rows": {"party_id": "party_in_b"},
+    },
+    "POST /projects/{project_id}/delivery-notes/preview": {
+        "body": {"document_date": "2030-01-01", "lines": [{"name": "x", "quantity": "1"}]},
+        "body_rows": {"party_id": "party_in_b"},
+    },
+    "GET /delivery-notes/{delivery_note_id}/pdf": {"body": None},
+    "POST /delivery-notes/{delivery_note_id}/cancel": {"body": {"reason": "Stolen"}},
     "GET /purchase-orders/{order_id}": {"body": None},
     "GET /purchase-orders/{order_id}/pdf": {"body": None},
     "GET /purchase-orders/{order_id}/email-draft": {"body": None},
@@ -1191,6 +1206,7 @@ OTHER_COMPANY_ROWS = {
     "{schedule_id}": "recurring_in_b",
     "{deliverable_id}": "deliverable_in_b",
     "{order_id}": "purchase_order_in_b",
+    "{delivery_note_id}": "delivery_note_in_b",
     "{note_id}": "note_in_b",
     "{task_id}": "task_in_b",
     "{entry_id}": "time_entry_in_b",
@@ -1490,6 +1506,14 @@ def two_companies(pg_db):
         order_date=date(2030, 1, 1), status="draft",
     )
     pg_db.add(purchase_order_in_b)
+    # DD6: and a delivery note.
+    from apps.api.models.delivery_note import DeliveryNote
+
+    delivery_note_in_b = DeliveryNote(
+        company_id=company_b.id, project_id=project_in_b.id, party_id=party_in_b.id, number="LS-2030-0001",
+        document_date=date(2030, 1, 1), snapshot={"rows": []}, pdf_key="x", pdf_sha256="0" * 64, pdf_bytes=1,
+    )
+    pg_db.add(delivery_note_in_b)
     # N1: B's project has a note, so the note id names a real row.
     from apps.api.models.note import ProjectNote
 
@@ -1542,6 +1566,7 @@ def two_companies(pg_db):
         "overtime_sheet_line_in_b": overtime_sheet_line_in_b,
         "deliverable_in_b": deliverable_in_b,
         "purchase_order_in_b": purchase_order_in_b,
+        "delivery_note_in_b": delivery_note_in_b,
         "note_in_b": note_in_b,
         "task_in_b": task_in_b,
         "recurring_in_b": recurring_in_b,

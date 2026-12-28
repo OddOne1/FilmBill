@@ -338,6 +338,7 @@ def archive_theme(db: Session, membership, row: DocumentTheme, *, actor) -> Docu
         words = {
             "quote": "quotes", "invoice": "invoices", "credit_note": "credit notes", "call_sheet": "call sheets",
             "purchase_order": "purchase orders",
+            "delivery_note": "delivery notes", "equipment_list": "equipment lists",
         }
         raise DesignError(
             tr(
