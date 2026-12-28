@@ -64,6 +64,7 @@ from .time_entry import TimeEntry
 from .overtime_sheet import OvertimeSheet, OvertimeSheetLine
 from .purchase_order import PurchaseOrder, PurchaseOrderDispatch, PurchaseOrderLine
 from .delivery_note import DeliveryNote
+from .letter import Letter
 from .order_confirmation import OrderConfirmation
 from .document import (
     BillingPlan,
@@ -167,6 +168,7 @@ __all__ = [
     "DeliverableRound",
     "PurchaseOrder",
     "DeliveryNote",
+    "Letter",
     "OrderConfirmation",
     "PurchaseOrderLine",
     "PurchaseOrderDispatch",

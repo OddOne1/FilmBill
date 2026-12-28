@@ -164,6 +164,7 @@ _SCOPED_PREFIXES = (
     # DD6. Delivery notes: and another.
     "/delivery-notes",
     "/order-confirmations",
+    "/letters",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
@@ -1057,6 +1058,11 @@ CASES: dict[str, object] = {
     "POST /invoices/{doc_id}/reminder-letter/preview": {"body": {"level": 1, "pay_by": "2030-01-01"}},
     "GET /dunning/notices/{notice_id}/letter": {"body": None},
     "GET /invoices/{doc_id}/overtime-sheets": {"body": None},
+    "GET /parties/{party_id}/letters": {"body": None},
+    "POST /parties/{party_id}/letters": {"body": {"language": "de", "document_date": "2030-01-01", "subject": "s", "body": "b"}},
+    "POST /parties/{party_id}/letters/preview": {"body": {"language": "de", "document_date": "2030-01-01", "subject": "s", "body": "b"}},
+    "GET /letters/{letter_id}/pdf": {"body": None},
+    "DELETE /letters/{letter_id}": {"body": None},
     # D284: deliverables and review rounds. B's project and B's deliverable.
     "GET /projects/{project_id}/deliverables": {"body": None},
     "POST /projects/{project_id}/deliverables": {"body": {"name": "Stolen"}},
@@ -1220,6 +1226,7 @@ OTHER_COMPANY_ROWS = {
     "{delivery_note_id}": "delivery_note_in_b",
     "{confirmation_id}": "confirmation_in_b",
     "{notice_id}": "notice_in_b",
+    "{letter_id}": "letter_in_b",
     "{note_id}": "note_in_b",
     "{task_id}": "task_in_b",
     "{entry_id}": "time_entry_in_b",
@@ -1505,6 +1512,14 @@ def two_companies(pg_db):
         recipients={}, letter_key="x", letter_sha256="0" * 64,
     )
     pg_db.add(notice_in_b)
+    # DD6e: and a letter to their contact.
+    from apps.api.models.letter import Letter
+
+    letter_in_b = Letter(
+        company_id=company_b.id, party_id=party_in_b.id, subject="Theirs", language="de",
+        document_date=date(2030, 1, 1), snapshot={}, pdf_key="x", pdf_sha256="0" * 64, pdf_bytes=1,
+    )
+    pg_db.add(letter_in_b)
     # D277: B's invoice repeats; A must not reach the schedule.
     from apps.api.models.recurring import RecurringInvoice
 
@@ -1606,6 +1621,7 @@ def two_companies(pg_db):
         "text_in_b": text_in_b,
         "payment_in_b": payment_in_b,
         "notice_in_b": notice_in_b,
+        "letter_in_b": letter_in_b,
         "call_sheet_in_b": call_sheet_in_b,
         "revision_number_in_b": SimpleNamespace(id=1),
         "theme_in_b": theme_in_b,

@@ -39,6 +39,7 @@ DOC_TYPES = (
     "quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list", "order_confirmation",
     "dunning_letter",
     "overtime_sheet",
+    "letter",
 )
 #: Pages that state no money: no sum column, no totals.
 UNPRICED = ("delivery_note", "equipment_list")
@@ -47,7 +48,8 @@ LANGUAGES = ("de", "en")
 DOC_NAMES = {"quote": "quote", "invoice": "invoice", "credit_note": "credit note", "purchase_order": "purchase order",
              "delivery_note": "delivery note", "equipment_list": "equipment list",
              "order_confirmation": "order confirmation",
-             "dunning_letter": "reminder letter", "overtime_sheet": "overtime sheet"}
+             "dunning_letter": "reminder letter", "overtime_sheet": "overtime sheet",
+             "letter": "letter"}
 
 #: Blocks a layout for this document type cannot do without.
 REQUIRED: dict[str, tuple[str, ...]] = {
@@ -58,6 +60,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "order_confirmation": ("letterhead", "document_title", "items_table", "totals"),
     "dunning_letter": ("letterhead", "document_title", "items_table", "payment_block"),
     "overtime_sheet": ("letterhead", "document_title", "items_table", "totals"),
+    "letter": ("letterhead", "document_title", "intro_text"),
     "invoice": (
         "letterhead", "document_title", "items_table", "totals", "legal_notes", "payment_block", "footer_columns",
     ),
@@ -96,6 +99,7 @@ LOCKED_COLUMNS: dict[str, tuple[str, ...]] = {
     # Its table states one invoice, so none of the line columns exist.
     "dunning_letter": ITEM_COLUMNS,
     "overtime_sheet": ITEM_COLUMNS,
+    "letter": ITEM_COLUMNS,
     "invoice": ("amount", "days", "vat"),
     "credit_note": ("amount", "days", "vat"),
 }
@@ -158,6 +162,7 @@ ABSENT_BLOCKS: dict[str, tuple[str, ...]] = {
     "order_confirmation": ("correction_note", "billing_line"),
     "dunning_letter": ("correction_note", "billing_line", "legal_notes"),
     "overtime_sheet": ("correction_note", "billing_line", "legal_notes", "payment_block"),
+    "letter": ("correction_note", "billing_line", "items_table", "totals", "legal_notes", "payment_block"),
     "delivery_note": ("correction_note", "billing_line", "totals", "legal_notes", "payment_block", "custom_text"),
     "equipment_list": (
         "correction_note", "billing_line", "totals", "legal_notes", "payment_block", "custom_text", "signature",

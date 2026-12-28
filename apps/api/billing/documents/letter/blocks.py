@@ -66,6 +66,8 @@ class LetterContext:
         """The document's heading, also the HTML `<title>`: the kind of
         document and its number."""
         kind = self.kind if self.kind in ("quote", "invoice", "credit_note", "purchase_order", "order_confirmation", "overtime_sheet", *UNPRICED) else "quote"
+        if self.kind == "letter":
+            return self.data.get("subject") or ""
         if self.kind == "dunning_letter":
             word = L.label(f"reminder_title_{(self.data.get('reminder') or {}).get('level') or 1}", self.lang)
         else:

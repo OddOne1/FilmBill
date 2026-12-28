@@ -38,7 +38,7 @@ _TEXT = {
 #: Stands for the person named in a closing text.
 SAMPLE_CONTACT = "Alex Muster"
 
-_NUMBERS = {"quote": "AN-0000", "invoice": "RE-0000", "credit_note": "GS-0000", "order_confirmation": "AB-0000", "dunning_letter": "RE-0000", "overtime_sheet": None}
+_NUMBERS = {"quote": "AN-0000", "invoice": "RE-0000", "credit_note": "GS-0000", "order_confirmation": "AB-0000", "dunning_letter": "RE-0000", "overtime_sheet": None, "letter": None}
 
 _TOTALS = {
     "sum_positions": "939.17", "adjustments": [], "net": "939.17",
@@ -164,6 +164,9 @@ def sample_document(doc_type: str, language: str, company: dict) -> dict:
             "settled": "0.00", "open": data["totals"]["gross"], "pay_by": "2026-03-09",
         }
         data["service_period"] = []
+    if doc_type == "letter":
+        data.update(rows=[], totals={}, service_period=[], title="", project=None)
+        data["subject"] = "Betreff des Schreibens" if language == "de" else "Subject of the letter"
     if doc_type == "overtime_sheet":
         data["rows"] = []
         data["invoice_ref"] = "RE-0000"
