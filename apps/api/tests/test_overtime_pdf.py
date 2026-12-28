@@ -57,6 +57,8 @@ def test_the_invoice_mail_can_carry_the_sheet_behind_the_invoice(
     _to_invoice(pg_client, world, crew, sheet, invoice)
     listed = pg_client.get(f"/invoices/{invoice['id']}/overtime-sheets", headers=_h(world)).json()
     assert [s["id"] for s in listed] == [sheet["id"]]
+    other = _draft_invoice(pg_client, world)  # an approved sheet, but not on this one
+    assert pg_client.get(f"/invoices/{other['id']}/overtime-sheets", headers=_h(world)).json() == []
     _patch(pg_client, world, invoice["id"], SERVICE_PERIOD)
     number = _fin(pg_client, world, invoice["id"])["number"]
     body = {"to": ["kunde@example.com"], "cc": [], "subject": "s", "body": "b", "copy_to_me": False, "send_again": False}
