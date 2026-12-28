@@ -675,3 +675,8 @@ export type CalendarCategory = CalendarSettings['available'][number]
 
 export type CalendarConnections = Schemas['CalendarConnections']
 export type CalendarConnection = Schemas['CalendarConnectionOut']
+
+// DD6: delivery notes and equipment lists.
+export type DeliveryNote = Schemas['DeliveryNoteOut']
+export type DeliveryNoteList = Schemas['DeliveryNoteList']
+export type DeliveryNoteDraft = Schemas['DeliveryNoteDraft']

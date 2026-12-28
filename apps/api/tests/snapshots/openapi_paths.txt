@@ -78,6 +78,7 @@ GET /dashboard
 GET /dashboard/budget-overview
 GET /dashboard/calendar
 GET /dashboard/todos
+GET /delivery-notes/{delivery_note_id}/pdf
 GET /devices
 GET /devices/export.csv
 GET /devices/{device_id}
@@ -157,6 +158,9 @@ GET /projects/{project_id}/crew-links
 GET /projects/{project_id}/days
 GET /projects/{project_id}/delete-check
 GET /projects/{project_id}/deliverables
+GET /projects/{project_id}/delivery-note-draft
+GET /projects/{project_id}/delivery-notes
+GET /projects/{project_id}/equipment-list
 GET /projects/{project_id}/finance-access
 GET /projects/{project_id}/gear
 GET /projects/{project_id}/hospital-suggestions
@@ -389,6 +393,7 @@ POST /dashboard/todos/show-hidden
 POST /deliverables/{deliverable_id}/delivered
 POST /deliverables/{deliverable_id}/rounds
 POST /deliverables/{deliverable_id}/rounds/{number}/close
+POST /delivery-notes/{delivery_note_id}/cancel
 POST /devices
 POST /devices/import
 POST /devices/import/preview
@@ -517,6 +522,8 @@ POST /projects/{project_id}/days
 POST /projects/{project_id}/days/range
 POST /projects/{project_id}/days/{day_id}/remove
 POST /projects/{project_id}/deliverables
+POST /projects/{project_id}/delivery-notes
+POST /projects/{project_id}/delivery-notes/preview
 POST /projects/{project_id}/discard
 POST /projects/{project_id}/gear/status
 POST /projects/{project_id}/gear/{booking_id}/remove

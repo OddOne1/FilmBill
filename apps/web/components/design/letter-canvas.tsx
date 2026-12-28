@@ -88,6 +88,7 @@ export function LetterCanvas({
   canEditTexts = false,
   lockedColumns = [],
   absentColumns = [],
+  absentBlocks = [],
   onChange,
 }: {
   blocks: LetterBlock[]
@@ -102,6 +103,7 @@ export function LetterCanvas({
   /** Item columns the previewed document prints even when hidden. */
   lockedColumns?: ItemColumn[]
   absentColumns?: ItemColumn[]
+  absentBlocks?: string[]
   onChange: (blocks: LetterBlock[]) => void
 }) {
   const t = useT()
@@ -111,7 +113,7 @@ export function LetterCanvas({
   const info = (type: string) => catalog.blocks.find((b) => b.type === type)
   const label = (type: string) => letterBlockLabel(type, info(type)?.label ?? type, t)
   const has = (type: string) => blocks.some((b) => b.type === type)
-  const missing = catalog.blocks.filter((b) => !has(b.type))
+  const missing = catalog.blocks.filter((b) => !has(b.type) && !absentBlocks.includes(b.type))
 
   const change = (next: LetterBlock[]) => {
     setTaken(false)

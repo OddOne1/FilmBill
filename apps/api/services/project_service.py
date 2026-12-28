@@ -445,6 +445,8 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     "project_tasks",
     # Purchase orders (PO1): a draft is working material; an issued one holds a number and blocks the delete first.
     "purchase_orders", "purchase_order_lines", "purchase_order_dispatches",
+    # Delivery notes (DD6): each holds a number, so any of them blocks the delete first.
+    "delivery_notes",
     # Notes between team members (N1): working material of the project, no stored files; they go with it.
     "project_notes", "note_mentions",
     # An approval and its mails belong to a released call sheet revision, which blocks the delete first.
@@ -510,6 +512,16 @@ def delete_check(db: Session, project: Project) -> DeleteCheck:
         blockers.append(
             f"It has issued purchase orders ({names}{' …' if len(issued) > 4 else ''}). "
             "An order number was given to a supplier and has to stay on record. Cancel the orders and archive the project instead."
+        )
+
+    from ..models.delivery_note import DeliveryNote
+
+    handed = db.query(DeliveryNote.number).filter(DeliveryNote.project_id == project.id).all()
+    if handed:
+        names = ", ".join(sorted(n for (n,) in handed)[:4])
+        blockers.append(
+            f"It has delivery notes ({names}{' …' if len(handed) > 4 else ''}). "
+            "Their numbers were given out and have to stay on record. Archive the project instead."
         )
 
     found = purge.plan(db, Project.__table__, [project.id])

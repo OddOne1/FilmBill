@@ -23,9 +23,15 @@ _BODY = (
 _ORDER_BODY = ("document_title", "intro_text", "items_table", "totals", "legal_notes", "payment_block", "closing_text")
 
 
+#: A delivery note is signed by both sides; an equipment list is only a list.
+_DELIVERY_BODY = ("document_title", "intro_text", "items_table", "closing_text", "signature")
+_LIST_BODY = ("document_title", "intro_text", "items_table", "closing_text")
+_BODIES = {"purchase_order": _ORDER_BODY, "delivery_note": _DELIVERY_BODY, "equipment_list": _LIST_BODY}
+
+
 def default_layout(doc_type: str) -> dict:
     """The built-in layout for `doc_type`. A fresh copy each call."""
-    kinds = ("letterhead", *(_ORDER_BODY if doc_type == "purchase_order" else _BODY), "footer_columns")
+    kinds = ("letterhead", *_BODIES.get(doc_type, _BODY), "footer_columns")
     return copy.deepcopy(
         {
             "schema_version": SCHEMA_VERSION,

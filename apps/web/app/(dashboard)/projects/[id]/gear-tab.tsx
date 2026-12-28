@@ -7,6 +7,7 @@ import { useT } from '@/components/shared/i18n-provider'
 import { useCalendarWords } from './calendar/shared'
 import type { Project, ProjectCalendar, ProjectGear } from '@/types'
 import { StripGear } from './calendar/strip-gear'
+import { GearDocuments } from './gear-documents'
 import type { TranslateFn } from '@/components/shared/i18n-provider'
 import { useUrlParam } from '@/lib/use-url-state'
 import { cn } from '@/lib/utils'
@@ -29,10 +30,12 @@ export function weightText(totalKg: string, missing: number, t: TranslateFn): st
 export function GearTab({
   project,
   canEdit,
+  canPickParty = false,
   onOpenStrip,
 }: {
   project: Project
   canEdit: boolean
+  canPickParty?: boolean
   onOpenStrip: (stripId: string) => void
 }) {
   const t = useT()
@@ -94,6 +97,7 @@ export function GearTab({
       <p data-testid="project-gear-total" className="text-sm text-text-secondary">
         {t('pg.total', { weight: weightText(gear.total_weight_kg, gear.items_without_weight, t) })}
       </p>
+      <GearDocuments projectId={project.id} strips={gear.strips} canEdit={canEdit} canPickParty={canPickParty} />
       {gear.strips.map((entry) => {
         const strip = calendar.strips.find((candidate) => candidate.kind === 'strip' && candidate.id === entry.block_id)
         return (

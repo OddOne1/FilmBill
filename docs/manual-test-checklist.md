@@ -427,3 +427,10 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 ## 47. Tinted boxes and borders (new, 2026-12-23)
 - [ ] 47.1 Open a draft quote with no lines and click **Finalize…**. *Expect* the blocking note in a red-tinted box and the other notes in amber-tinted boxes, light and dark.
 - [ ] 47.2 Look through your usual screens. *Expect* nothing has become hard to read.
+
+## 48. Equipment list and delivery note (new, 2026-12-28; DD6a)
+- [ ] 48.1 Open a project with booked gear → **People & gear** → Gear. *Expect* a box "Equipment list and delivery note" above the strips. **Equipment list (PDF)** downloads a list with quantities and days, no prices.
+- [ ] 48.2 Choose one strip, then a date range, and download again. *Expect* only that gear.
+- [ ] 48.3 **New delivery note**. *Expect* the project's customer, the gear list and two texts. Change a quantity, add a line, then **Preview** (watermarked, no number).
+- [ ] 48.4 **Make delivery note**. *Expect* a question first, then a number LS-2026-… and two signature lines on the PDF. It cannot be edited; **Cancel note** asks for a reason and keeps it in the list.
+- [ ] 48.5 Settings → Design → Documents: *expect* "Delivery notes" and "Equipment lists" as document types. Settings → Company → Document texts has a tab for each.

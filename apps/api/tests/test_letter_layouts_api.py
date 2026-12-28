@@ -73,7 +73,10 @@ def test_the_catalog_names_the_blocks_and_what_each_document_cannot_do_without(p
     catalog = pg_client.get(f"{BASE}/catalog", headers=_h(world)).json()
     assert {b["type"] for b in catalog["blocks"]} >= {"letterhead", "items_table", "footer_columns"}
     by_type = {d["doc_type"]: d for d in catalog["doc_types"]}
-    assert set(by_type) == {"quote", "invoice", "credit_note", "purchase_order"}
+    assert set(by_type) == {"quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list"}
+    # A page without money is not offered the blocks that would print nothing on it.
+    assert "totals" in by_type["delivery_note"]["absent_blocks"] and "signature" in by_type["equipment_list"]["absent_blocks"]
+    assert "signature" not in by_type["delivery_note"]["absent_blocks"] and by_type["quote"]["absent_blocks"] == []
     assert by_type["purchase_order"]["absent_columns"] == ["description", "days", "discount"]
     assert by_type["invoice"]["required"] == list(required_blocks("invoice"))
     assert catalog["languages"] == ["de", "en"] and catalog["presets"] == ["din5008_b"]
@@ -523,7 +526,7 @@ def test_the_catalog_names_the_item_columns_and_the_locked_ones(pg_client, world
     locked = {d["doc_type"]: d["locked_columns"] for d in catalog["doc_types"]}
     assert locked == {
         "quote": [], "invoice": ["amount", "days", "vat"], "credit_note": ["amount", "days", "vat"],
-        "purchase_order": ["amount", "price"],
+        "purchase_order": ["amount", "price"], "delivery_note": ["amount"], "equipment_list": ["amount"],
     }
 
 

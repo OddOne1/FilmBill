@@ -35,15 +35,20 @@ KIND = "letter"
 PRESETS = ("din5008_b",)
 DEFAULT_PRESET = "din5008_b"
 
-DOC_TYPES = ("quote", "invoice", "credit_note", "purchase_order")
+DOC_TYPES = ("quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list")
+#: Pages that state no money: no sum column, no totals.
+UNPRICED = ("delivery_note", "equipment_list")
 LANGUAGES = ("de", "en")
 
-DOC_NAMES = {"quote": "quote", "invoice": "invoice", "credit_note": "credit note", "purchase_order": "purchase order"}
+DOC_NAMES = {"quote": "quote", "invoice": "invoice", "credit_note": "credit note", "purchase_order": "purchase order",
+             "delivery_note": "delivery note", "equipment_list": "equipment list"}
 
 #: Blocks a layout for this document type cannot do without.
 REQUIRED: dict[str, tuple[str, ...]] = {
     "quote": ("letterhead", "document_title", "items_table", "totals"),
     "purchase_order": ("letterhead", "document_title", "items_table", "totals"),
+    "delivery_note": ("letterhead", "document_title", "items_table"),
+    "equipment_list": ("letterhead", "document_title", "items_table"),
     "invoice": (
         "letterhead", "document_title", "items_table", "totals", "legal_notes", "payment_block", "footer_columns",
     ),
@@ -76,6 +81,8 @@ ITEM_COLUMNS = ("description", "amount", "days", "price", "discount", "vat")
 LOCKED_COLUMNS: dict[str, tuple[str, ...]] = {
     "quote": (),
     "purchase_order": ("amount", "price"),
+    "delivery_note": ("amount",),
+    "equipment_list": ("amount",),
     "invoice": ("amount", "days", "vat"),
     "credit_note": ("amount", "days", "vat"),
 }
@@ -127,7 +134,19 @@ def logo_asset_id(layout: dict) -> str | None:
 
 
 #: Columns a document of this type has nothing to put in.
-ABSENT_COLUMNS: dict[str, tuple[str, ...]] = {"purchase_order": ("description", "days", "discount")}
+ABSENT_COLUMNS: dict[str, tuple[str, ...]] = {
+    "purchase_order": ("description", "days", "discount"),
+    **{kind: ("days", "price", "discount", "vat") for kind in UNPRICED},
+}
+
+
+#: Blocks that would print nothing on a page of this type, so the designer does not offer them.
+ABSENT_BLOCKS: dict[str, tuple[str, ...]] = {
+    "delivery_note": ("correction_note", "billing_line", "totals", "legal_notes", "payment_block", "custom_text"),
+    "equipment_list": (
+        "correction_note", "billing_line", "totals", "legal_notes", "payment_block", "custom_text", "signature",
+    ),
+}
 
 
 def item_columns(settings: dict, doc_type: str) -> tuple[str, ...]:

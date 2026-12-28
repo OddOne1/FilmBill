@@ -290,6 +290,7 @@ export default function ProjectDetailPage() {
             <GearTab
               project={project}
               canEdit={access.canEdit}
+              canPickParty={access.canViewParties}
               onOpenStrip={openOnCalendar}
             />
           )}

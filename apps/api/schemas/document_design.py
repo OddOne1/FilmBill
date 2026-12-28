@@ -161,7 +161,7 @@ class ThemeResponse(ThemeContent):
 class ThemeFavourite(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    doc_type: Literal["quote", "invoice", "credit_note", "call_sheet", "purchase_order"]
+    doc_type: Literal["quote", "invoice", "credit_note", "call_sheet", "purchase_order", "delivery_note", "equipment_list"]
 
 
 class ThemeList(BaseModel):
@@ -307,7 +307,7 @@ class DesignCatalog(BaseModel):
 
 # ─── letter layouts (DD2): quotes, invoices, credit notes ───────────────────
 
-LetterDocType = Literal["quote", "invoice", "credit_note", "purchase_order"]
+LetterDocType = Literal["quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list"]
 LetterLanguage = Literal["de", "en"]
 
 
@@ -438,6 +438,8 @@ class LetterDocTypeInfo(BaseModel):
     #: Item columns this document has nothing to put in, so the designer does not offer them.
     absent_columns: list[LetterItemColumn]
     standard_blocks: list[LetterBlockContent]
+    #: Block types that would print nothing on this document, so the designer does not offer them.
+    absent_blocks: list[str] = []
 
 
 class LetterCatalog(BaseModel):
