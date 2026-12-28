@@ -12,7 +12,7 @@ import { formatMoney, NO_VALUE } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
-import { ROW, ROW_LINK } from '@/components/shared/row-link'
+import { ROW, ROW_ABOVE, ROW_LINK } from '@/components/shared/row-link'
 import { dunningApi, reminderEmailApi, shortDate, type DunningSettings, type OverdueInvoice } from './invoice-api'
 import { ReminderLetterFields, letterBody, letterDateOk, newLetterChoice } from './reminder-letter'
 import { saveBlob } from '@/lib/save-file'
@@ -122,7 +122,7 @@ export function OverdueTab() {
                       {t(LEVEL_KEYS[r.level] as MessageKey)}
                       {r.last_sent_at ? ` · ${shortDate(r.last_sent_at.slice(0, 10))}` : ''}
                       {r.last_letter_id && (
-                        <button type="button" data-testid="sent-letter" onClick={() => void downloadLetter(r)} className="ml-1 text-accent hover:underline">
+                        <button type="button" data-testid="sent-letter" onClick={() => void downloadLetter(r)} className={`ml-1 text-accent hover:underline ${ROW_ABOVE}`}>
                           {t('ov.letter.last')}
                         </button>
                       )}
@@ -132,7 +132,7 @@ export function OverdueTab() {
                         </span>
                       ) : null}
                     </td>
-                    <td className="text-right">
+                    <td className={`text-right ${ROW_ABOVE}`}>
                       <Button
                         size="sm"
                         variant={r.suggested_level ? 'primary' : 'secondary'}

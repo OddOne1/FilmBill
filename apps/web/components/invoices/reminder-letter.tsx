@@ -6,6 +6,7 @@ import { fieldClass } from '@/components/design/fields'
 import { useT } from '@/components/shared/i18n-provider'
 import { PageTextBoxes, pageButton, type PageTexts } from '@/components/shared/issued-page'
 import { saveBlob } from '@/lib/save-file'
+import { cn } from '@/lib/utils'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { TextOption } from '@/components/quotes/quote-api'
 import { dunningApi } from './invoice-api'
@@ -86,7 +87,7 @@ export function ReminderLetterFields({
         <>
           <label className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{t('ov.letter.payBy')}</span>
-            <input type="date" className={`${fieldClass} w-auto`} value={value.payBy} onChange={(e) => onChange({ ...value, payBy: e.target.value })} />
+            <input type="date" className={cn(fieldClass, 'w-44')} value={value.payBy} onChange={(e) => onChange({ ...value, payBy: e.target.value })} />
           </label>
           {options.length > 0 && (
             <PageTextBoxes
