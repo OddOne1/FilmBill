@@ -122,6 +122,7 @@ GET /invoices/{doc_id}/draft.pdf
 GET /invoices/{doc_id}/e-invoice.xml
 GET /invoices/{doc_id}/email-draft
 GET /invoices/{doc_id}/finalize-check
+GET /invoices/{doc_id}/overtime-sheets
 GET /invoices/{doc_id}/pdf
 GET /invoices/{doc_id}/pick-options
 GET /invoices/{doc_id}/preview
@@ -183,6 +184,7 @@ GET /projects/{project_id}/time/day
 GET /projects/{project_id}/time/overtime
 GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}
 GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoices
+GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/pdf
 GET /projects/{project_id}/time/summary
 GET /purchase-orders/{order_id}
 GET /purchase-orders/{order_id}/email-draft

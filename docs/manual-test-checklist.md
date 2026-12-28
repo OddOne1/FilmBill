@@ -446,3 +446,7 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 50.2 **Look at the letter (PDF)**. *Expect* the invoice, what is paid, what is open and the pay-by day. No fee, no interest, no new number.
 - [ ] 50.3 Send it to your own address. *Expect* two attachments: the letter and the invoice. The Overdue list then shows **Letter** beside the reminder; it opens what was sent.
 - [ ] 50.4 Untick the letter and send again. *Expect* only the invoice attached.
+
+## 51. Overtime sheet as PDF (new, 2026-12-28; DD6d)
+- [ ] 51.1 Project → **Time** → open an approved overtime sheet → **Overtime sheet (PDF)**. *Expect* the days per person, then hours × price = amount, the same figures as on screen.
+- [ ] 51.2 Add the sheet to a draft invoice, finalize it, **Review and send**. *Expect* a ticked line "Also attach the overtime sheet". Send to yourself: the invoice and the sheet arrive.

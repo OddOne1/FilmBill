@@ -6854,6 +6854,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invoices/{doc_id}/overtime-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Invoice Overtime Sheets
+         * @description The approved overtime sheets on this invoice, which can be attached when it is sent.
+         */
+        get: operations["invoice_overtime_sheets_invoices__doc_id__overtime_sheets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{doc_id}/payments": {
         parameters: {
             query?: never;
@@ -10165,6 +10185,26 @@ export interface paths {
         get?: never;
         /** Edit Sheet Line */
         put: operations["edit_sheet_line_projects__project_id__time_overtime_sheets__overtime_sheet_id__lines__sheet_line_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sheet Pdf
+         * @description The approved sheet as a page, to hand to the customer.
+         */
+        get: operations["sheet_pdf_projects__project_id__time_overtime_sheets__overtime_sheet_id__pdf_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -17996,7 +18036,7 @@ export interface components {
              * Document Type
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
             /**
              * Kind
              * @enum {string}
@@ -18069,7 +18109,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
             /**
              * Kind
              * @default intro
@@ -20137,6 +20177,19 @@ export interface components {
             /** Documents */
             documents: components["schemas"]["InvoiceSummary"][];
         };
+        /**
+         * InvoiceOvertimeSheet
+         * @description An approved overtime sheet on an invoice, which can be attached to its mail (DD6d).
+         */
+        InvoiceOvertimeSheet: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
         /** InvoiceSummary */
         InvoiceSummary: {
             /** Budget Id */
@@ -20890,7 +20943,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
             /** Language */
             language: ("de" | "en") | null;
             /**
@@ -20988,7 +21041,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
             /** Locked Columns */
             locked_columns: ("description" | "amount" | "days" | "price" | "discount" | "vat")[];
             /** Required */
@@ -21089,7 +21142,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
             /**
              * Head Style
              * @default letter
@@ -21112,7 +21165,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
             /** Language */
             language?: ("de" | "en") | null;
         };
@@ -25961,6 +26014,8 @@ export interface components {
              * @default false
              */
             copy_to_me: boolean;
+            /** Overtime Sheet Ids */
+            overtime_sheet_ids?: string[];
             /**
              * Send Again
              * @default false
@@ -27444,7 +27499,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
+            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
         };
         /** ThemeList */
         ThemeList: {
@@ -40673,6 +40728,39 @@ export interface operations {
             };
         };
     };
+    invoice_overtime_sheets_invoices__doc_id__overtime_sheets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceOvertimeSheet"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_payment_invoices__doc_id__payments_post: {
         parameters: {
             query?: never;
@@ -47210,6 +47298,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SheetDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sheet_pdf_projects__project_id__time_overtime_sheets__overtime_sheet_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                overtime_sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */

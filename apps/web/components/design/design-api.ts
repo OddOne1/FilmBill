@@ -37,6 +37,7 @@ export type MailPreview = components['schemas']['MailPreviewResponse']
 export const THEME_DOC_TYPES: ThemeDocType[] = [
   'quote', 'invoice', 'credit_note', 'call_sheet', 'purchase_order', 'delivery_note', 'equipment_list',
   'order_confirmation', 'dunning_letter',
+  'overtime_sheet',
 ]
 
 export interface LetterPreviewBody {
