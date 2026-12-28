@@ -20,6 +20,13 @@ PaymentMethod = Literal["bank_transfer", "cash", "card", "other"]
 DocKind = Literal["invoice", "credit_note"]
 
 
+class InvoiceOvertimeSheet(BaseModel):
+    """An approved overtime sheet on an invoice, which can be attached to its mail (DD6d)."""
+
+    id: uuid.UUID
+    title: str
+
+
 class InvoiceCreate(_Strict):
     """A free invoice: a customer, and everything else to be typed."""
 

@@ -52,8 +52,11 @@ from ..schemas.time_tracking import (
     TimeSummaryRow,
 )
 from ..services import quote_service
+from ..services import overtime_pdf_service as overtime_pdf
+from ..services.document_pdf import pdf_from_rendered
 from ..services import audit, billing_plan_service as plans, overtime_sheet_service as sheets, time_tracking_service as service
 from ..services.permissions import scoped
+from . import quotes as documents_base
 from .projects import _project_or_404
 
 router = APIRouter(tags=["projects"])
@@ -390,6 +393,28 @@ def _write(db, membership, project_id, overtime_sheet_id, request, action):
     db.commit()
     db.refresh(sheet)
     return _detail(db, membership, project, sheet)
+
+
+@router.get(
+    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/pdf",
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def sheet_pdf(
+    project_id: uuid.UUID,
+    overtime_sheet_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_see_overtime),
+):
+    """The approved sheet as a page, to hand to the customer."""
+    project = _project_or_404(db, membership, project_id)
+    sheet = _sheet_or_404(db, membership, project, overtime_sheet_id)
+    try:
+        data = overtime_pdf.page_data(db, membership.company, project, sheet, membership.user)
+    except quote_service.QuoteConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from None
+    rendered, _ = quote_service.render_with_snapshot(db, membership.company.id, data)
+    pdf = documents_base._run(db, lambda: pdf_from_rendered(rendered))
+    return documents_base._pdf_response(pdf, overtime_pdf.file_name(data["language"], data["title"]))
 
 
 @router.put("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/rate", response_model=SheetDetail)

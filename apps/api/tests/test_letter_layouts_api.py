@@ -73,7 +73,7 @@ def test_the_catalog_names_the_blocks_and_what_each_document_cannot_do_without(p
     catalog = pg_client.get(f"{BASE}/catalog", headers=_h(world)).json()
     assert {b["type"] for b in catalog["blocks"]} >= {"letterhead", "items_table", "footer_columns"}
     by_type = {d["doc_type"]: d for d in catalog["doc_types"]}
-    assert set(by_type) == {"quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list", "order_confirmation", "dunning_letter"}
+    assert set(by_type) == {"quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list", "order_confirmation", "dunning_letter", "overtime_sheet"}
     # A page without money is not offered the blocks that would print nothing on it.
     assert "totals" in by_type["delivery_note"]["absent_blocks"] and "signature" in by_type["equipment_list"]["absent_blocks"]
     assert "signature" not in by_type["delivery_note"]["absent_blocks"] and by_type["quote"]["absent_blocks"] == []
@@ -528,6 +528,7 @@ def test_the_catalog_names_the_item_columns_and_the_locked_ones(pg_client, world
         "quote": [], "invoice": ["amount", "days", "vat"], "credit_note": ["amount", "days", "vat"],
         "purchase_order": ["amount", "price"], "delivery_note": ["amount"], "equipment_list": ["amount"], "order_confirmation": [],
         "dunning_letter": ["description", "amount", "days", "price", "discount", "vat"],
+        "overtime_sheet": ["description", "amount", "days", "price", "discount", "vat"],
     }
 
 

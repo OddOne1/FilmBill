@@ -33,6 +33,7 @@ _CONFIRM_BODY = (
 _BODIES = {
     "purchase_order": _ORDER_BODY, "delivery_note": _DELIVERY_BODY, "equipment_list": _LIST_BODY,
     "order_confirmation": _CONFIRM_BODY,
+    "overtime_sheet": ("document_title", "intro_text", "items_table", "totals", "closing_text", "signature"),
     "dunning_letter": (
         "document_title", "intro_text", "items_table", "totals", "payment_block", "closing_text", "signature",
     ),

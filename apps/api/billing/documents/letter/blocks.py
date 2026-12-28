@@ -65,7 +65,7 @@ class LetterContext:
     def title(self) -> str:
         """The document's heading, also the HTML `<title>`: the kind of
         document and its number."""
-        kind = self.kind if self.kind in ("quote", "invoice", "credit_note", "purchase_order", "order_confirmation", *UNPRICED) else "quote"
+        kind = self.kind if self.kind in ("quote", "invoice", "credit_note", "purchase_order", "order_confirmation", "overtime_sheet", *UNPRICED) else "quote"
         if self.kind == "dunning_letter":
             word = L.label(f"reminder_title_{(self.data.get('reminder') or {}).get('level') or 1}", self.lang)
         else:
@@ -219,9 +219,43 @@ def _reminder_table(ctx: LetterContext) -> str:
     return f'<table class="items{closed}"><thead><tr>{columns}</tr></thead><tbody><tr class="line">{cells}</tr></tbody></table>'
 
 
+def _overtime_table(ctx: LetterContext) -> str:
+    """An overtime sheet's table: per person and surcharge the days, then what they come to."""
+    lang, currency = ctx.lang, ctx.data.get("currency") or "EUR"
+    money = lambda v: L.fmt_money(v or "0", currency, lang)  # noqa: E731
+    columns = "".join(
+        f'<th class="{cls}">{escape(L.label(key, lang))}</th>'
+        for key, cls in (
+            ("col_date", ""), ("col_day_kind", ""), ("col_worked", "num"), ("col_overtime", "num"),
+            ("col_surcharge", "num"), ("col_hourly", "num"), ("col_sum", "num"),
+        )
+    )
+    rows = []
+    for group in (ctx.data.get("overtime") or {}).get("groups") or []:
+        who = " · ".join(part for part in (group.get("person"), group.get("role")) if part)
+        rows.append(f'<tr class="group depth-0"><td class="name" colspan="7"><span class="gtitle">{escape(who)}</span></td></tr>')
+        for day in group.get("days") or []:
+            rows.append(
+                f'<tr class="line depth-1"><td class="name">{escape(L.fmt_date(day["date"], lang))}</td>'
+                f'<td>{escape(L.label("day_" + day["kind"], lang))}</td>'
+                f'<td class="num">{escape(day["worked"])}</td><td class="num">{escape(day["overtime"])}</td>'
+                '<td class="num"></td><td class="num"></td><td class="num"></td></tr>'
+            )
+        rows.append(
+            f'<tr class="adjustment depth-1"><td class="name" colspan="3">{escape(L.label("subtotal", lang))}</td>'
+            f'<td class="num">{escape(L.fmt_number(group["hours"], lang))} h</td>'
+            f'<td class="num">{escape(L.fmt_percent(group["percent"], lang))}</td>'
+            f'<td class="num">{money(group["price"])}</td><td class="num">{money(group["amount"])}</td></tr>'
+        )
+    closed = " closed" if ctx.separate_totals else ""
+    return f'<table class="items{closed}"><thead><tr>{columns}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
+
+
 def _items_table(ctx: LetterContext) -> str:
     if ctx.kind == "dunning_letter":
         return _reminder_table(ctx)
+    if ctx.kind == "overtime_sheet":
+        return _overtime_table(ctx)
     lang = ctx.lang
     shown = item_columns(ctx.settings, ctx.kind)
     priced = ctx.kind not in UNPRICED
@@ -246,6 +280,12 @@ def _totals_block(ctx: LetterContext) -> str:
         amount = L.fmt_money((ctx.data.get("reminder") or {}).get("open") or "0", ctx.data.get("currency") or "EUR", ctx.lang)
         totals = (
             f'<table class="totals"><tbody><tr class="gross"><td>{escape(L.label("open_amount", ctx.lang))}</td>'
+            f'<td class="amount">{amount}</td></tr></tbody></table>'
+        )
+    elif ctx.kind == "overtime_sheet":
+        amount = L.fmt_money((ctx.data.get("overtime") or {}).get("total") or "0", ctx.data.get("currency") or "EUR", ctx.lang)
+        totals = (
+            f'<table class="totals"><tbody><tr class="gross"><td>{escape(L.label("net", ctx.lang))}</td>'
             f'<td class="amount">{amount}</td></tr></tbody></table>'
         )
     else:

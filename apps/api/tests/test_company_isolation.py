@@ -520,6 +520,7 @@ CASES: dict[str, object] = {
     "POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/reopen": {"body": None},
     "POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/discard": {"body": None},
     "GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoices": {"body": None},
+    "GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/pdf": {"body": None},
     "POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoice": {
         "body": {}, "body_rows": {"invoice_id": "invoice_in_b"},
     },
@@ -1055,6 +1056,7 @@ CASES: dict[str, object] = {
     "GET /invoices/{doc_id}/reminder-letter": {"body": None, "query": {"level": 1}},
     "POST /invoices/{doc_id}/reminder-letter/preview": {"body": {"level": 1, "pay_by": "2030-01-01"}},
     "GET /dunning/notices/{notice_id}/letter": {"body": None},
+    "GET /invoices/{doc_id}/overtime-sheets": {"body": None},
     # D284: deliverables and review rounds. B's project and B's deliverable.
     "GET /projects/{project_id}/deliverables": {"body": None},
     "POST /projects/{project_id}/deliverables": {"body": {"name": "Stolen"}},

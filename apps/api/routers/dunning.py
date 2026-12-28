@@ -32,7 +32,7 @@ from ..schemas.dunning import (
     ReminderSendRequest,
 )
 from ..schemas.quote import EarlierSend, EmailDraft, EmailSuggestion
-from ..services import dunning_letter_service as letters, dunning_service as dunning, invoice_service as inv
+from ..services import dunning_letter_service as letters, dunning_service as dunning, invoice_service as inv, mail_attachments
 from . import quotes as base
 
 router = APIRouter(tags=["invoices"])
@@ -156,7 +156,7 @@ def sent_letter(notice_id: uuid.UUID, db: Session = Depends(get_db), membership:
     notice = letters.sent_letter(db, membership, notice_id)
     if notice is None:
         base._not_found()
-    body = base._run(db, lambda: letters.fetch(notice.letter_key, notice.letter_sha256))
+    body = base._run(db, lambda: mail_attachments.fetch(notice.letter_key, notice.letter_sha256))
     doc = db.get(Document, notice.document_id)
     return base._pdf_response(body, letters.file_name(doc.language, doc.number))
 

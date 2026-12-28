@@ -975,7 +975,7 @@ DEFAULT_TEXTS_BY_TYPE = {
 #: The two pages of a project's gear (DD6): no email goes with them.
 GEAR_TEXT_TYPES = ("delivery_note", "equipment_list")
 #: Pages made beside the documents (DD6): wording for their boxes, none for an email.
-PAGE_TEXT_TYPES = (*GEAR_TEXT_TYPES, "order_confirmation", "dunning_letter")
+PAGE_TEXT_TYPES = (*GEAR_TEXT_TYPES, "order_confirmation", "dunning_letter", "overtime_sheet")
 _DELIVERY_TEXTS = {
     ("de", "intro"): "{salutation},\n\nmit diesem Lieferschein übergeben wir Ihnen folgende Geräte zum Projekt {project_name}.",
     ("de", "closing"): "Bitte prüfen Sie die Lieferung auf Vollständigkeit und bestätigen Sie die Übernahme mit Ihrer Unterschrift.",
@@ -996,6 +996,12 @@ DEFAULT_TEXTS_BY_TYPE["dunning_letter"] = {
     ("de", "closing"): "Freundliche Grüße",
     ("en", "intro"): "{salutation},\n\nwe have not yet received payment of the invoice below. "
     "If you have already paid, please disregard this letter.",
+    ("en", "closing"): "Kind regards",
+}
+DEFAULT_TEXTS_BY_TYPE["overtime_sheet"] = {
+    ("de", "intro"): "{salutation},\n\nim Folgenden die freigegebenen Überstunden.",
+    ("de", "closing"): "Freundliche Grüße",
+    ("en", "intro"): "{salutation},\n\nbelow are the approved overtime hours.",
     ("en", "closing"): "Kind regards",
 }
 # An equipment list starts as a bare list.
@@ -1033,7 +1039,7 @@ def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
     its intro and closing text are written when the draft is made, before any
     due date exists, so they know neither. A credit note has neither."""
     email = kind.startswith("email_")
-    if document_type in GEAR_TEXT_TYPES:
+    if document_type in (*GEAR_TEXT_TYPES, "overtime_sheet"):
         return GEAR_VARIABLES
     if document_type in ("order_confirmation", "dunning_letter"):
         return tuple(n for n in TEXT_VARIABLES + PRINT_VARIABLES if n != "valid_until")

@@ -11,7 +11,6 @@ after the mail server accepted the message points to it. No commit here.
 from __future__ import annotations
 
 import copy
-import hashlib
 import uuid
 from datetime import date, timedelta
 from typing import Optional
@@ -23,8 +22,8 @@ from ..models.document import Document, DocumentVersion
 from ..models.dunning import DunningNotice
 from . import dunning_service as dunning
 from . import invoice_service as inv
+from . import mail_attachments
 from . import quote_service as qs
-from . import s3_service
 from .document_pdf import pdf_from_rendered
 
 DOC_TYPE = "dunning_letter"
@@ -116,18 +115,10 @@ def store_for_sending(
     """Print the letter and keep it; what the mail worker needs to attach it.
     A PDF service that does not answer stops the reminder before it is queued."""
     pdf = make_pdf(db, membership, doc, level, pay_by=pay_by, texts=texts)
-    digest = hashlib.sha256(pdf).hexdigest()
-    key = f"documents/{doc.company_id}/reminder-letters/{doc.id}/{digest[:16]}.pdf"
-    s3_service.put_object(key, pdf, content_type="application/pdf")
-    return {"key": key, "sha256": digest, "name": file_name(doc.language, doc.number), "pay_by": pay_by.isoformat()}
-
-
-def fetch(key: str, sha256: str) -> bytes:
-    """The stored letter, checked against the hash written when it was made."""
-    body = s3_service.get_s3_client().get_object(Bucket=s3_service.settings.s3_bucket, Key=key)["Body"].read()
-    if hashlib.sha256(body).hexdigest() != sha256:
-        raise qs.QuoteError("The stored reminder letter no longer matches the file made for it. Tell your administrator.")
-    return body
+    stored = mail_attachments.store(
+        doc.company_id, f"reminder-letters/{doc.id}", file_name(doc.language, doc.number), pdf
+    )
+    return {**stored, "pay_by": pay_by.isoformat()}
 
 
 def sent_letter(db: Session, membership, notice_id: uuid.UUID) -> Optional[DunningNotice]:

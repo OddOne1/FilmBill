@@ -38,7 +38,7 @@ _TEXT = {
 #: Stands for the person named in a closing text.
 SAMPLE_CONTACT = "Alex Muster"
 
-_NUMBERS = {"quote": "AN-0000", "invoice": "RE-0000", "credit_note": "GS-0000", "order_confirmation": "AB-0000", "dunning_letter": "RE-0000"}
+_NUMBERS = {"quote": "AN-0000", "invoice": "RE-0000", "credit_note": "GS-0000", "order_confirmation": "AB-0000", "dunning_letter": "RE-0000", "overtime_sheet": None}
 
 _TOTALS = {
     "sum_positions": "939.17", "adjustments": [], "net": "939.17",
@@ -164,6 +164,17 @@ def sample_document(doc_type: str, language: str, company: dict) -> dict:
             "settled": "0.00", "open": data["totals"]["gross"], "pay_by": "2026-03-09",
         }
         data["service_period"] = []
+    if doc_type == "overtime_sheet":
+        data["rows"] = []
+        data["invoice_ref"] = "RE-0000"
+        day = {"kind": "weekday", "worked": "12:00 h", "overtime": "2:00 h"}
+        data["overtime"] = {
+            "total": "300.00",
+            "groups": [{
+                "person": "Alex Muster", "role": "Gaffer", "percent": "50", "hours": "4", "price": "75.00",
+                "amount": "300.00", "days": [{**day, "date": "2026-03-09"}, {**day, "date": "2026-03-10"}],
+            }],
+        }
     if doc_type == "order_confirmation":
         data["quote_ref"] = {"number": "AN-0000", "date": "2026-02-20"}
     if credit:
