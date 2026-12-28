@@ -41,7 +41,7 @@ describe('emailing a numbered page', () => {
   })
 
   it('says what became of the last send, and offers no button without the right', () => {
-    const sent = { id: 'e1', at: '2026-07-06T10:00:00Z', version: 1, status: 'failed' as const, to: 'a@b.example', detail: 'Mailbox unavailable' }
+    const sent = { id: 'e1', at: '2026-07-06T10:00:00Z', version: 1, status: 'failed' as const, to: 'a@b.example', detail: 'Mailbox unavailable', attempts: 4 }
     render(<PageEmail {...props} emails={[sent]} canSend={false} onChanged={() => {}} />)
     expect(screen.getByTestId('pm-status').textContent).toBe('The email was not sent: Mailbox unavailable')
     expect(screen.queryByTestId('pm-email')).toBeNull()
