@@ -24,7 +24,7 @@ import { quoteApi, type DocumentText, type Language, type TextDocumentType, type
  * wording is read when the composer opens. An empty box goes back to the
  * built-in text.
  */
-const TYPE_ORDER: TextDocumentType[] = ['quote', 'invoice', 'credit_note', 'purchase_order', 'delivery_note', 'equipment_list', 'order_confirmation', 'dunning_letter', 'overtime_sheet']
+const TYPE_ORDER: TextDocumentType[] = ['quote', 'invoice', 'credit_note', 'purchase_order', 'delivery_note', 'equipment_list', 'order_confirmation', 'dunning_letter', 'overtime_sheet', 'letter']
 
 export default function DocumentTextsPage() {
   const t = useT()

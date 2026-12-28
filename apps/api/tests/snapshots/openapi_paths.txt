@@ -6,6 +6,7 @@ DELETE /company/bank-accounts/{bank_account_id}
 DELETE /company/document-texts/{text_id}
 DELETE /company/members/{membership_id}
 DELETE /dashboard
+DELETE /letters/{letter_id}
 DELETE /me/calendar/connections/{connection_id}
 DELETE /users/{user_id}
 GET /admin/users
@@ -130,6 +131,7 @@ GET /invoices/{doc_id}/reminder-draft
 GET /invoices/{doc_id}/reminder-letter
 GET /invoices/{doc_id}/text-options
 GET /invoices/{doc_id}/xrechnung.xml
+GET /letters/{letter_id}/pdf
 GET /locations
 GET /locations/{location_id}
 GET /locations/{location_id}/usage
@@ -145,6 +147,7 @@ GET /parties/{party_id}
 GET /parties/{party_id}/bookings
 GET /parties/{party_id}/children
 GET /parties/{party_id}/crew-roles
+GET /parties/{party_id}/letters
 GET /parties/{party_id}/resolved
 GET /parties/{party_id}/tax-ids
 GET /parties/{party_id}/tax-ids/{tax_id_id}/checks
@@ -491,6 +494,8 @@ POST /parties/{party_id}/contact-points
 POST /parties/{party_id}/crew-roles
 POST /parties/{party_id}/crew-roles/from-tag
 POST /parties/{party_id}/crew-roles/{role_id}/remove
+POST /parties/{party_id}/letters
+POST /parties/{party_id}/letters/preview
 POST /parties/{party_id}/reactivate
 POST /parties/{party_id}/tax-ids
 POST /parties/{party_id}/tax-ids/detect

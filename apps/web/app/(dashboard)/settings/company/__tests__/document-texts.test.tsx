@@ -46,7 +46,7 @@ describe('document texts', () => {
   it('has a tab for each document type and shows only the chosen one', async () => {
     render(<DocumentTextsPage />)
     const tabs = await screen.findAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Quotes', 'Invoices', 'Credit notes', 'Purchase orders', 'Delivery notes', 'Equipment lists', 'Order confirmations', 'Reminder letters', 'Overtime sheets'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['Quotes', 'Invoices', 'Credit notes', 'Purchase orders', 'Delivery notes', 'Equipment lists', 'Order confirmations', 'Reminder letters', 'Overtime sheets', 'Letters'])
     // Quotes first: its texts are on screen, the invoice's and the credit note's are not.
     expect(screen.getByRole('tab', { name: 'Quotes' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('textbox', { name: 'Email subject, English' })).toBeTruthy()

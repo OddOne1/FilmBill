@@ -16,11 +16,13 @@ export type PageTextKind = (typeof PAGE_TEXT_KINDS)[number]
 export type PageTexts = Record<PageTextKind, string | null>
 
 export function PageTextBoxes({
+  kinds = PAGE_TEXT_KINDS,
   options,
   own,
   onChange,
   words,
 }: {
+  kinds?: readonly PageTextKind[]
   options: TextOption[]
   own: PageTexts
   onChange: (kind: PageTextKind, value: string | null) => void
@@ -28,7 +30,7 @@ export function PageTextBoxes({
 }) {
   return (
     <>
-      {PAGE_TEXT_KINDS.map((kind) => {
+      {kinds.map((kind) => {
         const choices = options.filter((o) => o.kind === kind)
         const main = choices.find((o) => o.is_main)?.body ?? ''
         const value = own[kind] ?? main

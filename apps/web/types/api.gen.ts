@@ -7126,6 +7126,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/letters/{letter_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Letter */
+        delete: operations["delete_letter_letters__letter_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/letters/{letter_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Letter Pdf
+         * @description The file made then, byte for byte.
+         */
+        get: operations["letter_pdf_letters__letter_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/locations": {
         parameters: {
             query?: never;
@@ -7887,6 +7924,44 @@ export interface paths {
          * @description Retire the role. The row is kept; there is no DELETE.
          */
         post: operations["remove_crew_role_parties__party_id__crew_roles__role_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/parties/{party_id}/letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Letters */
+        get: operations["list_letters_parties__party_id__letters_get"];
+        put?: never;
+        /** Make Letter */
+        post: operations["make_letter_parties__party_id__letters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/parties/{party_id}/letters/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Letter
+         * @description The page as it would print, watermarked. Saves nothing.
+         */
+        post: operations["preview_letter_parties__party_id__letters_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18036,7 +18111,7 @@ export interface components {
              * Document Type
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
             /**
              * Kind
              * @enum {string}
@@ -18109,7 +18184,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
             /**
              * Kind
              * @default intro
@@ -20943,7 +21018,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
             /** Language */
             language: ("de" | "en") | null;
             /**
@@ -21041,7 +21116,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
             /** Locked Columns */
             locked_columns: ("description" | "amount" | "days" | "price" | "discount" | "vat")[];
             /** Required */
@@ -21055,6 +21130,28 @@ export interface components {
             columns: number;
             /** Row Mm */
             row_mm: number;
+        };
+        /** LetterIn */
+        LetterIn: {
+            /** Body */
+            body: string;
+            /**
+             * Closing
+             * @default
+             */
+            closing: string;
+            /**
+             * Document Date
+             * Format: date
+             */
+            document_date: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "de" | "en";
+            /** Subject */
+            subject: string;
         };
         /** LetterLayoutCreate */
         LetterLayoutCreate: {
@@ -21111,6 +21208,43 @@ export interface components {
             /** Theme Id */
             theme_id?: string | null;
         };
+        /**
+         * LetterList
+         * @description A contact's letters, and what a new one would start with.
+         */
+        LetterList: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "de" | "en";
+            /** Letters */
+            letters: components["schemas"]["LetterOut"][];
+            /** Texts */
+            texts: components["schemas"]["TextOption"][];
+        };
+        /** LetterOut */
+        LetterOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Document Date
+             * Format: date
+             */
+            document_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Language */
+            language: string;
+            /** Subject */
+            subject: string;
+        };
         /** LetterPage */
         LetterPage: {
             /**
@@ -21142,7 +21276,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
             /**
              * Head Style
              * @default letter
@@ -21165,7 +21299,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
             /** Language */
             language?: ("de" | "en") | null;
         };
@@ -27499,7 +27633,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet";
+            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
         };
         /** ThemeList */
         ThemeList: {
@@ -41226,6 +41360,71 @@ export interface operations {
             };
         };
     };
+    delete_letter_letters__letter_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    letter_pdf_letters__letter_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_locations_locations_get: {
         parameters: {
             query?: {
@@ -42673,6 +42872,116 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartyCrewRolesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_letters_parties__party_id__letters_get: {
+        parameters: {
+            query?: {
+                language?: ("de" | "en") | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_letter_parties__party_id__letters_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_letter_parties__party_id__letters_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */
