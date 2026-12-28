@@ -30,11 +30,14 @@ from .document_pdf import pdf_from_rendered
 DOC_TYPE = "overtime_sheet"
 
 
-def _recipient_party(db: Session, project: Project, sheet: OvertimeSheet) -> Optional[Party]:
+def _recipient_party(db: Session, project: Project, sheet: OvertimeSheet, invoice: Optional[Document]) -> Optional[Party]:
+    """The invoice's customer once the sheet is on one, else the stop's or the project's."""
     party_id = project.client_party_id
     if sheet.stop_id is not None:
         stop = db.get(ProjectStop, sheet.stop_id)
         party_id = (stop.client_party_id if stop is not None else None) or party_id
+    if invoice is not None:
+        party_id = invoice.party_id or party_id
     if party_id is None:
         return None
     return db.query(Party).filter(Party.id == party_id, Party.company_id == project.company_id).first()
@@ -69,12 +72,12 @@ def _groups(db: Session, sheet: OvertimeSheet) -> tuple[list[dict], list[date], 
 def page_data(db: Session, company: Company, project: Project, sheet: OvertimeSheet, user: Optional[User]) -> dict:
     if sheet.status != "approved":
         raise qs.QuoteConflict("Only an approved overtime sheet can be printed. Approve the sheet first.")
-    party = _recipient_party(db, project, sheet)
+    invoice = db.get(Document, sheet.invoice_id) if sheet.invoice_id else None
+    party = _recipient_party(db, project, sheet, invoice)
     language = delivery.language_for(company, project, party)
     recipient = qs.resolve_recipient(db, company, party) if party is not None else {}
     groups, days, total = _groups(db, sheet)
     stop = db.get(ProjectStop, sheet.stop_id) if sheet.stop_id else None
-    invoice = db.get(Document, sheet.invoice_id) if sheet.invoice_id else None
     contact = delivery._user_name(user)
     data = {
         "schema": 1, "type": DOC_TYPE, "language": language, "currency": sheet.currency, "draft": False,

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import uuid
 
+from apps.api.models.project import Project
+
 from .test_invoices_api import SERVICE_PERIOD, _fin, _patch
 from .test_quote_email import _address, _h, mailserver, queue_only, run_worker  # noqa: F401
 from .test_quotes_api import gotenberg_stub, s3, world  # noqa: F401
@@ -55,6 +57,9 @@ def test_the_invoice_mail_can_carry_the_sheet_behind_the_invoice(
     sheet = _approved_sheet(pg_client, world, crew)
     invoice = _draft_invoice(pg_client, world)
     _to_invoice(pg_client, world, crew, sheet, invoice)
+    project = world["db"].get(Project, uuid.UUID(crew["project_id"]))
+    project.client_party_id = None
+    world["db"].commit()
     listed = pg_client.get(f"/invoices/{invoice['id']}/overtime-sheets", headers=_h(world)).json()
     assert [s["id"] for s in listed] == [sheet["id"]]
     other = _draft_invoice(pg_client, world)  # an approved sheet, but not on this one
@@ -78,3 +83,5 @@ def test_the_invoice_mail_can_carry_the_sheet_behind_the_invoice(
     assert second.get_filename().startswith(("Ueberstundennachweis-", "Overtime-sheet-"))
     assert second.get_content().startswith(b"%PDF")
     assert b"Anna Huber" in gotenberg_stub["pages"][-1]
+    # Addressed to whoever is billed, though the project itself names no customer.
+    assert world["orf"].name in gotenberg_stub["pages"][-1].decode()
