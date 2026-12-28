@@ -1367,6 +1367,7 @@
     ],
     "doc_types": [
       {
+        "absent_blocks": [],
         "absent_columns": [],
         "doc_type": "quote",
         "locked_columns": [],
@@ -1596,6 +1597,7 @@
         ]
       },
       {
+        "absent_blocks": [],
         "absent_columns": [],
         "doc_type": "invoice",
         "locked_columns": [
@@ -1832,6 +1834,7 @@
         ]
       },
       {
+        "absent_blocks": [],
         "absent_columns": [],
         "doc_type": "credit_note",
         "locked_columns": [
@@ -2068,6 +2071,7 @@
         ]
       },
       {
+        "absent_blocks": [],
         "absent_columns": [
           "description",
           "days",
@@ -2210,6 +2214,295 @@
               "size_pt": null
             },
             "type": "payment_block"
+          },
+          {
+            "id": "d-closing_text",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "closing_text"
+          },
+          {
+            "id": "d-footer_columns",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "footer_columns"
+          }
+        ]
+      },
+      {
+        "absent_blocks": [
+          "correction_note",
+          "billing_line",
+          "totals",
+          "legal_notes",
+          "payment_block",
+          "custom_text"
+        ],
+        "absent_columns": [
+          "days",
+          "price",
+          "discount",
+          "vat"
+        ],
+        "doc_type": "delivery_note",
+        "locked_columns": [
+          "amount"
+        ],
+        "required": [
+          "letterhead",
+          "document_title",
+          "items_table"
+        ],
+        "standard_blocks": [
+          {
+            "id": "d-letterhead",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "letterhead"
+          },
+          {
+            "id": "d-document_title",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "document_title"
+          },
+          {
+            "id": "d-intro_text",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "intro_text"
+          },
+          {
+            "id": "d-items_table",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "items_table"
+          },
+          {
+            "id": "d-closing_text",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "closing_text"
+          },
+          {
+            "id": "d-signature",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "signature"
+          },
+          {
+            "id": "d-footer_columns",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "footer_columns"
+          }
+        ]
+      },
+      {
+        "absent_blocks": [
+          "correction_note",
+          "billing_line",
+          "totals",
+          "legal_notes",
+          "payment_block",
+          "custom_text",
+          "signature"
+        ],
+        "absent_columns": [
+          "days",
+          "price",
+          "discount",
+          "vat"
+        ],
+        "doc_type": "equipment_list",
+        "locked_columns": [
+          "amount"
+        ],
+        "required": [
+          "letterhead",
+          "document_title",
+          "items_table"
+        ],
+        "standard_blocks": [
+          {
+            "id": "d-letterhead",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "letterhead"
+          },
+          {
+            "id": "d-document_title",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "document_title"
+          },
+          {
+            "id": "d-intro_text",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "intro_text"
+          },
+          {
+            "id": "d-items_table",
+            "place": null,
+            "settings": {
+              "align": null,
+              "column_order": null,
+              "hidden_columns": null,
+              "logo_asset_id": null,
+              "logo_crop_bottom": null,
+              "logo_crop_left": null,
+              "logo_crop_right": null,
+              "logo_crop_top": null,
+              "logo_fit": null,
+              "separate": null,
+              "size_pt": null
+            },
+            "type": "items_table"
           },
           {
             "id": "d-closing_text",
