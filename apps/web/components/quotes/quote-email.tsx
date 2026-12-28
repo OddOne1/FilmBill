@@ -155,6 +155,8 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
   addAll = false,
   toHint,
   description,
+  extra,
+  extraWhy,
 }: {
   quote: T
   open: boolean
@@ -170,6 +172,10 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
   toHint?: string
   /** What the window says under its title; the default describes a finalized document. */
   description?: string
+  /** Fields of the caller's own, above the message's attachment line. */
+  extra?: React.ReactNode
+  /** Why the caller's own fields stop the send, if they do (17c). */
+  extraWhy?: string | null
 }) {
   const t = useT()
   const intl = useIntlLocale()
@@ -270,7 +276,7 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
           ? t('qe.whyBody')
           : earlier.length > 0 && !again
             ? t('qe.whyAgain', { noun: nounLabel })
-            : null
+            : (extraWhy ?? null)
 
   const addable = (draft?.suggestions ?? []).filter((s) => !recipients.some((r) => r.toLowerCase() === s.address.toLowerCase()))
 
@@ -376,6 +382,7 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
           {/* Tall from the start (about ten lines) and growing with the text; `cn` so the field's own h-8 does not win. */}
           <AutoGrowTextarea aria-label={t('qe.messageLabel')} className={cn(fieldClass, 'h-auto min-h-[15rem] resize-y py-2 leading-relaxed')} value={body} onChange={(e) => setBody(e.target.value)} />
         </Field>
+        {extra}
         {draft && (
           <p className="text-xs text-text-secondary" data-testid="email-attachment">
             {t('qe.attached')}<span className="font-mono text-text-primary">{draft.attachment_name}</span> · {size(draft.attachment_bytes)}

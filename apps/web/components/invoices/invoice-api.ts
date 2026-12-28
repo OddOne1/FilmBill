@@ -141,6 +141,10 @@ export type OverdueInvoice = S['OverdueInvoice']
 export type DunningSettings = S['DunningSettingsOut']
 
 export const dunningApi = {
+  letterDraft: (id: string, level: number) => api.get<S['ReminderLetterDraft']>(`/invoices/${id}/reminder-letter?level=${level}`),
+  letterPreview: (id: string, level: number, letter: S['ReminderLetterIn']) =>
+    api.postForBlob(`/invoices/${id}/reminder-letter/preview`, { ...letter, level }),
+  sentLetter: (noticeId: string) => api.download(`/dunning/notices/${noticeId}/letter`),
   overdue: () => api.get<S['OverdueList']>('/dunning/overdue'),
   settings: () => api.get<DunningSettings>('/dunning/settings'),
   saveSettings: (body: S['DunningSettingsIn']) => api.put<DunningSettings>('/dunning/settings', body),
@@ -154,11 +158,12 @@ export type ReminderTarget = { id: string; number?: string | null }
  * as an invoice's own email, with the reminder's words, and the invoice's
  * stored PDF attached.
  */
-export function reminderEmailApi(level: number): EmailApi<ReminderTarget> {
+export function reminderEmailApi(level: number, letter?: () => S['ReminderLetterIn'] | null): EmailApi<ReminderTarget> {
   return {
     emailDraft: (id) => api.get<S['EmailDraft']>(`/invoices/${id}/reminder-draft?level=${level}`),
     sendEmail: async (id, body) => {
-      await api.post<S['ReminderQueued']>(`/invoices/${id}/send-reminder`, { ...body, level })
+      const attached = letter?.() ?? null
+      await api.post<S['ReminderQueued']>(`/invoices/${id}/send-reminder`, { ...body, level, ...(attached ? { letter: attached } : {}) })
       return { id }
     },
     pdf: (id) => invoiceApi.pdf(id),

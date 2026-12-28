@@ -101,6 +101,7 @@ GET /documents/mail/layouts
 GET /documents/mail/layouts/{mail_id}
 GET /documents/themes
 GET /documents/themes/{theme_id}
+GET /dunning/notices/{notice_id}/letter
 GET /dunning/overdue
 GET /dunning/settings
 GET /email-settings
@@ -125,6 +126,7 @@ GET /invoices/{doc_id}/pdf
 GET /invoices/{doc_id}/pick-options
 GET /invoices/{doc_id}/preview
 GET /invoices/{doc_id}/reminder-draft
+GET /invoices/{doc_id}/reminder-letter
 GET /invoices/{doc_id}/text-options
 GET /invoices/{doc_id}/xrechnung.xml
 GET /locations
@@ -463,6 +465,7 @@ POST /invoices/{doc_id}/move
 POST /invoices/{doc_id}/payments
 POST /invoices/{doc_id}/payments/{payment_id}/void
 POST /invoices/{doc_id}/recurring
+POST /invoices/{doc_id}/reminder-letter/preview
 POST /invoices/{doc_id}/send-email
 POST /invoices/{doc_id}/send-reminder
 POST /locations

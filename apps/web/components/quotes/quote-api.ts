@@ -35,7 +35,7 @@ export type EmailOut = S['EmailOut']
 export type TextKind = S['DocumentTextOut']['kind']
 export type TextOption = S['TextOption']
 /** The three kinds of document whose wording a company can set (I2 added the last two). */
-export type TextDocumentType = 'quote' | 'invoice' | 'credit_note' | 'purchase_order' | 'delivery_note' | 'equipment_list' | 'order_confirmation'
+export type TextDocumentType = 'quote' | 'invoice' | 'credit_note' | 'purchase_order' | 'delivery_note' | 'equipment_list' | 'order_confirmation' | 'dunning_letter'
 export type TreeNode = S['TreeNode']
 export type LinkedBudget = S['LinkedBudget']
 export type PaymentTermsChoice = QuoteDetail['payment_terms_choice']

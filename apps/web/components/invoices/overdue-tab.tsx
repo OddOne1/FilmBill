@@ -14,6 +14,8 @@ import { useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
 import { dunningApi, reminderEmailApi, shortDate, type DunningSettings, type OverdueInvoice } from './invoice-api'
+import { ReminderLetterFields, letterBody, letterDateOk, newLetterChoice } from './reminder-letter'
+import { saveBlob } from '@/lib/save-file'
 
 const LEVEL_KEYS = ['ov.level0', 'ov.level1', 'ov.level2', 'ov.level3'] as const
 
@@ -37,6 +39,23 @@ export function OverdueTab() {
   const [error, setError] = React.useState<string | null>(null)
   const [sending, setSending] = React.useState<{ row: OverdueInvoice; level: number } | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
+  const [letter, setLetter] = React.useState(newLetterChoice)
+  const letterRef = React.useRef(letter)
+  letterRef.current = letter
+  // One object per window: the composer reads the draft again whenever it changes, over what was typed.
+  const emailApi = React.useMemo(
+    () => (sending ? reminderEmailApi(sending.level, () => (letterRef.current.attach ? letterBody(letterRef.current) : null)) : null),
+    [sending],
+  )
+
+  const downloadLetter = async (row: OverdueInvoice) => {
+    if (!row.last_letter_id) return
+    try {
+      saveBlob(await dunningApi.sentLetter(row.last_letter_id), `reminder-${row.number ?? row.id}.pdf`)
+    } catch (e) {
+      setError(errorText(e, t('ov.letter.failed')))
+    }
+  }
 
   const load = React.useCallback(async () => {
     try {
@@ -102,6 +121,11 @@ export function OverdueTab() {
                     <td data-wide className="pl-4 text-xs text-text-secondary max-md:pl-0">
                       {t(LEVEL_KEYS[r.level] as MessageKey)}
                       {r.last_sent_at ? ` · ${shortDate(r.last_sent_at.slice(0, 10))}` : ''}
+                      {r.last_letter_id && (
+                        <button type="button" data-testid="sent-letter" onClick={() => void downloadLetter(r)} className="ml-1 text-accent hover:underline">
+                          {t('ov.letter.last')}
+                        </button>
+                      )}
                       {r.suggested_level ? (
                         <span className="ml-1 rounded bg-status-warning/15 px-1 text-status-warning" data-testid="reminder-due">
                           {t('ov.due', { level: r.suggested_level })}
@@ -115,7 +139,10 @@ export function OverdueTab() {
                         className={cn('h-7 px-2 text-xs')}
                         disabled={!canSend}
                         title={canSend ? undefined : WORDS.noEdit}
-                        onClick={() => setSending({ row: r, level })}
+                        onClick={() => {
+                          setLetter(newLetterChoice())
+                          setSending({ row: r, level })
+                        }}
                         data-testid="send-reminder"
                       >
                         <Mail className="h-3.5 w-3.5" /> {t('ov.send', { level })}
@@ -133,14 +160,16 @@ export function OverdueTab() {
           )}
         </div>
       )}
-      {sending && (
+      {sending && emailApi && (
         <EmailComposer
           key={`${sending.row.id}-${sending.level}`}
           quote={{ id: sending.row.id, number: sending.row.number }}
           open
           onOpenChange={(o) => !o && setSending(null)}
           noun="reminder"
-          emailApi={reminderEmailApi(sending.level)}
+          emailApi={emailApi}
+          extra={<ReminderLetterFields invoiceId={sending.row.id} level={sending.level} value={letter} onChange={setLetter} />}
+          extraWhy={letter.attach && !letterDateOk(letter) ? t('ov.letter.needsDate') : null}
           description={t('ov.emailDescription', { level: sending.level })}
           onQueued={() => {
             setSending(null)

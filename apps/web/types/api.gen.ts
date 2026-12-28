@@ -6066,6 +6066,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dunning/notices/{notice_id}/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sent Letter
+         * @description The letter that went with a sent reminder, byte for byte.
+         */
+        get: operations["sent_letter_dunning_notices__notice_id__letter_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dunning/overdue": {
         parameters: {
             query?: never;
@@ -6958,6 +6978,46 @@ export interface paths {
         get: operations["reminder_draft_invoices__doc_id__reminder_draft_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{doc_id}/reminder-letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reminder Letter Draft
+         * @description The payment date and texts a letter would start with. Writes nothing.
+         */
+        get: operations["reminder_letter_draft_invoices__doc_id__reminder_letter_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{doc_id}/reminder-letter/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reminder Letter Preview
+         * @description The letter as a PDF, to look at or to post. Stores and sends nothing.
+         */
+        post: operations["reminder_letter_preview_invoices__doc_id__reminder_letter_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17936,7 +17996,7 @@ export interface components {
              * Document Type
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
             /**
              * Kind
              * @enum {string}
@@ -18009,7 +18069,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
             /**
              * Kind
              * @default intro
@@ -20830,7 +20890,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
             /** Language */
             language: ("de" | "en") | null;
             /**
@@ -20928,7 +20988,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
             /** Locked Columns */
             locked_columns: ("description" | "amount" | "days" | "price" | "discount" | "vat")[];
             /** Required */
@@ -21029,7 +21089,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
             /**
              * Head Style
              * @default letter
@@ -21052,7 +21112,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
             /** Language */
             language?: ("de" | "en") | null;
         };
@@ -22776,6 +22836,8 @@ export interface components {
             id: string;
             /** Interest */
             interest?: string | null;
+            /** Last Letter Id */
+            last_letter_id?: string | null;
             /** Last Sent At */
             last_sent_at?: string | null;
             /** Level */
@@ -25277,6 +25339,45 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /**
+         * ReminderLetterDraft
+         * @description What a letter for this invoice and level would start with.
+         */
+        ReminderLetterDraft: {
+            /**
+             * Pay By
+             * Format: date
+             */
+            pay_by: string;
+            /** Texts */
+            texts: components["schemas"]["TextOption"][];
+        };
+        /** ReminderLetterIn */
+        ReminderLetterIn: {
+            /** Closing Text */
+            closing_text?: string | null;
+            /** Intro Text */
+            intro_text?: string | null;
+            /**
+             * Pay By
+             * Format: date
+             */
+            pay_by: string;
+        };
+        /** ReminderLetterPreview */
+        ReminderLetterPreview: {
+            /** Closing Text */
+            closing_text?: string | null;
+            /** Intro Text */
+            intro_text?: string | null;
+            /** Level */
+            level: number;
+            /**
+             * Pay By
+             * Format: date
+             */
+            pay_by: string;
+        };
         /** ReminderQueued */
         ReminderQueued: {
             /**
@@ -25296,6 +25397,7 @@ export interface components {
              * @default false
              */
             copy_to_me: boolean;
+            letter?: components["schemas"]["ReminderLetterIn"] | null;
             /** Level */
             level: number;
             /**
@@ -27342,7 +27444,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation";
+            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter";
         };
         /** ThemeList */
         ThemeList: {
@@ -39138,6 +39240,40 @@ export interface operations {
             };
         };
     };
+    sent_letter_dunning_notices__notice_id__letter_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                notice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_overdue_dunning_overdue_get: {
         parameters: {
             query?: never;
@@ -40775,6 +40911,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reminder_letter_draft_invoices__doc_id__reminder_letter_get: {
+        parameters: {
+            query: {
+                level: number;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderLetterDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reminder_letter_preview_invoices__doc_id__reminder_letter_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderLetterPreview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */
