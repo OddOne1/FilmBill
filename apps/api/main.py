@@ -43,6 +43,8 @@ from .routers import (
     projects,
     deliverables,
     delivery_notes,
+    letters,
+    order_confirmations,
     purchase_orders,
     dunning,
     invoices,
@@ -161,6 +163,8 @@ app.include_router(recurring.router)
 app.include_router(deliverables.router)
 app.include_router(purchase_orders.router)
 app.include_router(delivery_notes.router)
+app.include_router(letters.router)
+app.include_router(order_confirmations.router)
 app.include_router(invoices.invoices_router)
 app.include_router(invoices.credit_notes_router)
 app.include_router(catalog.router)

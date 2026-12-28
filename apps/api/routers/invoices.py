@@ -35,6 +35,7 @@ from ..middleware.company import Membership, require
 from ..models.document import Document, DocumentVersion
 from ..models.project import ProjectStop
 from ..schemas.invoice import (
+    InvoiceOvertimeSheet,
     BillingItemIn,
     BillingItemOut,
     BillingItemPatch,
@@ -75,6 +76,7 @@ from ..schemas.quote import (
     SendEmailRequest,
 )
 from ..services import audit, billing_plan_service as plans, einvoice_service, invoice_service as inv, quote_service as service
+from ..services import overtime_pdf_service as overtime_pdf
 from ..services.document_pdf import pdf_from_rendered
 from ..services.pdf_service import PdfRenderError
 from . import quotes as base
@@ -413,6 +415,14 @@ def build(prefix: str, doc_type: str, tag: str) -> APIRouter:
     def email_draft(doc_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
         """The composer's starting point. Sends nothing, writes nothing."""
         return base.email_draft_for(db, membership, _doc(db, membership, doc_id, doc_type))
+
+    if doc_type == service.INVOICE:
+
+        @router.get(item + "/overtime-sheets", response_model=list[InvoiceOvertimeSheet], name="invoice_overtime_sheets")
+        def overtime_sheets(doc_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+            """The approved overtime sheets on this invoice, which can be attached when it is sent."""
+            doc = _doc(db, membership, doc_id, doc_type)
+            return [InvoiceOvertimeSheet(id=s.id, title=s.title) for s in overtime_pdf.sheets_on(db, doc)]
 
     @router.post(item + "/send-email", response_model=InvoiceDetail, status_code=status.HTTP_202_ACCEPTED, name=f"send_email_{doc_type}")
     def send_email(

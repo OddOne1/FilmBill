@@ -206,7 +206,8 @@ def _meta_rows(data: dict, lang: str) -> list[tuple[str, str]]:
             number = f"{number} · {L.label('version', lang, n=str(data['version']))}"
         number_key = {
             "invoice": "number_invoice", "credit_note": "number_credit_note", "purchase_order": "number_purchase_order",
-            "delivery_note": "number_delivery_note",
+            "delivery_note": "number_delivery_note", "order_confirmation": "number_order_confirmation",
+            "dunning_letter": "number_invoice",
         }.get(kind, "number")
         rows.append((L.label(number_key, lang), number))
     if data.get("document_date"):
@@ -219,8 +220,10 @@ def _meta_rows(data: dict, lang: str) -> list[tuple[str, str]]:
     if kind == "credit_note" and corrects.get("number"):
         rows.append((L.label("corrects", lang), str(corrects["number"])))
     quote_ref = data.get("quote_ref") or {}
-    if kind == "invoice" and quote_ref.get("number"):
+    if kind in ("invoice", "order_confirmation") and quote_ref.get("number"):
         rows.append((L.label("quote_ref", lang), str(quote_ref["number"])))
+    if kind == "overtime_sheet" and data.get("invoice_ref"):
+        rows.append((L.label("col_invoice", lang), str(data["invoice_ref"])))
     period = data.get("service_period") or []
     if len(period) == 2 and period[0]:
         start, end = L.fmt_date(period[0], lang), L.fmt_date(period[1] or period[0], lang)

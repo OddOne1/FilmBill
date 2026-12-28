@@ -360,7 +360,7 @@ describe('Time tab: the overtime sheet', () => {
     fireEvent.click(screen.getByTestId('time-sheet-add'))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/time/overtime/sheets/sh1/invoice', { invoice_id: 'i1' }))
     const done = await screen.findByTestId('time-sheet-invoiced')
-    expect(done).toHaveTextContent('on a draft invoice')
+    expect(done).toHaveTextContent('on this invoice')
     expect(screen.queryByTestId('time-sheet-reopen')).toBeNull()
   })
 

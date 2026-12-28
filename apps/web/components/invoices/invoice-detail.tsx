@@ -22,6 +22,7 @@ import { LanguageSelect, PaymentTerms, ScaledPreview, Totals } from '../quotes/q
 import type { DocumentApi, QuoteDetail } from '../quotes/quote-api'
 import { EmailComposer, EmailsPanel } from '../quotes/quote-email'
 import { InvoiceStatusBadge } from './invoices-list'
+import { useOvertimeAttachments } from './overtime-attach'
 import { RepeatPanel } from './recurring'
 import { CreditNoteDialog, FinalizeInvoiceDialog, PaymentDialog, VoidPaymentDialog } from './invoice-dialogs'
 import { cn } from '@/lib/utils'
@@ -76,6 +77,7 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
   const [dialog, setDialog] = React.useState<null | 'finalize' | 'sent' | 'pay' | 'credit' | 'email' | 'delete'>(null)
   const [voiding, setVoiding] = React.useState<Payment | null>(null)
   const [sentNote, setSentNote] = React.useState('')
+  const overtime = useOvertimeAttachments(docApi, kind === 'invoice' && dialog === 'email' ? documentId : null)
 
   // While a mail is waiting for the worker, ask again every few seconds until
   // it is sent or failed (the quote's rule, Q3). Stops after five minutes; the
@@ -515,7 +517,8 @@ export function InvoiceDetailScreen({ kind, documentId }: { kind: DocKind; docum
         <EmailComposer
           quote={doc}
           noun={noun}
-          emailApi={docApi}
+          emailApi={overtime.emailApi}
+          extra={overtime.extra}
           open
           onOpenChange={(o) => !o && setDialog(null)}
           onQueued={(queued) => setDoc(queued)}

@@ -679,4 +679,6 @@ export type CalendarConnection = Schemas['CalendarConnectionOut']
 // DD6: delivery notes and equipment lists.
 export type DeliveryNote = Schemas['DeliveryNoteOut']
 export type DeliveryNoteList = Schemas['DeliveryNoteList']
+export type OrderConfirmation = Schemas['OrderConfirmationOut']
+export type OrderConfirmationList = Schemas['OrderConfirmationList']
 export type DeliveryNoteDraft = Schemas['DeliveryNoteDraft']

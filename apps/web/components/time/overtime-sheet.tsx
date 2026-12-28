@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { useT } from '@/components/shared/i18n-provider'
+import { saveBlob } from '@/lib/save-file'
 import type { InvoiceTarget, OvertimeOpen, Project, SheetDetail, SheetInvoiced } from '@/types'
 import { hm } from './hours'
 
@@ -452,6 +453,17 @@ function SheetCard({
               </span>
             )}
           </>
+        )}
+        {approved && (
+          <button
+            type="button"
+            data-testid="time-sheet-pdf"
+            disabled={busy}
+            onClick={() => void run(async () => saveBlob(await api.download(`${base}/pdf`), 'overtime-sheet.pdf'), t('tt.sh.pdfFailed'))}
+            className="rounded-md border border-border px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50"
+          >
+            {t('tt.sh.pdf')}
+          </button>
         )}
         {approved && !invoiced && (
           <button

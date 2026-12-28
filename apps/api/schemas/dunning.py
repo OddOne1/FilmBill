@@ -9,6 +9,8 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .quote import TextOption
+
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -46,6 +48,26 @@ class OverdueInvoice(BaseModel):
     suggested_level: Optional[int] = None
     #: The interest the text of reminder 2 and 3 would name, or null.
     interest: Optional[str] = None
+    #: The reminder whose letter can be downloaded: the last one sent, if it had one.
+    last_letter_id: Optional[uuid.UUID] = None
+
+
+class ReminderLetterIn(_Strict):
+    pay_by: date
+    #: Null follows the preset text; "" prints nothing.
+    intro_text: Optional[str] = Field(default=None, max_length=5000)
+    closing_text: Optional[str] = Field(default=None, max_length=5000)
+
+
+class ReminderLetterPreview(ReminderLetterIn):
+    level: int = Field(ge=1, le=3)
+
+
+class ReminderLetterDraft(BaseModel):
+    """What a letter for this invoice and level would start with."""
+
+    pay_by: date
+    texts: list[TextOption]
 
 
 class OverdueList(BaseModel):
@@ -61,6 +83,8 @@ class ReminderSendRequest(_Strict):
     body: str = Field(max_length=20000)
     copy_to_me: bool = False
     send_again: bool = False
+    #: DD6c: attach a reminder letter too. Null sends the invoice's PDF only.
+    letter: Optional[ReminderLetterIn] = None
 
 
 class ReminderQueued(BaseModel):

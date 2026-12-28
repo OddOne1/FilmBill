@@ -99,7 +99,7 @@ PDF_CHANGED = (
     "The stored PDF of this quote no longer matches the file made at finalize. "
     "Do not send it; tell your administrator."
 )
-TEXT_TYPES = ("quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list")
+TEXT_TYPES = ("quote", "invoice", "credit_note", "purchase_order", "delivery_note", "equipment_list", "order_confirmation", "dunning_letter", "overtime_sheet", "letter")
 
 
 def _not_found():
@@ -923,6 +923,18 @@ def queue_email_for(
     three document types. The caller builds the answer."""
     from ..tasks.celery_app import send_task_safe
     from ..tasks.email_tasks import send_document_email
+    from ..services import overtime_pdf_service
+
+    extras = []
+    if body.overtime_sheet_ids:
+        if doc.type != service.INVOICE:
+            raise HTTPException(status_code=422, detail="Overtime sheets can only be sent with an invoice.")
+        extras = _run(
+            db,
+            lambda: overtime_pdf_service.store_for_sending(
+                db, membership.company, doc, body.overtime_sheet_ids, membership.user
+            ),
+        )
 
     job = _run(
         db,
@@ -933,7 +945,7 @@ def queue_email_for(
     )
     # After the commit: the worker must find the document in the state it was
     # checked in. The dispatcher writes the `queued` mail-log row.
-    send_task_safe(send_document_email, ", ".join(job["to"]), **job)
+    send_task_safe(send_document_email, ", ".join(job["to"]), **job, **({"extras": extras} if extras else {}))
     db.refresh(doc)
 
 

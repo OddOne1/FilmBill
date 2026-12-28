@@ -6066,6 +6066,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dunning/notices/{notice_id}/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sent Letter
+         * @description The letter that went with a sent reminder, byte for byte.
+         */
+        get: operations["sent_letter_dunning_notices__notice_id__letter_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dunning/overdue": {
         parameters: {
             query?: never;
@@ -6834,6 +6854,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invoices/{doc_id}/overtime-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Invoice Overtime Sheets
+         * @description The approved overtime sheets on this invoice, which can be attached when it is sent.
+         */
+        get: operations["invoice_overtime_sheets_invoices__doc_id__overtime_sheets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{doc_id}/payments": {
         parameters: {
             query?: never;
@@ -6964,6 +7004,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invoices/{doc_id}/reminder-letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reminder Letter Draft
+         * @description The payment date and texts a letter would start with. Writes nothing.
+         */
+        get: operations["reminder_letter_draft_invoices__doc_id__reminder_letter_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{doc_id}/reminder-letter/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reminder Letter Preview
+         * @description The letter as a PDF, to look at or to post. Stores and sends nothing.
+         */
+        post: operations["reminder_letter_preview_invoices__doc_id__reminder_letter_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{doc_id}/send-email": {
         parameters: {
             query?: never;
@@ -7038,6 +7118,43 @@ export interface paths {
          * @description The XRechnung file made for a customer with a Leitweg-ID.
          */
         get: operations["xrechnung_xml_invoice_invoices__doc_id__xrechnung_xml_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/letters/{letter_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Letter */
+        delete: operations["delete_letter_letters__letter_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/letters/{letter_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Letter Pdf
+         * @description The file made then, byte for byte.
+         */
+        get: operations["letter_pdf_letters__letter_id__pdf_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7505,6 +7622,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/order-confirmations/{confirmation_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Confirmation */
+        post: operations["cancel_confirmation_order_confirmations__confirmation_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/order-confirmations/{confirmation_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confirmation Pdf
+         * @description The file made at issue, byte for byte.
+         */
+        get: operations["confirmation_pdf_order_confirmations__confirmation_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/parties": {
         parameters: {
             query?: never;
@@ -7770,6 +7924,44 @@ export interface paths {
          * @description Retire the role. The row is kept; there is no DELETE.
          */
         post: operations["remove_crew_role_parties__party_id__crew_roles__role_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/parties/{party_id}/letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Letters */
+        get: operations["list_letters_parties__party_id__letters_get"];
+        put?: never;
+        /** Make Letter */
+        post: operations["make_letter_parties__party_id__letters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/parties/{party_id}/letters/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Letter
+         * @description The page as it would print, watermarked. Saves nothing.
+         */
+        post: operations["preview_letter_parties__party_id__letters_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10075,6 +10267,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sheet Pdf
+         * @description The approved sheet as a page, to hand to the customer.
+         */
+        get: operations["sheet_pdf_projects__project_id__time_overtime_sheets__overtime_sheet_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/rate": {
         parameters: {
             query?: never;
@@ -10800,6 +11012,47 @@ export interface paths {
         put?: never;
         /** New Version */
         post: operations["new_version_quotes__quote_id__new_version_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/order-confirmations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Confirmations */
+        get: operations["list_confirmations_quotes__quote_id__order_confirmations_get"];
+        put?: never;
+        /**
+         * Make Confirmation
+         * @description Number, print and store the confirmation of an accepted quote.
+         */
+        post: operations["make_confirmation_quotes__quote_id__order_confirmations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{quote_id}/order-confirmations/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Confirmation
+         * @description The page as it would print, watermarked and without a number. Saves nothing.
+         */
+        post: operations["preview_confirmation_quotes__quote_id__order_confirmations_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17858,7 +18111,7 @@ export interface components {
              * Document Type
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
             /**
              * Kind
              * @enum {string}
@@ -17931,7 +18184,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
+            document_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
             /**
              * Kind
              * @default intro
@@ -19999,6 +20252,19 @@ export interface components {
             /** Documents */
             documents: components["schemas"]["InvoiceSummary"][];
         };
+        /**
+         * InvoiceOvertimeSheet
+         * @description An approved overtime sheet on an invoice, which can be attached to its mail (DD6d).
+         */
+        InvoiceOvertimeSheet: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
         /** InvoiceSummary */
         InvoiceSummary: {
             /** Budget Id */
@@ -20752,7 +21018,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
             /** Language */
             language: ("de" | "en") | null;
             /**
@@ -20850,7 +21116,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
             /** Locked Columns */
             locked_columns: ("description" | "amount" | "days" | "price" | "discount" | "vat")[];
             /** Required */
@@ -20864,6 +21130,28 @@ export interface components {
             columns: number;
             /** Row Mm */
             row_mm: number;
+        };
+        /** LetterIn */
+        LetterIn: {
+            /** Body */
+            body: string;
+            /**
+             * Closing
+             * @default
+             */
+            closing: string;
+            /**
+             * Document Date
+             * Format: date
+             */
+            document_date: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "de" | "en";
+            /** Subject */
+            subject: string;
         };
         /** LetterLayoutCreate */
         LetterLayoutCreate: {
@@ -20920,6 +21208,43 @@ export interface components {
             /** Theme Id */
             theme_id?: string | null;
         };
+        /**
+         * LetterList
+         * @description A contact's letters, and what a new one would start with.
+         */
+        LetterList: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "de" | "en";
+            /** Letters */
+            letters: components["schemas"]["LetterOut"][];
+            /** Texts */
+            texts: components["schemas"]["TextOption"][];
+        };
+        /** LetterOut */
+        LetterOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Document Date
+             * Format: date
+             */
+            document_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Language */
+            language: string;
+            /** Subject */
+            subject: string;
+        };
         /** LetterPage */
         LetterPage: {
             /**
@@ -20951,7 +21276,7 @@ export interface components {
              * @default quote
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
             /**
              * Head Style
              * @default letter
@@ -20974,7 +21299,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list";
+            doc_type: "quote" | "invoice" | "credit_note" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
             /** Language */
             language?: ("de" | "en") | null;
         };
@@ -22608,6 +22933,65 @@ export interface components {
             /** Last Date */
             last_date?: string | null;
         };
+        /** OrderConfirmationCancel */
+        OrderConfirmationCancel: {
+            /** Reason */
+            reason: string;
+        };
+        /** OrderConfirmationIn */
+        OrderConfirmationIn: {
+            /** Closing Text */
+            closing_text?: string | null;
+            /**
+             * Document Date
+             * Format: date
+             */
+            document_date: string;
+            /** Intro Text */
+            intro_text?: string | null;
+        };
+        /**
+         * OrderConfirmationList
+         * @description What a quote has, and what a new confirmation would start with.
+         */
+        OrderConfirmationList: {
+            /** Can Create */
+            can_create: boolean;
+            /** Order Confirmations */
+            order_confirmations: components["schemas"]["OrderConfirmationOut"][];
+            /**
+             * Texts
+             * @default []
+             */
+            texts: components["schemas"]["TextOption"][];
+        };
+        /** OrderConfirmationOut */
+        OrderConfirmationOut: {
+            /** Cancel Reason */
+            cancel_reason?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Document Date
+             * Format: date
+             */
+            document_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "issued" | "cancelled";
+        };
         /** OutOfOrder */
         OutOfOrder: {
             /** Latest Date */
@@ -22639,6 +23023,8 @@ export interface components {
             id: string;
             /** Interest */
             interest?: string | null;
+            /** Last Letter Id */
+            last_letter_id?: string | null;
             /** Last Sent At */
             last_sent_at?: string | null;
             /** Level */
@@ -25140,6 +25526,45 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /**
+         * ReminderLetterDraft
+         * @description What a letter for this invoice and level would start with.
+         */
+        ReminderLetterDraft: {
+            /**
+             * Pay By
+             * Format: date
+             */
+            pay_by: string;
+            /** Texts */
+            texts: components["schemas"]["TextOption"][];
+        };
+        /** ReminderLetterIn */
+        ReminderLetterIn: {
+            /** Closing Text */
+            closing_text?: string | null;
+            /** Intro Text */
+            intro_text?: string | null;
+            /**
+             * Pay By
+             * Format: date
+             */
+            pay_by: string;
+        };
+        /** ReminderLetterPreview */
+        ReminderLetterPreview: {
+            /** Closing Text */
+            closing_text?: string | null;
+            /** Intro Text */
+            intro_text?: string | null;
+            /** Level */
+            level: number;
+            /**
+             * Pay By
+             * Format: date
+             */
+            pay_by: string;
+        };
         /** ReminderQueued */
         ReminderQueued: {
             /**
@@ -25159,6 +25584,7 @@ export interface components {
              * @default false
              */
             copy_to_me: boolean;
+            letter?: components["schemas"]["ReminderLetterIn"] | null;
             /** Level */
             level: number;
             /**
@@ -25722,6 +26148,8 @@ export interface components {
              * @default false
              */
             copy_to_me: boolean;
+            /** Overtime Sheet Ids */
+            overtime_sheet_ids?: string[];
             /**
              * Send Again
              * @default false
@@ -27205,7 +27633,7 @@ export interface components {
              * Doc Type
              * @enum {string}
              */
-            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order" | "delivery_note" | "equipment_list";
+            doc_type: "quote" | "invoice" | "credit_note" | "call_sheet" | "purchase_order" | "delivery_note" | "equipment_list" | "order_confirmation" | "dunning_letter" | "overtime_sheet" | "letter";
         };
         /** ThemeList */
         ThemeList: {
@@ -39001,6 +39429,40 @@ export interface operations {
             };
         };
     };
+    sent_letter_dunning_notices__notice_id__letter_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                notice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_overdue_dunning_overdue_get: {
         parameters: {
             query?: never;
@@ -40400,6 +40862,39 @@ export interface operations {
             };
         };
     };
+    invoice_overtime_sheets_invoices__doc_id__overtime_sheets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceOvertimeSheet"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_payment_invoices__doc_id__payments_post: {
         parameters: {
             query?: never;
@@ -40651,6 +41146,79 @@ export interface operations {
             };
         };
     };
+    reminder_letter_draft_invoices__doc_id__reminder_letter_get: {
+        parameters: {
+            query: {
+                level: number;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderLetterDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reminder_letter_preview_invoices__doc_id__reminder_letter_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderLetterPreview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     send_email_invoice_invoices__doc_id__send_email_post: {
         parameters: {
             query?: never;
@@ -40779,6 +41347,71 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "application/xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_letter_letters__letter_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    letter_pdf_letters__letter_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */
@@ -41644,6 +42277,77 @@ export interface operations {
             };
         };
     };
+    cancel_confirmation_order_confirmations__confirmation_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                confirmation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderConfirmationCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderConfirmationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmation_pdf_order_confirmations__confirmation_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                confirmation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_parties_parties_get: {
         parameters: {
             query?: {
@@ -42168,6 +42872,116 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartyCrewRolesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_letters_parties__party_id__letters_get: {
+        parameters: {
+            query?: {
+                language?: ("de" | "en") | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_letter_parties__party_id__letters_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_letter_parties__party_id__letters_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */
@@ -46806,6 +47620,41 @@ export interface operations {
             };
         };
     };
+    sheet_pdf_projects__project_id__time_overtime_sheets__overtime_sheet_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                overtime_sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_sheet_rate_projects__project_id__time_overtime_sheets__overtime_sheet_id__rate_put: {
         parameters: {
             query?: never;
@@ -48329,6 +49178,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_confirmations_quotes__quote_id__order_confirmations_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderConfirmationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_confirmation_quotes__quote_id__order_confirmations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderConfirmationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderConfirmationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_confirmation_quotes__quote_id__order_confirmations_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                quote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderConfirmationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */

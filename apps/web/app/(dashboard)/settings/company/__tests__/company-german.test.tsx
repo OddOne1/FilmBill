@@ -139,7 +139,7 @@ describe('Company settings in German', () => {
     vi.mocked(api.post).mockResolvedValue({ text: 'Vorschau' } as never)
     render(german(<DocumentTextsPage />))
     const tabs = await screen.findAllByRole('tab')
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Angebote', 'Rechnungen', 'Gutschriften', 'Bestellungen', 'Lieferscheine', 'Gerätelisten'])
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Angebote', 'Rechnungen', 'Gutschriften', 'Bestellungen', 'Lieferscheine', 'Gerätelisten', 'Auftragsbestätigungen', 'Mahnschreiben', 'Überstundennachweise', 'Briefe'])
     expect(await screen.findByRole('textbox', { name: 'Einleitungstext (Deutsch)' })).toBeInTheDocument()
     expect(screen.getAllByText('Mitgelieferter Text').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Variablen – anklicken oder in den Text ziehen:').length).toBeGreaterThan(0)

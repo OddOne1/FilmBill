@@ -434,3 +434,19 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 - [ ] 48.3 **New delivery note**. *Expect* the project's customer, the gear list and two texts. Change a quantity, add a line, then **Preview** (watermarked, no number).
 - [ ] 48.4 **Make delivery note**. *Expect* a question first, then a number LS-2026-… and two signature lines on the PDF. It cannot be edited; **Cancel note** asks for a reason and keeps it in the list.
 - [ ] 48.5 Settings → Design → Documents: *expect* "Delivery notes" and "Equipment lists" as document types. Settings → Company → Document texts has a tab for each.
+
+## 49. Order confirmation (new, 2026-12-28; DD6b)
+- [ ] 49.1 Open a finalized quote and **Mark accepted**. *Expect* a box "Order confirmation" with **New order confirmation**.
+- [ ] 49.2 Click it, change the intro text, **Preview**. *Expect* the quote's lines and totals, watermarked, no number.
+- [ ] 49.3 **Make order confirmation**. *Expect* a question first, then a number AB-2026-…; the PDF names the quote it answers. **Cancel confirmation** asks for a reason, keeps the number in the list and allows a new one.
+- [ ] 49.4 Settings → Design → Documents and Settings → Company → Document texts: *expect* "Order confirmations".
+
+## 50. Reminder letter (new, 2026-12-28; DD6c)
+- [ ] 50.1 Invoices → **Overdue** → **Send reminder**. *Expect* a part "Also attach a reminder letter (PDF)", ticked, with "Pay by" a week ahead and two texts.
+- [ ] 50.2 **Look at the letter (PDF)**. *Expect* the invoice, what is paid, what is open and the pay-by day. No fee, no interest, no new number.
+- [ ] 50.3 Send it to your own address. *Expect* two attachments: the letter and the invoice. The Overdue list then shows **Letter** beside the reminder; it opens what was sent.
+- [ ] 50.4 Untick the letter and send again. *Expect* only the invoice attached.
+
+## 51. Overtime sheet as PDF (new, 2026-12-28; DD6d)
+- [ ] 51.1 Project → **Time** → open an approved overtime sheet → **Overtime sheet (PDF)**. *Expect* the days per person, then hours × price = amount, the same figures as on screen.
+- [ ] 51.2 Add the sheet to a draft invoice, finalize it, **Review and send**. *Expect* a ticked line "Also attach the overtime sheet". Send to yourself: the invoice and the sheet arrive.

@@ -8,7 +8,7 @@ import { Field, fieldClass } from '@/components/design/fields'
 import { errorText } from '@/components/design/design-api'
 import { ActionDialog } from '../quotes/quote-dialogs'
 import { formatMoney, NO_VALUE } from '@/lib/money'
-import { ROW, ROW_LINK } from '@/components/shared/row-link'
+import { ROW, ROW_ABOVE, ROW_LINK } from '@/components/shared/row-link'
 import { useT } from '@/components/shared/i18n-provider'
 import type { TranslateFn } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
@@ -221,14 +221,14 @@ export function RecurringTab({ canEdit }: { canEdit: boolean }) {
                   <td>{r.end_date ? shortDate(r.end_date) : NO_VALUE}</td>
                   <td className="text-right tabular-nums">
                     {r.last_document_id ? (
-                      <Link href={`/invoices/${r.last_document_id}`} className="text-accent hover:underline" title={t('rec.latest')}>
+                      <Link href={`/invoices/${r.last_document_id}`} className={`text-accent hover:underline ${ROW_ABOVE}`} title={t('rec.latest')}>
                         {r.runs}
                       </Link>
                     ) : (
                       r.runs
                     )}
                   </td>
-                  <td className="space-x-1 text-right">
+                  <td className={`space-x-1 text-right ${ROW_ABOVE}`}>
                     <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" disabled={!canEdit} title={canEdit ? undefined : INVOICE_EDIT_REASON} onClick={() => setEditing(r)} data-testid="recurring-change">
                       {t('rec.change')}
                     </Button>

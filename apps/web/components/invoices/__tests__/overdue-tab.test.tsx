@@ -51,8 +51,17 @@ function serve(rows = [ROW], settings = SETTINGS) {
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path === '/dunning/overdue') return { invoices: rows, settings } as never
     if (path.startsWith('/invoices/i1/reminder-draft')) return DRAFT as never
+    if (path.startsWith('/invoices/i1/reminder-letter'))
+      return { pay_by: inDays(7), texts: [{ kind: 'intro', id: null, name: null, body: 'Still open.', is_main: true }] } as never
     throw new Error(`unexpected GET ${path}`)
   })
+}
+
+function inDays(offset: number): string {
+  const day = new Date()
+  day.setDate(day.getDate() + offset)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`
 }
 
 beforeEach(() => {
@@ -100,9 +109,51 @@ describe('the Overdue tab', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
     expect(api.post).toHaveBeenCalledWith('/invoices/i1/send-reminder', {
       to: ['einkauf@orf.example'], cc: [], subject: DRAFT.subject, body: DRAFT.body.trim(), copy_to_me: false, send_again: false, level: 2,
+      letter: { pay_by: inDays(7), intro_text: null, closing_text: null },
     })
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Email subject' })).toBeNull())
     expect(screen.getByTestId('overdue-notice').textContent).toContain('Reminder 2 for AR-2026-0003 is queued')
+  })
+
+  it('sends the changed letter text, keeping what was typed in the mail, and no letter when unticked', async () => {
+    serve()
+    vi.mocked(api.post).mockResolvedValue({ queued: true } as never)
+    render(<OverdueTab />)
+    fireEvent.click(await screen.findByTestId('send-reminder'))
+    const subject = (await screen.findByRole('textbox', { name: 'Email subject' })) as HTMLInputElement
+    await waitFor(() => expect(subject.value).toBe(DRAFT.subject))
+    fireEvent.change(subject, { target: { value: 'My own subject' } })
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Letter intro text' }), { target: { value: 'Please pay now.' } })
+    // Changing the letter must not read the mail draft again over what was typed.
+    expect(subject.value).toBe('My own subject')
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(api.post).mock.calls[0][1]).toMatchObject({ subject: 'My own subject', letter: { intro_text: 'Please pay now.' } })
+    expect(vi.mocked(api.get).mock.calls.filter(([p]) => String(p).includes('reminder-draft'))).toHaveLength(1)
+
+    fireEvent.click(await screen.findByTestId('send-reminder'))
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Email subject' }) as HTMLInputElement).value).toBe(DRAFT.subject))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Also attach a reminder letter (PDF)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(api.post).mock.calls[1][1]).not.toHaveProperty('letter')
+  })
+
+  it('says why it cannot send when the letter asks for a day in the past', async () => {
+    serve()
+    render(<OverdueTab />)
+    fireEvent.click(await screen.findByTestId('send-reminder'))
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Email subject' }) as HTMLInputElement).value).toBe(DRAFT.subject))
+    fireEvent.change(screen.getByLabelText('Pay by'), { target: { value: inDays(-1) } })
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByRole('dialog').textContent).toContain('today or later')
+  })
+
+  it('downloads the letter that went with the last reminder, only when there was one', async () => {
+    serve([{ ...ROW, level: 1, last_letter_id: 'n1' } as never])
+    render(<OverdueTab />)
+    fireEvent.click(await screen.findByTestId('sent-letter'))
+    await waitFor(() => expect(api.download).toHaveBeenCalledWith('/dunning/notices/n1/letter'))
   })
 
   it('closing the window sends nothing', async () => {

@@ -447,6 +447,8 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     "purchase_orders", "purchase_order_lines", "purchase_order_dispatches",
     # Delivery notes (DD6): each holds a number, so any of them blocks the delete first.
     "delivery_notes",
+    # Order confirmations (DD6b) hang off a finalized quote, which blocks the delete first.
+    "order_confirmations",
     # Notes between team members (N1): working material of the project, no stored files; they go with it.
     "project_notes", "note_mentions",
     # An approval and its mails belong to a released call sheet revision, which blocks the delete first.

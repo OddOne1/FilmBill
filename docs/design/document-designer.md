@@ -79,7 +79,7 @@ The good news first: **the XML is built from data, not from the picture, so any 
 
 **Text messages (SMS/WhatsApp) for crew confirmation** belong to the other thread, which has the open-source caveat (WhatsApp is not open). The designer only supplies a plain **text** message type: wording with variables and a length counter, no layout. Not in the first builds.
 
-**Built 2026-12-23 (DD4a, SCOPE D324):** the email layouts for quotes, invoices and credit notes, as described above with these differences: blocks are a single stack (no rows), there is no dark-mode preview, the summary card carries no button, and system mail keeps its fixed layout. Payment reminders followed (DD4b, SCOPE D325), then call sheet and crew mails (DD4c, SCOPE D326). Login and account mails take the Branding logo and colour only (DD4d, SCOPE D327). Purchase orders print through the letter designer (DD5a, SCOPE D328); sending them to the supplier is DD5b (SCOPE D329). The equipment list and the delivery note are DD6a (SCOPE D331). Code: `apps/api/billing/documents/mail/`, `services/mail_layout_service.py`, routes under `/documents/mail`, Settings → Design → Emails. **Not checked:** how real mail programs show it.
+**Built 2026-12-23 (DD4a, SCOPE D324):** the email layouts for quotes, invoices and credit notes, as described above with these differences: blocks are a single stack (no rows), there is no dark-mode preview, the summary card carries no button, and system mail keeps its fixed layout. Payment reminders followed (DD4b, SCOPE D325), then call sheet and crew mails (DD4c, SCOPE D326). Login and account mails take the Branding logo and colour only (DD4d, SCOPE D327). Purchase orders print through the letter designer (DD5a, SCOPE D328); sending them to the supplier is DD5b (SCOPE D329). The equipment list and the delivery note are DD6a (SCOPE D331); the order confirmation is DD6b (SCOPE D332); the reminder letter is DD6c (SCOPE D333); the overtime sheet is DD6d (SCOPE D334). Code: `apps/api/billing/documents/mail/`, `services/mail_layout_service.py`, routes under `/documents/mail`, Settings → Design → Emails. **Not checked:** how real mail programs show it.
 
 ## 6. Variables and wording
 
@@ -117,6 +117,8 @@ Each is a normal prompt (`docs/prompts/Pn-*.md`), green CI on its own, SCOPE dec
 | **DD4** | **Email designer**: `email` kind, the eight blocks, CID images, plain-text part, preview (light/dark, phone width), assignments per message type × language, document mail and reminders move onto it. System mail: theme and logo only. | Invoice mail with logo, summary card and button. | large |
 | **DD5** | **More document types** through the registry, in the order Mathias picks (Q8): dunning letter PDF, order confirmation, delivery/packing list, equipment/rental list, overtime sheet. | Each is a registration + default layout + required-block list. | per type |
 | later | Custom font upload (licence question), per-customer or per-project layout override, text-message kind, template sharing between companies, plugs/weather/map blocks. | | |
+
+**Built 2026-12-28 (DD6a to DD6e, SCOPE D331 to D335):** equipment list and delivery note, order confirmation, reminder letter, overtime sheet and plain letter, each a designer document type. Emailing the order confirmation, delivery note, equipment list and plain letter from FilmBill is not built.
 
 ## 10. Verification plan (applies to every slice, rule 13)
 

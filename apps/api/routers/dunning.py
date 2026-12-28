@@ -20,19 +20,24 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..middleware.company import Membership, require
+from ..models.document import Document
 from ..schemas.dunning import (
     DunningSettingsIn,
     DunningSettingsOut,
     OverdueInvoice,
     OverdueList,
+    ReminderLetterDraft,
+    ReminderLetterPreview,
     ReminderQueued,
     ReminderSendRequest,
 )
 from ..schemas.quote import EarlierSend, EmailDraft, EmailSuggestion
-from ..services import dunning_service as dunning, invoice_service as inv
+from ..services import dunning_letter_service as letters, dunning_service as dunning, invoice_service as inv, mail_attachments
 from . import quotes as base
 
 router = APIRouter(tags=["invoices"])
+
+_PDF = {200: {"content": {"application/pdf": {}}}}
 
 can_view = require("invoices.view")
 can_edit = require("invoices.edit")
@@ -91,6 +96,7 @@ def list_overdue(db: Session = Depends(get_db), membership: Membership = Depends
                 currency=doc.currency, gross=format(inv.gross_of(doc), "f"), open=format(r["open"], "f"),
                 due_date=doc.due_date, days_overdue=r["days_overdue"], level=r["level"], last_sent_at=r["last_sent_at"],
                 suggested_level=r["suggested_level"], interest=format(r["interest"], "f") if r["interest"] is not None else None,
+                last_letter_id=r["last_letter_id"],
             )
         )
     return OverdueList(invoices=invoices, settings=_settings_out(settings))
@@ -112,6 +118,49 @@ def reminder_draft(
     )
 
 
+@router.get("/invoices/{doc_id}/reminder-letter", response_model=ReminderLetterDraft)
+def reminder_letter_draft(
+    doc_id: uuid.UUID,
+    level: int = Query(ge=1, le=3),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """The payment date and texts a letter would start with. Writes nothing."""
+    doc = _invoice(db, membership, doc_id)
+    base._read(lambda: dunning.figures_for(db, membership, doc))
+    return ReminderLetterDraft(pay_by=letters.default_pay_by(), texts=letters.text_options(db, doc, level))
+
+
+@router.post("/invoices/{doc_id}/reminder-letter/preview", responses=_PDF)
+def reminder_letter_preview(
+    doc_id: uuid.UUID,
+    body: ReminderLetterPreview,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """The letter as a PDF, to look at or to post. Stores and sends nothing."""
+    doc = _invoice(db, membership, doc_id)
+    pdf = base._run(
+        db,
+        lambda: letters.make_pdf(
+            db, membership, doc, body.level, pay_by=body.pay_by,
+            texts={"intro": body.intro_text, "closing": body.closing_text},
+        ),
+    )
+    return base._pdf_response(pdf, letters.file_name(doc.language, doc.number))
+
+
+@router.get("/dunning/notices/{notice_id}/letter", responses=_PDF)
+def sent_letter(notice_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    """The letter that went with a sent reminder, byte for byte."""
+    notice = letters.sent_letter(db, membership, notice_id)
+    if notice is None:
+        base._not_found()
+    body = base._run(db, lambda: mail_attachments.fetch(notice.letter_key, notice.letter_sha256))
+    doc = db.get(Document, notice.document_id)
+    return base._pdf_response(body, letters.file_name(doc.language, doc.number))
+
+
 @router.post("/invoices/{doc_id}/send-reminder", response_model=ReminderQueued, status_code=status.HTTP_202_ACCEPTED)
 def send_reminder(
     doc_id: uuid.UUID,
@@ -131,6 +180,7 @@ def send_reminder(
         lambda: dunning.queue(
             db, membership, doc, body.level, to=body.to, cc=body.cc, subject=body.subject, body=body.body,
             copy_to_me=body.copy_to_me, send_again=body.send_again, actor=base._actor(request, membership),
+            letter=body.letter.model_dump() if body.letter is not None else None,
         ),
     )
     send_task_safe(send_document_email, ", ".join(job["to"]), **job)

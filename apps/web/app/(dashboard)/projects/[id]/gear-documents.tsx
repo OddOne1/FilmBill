@@ -5,7 +5,7 @@ import { api, ApiError } from '@/lib/api'
 import { saveBlob } from '@/lib/save-file'
 import { useT } from '@/components/shared/i18n-provider'
 import { useCalendarWords } from './calendar/shared'
-import { AutoGrowTextarea } from '@/components/ui/auto-grow-textarea'
+import { CancelForm, PageTextBoxes, pageButton as button, pageField as field, type PageTexts } from '@/components/shared/issued-page'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { today } from './budgets/[budgetId]/budget-costs'
 import { toApiAmount } from './budgets/[budgetId]/budget-tracking'
@@ -42,9 +42,6 @@ function scopeFields(choice: Choice): Record<string, string> | null {
   }
   return choice.scope ? { block_id: choice.scope } : {}
 }
-
-const field = 'rounded border border-border bg-transparent px-2 py-1 text-xs'
-const button = 'rounded border border-border px-2 py-1 text-xs disabled:opacity-50'
 
 export function GearDocuments({
   projectId,
@@ -192,8 +189,10 @@ export function GearDocuments({
               <p className="text-text-secondary">{t('dn.cancelledBecause', { reason: note.cancel_reason })}</p>
             )}
             {cancelling === note.id && (
-              <CancelNote
-                id={note.id}
+              <CancelForm
+                path={`/delivery-notes/${note.id}/cancel`}
+                testId="dn-cancel-form"
+                words={{ why: t('dn.why'), confirm: t('dn.cancelConfirm'), back: t('dn.back'), needsReason: t('dn.needsReason'), failed: t('dn.saveFailed') }}
                 onClose={() => setCancelling(null)}
                 onDone={async () => {
                   setCancelling(null)
@@ -208,48 +207,6 @@ export function GearDocuments({
   )
 }
 
-function CancelNote({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: () => Promise<void> }) {
-  const t = useT()
-  const [reason, setReason] = React.useState('')
-  const [busy, setBusy] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
-  const missing = !reason.trim()
-  return (
-    <form
-      data-testid="dn-cancel-form"
-      className="flex flex-wrap items-center gap-2 rounded border border-border bg-bg-secondary p-2"
-      onSubmit={async (event) => {
-        event.preventDefault()
-        if (missing) return
-        setBusy(true)
-        setError(null)
-        try {
-          await api.post(`/delivery-notes/${id}/cancel`, { reason: reason.trim() })
-          await onDone()
-        } catch (err) {
-          setError(err instanceof ApiError ? err.detail : t('dn.saveFailed'))
-        } finally {
-          setBusy(false)
-        }
-      }}
-    >
-      <input aria-label={t('dn.why')} placeholder={t('dn.why')} value={reason} onChange={(e) => setReason(e.target.value)} className={`${field} flex-1`} />
-      <button type="submit" disabled={busy || missing} className={button}>
-        {t('dn.cancelConfirm')}
-      </button>
-      <button type="button" onClick={onClose} className="rounded px-2 py-1 text-xs text-text-secondary">
-        {t('dn.back')}
-      </button>
-      {missing && <span className="text-text-secondary">{t('dn.needsReason')}</span>}
-      {error && (
-        <p role="alert" className="w-full text-status-error">
-          {error}
-        </p>
-      )}
-    </form>
-  )
-}
-
 interface Line {
   key: number
   name: string
@@ -258,9 +215,6 @@ interface Line {
   note: string
   category: string
 }
-
-const TEXT_KINDS = ['intro', 'closing'] as const
-type TextKind = (typeof TEXT_KINDS)[number]
 
 let lineKey = 0
 
@@ -284,8 +238,7 @@ function NoteForm({
   const [partyId, setPartyId] = React.useState('')
   const [language, setLanguage] = React.useState('')
   const [date, setDate] = React.useState(today())
-  // Null follows the company's preset text.
-  const [own, setOwn] = React.useState<Record<TextKind, string | null>>({ intro: null, closing: null })
+  const [own, setOwn] = React.useState<PageTexts>({ intro: null, closing: null })
   const [parties, setParties] = React.useState<{ id: string; name: string }[]>([])
   const [busy, setBusy] = React.useState(false)
   const [confirming, setConfirming] = React.useState(false)
@@ -434,48 +387,18 @@ function NoteForm({
       <button type="button" onClick={() => change([...lines, { key: ++lineKey, name: '', quantity: '1', unit: '', note: '', category: '' }])} className={button}>
         {t('dn.addLine')}
       </button>
-      {TEXT_KINDS.map((kind) => {
-        const choices = texts.filter((o) => o.kind === kind)
-        const main = choices.find((o) => o.is_main)?.body ?? ''
-        const value = own[kind] ?? main
-        const label = t(`dn.text.${kind}` as MessageKey)
-        return (
-          <div key={kind} className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-medium">{label}</span>
-              {choices.length > 1 && (
-                <select
-                  aria-label={t('dn.savedText', { what: label })}
-                  className={field}
-                  value={choices.findIndex((o) => o.body === value)}
-                  onChange={(event) => {
-                    const picked = choices[Number(event.target.value)]
-                    if (picked) setOwn((all) => ({ ...all, [kind]: picked.is_main ? null : picked.body }))
-                  }}
-                >
-                  {choices.every((o) => o.body !== value) && <option value={-1}>{t('dn.ownText')}</option>}
-                  {choices.map((o, index) => (
-                    <option key={o.id ?? 'built-in'} value={index}>
-                      {o.name ?? t('dn.standard')}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {own[kind] !== null && (
-                <button type="button" className="text-accent hover:underline" onClick={() => setOwn((all) => ({ ...all, [kind]: null }))}>
-                  {t('dn.reset')}
-                </button>
-              )}
-            </div>
-            <AutoGrowTextarea
-              aria-label={label}
-              value={value}
-              onChange={(event) => setOwn((all) => ({ ...all, [kind]: event.target.value === main ? null : event.target.value }))}
-              className="min-h-[3rem] w-full resize-y rounded border border-border bg-transparent px-2 py-1 text-xs"
-            />
-          </div>
-        )
-      })}
+      <PageTextBoxes
+        options={texts}
+        own={own}
+        onChange={(kind, value) => setOwn((all) => ({ ...all, [kind]: value }))}
+        words={{
+          label: (kind) => t(`dn.text.${kind}` as MessageKey),
+          saved: (what) => t('dn.savedText', { what }),
+          ownText: t('dn.ownText'),
+          standard: t('dn.standard'),
+          reset: t('dn.reset'),
+        }}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
