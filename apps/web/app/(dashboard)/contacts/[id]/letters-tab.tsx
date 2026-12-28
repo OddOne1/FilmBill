@@ -5,6 +5,7 @@ import { api, ApiError } from '@/lib/api'
 import { saveBlob } from '@/lib/save-file'
 import { useT } from '@/components/shared/i18n-provider'
 import { PageTextBoxes, pageButton as button, pageField as field, type PageTexts } from '@/components/shared/issued-page'
+import { PageEmail } from '@/components/shared/page-email'
 import { AutoGrowTextarea } from '@/components/ui/auto-grow-textarea'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import type { TextOption } from '@/components/quotes/quote-api'
@@ -117,6 +118,16 @@ export function LettersTab({ partyId, canEdit }: { partyId: string; canEdit: boo
             <button type="button" data-testid="lt-pdf" disabled={busy} onClick={() => void download(letter)} className={`${button} ml-auto`}>
               {t('lt.pdf')}
             </button>
+            <PageEmail
+              id={letter.id}
+              noun="letter"
+              base={`/letters/${letter.id}`}
+              pdfPath={`/letters/${letter.id}/pdf`}
+              description={t('pm.d.stored')}
+              emails={letter.emails ?? []}
+              canSend={canEdit}
+              onChanged={load}
+            />
             {canEdit && (
               <button type="button" data-testid="lt-delete" onClick={() => setDeleting(letter)} className={button}>
                 {t('lt.delete')}

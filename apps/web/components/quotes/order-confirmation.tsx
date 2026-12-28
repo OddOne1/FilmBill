@@ -5,6 +5,7 @@ import { api, ApiError } from '@/lib/api'
 import { saveBlob } from '@/lib/save-file'
 import { useT } from '@/components/shared/i18n-provider'
 import { CancelForm, PageTextBoxes, pageButton as button, pageField as field, type PageTexts } from '@/components/shared/issued-page'
+import { PageEmail } from '@/components/shared/page-email'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { OrderConfirmation, OrderConfirmationList } from '@/types'
@@ -114,6 +115,17 @@ export function OrderConfirmationPanel({ quoteId, canEdit }: { quoteId: string; 
               <button type="button" data-testid="oc-pdf" disabled={busy} onClick={() => void download(row.id, row.number)} className={`${button} ml-auto`}>
                 {t('oc.pdf')}
               </button>
+              <PageEmail
+                id={row.id}
+                number={row.number}
+                noun="order confirmation"
+                base={`/order-confirmations/${row.id}`}
+                pdfPath={`/order-confirmations/${row.id}/pdf`}
+                description={t('pm.d.stored')}
+                emails={row.emails ?? []}
+                canSend={canEdit && row.status === 'issued'}
+                onChanged={load}
+              />
               {canEdit && row.status === 'issued' && (
                 <button type="button" data-testid="oc-cancel" onClick={() => setCancelling(row.id)} className={button}>
                   {t('oc.cancel')}
