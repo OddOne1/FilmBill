@@ -4,7 +4,7 @@ Written by Claude from the coordinator's brief of 2026-12-29 (Mathias's answers 
 
 1. **Reminders (D365).** `DEFAULT_REMINDER_DAYS` = 60, 30, 14, 7 and once after; migration 0101 moves the kinds still holding exactly the old default (60, 30, 7, 0) and leaves the rest alone.
 2. **View-only (D366).** `GET /vault/files/{id}/link` refuses `download=true` and a type the app cannot show unless the person has edit rights on the folder (403, a sentence). `FileOut.can_download`, `FileVersionOut.previewable`. The file sheet shows no Download, no per-version download (an Open for the ones that can be shown), and says why.
-3. **Mail limit (D367).** Stored documents: 20 MB hard, `confirm_large` needed above 15 MB (`EmailDraft.needs_approval`, a box in the review window). Other pages keep 15 MB.
+3. **Mail limit (D367).** Stored documents: 18 MB hard, `confirm_large` needed above 15 MB (`EmailDraft.needs_approval`, a box in the review window). Other pages keep 15 MB.
 4. **Notes (D368).** `ATTACHMENTS_MAX` 10 → 50; attachments keep the order they were chosen in.
 5. **Virus scan (D369).** `services/virus_scan_service.py` (clamd INSTREAM client), scan before storing a new file and a new version, fail closed, `vault.upload_blocked` audit event, `GET /vault/scanner`, a status card in Settings → Documents. `clamav` service in the three compose files (always on in server-test, behind `--profile scan` elsewhere), a CI step that installs `clamd`.
 

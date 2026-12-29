@@ -260,10 +260,10 @@ def _sent_before(db: Session, page: Page) -> list[dict]:
     return [s for s in reversed(sends) if s["status"] == "sent"]
 
 
-#: A stored document may be mailed up to 20 MB, and above 15 MB the sender must say it is meant (D367, Mathias,
-#: 2026-12-29: "limit to 20MB and ask over 15MB for approval"). Everything else stays at `qe.MAX_PDF_BYTES`.
+#: A stored document may be mailed up to 18 MB, and above 15 MB the sender must say it is meant (D367, Mathias,
+#: 2026-12-29: "limit to 20MB and ask over 15MB for approval", then "ok go to 18MB"). Everything else stays at `qe.MAX_PDF_BYTES`.
 VAULT_ASK_BYTES = 15 * 1024 * 1024
-VAULT_MAX_BYTES = 20 * 1024 * 1024
+VAULT_MAX_BYTES = 18 * 1024 * 1024
 
 
 def limit_for(kind: str) -> int:
@@ -271,7 +271,7 @@ def limit_for(kind: str) -> int:
 
 
 def needs_approval(page: "Page") -> bool:
-    """A stored document between 15 and 20 MB: allowed, but only when the sender confirms."""
+    """A stored document between 15 and 18 MB: allowed, but only when the sender confirms."""
     return page.kind == VAULT and VAULT_ASK_BYTES < page.pdf_bytes <= VAULT_MAX_BYTES
 
 

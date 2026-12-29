@@ -147,7 +147,7 @@ def test_a_large_file_needs_a_tick_and_the_server_receives_all_of_it(pg_client, 
 
 
 def test_the_edges_of_the_two_limits(pg_client, world, queue_only):
-    """Exactly 15 MB goes without a tick; exactly 20 MB goes with one; a byte more than 20 MB never goes."""
+    """Exactly 15 MB goes without a tick; exactly 18 MB goes with one; a byte more than 18 MB never goes."""
     _address(world, world["orf"])
     folders = _setup(pg_client, world)
     where = folders["Quotes received"]["id"]
@@ -159,17 +159,17 @@ def test_the_edges_of_the_two_limits(pg_client, world, queue_only):
     assert _draft(pg_client, world, fifteen["id"])["needs_approval"] is False
     _send(pg_client, world, fifteen["id"], _draft(pg_client, world, fifteen["id"]))
 
-    twenty = stored(_big(20), "twenty.pdf")
-    draft = _draft(pg_client, world, twenty["id"])
+    top = stored(_big(18), "eighteen.pdf")
+    draft = _draft(pg_client, world, top["id"])
     assert draft["needs_approval"] is True and draft["warnings"] == []
-    _send(pg_client, world, twenty["id"], draft, expect=409)
-    _send(pg_client, world, twenty["id"], draft, confirm_large=True)
+    _send(pg_client, world, top["id"], draft, expect=409)
+    _send(pg_client, world, top["id"], draft, confirm_large=True)
 
-    over = stored(_big(20, extra=1), "over.pdf")
+    over = stored(_big(18, extra=1), "over.pdf")
     draft = _draft(pg_client, world, over["id"])
-    assert draft["needs_approval"] is False and any("up to 20 MB" in w for w in draft["warnings"])
+    assert draft["needs_approval"] is False and any("up to 18 MB" in w for w in draft["warnings"])
     refused = _send(pg_client, world, over["id"], draft, expect=422, confirm_large=True)  # a tick does not lift the limit
-    assert "20.0 MB" in refused["detail"] and "another way" in refused["detail"]
+    assert "18.0 MB" in refused["detail"] and "another way" in refused["detail"]
     assert len(queue_only) == 2
 
 
@@ -177,7 +177,7 @@ def test_the_other_pages_keep_their_15_mb_and_ask_nothing(pg_client, world):
     from apps.api.services import page_email_service as pages
 
     assert pages.limit_for("letter") == qe.MAX_PDF_BYTES == 15 * 1024 * 1024
-    assert pages.limit_for(pages.VAULT) == 20 * 1024 * 1024
+    assert pages.limit_for(pages.VAULT) == 18 * 1024 * 1024
 
 
 def test_another_company_cannot_compose_or_send_it(pg_client, world):
