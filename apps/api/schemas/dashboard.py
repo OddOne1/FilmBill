@@ -90,7 +90,7 @@ class DashboardResponse(BaseModel):
     catalogue: list[CatalogueEntry]
 
 
-CalendarKind = Literal["day", "my_day", "invoice_due", "quote_expires", "crew_day", "gear_day"]
+CalendarKind = Literal["day", "my_day", "invoice_due", "quote_expires", "crew_day", "gear_day", "task_due"]
 CalendarName = Literal["company", "projects", "people", "equipment", "mine"]
 
 

@@ -8449,6 +8449,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/planner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Planner
+         * @description The projects and layers this person can switch on and off.
+         */
+        get: operations["get_planner"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Planner Events
+         * @description What happens between two dates (at most 62 days apart) over every
+         *     project that is not switched off. A layer the person may not open stays
+         *     out, whatever is asked for.
+         */
+        get: operations["get_planner_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects": {
         parameters: {
             query?: never;
@@ -15529,7 +15571,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "day" | "my_day" | "invoice_due" | "quote_expires" | "crew_day" | "gear_day";
+            kind: "day" | "my_day" | "invoice_due" | "quote_expires" | "crew_day" | "gear_day" | "task_due";
             /** Label */
             label: string;
             /** Link */
@@ -25309,6 +25351,37 @@ export interface components {
             group_id?: string | null;
             /** Picks */
             picks: components["schemas"]["PickIn"][];
+        };
+        /** PlannerEvents */
+        PlannerEvents: {
+            /** Events */
+            events: components["schemas"]["CalendarEvent"][];
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** PlannerProject */
+        PlannerProject: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Project Number */
+            project_number: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * PlannerSetup
+         * @description What the page can offer this person.
+         */
+        PlannerSetup: {
+            /** Layers */
+            layers: ("days" | "crew" | "gear" | "due" | "tasks")[];
+            /** Projects */
+            projects: components["schemas"]["PlannerProject"][];
         };
         /**
          * PreviewRequest
@@ -44965,6 +45038,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartyVatCheckResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_planner: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerSetup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_planner_events: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+                /** @description The layers to show; all when left out */
+                layer?: ("days" | "crew" | "gear" | "due" | "tasks")[] | null;
+                /** @description Projects that are switched off */
+                hide?: string[];
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerEvents"];
                 };
             };
             /** @description Validation Error */

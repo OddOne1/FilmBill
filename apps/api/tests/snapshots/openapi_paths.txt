@@ -158,6 +158,8 @@ GET /parties/{party_id}/tax-ids
 GET /parties/{party_id}/tax-ids/{tax_id_id}/checks
 GET /parties/{party_id}/unavailability
 GET /parties/{party_id}/vat-checks
+GET /planner
+GET /planner/events
 GET /projects
 GET /projects/{project_id}
 GET /projects/{project_id}/attachments/{attachment_id}/download

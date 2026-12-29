@@ -69,6 +69,8 @@ EXPECTED_TAGS = {
     #: show (to-dos, calendar, budget overview in later steps). A tag of its
     #: own because every route under it is about the signed-in person's page.
     "dashboard",
+    #: PL1. The planner page: what can be switched on, and what happens when.
+    "planner",
     #: FIN1. The finance overview: revenue, cost and margin per category,
     #: item, person, customer and project. Read only, behind `reports.view`.
     "finance",

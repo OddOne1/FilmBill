@@ -1,0 +1,126 @@
+"""The planner page: one calendar over the projects a person switches on
+(PL1, `docs/design/planner.md`).
+
+It reads the same layers as the dashboard calendar (`dashboard_calendar`),
+so the two can never disagree about who sees what, and adds one of its own:
+the due dates of open tasks. Nothing is stored; which projects and layers a
+person has switched off is their own preference and lives with their account.
+
+**Projects are switched off, not on.** The page sends the ones to leave out,
+so a project made yesterday shows without anybody doing anything, and so does
+everything that belongs to no project at all.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date
+from typing import Iterable, Optional
+
+from sqlalchemy.orm import Session
+
+from ..models.project import Project
+from ..models.task import ProjectTask
+from ..models.user import User
+from . import dashboard_calendar as calendar
+from .dashboard_calendar import Event
+from .permissions import scoped
+from .task_service import CLOSED_PROJECT_STATUSES, _name
+
+#: A busy six-week month of a company with several productions.
+MAX_EVENTS = 3000
+
+DAYS, DUE, CREW, GEAR, TASKS = "days", "due", "crew", "gear", "tasks"
+#: Every layer, in the order the page lists them.
+LAYERS = (DAYS, CREW, GEAR, DUE, TASKS)
+
+
+def allowed_layers(membership) -> list[str]:
+    """The layers this person may open. Project days are everybody's who may
+    open the page: planners see all of them, everybody else their own."""
+    allowed = {
+        DAYS: True,
+        CREW: membership.can(calendar.LAYER_PERMISSION[calendar.CREW]),
+        GEAR: membership.can(calendar.LAYER_PERMISSION[calendar.GEAR]),
+        DUE: membership.can("invoices.view") or membership.can("quotes.view"),
+        TASKS: membership.can("tasks.view"),
+    }
+    return [layer for layer in LAYERS if allowed[layer]]
+
+
+def projects(db: Session, membership) -> list[Project]:
+    """The projects that can be switched on and off: every one that is not
+    archived, by name."""
+    rows = scoped(db.query(Project), membership).filter(Project.status != "archived").all()
+    return sorted(rows, key=lambda p: (p.name.casefold(), p.project_number))
+
+
+def _task_days(db: Session, membership, start: date, end: date, hidden, today: date, limit: int) -> list[Event]:
+    """Open tasks by their due date."""
+    query = (
+        scoped(db.query(ProjectTask, Project.name), membership)
+        .join(Project, Project.id == ProjectTask.project_id)
+        .filter(
+            ProjectTask.status == "open",
+            ProjectTask.due_date >= start,
+            ProjectTask.due_date <= end,
+            Project.status.notin_(CLOSED_PROJECT_STATUSES),
+        )
+    )
+    query = calendar.only_projects(query, ProjectTask.project_id, None, hidden)
+    rows = query.order_by(ProjectTask.due_date, ProjectTask.title).limit(limit).all()
+    owner_ids = {task.owner_id for task, _ in rows if task.owner_id}
+    owners = {u.id: _name(u) for u in db.query(User).filter(User.id.in_(list(owner_ids))).all()} if owner_ids else {}
+    return [
+        Event(
+            task.due_date,
+            "task_due",
+            task.title,
+            f"/projects/{task.project_id}",
+            project_name,
+            None,
+            task.project_id,
+            "overdue" if task.due_date < today else None,
+            owners.get(task.owner_id),
+        )
+        for task, project_name in rows
+    ]
+
+
+def events(
+    db: Session,
+    membership,
+    start: date,
+    end: date,
+    *,
+    layers: Optional[Iterable[str]] = None,
+    hidden: Iterable[uuid.UUID] = (),
+    today: Optional[date] = None,
+) -> tuple[list[Event], bool]:
+    """The events between two dates, and whether some had to be left out.
+
+    `layers` is what the person wants to see (None: everything); a layer they
+    may not open is left out whatever they ask for.
+    """
+    today = today or date.today()
+    hidden = frozenset(hidden)
+    allowed = allowed_layers(membership)
+    wanted = set(allowed) if layers is None else set(allowed) & set(layers)
+    # One more than the limit, so that "left out" is known and not guessed.
+    ask = MAX_EVENTS + 1
+    out: list[Event] = []
+    if DAYS in wanted:
+        if membership.can("projects.edit"):
+            out += calendar._project_days(db, membership, start, end, None, hidden)
+        else:
+            out += calendar._own_days(db, membership, start, end, None, hidden)
+    if DUE in wanted:
+        out += calendar._due(db, membership, start, end, None, today, hidden)
+    if CREW in wanted:
+        out += calendar._crew_days(db, membership, start, end, None, True, hidden, ask)
+    if GEAR in wanted:
+        out += calendar._gear_days(db, membership, start, end, None, hidden, ask)
+    if TASKS in wanted:
+        out += _task_days(db, membership, start, end, hidden, today, ask)
+    out.sort(key=lambda e: (e.date, e.kind, e.label))
+    return out[:MAX_EVENTS], len(out) > MAX_EVENTS

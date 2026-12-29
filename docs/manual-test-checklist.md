@@ -477,3 +477,10 @@ Do this on the iPhone and on the computer. You need two other people in the comp
 - [ ] 55.5 Sign in as someone who may only look at the folder (tax advisor). *Expect* **Download** but no **Email**, and the line that the document can be looked at but not changed.
 - [ ] 55.6 On the iPhone: send a photo from **Images** to yourself. *Expect* the window to fit the screen, and the photo to arrive as a photo.
 
+## 56. Planner (new, 2026-12-29; PL1)
+- [ ] 56.1 Click **Planner** in the left menu. *Expect* this month as a grid with one coloured bar per project and day, and on the left the layers and all projects.
+- [ ] 56.2 Untick one project. *Expect* its bars gone at once. Reload the page. *Expect* it is still unticked. Press **All on**.
+- [ ] 56.3 Press **only** beside a project. *Expect* just that project. Press **All on**.
+- [ ] 56.4 Click a day with bookings. *Expect* every person, piece of equipment, task and due date written out underneath, each a link.
+- [ ] 56.5 On the iPhone open **Planner**. *Expect* the list, nothing sticking out sideways, and **Projects and layers** folding the switches out.
+

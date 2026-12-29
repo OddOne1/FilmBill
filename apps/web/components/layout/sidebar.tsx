@@ -12,6 +12,7 @@ import {
   Tags,
   TrendingUp,
   Users,
+  CalendarRange
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
@@ -56,6 +57,9 @@ const navItems: NavItem[] = [
   // includes staff — a crew member may see which days are shoot days — but
   // the budgets inside are closed to them (`budgets.view`, D77).
   { href: '/projects', label: 'nav.projects', icon: Clapperboard, permission: 'projects.view' },
+  // PL1. One calendar over every project, switched on one by one. Whoever
+  // may see projects may open it; the layers inside follow their permissions.
+  { href: '/planner', label: 'nav.planner', icon: CalendarRange, permission: 'projects.view' },
   // Finance: the overview (FIN1), Quotes (Q1) and Invoices (I1) are one
   // section with tabs (Mathias, 2026-12-23). The entry is drawn for anybody
   // who may open at least one of them and leads to the first of those, so a
