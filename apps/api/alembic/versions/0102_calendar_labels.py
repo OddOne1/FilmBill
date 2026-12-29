@@ -4,7 +4,7 @@
 calendars of one account can tell them apart.
 
 Revision ID: 0102_calendar_labels
-Revises: 0098_company_entries
+Revises: 0100_receipts_paid_back
 """
 from typing import Sequence, Union
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0102_calendar_labels"
-down_revision: Union[str, Sequence[str], None] = "0098_company_entries"
+down_revision: Union[str, Sequence[str], None] = "0100_receipts_paid_back"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -1140,7 +1140,7 @@ CASES: dict[str, object] = {
     # RC1: receipts. `GET /receipts` and `POST /receipts` name no row of B's: A lists and adds its own (B's project in
     # the body is refused, asserted in test_receipts.py); everything with an id names B's receipt.
     "GET /receipts": {"body": None},
-    "POST /receipts": {"files": {"file": ("a.pdf", b"%PDF-1.4\n")}, "data": {"amount": "1.00"}},
+    "POST /receipts": {"files": {"file": ("a.pdf", b"%PDF-1.4\n")}, "data": {"amount": "1.00", "paid_by": "cash"}},
     "GET /receipts/{receipt_id}": {"body": None},
     "GET /receipts/{receipt_id}/link": {"body": None},
     "PATCH /receipts/{receipt_id}": {"body": {"note": "Stolen"}},
@@ -1151,6 +1151,8 @@ CASES: dict[str, object] = {
     "POST /receipts/{receipt_id}/attach": {"body": {"budget_id": str(uuid.uuid4()), "actual_id": str(uuid.uuid4())}},
     "POST /receipts/{receipt_id}/done": {"body": None},
     "POST /receipts/{receipt_id}/reopen": {"body": None},
+    "GET /receipts/{receipt_id}/vat": {"body": None},
+    "POST /receipts/{receipt_id}/paid-back": {"body": {"paid_back": True}},
     "GET /vault/folders": {"body": None},
     "POST /vault/open": {"body": None},
     "GET /vault/kinds": {"body": None},

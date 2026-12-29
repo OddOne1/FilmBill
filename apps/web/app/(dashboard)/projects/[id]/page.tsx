@@ -142,7 +142,7 @@ export default function ProjectDetailPage() {
     callsheets: can('callsheets.view'),
     quotes: can('quotes.view'),
     invoices: can('invoices.view'),
-    receipts: can('costs.capture'),
+    receipts: can('receipts.view'),
     notes: can('notes.view'),
     files: can('vault.view'),
   }

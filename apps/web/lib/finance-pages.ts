@@ -24,7 +24,7 @@ export const FINANCE_PAGES: readonly FinancePage[] = [
   { key: 'overview', href: '/finance', label: 'finance.tab.overview', anyOf: ['reports.view', 'finance.view'], paths: ['/finance'] },
   { key: 'quotes', href: '/quotes', label: 'nav.quotes', anyOf: ['quotes.view'], paths: ['/quotes'] },
   { key: 'invoices', href: '/invoices', label: 'nav.invoices', anyOf: ['invoices.view'], paths: ['/invoices', '/credit-notes'] },
-  { key: 'receipts', href: '/receipts', label: 'nav.receipts', anyOf: ['costs.capture'], paths: ['/receipts'] },
+  { key: 'receipts', href: '/receipts', label: 'nav.receipts', anyOf: ['receipts.view'], paths: ['/receipts'] },
 ]
 
 /** The pages this person may open, in order. The first is where "Finance" leads. */

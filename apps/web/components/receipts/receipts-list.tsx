@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { resolveApiMediaUrl } from '@/lib/utils'
 import { useUrlParam } from '@/lib/use-url-state'
+import { usePermissions } from '@/hooks/use-permissions'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Button } from '@/components/ui/button'
@@ -15,8 +16,13 @@ import { FIELD, StatusChips } from './receipt-bits'
 import { useCompanyGet, type Receipt, type ReceiptList } from './receipts-api'
 
 const PAGE = 50
-const STATES = ['open', 'closed', 'all'] as const
-const STATE_LABEL = { open: 'receipts.filter.open', closed: 'receipts.filter.closed', all: 'receipts.filter.all' } as const
+const STATES = ['open', 'closed', 'unpaid', 'all'] as const
+const STATE_LABEL = {
+  open: 'receipts.filter.open',
+  closed: 'receipts.filter.closed',
+  unpaid: 'receipts.filter.unpaid',
+  all: 'receipts.filter.all',
+} as const
 
 function Row({ receipt, showUploader }: { receipt: Receipt; showUploader: boolean }) {
   const t = useT()
@@ -64,13 +70,18 @@ export function ReceiptsList({ projectId }: { projectId?: string }) {
   const [limit, setLimit] = React.useState(PAGE)
 
   const params = new URLSearchParams({ limit: String(limit) })
-  if (state !== 'all') params.set('status', state)
+  // "Still to pay back" is about money, not about booking: open and closed receipts alike.
+  if (state === 'unpaid') params.set('unpaid', 'true')
+  else if (state !== 'all') params.set('status', state)
   if (projectId) params.set('project_id', projectId)
   else if (project === 'none') params.set('no_project', 'true')
   else if (project) params.set('project_id', project)
 
   const list = useCompanyGet<ReceiptList>(`/receipts?${params.toString()}`)
-  const projects = useCompanyGet<ProjectPage>(projectId ? null : '/projects?limit=200')
+  const { can } = usePermissions()
+  // The tax advisor reads receipts but not projects, and adds nothing.
+  const projectFilter = !projectId && can('projects.view')
+  const projects = useCompanyGet<ProjectPage>(projectFilter ? '/projects?limit=200' : null)
   const data = list.data
   const items = data?.items ?? []
   const addHref = projectId ? `/receipts/new?project=${projectId}` : '/receipts/new'
@@ -78,14 +89,14 @@ export function ReceiptsList({ projectId }: { projectId?: string }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={t('receipts.filter.label')} className="flex gap-1">
+        <div role="group" aria-label={t('receipts.filter.label')} className="flex flex-wrap gap-1">
           {STATES.map((key) => (
             <Button key={key} size="sm" variant={state === key ? 'secondary' : 'ghost'} aria-pressed={state === key} onClick={() => setState(key)}>
               {t(STATE_LABEL[key])}
             </Button>
           ))}
         </div>
-        {!projectId && (
+        {projectFilter && (
           <select aria-label={t('receipts.field.project')} className={`${FIELD} max-w-xs`} value={project} onChange={(e) => setProject(e.target.value)}>
             <option value="">{t('receipts.filter.allProjects')}</option>
             <option value="none">{t('receipts.noProject')}</option>
@@ -96,12 +107,14 @@ export function ReceiptsList({ projectId }: { projectId?: string }) {
             ))}
           </select>
         )}
-        <Button asChild className="ml-auto">
-          <Link href={addHref}>
-            <Plus className="h-4 w-4" />
-            {t('receipts.add')}
-          </Link>
-        </Button>
+        {can('costs.capture') && (
+          <Button asChild className="ml-auto">
+            <Link href={addHref}>
+              <Plus className="h-4 w-4" />
+              {t('receipts.add')}
+            </Link>
+          </Button>
+        )}
       </div>
 
       {list.error ? (

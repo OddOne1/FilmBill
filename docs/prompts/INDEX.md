@@ -2244,4 +2244,5 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 | PL3 | Planner: timeline view with a row per project, person or item | [`103-filmbill-PL3-planner-timeline.md`](103-filmbill-PL3-planner-timeline.md) | _this PR_ | pending |
 | PL4 | Planner: company entries with people and equipment, counted in availability (migration 0098) | [`104-filmbill-PL4-company-entries.md`](104-filmbill-PL4-company-entries.md) | _this PR_ | pending |
 | PL5 | Planner: drag tasks and company entries to another day; tray of undated tasks | [`105-filmbill-PL5-planner-drag.md`](105-filmbill-PL5-planner-drag.md) | _this PR_ | pending |
+| RC1b | Receipts: who paid is required, paid-back tick for own money, net from the picked VAT rate, tax advisor views (migration 0100) | [`111-filmbill-RC1b-receipts-paid-back-vat.md`](111-filmbill-RC1b-receipts-paid-back-vat.md) | _this PR_ | pending |
 | CAL2b | CalDAV connect screen: iCloud, Nextcloud, other (discovery, address guard, new password; migration 0102) | [`121-filmbill-CAL2b-caldav-connect.md`](121-filmbill-CAL2b-caldav-connect.md) | _this PR_ | pending |
