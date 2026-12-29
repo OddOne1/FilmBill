@@ -19435,6 +19435,11 @@ export interface components {
         /** FileDetail */
         FileDetail: {
             /**
+             * Attached Notes
+             * @default 0
+             */
+            attached_notes: number;
+            /**
              * Can Edit
              * @default false
              */
@@ -23564,6 +23569,35 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * NoteAttachmentOut
+         * @description A document on a note. Only an `ok` one says what it is; a document the reader may not open, or one in
+         *     the trash, never gives a name.
+         */
+        NoteAttachmentOut: {
+            /** Content Type */
+            content_type?: string | null;
+            /** File Id */
+            file_id?: string | null;
+            /** Folder Id */
+            folder_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name?: string | null;
+            /** Size Bytes */
+            size_bytes?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "hidden" | "removed";
+            /** Thumb Url */
+            thumb_url?: string | null;
+        };
         /** NoteAuthor */
         NoteAuthor: {
             /**
@@ -23581,6 +23615,8 @@ export interface components {
         };
         /** NoteCreate */
         NoteCreate: {
+            /** Attachment Ids */
+            attachment_ids?: string[];
             /** Body */
             body: string;
             /** Day Id */
@@ -23639,6 +23675,11 @@ export interface components {
         };
         /** NoteResponse */
         NoteResponse: {
+            /**
+             * Attachments
+             * @default []
+             */
+            attachments: components["schemas"]["NoteAttachmentOut"][];
             author?: components["schemas"]["NoteAuthor"] | null;
             /** Body */
             body: string;
@@ -23690,6 +23731,8 @@ export interface components {
         };
         /** NoteUpdate */
         NoteUpdate: {
+            /** Attachment Ids */
+            attachment_ids?: string[] | null;
             /** Body */
             body: string;
         };
@@ -51898,7 +51941,10 @@ export interface operations {
     };
     trash_file_vault_files__file_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Yes, move it even though notes carry it. */
+                confirm_attached?: boolean;
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };

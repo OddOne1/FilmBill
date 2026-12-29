@@ -29,11 +29,13 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..models.activity import Notification, NotificationType
 from ..models.company import CompanyMembership, CompanyRole
-from ..models.note import NOTE_BODY_MAX, NoteMention, ProjectNote
+from ..models.note import NOTE_BODY_MAX, NoteAttachment, NoteMention, ProjectNote
+from ..models.vault import VaultFile
 from ..models.project import Project, ProjectBlock, ProjectDay, ProjectStop
 from ..models.user import User, UserStatus
-from ..schemas.note import NoteAuthor, NotePart, NotePerson, NoteResponse
+from ..schemas.note import NoteAttachmentOut, NoteAuthor, NotePart, NotePerson, NoteResponse
 from . import notification_prefs as prefs
+from . import vault_service
 from .permissions import has_permission, scoped
 
 MENTION = re.compile(r"@\[([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\]")
@@ -155,6 +157,7 @@ def responses(db: Session, membership, project_id: uuid.UUID, rows: list[Project
         ):
             day_stop[day_id] = stop
     me = membership.user.id
+    attached = attachments_of(db, membership, [r.id for r in rows if r.deleted_at is None])
     out = []
     for row in rows:
         removed = row.deleted_at is not None
@@ -192,6 +195,7 @@ def responses(db: Session, membership, project_id: uuid.UUID, rows: list[Project
                 created_at=row.created_at,
                 edited_at=row.edited_at,
                 removed=removed,
+                attachments=attached.get(row.id, []),
                 can_edit=mine and not removed,
                 can_remove=(mine or membership.role in MODERATORS) and not removed,
             )
@@ -231,10 +235,10 @@ class Outbox:
     mails: list[dict]
 
 
-def _check_body(body: str) -> str:
+def _check_body(body: str, *, has_documents: bool = False) -> str:
     text = (body or "").strip()
-    if not text:
-        raise NoteError("This note is empty. Type what the team should know.")
+    if not text and not has_documents:
+        raise NoteError("This note is empty. Type what the team should know, or attach a document.")
     if len(text) > NOTE_BODY_MAX:
         raise NoteError(f"This note is too long. Keep it under {NOTE_BODY_MAX} characters.")
     return text
@@ -284,8 +288,9 @@ def create_note(
     day_id: Optional[uuid.UUID],
     parent_id: Optional[uuid.UUID],
     management_only: bool,
+    attachment_ids: Optional[list[uuid.UUID]] = None,
 ) -> tuple[ProjectNote, Outbox]:
-    text = _check_body(body)
+    text = _check_body(body, has_documents=bool(attachment_ids))
     parent = None
     if parent_id is not None:
         parent = get_note(db, membership, project.id, parent_id)  # hidden or foreign parent = not found
@@ -296,6 +301,7 @@ def create_note(
         raise NoteError("Only owners, admins, accountants and producers can write a management-only note.")
     stop, day = _scope(db, membership, project, stop_id, day_id)
     wanted = _check_mentions(db, membership, text, management_only=management_only)
+    files = _openable_files(db, membership, attachment_ids or [])
     row = ProjectNote(
         company_id=project.company_id,
         project_id=project.id,
@@ -309,6 +315,7 @@ def create_note(
     )
     db.add(row)
     db.flush()
+    _attach(db, membership, row, files)
     notify = list(wanted)
     reply_to = parent.author_id if parent is not None else None
     outbox = Outbox(mails=[])
@@ -319,12 +326,18 @@ def create_note(
     return row, outbox
 
 
-def update_note(db: Session, membership, project: Project, note: ProjectNote, *, body: str) -> tuple[ProjectNote, Outbox]:
+def update_note(
+    db: Session, membership, project: Project, note: ProjectNote, *, body: str, attachment_ids: Optional[list[uuid.UUID]] = None
+) -> tuple[ProjectNote, Outbox]:
     if note.deleted_at is not None:
         raise NoteNotFound()
     if note.author_id != membership.user.id:
         raise NoteError("Only the person who wrote a note can change it.")
-    text = _check_body(body)
+    if attachment_ids is not None:
+        carries = bool(attachment_ids)
+    else:
+        carries = scoped(db.query(NoteAttachment.id), membership).filter(NoteAttachment.note_id == note.id).first() is not None
+    text = _check_body(body, has_documents=carries)
     wanted = _check_mentions(db, membership, text, management_only=note.management_only)
     already = {m.user_id for m in scoped(db.query(NoteMention), membership).filter(NoteMention.note_id == note.id).all()}
     added = [u for u in wanted if u not in already]
@@ -334,6 +347,8 @@ def update_note(db: Session, membership, project: Project, note: ProjectNote, *,
     for user_id in added:
         db.add(NoteMention(company_id=note.company_id, note_id=note.id, user_id=user_id))
     db.flush()
+    if attachment_ids is not None:
+        _set_attachments(db, membership, note, attachment_ids)
     outbox = Outbox(mails=[])
     _notify(db, membership, project, note, mentioned=added, replied_to=None, outbox=outbox)
     return note, outbox
@@ -346,6 +361,94 @@ def remove_note(db: Session, membership, note: ProjectNote) -> None:
         raise NoteError("Only the person who wrote a note, or an owner or admin, can remove it.")
     note.deleted_at = datetime.now(timezone.utc)
     db.flush()
+
+
+
+# ─── Documents on a note (V3b) ──────────────────────────────────────────────
+
+ATTACHMENT_REFUSED = (
+    "One of the documents you chose cannot be opened by you. Remove it from the note, "
+    "or ask an owner or admin for access to its folder."
+)
+
+
+def attachments_of(db: Session, membership, note_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[NoteAttachmentOut]]:
+    """What each note carries, as this reader may see it: a document in a folder they cannot open, or one in the
+    trash, says so and never gives its name."""
+    if not note_ids:
+        return {}
+    links = (
+        scoped(db.query(NoteAttachment), membership)
+        .filter(NoteAttachment.note_id.in_(note_ids))
+        .order_by(NoteAttachment.created_at, NoteAttachment.id)
+        .all()
+    )
+    if not links:
+        return {}
+    files = {f.id: f for f in scoped(db.query(VaultFile), membership).filter(VaultFile.id.in_({l.file_id for l in links}))}
+    access = vault_service.Access.build(db, membership)
+    openable = [f for f in files.values() if f.deleted_at is None and f.folder_id in access.by_id and access.level(access.by_id[f.folder_id]) is not None]
+    versions = vault_service.versions_of(db, [f.id for f in openable])
+    shown = {f.id for f in openable}
+    out: dict[uuid.UUID, list[NoteAttachmentOut]] = {}
+    for link in links:
+        file = files.get(link.file_id)
+        if file is not None and file.id in shown and versions[file.id]:
+            v = versions[file.id][-1]
+            item = NoteAttachmentOut(
+                id=link.id, status="ok", file_id=file.id, folder_id=file.folder_id, name=file.name, content_type=v.content_type,
+                size_bytes=v.size_bytes,
+                thumb_url=vault_service.link_for(v, download=False, thumb=True) if v.thumb_key else None,
+            )
+        elif file is None or file.deleted_at is not None:
+            item = NoteAttachmentOut(id=link.id, status="removed")
+        else:
+            item = NoteAttachmentOut(id=link.id, status="hidden")
+        out.setdefault(link.note_id, []).append(item)
+    return out
+
+
+def _openable_files(db: Session, membership, ids: list[uuid.UUID]) -> list[VaultFile]:
+    """The documents named, in the order given, each one the writer may open now; anything else is refused."""
+    wanted = list(dict.fromkeys(ids))
+    if not wanted:
+        return []
+    found = {f.id: f for f in scoped(db.query(VaultFile), membership).filter(VaultFile.id.in_(wanted), VaultFile.deleted_at.is_(None))}
+    access = vault_service.Access.build(db, membership)
+    out = []
+    for file_id in wanted:
+        file = found.get(file_id)
+        folder = access.by_id.get(file.folder_id) if file else None
+        if file is None or folder is None or access.level(folder) is None:
+            raise NoteError(ATTACHMENT_REFUSED)
+        out.append(file)
+    return out
+
+
+def _attach(db: Session, membership, note: ProjectNote, files: list[VaultFile]) -> None:
+    for file in files:
+        db.add(NoteAttachment(company_id=note.company_id, note_id=note.id, file_id=file.id, added_by=membership.user.id))
+    db.flush()
+
+
+def _set_attachments(db: Session, membership, note: ProjectNote, ids: list[uuid.UUID]) -> None:
+    """Exactly `ids` stay among what the writer can see. A document they cannot open stays (they could not know of
+    it); one in the trash is let go, so an edit tidies up "File removed"."""
+    files = _openable_files(db, membership, ids)
+    keep = {f.id for f in files}
+    access = vault_service.Access.build(db, membership)
+    current = scoped(db.query(NoteAttachment), membership).filter(NoteAttachment.note_id == note.id).all()
+    known = {l.file_id: l for l in current}
+    by_id = {f.id: f for f in scoped(db.query(VaultFile), membership).filter(VaultFile.id.in_(list(known)))} if known else {}
+    for file_id, link in known.items():
+        file = by_id.get(file_id)
+        folder = access.by_id.get(file.folder_id) if file else None
+        visible = file is not None and file.deleted_at is None and folder is not None and access.level(folder) is not None
+        trashed = file is None or file.deleted_at is not None
+        if file_id not in keep and (visible or trashed):
+            db.delete(link)
+    db.flush()
+    _attach(db, membership, note, [f for f in files if f.id not in known])
 
 
 # ─── Telling people ─────────────────────────────────────────────────────────

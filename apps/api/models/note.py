@@ -87,3 +87,32 @@ class NoteMention(CompanyScoped, Base):
     notified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     __table_args__ = (UniqueConstraint("note_id", "user_id", name="uq_note_mentions_note_user"),)
+
+
+class NoteAttachment(CompanyScoped, Base):
+    """A vault document attached to a note (V3b). The note stores a link, never a copy.
+
+    The document keeps its own folder's access: a reader of the note who may
+    not open the folder sees "a file you cannot open", never its name. A
+    document moved to the trash stays attached and reads "File removed";
+    restoring it brings it back.
+    """
+
+    __tablename__ = "note_attachments"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    note_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("project_notes.id", ondelete="RESTRICT"), nullable=False
+    )
+    file_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("vault_files.id", ondelete="RESTRICT"), nullable=False
+    )
+    added_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("note_id", "file_id", name="uq_note_attachments_note_file"),
+        Index("ix_note_attachments_file", "file_id"),
+    )

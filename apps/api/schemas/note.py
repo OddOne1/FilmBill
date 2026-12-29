@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..models.note import NOTE_BODY_MAX
 
+ATTACHMENTS_MAX = 10
+
 
 class NoteCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -22,12 +24,17 @@ class NoteCreate(BaseModel):
     #: A reply: the id of a top-level note of this project. A reply takes its parent's scope.
     parent_id: Optional[uuid.UUID] = None
     management_only: bool = False
+    #: Stored documents to attach (V3b); each must be one the writer may open.
+    attachment_ids: list[uuid.UUID] = Field(default_factory=list, max_length=ATTACHMENTS_MAX)
 
 
 class NoteUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     body: str = Field(min_length=0, max_length=NOTE_BODY_MAX)
+    #: Left out = the attachments stay as they are. Given = exactly these documents stay attached
+    #: among the ones the writer can see; one they cannot open is kept, one in the trash is let go.
+    attachment_ids: Optional[list[uuid.UUID]] = Field(default=None, max_length=ATTACHMENTS_MAX)
 
 
 class NotePart(BaseModel):
@@ -43,6 +50,21 @@ class NoteAuthor(BaseModel):
     id: uuid.UUID
     name: str
     former: bool = False
+
+
+class NoteAttachmentOut(BaseModel):
+    """A document on a note. Only an `ok` one says what it is; a document the reader may not open, or one in
+    the trash, never gives a name."""
+
+    id: uuid.UUID
+    status: Literal["ok", "hidden", "removed"]
+    file_id: Optional[uuid.UUID] = None
+    folder_id: Optional[uuid.UUID] = None
+    name: Optional[str] = None
+    content_type: Optional[str] = None
+    size_bytes: Optional[int] = None
+    #: A short-lived link to a thumbnail of a picture.
+    thumb_url: Optional[str] = None
 
 
 class NoteResponse(BaseModel):
@@ -65,6 +87,7 @@ class NoteResponse(BaseModel):
     created_at: datetime
     edited_at: Optional[datetime] = None
     removed: bool = False
+    attachments: list[NoteAttachmentOut] = []
     can_edit: bool
     can_remove: bool
 

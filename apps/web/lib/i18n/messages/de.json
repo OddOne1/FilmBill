@@ -6484,5 +6484,19 @@
   "vault.contact.loadFailed": "Die Dokumente dieses Kontakts konnten nicht geladen werden. Versuchen Sie es gleich noch einmal.",
   "vault.contact.find": "Kontakt suchen",
   "vault.contact.pick": "Name eintippen, um einen Kontakt zu finden",
-  "vault.contact.remove": "Kontakt entfernen"
+  "vault.contact.remove": "Kontakt entfernen",
+  "nt.attach.list": "Dokumente an dieser Notiz",
+  "nt.attach.chosen": "Dokumente für diese Notiz",
+  "nt.attach.removed": "Datei entfernt",
+  "nt.attach.hidden": "Eine Datei, die Sie nicht öffnen können",
+  "nt.attach.remove": "{name} von dieser Notiz nehmen",
+  "nt.attach.document": "Dokument",
+  "nt.attach.photo": "Foto",
+  "nt.attach.uploading": "Wird hochgeladen…",
+  "nt.attach.search": "Dokumente durchsuchen",
+  "nt.attach.none": "Kein Dokument gefunden. Fotos fügen Sie mit der Foto-Taste hinzu.",
+  "nt.attach.noImages": "Sie dürfen im Ordner Bilder dieses Projekts keine Bilder ablegen. Bitten Sie Inhaber oder Admin um Zugriff, oder hängen Sie ein bereits abgelegtes Dokument an.",
+  "nt.attach.photoFailed": "Das Foto konnte nicht gespeichert werden. Versuchen Sie es gleich noch einmal.",
+  "vault.attachedNotes": "Verwendet in Notizen: {n}",
+  "vault.deleteAttachedText": "Notizen tragen dieses Dokument (verwendet in Notizen: {n}). Sie zeigen danach „Datei entfernt“. Es kommt in den Papierkorb; Inhaber oder Admin können es wiederherstellen."
 }

@@ -450,7 +450,7 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     # Order confirmations (DD6b) hang off a finalized quote, which blocks the delete first.
     "order_confirmations",
     # Notes between team members (N1): working material of the project, no stored files; they go with it.
-    "project_notes", "note_mentions",
+    "project_notes", "note_mentions", "note_attachments",
     # An approval and its mails belong to a released call sheet revision, which blocks the delete first.
     "call_sheet_approvals", "call_sheet_deliveries",
     # The project's documents (V1): stored files in use block the delete first (`vault_service.project_blocker`);
