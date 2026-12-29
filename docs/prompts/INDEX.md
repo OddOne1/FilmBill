@@ -2233,5 +2233,7 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 **Slice 22 — the rest of the shell, and the API's German catalogue grows** (web + API, no migration): error page, not-found page and notification dismiss in German; the catalogue now holds 252 sentences (sign-in, users and admin, contacts, locations, budgets, deliverables, gear and crew planning). `POST /users/invite` answers 409 (was 400) for an address already registered; the bulk-invite dialog counts by status, no longer by the English sentence.
 
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.
+| V3a | Document vault: Documents tab on a contact, send a stored document through the review window (no migration) | [`91-filmbill-V3a-vault-contacts-and-send.md`](91-filmbill-V3a-vault-contacts-and-send.md) | _this PR_ | pending |
+| HA1 | Hide amounts: a switch in the top bar (web only) | [`92-filmbill-HA1-hide-amounts.md`](92-filmbill-HA1-hide-amounts.md) | this PR | built |
 | V3a | Document vault: Documents tab on a contact, send a stored document through the review window (no migration) | [`91-filmbill-V3a-vault-contacts-and-send.md`](91-filmbill-V3a-vault-contacts-and-send.md) | `2f2891a` | done — see SCOPE D340 |
-| V3b | Document vault: documents and photos on notes, delete asks first when notes carry a document (migration 0095) | [`92-filmbill-V3b-vault-notes.md`](92-filmbill-V3b-vault-notes.md) | _this PR_ | pending |
+| V3b | Document vault: documents and photos on notes, delete asks first when notes carry a document (migration 0095) | [`93-filmbill-V3b-vault-notes.md`](93-filmbill-V3b-vault-notes.md) | _this PR_ | pending |

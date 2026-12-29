@@ -17,6 +17,8 @@
   "nav.closeMenu": "Menü schließen",
   "nav.collapseShort": "Einklappen",
   "header.search": "Suchen",
+  "header.hideAmounts": "Beträge ausblenden",
+  "header.amountsHidden": "Beträge sind ausgeblendet. Klick zeigt sie wieder.",
   "crumb.notifications": "Benachrichtigungen",
   "crumb.crewProfile": "Mein Crew-Profil",
   "crumb.schedule": "Mein Terminplan",

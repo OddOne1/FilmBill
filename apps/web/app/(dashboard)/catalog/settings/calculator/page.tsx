@@ -5,6 +5,7 @@ import { AlertTriangle, Plus, Trash2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
 import { useT } from '@/components/shared/i18n-provider'
+import { maskAmount } from '@/lib/money'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type {
   CalcChildResult,
@@ -243,7 +244,7 @@ export default function CalculatorPage() {
                 {result.adjustments.map((adjustment, index) => (
                   <Figure
                     key={index}
-                    label={t('calc.adjOn', { label: adjustment.label, base: adjustment.base_amount })}
+                    label={t('calc.adjOn', { label: adjustment.label, base: maskAmount(adjustment.base_amount) })}
                     value={adjustment.amount}
                     muted
                   />
@@ -277,7 +278,7 @@ export default function CalculatorPage() {
                         {bucket.tax_ref} @ {bucket.rate ?? '—'} %
                       </span>
                       <span className="font-mono">
-                        {bucket.net} + {bucket.vat ?? '—'}
+                        {maskAmount(bucket.net)} + {maskAmount(bucket.vat) ?? '—'}
                       </span>
                     </div>
                   ))}
@@ -292,7 +293,7 @@ export default function CalculatorPage() {
                   {Object.entries(result.net_by_tax_ref).map(([ref, net]) => (
                     <div key={ref} className="flex justify-between">
                       <span className="text-text-secondary">{ref || t('calc.noRef')}</span>
-                      <span className="font-mono text-text-primary">{net}</span>
+                      <span className="font-mono text-text-primary">{maskAmount(net)}</span>
                     </div>
                   ))}
                 </dl>
@@ -407,7 +408,7 @@ function Figure({
               : 'font-mono text-sm text-text-primary'
         }
       >
-        {value}
+        {maskAmount(value)}
       </dd>
     </div>
   )
@@ -427,7 +428,7 @@ function ResultRow({ row, depth }: { row: CalcChildResult; depth: number }) {
             {group.title || group.id}
           </span>
           <span data-testid={`group-subtotal-${group.id}`} className="font-mono">
-            {group.subtotal}
+            {maskAmount(group.subtotal)}
           </span>
         </div>
         {group.adjustments.map((adjustment, index) => (
@@ -437,7 +438,7 @@ function ResultRow({ row, depth }: { row: CalcChildResult; depth: number }) {
             className="flex justify-between gap-3 text-xs text-text-tertiary"
           >
             <span>{adjustment.label}</span>
-            <span className="font-mono">{adjustment.amount}</span>
+            <span className="font-mono">{maskAmount(adjustment.amount)}</span>
           </div>
         ))}
         <div className="space-y-1">
@@ -460,9 +461,9 @@ function ResultRow({ row, depth }: { row: CalcChildResult; depth: number }) {
         {line.label || line.id}
       </span>
       <span className="shrink-0 font-mono text-text-primary">
-        <span data-testid={`line-net-${line.id}`}>{line.net}</span>
+        <span data-testid={`line-net-${line.id}`}>{maskAmount(line.net)}</span>
         <span className="ml-2 text-text-tertiary">
-          {t('calc.costMargin', { cost: line.cost_net, margin: line.margin })}
+          {t('calc.costMargin', { cost: maskAmount(line.cost_net), margin: maskAmount(line.margin) })}
         </span>
       </span>
     </div>

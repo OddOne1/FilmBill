@@ -194,6 +194,7 @@ export function PreviewPane({
           // Laid out at a sheet's width and scaled down to the column, so a
           // whole A4 line is visible rather than its left two thirds.
           <iframe
+          data-document
             title={t('dz.p.frame')}
             sandbox=""
             srcDoc={html}

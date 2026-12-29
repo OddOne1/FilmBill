@@ -35,6 +35,7 @@ export function BlurInput({
   type = 'text',
   multiline = false,
   inputMode,
+  plain = false,
   title,
   wrap = false,
 }: {
@@ -46,6 +47,9 @@ export function BlurInput({
   type?: string
   multiline?: boolean
   inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode']
+  /** A decimal field that holds no money (days, a percentage): it stays
+   *  readable while amounts are hidden. */
+  plain?: boolean
   title?: string
   wrap?: boolean
 }) {
@@ -77,6 +81,6 @@ export function BlurInput({
   return multiline ? (
     <AutoGrowTextarea key={value} {...props} className={cn(fieldClass, 'h-auto min-h-[5rem] py-1', className)} />
   ) : (
-    <input key={value} type={type} inputMode={inputMode} {...props} className={cn(fieldClass, className)} />
+    <input key={value} type={type} inputMode={inputMode} data-plain={plain || undefined} {...props} className={cn(fieldClass, className)} />
   )
 }

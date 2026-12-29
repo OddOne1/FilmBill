@@ -5,7 +5,7 @@ import Link from 'next/link'
 import useSWR from 'swr'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { api } from '@/lib/api'
-import { formatMoney, formatPercent, isNegativeAmount, NO_VALUE } from '@/lib/money'
+import { formatMargin, formatMoney, isNegativeAmount, NO_VALUE } from '@/lib/money'
 import { PERIODS, rangeOf, type Period } from '@/lib/finance-period'
 import { useUrlParam } from '@/lib/use-url-state'
 import { cn } from '@/lib/utils'
@@ -195,7 +195,7 @@ function FinanceBody() {
               label={t('finance.margin')}
               value={formatMoney(data.margin, data.currency, locale)}
               negative={isNegativeAmount(data.margin)}
-              note={data.margin_percent != null ? formatPercent(data.margin_percent, locale) : undefined}
+              note={data.margin_percent != null ? formatMargin(data.margin_percent, locale) : undefined}
             />
             {showQuotes && <Total label={t('finance.quoted')} value={formatMoney(data.quoted, data.currency, locale)} />}
             {showPlanned && <Total label={t('finance.planned')} value={formatMoney(data.planned, data.currency, locale)} />}
@@ -331,7 +331,7 @@ function Line({
         <td className={cn(num, isNegativeAmount(row.margin) && 'text-status-error')}>
           {tab === 'people' ? NO_VALUE : formatMoney(row.margin, currency, locale)}
         </td>
-        <td className={num}>{formatPercent(row.margin_percent, locale)}</td>
+        <td className={num}>{formatMargin(row.margin_percent, locale)}</td>
         {showPlanned && <td className={num}>{formatMoney(row.planned, currency, locale)}</td>}
         {showQuotes && <td className={num}>{formatMoney(row.quoted, currency, locale)}</td>}
         {showDays && <td className={cn(num, 'pl-2')}>{row.days ?? NO_VALUE}</td>}

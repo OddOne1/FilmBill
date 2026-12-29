@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { api, ApiError } from '@/lib/api'
 import { saveBlob } from '@/lib/save-file'
-import { formatAmount } from '@/lib/money'
+import { formatAmount, maskAmount } from '@/lib/money'
 import { useT } from '@/components/shared/i18n-provider'
 import { AutoGrowTextarea } from '@/components/ui/auto-grow-textarea'
 import { EmailComposer, EmailsPanel, type EmailApi } from '@/components/quotes/quote-email'
@@ -233,7 +233,7 @@ export function OrdersTab({
                 <li key={line.id} className="flex justify-between gap-3">
                   <span>
                     {line.description} · {line.quantity}
-                    {line.unit ? ` ${line.unit}` : ''} × {line.unit_price}
+                    {line.unit ? ` ${line.unit}` : ''} × {maskAmount(line.unit_price)}
                     {line.section_name ? ` · ${line.section_name}` : ''}
                   </span>
                   <span className="tabular-nums">{formatAmount(line.amount)}</span>
@@ -561,7 +561,7 @@ function OrderForm({
               className={`${field} sm:col-span-3`}
             />
             <input
-              aria-label={t('po.f.qty')}
+              aria-label={t('po.f.qty')} data-plain
               placeholder={t('po.f.qty')}
               inputMode="decimal"
               value={line.quantity}

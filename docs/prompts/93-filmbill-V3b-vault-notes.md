@@ -1,4 +1,4 @@
-# 92 — V3 part b: documents on notes
+# 93 — V3 part b: documents on notes
 
 Written by Claude from `docs/design/document-vault.md` §5 ("Images and notes") and the coordinator's brief of 2026-12-29. Migration 0095 (on the receipts migration 0094). All of CLAUDE.md applies.
 

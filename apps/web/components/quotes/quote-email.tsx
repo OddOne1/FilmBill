@@ -331,7 +331,7 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <div className="min-w-0" data-testid="review-pdf">
           {pdfUrl ? (
-            <iframe ref={frame} title={t('qe.pdfFrame', { noun: nounLabel })} src={pdfUrl} className="h-[60vh] w-full rounded border border-border bg-bg-secondary" />
+            <iframe data-document ref={frame} title={t('qe.pdfFrame', { noun: nounLabel })} src={pdfUrl} className="h-[60vh] w-full rounded border border-border bg-bg-secondary" />
           ) : (
             <p className="flex h-40 items-center justify-center rounded border border-dashed border-border px-3 text-center text-xs text-text-tertiary">
               {pdfMissing ? t('qe.pdfMissing') : t('qe.pdfLoading')}

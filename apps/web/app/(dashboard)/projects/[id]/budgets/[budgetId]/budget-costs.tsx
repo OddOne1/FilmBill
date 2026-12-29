@@ -269,6 +269,7 @@ export function EntryForm({
         />
         <input
           aria-label={t('cost.f.amountAria')}
+          data-money
           placeholder={t('cost.f.amountPh')}
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
