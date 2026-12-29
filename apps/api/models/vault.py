@@ -35,6 +35,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -174,7 +175,7 @@ class VaultFile(CompanyScoped, Base):
     party_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("parties.id", ondelete="SET NULL"), nullable=True
     )
-    tags: Mapped[Optional[list]] = mapped_column(ARRAY(String), nullable=True)
+    tags: Mapped[Optional[list]] = mapped_column(ARRAY(String).with_variant(JSON, "sqlite"), nullable=True)
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     #: The person warned about an expiry (V2); the uploader by default.
     owner_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
