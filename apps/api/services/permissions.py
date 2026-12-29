@@ -324,11 +324,15 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     #: yes by link. Same people as `callsheets.edit` today, so nothing changes until a
     #: company narrows it; its own key because it mails people and cannot be recalled.
     "callsheets.approve": _PARTY_EDIT,
-    #: RC1. Uploading receipts and seeing your own: everybody who works on a
-    #: production, crew included (Mathias, 2026-12-23). Seeing all of them is
-    #: `budgets.view`, booking them `budgets.edit`. Not the tax advisor, who
-    #: writes nothing.
+    #: RC1. Uploading receipts and changing your own: everybody who works on a
+    #: production, crew included (Mathias, 2026-12-23). Booking them and ticking
+    #: them as paid back is `budgets.edit`. Not the tax advisor, who writes nothing.
     "costs.capture": _PROJECT_VIEW,
+    #: RC1b. Opening the receipts screens and seeing your own: every role.
+    "receipts.view": _ALL,
+    #: RC1b. Seeing every receipt of the company. The people who see budgets, and
+    #: the tax advisor, view only (Mathias, 2026-12-29).
+    "receipts.view_all": _PRODUCTION | {CompanyRole.tax_advisor},
     "budgets.view": _PRODUCTION,
     "budgets.edit": _PARTY_EDIT,
     #: Q1. Quotes: the same people who see a budget's prices see its quotes

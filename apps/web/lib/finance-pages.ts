@@ -25,7 +25,7 @@ export const FINANCE_PAGES: readonly FinancePage[] = [
   { key: 'year-plan', href: '/finance/year-plan', label: 'yearPlan.tab', anyOf: ['yearplan.manage'], paths: ['/finance/year-plan'] },
   { key: 'quotes', href: '/quotes', label: 'nav.quotes', anyOf: ['quotes.view'], paths: ['/quotes'] },
   { key: 'invoices', href: '/invoices', label: 'nav.invoices', anyOf: ['invoices.view'], paths: ['/invoices', '/credit-notes'] },
-  { key: 'receipts', href: '/receipts', label: 'nav.receipts', anyOf: ['costs.capture'], paths: ['/receipts'] },
+  { key: 'receipts', href: '/receipts', label: 'nav.receipts', anyOf: ['receipts.view'], paths: ['/receipts'] },
 ]
 
 /** The pages this person may open, in order. The first is where "Finance" leads. */

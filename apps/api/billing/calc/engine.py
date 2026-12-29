@@ -754,6 +754,16 @@ def _apply_vat(result: CalcResult, rates: Mapping[str, Decimal]) -> VatResult:
     )
 
 
+def net_from_gross(gross: Decimal, rate: Decimal) -> Decimal:
+    """The net inside a total that already includes VAT at `rate` percent (a
+    supplier's receipt). Rounded once; the VAT is `gross - net`, so the two
+    always add up to the total on the paper."""
+    if rate < ZERO or rate > HUNDRED:
+        raise CalcError(f"a rate is a percentage between 0 and 100, not {rate}")
+    with exact_arithmetic():
+        return quantize_amount(divide(multiply(gross, HUNDRED), HUNDRED + rate))
+
+
 # ─── Partial billing (P3): a share of the service, and the balance ──────────
 
 

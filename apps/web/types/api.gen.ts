@@ -11667,6 +11667,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/receipts/{receipt_id}/paid-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Paid Back */
+        post: operations["set_paid_back_receipts__receipt_id__paid_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/receipts/{receipt_id}/reopen": {
         parameters: {
             query?: never;
@@ -11678,6 +11695,26 @@ export interface paths {
         put?: never;
         /** Reopen Receipt */
         post: operations["reopen_receipt_receipts__receipt_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/receipts/{receipt_id}/vat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receipt Vat
+         * @description The total split at each VAT rate the company has, for the person booking to pick from.
+         */
+        get: operations["receipt_vat_receipts__receipt_id__vat_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -27370,6 +27407,11 @@ export interface components {
             can_change: boolean;
             /** Can Delete */
             can_delete: boolean;
+            /**
+             * Can Mark Paid Back
+             * @default false
+             */
+            can_mark_paid_back: boolean;
             /** Content Type */
             content_type: string;
             cost?: components["schemas"]["ReceiptCost"] | null;
@@ -27386,6 +27428,13 @@ export interface components {
             note?: string | null;
             /** Original Name */
             original_name: string;
+            /**
+             * Paid Back
+             * @default false
+             */
+            paid_back: boolean;
+            /** Paid Back At */
+            paid_back_at?: string | null;
             /** Paid By */
             paid_by?: ("company_card" | "cash" | "own_pocket") | null;
             /** Project Id */
@@ -27414,6 +27463,11 @@ export interface components {
             /** Uploaded By Name */
             uploaded_by_name?: string | null;
         };
+        /** ReceiptPaidBack */
+        ReceiptPaidBack: {
+            /** Paid Back */
+            paid_back: boolean;
+        };
         /**
          * ReceiptUpdate
          * @description A PATCH: only what is sent changes.
@@ -27427,6 +27481,35 @@ export interface components {
             paid_by?: ("company_card" | "cash" | "own_pocket") | null;
             /** Project Id */
             project_id?: string | null;
+        };
+        /** ReceiptVat */
+        ReceiptVat: {
+            /** Options */
+            options?: components["schemas"]["ReceiptVatOption"][];
+        };
+        /**
+         * ReceiptVatOption
+         * @description The receipt's total split at one of the company's VAT rates. A suggestion: the person can type another net.
+         */
+        ReceiptVatOption: {
+            /**
+             * Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            net: string;
+            /**
+             * Rate
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1.5000
+             */
+            rate: string;
+            /**
+             * Vat
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            vat: string;
         };
         /** RecipientOut */
         RecipientOut: {
@@ -52633,6 +52716,8 @@ export interface operations {
                 status?: string | null;
                 project_id?: string | null;
                 no_project?: boolean;
+                /** @description Own money that has not been paid back, open or closed. */
+                unpaid?: boolean;
                 limit?: number;
                 offset?: number;
             };
@@ -52942,6 +53027,43 @@ export interface operations {
             };
         };
     };
+    set_paid_back_receipts__receipt_id__paid_back_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                receipt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptPaidBack"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reopen_receipt_receipts__receipt_id__reopen_post: {
         parameters: {
             query?: never;
@@ -52962,6 +53084,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receipt_vat_receipts__receipt_id__vat_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                receipt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptVat"];
                 };
             };
             /** @description Validation Error */

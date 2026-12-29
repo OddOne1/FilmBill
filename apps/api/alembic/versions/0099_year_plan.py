@@ -1,7 +1,7 @@
 """The company year plan (YP1): settings, typed rows, overwritten figures.
 
 Revision ID: 0099_year_plan
-Revises: 0098_company_entries
+Revises: 0100_receipts_paid_back
 """
 
 import sqlalchemy as sa
@@ -9,7 +9,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "0099_year_plan"
-down_revision = "0098_company_entries"
+down_revision = "0100_receipts_paid_back"
 branch_labels = None
 depends_on = None
 

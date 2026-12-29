@@ -34,6 +34,7 @@ from .engine import (
     billed_share,
     calculate,
     display_row_for_group,
+    net_from_gross,
     percent_share,
 )
 from .model import (
@@ -67,6 +68,7 @@ from .vocabulary import (
 )
 
 __all__ = [
+    "net_from_gross",
     "ADJUSTMENT_BASES",
     "ADJUSTMENT_MODES",
     "ADJUSTMENT_TYPES",

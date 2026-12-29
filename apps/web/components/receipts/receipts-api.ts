@@ -9,6 +9,7 @@ type S = components['schemas']
 
 export type Receipt = S['ReceiptOut']
 export type ReceiptList = S['ReceiptList']
+export type ReceiptVat = S['ReceiptVat']
 export type PaidBy = NonNullable<Receipt['paid_by']>
 
 export const PAID_BY: readonly PaidBy[] = ['company_card', 'cash', 'own_pocket']
@@ -50,6 +51,7 @@ export const receiptsApi = {
   attach: (id: string, body: S['ReceiptAttach']) => api.post<Receipt>(`/receipts/${id}/attach`, body),
   done: (id: string) => api.post<Receipt>(`/receipts/${id}/done`, {}),
   reopen: (id: string) => api.post<Receipt>(`/receipts/${id}/reopen`, {}),
+  paidBack: (id: string, paid_back: boolean) => api.post<Receipt>(`/receipts/${id}/paid-back`, { paid_back }),
 }
 
 /** A GET that belongs to the company on screen: the key changes when it does. */
