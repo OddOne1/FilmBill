@@ -2068,6 +2068,7 @@ def _picked_line(db: Session, membership, doc: Document, pick: dict, days: Decim
             except FactorError:
                 discount = None
         return {
+            "item_id": item.id,
             "name": item_names.item_name(item, doc.language)[:500],
             "description": item.description_customer, "kind": item.kind or "other",
             "quantity": ONE, "period_value": period, "period_unit": unit, "factor": ONE,
@@ -2095,7 +2096,9 @@ def add_picked(
     db: Session, membership, doc: Document, *, group_id, picks: list[dict], days: Optional[Decimal], actor: audit.Actor
 ) -> list[DocumentLine]:
     """Copy each pick into a line at the end of the group, in the order
-    picked. Nothing links back: a later catalog change moves no quote."""
+    picked. A later catalog change moves no quote: name and price are copies.
+    A catalog item's line only remembers which item it came from, so that
+    Finance can count it under that item's category."""
     lines_editable(db, doc, group_id=group_id)
     if not picks:
         raise QuoteError("Pick at least one thing to add.")
@@ -2112,6 +2115,7 @@ def add_picked(
         values = _picked_line(db, membership, doc, pick, days)
         line = DocumentLine(
             company_id=doc.company_id, document_id=doc.id, group_id=group_key, position=position,
+            item_id=values.get("item_id"),
             name=values["name"] or "—", description=values["description"], kind=values["kind"],
             quantity=quantize_qty(values["quantity"]), period_value=quantize_qty(values["period_value"]),
             period_unit=values["period_unit"], factor=quantize_qty(values["factor"]),

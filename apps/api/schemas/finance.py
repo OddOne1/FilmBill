@@ -48,6 +48,25 @@ class FinancePartial(BaseModel):
     open: Money
 
 
+class FinanceFlowPart(BaseModel):
+    #: `profit`, `loss` and `other` have no label of their own: the page words them.
+    kind: Literal["revenue", "cost", "deduction", "profit", "loss", "other"]
+    key: str
+    label: str
+    amount: Money
+    #: Share of the flow's total in percent, for drawing.
+    share: Money
+
+
+class FinanceFlow(BaseModel):
+    """Where the money came from (`sources`) and went (`uses`). Both sides add
+    up to `total`."""
+
+    total: Money
+    sources: list[FinanceFlowPart]
+    uses: list[FinanceFlowPart]
+
+
 class FinanceResponse(BaseModel):
     tab: FinanceTab
     currency: str
@@ -64,6 +83,8 @@ class FinanceResponse(BaseModel):
     #: Only some projects are shown: a producer sees what was shared with them.
     limited: bool = False
     rows: list[FinanceRow]
+    #: The same for every tab; none when there is nothing to draw.
+    flow: Optional[FinanceFlow] = None
     #: Invoices or quotes that could not be read and were left out.
     unavailable: int = 0
     #: More documents matched than were read.

@@ -35,9 +35,9 @@ function Preview({ receipt }: { receipt: Receipt }) {
           <p className="p-4 text-sm text-text-tertiary">{t('common.loading')}</p>
         ) : link.data?.inline && image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt={t('receipts.preview')} className="max-h-[70vh] w-full object-contain" />
+          <img src={url} alt={t('receipts.preview')} data-document className="max-h-[70vh] w-full object-contain" />
         ) : link.data?.inline ? (
-          <iframe src={url} title={t('receipts.preview')} className="h-[70vh] w-full bg-white" />
+          <iframe src={url} title={t('receipts.preview')} data-document className="h-[70vh] w-full bg-white" />
         ) : (
           <p className="p-4 text-sm text-text-secondary">{t('receipts.noPreview')}</p>
         )}

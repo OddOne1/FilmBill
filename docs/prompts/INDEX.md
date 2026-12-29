@@ -2237,3 +2237,5 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 | HA1 | Hide amounts: a switch in the top bar (web only) | [`92-filmbill-HA1-hide-amounts.md`](92-filmbill-HA1-hide-amounts.md) | this PR | built |
 | V3a | Document vault: Documents tab on a contact, send a stored document through the review window (no migration) | [`91-filmbill-V3a-vault-contacts-and-send.md`](91-filmbill-V3a-vault-contacts-and-send.md) | `2f2891a` | done — see SCOPE D340 |
 | V3b | Document vault: documents and photos on notes, delete asks first when notes carry a document (migration 0095) | [`93-filmbill-V3b-vault-notes.md`](93-filmbill-V3b-vault-notes.md) | _this PR_ | pending |
+| MF1 | Money flow chart on the finance page, linked from the project (no migration) | [`98-filmbill-MF1-money-flow.md`](98-filmbill-MF1-money-flow.md) | this PR | built |
+| MF2 | A line picked from the catalog keeps its category in Finance (no migration) | [`99-filmbill-MF2-picked-line-category.md`](99-filmbill-MF2-picked-line-category.md) | this PR | built |

@@ -500,3 +500,11 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 - [ ] 57.5 As a person with no write access to **Images**, press **Photo**. *Expect* a sentence saying why, and nothing uploaded.
 - [ ] 57.6 Edit a note that carries a document and save. *Expect* the document is still there; take it off with its cross and save, *expect* it gone from the note but still in Files.
 
+## 62. Where the money goes (new, 2026-12-29; MF1)
+- [ ] 62.1 **Finance → Overview**, choose a period with paid invoices and costs. *Expect* the chart under the three totals: categories on the left, costs and **Profit** on the right, and the figures adding up to the totals above.
+- [ ] 62.2 Choose one project. *Expect* the chart to follow. From a project's **Overview**, **See where it goes** opens the same view.
+- [ ] 62.3 Press the eye (hide amounts). *Expect* a sentence instead of the chart.
+- [ ] 62.4 On the iPhone: *Expect* two lists with bars instead of the chart, nothing sideways.
+
+## 63. Category of picked lines (new, 2026-12-29; MF2)
+- [ ] 63.1 On a new quote, **Add from catalog**, pick an item that has a category, finalize, invoice it and mark the invoice paid. *Expect* **Finance → Overview**, tab **Categories**, to count it under that category, not under "No category". Older quotes and invoices do not change.

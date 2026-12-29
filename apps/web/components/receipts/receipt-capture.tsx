@@ -94,7 +94,7 @@ export function ReceiptCapture() {
         <div className="space-y-2 rounded-lg border border-border bg-bg-secondary p-3">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt={t('receipts.preview')} className="mx-auto max-h-64 rounded object-contain" />
+            <img src={preview} alt={t('receipts.preview')} data-document className="mx-auto max-h-64 rounded object-contain" />
           ) : (
             <FileText className="mx-auto h-10 w-10 text-text-tertiary" />
           )}

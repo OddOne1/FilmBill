@@ -4,7 +4,7 @@
  * period and project it was given, and opens the entries behind a row.
  * Rendered through the real provider and catalogues; only the API is replaced.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SWRConfig } from 'swr'
@@ -238,5 +238,42 @@ describe('the finance page', () => {
     expect(within(totals).getByText(/2\.035,00/)).toBeInTheDocument()
     expect(within(totals).getByText(/76,7\s%/)).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Kategorien' })).toBeInTheDocument()
+  })
+})
+
+describe('where the money goes', () => {
+  const part = (kind: string, label: string, amount: string, share: string) => ({ kind, key: `${kind}-${label}`, label, amount, share })
+  const flow = {
+    total: '2035.00',
+    sources: [part('revenue', 'Camera crew', '2035.00', '100.00')],
+    uses: [part('cost', 'Camera crew', '475.00', '23.34'), part('profit', '', '1560.00', '76.66')],
+  }
+
+  afterEach(() => window.localStorage.clear())
+
+  it("lists both sides with the server's figures and words the profit", async () => {
+    server.overview = overview({ flow })
+    view()
+    const uses = await screen.findByTestId('money-flow-uses')
+    expect(within(uses).getByText('Profit')).toBeTruthy()
+    expect(within(uses).getByText('€1,560.00')).toBeTruthy()
+    expect(within(screen.getByTestId('money-flow-sources')).getByText('€2,035.00')).toBeTruthy()
+    expect(screen.getByTestId('money-flow-chart').querySelectorAll('path')).toHaveLength(3)
+  })
+
+  it('is not there when there is nothing to draw', async () => {
+    server.overview = overview({ flow: null })
+    view()
+    await screen.findByTestId('finance-totals')
+    expect(screen.queryByTestId('money-flow')).toBeNull()
+  })
+
+  it('is not drawn while amounts are hidden, because its widths tell the margin', async () => {
+    window.localStorage.setItem('filmbill.hideAmounts', '1')
+    server.overview = overview({ flow })
+    view('de')
+    expect(await screen.findByText('Das Diagramm wird nicht gezeigt, solange Beträge ausgeblendet sind.')).toBeTruthy()
+    expect(screen.queryByTestId('money-flow-chart')).toBeNull()
+    expect(screen.queryByTestId('money-flow-uses')).toBeNull()
   })
 })
