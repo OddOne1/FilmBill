@@ -6,7 +6,7 @@ import { isWeekend, type IsoDate } from '@/lib/calendar-dates'
 import { useT } from '@/components/shared/i18n-provider'
 import { PlannerGrid } from '@/components/shared/planner-grid'
 import type { DashboardCalendarEvent, PlannerLayer } from '@/types'
-import { entryDetail, entryText, projectColour } from './planner-entries'
+import { entryDetail, entryIdOf, entryText, projectColour } from './planner-entries'
 
 export type TimelineRows = 'projects' | 'people' | 'equipment'
 
@@ -74,7 +74,7 @@ export function timelineRows(
 }
 
 /** Kinds that take up the day, as against a date that only falls on it. */
-const WORK = new Set(['day', 'my_day', 'crew_day', 'gear_day'])
+const WORK = new Set(['day', 'my_day', 'crew_day', 'gear_day', 'entry'])
 
 /**
  * One cell: a filled block in the colour of each project that has the day.
@@ -123,11 +123,13 @@ export function PlannerTimeline({
   dates,
   events,
   projectNames,
+  onOpenEntry,
 }: {
   rows: TimelineRows
   dates: IsoDate[]
   events: DashboardCalendarEvent[]
   projectNames: Map<string, string>
+  onOpenEntry: (id: string) => void
 }) {
   const t = useT()
   const [open, setOpen] = React.useState<{ row: string; date: IsoDate } | null>(null)
@@ -179,9 +181,15 @@ export function PlannerTimeline({
         <ul aria-live="polite" className="mt-3 space-y-2">
           {opened.map((event, index) => (
             <li key={index} className="border-l-4 pl-2 text-sm" style={{ borderLeftColor: projectColour(event.project_id) }}>
-              <a href={event.link ?? undefined} className="text-text-primary hover:text-accent">
-                {event.kind === 'task_due' ? t('pn.task', { title: event.label }) : entryText(t, event)}
-              </a>
+              {entryIdOf(event.link) ? (
+                <button type="button" onClick={() => onOpenEntry(entryIdOf(event.link)!)} className="text-left text-text-primary hover:text-accent">
+                  {entryText(t, event)}
+                </button>
+              ) : (
+                <a href={event.link ?? undefined} className="text-text-primary hover:text-accent">
+                  {event.kind === 'task_due' ? t('pn.task', { title: event.label }) : entryText(t, event)}
+                </a>
+              )}
               {entryDetail(t, event) && <span className="block text-xs text-text-tertiary">{entryDetail(t, event)}</span>}
             </li>
           ))}

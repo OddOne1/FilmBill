@@ -2236,3 +2236,4 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 | PL1 | Planner page: one calendar over the projects a person switches on, month and list (no migration) | [`92-filmbill-PL1-planner-page.md`](92-filmbill-PL1-planner-page.md) | _this PR_ | pending |
 | PL2 | Planner: task list across projects, tasks without a project (migration 0096) | [`93-filmbill-PL2-tasks-without-project.md`](93-filmbill-PL2-tasks-without-project.md) | _this PR_ | pending |
 | PL3 | Planner: timeline view with a row per project, person or item | [`94-filmbill-PL3-planner-timeline.md`](94-filmbill-PL3-planner-timeline.md) | _this PR_ | pending |
+| PL4 | Planner: company entries with people and equipment, counted in availability (migration 0098) | [`95-filmbill-PL4-company-entries.md`](95-filmbill-PL4-company-entries.md) | _this PR_ | pending |

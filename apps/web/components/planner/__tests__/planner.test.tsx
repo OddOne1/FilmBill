@@ -16,6 +16,8 @@ const server = vi.hoisted(() => ({
   failSave: false,
   tasks: [] as Record<string, unknown>[],
   posts: [] as { path: string; body: Record<string, any> }[],
+  canEditEntries: true,
+  warnings: [] as string[],
 }))
 
 vi.mock('@/lib/api', () => ({
@@ -27,20 +29,30 @@ vi.mock('@/lib/api', () => ({
       server.gets.push(path)
       if (path === '/tasks') return { tasks: server.tasks, more_done: false }
       if (path === '/tasks/people') return { people: [] }
+      if (path === '/planner/entries/options') {
+        return { people: [{ id: 'ana', name: 'Ana' }], equipment: [{ id: 'cam', name: 'Camera A', owned: 2 }] }
+      }
+      if (path === '/planner/entries/e1') {
+        return {
+          id: 'e1', title: 'Office closed', start_date: '2027-01-04', end_date: '2027-01-05', note: null,
+          people: [{ id: 'ana', name: 'Ana' }], equipment: [],
+        }
+      }
       if (path === '/planner') {
         return {
           projects: [
             { id: 'p1', name: 'Season', project_number: 'PRJ-1', status: 'active' },
             { id: 'p2', name: 'Spot', project_number: 'PRJ-2', status: 'active' },
           ],
-          layers: ['days', 'crew', 'tasks'],
+          layers: ['days', 'crew', 'tasks', 'entries'],
+          can_edit_entries: server.canEditEntries,
         }
       }
       return { events: server.events, truncated: server.truncated }
     }),
     post: vi.fn(async (path: string, body: Record<string, any>) => {
       server.posts.push({ path, body })
-      return {}
+      return { entry: {}, warnings: server.warnings }
     }),
     patch: vi.fn(async (path: string, body: Record<string, any>) => {
       server.patches.push({ path, body })
@@ -85,6 +97,8 @@ beforeEach(() => {
   server.failSave = false
   server.tasks = []
   server.posts.length = 0
+  server.canEditEntries = true
+  server.warnings = []
   window.history.replaceState(null, '', '/planner')
 })
 
@@ -94,7 +108,7 @@ describe('the planner', () => {
   it('asks for everything until something is switched off', async () => {
     draw()
     await waitFor(() => expect(server.gets.some((g) => g.startsWith('/planner/events'))).toBe(true))
-    expect(lastEvents().getAll('layer')).toEqual(['days', 'crew', 'tasks'])
+    expect(lastEvents().getAll('layer')).toEqual(['days', 'crew', 'tasks', 'entries'])
     expect(lastEvents().getAll('hide')).toEqual([])
   })
 
@@ -113,7 +127,7 @@ describe('the planner', () => {
     draw({ planner: { c1: { hidden: ['p1', 'gone'], off: ['crew'] } } })
     await waitFor(() => expect(server.gets.some((g) => g.startsWith('/planner/events'))).toBe(true))
     expect(lastEvents().getAll('hide')).toEqual(['p1'])
-    expect(lastEvents().getAll('layer')).toEqual(['days', 'tasks'])
+    expect(lastEvents().getAll('layer')).toEqual(['days', 'tasks', 'entries'])
     expect(screen.getByRole('checkbox', { name: 'Season' })).not.toBeChecked()
   })
 
@@ -257,5 +271,60 @@ describe('the timeline', () => {
     await screen.findAllByTestId('timeline-row')
     const rows = screen.getByRole('group', { name: 'Rows' })
     expect(within(rows).queryByRole('button', { name: 'Equipment' })).not.toBeInTheDocument()
+  })
+})
+
+describe('company entries', () => {
+  it('saves a new entry with its people and equipment, and says what clashes', async () => {
+    const user = userEvent.setup()
+    server.warnings = ['Ana is already on Season on 4 January. Check with them.']
+    draw()
+    await user.click(await screen.findByRole('button', { name: 'Add entry' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(within(dialog).getByText('Give the entry a title to save it.')).toBeInTheDocument()
+
+    await user.type(within(dialog).getByLabelText('Title'), 'Maintenance')
+    await within(dialog).findByRole('option', { name: 'Ana' })
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Add a person' }), 'ana')
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Add equipment' }), 'cam')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(server.posts).toHaveLength(1))
+    expect(server.posts[0]).toEqual({
+      path: '/planner/entries',
+      body: {
+        title: 'Maintenance', start_date: today, end_date: today, note: null,
+        people: ['ana'], equipment: [{ device_id: 'cam', quantity: 1 }],
+      },
+    })
+    expect(await within(dialog).findByText(server.warnings[0])).toBeInTheDocument()
+  })
+
+  it('opens an entry from its day and changes it', async () => {
+    const user = userEvent.setup()
+    server.events = [entry({ kind: 'entry', label: 'Office closed', link: '/planner?entry=e1', project_id: null, day_type: null })]
+    window.history.replaceState(null, '', '/planner?view=list')
+    draw()
+    await user.click(await screen.findByRole('button', { name: 'Office closed' }))
+    const dialog = await screen.findByRole('dialog')
+    const title = await within(dialog).findByDisplayValue('Office closed')
+    await user.clear(title)
+    await user.type(title, 'Closed for stocktaking')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(server.patches).toHaveLength(1))
+    expect(server.patches[0]).toMatchObject({ path: '/planner/entries/e1', body: { title: 'Closed for stocktaking', people: ['ana'] } })
+  })
+
+  it('lets somebody who does not book read an entry and says why it cannot be changed', async () => {
+    server.canEditEntries = false
+    window.history.replaceState(null, '', '/planner?entry=e1')
+    draw()
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByDisplayValue('Office closed')).toBeDisabled()
+    expect(within(dialog).getByText('Only the people who book crew and equipment can change company entries.')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add entry' })).not.toBeInTheDocument()
+    expect(server.gets).not.toContain('/planner/entries/options')
   })
 })

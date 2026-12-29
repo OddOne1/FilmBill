@@ -14,7 +14,8 @@ import { useCompanyStore } from '@/stores/company-store'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import { TabStrip } from '@/components/shared/tab-strip'
 import type { DashboardCalendarEvent, PlannerEvents, PlannerSetup } from '@/types'
-import { byDay, chipsFor, entryDetail, entryText, projectColour } from './planner-entries'
+import { byDay, chipsFor, entryDetail, entryIdOf, entryText, projectColour } from './planner-entries'
+import { EntryDialog } from './entry-dialog'
 import { usePlannerChoice } from './planner-prefs'
 import { PlannerSwitches } from './planner-switches'
 import { PlannerTasks } from './planner-tasks'
@@ -98,6 +99,10 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
   const choices = rowChoices(layers)
   const rows = choices.includes(wantedRows) ? wantedRows : 'projects'
   const days = byDay(events)
+  // Which company entry is open (`new` for a new one), in the address so that
+  // a link from anywhere can open it.
+  const [openEntry, setOpenEntry] = useUrlParam<string>('entry', '')
+  const canEditEntries = !!setup?.can_edit_entries
   const monthTitle = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(toUtc(`${month}-01`))
   const dayTitle = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
   const weekdayShort = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' })
@@ -115,7 +120,11 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
           className="border-l-4 pl-2 text-sm"
           style={{ borderLeftColor: projectColour(event.project_id) }}
         >
-          {event.link === TASKS_LINK ? (
+          {entryIdOf(event.link) ? (
+            <button type="button" onClick={() => setOpenEntry(entryIdOf(event.link)!)} className="text-left text-text-primary hover:text-accent">
+              {entryText(t, event)}
+            </button>
+          ) : event.link === TASKS_LINK ? (
             <button type="button" onClick={openTasks} className="text-left text-text-primary hover:text-accent">
               {t('pn.task', { title: event.label })}
             </button>
@@ -159,7 +168,16 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
 
   return (
     <div>
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+        {canEditEntries && (
+          <button
+            type="button"
+            onClick={() => setOpenEntry('new')}
+            className="mr-auto rounded border border-border px-3 py-1.5 text-sm text-text-primary hover:bg-bg-hover max-md:py-2.5"
+          >
+            {t('pn.entry.add')}
+          </button>
+        )}
         <div className="flex rounded border border-border text-sm" role="group" aria-label={t('pn.view')}>
           {(['month', 'timeline', 'list'] as const).map((name) => (
             <button
@@ -243,6 +261,7 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
                     dates={monthDates}
                     events={events}
                     projectNames={new Map((setup?.projects ?? []).map((p) => [p.id, p.name]))}
+                    onOpenEntry={setOpenEntry}
                   />
                 )
               )}
@@ -331,6 +350,18 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
           )}
         </div>
       </div>
+
+      {openEntry !== '' && setup && (openEntry !== 'new' || canEditEntries) && (
+        <EntryDialog
+          key={openEntry}
+          entryId={openEntry}
+          canEdit={canEditEntries}
+          // The day looked at, when it is one of this month's.
+          day={selected && selected.slice(0, 7) === month ? selected : month === today.slice(0, 7) ? today : `${month}-01`}
+          onClose={() => setOpenEntry('')}
+          onChanged={() => void mutate()}
+        />
+      )}
     </div>
   )
 }

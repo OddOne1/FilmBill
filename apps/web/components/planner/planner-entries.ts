@@ -35,6 +35,14 @@ export function entryDetail(t: TranslateFn, event: DashboardCalendarEvent): stri
     .join(' · ')
 }
 
+const ENTRY_LINK = '/planner?entry='
+
+/** The company entry an event is part of, if it is part of one: it opens here
+ *  instead of leading anywhere. */
+export function entryIdOf(link: string | null | undefined): string | null {
+  return link?.startsWith(ENTRY_LINK) ? link.slice(ENTRY_LINK.length) : null
+}
+
 /** One bar in a day of the month grid. */
 export interface Chip {
   key: string
@@ -60,8 +68,9 @@ export function chipsFor(t: TranslateFn, events: DashboardCalendarEvent[]): Chip
       single.push({ key: `due-${index}`, label: entryText(t, event), colour, mark: 'due' })
     } else {
       // Equipment names its project in `detail`, everything else in `label`.
+      // A company entry and its people and equipment are one bar too.
       const name = event.kind === 'gear_day' ? (event.detail ?? '') : event.label
-      const key = event.project_id ?? name
+      const key = event.project_id ?? entryIdOf(event.link) ?? name
       if (!projects.has(key)) projects.set(key, { key, label: name, colour, mark: null })
     }
   })

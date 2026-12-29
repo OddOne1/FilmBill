@@ -62,6 +62,9 @@ export function eventText(t: TranslateFn, event: DashboardCalendarEvent): string
     case 'task_due':
       // Only the planner asks for tasks; it words its own line.
       return t('pn.task', { title: event.label })
+    case 'entry':
+      // A company entry is its own title (PL4).
+      return event.label
     case 'gear_day':
       return t('dashboard.calGearDay', { item: event.label, count: event.quantity ?? 1, project: event.detail ?? '' })
   }

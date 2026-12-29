@@ -15,6 +15,7 @@ export const LAYER_LABEL: Record<PlannerLayer, MessageKey> = {
   gear: 'pn.layerGear',
   due: 'pn.layerDue',
   tasks: 'pn.layerTasks',
+  entries: 'pn.layerEntries',
 }
 
 /**

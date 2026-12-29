@@ -81,7 +81,7 @@ describe('message catalogues', () => {
     // word) are listed; anything else equal to its English original is a
     // translation somebody forgot.
     const sameOnPurpose = new Set([
-      'pn.layerGear', // Equipment
+      'pn.layerGear', 'pn.entry.ok', // Equipment
       
       'bp.stopIn', 
       

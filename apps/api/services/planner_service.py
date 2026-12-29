@@ -108,13 +108,11 @@ def _entry_days(db: Session, membership, start: date, end: date, people: bool, g
         for day in entries.days_of(row, start, end):
             out.append(Event(day, "entry", row.title, link))
             for party_id, name in who.get(row.id, []):
-                out.append(
-                    Event(day, "crew_day", row.title, link, status="booked", person=name, subject_id=party_id)
-                )
+                out.append(Event(day, "crew_day", row.title, link, person=name, subject_id=party_id))
             for device, quantity in what.get(row.id, []):
                 out.append(
                     Event(
-                        day, "gear_day", device.name, link, detail=row.title, status="booked",
+                        day, "gear_day", device.name, link, detail=row.title,
                         quantity=quantity, subject_id=device.id,
                     )
                 )

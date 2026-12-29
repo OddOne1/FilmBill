@@ -496,3 +496,11 @@ Do this on the iPhone and on the computer. You need two other people in the comp
 - [ ] 58.3 Click that cell. *Expect* both bookings written out underneath, each a link.
 - [ ] 58.4 Press **Equipment**, then untick the **Equipment** layer. *Expect* the rows to go back to projects.
 - [ ] 58.5 On the iPhone, swipe the days sideways. *Expect* the names to stay put and the page itself not to move sideways.
+
+## 59. Company entries (new, 2026-12-29; PL4)
+- [ ] 59.1 **Planner → Add entry**. Title *Office closed*, two days, **Save**. *Expect* it on both days, grey, and **Company entries** as a layer on the left.
+- [ ] 59.2 Add an entry with a person who is booked on a project those days. *Expect* the entry saved, with a sentence naming the project.
+- [ ] 59.3 Open that project's strip. *Expect* the usual clash warning on the person, naming the entry.
+- [ ] 59.4 Add an entry with all pieces of one camera. Book that camera on a strip those days. *Expect* the overbooking warning naming the entry. The booking still saves.
+- [ ] 59.5 Open the entry from the calendar, **Remove entry**. *Expect* both warnings gone.
+- [ ] 59.6 On the iPhone, add an entry. *Expect* the form as a sheet from the bottom, nothing cut off.
