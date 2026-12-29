@@ -7,6 +7,7 @@ import { Loader2, Plus, Search } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
 import { useT } from '@/components/shared/i18n-provider'
+import { maskAmount } from '@/lib/money'
 import { kindLabel } from '@/lib/item-kinds'
 import type { MessageKey } from '@/lib/i18n/keys'
 import { useCompanyStore } from '@/stores/company-store'
@@ -544,17 +545,17 @@ export function CatalogItemsList({ tab }: { tab: CatalogTab }) {
                       invoice and finds different. */}
                   {canSeeRates && tab !== 'crew' && (
                     <td data-label={t('cil.col.rate')} className="py-2 pr-3 text-right font-mono text-xs text-text-primary">
-                      {rateOf(item, 'bill') ?? '—'}
+                      {maskAmount(rateOf(item, 'bill')) ?? '—'}
                     </td>
                   )}
                   {canSeeRates && tab !== 'equipment' && (
                     <td data-label={t('cil.col.cost')} className="py-2 pr-3 text-right font-mono text-xs text-text-secondary">
-                      {rateOf(item, 'cost') ?? '—'}
+                      {maskAmount(rateOf(item, 'cost')) ?? '—'}
                     </td>
                   )}
                   {canSeeRates && tab === 'crew' && (
                     <td data-label={t('cil.col.rate')} className="py-2 pr-3 text-right font-mono text-xs text-text-primary">
-                      {rateOf(item, 'bill') ?? '—'}
+                      {maskAmount(rateOf(item, 'bill')) ?? '—'}
                     </td>
                   )}
                   {tab === 'crew' && can('parties.view') && (

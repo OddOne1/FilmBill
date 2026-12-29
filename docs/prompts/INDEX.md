@@ -2234,3 +2234,4 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.
 | V3a | Document vault: Documents tab on a contact, send a stored document through the review window (no migration) | [`91-filmbill-V3a-vault-contacts-and-send.md`](91-filmbill-V3a-vault-contacts-and-send.md) | _this PR_ | pending |
+| HA1 | Hide amounts: a switch in the top bar (web only) | [`92-filmbill-HA1-hide-amounts.md`](92-filmbill-HA1-hide-amounts.md) | this PR | built |

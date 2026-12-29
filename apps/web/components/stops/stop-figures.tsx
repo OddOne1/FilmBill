@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { useT, useIntlLocale } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
-import { formatPercent, NO_VALUE } from '@/lib/money'
+import { formatMargin, formatPercent, NO_VALUE } from '@/lib/money'
 import type { ProjectFigures, StopFigures } from '@/types'
 import type { StopWords } from '@/lib/stops'
 import { useProjectFigures } from './use-project-figures'
@@ -287,7 +287,7 @@ function FiguresTable({ data, words }: { data: ProjectFigures; words: StopWords 
 
 function Percent({ value }: { value: string | null | undefined }) {
   const locale = useIntlLocale()
-  return <>{value == null ? NO_VALUE : formatPercent(value, locale)}</>
+  return <>{value == null ? NO_VALUE : formatMargin(value, locale)}</>
 }
 
 // ─── Phone ──────────────────────────────────────────────────────────────────

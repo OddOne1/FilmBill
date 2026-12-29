@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { useT, useIntlLocale } from '@/components/shared/i18n-provider'
 import { writeUrlParams } from '@/lib/use-url-state'
-import { formatPercent, NO_VALUE } from '@/lib/money'
+import { formatMargin, NO_VALUE } from '@/lib/money'
 import type { Project, StopFigures } from '@/types'
 import { useProjectFigures } from './use-project-figures'
 import { amountOrDash, Line, StatusChip, useStatusSentence } from './figure-parts'
@@ -115,7 +115,7 @@ export function MoneyCard({ project }: { project: Project }) {
           value={
             margin?.forecast_net != null
               ? margin.forecast_percent != null
-                ? `${money(margin.forecast_net)} (${formatPercent(margin.forecast_percent, locale)})`
+                ? `${money(margin.forecast_net)} (${formatMargin(margin.forecast_percent, locale)})`
                 : money(margin.forecast_net)
               : sold && sold.total_net == null
                 ? t('fig.marginNeedsQuote')

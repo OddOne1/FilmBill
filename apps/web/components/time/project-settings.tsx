@@ -162,7 +162,7 @@ export function ProjectSettings({
           <label className="block text-xs text-text-secondary">
             {t('ps.hours.otherLabel')}
             <input
-              data-testid="ps-other-hours"
+              data-testid="ps-other-hours" data-plain
               inputMode="decimal"
               value={other}
               onChange={(event) => setOther(event.target.value)}
@@ -190,7 +190,7 @@ export function ProjectSettings({
       <label className="block text-sm text-text-primary">
         {t('ps.factor.label')}
         <input
-          data-testid="ps-factor"
+          data-testid="ps-factor" data-plain
           inputMode="decimal"
           disabled={!canEdit || !tracking || mode === 'allin'}
           value={factor}

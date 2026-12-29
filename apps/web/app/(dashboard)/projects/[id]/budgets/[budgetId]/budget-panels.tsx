@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { Trash2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
-import { formatAmount } from '@/lib/money'
+import { formatAmount, maskAmount } from '@/lib/money'
 import { ITEM_KINDS, kindLabel, kindShort, kindShortLabel } from '@/lib/item-kinds'
 import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
 import type {
@@ -348,6 +348,7 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
                 {editable ? (
                   <input
                     aria-label={t('ap.valueAria', { label: row.label })}
+                    data-money={row.mode === 'amount' || undefined}
                     defaultValue={trimZeros(row.value)}
                     key={`${row.id}-${row.value}`}
                     onBlur={(event) => {
@@ -362,7 +363,7 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
                     className="w-14 rounded border border-border bg-bg-primary px-1 text-right tabular-nums"
                   />
                 ) : (
-                  <span className="tabular-nums">{trimZeros(row.value)}</span>
+                  <span className="tabular-nums">{row.mode === 'percent' ? trimZeros(row.value) : maskAmount(trimZeros(row.value))}</span>
                 )}
                 <span className="text-xs text-text-secondary">{row.mode === 'percent' ? '%' : sheet.budget.currency}</span>
                 {amount && (
@@ -448,7 +449,7 @@ export function AdjustmentsPanel({ sheet, calc, editable, onChange, onError }: P
                 <option value="discount">{t('ap.discount')}</option>
                 <option value="surcharge">{t('ap.surcharge')}</option>
               </select>
-              <input ref={valueInput} aria-label={t('ap.newValue')} placeholder="0" value={value} onChange={(e) => setValue(e.target.value)} className="w-12 rounded border border-border bg-bg-primary px-1 text-right text-xs" />
+              <input ref={valueInput} data-money={mode === 'amount' || undefined} aria-label={t('ap.newValue')} placeholder="0" value={value} onChange={(e) => setValue(e.target.value)} className="w-12 rounded border border-border bg-bg-primary px-1 text-right text-xs" />
               <select aria-label={t('ap.newMode')} value={mode} onChange={(e) => setMode(e.target.value as BudgetAdjustmentCreate['mode'])} className="rounded border border-border bg-bg-primary text-xs">
                 <option value="percent">%</option>
                 <option value="amount">{sheet.budget.currency}</option>

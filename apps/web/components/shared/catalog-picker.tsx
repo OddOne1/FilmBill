@@ -191,7 +191,7 @@ export function CatalogPicker({
             )}
           </div>
           <Field label={t('cpk.days')} hint={t('cpk.daysHint')}>
-            <input aria-label={t('cpk.days')} inputMode="decimal" className={cn(fieldClass, 'w-28')} value={days} onChange={(e) => setDays(e.target.value)} />
+            <input aria-label={t('cpk.days')} data-plain inputMode="decimal" className={cn(fieldClass, 'w-28')} value={days} onChange={(e) => setDays(e.target.value)} />
           </Field>
           {error && (
             <p role="alert" className="text-xs text-status-error">

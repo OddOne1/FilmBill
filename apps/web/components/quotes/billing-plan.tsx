@@ -169,7 +169,7 @@ export function BillingPlanPanel({
                     ) : (
                       <label className="flex items-center gap-1 text-sm">
                         <input
-                          aria-label={t('bp.shareOf', { n: index + 1 })}
+                          aria-label={t('bp.shareOf', { n: index + 1 })} data-plain
                           className="h-8 w-20 rounded border border-border-subtle bg-bg-primary px-2 text-right text-sm tabular-nums"
                           inputMode="decimal"
                           value={row.percent ?? ''}

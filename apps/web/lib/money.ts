@@ -40,6 +40,21 @@ const QTY_PLACES = 4
  */
 export const NO_VALUE = '—'
 
+/** What an amount reads as while "Hide amounts" is on. No currency, no sign
+ *  and no length: nothing about the figure can be read off it. */
+export const AMOUNT_MASK = '••••'
+
+/**
+ * Whether amounts are hidden on this screen. Set by `I18nProvider`, which is
+ * what makes the screen draw again; read here so that the more than eighty
+ * callers need no change.
+ */
+let amountsHidden = false
+
+export function setAmountsHidden(hidden: boolean): void {
+  amountsHidden = hidden
+}
+
 /**
  * `Intl.NumberFormat.prototype.format` accepts a string at RUNTIME and does
  * not in TypeScript's type for it.
@@ -88,6 +103,7 @@ export function formatMoney(
   locale?: string,
 ): string {
   if (!isDecimalString(amount)) return NO_VALUE
+  if (amountsHidden) return AMOUNT_MASK
   try {
     return new Intl.NumberFormat(locale ?? getActiveIntlLocale(), {
       style: 'currency',
@@ -112,6 +128,7 @@ export function formatAmount(
   locale?: string,
 ): string {
   if (!isDecimalString(amount)) return NO_VALUE
+  if (amountsHidden) return AMOUNT_MASK
   return new Intl.NumberFormat(locale ?? getActiveIntlLocale(), {
     minimumFractionDigits: AMOUNT_PLACES,
     maximumFractionDigits: AMOUNT_PLACES,
@@ -162,4 +179,18 @@ export function formatPercent(percent: string | null | undefined, locale?: strin
     maximumFractionDigits: 1,
   }).format(asIntlValue(percent.trim()))
   return `${number}\u00a0%`
+}
+
+/** A margin percentage. Hidden with the amounts: a client who reads "38 %" has
+ *  been told as much as one who reads the figure. Other percentages (VAT,
+ *  discount, how much is spent) use `formatPercent`. */
+export function formatMargin(percent: string | null | undefined, locale?: string): string {
+  if (amountsHidden && isDecimalString(percent)) return `${AMOUNT_MASK}\u00a0%`
+  return formatPercent(percent, locale)
+}
+
+/** A money value that is shown as the API sent it, without a number format.
+ *  Only for hiding it: `null` and `undefined` stay as they are. */
+export function maskAmount<T extends string | null | undefined>(amount: T): T | string {
+  return amountsHidden && amount != null && amount !== '' ? AMOUNT_MASK : amount
 }

@@ -486,3 +486,9 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 - [ ] 55.5 Sign in as someone who may only look at the folder (tax advisor). *Expect* **Download** but no **Email**, and the line that the document can be looked at but not changed.
 - [ ] 55.6 On the iPhone: send a photo from **Images** to yourself. *Expect* the window to fit the screen, and the photo to arrive as a photo.
 
+
+## 56. Hide amounts (new, 2026-12-29; HA1)
+- [ ] 56.1 Open a project with a budget, then press the **eye** button at the top (left of Search). *Expect* every amount and margin as `••••`, price and cost fields blurred, days and quantities readable, and the button highlighted.
+- [ ] 56.2 Click into a blurred price. *Expect* that one field readable while you are in it.
+- [ ] 56.3 Reload the page and go to **Finance**, **Quotes** and the dashboard. *Expect* amounts still hidden. Press the eye again. *Expect* everything back.
+- [ ] 56.4 On the iPhone: switch it on and off once. *Expect* the top bar still to fit.

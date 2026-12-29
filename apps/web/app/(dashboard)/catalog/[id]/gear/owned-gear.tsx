@@ -528,7 +528,7 @@ function OwnershipForm({
         <label className="text-xs text-text-secondary">
           {t("og.weight")}
           <input
-            data-testid="device-weight"
+            data-testid="device-weight" data-plain
             inputMode="decimal"
             value={draft.weight}
             onChange={(e) => setDraft({ ...draft, weight: e.target.value })}
@@ -540,7 +540,7 @@ function OwnershipForm({
           <div className="mt-1 flex items-center gap-1">
             <input
               aria-label={t("og.f.length")}
-              data-testid="device-length"
+              data-testid="device-length" data-plain
               inputMode="decimal"
               value={draft.length}
               onChange={(e) => setDraft({ ...draft, length: e.target.value })}
@@ -549,7 +549,7 @@ function OwnershipForm({
             <span>×</span>
             <input
               aria-label={t("og.f.width")}
-              data-testid="device-width"
+              data-testid="device-width" data-plain
               inputMode="decimal"
               value={draft.width}
               onChange={(e) => setDraft({ ...draft, width: e.target.value })}
@@ -558,7 +558,7 @@ function OwnershipForm({
             <span>×</span>
             <input
               aria-label={t("og.f.height")}
-              data-testid="device-height"
+              data-testid="device-height" data-plain
               inputMode="decimal"
               value={draft.height}
               onChange={(e) => setDraft({ ...draft, height: e.target.value })}

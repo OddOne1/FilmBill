@@ -416,7 +416,7 @@ function NoteForm({
         {lines.map((line, index) => (
           <li key={line.key} data-testid="dn-form-line" className="grid grid-cols-6 gap-1 sm:grid-cols-12">
             <input aria-label={t('dn.name')} placeholder={t('dn.name')} value={line.name} onChange={(e) => setLine(line.key, { name: e.target.value })} className={`${field} order-1 col-span-6 sm:col-span-5`} />
-            <input aria-label={t('dn.qty')} placeholder={t('dn.qty')} inputMode="decimal" value={line.quantity} onChange={(e) => setLine(line.key, { quantity: e.target.value })} className={`${field} order-2 col-span-2 sm:col-span-1`} />
+            <input aria-label={t('dn.qty')} data-plain placeholder={t('dn.qty')} inputMode="decimal" value={line.quantity} onChange={(e) => setLine(line.key, { quantity: e.target.value })} className={`${field} order-2 col-span-2 sm:col-span-1`} />
             <input aria-label={t('dn.unit')} placeholder={t('dn.unit')} value={line.unit} onChange={(e) => setLine(line.key, { unit: e.target.value })} className={`${field} order-3 col-span-3 sm:col-span-1`} />
             <input aria-label={t('dn.lineNote')} placeholder={t('dn.lineNote')} value={line.note} onChange={(e) => setLine(line.key, { note: e.target.value })} className={`${field} order-5 col-span-6 sm:order-4 sm:col-span-4`} />
             <button type="button" aria-label={t('dn.removeLine', { n: String(index + 1) })} onClick={() => change(lines.filter((l) => l.key !== line.key))} className={`${button} order-4 col-span-1 sm:order-5`}>

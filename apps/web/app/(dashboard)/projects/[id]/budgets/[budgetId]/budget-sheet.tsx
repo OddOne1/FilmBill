@@ -12,7 +12,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
-import { formatAmount, NO_VALUE } from '@/lib/money'
+import { formatAmount, NO_VALUE, maskAmount } from '@/lib/money'
 import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
 import { FinishedMarker } from './budget-glossary-ui'
@@ -465,8 +465,8 @@ function LineRow({
   const differsTitle = difference
     ? t('bs.differs', {
         name: difference.item_name,
-        price: difference.catalog_unit_price ? t('bs.diffPrice', { price: difference.catalog_unit_price }) : '',
-        cost: difference.catalog_unit_cost ? t('bs.diffCost', { cost: difference.catalog_unit_cost }) : '',
+        price: difference.catalog_unit_price ? t('bs.diffPrice', { price: maskAmount(difference.catalog_unit_price) }) : '',
+        cost: difference.catalog_unit_cost ? t('bs.diffCost', { cost: maskAmount(difference.catalog_unit_cost) }) : '',
       })
     : undefined
 
@@ -477,6 +477,11 @@ function LineRow({
     : line.discount_mode === 'percent'
       ? `${trimZeros(line.discount_value)}%`
       : (line.discount_value ?? '')
+
+  /** The cells that hold an amount, for "Hide amounts". A discount is one
+   *  only when it is a fixed sum. */
+  const holdsMoney = (column: Column) =>
+    column === 'unit_price' || column === 'unit_cost' || (column === 'discount' && line.discount_mode === 'amount')
 
   /** One field typed → one PATCH body. */
   const bodyFor = (column: Column, typed: string): BudgetLineUpdate | null => {
@@ -519,7 +524,7 @@ function LineRow({
     if (!editable) {
       return (
         <span title={title} className={align === 'right' ? 'block text-right' : undefined}>
-          {shown || NO_VALUE}
+          {(holdsMoney(column) ? maskAmount(shown) : shown) || NO_VALUE}
         </span>
       )
     }
@@ -527,6 +532,7 @@ function LineRow({
       <input
         aria-label={`${label} — ${line.description}`}
         data-cell={`${row}:${column}`}
+        data-money={holdsMoney(column) || undefined}
         defaultValue={shown}
         key={`${column}-${shown}`}
         title={title}
@@ -601,9 +607,9 @@ function LineRow({
     { column: 'description', label: t('bs.h.name'), shown: line.description },
     { column: 'quantity', label: t('bs.h.amount'), shown: quantityShown, inputMode: line.quantity_ref ? undefined : 'decimal' },
     { column: 'period', label: t('bs.h.days'), shown: periodShown, inputMode: line.period_ref ? undefined : 'decimal' },
-    { column: 'unit_price', label: t('bs.h.price'), shown: line.unit_price ?? '', inputMode: 'decimal' },
-    { column: 'discount', label: t('bs.h.discount'), shown: discountShown },
-    { column: 'unit_cost', label: t('bs.h.unitCost'), shown: line.unit_cost ?? '', inputMode: 'decimal' },
+    { column: 'unit_price', label: t('bs.h.price'), shown: line.unit_price ?? '', inputMode: 'decimal', money: true },
+    { column: 'discount', label: t('bs.h.discount'), shown: discountShown, money: holdsMoney('discount') },
+    { column: 'unit_cost', label: t('bs.h.unitCost'), shown: line.unit_cost ?? '', inputMode: 'decimal', money: true },
   ]
 
   return (
