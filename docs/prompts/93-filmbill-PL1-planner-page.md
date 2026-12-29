@@ -1,4 +1,4 @@
-# 92 — PL1: the Planner page
+# 93 — PL1: the Planner page
 
 Written by Claude from `docs/design/planner.md`; Mathias agreed all five questions on 2026-12-29 (build order: calendar, tasks, timeline, entries, drag and drop; whole days first). No migration. All of CLAUDE.md applies.
 

@@ -1,4 +1,4 @@
-# 93 — PL2: the task list and tasks without a project
+# 94 — PL2: the task list and tasks without a project
 
 Written by Claude from `docs/design/planner.md` §2.2 and §5; Mathias agreed on 2026-12-29. Migration 0096. All of CLAUDE.md applies.
 
