@@ -13,6 +13,7 @@ import type { Project, ProjectStop } from '@/types'
 import type { StopWords } from '@/lib/stops'
 import { fromParts, noteApi, type Note } from './note-api'
 import { NoteComposer, type ScopeChoice } from './note-composer'
+import { NoteAttachmentList } from './note-attachments'
 
 const MANAGEMENT_ROLES = ['owner', 'admin', 'accountant', 'producer']
 const REFRESH_MS = 30_000
@@ -38,6 +39,7 @@ function Linked({ text }: { text: string }) {
 function NoteBody({ note }: { note: Note }) {
   const t = useT()
   if (note.removed) return <p className="text-sm italic text-text-tertiary">{t('nt.removed')}</p>
+  if (note.parts.length === 0) return null
   return (
     <p className="whitespace-pre-wrap break-words text-sm text-text-primary">
       {note.parts.map((part, i) =>
@@ -197,9 +199,12 @@ export function NotesTab({ project, stops, words, stopFilter }: Props) {
               initialText={start.text}
               initialMentions={start.mentions}
               initialManagementOnly={n.management_only}
+              initialAttachments={(n.attachments ?? [])
+                .filter((a) => a.status === 'ok' && a.file_id)
+                .map((a) => ({ id: a.file_id as string, name: a.name ?? '', thumb_url: a.thumb_url, content_type: a.content_type }))}
               editing
-              onSubmitEdit={async (body) => {
-                await noteApi.update(project.id, n.id, { body })
+              onSubmitEdit={async (body, attachmentIds) => {
+                await noteApi.update(project.id, n.id, { body, attachment_ids: attachmentIds })
                 setEditing(null)
                 await mutate()
               }}
@@ -208,7 +213,10 @@ export function NotesTab({ project, stops, words, stopFilter }: Props) {
           )
         })()
       ) : (
-        <NoteBody note={n} />
+        <>
+          <NoteBody note={n} />
+          <NoteAttachmentList note={n} projectId={project.id} />
+        </>
       )}
       {!n.removed && editing !== n.id && (
         <div className="mt-1 flex flex-wrap gap-1 text-xs">

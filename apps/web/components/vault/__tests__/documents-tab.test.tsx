@@ -23,6 +23,7 @@ const server = vi.hoisted(() => {
     gets: [] as string[],
     posts: [] as { path: string; body: Record<string, unknown> }[],
     patches: [] as { path: string; body: Record<string, unknown> }[],
+    deletes: [] as string[],
     uploads: [] as { path: string; name: string; kind: string | null; party: string | null }[],
     FakeApiError,
   }
@@ -62,6 +63,9 @@ vi.mock('@/lib/api', () => ({
       const file = form.get('file') as File
       server.uploads.push({ path, name: file.name, kind: form.get('kind') as string | null, party: form.get('party_id') as string | null })
       return { file: { id: 'new' }, duplicates: [] }
+    }),
+    delete: vi.fn(async (path: string) => {
+      server.deletes.push(path)
     }),
     download: vi.fn(),
   },
@@ -119,6 +123,7 @@ beforeEach(() => {
   server.gets = []
   server.posts = []
   server.patches = []
+  server.deletes = []
   server.uploads = []
   window.history.replaceState(null, '', '/')
   vi.stubGlobal('fetch', vi.fn(async () => new Response(new Blob(['%PDF']), { status: 200 })))
@@ -235,5 +240,32 @@ describe('linking a document to a contact', () => {
     const sheet = await screen.findByRole('dialog')
     expect(await within(sheet).findByText('ORF')).toBeInTheDocument()
     expect(within(sheet).queryByRole('textbox', { name: 'Find a contact' })).toBeNull()
+  })
+})
+
+describe('a document that notes carry', () => {
+  it('says how many notes use it, and deleting asks with that count and then confirms to the server', async () => {
+    const user = userEvent.setup()
+    server.detail = { ...server.detail, attached_notes: 2 }
+    view()
+    await user.click(await screen.findByText('offer.pdf'))
+    const sheet = await screen.findByRole('dialog')
+    expect(await within(sheet).findByText('Used in notes: 2')).toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: /Delete/ }))
+    const ask = await screen.findAllByRole('dialog')
+    expect(ask.at(-1)).toHaveTextContent('used in notes: 2')
+    await user.click(within(ask.at(-1) as HTMLElement).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(server.deletes).toEqual(['/vault/files/file1?confirm_attached=true']))
+  })
+
+  it('deletes a document no note carries without the confirmation parameter', async () => {
+    const user = userEvent.setup()
+    view()
+    await user.click(await screen.findByText('offer.pdf'))
+    const sheet = await screen.findByRole('dialog')
+    await user.click(await within(sheet).findByRole('button', { name: /Delete/ }))
+    const ask = await screen.findAllByRole('dialog')
+    await user.click(within(ask.at(-1) as HTMLElement).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(server.deletes).toEqual(['/vault/files/file1']))
   })
 })

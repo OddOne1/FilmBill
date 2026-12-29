@@ -59,7 +59,7 @@ from .crew_link import CrewLink, CrewLinkEvent
 from .dunning import DunningNotice, DunningSettings
 from .recurring import RecurringInvoice
 from .deliverable import Deliverable, DeliverableRound
-from .note import NoteMention, ProjectNote
+from .note import NoteAttachment, NoteMention, ProjectNote
 from .receipt import Receipt
 from .vault import VaultFile, VaultFileVersion, VaultFolder, VaultFolderAccess
 from .task import ProjectTask, TaskDigestLog
