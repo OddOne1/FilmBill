@@ -28,6 +28,8 @@ export interface UploadFields {
   validFrom?: string
   expiresOn?: string
   note?: string
+  /** The contact the document concerns. */
+  partyId?: string
 }
 
 function form(file: File, fields: UploadFields): FormData {
@@ -40,6 +42,7 @@ function form(file: File, fields: UploadFields): FormData {
   if (fields.validFrom) body.append('valid_from', fields.validFrom)
   if (fields.expiresOn) body.append('expires_on', fields.expiresOn)
   if (fields.note) body.append('note', fields.note)
+  if (fields.partyId) body.append('party_id', fields.partyId)
   return body
 }
 

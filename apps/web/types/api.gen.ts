@@ -12038,6 +12038,26 @@ export interface paths {
         patch: operations["update_file_vault_files__file_id__patch"];
         trace?: never;
     };
+    "/vault/files/{file_id}/email-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * File Email Draft
+         * @description The send window's starting point: nothing is sent or stored.
+         */
+        get: operations["file_email_draft_vault_files__file_id__email_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vault/files/{file_id}/link": {
         parameters: {
             query?: never;
@@ -12069,6 +12089,26 @@ export interface paths {
         put?: never;
         /** Restore File */
         post: operations["restore_file_vault_files__file_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/files/{file_id}/send-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send File Email
+         * @description Queue the current version for sending; the mail worker sends it and records what happened.
+         */
+        post: operations["send_file_email_vault_files__file_id__send_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19552,6 +19592,11 @@ export interface components {
             created_at: string;
             /** Deleted At */
             deleted_at?: string | null;
+            /**
+             * Emails
+             * @default []
+             */
+            emails: components["schemas"]["EmailOut"][];
             /** Ends Before Shoot */
             ends_before_shoot?: string | null;
             /** Expires On */
@@ -52587,6 +52632,39 @@ export interface operations {
             };
         };
     };
+    file_email_draft_vault_files__file_id__email_draft_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     file_link_vault_files__file_id__link_get: {
         parameters: {
             query?: {
@@ -52639,6 +52717,43 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_file_email_vault_files__file_id__send_email_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53148,6 +53263,8 @@ export interface operations {
                 project_id?: string | null;
                 kind?: string | null;
                 expiring?: boolean;
+                /** @description Only the documents of this contact (its Documents tab). */
+                party_id?: string | null;
             };
             header?: {
                 "X-Company-Id"?: string | null;

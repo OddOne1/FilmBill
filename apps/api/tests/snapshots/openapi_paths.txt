@@ -226,6 +226,7 @@ GET /team
 GET /users
 GET /users/search
 GET /vault/files/{file_id}
+GET /vault/files/{file_id}/email-draft
 GET /vault/files/{file_id}/link
 GET /vault/folders
 GET /vault/folders/{folder_id}
@@ -643,6 +644,7 @@ POST /team/{user_id}/unlink
 POST /users/invite
 POST /users/me/avatar
 POST /vault/files/{file_id}/restore
+POST /vault/files/{file_id}/send-email
 POST /vault/files/{file_id}/versions
 POST /vault/folders
 POST /vault/folders/{folder_id}/files

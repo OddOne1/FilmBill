@@ -1162,6 +1162,8 @@ CASES: dict[str, object] = {
     "POST /vault/files/{file_id}/versions": {"files": {"file": ("a.pdf", b"%PDF-1.4\n")}},
     "PATCH /vault/files/{file_id}/versions/{version_no}": {"body": {"note": "Stolen"}},
     "GET /vault/files/{file_id}/link": {"body": None},
+    "GET /vault/files/{file_id}/email-draft": {"body": None},
+    "POST /vault/files/{file_id}/send-email": {"body": {"to": ["a@example.com"], "subject": "Stolen", "body": "Stolen"}},
     # V2: the kinds. B has its own, with ids A cannot name.
     "POST /vault/kinds": {"body": {"name": "Crew visa"}},
     "PATCH /vault/kinds/{kind_id}": {"body": {"has_expiry": False}},

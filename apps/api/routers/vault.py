@@ -62,6 +62,9 @@ from ..services import audit
 from ..services import vault_expiry_service, vault_kind_service
 from ..services import vault_service as service
 from ..services.permissions import VAULT_BASELINE_ROLES, scoped
+from ..schemas.quote import EmailDraft, SendEmailRequest
+from ..services import page_email_service as pages
+from . import page_email_common as mail
 from . import quotes as base
 
 router = APIRouter(tags=["vault"])
@@ -214,8 +217,10 @@ def _file_detail(db: Session, membership: Membership, access: service.Access, fi
     versions = service.versions_of(db, [file.id])[file.id]
     people = _people_names(db, {v.uploaded_by for v in versions if v.uploaded_by})
     folder = access.by_id.get(file.folder_id)
+    sends = pages.history(db, file.company_id, pages.VAULT, [file.id]).get(file.id, [])
     return FileDetail(
         **base_out.model_dump(),
+        emails=pages.emails_out(sends),
         versions=[
             FileVersionOut(
                 version_no=v.version_no, size_bytes=v.size_bytes, content_type=v.content_type, original_name=v.original_name,
@@ -605,6 +610,36 @@ def file_link(
     )
 
 
+def _page(db: Session, membership: Membership, access: service.Access, file_id: uuid.UUID):
+    """The document as it would be mailed now: its current version. Sending needs edit rights on the folder."""
+    row = _file(db, membership, access, file_id, edit=True)
+    versions = service.versions_of(db, [row.id])[row.id]
+    if not versions:
+        _404()
+    return row, lambda: pages.of_vault_file(db, membership.company, row, versions[-1])
+
+
+@router.get("/vault/files/{file_id}/email-draft", response_model=EmailDraft)
+def file_email_draft(file_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    """The send window's starting point: nothing is sent or stored."""
+    access = _access(db, membership)
+    _, page = _page(db, membership, access, file_id)
+    return mail.draft(db, membership, page)
+
+
+@router.post("/vault/files/{file_id}/send-email", response_model=FileDetail, status_code=status.HTTP_202_ACCEPTED)
+def send_file_email(
+    file_id: uuid.UUID, body: SendEmailRequest, request: Request, db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """Queue the current version for sending; the mail worker sends it and records what happened."""
+    access = _access(db, membership)
+    row, page = _page(db, membership, access, file_id)
+    mail.send(db, membership, request, body, page)
+    db.refresh(row)
+    return _file_detail(db, membership, access, row)
+
+
 @router.delete("/vault/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
 def trash_file(file_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
     access = _access(db, membership)
@@ -634,10 +669,13 @@ def search(
     project_id: Optional[uuid.UUID] = None,
     kind: Optional[str] = None,
     expiring: bool = False,
+    party_id: Optional[uuid.UUID] = Query(default=None, description="Only the documents of this contact (its Documents tab)."),
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_view),
 ):
     """Documents by name, notes, tags, kind or contact, only among the folders the caller may open."""
     access = _access(db, membership)
-    rows = service.search(db, membership, access, q=q, project_id=project_id, kind=kind, expiring=expiring)
+    if party_id is not None and scoped(db.query(Party.id), membership).filter(Party.id == party_id).first() is None:
+        _404()
+    rows = service.search(db, membership, access, q=q, project_id=project_id, kind=kind, expiring=expiring, party_id=party_id)
     return SearchOut(files=_file_outs(db, membership, access, rows, with_where=True))

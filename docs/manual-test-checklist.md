@@ -477,3 +477,12 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 - [ ] 54.4 Owner: open the receipt, choose a budget line, type the net amount, **Book the cost**. *Expect* status **Booked** and the amount in the budget under Spent.
 - [ ] 54.5 Add one with **No project**, then **Mark as done without booking**. *Expect* it under **Booked and done**.
 - [ ] 54.6 Project → **Documents → Receipts**. *Expect* only that project's receipts.
+
+## 55. Documents on contacts, and sending a document (new, 2026-12-29; V3 part a)
+- [ ] 55.1 Open a document in a project's **Quotes received**, link it to a contact (field **Contact** in its sheet), then open that contact → **Documents**. *Expect* the document there, with its folder. A person who cannot open that folder (e.g. staff, for a restricted one) sees nothing of it.
+- [ ] 55.2 On the contact's **Documents** tab press **Add a document**. *Expect* folders named by where they are ("Project › Permits"); choose a file, **Save document**. *Expect* it in the list, and in that folder under **Documents**, linked to the contact.
+- [ ] 55.3 Open any document and press **Email**. *Expect* the review window with the contact's address, the file name as subject, and a short message in German or English by the contact's language. Send it to your own address. *Expect* a mail with the document as attachment (open it: it is the same file; a picture opens as a picture), and under the buttons "Sent to … on …".
+- [ ] 55.4 Press **Email** again for the same document. *Expect* a note that it was already sent, and a tick **Send again**.
+- [ ] 55.5 Sign in as someone who may only look at the folder (tax advisor). *Expect* **Download** but no **Email**, and the line that the document can be looked at but not changed.
+- [ ] 55.6 On the iPhone: send a photo from **Images** to yourself. *Expect* the window to fit the screen, and the photo to arrive as a photo.
+

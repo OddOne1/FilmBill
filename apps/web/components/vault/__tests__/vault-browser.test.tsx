@@ -117,7 +117,7 @@ function detail(f: Record<string, unknown>, over: Record<string, unknown> = {}) 
 }
 
 function view(role = 'owner', projectId: string | undefined = 'p1') {
-  useCompanyStore.setState({ activeCompanyId: 'c1', companies: [{ id: 'c1', role }], loaded: true } as never)
+  useCompanyStore.setState({ activeCompanyId: 'c1', companies: [{ id: 'c1', role, permissions: ['vault.view', 'vault.edit', 'parties.view'] }], loaded: true } as never)
   return render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
       <ToastProvider>

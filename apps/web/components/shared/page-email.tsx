@@ -15,7 +15,7 @@ import type { components } from '@/types/api.gen'
 
 type Sent = components['schemas']['EmailOut']
 
-export type PageNoun = 'order confirmation' | 'delivery note' | 'equipment list' | 'letter'
+export type PageNoun = 'order confirmation' | 'delivery note' | 'equipment list' | 'letter' | 'document'
 
 /** A queued send is normally done within seconds; past this the screen stops asking. */
 const WATCH_MS = 2 * 60 * 1000
@@ -26,7 +26,9 @@ export function PageEmail({
   noun,
   base,
   query = '',
-  pdfPath,
+  pdfPath = '',
+  fetchFile,
+  viewFile,
   description,
   emails,
   canSend,
@@ -38,7 +40,11 @@ export function PageEmail({
   /** The API path the two email calls hang on, e.g. `/letters/<id>`. */
   base: string
   query?: string
-  pdfPath: string
+  /** Where the PDF is downloaded from; a page of FilmBill is always a PDF. */
+  pdfPath?: string
+  /** A stored document is any file: how to get it to download, and (if the browser can show it) to look at. */
+  fetchFile?: () => Promise<Blob>
+  viewFile?: () => Promise<Blob>
   description: string
   emails: Sent[]
   canSend: boolean
@@ -55,10 +61,10 @@ export function PageEmail({
         await api.post(`${base}/send-email${query}`, body)
         return { id, number }
       },
-      pdf: () => api.download(pdfPath),
-      viewPdf: () => api.download(pdfPath),
+      pdf: () => (fetchFile ? fetchFile() : api.download(pdfPath)),
+      viewPdf: () => (viewFile ? viewFile() : fetchFile ? fetchFile() : api.download(pdfPath)),
     }),
-    [base, query, pdfPath, id, number],
+    [base, query, pdfPath, fetchFile, viewFile, id, number],
   )
 
   const last = emails[0]
