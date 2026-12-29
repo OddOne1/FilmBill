@@ -486,3 +486,11 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 - [ ] 55.5 Sign in as someone who may only look at the folder (tax advisor). *Expect* **Download** but no **Email**, and the line that the document can be looked at but not changed.
 - [ ] 55.6 On the iPhone: send a photo from **Images** to yourself. *Expect* the window to fit the screen, and the photo to arrive as a photo.
 
+## 56. Documents and photos on notes (new, 2026-12-29; V3 part b)
+- [ ] 56.1 In a project's **Documents → Notes**, write a note and press **Document**; type part of a document's name, tap it. *Expect* it as a chip with a cross, then **Send**. *Expect* the note with the document under the text; tapping it opens it in **Files**.
+- [ ] 56.2 On the iPhone press **Photo**. *Expect* the camera or the photo library; after choosing, the photo is a chip. Send with no text. *Expect* a note with only the photo, and the photo in the project's **Images** folder.
+- [ ] 56.3 Attach a **Permits** document, then sign in as staff (no access to Permits). *Expect* "A file you cannot open" under that note, no name anywhere.
+- [ ] 56.4 Open a document that a note carries. *Expect* "Used in notes: 1". Press **Delete**. *Expect* the question to mention it; after yes, the note shows "File removed". Restore it from the trash. *Expect* the note shows it again.
+- [ ] 56.5 As a person with no write access to **Images**, press **Photo**. *Expect* a sentence saying why, and nothing uploaded.
+- [ ] 56.6 Edit a note that carries a document and save. *Expect* the document is still there; take it off with its cross and save, *expect* it gone from the note but still in Files.
+
