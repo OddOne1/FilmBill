@@ -622,6 +622,8 @@ class EmailDraft(BaseModel):
     body: str
     attachment_name: str
     attachment_bytes: int
+    #: The attachment is large enough that the sender must tick a box before it goes (a stored document of 15 to 20 MB).
+    needs_approval: bool = False
     reply_to: str
     from_name: str
     earlier: list[EarlierSend]
@@ -635,5 +637,7 @@ class SendEmailRequest(_Strict):
     body: str = Field(max_length=20000)
     copy_to_me: bool = False
     send_again: bool = False
+    #: A stored document of 15 to 20 MB goes only when the sender says so (D367). Other pages ignore it.
+    confirm_large: bool = False
     #: DD6d: approved overtime sheets of this invoice to attach beside it.
     overtime_sheet_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)

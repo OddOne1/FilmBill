@@ -117,18 +117,67 @@ def test_a_document_trashed_after_queueing_does_not_go_out(pg_client, world, mai
     assert world["db"].query(AuditEvent).filter(AuditEvent.action == "vault_file.email_failed").count() == 1
 
 
-def test_a_file_without_a_contact_and_one_that_is_too_big_say_what_to_do(pg_client, world, monkeypatch):
+def _big(megabytes: float, extra: int = 0) -> bytes:
+    """A real PDF-shaped body of exactly this size: the stored size is what the rule reads, so nothing is faked."""
+    size = int(megabytes * 1024 * 1024) + extra
+    return PDF + b"%" + b"x" * (size - len(PDF) - 1)
+
+
+def test_a_file_without_a_contact_says_what_to_do(pg_client, world):
     folders = _setup(pg_client, world)
     made = _upload(pg_client, world, folders["Quotes received"]["id"], filename="loose.pdf")["file"]
     draft = _draft(pg_client, world, made["id"])
     assert draft["to"] == [] and "not linked to a contact" in draft["warnings"][0]
-    monkeypatch.setattr(qe, "MAX_PDF_BYTES", 10)
-    assert any("Download the file and send it another way" in w for w in _draft(pg_client, world, made["id"])["warnings"])
-    refused = pg_client.post(
-        f"/vault/files/{made['id']}/send-email", headers=_h(world),
-        json={"to": ["a@example.com"], "subject": "s", "body": "b"},
-    )
-    assert refused.status_code == 422 and "Download the file" in refused.json()["detail"]
+    assert draft["needs_approval"] is False
+
+
+def test_a_large_file_needs_a_tick_and_the_server_receives_all_of_it(pg_client, world, mailserver, run_worker):
+    """D367: above 15 MB the sender must confirm; then the very bytes arrive (the mail is about a third bigger than the file)."""
+    _address(world, world["orf"])
+    data = _big(16)
+    _, file = _stored(pg_client, world, data=data, filename="showreel.pdf")
+    draft = _draft(pg_client, world, file["id"])
+    assert draft["attachment_bytes"] == len(data) and draft["needs_approval"] is True and draft["warnings"] == []
+    asked = _send(pg_client, world, file["id"], draft, expect=409)
+    assert "16.0 MB" in asked["detail"] and "Tick" in asked["detail"]
+    assert mailserver.messages == []
+    _send(pg_client, world, file["id"], draft, confirm_large=True)
+    (attached,) = list(mailserver.parsed().iter_attachments())
+    assert hashlib.sha256(attached.get_content()).hexdigest() == hashlib.sha256(data).hexdigest()
+
+
+def test_the_edges_of_the_two_limits(pg_client, world, queue_only):
+    """Exactly 15 MB goes without a tick; exactly 20 MB goes with one; a byte more than 20 MB never goes."""
+    _address(world, world["orf"])
+    folders = _setup(pg_client, world)
+    where = folders["Quotes received"]["id"]
+
+    def stored(data, name):
+        return _upload(pg_client, world, where, data=data, filename=name, party_id=str(world["orf"].id))["file"]
+
+    fifteen = stored(_big(15), "fifteen.pdf")
+    assert _draft(pg_client, world, fifteen["id"])["needs_approval"] is False
+    _send(pg_client, world, fifteen["id"], _draft(pg_client, world, fifteen["id"]))
+
+    twenty = stored(_big(20), "twenty.pdf")
+    draft = _draft(pg_client, world, twenty["id"])
+    assert draft["needs_approval"] is True and draft["warnings"] == []
+    _send(pg_client, world, twenty["id"], draft, expect=409)
+    _send(pg_client, world, twenty["id"], draft, confirm_large=True)
+
+    over = stored(_big(20, extra=1), "over.pdf")
+    draft = _draft(pg_client, world, over["id"])
+    assert draft["needs_approval"] is False and any("up to 20 MB" in w for w in draft["warnings"])
+    refused = _send(pg_client, world, over["id"], draft, expect=422, confirm_large=True)  # a tick does not lift the limit
+    assert "20.0 MB" in refused["detail"] and "another way" in refused["detail"]
+    assert len(queue_only) == 2
+
+
+def test_the_other_pages_keep_their_15_mb_and_ask_nothing(pg_client, world):
+    from apps.api.services import page_email_service as pages
+
+    assert pages.limit_for("letter") == qe.MAX_PDF_BYTES == 15 * 1024 * 1024
+    assert pages.limit_for(pages.VAULT) == 20 * 1024 * 1024
 
 
 def test_another_company_cannot_compose_or_send_it(pg_client, world):

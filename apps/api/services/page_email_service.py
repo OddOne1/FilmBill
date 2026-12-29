@@ -260,11 +260,26 @@ def _sent_before(db: Session, page: Page) -> list[dict]:
     return [s for s in reversed(sends) if s["status"] == "sent"]
 
 
+#: A stored document may be mailed up to 20 MB, and above 15 MB the sender must say it is meant (D367, Mathias,
+#: 2026-12-29: "limit to 20MB and ask over 15MB for approval"). Everything else stays at `qe.MAX_PDF_BYTES`.
+VAULT_ASK_BYTES = 15 * 1024 * 1024
+VAULT_MAX_BYTES = 20 * 1024 * 1024
+
+
+def limit_for(kind: str) -> int:
+    return VAULT_MAX_BYTES if kind == VAULT else qe.MAX_PDF_BYTES
+
+
+def needs_approval(page: "Page") -> bool:
+    """A stored document between 15 and 20 MB: allowed, but only when the sender confirms."""
+    return page.kind == VAULT and VAULT_ASK_BYTES < page.pdf_bytes <= VAULT_MAX_BYTES
+
+
 def _too_big(size: int, kind: str = "") -> str:
     if kind == VAULT:
         return (
-            f"The file is {size / (1024 * 1024):.1f} MB. Many mail servers refuse more than 20 MB, so FilmBill sends "
-            f"at most {qe.MAX_PDF_BYTES // (1024 * 1024)} MB. Download the file and send it another way."
+            f"The file is {size / (1024 * 1024):.1f} MB. FilmBill emails files of up to {VAULT_MAX_BYTES // (1024 * 1024)} MB. "
+            "Send it another way, for example from your own file storage."
         )
     return (
         f"The PDF is {size / (1024 * 1024):.1f} MB. Many mail servers refuse more than 20 MB, so FilmBill sends "
@@ -295,7 +310,7 @@ def compose(db: Session, membership, page: Page) -> dict:
         )
     elif not addresses:
         warnings.append("The contact has no email address on file. Type one below, or add it on the contact.")
-    if page.pdf_bytes > qe.MAX_PDF_BYTES:
+    if page.pdf_bytes > limit_for(page.kind):
         warnings.append(_too_big(page.pdf_bytes, page.kind))
     return {
         "to": [addresses[0]["address"]] if addresses else [],
@@ -304,6 +319,7 @@ def compose(db: Session, membership, page: Page) -> dict:
         "body": body,
         "attachment_name": page.file_name,
         "attachment_bytes": page.pdf_bytes,
+        "needs_approval": needs_approval(page),
         "reply_to": user.email,
         "from_name": company.display_name,
         "earlier": [{"at": s["at"], "to": s["to"], "user_name": s["user_name"]} for s in _sent_before(db, page)],
@@ -313,7 +329,7 @@ def compose(db: Session, membership, page: Page) -> dict:
 
 def queue(
     db: Session, membership, page: Page, *, to: list[str], cc: list[str], subject: str, body: str, copy_to_me: bool,
-    send_again: bool, actor: audit.Actor, now: Optional[datetime] = None,
+    send_again: bool, actor: audit.Actor, now: Optional[datetime] = None, confirm_large: bool = False,
 ) -> dict[str, Any]:
     """Check, audit, and return the worker's arguments. No commit, no send."""
     now = now or datetime.now(timezone.utc)
@@ -346,8 +362,13 @@ def queue(
         )
     if len(body) > qe.MAX_BODY:
         raise qs.QuoteError(f"The message is longer than {qe.MAX_BODY} characters. Shorten it.")
-    if page.pdf_bytes > qe.MAX_PDF_BYTES:
+    if page.pdf_bytes > limit_for(page.kind):
         raise qs.QuoteError(_too_big(page.pdf_bytes, page.kind))
+    if needs_approval(page) and not confirm_large:
+        raise qs.QuoteConflict(
+            f"This file is {page.pdf_bytes / (1024 * 1024):.1f} MB, which is large for an email and may be refused by the "
+            "recipient's mail server. Tick “I want to send this large file” to send it anyway."
+        )
 
     before = history(db, page.company_id, page.kind, [page.entity_id]).get(page.entity_id, [])
     sent = [s for s in before if s["status"] == "sent"]

@@ -238,6 +238,7 @@ GET /vault/folders
 GET /vault/folders/{folder_id}
 GET /vault/kinds
 GET /vault/people
+GET /vault/scanner
 GET /vault/search
 GET /vault/trash
 PATCH /admin/users/{user_id}/clear-account-gate

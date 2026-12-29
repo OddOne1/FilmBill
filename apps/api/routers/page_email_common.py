@@ -35,6 +35,7 @@ def send(
         lambda: pages.queue(
             db, membership, page_of(), to=body.to, cc=body.cc, subject=body.subject, body=body.body,
             copy_to_me=body.copy_to_me, send_again=body.send_again, actor=base._actor(request, membership),
+            confirm_large=body.confirm_large,
         ),
     )
     # After the commit: the worker must find the page as it was checked.

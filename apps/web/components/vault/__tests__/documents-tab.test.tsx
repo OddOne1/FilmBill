@@ -87,7 +87,7 @@ function file(over: Record<string, unknown> = {}) {
     id: 'file1', folder_id: 'quotes', name: 'offer.pdf', kind: 'quote_received', party_id: 'orf', party_name: 'ORF', tags: [], notes: null,
     version_no: 1, size_bytes: 120_000, content_type: 'application/pdf', valid_from: null, expires_on: null, expiry_state: 'none',
     thumb_url: null, previewable: true, uploaded_by: 'Anna', created_at: NOW, updated_at: NOW, deleted_at: null, folder_name: 'Quotes received',
-    project_id: 'p1', can_edit: true, no_longer_needed: false, ...over,
+    project_id: 'p1', can_edit: true, can_download: true, no_longer_needed: false, ...over,
   }
 }
 
@@ -197,12 +197,13 @@ describe('sending a stored document', () => {
 
   it('offers no Send on a document the person may only look at', async () => {
     const user = userEvent.setup()
-    server.detail = { ...server.detail, can_edit: false }
+    server.detail = { ...server.detail, can_edit: false, can_download: false }
     view('tax_advisor')
     await user.click(await screen.findByText('offer.pdf'))
     const sheet = await screen.findByRole('dialog')
-    expect(await within(sheet).findByText(/look at this document but not change it/)).toBeInTheDocument()
+    expect(await within(sheet).findByText(/look at this document here, but not change, download or email it/)).toBeInTheDocument()
     expect(within(sheet).queryByTestId('pm-email')).toBeNull()
+    expect(within(sheet).queryByRole('button', { name: 'Download' })).toBeNull()
   })
 
   it('says what became of the last send', async () => {
