@@ -1155,6 +1155,8 @@ CASES: dict[str, object] = {
     "POST /receipts/{receipt_id}/paid-back": {"body": {"paid_back": True}},
     "GET /vault/folders": {"body": None},
     "POST /vault/open": {"body": None},
+    # V4a: says whether the virus scanner is on and answering. It reads no company data at all (settings and a socket).
+    "GET /vault/scanner": NO_COMPANY_CONTEXT,
     "GET /vault/kinds": {"body": None},
     "GET /vault/people": {"body": None},
     "GET /vault/trash": {"body": None},

@@ -40,6 +40,30 @@ describe('emailing a numbered page', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
   })
 
+  it('a large stored file waits for a tick, says why, and then sends with the approval', async () => {
+    vi.mocked(api.get).mockResolvedValue({ ...draft, attachment_bytes: 17 * 1024 * 1024, needs_approval: true } as never)
+    render(<PageEmail {...props} emails={[]} canSend onChanged={() => {}} />)
+    fireEvent.click(screen.getByTestId('pm-email'))
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Email subject' })).toHaveValue('Delivery note LS-1'))
+    const send = screen.getByRole('button', { name: /^Send$/ })
+    expect(send).toBeDisabled()
+    expect(screen.getAllByText(/17(\.0)? MB/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/Tick “I want to send this large file”/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I want to send this large file' }))
+    expect(send).toBeEnabled()
+    fireEvent.click(send)
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/delivery-notes/n1/send-email', expect.objectContaining({ confirm_large: true })))
+  })
+
+  it('an ordinary file shows no approval box and sends without one', async () => {
+    render(<PageEmail {...props} emails={[]} canSend onChanged={() => {}} />)
+    fireEvent.click(screen.getByTestId('pm-email'))
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Email subject' })).toHaveValue('Delivery note LS-1'))
+    expect(screen.queryByTestId('email-large')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Send$/ }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/delivery-notes/n1/send-email', expect.objectContaining({ confirm_large: false })))
+  })
+
   it('says what became of the last send, and offers no button without the right', () => {
     const sent = { id: 'e1', at: '2026-07-06T10:00:00Z', version: 1, status: 'failed' as const, to: 'a@b.example', detail: 'Mailbox unavailable', attempts: 4 }
     render(<PageEmail {...props} emails={[sent]} canSend={false} onChanged={() => {}} />)

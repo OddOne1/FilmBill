@@ -27,6 +27,7 @@ import { EDITOR, ACCOUNTANT, finalizedQuote, makeQuote, seed } from './quote-fix
  */
 
 const DRAFT: EmailDraft = {
+  needs_approval: false,
   to: ['einkauf@orf.example'],
   suggestions: [
     { address: 'einkauf@orf.example', label: 'ORF Enterprise · Einkauf' },
@@ -139,6 +140,7 @@ describe('the composer', () => {
       body: DRAFT.body.trim(),
       copy_to_me: true,
       send_again: false,
+      confirm_large: false,
     })
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Email subject' })).toBeNull())
   })

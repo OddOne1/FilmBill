@@ -12633,6 +12633,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vault/scanner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scanner Status
+         * @description Whether uploads are scanned and the scanner answers now, for Settings → Documents. Sends no file.
+         */
+        get: operations["scanner_status_vault_scanner_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vault/search": {
         parameters: {
             query?: never;
@@ -19445,6 +19465,11 @@ export interface components {
             earlier: components["schemas"]["EarlierSend"][];
             /** From Name */
             from_name: string;
+            /**
+             * Needs Approval
+             * @default false
+             */
+            needs_approval: boolean;
             /** Reply To */
             reply_to: string;
             /** Subject */
@@ -20090,6 +20115,11 @@ export interface components {
              */
             attached_notes: number;
             /**
+             * Can Download
+             * @default false
+             */
+            can_download: boolean;
+            /**
              * Can Edit
              * @default false
              */
@@ -20189,6 +20219,11 @@ export interface components {
         };
         /** FileOut */
         FileOut: {
+            /**
+             * Can Download
+             * @default false
+             */
+            can_download: boolean;
             /**
              * Can Edit
              * @default false
@@ -20301,6 +20336,11 @@ export interface components {
             note?: string | null;
             /** Original Name */
             original_name: string;
+            /**
+             * Previewable
+             * @default false
+             */
+            previewable: boolean;
             /** Size Bytes */
             size_bytes: number;
             /**
@@ -28247,6 +28287,18 @@ export interface components {
              */
             sent_on: string;
         };
+        /**
+         * ScannerStatus
+         * @description Whether uploads are checked for viruses, and whether the scanner answers right now (D369).
+         */
+        ScannerStatus: {
+            /** Enabled */
+            enabled: boolean;
+            /** Reachable */
+            reachable: boolean;
+            /** Version */
+            version?: string | null;
+        };
         /** SearchOut */
         SearchOut: {
             /** Files */
@@ -28258,6 +28310,11 @@ export interface components {
             body: string;
             /** Cc */
             cc?: string[];
+            /**
+             * Confirm Large
+             * @default false
+             */
+            confirm_large: boolean;
             /**
              * Copy To Me
              * @default false
@@ -54613,6 +54670,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PeopleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scanner_status_vault_scanner_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerStatus"];
                 };
             };
             /** @description Validation Error */

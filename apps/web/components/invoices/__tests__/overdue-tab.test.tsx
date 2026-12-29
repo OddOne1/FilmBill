@@ -108,7 +108,7 @@ describe('the Overdue tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
     expect(api.post).toHaveBeenCalledWith('/invoices/i1/send-reminder', {
-      to: ['einkauf@orf.example'], cc: [], subject: DRAFT.subject, body: DRAFT.body.trim(), copy_to_me: false, send_again: false, level: 2,
+      to: ['einkauf@orf.example'], cc: [], subject: DRAFT.subject, body: DRAFT.body.trim(), copy_to_me: false, send_again: false, confirm_large: false, level: 2,
       letter: { pay_by: inDays(7), intro_text: null, closing_text: null },
     })
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Email subject' })).toBeNull())

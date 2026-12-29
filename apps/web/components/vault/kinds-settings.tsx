@@ -125,7 +125,7 @@ export function KindsSettings() {
     setSaving(true)
     setError(null)
     try {
-      await vaultApi.createKind({ name: name.trim(), has_expiry: true, reminder_days: [60, 30, 7, 0], remind_after: true, notify_admins: false })
+      await vaultApi.createKind({ name: name.trim(), has_expiry: true, reminder_days: [60, 30, 14, 7], remind_after: true, notify_admins: false })
       setName('')
       await list.mutate()
     } catch (err) {

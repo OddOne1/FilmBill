@@ -81,6 +81,10 @@ x-api-env: &api_env
   # presigned URL built from it is unreachable from the office LAN.
   S3_PUBLIC_ENDPOINT: http://${LAN_IP}:${MINIO_PORT}
   GOTENBERG_URL: http://gotenberg:3000
+  # D369: every upload to the document vault is checked by ClamAV (service `clamav`) first. A scanner that
+  # does not answer refuses the upload, it never lets it through. VIRUS_SCAN=false in .env.server-test switches it off.
+  VIRUS_SCAN: ${VIRUS_SCAN:-true}
+  CLAMD_HOST: clamav
   # E-fixes: the OpenStreetMap services (hospital search, address lookup).
   # Set in .env.server-test; the defaults apply to an env file made before.
   # The map server of this stack first (service `overpass`, Austria), the
@@ -259,6 +263,25 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+
+  # Virus scan of uploaded documents (D369, V4a). ClamAV's own daemon, the open-source
+  # standard (GPLv2); FilmBill's API talks to it on 3310 over this network only, NO
+  # PUBLISHED PORT. It needs about 3 GiB of free RAM (1.2 GiB for the signatures, more
+  # for a short while at each daily reload; the official guide recommends 3-4 GiB), and
+  # outbound access to the signature feed once a day. The first start downloads the
+  # whole signature set (a few hundred MB) and only then answers; until it does,
+  # uploads are refused with a sentence that says the scanner is not answering.
+  # The image is pulled, never pushed (CLAUDE.md rule 18).
+  clamav:
+    # `_base`: no signatures baked in; they are downloaded into the mounted directory on the first start.
+    image: clamav/clamav:1.5.2_base
+    container_name: filmbill-v2-clamav
+    labels: *labels
+    volumes:
+      # The signature set survives a rebuild; without it every `up` would download it again. The image's entrypoint
+      # makes this directory its own on the first start (the official guide says so for bind mounts).
+      - ${DATA_DIR}/clamav:/var/lib/clamav
     restart: unless-stopped
 
   mailpit:

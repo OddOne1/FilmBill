@@ -123,6 +123,23 @@ services:
       retries: 3
     restart: unless-stopped
 
+  # Virus scan of uploaded documents (D369, V4a). ClamAV's own daemon, the open-source
+  # standard (GPLv2); FilmBill's API talks to it on 3310 over this network only, NO
+  # PUBLISHED PORT. It needs about 3 GiB of free RAM (1.2 GiB for the signatures, more
+  # for a short while at each daily reload; the official guide recommends 3-4 GiB), and
+  # outbound access to the signature feed once a day. The first start downloads the
+  # whole signature set (a few hundred MB) and only then answers; until it does,
+  # uploads are refused with a sentence that says the scanner is not answering.
+  # The image is pulled, never pushed (CLAUDE.md rule 18).
+  # Off by default: start it with `--profile scan` and set VIRUS_SCAN=true in .env.
+  clamav:
+    image: clamav/clamav:1.5.2
+    container_name: filmbill_clamav
+    profiles: ["scan"]
+    volumes:
+      - clamav_db:/var/lib/clamav
+    restart: unless-stopped
+
   api:
     container_name: filmbill_api
     build:
@@ -331,6 +348,7 @@ services:
   
     
 volumes:
+  clamav_db:
   pgdata:
   redisdata:
   letsencrypt:

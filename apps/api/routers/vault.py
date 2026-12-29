@@ -15,11 +15,13 @@ trash; the bytes stay in the store.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from botocore.exceptions import BotoCoreError, ClientError
+from fastapi.concurrency import run_in_threadpool
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -52,6 +54,7 @@ from ..schemas.vault import (
     PathItem,
     PeopleOut,
     PersonOut,
+    ScannerStatus,
     SearchOut,
     TrashOut,
     UploadOut,
@@ -59,7 +62,7 @@ from ..schemas.vault import (
     VersionUpdate,
 )
 from ..services import audit
-from ..services import vault_expiry_service, vault_kind_service
+from ..services import vault_expiry_service, vault_kind_service, virus_scan_service
 from ..services import vault_service as service
 from ..services.permissions import VAULT_BASELINE_ROLES, scoped
 from ..schemas.quote import EmailDraft, SendEmailRequest
@@ -74,6 +77,7 @@ can_edit = require("vault.edit")
 can_manage = require("vault.manage")
 
 STORE_DOWN = "The document store did not answer. Try again in a moment; nothing was saved."
+log = logging.getLogger(__name__)
 
 
 def _404():
@@ -198,6 +202,7 @@ def _file_outs(
                 previewable=ext in service.INLINE_EXTS, uploaded_by=people.get(v.uploaded_by), created_at=f.created_at,
                 updated_at=f.updated_at, deleted_at=f.deleted_at, folder_name=folder.name if (with_where and folder) else None,
                 project_id=folder.project_id if folder else None, can_edit=bool(folder and access.can_edit(folder) and f.deleted_at is None),
+                can_download=bool(folder and access.can_edit(folder)),
             )
         )
     return out
@@ -226,6 +231,7 @@ def _file_detail(db: Session, membership: Membership, access: service.Access, fi
             FileVersionOut(
                 version_no=v.version_no, size_bytes=v.size_bytes, content_type=v.content_type, original_name=v.original_name,
                 valid_from=v.valid_from, expires_on=v.expires_on, note=v.note, uploaded_by=people.get(v.uploaded_by), uploaded_at=v.uploaded_at,
+                previewable=v.s3_key.rsplit(".", 1)[-1] in service.INLINE_EXTS,
             )
             for v in reversed(versions)
         ],
@@ -474,6 +480,39 @@ async def _read(upload: UploadFile) -> bytes:
     return b"".join(chunks)
 
 
+async def _scan(db: Session, membership: Membership, request: Request, folder, filename: str, body: bytes) -> None:
+    """D369: with the scan on, nothing is stored before the scanner has said it is clean. A scanner that does not
+    answer refuses the upload too: a file that was not checked must not look as if it was."""
+    if not virus_scan_service.enabled():
+        return
+    try:
+        result = await run_in_threadpool(virus_scan_service.scan, body)
+    except virus_scan_service.ScanUnavailable as error:
+        log.error("virus scan unavailable, upload of %r refused: %s", filename, error)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"“{filename}” was not saved because the virus scanner is not answering. Nothing was stored. "
+            "Try again in a minute; if it keeps happening, ask an admin to check the scanner.",
+        ) from None
+    if not result.clean:
+        audit.record(
+            db, base._actor(request, membership), folder, "vault.upload_blocked",
+            after={"name": filename, "signature": result.signature, "size_bytes": len(body)},
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"“{filename}” was not saved: the virus scanner found {result.signature} in it. Nothing was stored. "
+            "Check the file on the computer it came from, and ask an admin if you are unsure.",
+        )
+
+
+@router.get("/vault/scanner", response_model=ScannerStatus)
+def scanner_status(membership: Membership = Depends(can_manage)):
+    """Whether uploads are scanned and the scanner answers now, for Settings → Documents. Sends no file."""
+    return ScannerStatus(**virus_scan_service.status())
+
+
 @router.post("/vault/folders/{folder_id}/files", response_model=UploadOut, status_code=status.HTTP_201_CREATED)
 async def upload_file(
     folder_id: uuid.UUID,
@@ -493,6 +532,7 @@ async def upload_file(
     access = _access(db, membership)
     folder = _folder(access, folder_id, edit=True)
     body = await _read(file)
+    await _scan(db, membership, request, folder, file.filename or "document", body)
     tag_list = [t for t in (tags or "").split(",") if t.strip()]
     created = _run(
         db,
@@ -552,6 +592,7 @@ async def add_version(
     access = _access(db, membership)
     row = _file(db, membership, access, file_id, edit=True)
     body = await _read(file)
+    await _scan(db, membership, request, access.by_id.get(row.folder_id), file.filename or row.name, body)
     _run(
         db,
         lambda: service.add_version(
@@ -599,6 +640,19 @@ def file_link(
     if chosen is None:
         _404()
     folder = access.by_id[row.folder_id]
+    if not access.can_edit(folder):
+        # D366 (Mathias, 2026-12-29): view-only people "can neither email nor download". They can look at it in the app.
+        # A type the app cannot show would come through the proxy as a download, so it is refused the same way.
+        if download:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Your access to this folder lets you look at documents but not download them. Ask an owner or admin for edit access to this folder.",
+            )
+        if chosen.s3_key.rsplit(".", 1)[-1] not in service.INLINE_EXTS:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This type of file can only be opened by downloading it, and your access to this folder does not include downloads. Ask an owner or admin for edit access to this folder.",
+            )
     if access.is_restricted_path(folder):
         audit.record(
             db, base._actor(request, membership), row, "vault.file_downloaded" if download else "vault.file_viewed",

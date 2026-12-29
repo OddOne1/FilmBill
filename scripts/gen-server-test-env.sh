@@ -104,6 +104,9 @@ OVERPASS_DIFF_URL=https://download.geofabrik.de/europe/austria-updates/
 DOCUMENT_CONCURRENCY=2
 EMAIL_CONCURRENCY=2
 MAINTENANCE_CONCURRENCY=1
+
+# Virus scan of uploaded documents (needs about 3 GiB of free RAM for the clamav container); false switches it off.
+VIRUS_SCAN=true
 ENV
 
 chmod 600 "${OUT}"

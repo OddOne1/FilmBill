@@ -21,7 +21,7 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -426,8 +426,14 @@ def _openable_files(db: Session, membership, ids: list[uuid.UUID]) -> list[Vault
 
 
 def _attach(db: Session, membership, note: ProjectNote, files: list[VaultFile]) -> None:
-    for file in files:
-        db.add(NoteAttachment(company_id=note.company_id, note_id=note.id, file_id=file.id, added_by=membership.user.id))
+    # One transaction has one `now()`, so rows added together would tie and come back in any order. A microsecond
+    # apart keeps them in the order the person chose them, however many there are (D368).
+    first = datetime.now(timezone.utc)
+    for place, file in enumerate(files):
+        db.add(NoteAttachment(
+            company_id=note.company_id, note_id=note.id, file_id=file.id, added_by=membership.user.id,
+            created_at=first + timedelta(microseconds=place),
+        ))
     db.flush()
 
 
