@@ -664,6 +664,8 @@ export type DashboardBudgetOverviewTotal = Schemas['BudgetOverviewTotal']
 
 export type FinanceOverview = Schemas['FinanceResponse']
 export type FinanceRow = Schemas['FinanceRow']
+export type FinanceFlow = Schemas['FinanceFlow']
+export type FinanceFlowPart = Schemas['FinanceFlowPart']
 export type FinanceDetail = Schemas['FinanceDetailResponse']
 export type FinanceDetailRow = Schemas['FinanceDetailRow']
 export type FinanceTab = Schemas['FinanceResponse']['tab']

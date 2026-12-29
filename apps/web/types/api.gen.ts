@@ -20289,6 +20289,47 @@ export interface components {
             source_id: string;
         };
         /**
+         * FinanceFlow
+         * @description Where the money came from (`sources`) and went (`uses`). Both sides add
+         *     up to `total`.
+         */
+        FinanceFlow: {
+            /** Sources */
+            sources: components["schemas"]["FinanceFlowPart"][];
+            /**
+             * Total
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            total: string;
+            /** Uses */
+            uses: components["schemas"]["FinanceFlowPart"][];
+        };
+        /** FinanceFlowPart */
+        FinanceFlowPart: {
+            /**
+             * Amount
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            amount: string;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "revenue" | "cost" | "deduction" | "profit" | "loss" | "other";
+            /** Label */
+            label: string;
+            /**
+             * Share
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            share: string;
+        };
+        /**
          * FinancePartial
          * @description Invoices paid in part: not revenue yet, flagged so they are not missed.
          */
@@ -20334,6 +20375,7 @@ export interface components {
             currencies: string[];
             /** Currency */
             currency: string;
+            flow?: components["schemas"]["FinanceFlow"] | null;
             /** Include Quotes */
             include_quotes: boolean;
             /**

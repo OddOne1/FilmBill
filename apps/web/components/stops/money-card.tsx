@@ -1,6 +1,8 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
+import { usePermissions } from '@/hooks/use-permissions'
 import { useT, useIntlLocale } from '@/components/shared/i18n-provider'
 import { writeUrlParams } from '@/lib/use-url-state'
 import { formatMargin, NO_VALUE } from '@/lib/money'
@@ -26,6 +28,7 @@ import { FigureDetails } from './stop-figures'
 export function MoneyCard({ project }: { project: Project }) {
   const t = useT()
   const locale = useIntlLocale()
+  const { can } = usePermissions()
   const { data, failed } = useProjectFigures(project.id, project.updated_at)
   const [open, setOpen] = React.useState(false)
   const total: StopFigures | null = data?.total ?? null
@@ -140,6 +143,15 @@ export function MoneyCard({ project }: { project: Project }) {
       >
         {open ? t('fig.hideDetails') : t('fig.showDetails')}
       </button>
+      {/* The chart lives on the finance page, filtered to this project. */}
+      {(can('reports.view') || can('finance.view')) && (
+        <Link
+          href={`/finance?project=${project.id}&period=all`}
+          className="ml-4 inline-flex min-h-[44px] items-center text-sm font-medium text-accent"
+        >
+          {t('fig.moneyFlow')}
+        </Link>
+      )}
       {open && <FigureDetails figures={total} currency={data.currency} id="money-details" />}
     </section>
   )
