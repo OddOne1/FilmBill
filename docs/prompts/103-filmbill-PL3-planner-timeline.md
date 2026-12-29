@@ -1,6 +1,6 @@
 # PL3: the Planner's timeline
 
-Third slice of the Planner (design: `docs/design/planner.md`, order agreed 2026-12-29). Decision D344.
+Third slice of the Planner (design: `docs/design/planner.md`, order agreed 2026-12-29). Decision D352.
 
 ## Built
 - View switch Month | Timeline | List (`?view=timeline`), rows by project, person or equipment (`?rows=`).

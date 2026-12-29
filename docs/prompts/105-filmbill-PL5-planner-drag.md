@@ -1,6 +1,6 @@
 # PL5: drag and drop in the Planner
 
-Fifth slice of the Planner (design: `docs/design/planner.md`, order agreed 2026-12-29). Decision D346.
+Fifth slice of the Planner (design: `docs/design/planner.md`, order agreed 2026-12-29). Decision D354.
 
 ## Built
 - Month view: drag a task (due date) or a company entry (all of it) to another day; tray of undated tasks.

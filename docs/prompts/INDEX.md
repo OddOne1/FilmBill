@@ -2235,8 +2235,8 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.
 | V3a | Document vault: Documents tab on a contact, send a stored document through the review window (no migration) | [`91-filmbill-V3a-vault-contacts-and-send.md`](91-filmbill-V3a-vault-contacts-and-send.md) | _this PR_ | pending |
 | HA1 | Hide amounts: a switch in the top bar (web only) | [`92-filmbill-HA1-hide-amounts.md`](92-filmbill-HA1-hide-amounts.md) | this PR | built |
-| PL1 | Planner page: one calendar over the projects a person switches on, month and list (no migration) | [`93-filmbill-PL1-planner-page.md`](93-filmbill-PL1-planner-page.md) | _this PR_ | pending |
-| PL2 | Planner: task list across projects, tasks without a project (migration 0096) | [`94-filmbill-PL2-tasks-without-project.md`](94-filmbill-PL2-tasks-without-project.md) | _this PR_ | pending |
-| PL3 | Planner: timeline view with a row per project, person or item | [`95-filmbill-PL3-planner-timeline.md`](95-filmbill-PL3-planner-timeline.md) | _this PR_ | pending |
-| PL4 | Planner: company entries with people and equipment, counted in availability (migration 0098) | [`96-filmbill-PL4-company-entries.md`](96-filmbill-PL4-company-entries.md) | _this PR_ | pending |
-| PL5 | Planner: drag tasks and company entries to another day; tray of undated tasks | [`97-filmbill-PL5-planner-drag.md`](97-filmbill-PL5-planner-drag.md) | _this PR_ | pending |
+| PL1 | Planner page: one calendar over the projects a person switches on, month and list (no migration) | [`101-filmbill-PL1-planner-page.md`](101-filmbill-PL1-planner-page.md) | _this PR_ | pending |
+| PL2 | Planner: task list across projects, tasks without a project (migration 0096) | [`102-filmbill-PL2-tasks-without-project.md`](102-filmbill-PL2-tasks-without-project.md) | _this PR_ | pending |
+| PL3 | Planner: timeline view with a row per project, person or item | [`103-filmbill-PL3-planner-timeline.md`](103-filmbill-PL3-planner-timeline.md) | _this PR_ | pending |
+| PL4 | Planner: company entries with people and equipment, counted in availability (migration 0098) | [`104-filmbill-PL4-company-entries.md`](104-filmbill-PL4-company-entries.md) | _this PR_ | pending |
+| PL5 | Planner: drag tasks and company entries to another day; tray of undated tasks | [`105-filmbill-PL5-planner-drag.md`](105-filmbill-PL5-planner-drag.md) | _this PR_ | pending |

@@ -1,6 +1,6 @@
 # Planner: one calendar and task list across projects
 
-**Status: approved. Mathias agreed all five questions in §6 (2026-12-29). PL1 built (D342, prompt 93), PL2 built (D343, prompt 94), PL3 built (D344, prompt 95), PL4 built (D345, prompt 96), calendar feed included; PL5 built (D346, prompt 97) without the week view with hours, which stays for later (§6, question 5).** Mathias's ask: an overall calendar and task manager that also works outside projects, where projects can be switched on to look at them, with equipment and personal bookings in one place. It adds to what exists and replaces nothing. Prompted by [mitracal.com](https://mitracal.com).
+**Status: approved. Mathias agreed all five questions in §6 (2026-12-29). PL1 built (D350, prompt 101), PL2 built (D351, prompt 102), PL3 built (D352, prompt 103), PL4 built (D353, prompt 104), calendar feed included; PL5 built (D354, prompt 105) without the week view with hours, which stays for later (§6, question 5).** Mathias's ask: an overall calendar and task manager that also works outside projects, where projects can be switched on to look at them, with equipment and personal bookings in one place. It adds to what exists and replaces nothing. Prompted by [mitracal.com](https://mitracal.com).
 
 Confidence tags: **[Certain]** read in this repo or the named source; **[Likely]** strong reference; **[Guessing]** filling a gap.
 

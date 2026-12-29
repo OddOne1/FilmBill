@@ -1,6 +1,6 @@
 # PL4: company entries
 
-Fourth slice of the Planner (design: `docs/design/planner.md` §2.3, order agreed 2026-12-29). Decision D345.
+Fourth slice of the Planner (design: `docs/design/planner.md` §2.3, order agreed 2026-12-29). Decision D353.
 
 ## Built
 - Tables `company_entries`, `company_entry_people`, `company_entry_gear` (migration 0098), audited.
