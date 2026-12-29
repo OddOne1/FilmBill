@@ -826,9 +826,12 @@ def link_for(version: VaultFileVersion, *, download: bool, thumb: bool = False, 
 
 def search(
     db: Session, membership, access: Access, *, q: Optional[str], project_id: Optional[uuid.UUID], kind: Optional[str],
-    expiring: bool, limit: int = 200,
+    expiring: bool, party_id: Optional[uuid.UUID] = None, limit: int = 200,
 ) -> list[VaultFile]:
-    """Documents by name, notes, tags, kind or contact, among folders the person may open."""
+    """Documents by name, notes, tags, kind or contact, among folders the person may open.
+
+    `party_id` is the contact's own Documents tab: only the files that concern that contact.
+    """
     ids = {
         fid for fid in access.openable_ids()
         if project_id is None or access.by_id[fid].project_id == project_id
@@ -838,6 +841,8 @@ def search(
     query = scoped(db.query(VaultFile), membership).filter(VaultFile.folder_id.in_(ids), VaultFile.deleted_at.is_(None))
     if kind:
         query = query.filter(VaultFile.kind == kind)
+    if party_id is not None:
+        query = query.filter(VaultFile.party_id == party_id)
     text = (q or "").strip()
     if text:
         like = f"%{text.replace('%', '').replace('_', ' ')}%"

@@ -1331,7 +1331,10 @@ def send_page_email(
 
     try:
         row = db.get(pages.MODELS[kind], ids["entity_id"])
-        if row is None or row.company_id != ids["company_id"] or getattr(row, "status", None) == "cancelled":
+        if (
+            row is None or row.company_id != ids["company_id"] or getattr(row, "status", None) == "cancelled"
+            or getattr(row, "deleted_at", None) is not None
+        ):
             give_up("It was deleted or cancelled before the email went out, so it was not sent.")
             return {"status": "failed", "reason": "gone"}
         try:
@@ -1358,7 +1361,7 @@ def send_page_email(
             bcc=[sender.email] if (copy_to_me and sender is not None) else [],
             reply_to=sender.email if sender is not None else None,
             from_name=company.display_name if company is not None else None,
-            attachments=[Attachment(attachment["name"], pdf)],
+            attachments=[Attachment(attachment["name"], pdf, attachment.get("mime") or "application/pdf")],
         )
         if not delivery:
             raise MailSendFailed(

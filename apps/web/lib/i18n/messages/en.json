@@ -6236,5 +6236,20 @@
   "vault.kinds.bringBack": "Bring this kind back",
   "vault.kinds.new": "New kind of document",
   "vault.kinds.newNeedsName": "Type a name to create the kind.",
-  "vault.kinds.ownerOnly": "Only an owner or admin can change the kinds of document."
+  "vault.kinds.ownerOnly": "Only an owner or admin can change the kinds of document.",
+  "qe.noun.document": "document",
+  "vault.send.description": "Check the message, then send. The document goes with it as an attachment, exactly as it is stored.",
+  "cd.tab.documents": "Documents",
+  "vault.contact.empty": "No documents for this contact yet. Documents you link to this contact in Documents appear here.",
+  "vault.contact.add": "Add a document",
+  "vault.contact.folder": "Save in folder",
+  "vault.contact.file": "File",
+  "vault.contact.noFolder": "You have no folder you may add documents to. Ask an owner or admin for access to a folder in Documents.",
+  "vault.contact.save": "Save document",
+  "vault.contact.noFile": "Choose a file first.",
+  "vault.contact.openAll": "Open Documents",
+  "vault.contact.loadFailed": "The documents of this contact could not be loaded. Try again in a moment.",
+  "vault.contact.find": "Find a contact",
+  "vault.contact.pick": "Type a name to find a contact",
+  "vault.contact.remove": "Remove contact"
 }

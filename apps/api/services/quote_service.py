@@ -1077,6 +1077,11 @@ def variables_for(kind: str, document_type: str = QUOTE) -> tuple[str, ...]:
     due date exists, so they know neither. A credit note has neither."""
     email = kind.startswith("email_")
     sender = ("sender_name",) if email else ()
+    if document_type == "vault_file":
+        return (
+            "salutation", "customer_name", "first_name", "last_name", "customer_number", "contact_name",
+            "company_name", "document_date", "file_name", "sender_name",
+        )
     if document_type == "letter":
         return (
             "salutation", "customer_name", "first_name", "last_name", "customer_number", "contact_name",
