@@ -12,6 +12,7 @@ DELETE /receipts/{receipt_id}
 DELETE /users/{user_id}
 DELETE /vault/files/{file_id}
 DELETE /vault/folders/{folder_id}
+DELETE /year-plan/entries/{year_plan_entry_id}
 GET /admin/users
 GET /auth/invite/{token}
 GET /auth/me
@@ -240,6 +241,7 @@ GET /vault/kinds
 GET /vault/people
 GET /vault/search
 GET /vault/trash
+GET /year-plan
 PATCH /admin/users/{user_id}/clear-account-gate
 PATCH /admin/users/{user_id}/deactivate
 PATCH /admin/users/{user_id}/disable-2fa
@@ -665,6 +667,7 @@ POST /vault/folders
 POST /vault/folders/{folder_id}/files
 POST /vault/kinds
 POST /vault/open
+POST /year-plan/entries
 PUT /budgets/{budget_id}/lines/{line_id}/etc
 PUT /budgets/{budget_id}/production-fee
 PUT /call-sheets/{sheet_id}/rows
@@ -689,3 +692,6 @@ PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/rate
 PUT /purchase-orders/{order_id}
 PUT /quotes/{quote_id}/billing-plan
 PUT /vault/folders/{folder_id}/access
+PUT /year-plan/cells
+PUT /year-plan/entries/{year_plan_entry_id}
+PUT /year-plan/settings
