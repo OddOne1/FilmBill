@@ -515,9 +515,9 @@ def test_the_picker_offers_items_crew_roles_and_locations_named_in_the_quotes_la
     assert studio["note"] == "Locations have no price in FilmBill. Type it on the quote."
 
 
-def test_picking_copies_and_does_not_link(pg_client, world):
+def test_picking_copies_and_a_later_catalog_change_moves_nothing(pg_client, world):
     """Name in the quote's language, unit, price and VAT class are copied at
-    the moment of picking; a later change in the catalog moves nothing."""
+    the moment of picking; the line only remembers which item it came from."""
     rows = _catalog(world)
     quote = _free(pg_client, world, language="de")
     quote, crew = _group(pg_client, world, quote["id"], "Crew")
@@ -546,8 +546,8 @@ def test_picking_copies_and_does_not_link(pg_client, world):
     after = _get(pg_client, world, quote["id"])
     line = next(l for l in after["lines"] if l["id"] == gaffer["id"])
     assert (line["name"], line["unit_price"], line["net"]) == ("Oberbeleuchter", "550.0000", "1650.00")
-    row = db.get(DocumentLine, uuid.UUID(gaffer["id"]))
-    assert row.item_id is None  # no link back to the catalog
+    assert db.get(DocumentLine, uuid.UUID(gaffer["id"])).item_id == rows["gaffer"].id
+    assert db.get(DocumentLine, uuid.UUID(studio["id"])).item_id is None  # a location is not a catalog item
 
 
 def test_a_picked_multi_day_table_becomes_a_discount_the_engine_prices(pg_client, world):

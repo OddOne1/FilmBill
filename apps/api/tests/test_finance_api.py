@@ -53,6 +53,7 @@ from .test_invoices_api import (  # noqa: F401 — fixtures are used by name
 )
 from .test_quotes_api import (  # noqa: F401
     _budget,
+    _finalize,
     _h,
     _line,
     _post,
@@ -61,6 +62,8 @@ from .test_quotes_api import (  # noqa: F401
     s3,
     world,
 )
+
+from .test_quotes_q2 import _free, _pick
 
 D = Decimal
 
@@ -191,6 +194,22 @@ def test_categories_come_parent_first_then_all_its_children_and_a_parent_holds_i
     assert D(_row(body, "Equipment")["revenue"]) == D("600.00")
     assert D(_row(body, "No category")["revenue"]) == D("50.00")
     assert D(_row(body, "Adjustments and fees")["revenue"]) == D("185.00")
+
+
+def test_a_line_picked_from_the_catalog_is_revenue_of_its_category(pg_client, world, catalogue, s3, gotenberg_stub):
+    """Not only lines that came through a budget: the picker on the quote too."""
+    quote = _free(pg_client, world, project=True)
+    _pick(pg_client, world, quote["id"], [("item", catalogue["alexa"])])
+    _finalize(pg_client, world, quote["id"])
+    draft = _invoice_from(pg_client, world, quote)
+    _patch(pg_client, world, draft["id"], SERVICE_PERIOD)
+    invoice = _fin(pg_client, world, draft["id"])
+    gross = _inv_get(pg_client, world, invoice["id"])["totals"]["gross"]
+    _pay(pg_client, world, invoice["id"], gross, paid_on=_day("2026-06-20"))
+
+    body = _finance(pg_client, world, tab="categories")
+    assert D(_row(body, "Equipment")["revenue"]) == D("1200.00")
+    assert D(_row(_finance(pg_client, world, tab="items"), "Alexa 35")["revenue"]) == D("1200.00")
 
 
 def test_an_invoice_that_is_not_fully_paid_is_not_revenue(pg_client, world, catalogue, s3, gotenberg_stub):
