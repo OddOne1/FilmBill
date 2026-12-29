@@ -12068,14 +12068,35 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Kinds */
+        /**
+         * Kinds
+         * @description The kinds a company keeps. Seeded on first use. Everybody who may use Documents reads them.
+         */
         get: operations["kinds_vault_kinds_get"];
+        put?: never;
+        /** Create Kind */
+        post: operations["create_kind_vault_kinds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/kinds/{kind_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Kind */
+        patch: operations["update_kind_vault_kinds__kind_id__patch"];
         trace?: never;
     };
     "/vault/open": {
@@ -19387,6 +19408,8 @@ export interface components {
             created_at: string;
             /** Deleted At */
             deleted_at?: string | null;
+            /** Ends Before Shoot */
+            ends_before_shoot?: string | null;
             /** Expires On */
             expires_on?: string | null;
             /**
@@ -19411,8 +19434,17 @@ export interface components {
             kind: string;
             /** Name */
             name: string;
+            /**
+             * No Longer Needed
+             * @default false
+             */
+            no_longer_needed: boolean;
             /** Notes */
             notes?: string | null;
+            /** Owner Name */
+            owner_name?: string | null;
+            /** Owner User Id */
+            owner_user_id?: string | null;
             /** Party Id */
             party_id?: string | null;
             /** Party Name */
@@ -19471,6 +19503,8 @@ export interface components {
             created_at: string;
             /** Deleted At */
             deleted_at?: string | null;
+            /** Ends Before Shoot */
+            ends_before_shoot?: string | null;
             /** Expires On */
             expires_on?: string | null;
             /**
@@ -19495,8 +19529,17 @@ export interface components {
             kind: string;
             /** Name */
             name: string;
+            /**
+             * No Longer Needed
+             * @default false
+             */
+            no_longer_needed: boolean;
             /** Notes */
             notes?: string | null;
+            /** Owner Name */
+            owner_name?: string | null;
+            /** Owner User Id */
+            owner_user_id?: string | null;
             /** Party Id */
             party_id?: string | null;
             /** Party Name */
@@ -19537,8 +19580,12 @@ export interface components {
             kind?: string | null;
             /** Name */
             name?: string | null;
+            /** No Longer Needed */
+            no_longer_needed?: boolean | null;
             /** Notes */
             notes?: string | null;
+            /** Owner User Id */
+            owner_user_id?: string | null;
             /** Party Id */
             party_id?: string | null;
             /** Tags */
@@ -21657,6 +21704,28 @@ export interface components {
             /** Unit Id */
             unit_id?: string | null;
         };
+        /** KindCreate */
+        KindCreate: {
+            /**
+             * Has Expiry
+             * @default true
+             */
+            has_expiry: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Notify Admins
+             * @default false
+             */
+            notify_admins: boolean;
+            /**
+             * Remind After
+             * @default true
+             */
+            remind_after: boolean;
+            /** Reminder Days */
+            reminder_days?: number[];
+        };
         /** KindList */
         KindList: {
             /** Kinds */
@@ -21666,8 +21735,45 @@ export interface components {
         KindOut: {
             /** Has Expiry */
             has_expiry: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * In Use
+             * @default 0
+             */
+            in_use: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Is System */
+            is_system: boolean;
             /** Key */
             key: string;
+            /** Name */
+            name?: string | null;
+            /** Notify Admins */
+            notify_admins: boolean;
+            /** Remind After */
+            remind_after: boolean;
+            /** Reminder Days */
+            reminder_days: number[];
+        };
+        /** KindUpdate */
+        KindUpdate: {
+            /** Has Expiry */
+            has_expiry?: boolean | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Notify Admins */
+            notify_admins?: boolean | null;
+            /** Remind After */
+            remind_after?: boolean | null;
+            /** Reminder Days */
+            reminder_days?: number[] | null;
         };
         /** LaborItemChoice */
         LaborItemChoice: {
@@ -23577,7 +23683,7 @@ export interface components {
          *     enum, deliberately, so the set stays a decision rather than free text.
          * @enum {string}
          */
-        NotificationType: "account" | "team" | "document" | "catalog" | "crew" | "project" | "note" | "task";
+        NotificationType: "account" | "team" | "document" | "catalog" | "crew" | "project" | "note" | "task" | "vault";
         /**
          * NumberPreviewRequest
          * @description Ask what a series would issue — without issuing it.
@@ -52201,7 +52307,10 @@ export interface operations {
     };
     kinds_vault_kinds_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include kinds that were put away (Settings). */
+                all?: boolean;
+            };
             header?: {
                 "X-Company-Id"?: string | null;
             };
@@ -52217,6 +52326,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KindList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_kind_vault_kinds_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KindCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KindOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_kind_vault_kinds__kind_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                kind_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KindUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KindOut"];
                 };
             };
             /** @description Validation Error */

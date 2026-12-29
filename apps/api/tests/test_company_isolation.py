@@ -1146,6 +1146,9 @@ CASES: dict[str, object] = {
     "POST /vault/files/{file_id}/versions": {"files": {"file": ("a.pdf", b"%PDF-1.4\n")}},
     "PATCH /vault/files/{file_id}/versions/{version_no}": {"body": {"note": "Stolen"}},
     "GET /vault/files/{file_id}/link": {"body": None},
+    # V2: the kinds. B has its own, with ids A cannot name.
+    "POST /vault/kinds": {"body": {"name": "Crew visa"}},
+    "PATCH /vault/kinds/{kind_id}": {"body": {"has_expiry": False}},
     # N2: tasks and the daily reminder. B's project and B's task. `/tasks/mine`
     # names no row: it is the caller's own tasks, and A has none of B's.
     "GET /projects/{project_id}/tasks": {"body": None},
@@ -1265,6 +1268,7 @@ OTHER_COMPANY_ROWS = {
     "{note_id}": "note_in_b",
     "{folder_id}": "vault_folder_in_b",
     "{file_id}": "vault_file_in_b",
+    "{kind_id}": "vault_kind_in_b",
     # Not a row id: B's document has a version 1, so the number names a real version.
     "{version_no}": "vault_version_number_in_b",
     "{task_id}": "task_in_b",
@@ -1617,6 +1621,13 @@ def two_companies(pg_db):
             size_bytes=9, content_type="application/pdf", original_name="their-secret.pdf",
         )
     )
+    # V2: and a kind of document (a company's own).
+    from apps.api.models.vault import VaultKind
+
+    vault_kind_in_b = VaultKind(
+        company_id=company_b.id, key="custom_b0000001", name="Their kind", is_system=False, has_expiry=True, reminder_days=[30], remind_after=True
+    )
+    pg_db.add(vault_kind_in_b)
     # N2: and a task.
     from apps.api.models.task import ProjectTask
 
@@ -1669,6 +1680,7 @@ def two_companies(pg_db):
         "note_in_b": note_in_b,
         "vault_folder_in_b": vault_folder_in_b,
         "vault_file_in_b": vault_file_in_b,
+        "vault_kind_in_b": vault_kind_in_b,
         "task_in_b": task_in_b,
         "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,

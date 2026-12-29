@@ -17,6 +17,8 @@ export type FileVersion = S['FileVersionOut']
 export type UploadResult = S['UploadOut']
 export type AccessEntry = S['AccessEntryOut']
 export type People = S['PeopleOut']
+export type VaultKind = S['KindOut']
+export type KindList = S['KindList']
 
 export interface UploadFields {
   kind?: string
@@ -50,7 +52,9 @@ export const vaultApi = {
   archiveFolder: (id: string) => api.delete<void>(`/vault/folders/${id}`),
   setAccess: (id: string, body: S['AccessPut']) => api.put<FolderDetail>(`/vault/folders/${id}/access`, body),
   people: () => api.get<People>('/vault/people'),
-  kinds: () => api.get<S['KindList']>('/vault/kinds'),
+  kinds: (all = false) => api.get<KindList>(`/vault/kinds${all ? '?all=true' : ''}`),
+  createKind: (body: S['KindCreate']) => api.post<VaultKind>('/vault/kinds', body),
+  updateKind: (id: string, body: S['KindUpdate']) => api.patch<VaultKind>(`/vault/kinds/${id}`, body),
   upload: (folderId: string, file: File, fields: UploadFields = {}) =>
     api.upload<UploadResult>(`/vault/folders/${folderId}/files`, form(file, fields)),
   addVersion: (fileId: string, file: File, fields: UploadFields = {}) =>

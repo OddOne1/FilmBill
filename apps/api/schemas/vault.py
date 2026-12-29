@@ -75,6 +75,13 @@ class FileOut(BaseModel):
     expiry_state: Literal["none", "ok", "soon", "expired"] = "none"
     #: A short-lived link to a thumbnail of a picture; None for anything else.
     thumb_url: Optional[str] = None
+    #: Marked as no longer needed: no reminders, no counts.
+    no_longer_needed: bool = False
+    #: The person told when it runs out.
+    owner_user_id: Optional[uuid.UUID] = None
+    owner_name: Optional[str] = None
+    #: In a project: the last shoot day this document does not cover (it runs out before), else None.
+    ends_before_shoot: Optional[date] = None
     #: A browser can show this file in the page (PDF, JPG, PNG, WebP).
     previewable: bool = False
     uploaded_by: Optional[str] = None
@@ -164,6 +171,9 @@ class FileUpdate(BaseModel):
     tags: Optional[list[str]] = None
     #: Moves the document to another folder (both folders need edit rights).
     folder_id: Optional[uuid.UUID] = None
+    no_longer_needed: Optional[bool] = None
+    #: Who is told when it runs out; null means nobody.
+    owner_user_id: Optional[uuid.UUID] = None
 
 
 class VersionUpdate(BaseModel):
@@ -186,12 +196,43 @@ class SearchOut(BaseModel):
 
 
 class KindOut(BaseModel):
+    id: uuid.UUID
     key: str
+    #: A company's own name; None for a standard kind, whose name the screen translates.
+    name: Optional[str] = None
+    is_system: bool
     has_expiry: bool
+    reminder_days: list[int]
+    remind_after: bool
+    notify_admins: bool
+    is_active: bool
+    #: Documents (not in the trash) of this kind.
+    in_use: int = 0
 
 
 class KindList(BaseModel):
     kinds: list[KindOut]
+
+
+class KindCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=0, max_length=80)
+    has_expiry: bool = True
+    reminder_days: list[int] = Field(default_factory=lambda: [60, 30, 7, 0], max_length=8)
+    remind_after: bool = True
+    notify_admins: bool = False
+
+
+class KindUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = Field(default=None, max_length=80)
+    has_expiry: Optional[bool] = None
+    reminder_days: Optional[list[int]] = Field(default=None, max_length=8)
+    remind_after: Optional[bool] = None
+    notify_admins: Optional[bool] = None
+    is_active: Optional[bool] = None
 
 
 class PersonOut(BaseModel):

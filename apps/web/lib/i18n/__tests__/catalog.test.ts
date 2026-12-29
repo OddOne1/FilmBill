@@ -134,7 +134,7 @@ describe('message catalogues', () => {
       'dashboard.choiceEquipment', 'dashboard.calLegendCrew', 'dashboard.calLegendGear',
       // Multi-stop projects: "Name", "Status" and the placeholders that are the stop's own word.
       // Documents: "Version 2", "Name" and "Admin" are the German words too.
-      'vault.versionNo', 'vault.field.name', 'vault.role.admin',
+      'vault.versionNo', 'vault.field.name', 'vault.role.admin', 'vault.kinds.standard',
       'stops.default.word', 'stops.default.words', 'stops.nameLabel', 'stops.title', 'stops.status', 'stops.stopColumn', 'bp.stopIn',
     ])
     const untranslated = Object.keys(english).filter(

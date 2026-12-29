@@ -18,6 +18,7 @@ celery_app = Celery(
         "apps.api.tasks.calendar_tasks",
         "apps.api.tasks.callsheet_tasks",
         "apps.api.tasks.task_digest_tasks",
+        "apps.api.tasks.vault_tasks",
     ],
 )
 
@@ -117,6 +118,8 @@ celery_app.conf.update(
         # N2: the daily task reminder. It mails through `email_low`, but the
         # job that decides who gets one belongs on the maintenance worker.
         "task_digest.run_due": {"queue": "maintenance"},
+        # V2: writes in-app notices only; the maintenance worker is enough.
+        "vault_expiry.run": {"queue": "maintenance"},
         # CAL2: network-bound writes to a person's calendar; short, so the
         # maintenance worker keeps up, and never in front of a login code.
         "calendar_push.sync_company": {"queue": "maintenance"},
@@ -171,6 +174,13 @@ celery_app.conf.beat_schedule = {
         "task": "task_digest.run_due",
         "schedule": 900.0,
         "options": {"expires": 840},
+    },
+    # V2: documents that run out. Hourly, because a company's day starts at its
+    # own midnight; a person is told once per version, date and reminder.
+    "vault-expiry-run": {
+        "task": "vault_expiry.run",
+        "schedule": 3600.0,
+        "options": {"expires": 3300},
     },
     # CAL2: every connected calendar, every five minutes. A change in FilmBill
     # is pushed within seconds by the commit listener; this run is the net

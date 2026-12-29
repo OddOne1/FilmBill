@@ -7,7 +7,7 @@ import { File as FileIcon, FileImage, FileText, Folder, FolderLock } from 'lucid
 import { cn } from '@/lib/utils'
 import { useIntlLocale, useT, type TranslateFn } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
-import type { VaultFile, VaultFolder, PathItem } from './vault-api'
+import { useVaultGet, type KindList, type PathItem, type VaultFile, type VaultFolder, type VaultKind } from './vault-api'
 
 const TEMPLATE_KEYS = ['permits', 'contracts', 'insurance', 'quotes_received', 'images'] as const
 
@@ -33,8 +33,26 @@ export const KIND_KEYS = [
   'other',
 ] as const
 
-export function kindLabel(t: TranslateFn, kind: string): string {
-  return (KIND_KEYS as readonly string[]).includes(kind) ? t(`vault.kind.${kind}` as MessageKey) : kind
+/** A standard kind's name is translated; a company's own kind carries its own name. */
+export function kindName(t: TranslateFn, kind: Pick<VaultKind, 'key' | 'name'>): string {
+  if (kind.name) return kind.name
+  return (KIND_KEYS as readonly string[]).includes(kind.key) ? t(`vault.kind.${kind.key}` as MessageKey) : kind.key
+}
+
+/**
+ * The company's kinds (active ones, for choosing) and a function that names
+ * any kind key, also one that was put away. A key nobody knows (the list has
+ * not arrived yet) reads as its translated standard name, never as the raw key.
+ */
+export function useKinds(): { kinds: VaultKind[]; label: (key: string) => string; loaded: boolean } {
+  const t = useT()
+  const all = useVaultGet<KindList>('/vault/kinds?all=true')
+  const rows = all.data?.kinds ?? []
+  const label = (key: string) => {
+    const row = rows.find((k) => k.key === key)
+    return row ? kindName(t, row) : kindName(t, { key, name: null })
+  }
+  return { kinds: rows.filter((k) => k.is_active), label, loaded: !!all.data }
 }
 
 /** The kind a file starts with, from the folder it is dropped into. */
@@ -88,6 +106,18 @@ export function ExpiryChip({ file }: { file: Pick<VaultFile, 'expiry_state' | 'e
       )}
     >
       {expired ? t('vault.expiry.expired', { date: day }) : t('vault.expiry.until', { date: day })}
+    </span>
+  )
+}
+
+/** "Runs out before the last shoot day (3 Mar 2027)": amber, from the day the document is stored. */
+export function ShootChip({ file }: { file: Pick<VaultFile, 'ends_before_shoot'> }) {
+  const t = useT()
+  const intl = useIntlLocale()
+  if (!file.ends_before_shoot) return null
+  return (
+    <span className="inline-flex items-center rounded-full bg-status-warning/15 px-2 py-0.5 text-xs font-medium text-status-warning">
+      {t('vault.beforeShoot', { date: formatDay(file.ends_before_shoot, intl) })}
     </span>
   )
 }

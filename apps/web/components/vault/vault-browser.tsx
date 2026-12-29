@@ -4,7 +4,7 @@ import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Camera, ChevronRight, FilePlus, FolderPlus, Image as ImageIcon, LayoutGrid, List, Lock, Pencil, Search, Trash2, Undo2, X } from 'lucide-react'
 import { ApiError } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { cn, resolveApiMediaUrl } from '@/lib/utils'
 import { useUrlParam } from '@/lib/use-url-state'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import { useToast } from '@/components/shared/toast'
@@ -23,7 +23,7 @@ import {
   type VaultFolder,
   useVaultGet,
 } from './vault-api'
-import { ExpiryChip, FileGlyph, FolderGlyph, KIND_KEYS, folderName, kindForFolder, kindLabel } from './vault-bits'
+import { ExpiryChip, FileGlyph, FolderGlyph, ShootChip, folderName, kindForFolder, useKinds } from './vault-bits'
 
 interface Props {
   /** Set for a project's Files tab; left out for the company-wide Documents page. */
@@ -33,15 +33,15 @@ interface Props {
 const ROW = 'flex min-h-[44px] w-full items-center gap-3 rounded-lg border border-border bg-bg-secondary px-3 py-2 text-left hover:bg-bg-hover'
 
 function FileRow({ file, grid, onOpen }: { file: VaultFile; grid: boolean; onOpen: () => void }) {
-  const t = useT()
   const intl = useIntlLocale()
+  const { label: kindOf } = useKinds()
   if (grid) {
     return (
       <button type="button" onClick={onOpen} className="group flex flex-col overflow-hidden rounded-lg border border-border bg-bg-secondary text-left hover:bg-bg-hover" aria-label={file.name}>
         <div className="flex aspect-square items-center justify-center bg-bg-tertiary">
           {file.thumb_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={file.thumb_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <img src={resolveApiMediaUrl(file.thumb_url) ?? undefined} alt="" loading="lazy" className="h-full w-full object-cover" />
           ) : (
             <FileGlyph file={file} className="h-8 w-8" />
           )}
@@ -49,6 +49,7 @@ function FileRow({ file, grid, onOpen }: { file: VaultFile; grid: boolean; onOpe
         <div className="p-2">
           <p className="truncate text-sm text-text-primary">{file.name}</p>
           <ExpiryChip file={file} />
+          <ShootChip file={file} />
         </div>
       </button>
     )
@@ -57,18 +58,21 @@ function FileRow({ file, grid, onOpen }: { file: VaultFile; grid: boolean; onOpe
     <button type="button" onClick={onOpen} className={ROW}>
       {file.thumb_url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={file.thumb_url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-cover" />
+        <img src={resolveApiMediaUrl(file.thumb_url) ?? undefined} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-cover" />
       ) : (
         <FileGlyph file={file} />
       )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-text-primary">{file.name}</span>
         <span className="block truncate text-xs text-text-tertiary">
-          {kindLabel(t, file.kind)} · {formatBytes(file.size_bytes, intl)}
+          {kindOf(file.kind)} · {formatBytes(file.size_bytes, intl)}
           {file.folder_name ? ` · ${file.folder_name}` : ''}
         </span>
       </span>
-      <ExpiryChip file={file} />
+      <span className="flex flex-col items-end gap-1">
+        <ExpiryChip file={file} />
+        <ShootChip file={file} />
+      </span>
     </button>
   )
 }
@@ -89,7 +93,11 @@ export function VaultBrowser({ projectId }: Props) {
   const [expiring, setExpiring] = React.useState(false)
   const [showTrash, setShowTrash] = React.useState(false)
   const [gridChoice, setGridChoice] = React.useState<boolean | null>(null)
-  const [fileId, setFileId] = React.useState<string | null>(null)
+  // The open document is in the address (`?file=`), so a notification can link straight to it.
+  const [fileParam, setFileParam] = useUrlParam<string>('file', '')
+  const fileId = fileParam || null
+  const setFileId = (id: string | null) => setFileParam(id ?? '')
+  const { kinds, label: kindOf } = useKinds()
   const [accessOpen, setAccessOpen] = React.useState(false)
   const [newFolderOpen, setNewFolderOpen] = React.useState(false)
   const [renameOpen, setRenameOpen] = React.useState(false)
@@ -182,9 +190,9 @@ export function VaultBrowser({ projectId }: Props) {
         </label>
         <select aria-label={t('vault.field.kind')} value={kind} onChange={(e) => setKind(e.target.value)} className="h-10 rounded-md border border-border bg-bg-secondary px-2 text-sm text-text-primary">
           <option value="">{t('vault.allKinds')}</option>
-          {KIND_KEYS.map((k) => (
-            <option key={k} value={k}>
-              {kindLabel(t, k)}
+          {kinds.map((k) => (
+            <option key={k.key} value={k.key}>
+              {kindOf(k.key)}
             </option>
           ))}
         </select>

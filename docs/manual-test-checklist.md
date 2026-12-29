@@ -461,3 +461,11 @@ Do this on the iPhone and on the computer. You need two other people in the comp
 - [ ] 52.6 Delete a file. *Expect* a question first. Press **Show trash** below the list, then **Restore**. *Expect* the file is back.
 - [ ] 52.7 Try to delete the project while it holds a stored file. *Expect* the message that it has stored documents and to archive instead.
 
+## 53. Document kinds and expiry reminders (new, 2026-12-29; V2)
+- [ ] 53.1 **Settings → Documents** (owner or admin). *Expect* ten kinds. Open **Insurance**: *Expect* "Tell every owner and admin as well" ticked. Change **Permit** to remind at `14, 3, 0` and leave the field. Reload. *Expect* it stayed.
+- [ ] 53.2 Make a kind called "Crew visa". *Expect* it in the list, then in the kind menu of a document. Put it away. *Expect* no new document can take it; an old one still shows its name.
+- [ ] 53.3 In a project's **Permits** add a PDF and set **Valid until** to three days from today. Then ask the server to run the job once (or wait up to an hour). *Expect* a notice in the bell, "… expires in 3 days"; tapping it opens that document. *Expect* the person who uploaded it gets it, and no second notice for the same step.
+- [ ] 53.4 Set the date back a year, save. *Expect* nothing more. Tick **No longer needed** on another document with a near date. *Expect* no notice and no amber chip.
+- [ ] 53.5 In a project with shoot days, add a permit that runs out before the last shoot day. *Expect* an amber "Runs out before the last shoot day" line on the file, straight away.
+- [ ] 53.6 Open a document with two versions and change **Valid until**. *Expect* the date of the newest version changes (the versions list shows Version 2 first).
+

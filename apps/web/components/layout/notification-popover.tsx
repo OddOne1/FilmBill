@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import * as Popover from '@radix-ui/react-popover'
-import { Bell, Clock, FileText, ListChecks, MailCheck, MessageSquare, ShieldCheck, Settings, Tag, Users } from 'lucide-react'
+import { Bell, Clock, FileText, FolderOpen, ListChecks, MailCheck, MessageSquare, ShieldCheck, Settings, Tag, Users } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useNotificationStore } from '@/stores/notification-store'
@@ -42,6 +42,8 @@ const notificationIcons: Record<NotificationType, React.ElementType> = {
   task: ListChecks,
   // CL1: a crew member answered a confirm link.
   crew: MailCheck,
+  // V2: a document in Documents is about to run out, or has.
+  vault: FolderOpen,
 }
 
 /** "9+" above nine, nothing at all at zero. */

@@ -21,6 +21,7 @@ from typing import Optional
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -30,7 +31,7 @@ from ..models.company import CompanyMembership, CompanyRole
 from ..models.party import Party
 from ..models.project import Project, ProjectStop
 from ..models.user import User
-from ..models.vault import KINDS, VaultFile, VaultFileVersion, VaultFolder
+from ..models.vault import VaultFile, VaultFileVersion, VaultFolder, VaultKind
 from ..schemas.vault import (
     AccessEntryOut,
     AccessPut,
@@ -43,8 +44,10 @@ from ..schemas.vault import (
     FolderList,
     FolderOut,
     FolderUpdate,
+    KindCreate,
     KindList,
     KindOut,
+    KindUpdate,
     LinkOut,
     PathItem,
     PeopleOut,
@@ -56,6 +59,7 @@ from ..schemas.vault import (
     VersionUpdate,
 )
 from ..services import audit
+from ..services import vault_expiry_service, vault_kind_service
 from ..services import vault_service as service
 from ..services.permissions import VAULT_BASELINE_ROLES, scoped
 from . import quotes as base
@@ -167,8 +171,11 @@ def _file_outs(
 ) -> list[FileOut]:
     versions = service.versions_of(db, [f.id for f in files])
     people = _people_names(db, {v.uploaded_by for vs in versions.values() for v in vs if v.uploaded_by})
+    owners = _people_names(db, {f.owner_user_id for f in files if f.owner_user_id})
     party_ids = {f.party_id for f in files if f.party_id}
     parties = {p.id: p.name for p in scoped(db.query(Party), membership).filter(Party.id.in_(party_ids))} if party_ids else {}
+    project_ids = {access.by_id[f.folder_id].project_id for f in files if f.folder_id in access.by_id and access.by_id[f.folder_id].project_id}
+    by_project, by_stop = vault_expiry_service.last_shoot_days(db, membership.company_id, project_ids)
     out = []
     for f in files:
         vs = versions[f.id]
@@ -181,7 +188,9 @@ def _file_outs(
             FileOut(
                 id=f.id, folder_id=f.folder_id, name=f.name, kind=f.kind, party_id=f.party_id, party_name=parties.get(f.party_id),
                 tags=list(f.tags or []), notes=f.notes, version_no=v.version_no, size_bytes=v.size_bytes, content_type=v.content_type,
-                valid_from=v.valid_from, expires_on=v.expires_on, expiry_state=service.expiry_state(v),
+                valid_from=v.valid_from, expires_on=v.expires_on, expiry_state=service.expiry_state(v, file=f),
+                no_longer_needed=f.no_longer_needed, owner_user_id=f.owner_user_id, owner_name=owners.get(f.owner_user_id),
+                ends_before_shoot=None if f.no_longer_needed else vault_expiry_service.ends_before_shoot(v.expires_on, folder, by_project, by_stop),
                 thumb_url=service.link_for(v, download=False, thumb=True) if v.thumb_key and f.deleted_at is None else None,
                 previewable=ext in service.INLINE_EXTS, uploaded_by=people.get(v.uploaded_by), created_at=f.created_at,
                 updated_at=f.updated_at, deleted_at=f.deleted_at, folder_name=folder.name if (with_where and folder) else None,
@@ -363,9 +372,60 @@ def people(db: Session = Depends(get_db), membership: Membership = Depends(can_m
     )
 
 
+def _kind_out(row: VaultKind, in_use: int) -> KindOut:
+    return KindOut(
+        id=row.id, key=row.key, name=row.name, is_system=row.is_system, has_expiry=row.has_expiry, reminder_days=list(row.reminder_days),
+        remind_after=row.remind_after, notify_admins=row.notify_admins, is_active=row.is_active, in_use=in_use,
+    )
+
+
+def _kind_list(db: Session, membership: Membership, *, include_inactive: bool) -> KindList:
+    rows = vault_kind_service.kinds_for(db, membership, include_inactive=include_inactive)
+    counts = dict(
+        scoped(db.query(VaultFile.kind, func.count(VaultFile.id)), membership).filter(VaultFile.deleted_at.is_(None)).group_by(VaultFile.kind).all()
+    )
+    return KindList(kinds=[_kind_out(r, counts.get(r.key, 0)) for r in rows])
+
+
 @router.get("/vault/kinds", response_model=KindList)
-def kinds(membership: Membership = Depends(can_view)):
-    return KindList(kinds=[KindOut(key=k, has_expiry=e) for k, e in KINDS])
+def kinds(
+    all: bool = Query(default=False, description="Include kinds that were put away (Settings)."),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_view),
+):
+    """The kinds a company keeps. Seeded on first use. Everybody who may use Documents reads them."""
+    result = _kind_list(db, membership, include_inactive=all)
+    db.commit()  # the seed, when this was the first look
+    return result
+
+
+@router.post("/vault/kinds", response_model=KindOut, status_code=status.HTTP_201_CREATED)
+def create_kind(body: KindCreate, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_manage)):
+    row = _run(
+        db,
+        lambda: vault_kind_service.create_kind(
+            db, membership, name=body.name, has_expiry=body.has_expiry, reminder_days=body.reminder_days,
+            remind_after=body.remind_after, notify_admins=body.notify_admins, actor=base._actor(request, membership),
+        ),
+    )
+    return _kind_out(row, 0)
+
+
+@router.patch("/vault/kinds/{kind_id}", response_model=KindOut)
+def update_kind(kind_id: uuid.UUID, body: KindUpdate, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_manage)):
+    row = vault_kind_service.get_kind(db, membership, kind_id)
+    if row is None:
+        _404()
+    fields = set(body.model_fields_set)
+    _run(
+        db,
+        lambda: vault_kind_service.update_kind(
+            db, row, fields=fields, name=body.name, has_expiry=body.has_expiry, reminder_days=body.reminder_days,
+            remind_after=body.remind_after, notify_admins=body.notify_admins, is_active=body.is_active,
+            actor=base._actor(request, membership),
+        ),
+    )
+    return _kind_out(row, vault_kind_service.files_using(db, membership, row.key))
 
 
 # ─── Documents ──────────────────────────────────────────────────────────────
@@ -457,11 +517,16 @@ def update_file(file_id: uuid.UUID, body: FileUpdate, request: Request, db: Sess
     access = _access(db, membership)
     row = _file(db, membership, access, file_id, edit=True)
     fields = set(body.model_fields_set)
+    if "owner_user_id" in fields and not membership.can("vault.manage"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only an owner or admin can change who is told when this document runs out."
+        )
     _run(
         db,
         lambda: service.update_file(
             db, membership, access, row, fields=fields, name=body.name, kind=body.kind, party_id=body.party_id, notes=body.notes,
             tags=body.tags, folder_id=body.folder_id, actor=base._actor(request, membership),
+            no_longer_needed=body.no_longer_needed, owner_user_id=body.owner_user_id,
         ),
     )
     return _file_detail(db, membership, _access(db, membership), row)

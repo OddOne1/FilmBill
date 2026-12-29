@@ -4,7 +4,9 @@ import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Download, Eye, Trash2, Upload, X } from 'lucide-react'
 import { ApiError } from '@/lib/api'
+import { resolveApiMediaUrl } from '@/lib/utils'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
+import { useCompanyStore } from '@/stores/company-store'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
@@ -12,9 +14,10 @@ import {
   useVaultGet,
   vaultApi,
   type FileDetail,
+  type People,
   type VaultFolder,
 } from './vault-api'
-import { ExpiryChip, folderName, formatDay, KIND_KEYS, kindLabel } from './vault-bits'
+import { ExpiryChip, folderName, formatDay, ShootChip, useKinds } from './vault-bits'
 
 interface Props {
   fileId: string | null
@@ -29,7 +32,8 @@ interface Props {
 async function openLink(get: () => Promise<{ url: string }>): Promise<void> {
   const popup = typeof window !== 'undefined' ? window.open('', '_blank') : null
   try {
-    const { url } = await get()
+    // The API answers with an address on its own origin ("/files/object/…"): the web page is somewhere else.
+    const url = resolveApiMediaUrl((await get()).url) as string
     if (popup) popup.location.href = url
     else window.location.assign(url)
   } catch (e) {
@@ -57,7 +61,12 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
   const [versionNote, setVersionNote] = React.useState('')
   const fileInput = React.useRef<HTMLInputElement>(null)
 
-  const current = file?.versions?.length ? file.versions[file.versions.length - 1] : undefined
+  // The API lists versions newest first: the current one is the first.
+  const current = file?.versions?.length ? file.versions[0] : undefined
+  const { kinds, label: kindOf } = useKinds()
+  const role = useCompanyStore((s) => s.companies.find((c) => c.id === s.activeCompanyId)?.role ?? null)
+  const isManager = role === 'owner' || role === 'admin'
+  const people = useVaultGet<People>(fileId && isManager ? '/vault/people' : null)
   React.useEffect(() => {
     if (!file) return
     setName(file.name)
@@ -127,6 +136,22 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
     })
   }
 
+  function setNoLongerNeeded(value: boolean) {
+    if (!file) return
+    void run(async () => {
+      await reload(await vaultApi.updateFile(file.id, { no_longer_needed: value }), { revalidate: false })
+      onChanged()
+    })
+  }
+
+  function setOwner(userId: string) {
+    if (!file) return
+    void run(async () => {
+      await reload(await vaultApi.updateFile(file.id, { owner_user_id: userId || null }), { revalidate: false })
+      onChanged()
+    })
+  }
+
   function move(folderId: string) {
     if (!file || !folderId || folderId === file.folder_id) return
     void run(async () => {
@@ -173,16 +198,17 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
             <div className="space-y-4">
               {preview.data?.url && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={preview.data.url} alt={file.name} className="max-h-72 w-full rounded-lg border border-border object-contain" />
+                <img src={resolveApiMediaUrl(preview.data.url) ?? undefined} alt={file.name} className="max-h-72 w-full rounded-lg border border-border object-contain" />
               )}
 
               <div className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
-                <span>{kindLabel(t, file.kind)}</span>
+                <span>{kindOf(file.kind)}</span>
                 <span aria-hidden>·</span>
                 <span>{formatBytes(file.size_bytes, intl)}</span>
                 <span aria-hidden>·</span>
                 <span>{t('vault.versionNo', { n: file.version_no })}</span>
                 <ExpiryChip file={file} />
+                <ShootChip file={file} />
               </div>
 
               <div className="flex flex-wrap gap-2">
@@ -207,9 +233,10 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
                 <label className="block text-sm text-text-secondary">
                   {t('vault.field.kind')}
                   <select value={file.kind} onChange={(e) => setKind(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary">
-                    {KIND_KEYS.map((k) => (
-                      <option key={k} value={k}>
-                        {kindLabel(t, k)}
+                    {!kinds.some((k) => k.key === file.kind) && <option value={file.kind}>{kindOf(file.kind)}</option>}
+                    {kinds.map((k) => (
+                      <option key={k.key} value={k.key}>
+                        {kindOf(k.key)}
                       </option>
                     ))}
                   </select>
@@ -236,6 +263,39 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
                   {t('vault.field.versionNote')}
                   <input value={versionNote} onChange={(e) => setVersionNote(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-border bg-bg-primary px-3 text-sm text-text-primary" />
                 </label>
+                {kinds.find((k) => k.key === file.kind)?.has_expiry && !file.expires_on && !file.no_longer_needed && (
+                  <p className="text-sm text-text-secondary">{t('vault.expiryAsk')}</p>
+                )}
+                <label className="flex min-h-[44px] items-center gap-3 text-sm text-text-primary">
+                  <input type="checkbox" checked={file.no_longer_needed} onChange={(e) => setNoLongerNeeded(e.target.checked)} className="h-5 w-5" />
+                  <span>
+                    {t('vault.noLongerNeeded')}
+                    <span className="block text-xs text-text-tertiary">{t('vault.noLongerNeededHint')}</span>
+                  </span>
+                </label>
+                {file.owner_name && !isManager && (
+                  <p className="text-sm text-text-secondary">
+                    {t('vault.toldWhenItRunsOut')}: <span className="text-text-primary">{file.owner_name}</span>
+                  </p>
+                )}
+                {isManager && (
+                  <label className="block text-sm text-text-secondary">
+                    {t('vault.toldWhenItRunsOut')}
+                    <select
+                      value={file.owner_user_id ?? ''}
+                      onChange={(e) => setOwner(e.target.value)}
+                      disabled={people.isLoading}
+                      className="mt-1 h-10 w-full rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
+                    >
+                      <option value="">{t('vault.nobody')}</option>
+                      {(people.data?.people ?? []).map((p) => (
+                        <option key={p.user_id} value={p.user_id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 {file.party_name && (
                   <p className="text-sm text-text-secondary">
                     {t('vault.field.contact')}: <span className="text-text-primary">{file.party_name}</span>
@@ -284,7 +344,7 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
               <section aria-labelledby="vault-versions">
                 <h3 id="vault-versions" className="mb-2 text-sm font-semibold text-text-primary">{t('vault.versions')}</h3>
                 <ul className="divide-y divide-border rounded-lg border border-border">
-                  {[...file.versions].reverse().map((v) => (
+                  {file.versions.map((v) => (
                     <li key={v.version_no} className="flex items-center gap-3 p-3 text-sm">
                       <div className="min-w-0 flex-1">
                         <p className="text-text-primary">
