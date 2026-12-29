@@ -8,14 +8,15 @@ import { Button } from '@/components/ui/button'
 import { placesOf, useSuppliers } from '@/app/(dashboard)/projects/[id]/budgets/[budgetId]/budget-costs'
 import type { Budget, BudgetLedger, BudgetSheet, ProjectPage } from '@/types'
 import { FIELD, Labelled } from './receipt-bits'
-import { receiptsApi, toWireAmount, useCompanyGet, type Receipt } from './receipts-api'
+import { receiptsApi, toWireAmount, useCompanyGet, type Receipt, type ReceiptVat } from './receipts-api'
 
 type Mode = 'new' | 'existing'
 
 /**
  * Put a receipt into a budget: a new cost entry, or one that is already there.
- * The budget counts net (D84), the receipt shows the total, so the net is
- * typed by the person who books; nothing is worked out for them here.
+ * The budget counts net (D84), the receipt shows the total. The person picks
+ * the VAT rate and the server's net for it fills the field, or they type the
+ * net themselves. Nothing is worked out here, and nothing is chosen for them.
  */
 export function BookingPanel({ receipt, onDone }: { receipt: Receipt; onDone: (next: Receipt) => void }) {
   const t = useT()
@@ -27,7 +28,8 @@ export function BookingPanel({ receipt, onDone }: { receipt: Receipt; onDone: (n
   const [commitment, setCommitment] = React.useState('')
   const [party, setParty] = React.useState('')
   const [payee, setPayee] = React.useState('')
-  const [net, setNet] = React.useState('')
+  const [typedNet, setTypedNet] = React.useState('')
+  const [rate, setRate] = React.useState('')
   const [date, setDate] = React.useState(receipt.uploaded_at.slice(0, 10))
   const [paidOn, setPaidOn] = React.useState('')
   const [reference, setReference] = React.useState('')
@@ -47,6 +49,11 @@ export function BookingPanel({ receipt, onDone }: { receipt: Receipt; onDone: (n
   const sheet = useCompanyGet<BudgetSheet>(budgetId && mode === 'new' ? `/budgets/${budgetId}` : null)
   const ledger = useCompanyGet<BudgetLedger>(budgetId ? `/budgets/${budgetId}/ledger` : null)
   const suppliers = useSuppliers(mode === 'new')
+  // The amount is part of the key so that a corrected total is split again.
+  const vat = useCompanyGet<ReceiptVat>(mode === 'new' ? `/receipts/${receipt.id}/vat?total=${receipt.amount}` : null)
+  const rates = vat.data?.options ?? []
+  const percent = new Intl.NumberFormat(intl, { maximumFractionDigits: 2 })
+  const net = rate ? (rates.find((o) => o.rate === rate)?.net ?? '') : typedNet
   const places = sheet.data ? placesOf(sheet.data, t) : []
   const openOrders = (ledger.data?.commitments ?? []).filter((c) => !c.is_voided && c.status === 'open')
   const entries = (ledger.data?.actuals ?? []).filter((a) => !a.is_voided)
@@ -156,13 +163,36 @@ export function BookingPanel({ receipt, onDone }: { receipt: Receipt; onDone: (n
               ))}
             </select>
           </Labelled>
+          <Labelled label={t('receipts.book.rate')} hint={vat.error ? t('receipts.book.ratesFailed') : undefined} htmlFor="book-rate">
+            <select
+              id="book-rate"
+              className={FIELD}
+              value={rate}
+              onChange={(e) => {
+                if (!e.target.value) setTypedNet(net)
+                setRate(e.target.value)
+              }}
+            >
+              <option value="">{t('receipts.book.typeNet')}</option>
+              {rates.map((o) => (
+                <option key={o.rate} value={o.rate}>
+                  {t('receipts.book.rateOption', { rate: percent.format(Number(o.rate)), vat: formatMoney(o.vat, receipt.currency, intl) })}
+                </option>
+              ))}
+            </select>
+          </Labelled>
           <Labelled label={t('receipts.book.net')} hint={t('receipts.book.netHint', { total: formatMoney(receipt.amount, receipt.currency, intl) })} htmlFor="book-net">
-            <div className="flex gap-2">
-              <input id="book-net" className={FIELD} inputMode="decimal" autoComplete="off" value={net} onChange={(e) => setNet(e.target.value)} />
-              <Button type="button" variant="ghost" size="sm" onClick={() => setNet(receipt.amount)}>
-                {t('receipts.book.useTotal')}
-              </Button>
-            </div>
+            <input
+              id="book-net"
+              className={FIELD}
+              inputMode="decimal"
+              autoComplete="off"
+              value={net}
+              onChange={(e) => {
+                setRate('')
+                setTypedNet(e.target.value)
+              }}
+            />
           </Labelled>
           <Labelled label={t('receipts.book.supplier')} htmlFor="book-party">
             <select id="book-party" className={FIELD} value={party} onChange={(e) => setParty(e.target.value)}>
