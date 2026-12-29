@@ -3,7 +3,7 @@
 import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Copy, Trash2, X } from 'lucide-react'
-import { formatAmount, NO_VALUE } from '@/lib/money'
+import { formatAmount, NO_VALUE, maskAmount } from '@/lib/money'
 import { useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
 
@@ -29,6 +29,8 @@ export interface LineSheetField {
   /** What the table's cell shows now (`=key` when it follows a global). */
   shown: string
   inputMode?: 'decimal'
+  /** An amount: blurred, or masked when read-only, while amounts are hidden. */
+  money?: boolean
 }
 
 export function LineSheet({
@@ -71,13 +73,15 @@ export function LineSheet({
             key={`${column}-${f.shown}`}
             defaultValue={f.shown}
             inputMode={f.inputMode}
+            data-money={f.money || undefined}
+            data-plain={!f.money || undefined}
             onBlur={(event) => {
               if (event.target.value !== f.shown) onCommit(column, event.target.value)
             }}
             className="mt-1 block w-full rounded-md border border-border bg-bg-secondary px-3 py-2 text-sm text-text-primary"
           />
         ) : (
-          <span className="mt-1 block px-1 py-2 text-sm text-text-primary">{f.shown || NO_VALUE}</span>
+          <span className="mt-1 block px-1 py-2 text-sm text-text-primary">{(f.money ? maskAmount(f.shown) : f.shown) || NO_VALUE}</span>
         )}
       </label>
     )

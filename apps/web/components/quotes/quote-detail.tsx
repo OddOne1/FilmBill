@@ -610,6 +610,7 @@ export function ScaledPreview({ html }: { html: string | null }) {
       >
         {html !== null ? (
           <iframe
+          data-document
             title={t('quote.previewFrame')}
             sandbox=""
             srcDoc={html}

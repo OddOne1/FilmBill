@@ -93,6 +93,7 @@ export function MailPreview({ body }: { body: MailPreviewBody }) {
       <div className="overflow-x-auto rounded border border-border bg-[#E5E7EB]">
         {preview ? (
           <iframe
+          data-document
             title={t('dz.m.frame')}
             sandbox=""
             srcDoc={preview.html}

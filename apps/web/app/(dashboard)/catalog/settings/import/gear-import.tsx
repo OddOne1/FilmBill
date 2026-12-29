@@ -4,6 +4,7 @@ import * as React from 'react'
 import { api, ApiError } from '@/lib/api'
 import { CodeText } from '@/components/shared/code-text'
 import { useT } from '@/components/shared/i18n-provider'
+import { maskAmount } from '@/lib/money'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { DeviceImportPreview, DeviceImportResult, DeviceImportRow } from '@/types'
 
@@ -183,7 +184,7 @@ export function GearImport({ onApplied }: { onApplied: () => void }) {
                   <td className="py-2 pr-3 text-text-primary">{row.name ?? '—'}</td>
                   <td className="py-2 pr-3 text-xs text-text-secondary">{row.category ?? ''}</td>
                   <td className="py-2 pr-3 text-right font-mono text-xs">{row.quantity ?? ''}</td>
-                  {showPrice && <td className="py-2 pr-3 text-right font-mono text-xs">{row.price ?? ''}</td>}
+                  {showPrice && <td className="py-2 pr-3 text-right font-mono text-xs">{maskAmount(row.price) ?? ''}</td>}
                   <td className="py-2 pr-3 text-xs text-text-secondary">{(row.serials ?? []).join(', ')}</td>
                   <td className={`py-2 pr-3 text-xs ${actionClass(row.action)}`}>
                     <span className="font-medium">{ACTIONS.includes(row.action) ? t(`gim.action.${row.action}` as MessageKey) : row.action}</span>

@@ -16,6 +16,8 @@
   "nav.closeMenu": "Close menu",
   "nav.collapseShort": "Collapse",
   "header.search": "Search",
+  "header.hideAmounts": "Hide amounts",
+  "header.amountsHidden": "Amounts are hidden. Click to show them.",
   "crumb.notifications": "Notifications",
   "crumb.crewProfile": "My crew profile",
   "crumb.schedule": "My schedule",

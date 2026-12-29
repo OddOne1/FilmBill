@@ -4,6 +4,8 @@ import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { api, setActiveLanguage } from '@/lib/api'
 import { setActiveIntlLocale } from '@/lib/i18n/active-locale'
+import { readHideAmounts, subscribeHideAmounts, writeHideAmounts } from '@/lib/hide-amounts'
+import { setAmountsHidden } from '@/lib/money'
 import {
   DEFAULT_FORMALITY,
   FORMALITY_COOKIE,
@@ -62,10 +64,28 @@ export function I18nProvider({
   formality?: Formality
   children: React.ReactNode
 }) {
-  const value = React.useMemo(
-    () => ({ locale, messages, formality }),
-    [locale, messages, formality],
+  // "Hide amounts". The server never knows the choice, so it draws with
+  // amounts shown and the browser corrects that straight after hydration,
+  // before any amount has been fetched.
+  const hideAmounts = React.useSyncExternalStore(
+    subscribeHideAmounts,
+    readHideAmounts,
+    () => false,
   )
+  // Part of the value on purpose: a new object is what makes every component
+  // that reads the language (all that format an amount do) draw again.
+  const value = React.useMemo(
+    () => ({ locale, messages, formality, hideAmounts }),
+    [locale, messages, formality, hideAmounts],
+  )
+  // Set during render, like the number locale below: the children format as
+  // they render, after this line.
+  setAmountsHidden(hideAmounts)
+  // For what is not formatted text: fields and document previews are blurred
+  // by globals.css.
+  React.useEffect(() => {
+    document.documentElement.toggleAttribute('data-hide-amounts', hideAmounts)
+  }, [hideAmounts])
   // Browser only. The API client is never called while rendering on the
   // server, so nothing there reads this; and it is set during render rather
   // than in an effect because children's effects (their first fetches) run
@@ -134,6 +154,11 @@ export function useLocale(): Locale {
 /** du or Sie (always `sie` outside German, where it makes no difference). */
 export function useFormality(): Formality {
   return useI18n().formality
+}
+
+/** Whether amounts are hidden, and the switch for it. */
+export function useHideAmounts(): [boolean, (hidden: boolean) => void] {
+  return [useI18n().hideAmounts ?? false, writeHideAmounts]
 }
 
 /** The tag to hand to `Intl` for numbers and dates (`de-AT`, `en-GB`). */

@@ -653,3 +653,17 @@ input[type='date']::-webkit-date-and-time-value {
   background: currentColor;
   border-radius: 0.25rem;
 }
+
+/*
+ * "Hide amounts" (lib/hide-amounts.ts). Formatted text is masked by
+ * lib/money.ts; these are the things that are not formatted text. Every
+ * decimal field is blurred unless it says it holds no money (`data-plain`),
+ * so a new money field is hidden without anybody remembering to. The field
+ * being typed in stays readable. `data-document` marks a preview of a quote,
+ * invoice or e-mail.
+ */
+html[data-hide-amounts] input[inputmode="decimal"]:not([data-plain]):not(:focus),
+html[data-hide-amounts] input[data-money]:not(:focus),
+html[data-hide-amounts] [data-document] {
+  filter: blur(6px);
+}

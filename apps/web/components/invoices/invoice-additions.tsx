@@ -75,11 +75,11 @@ export function AdditionsPanel({
               </label>
               <label className="flex w-20 flex-col gap-0.5 text-[11px] text-text-tertiary">
                 {t('ql.colAmount')}
-                <BlurInput label={t('ql.amountOf', { name: line.name })} inputMode="decimal" value={trimZeros(line.quantity)} disabled={off} title={why} onSave={decimal('quantity')(line.id)} />
+                <BlurInput label={t('ql.amountOf', { name: line.name })} inputMode="decimal" plain value={trimZeros(line.quantity)} disabled={off} title={why} onSave={decimal('quantity')(line.id)} />
               </label>
               <label className="flex w-20 flex-col gap-0.5 text-[11px] text-text-tertiary">
                 {t('ql.colDays')}
-                <BlurInput label={t('ql.daysOf', { name: line.name })} inputMode="decimal" value={trimZeros(line.period_value)} disabled={off} title={why} onSave={decimal('period_value')(line.id)} />
+                <BlurInput label={t('ql.daysOf', { name: line.name })} inputMode="decimal" plain value={trimZeros(line.period_value)} disabled={off} title={why} onSave={decimal('period_value')(line.id)} />
               </label>
               <label className="flex w-28 flex-col gap-0.5 text-[11px] text-text-tertiary">
                 {t('ql.colPrice')}
@@ -90,6 +90,7 @@ export function AdditionsPanel({
                 <BlurInput
                   label={t('ql.discountOf', { name: line.name })}
                   inputMode="decimal"
+                  plain={line.discount_mode === 'percent'}
                   value={line.discount_mode === 'percent' ? trimZeros(line.discount_value) : ''}
                   disabled={off}
                   title={why}

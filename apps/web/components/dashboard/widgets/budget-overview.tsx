@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import useSWR from 'swr'
 import { api } from '@/lib/api'
-import { formatMoney, isNegativeAmount } from '@/lib/money'
+import { formatMargin, formatMoney, isNegativeAmount } from '@/lib/money'
 import { useCompanyStore } from '@/stores/company-store'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import type { DashboardBudgetOverview, DashboardBudgetOverviewRow } from '@/types'
