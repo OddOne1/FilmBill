@@ -544,8 +544,8 @@ function LineRow({
           {controls}
         </div>
         <div className="ql-figures">
-          {figure('ql-amount', t('ql.colAmount'), editable ? <BlurInput label={t('ql.amountOf', { name: line.name })} inputMode="decimal" value={trimZeros(line.quantity)} onSave={decimal('quantity')} /> : formatQuantity(line.quantity))}
-          {figure('ql-days', t('ql.colDays'), editable ? <BlurInput label={t('ql.daysOf', { name: line.name })} inputMode="decimal" value={trimZeros(line.period_value)} onSave={decimal('period_value')} /> : formatQuantity(line.period_value))}
+          {figure('ql-amount', t('ql.colAmount'), editable ? <BlurInput label={t('ql.amountOf', { name: line.name })} inputMode="decimal" plain value={trimZeros(line.quantity)} onSave={decimal('quantity')} /> : formatQuantity(line.quantity))}
+          {figure('ql-days', t('ql.colDays'), editable ? <BlurInput label={t('ql.daysOf', { name: line.name })} inputMode="decimal" plain value={trimZeros(line.period_value)} onSave={decimal('period_value')} /> : formatQuantity(line.period_value))}
           {figure(
             'ql-unit',
             t('ql.colUnit'),
@@ -565,6 +565,7 @@ function LineRow({
               <BlurInput
                 label={t('ql.discountOf', { name: line.name })}
                 inputMode="decimal"
+                plain={line.discount_mode === 'percent'}
                 value={line.discount_mode === 'percent' ? trimZeros(line.discount_value) : ''}
                 disabled={line.discount_mode === 'amount'}
                 title={line.discount_mode === 'amount' ? t('ql.discountAmountTip') : undefined}
@@ -703,7 +704,7 @@ function Adjustments({
             <input aria-label={t('ql.adjName')} className={cn(fieldClass, 'w-44')} value={label} onChange={(e) => setLabel(e.target.value)} />
           </Field>
           <Field label="%">
-            <input aria-label={t('ql.percentage')} inputMode="decimal" className={cn(fieldClass, 'w-20')} value={value} onChange={(e) => setValue(e.target.value)} />
+            <input aria-label={t('ql.percentage')} data-plain inputMode="decimal" className={cn(fieldClass, 'w-20')} value={value} onChange={(e) => setValue(e.target.value)} />
           </Field>
           <Field label={t('ql.on')}>
             <select aria-label={t('ql.on')} className={cn(fieldClass, 'w-44')} value={scope} onChange={(e) => setScope(e.target.value)}>

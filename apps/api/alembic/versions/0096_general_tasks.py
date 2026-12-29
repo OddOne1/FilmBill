@@ -6,14 +6,14 @@
 them) and makes the column required again.
 
 Revision ID: 0096_general_tasks
-Revises: 0093_vault_kinds_expiry
+Revises: 0094_receipts
 """
 from typing import Sequence, Union
 
 from alembic import op
 
 revision: str = "0096_general_tasks"
-down_revision: Union[str, Sequence[str], None] = "0093_vault_kinds_expiry"
+down_revision: Union[str, Sequence[str], None] = "0094_receipts"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

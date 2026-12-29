@@ -29,6 +29,7 @@ import { InvoicesTable, NewInvoiceButton } from '@/components/invoices/invoices-
 import { DeliverablesTab } from '@/components/deliverables/deliverables-tab'
 import { NotesTab } from '@/components/notes/notes-tab'
 import { VaultBrowser } from '@/components/vault/vault-browser'
+import { ReceiptsList } from '@/components/receipts/receipts-list'
 import { usePermissions } from '@/hooks/use-permissions'
 import { TimeTab } from '@/components/time/time-tab'
 import { ProjectSettings } from '@/components/time/project-settings'
@@ -141,6 +142,7 @@ export default function ProjectDetailPage() {
     callsheets: can('callsheets.view'),
     quotes: can('quotes.view'),
     invoices: can('invoices.view'),
+    receipts: can('costs.capture'),
     notes: can('notes.view'),
     files: can('vault.view'),
   }
@@ -329,6 +331,7 @@ export default function ProjectDetailPage() {
           {tab === 'documents' && sub === 'notes' && (
             <NotesTab project={project} stops={stops} words={words} stopFilter={stopFilter} />
           )}
+          {tab === 'documents' && sub === 'receipts' && <ReceiptsList projectId={project.id} />}
           {tab === 'documents' && sub === 'files' && <VaultBrowser projectId={project.id} />}
           {tab === 'deliverables' && <DeliverablesTab projectId={project.id} canEdit={access.canEdit} />}
           {tab === 'settings' && (

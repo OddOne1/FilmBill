@@ -233,7 +233,7 @@ function TimingPanel({ settings, canEdit, onSaved }: { settings: DunningSettings
           </Field>
         ))}
         <Field label={t('ov.interest')}>
-          <input aria-label={t('ov.interestAria')} inputMode="decimal" className={fieldClass} value={rate} disabled={!canEdit} onChange={(e) => setRate(e.target.value)} />
+          <input aria-label={t('ov.interestAria')} data-plain inputMode="decimal" className={fieldClass} value={rate} disabled={!canEdit} onChange={(e) => setRate(e.target.value)} />
         </Field>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">

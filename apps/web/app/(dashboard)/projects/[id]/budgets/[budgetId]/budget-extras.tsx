@@ -87,6 +87,7 @@ function ExtraForm({
       {label}
       <input
         aria-label={label}
+        data-money={key === 'unit_price' || key === 'unit_cost' || undefined}
         value={draft[key]}
         onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
         className="mt-0.5 rounded border border-border bg-transparent px-2 py-1 text-sm text-text-primary"

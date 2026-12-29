@@ -170,6 +170,8 @@ _SCOPED_PREFIXES = (
     # PL1, PL2. The planner, and tasks over every project or none: two more.
     "/planner",
     "/tasks",
+    # RC1. Receipts: another top-level path.
+    "/receipts",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
@@ -1128,6 +1130,20 @@ CASES: dict[str, object] = {
     # V1: the document vault. B's project, B's folder and B's document. `GET /vault/folders`,
     # `/vault/kinds`, `/vault/people`, `/vault/trash` and `/vault/search` name no row: they list the
     # caller's own, and A sees none of B's (asserted in test_vault.py).
+    # RC1: receipts. `GET /receipts` and `POST /receipts` name no row of B's: A lists and adds its own (B's project in
+    # the body is refused, asserted in test_receipts.py); everything with an id names B's receipt.
+    "GET /receipts": {"body": None},
+    "POST /receipts": {"files": {"file": ("a.pdf", b"%PDF-1.4\n")}, "data": {"amount": "1.00"}},
+    "GET /receipts/{receipt_id}": {"body": None},
+    "GET /receipts/{receipt_id}/link": {"body": None},
+    "PATCH /receipts/{receipt_id}": {"body": {"note": "Stolen"}},
+    "DELETE /receipts/{receipt_id}": {"body": None},
+    "POST /receipts/{receipt_id}/book": {
+        "body": {"budget_id": str(uuid.uuid4()), "section_id": str(uuid.uuid4()), "amount": "1.00", "incurred_on": "2026-01-01"},
+    },
+    "POST /receipts/{receipt_id}/attach": {"body": {"budget_id": str(uuid.uuid4()), "actual_id": str(uuid.uuid4())}},
+    "POST /receipts/{receipt_id}/done": {"body": None},
+    "POST /receipts/{receipt_id}/reopen": {"body": None},
     "GET /vault/folders": {"body": None},
     "POST /vault/open": {"body": None},
     "GET /vault/kinds": {"body": None},
@@ -1294,6 +1310,7 @@ OTHER_COMPANY_ROWS = {
     "{letter_id}": "letter_in_b",
     "{note_id}": "note_in_b",
     "{folder_id}": "vault_folder_in_b",
+    "{receipt_id}": "receipt_in_b",
     "{file_id}": "vault_file_in_b",
     "{kind_id}": "vault_kind_in_b",
     # Not a row id: B's document has a version 1, so the number names a real version.
@@ -1656,6 +1673,14 @@ def two_companies(pg_db):
         company_id=company_b.id, key="custom_b0000001", name="Their kind", is_system=False, has_expiry=True, reminder_days=[30], remind_after=True
     )
     pg_db.add(vault_kind_in_b)
+    # RC1: and a receipt.
+    from apps.api.models.receipt import Receipt
+
+    receipt_in_b = Receipt(
+        company_id=company_b.id, project_id=project_in_b.id, amount=Decimal("9.00"), currency="EUR", s3_key="receipts/x/file.pdf",
+        sha256="1" * 64, size_bytes=9, content_type="application/pdf", original_name="their-receipt.pdf",
+    )
+    pg_db.add(receipt_in_b)
     # N2: and a task.
     from apps.api.models.task import ProjectTask
 
@@ -1713,6 +1738,7 @@ def two_companies(pg_db):
         "confirmation_in_b": confirmation_in_b,
         "note_in_b": note_in_b,
         "vault_folder_in_b": vault_folder_in_b,
+        "receipt_in_b": receipt_in_b,
         "vault_file_in_b": vault_file_in_b,
         "vault_kind_in_b": vault_kind_in_b,
         "task_in_b": task_in_b,
