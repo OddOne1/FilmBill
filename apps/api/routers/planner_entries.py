@@ -17,6 +17,7 @@ from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..schemas.planner import (
     EntryDevice,
     EntryItem,
+    EntryMove,
     EntryOptions,
     EntryPerson,
     EntryResponse,
@@ -127,6 +128,19 @@ def update_entry(
     row = _find(db, membership, company_entry_id)
     actor = audit.actor_from(request, membership=membership)
     return _save(db, membership, lambda: service.update(db, membership, row, actor=actor, **_values(body)))
+
+
+@router.post("/planner/entries/{company_entry_id}/move", response_model=EntrySaved, operation_id="move_entry")
+def move_entry(
+    company_entry_id: uuid.UUID,
+    body: EntryMove,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    row = _find(db, membership, company_entry_id)
+    actor = audit.actor_from(request, membership=membership)
+    return _save(db, membership, lambda: service.move(db, row, body.days, actor=actor))
 
 
 @router.post(

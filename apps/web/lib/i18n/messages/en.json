@@ -6335,5 +6335,8 @@
   "sg.holderEntry": "{title} · company entry · {dates} · {qty}",
   "gpl.openEntry": "Open the entry",
   "cal.cat.entries": "Company entries",
-  "cal.cat.entries.hint": "Office closed, maintenance and other entries from the Planner. Titles only."
+  "cal.cat.entries.hint": "Office closed, maintenance and other entries from the Planner. Titles only.",
+  "pn.tray": "Tasks without a date",
+  "pn.trayHint": "Drag one onto a day to set when it is due.",
+  "pn.moveFailed": "That could not be moved. Try again."
 }

@@ -50,6 +50,8 @@ export interface Chip {
   colour: string
   /** A task or a due date, drawn with a mark in front. */
   mark: 'task' | 'due' | null
+  /** What dragging the bar moves (PL5); none for a project's own bar. */
+  drag?: { type: 'task' | 'entry'; id: string }
 }
 
 /**
@@ -63,15 +65,19 @@ export function chipsFor(t: TranslateFn, events: DashboardCalendarEvent[]): Chip
   events.forEach((event, index) => {
     const colour = projectColour(event.project_id)
     if (event.kind === 'task_due') {
-      single.push({ key: `task-${index}`, label: event.label, colour, mark: 'task' })
+      const drag = event.subject_id ? { type: 'task' as const, id: event.subject_id } : undefined
+      single.push({ key: `task-${event.subject_id ?? index}`, label: event.label, colour, mark: 'task', drag })
     } else if (event.kind === 'invoice_due' || event.kind === 'quote_expires') {
       single.push({ key: `due-${index}`, label: entryText(t, event), colour, mark: 'due' })
     } else {
       // Equipment names its project in `detail`, everything else in `label`.
       // A company entry and its people and equipment are one bar too.
       const name = event.kind === 'gear_day' ? (event.detail ?? '') : event.label
-      const key = event.project_id ?? entryIdOf(event.link) ?? name
-      if (!projects.has(key)) projects.set(key, { key, label: name, colour, mark: null })
+      const entry = entryIdOf(event.link)
+      const key = event.project_id ?? entry ?? name
+      // An entry's bar is named after the entry, whichever of its events came first.
+      const drag = entry ? { type: 'entry' as const, id: entry } : undefined
+      if (!projects.has(key)) projects.set(key, { key, label: name, colour, mark: null, drag })
     }
   })
   return [...Array.from(projects.values()).sort((a, b) => a.label.localeCompare(b.label)), ...single]

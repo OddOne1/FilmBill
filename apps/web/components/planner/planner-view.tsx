@@ -4,7 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { addDays, datesBetween, monthGridFor, shiftMonth, toUtc, todayIso, type IsoDate } from '@/lib/calendar-dates'
 import { useUrlParam } from '@/lib/use-url-state'
@@ -13,8 +13,10 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import { TabStrip } from '@/components/shared/tab-strip'
-import type { DashboardCalendarEvent, PlannerEvents, PlannerSetup } from '@/types'
-import { byDay, chipsFor, entryDetail, entryIdOf, entryText, projectColour } from './planner-entries'
+import type { DashboardCalendarEvent, PlannerEntrySaved, PlannerEvents, PlannerSetup } from '@/types'
+import { byDay, entryDetail, entryIdOf, entryText, projectColour } from './planner-entries'
+import { daysBetween, PlannerMonth, type Movable } from './planner-month'
+import { taskApi, type AllTasks } from '@/components/tasks/task-api'
 import { EntryDialog } from './entry-dialog'
 import { usePlannerChoice } from './planner-prefs'
 import { PlannerSwitches } from './planner-switches'
@@ -23,7 +25,6 @@ import { PlannerTimeline, rowChoices, type TimelineRows } from './planner-timeli
 
 type View = 'auto' | 'month' | 'timeline' | 'list'
 type Tab = 'calendar' | 'tasks'
-const CHIPS_PER_DAY = 3
 /** A general task has no page of its own: it is on this one's second tab. */
 const TASKS_LINK = '/planner?tab=tasks'
 
@@ -95,6 +96,33 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
     { keepPreviousData: true },
   )
 
+  // PL5: which tasks can be dragged, and which wait in the tray for a date.
+  const { data: taskData, mutate: reloadTasks } = useSWR<AllTasks>(
+    companyId && view === 'month' && layers.includes('tasks') ? ['/tasks', companyId] : null,
+    () => taskApi.all(),
+  )
+  const changeable = (taskData?.tasks ?? []).filter((task) => task.status === 'open' && task.can_edit)
+  const movableTasks = new Set(changeable.map((task) => task.id))
+  const tray = changeable.filter((task) => !task.due_date && (!task.project_id || !hidden.includes(task.project_id)))
+  const [moveNotes, setMoveNotes] = React.useState<string[]>([])
+
+  async function move(what: Movable, to: IsoDate) {
+    setMoveNotes([])
+    try {
+      if (what.type === 'task') {
+        await taskApi.update(null, what.id, { due_date: to })
+        await reloadTasks()
+      } else if (what.from) {
+        const saved = await api.post<PlannerEntrySaved>(`/planner/entries/${what.id}/move`, { days: daysBetween(what.from, to) })
+        setMoveNotes(saved.warnings)
+      }
+      setSelected(to)
+    } catch (err) {
+      setMoveNotes([err instanceof ApiError ? err.detail : t('pn.moveFailed')])
+    }
+    await mutate()
+  }
+
   const events = layers.length === 0 ? [] : (data?.events ?? [])
   const choices = rowChoices(layers)
   const rows = choices.includes(wantedRows) ? wantedRows : 'projects'
@@ -105,9 +133,9 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
   const canEditEntries = !!setup?.can_edit_entries
   const monthTitle = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(toUtc(`${month}-01`))
   const dayTitle = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-  const weekdayShort = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' })
 
   const go = (by: number) => {
+    setMoveNotes([])
     setMonth(shiftMonth(month, by))
     setSelected(null)
   }
@@ -268,59 +296,24 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
             </>
           ) : view === 'month' ? (
             <>
-              <div className="grid grid-cols-7 gap-px text-center text-xs text-text-tertiary" aria-hidden>
-                {weeks[0].map((date) => (
-                  <span key={date}>{weekdayShort.format(toUtc(date))}</span>
-                ))}
-              </div>
-              <div className="grid grid-cols-7 gap-px overflow-hidden rounded border border-border bg-border">
-                {weeks.flat().map((date) => {
-                  const chips = chipsFor(t, days.get(date) ?? [])
-                  const inMonth = date.slice(0, 7) === month
-                  return (
-                    <button
-                      key={date}
-                      type="button"
-                      data-testid={`day-${date}`}
-                      onClick={() => setSelected(date)}
-                      aria-pressed={selected === date}
-                      aria-label={
-                        chips.length === 0
-                          ? t('dashboard.calDayEmpty', { date: dayTitle.format(toUtc(date)) })
-                          : t('dashboard.calDayLabel', { date: dayTitle.format(toUtc(date)), count: (days.get(date) ?? []).length })
-                      }
-                      className={cn(
-                        'flex min-h-24 min-w-0 flex-col gap-0.5 p-1 text-left align-top max-md:min-h-14',
-                        selected === date ? 'bg-accent-muted' : 'bg-bg-primary hover:bg-bg-hover',
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'text-xs',
-                          inMonth ? 'text-text-primary' : 'text-text-tertiary/60',
-                          date === today && 'font-bold text-accent',
-                        )}
-                      >
-                        {Number(date.slice(8, 10))}
-                      </span>
-                      {chips.slice(0, CHIPS_PER_DAY).map((chip) => (
-                        <span
-                          key={chip.key}
-                          className="block truncate border-l-4 pl-1 text-[11px] leading-4 text-text-primary"
-                          style={{ borderLeftColor: chip.colour }}
-                        >
-                          {chip.mark === 'task' && '☐ '}
-                          {chip.mark === 'due' && '! '}
-                          {chip.label}
-                        </span>
-                      ))}
-                      {chips.length > CHIPS_PER_DAY && (
-                        <span className="text-[11px] text-text-tertiary">{t('pn.more', { count: chips.length - CHIPS_PER_DAY })}</span>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
+              <PlannerMonth
+                weeks={weeks}
+                month={month}
+                today={today}
+                selected={selected}
+                days={days}
+                tray={nothingOn || !layers.includes('tasks') ? [] : tray}
+                canMove={(what) => (what.type === 'task' ? movableTasks.has(what.id) : canEditEntries)}
+                onSelect={setSelected}
+                onMove={(what, to) => void move(what, to)}
+              />
+              {moveNotes.length > 0 && (
+                <ul role="status" className="space-y-1 text-sm text-status-warning">
+                  {moveNotes.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              )}
               {selected && (
                 <section aria-live="polite" className="space-y-2">
                   <h3 className="text-sm font-medium text-text-secondary">{dayTitle.format(toUtc(selected))}</h3>

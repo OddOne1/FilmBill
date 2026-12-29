@@ -505,3 +505,10 @@ Do this on the iPhone and on the computer. You need two other people in the comp
 - [ ] 59.5 Open the entry from the calendar, **Remove entry**. *Expect* both warnings gone.
 - [ ] 59.6 **Settings → Calendars**: tick **Company entries**. *Expect* the entry in your subscribed calendar (title only), after the calendar app refreshes.
 - [ ] 59.7 On the iPhone, add an entry. *Expect* the form as a sheet from the bottom, nothing cut off.
+
+## 60. Dragging in the Planner (new, 2026-12-29; PL5)
+- [ ] 60.1 **Planner → Month** with a task that has no due date. *Expect* it under **Tasks without a date** above the month. Drag it onto a day. *Expect* it there, and on the **Tasks** tab with that date.
+- [ ] 60.2 Drag that task to another day. *Expect* it moved.
+- [ ] 60.3 Drag a two-day company entry one week later. *Expect* both its days moved, and a sentence if somebody on it is booked then.
+- [ ] 60.4 Try to drag a project's bar. *Expect* nothing moves.
+- [ ] 60.5 On the iPhone, **Month**: hold a task for a moment, then drag it. *Expect* it moves; a quick swipe still scrolls the page.

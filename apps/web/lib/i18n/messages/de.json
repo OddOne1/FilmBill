@@ -6568,5 +6568,8 @@
   "sg.holderEntry": "{title} · Firmentermin · {dates} · {qty}",
   "gpl.openEntry": "Termin öffnen",
   "cal.cat.entries": "Firmentermine",
-  "cal.cat.entries.hint": "Büro geschlossen, Wartung und andere Termine aus dem Planer. Nur die Titel."
+  "cal.cat.entries.hint": "Büro geschlossen, Wartung und andere Termine aus dem Planer. Nur die Titel.",
+  "pn.tray": "Aufgaben ohne Datum",
+  "pn.trayHint": "Auf einen Tag ziehen, um die Fälligkeit zu setzen.",
+  "pn.moveFailed": "Das konnte nicht verschoben werden. Bitte noch einmal versuchen."
 }

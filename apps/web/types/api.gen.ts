@@ -8521,6 +8521,23 @@ export interface paths {
         patch: operations["update_entry"];
         trace?: never;
     };
+    "/planner/entries/{company_entry_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Entry */
+        post: operations["move_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/planner/entries/{company_entry_id}/remove": {
         parameters: {
             query?: never;
@@ -19354,6 +19371,14 @@ export interface components {
             owned: number;
             /** Quantity */
             quantity: number;
+        };
+        /**
+         * EntryMove
+         * @description PL5: how many days later (negative: earlier) the whole entry moves.
+         */
+        EntryMove: {
+            /** Days */
+            days: number;
         };
         /**
          * EntryOptions
@@ -45520,6 +45545,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EntryWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntrySaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_entry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                company_entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryMove"];
             };
         };
         responses: {

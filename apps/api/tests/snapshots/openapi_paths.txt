@@ -540,6 +540,7 @@ POST /parties/{party_id}/tax-preview
 POST /parties/{party_id}/unavailability
 POST /parties/{party_id}/unavailability/{unavailability_id}/remove
 POST /planner/entries
+POST /planner/entries/{company_entry_id}/move
 POST /planner/entries/{company_entry_id}/remove
 POST /projects
 POST /projects/{project_id}/attachments/{attachment_id}/remove

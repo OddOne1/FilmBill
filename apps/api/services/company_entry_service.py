@@ -239,6 +239,20 @@ def update(
     return row
 
 
+def move(db: Session, row: CompanyEntry, days: int, *, actor: audit.Actor) -> CompanyEntry:
+    """PL5: the whole entry, `days` later (or earlier), as long as it was."""
+    before = _snapshot(db, row)
+    try:
+        row.start_date, row.end_date = row.start_date + timedelta(days=days), row.end_date + timedelta(days=days)
+    except OverflowError:
+        raise EntryError("The entry cannot be moved that far. Change its two dates instead.") from None
+    if days:
+        row.updated_at = datetime.now(timezone.utc)
+        db.flush()
+        audit.record(db, actor, row, ENTRY_CHANGED, before, _snapshot(db, row), fields=AUDITED)
+    return row
+
+
 def remove(db: Session, row: CompanyEntry, *, actor: audit.Actor) -> None:
     before = _snapshot(db, row)
     row.is_active = False

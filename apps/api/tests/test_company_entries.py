@@ -141,3 +141,21 @@ def test_the_calendar_feed_holds_entries_only_when_chosen_and_names_nobody(pg_cl
     found = [e for e in feed.collect(world["db"], membership, today=today, calendar="company") if e.category == "entries"]
     assert [(e.summary, e.start, e.end) for e in found] == [("Office closed", date(2026, 6, 3), date(2026, 6, 4))]
     assert "Ana" not in found[0].summary + found[0].description
+
+
+def test_moving_keeps_the_length_and_frees_the_old_days(pg_client, world):
+    ana = _ana(world)
+    made = _make(pg_client, world, people=[ana])
+    url = f"/planner/entries/{made['entry']['id']}/move"
+    moved = _call(pg_client, world, "POST", url, json={"days": 7})["entry"]
+    assert (moved["start_date"], moved["end_date"], [p["name"] for p in moved["people"]]) == ("2026-06-10", "2026-06-11", ["Ana"])
+    world["db"].expire_all()
+    cid = world["company"].id
+    assert crew_assignment_service.clashes_for(world["db"], cid, [(None, ana.id, "Ana", [date(2026, 6, 3)])])[None] == []
+    _call(pg_client, world, "POST", url, user=_member(world, CompanyRole.staff), expect=404, json={"days": 1})
+    _call(pg_client, world, "POST", url, expect=422, json={"days": 100000})
+
+
+def test_a_task_in_the_calendar_says_which_task_it_is(pg_client, world):
+    made = _call(pg_client, world, "POST", "/tasks", expect=201, json={"title": "Permit", "due_date": "2026-06-05"})
+    assert [e["subject_id"] for e in _events(pg_client, world, layer=["tasks"])] == [made["id"]]

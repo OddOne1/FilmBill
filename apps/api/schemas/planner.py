@@ -51,6 +51,12 @@ class EntryWrite(BaseModel):
     equipment: list[EntryGear] = Field(default_factory=list, max_length=200)
 
 
+class EntryMove(BaseModel):
+    """PL5: how many days later (negative: earlier) the whole entry moves."""
+
+    days: int = Field(ge=-366, le=366)
+
+
 class EntryPerson(BaseModel):
     id: uuid.UUID
     name: str

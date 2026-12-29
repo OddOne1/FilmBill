@@ -4,7 +4,7 @@
  * reached the server.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SWRConfig } from 'swr'
 
@@ -18,7 +18,22 @@ const server = vi.hoisted(() => ({
   posts: [] as { path: string; body: Record<string, any> }[],
   canEditEntries: true,
   warnings: [] as string[],
+  drop: null as null | ((event: unknown) => void),
 }))
+
+// jsdom has no layout, so a pointer drag cannot find a day. The real context
+// is kept and only its `onDragEnd` is remembered, to be called as it would be.
+vi.mock('@dnd-kit/core', async (original) => {
+  const real = await original<typeof import('@dnd-kit/core')>()
+  const React = await import('react')
+  return {
+    ...real,
+    DndContext: (props: React.ComponentProps<typeof real.DndContext>) => {
+      server.drop = props.onDragEnd as never
+      return React.createElement(real.DndContext, props)
+    },
+  }
+})
 
 vi.mock('@/lib/api', () => ({
   ApiError: class extends Error {},
@@ -326,5 +341,46 @@ describe('company entries', () => {
     expect(within(dialog).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add entry' })).not.toBeInTheDocument()
     expect(server.gets).not.toContain('/planner/entries/options')
+  })
+})
+
+describe('dragging in the month', () => {
+  const drag = (data: Record<string, unknown>, to: string) =>
+    act(async () => {
+      server.drop!({ active: { data: { current: data } }, over: { id: to } })
+    })
+  const task = (over: Record<string, unknown>) => ({
+    id: 't1', title: 'Renew insurance', status: 'open', due_date: null, can_edit: true, project_id: null, ...over,
+  })
+
+  beforeEach(() => window.history.replaceState(null, '', '/planner?view=month&month=2027-01'))
+
+  it('gives a task from the tray the day it is dropped on', async () => {
+    server.tasks = [task({}), task({ id: 't2', title: 'Not mine to change', can_edit: false })]
+    server.events = []
+    draw()
+    const tray = await screen.findByRole('region', { name: 'Tasks without a date' })
+    expect(within(tray).getByText(/Renew insurance/)).toBeInTheDocument()
+    expect(within(tray).queryByText(/Not mine/)).not.toBeInTheDocument()
+    await drag({ type: 'task', id: 't1', from: null }, '2027-01-12')
+    await waitFor(() => expect(server.patches).toEqual([{ path: '/tasks/t1', body: { due_date: '2027-01-12' } }]))
+  })
+
+  it('moves a whole entry by the days it was dragged, and says what clashes', async () => {
+    server.warnings = ['Ana is already on Season on 12 January. Check with them.']
+    server.events = [entry({ date: '2027-01-05', kind: 'entry', label: 'Office closed', link: '/planner?entry=e1', project_id: null })]
+    draw()
+    await screen.findByText('Office closed')
+    await drag({ type: 'entry', id: 'e1', from: '2027-01-05' }, '2027-01-12')
+    await waitFor(() => expect(server.posts).toEqual([{ path: '/planner/entries/e1/move', body: { days: 7 } }]))
+    expect(await screen.findByText(server.warnings[0])).toBeInTheDocument()
+  })
+
+  it('changes nothing when something is dropped where it was', async () => {
+    draw()
+    await screen.findByTestId('day-2027-01-05')
+    await drag({ type: 'entry', id: 'e1', from: '2027-01-05' }, '2027-01-05')
+    expect(server.posts).toEqual([])
+    expect(server.patches).toEqual([])
   })
 })

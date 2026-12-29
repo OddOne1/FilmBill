@@ -88,6 +88,8 @@ def _task_days(db: Session, membership, start: date, end: date, hidden, today: d
             task.project_id,
             "overdue" if task.due_date < today else None,
             owners.get(task.owner_id),
+            # PL5: what a drag in the month moves.
+            subject_id=task.id,
         )
         for task, project_name in rows
     ]

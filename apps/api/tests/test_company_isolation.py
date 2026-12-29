@@ -1184,6 +1184,7 @@ CASES: dict[str, object] = {
     "PATCH /planner/entries/{company_entry_id}": {
         "body": {"title": "Stolen", "start_date": "2026-06-01", "end_date": "2026-06-01"},
     },
+    "POST /planner/entries/{company_entry_id}/move": {"body": {"days": 1}},
     "POST /planner/entries/{company_entry_id}/remove": {"body": None},
     "GET /planner/events": {"body": None, "query": {"start": "2026-06-01", "end": "2026-06-30"}},
     "GET /company/task-reminders": {"body": None},
