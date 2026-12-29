@@ -33,6 +33,7 @@ from ..models.location import Location
 from ..models.party import Party
 from ..models.project import Project, ProjectBlock, ProjectDay, ProjectStop
 from . import calendar_scope as scope_service
+from . import company_entry_service
 from . import dashboard_calendar, item_names, project_service, team_crew_service
 from .ics import UID_SUFFIX, IcsEvent, render
 from .permissions import scoped
@@ -403,6 +404,30 @@ def _gear(ctx: _Context) -> list[IcsEvent]:
     return out
 
 
+def _entries(ctx: _Context) -> list[IcsEvent]:
+    """Company entries (PL4b): one all-day entry each, with its title. Never
+    who or what is on it, and never its note: a calendar entry is a copy that
+    leaves the permission system."""
+    if not ctx.scope.allows(scope_service.ENTRIES, None):
+        return []
+    out = []
+    for row in company_entry_service.between(ctx.db, ctx.membership.company_id, ctx.start, ctx.end):
+        url = ctx.link(f"/planner?entry={row.id}")
+        out.append(
+            IcsEvent(
+                uid=f"entry-{row.id}{UID_SUFFIX}",
+                summary=row.title,
+                start=row.start_date,
+                end=row.end_date,
+                description=url,
+                url=url,
+                category=scope_service.ENTRIES,
+                project_id=None,
+            )
+        )
+    return out
+
+
 def _due(ctx: _Context) -> list[IcsEvent]:
     out = []
     for event in dashboard_calendar._due(ctx.db, ctx.membership, ctx.start, ctx.end, None, ctx.today):
@@ -459,6 +484,8 @@ def collect(
         events += _crew(ctx)
     if scope_service.EQUIPMENT in scope.allowed:
         events += _gear(ctx)
+    if scope_service.ENTRIES in scope.allowed:
+        events += _entries(ctx)
     if scope_service.DUE_DATES in scope.allowed:
         events += _due(ctx)
 

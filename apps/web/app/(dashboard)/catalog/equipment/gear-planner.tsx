@@ -265,17 +265,17 @@ function GearDayPopup({
           {day.holders.map((holder) => (
             <li key={holder.booking_id} data-testid="gear-popup-entry" className="py-1.5">
               <span className="block text-text-primary">
-                {holder.project_name} · {holder.strip_name}
+                {holder.entry_id ? holder.project_name : `${holder.project_name} · ${holder.strip_name}`}
               </span>
               <span className="block text-text-secondary">
-                {holder.quantity} × · {holder.status}
+                {holder.quantity} × · {holder.entry_id ? t("pn.entry.one") : holder.status}
               </span>
               <Link
                 data-testid="gear-popup-strip-link"
-                href={`/projects/${holder.project_id}?tab=calendar&strip=${holder.block_id}`}
+                href={holder.entry_id ? `/planner?entry=${holder.entry_id}` : `/projects/${holder.project_id}?tab=calendar&strip=${holder.block_id}`}
                 className="text-accent hover:underline"
               >
-                {t("gpl.openStrip")}
+                {t(holder.entry_id ? "gpl.openEntry" : "gpl.openStrip")}
               </Link>
             </li>
           ))}

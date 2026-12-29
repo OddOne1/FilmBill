@@ -16,14 +16,16 @@ GearStatus = Literal["scheduled", "booked", "cancelled"]
 
 
 class GearHolder(BaseModel):
-    """A booking that holds the device: which project, which strip."""
+    """What holds the device: a booking (which project, which strip) or a
+    company entry (`entry_id`; its title is in `project_name`)."""
 
     booking_id: uuid.UUID
-    project_id: uuid.UUID
+    project_id: Optional[uuid.UUID] = None
     project_name: str
     project_number: str
-    block_id: uuid.UUID
+    block_id: Optional[uuid.UUID] = None
     strip_name: str
+    entry_id: Optional[uuid.UUID] = None
     status: GearStatus
     quantity: int
     #: The dates it holds the device, within what was asked about.

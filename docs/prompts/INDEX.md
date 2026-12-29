@@ -2239,3 +2239,8 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 | V3b | Document vault: documents and photos on notes, delete asks first when notes carry a document (migration 0095) | [`93-filmbill-V3b-vault-notes.md`](93-filmbill-V3b-vault-notes.md) | _this PR_ | pending |
 | MF1 | Money flow chart on the finance page, linked from the project (no migration) | [`98-filmbill-MF1-money-flow.md`](98-filmbill-MF1-money-flow.md) | this PR | built |
 | MF2 | A line picked from the catalog keeps its category in Finance (no migration) | [`99-filmbill-MF2-picked-line-category.md`](99-filmbill-MF2-picked-line-category.md) | this PR | built |
+| PL1 | Planner page: one calendar over the projects a person switches on, month and list (no migration) | [`101-filmbill-PL1-planner-page.md`](101-filmbill-PL1-planner-page.md) | _this PR_ | pending |
+| PL2 | Planner: task list across projects, tasks without a project (migration 0096) | [`102-filmbill-PL2-tasks-without-project.md`](102-filmbill-PL2-tasks-without-project.md) | _this PR_ | pending |
+| PL3 | Planner: timeline view with a row per project, person or item | [`103-filmbill-PL3-planner-timeline.md`](103-filmbill-PL3-planner-timeline.md) | _this PR_ | pending |
+| PL4 | Planner: company entries with people and equipment, counted in availability (migration 0098) | [`104-filmbill-PL4-company-entries.md`](104-filmbill-PL4-company-entries.md) | _this PR_ | pending |
+| PL5 | Planner: drag tasks and company entries to another day; tray of undated tasks | [`105-filmbill-PL5-planner-drag.md`](105-filmbill-PL5-planner-drag.md) | _this PR_ | pending |

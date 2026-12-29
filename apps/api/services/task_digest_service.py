@@ -20,6 +20,9 @@ slot's zone. The job runs every 15 minutes, so a worker that was down for an
 hour still delivers; one that was down all morning does not send yesterday's
 reminder at night.
 
+**General tasks** (no project) follow the company's own slot, so they arrive
+in the same reminder as the projects that keep the company's time.
+
 **Who.** Active members who may read tasks. The person's own setting for the
 `tasks` category decides the in-app row and the mail (`notification_prefs`).
 The wording is the recipient's language.
@@ -34,6 +37,7 @@ from datetime import date, datetime, time as dtime, timedelta, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -127,7 +131,7 @@ def compose(content: Content, language: str) -> tuple[str, str]:
             return []
         out = [t[key] + ":"]
         for line in lines[:MAX_PER_GROUP]:
-            text = f"• {line.title} ({line.project})"
+            text = f"• {line.title} ({line.project})" if line.project else f"• {line.title}"
             if with_date and line.due:
                 text += f" · {_date(line.due, language)}"
             if line.by:
@@ -173,6 +177,13 @@ def due_day(reminder: Reminder, now: datetime) -> Optional[date]:
     return None
 
 
+def _in_slot(project_ids: list[uuid.UUID], general: bool):
+    """The tasks a slot covers: its projects', and the general ones when the
+    slot is the company's own."""
+    in_projects = ProjectTask.project_id.in_(project_ids)
+    return or_(in_projects, ProjectTask.project_id.is_(None)) if general else in_projects
+
+
 def build_content(
     db: Session,
     company_id: uuid.UUID,
@@ -181,6 +192,7 @@ def build_content(
     reminder: Reminder,
     day: date,
     since: datetime,
+    general: bool = False,
 ) -> Content:
     """What this person is to be told for the projects of one slot."""
     content = Content()
@@ -188,7 +200,7 @@ def build_content(
     soon_until = day + timedelta(days=reminder.lead_days)
     rows = (
         db.query(ProjectTask)
-        .filter(ProjectTask.company_id == company_id, ProjectTask.project_id.in_(project_ids))
+        .filter(ProjectTask.company_id == company_id, _in_slot(project_ids, general))
         .order_by(ProjectTask.due_date.asc().nullslast(), ProjectTask.created_at, ProjectTask.id)
         .all()
     )
@@ -203,9 +215,10 @@ def build_content(
 
     for row in rows:
         project = projects.get(row.project_id)
-        if project is None:
+        if project is None and row.project_id is not None:
             continue
-        line = Line(row.title, project.name, row.due_date)
+        name = project.name if project else ""
+        line = Line(row.title, name, row.due_date)
         mine = row.owner_id == user.id
         if row.status == "open" and mine:
             if row.due_date is None:
@@ -223,18 +236,18 @@ def build_content(
                 content.project_ids.add(row.project_id)
         # News. Never about the person's own actions.
         if row.status == "open" and mine and row.assigned_at and row.assigned_at > since and row.assigned_by_id not in (None, user.id):
-            content.assigned.append(Line(row.title, project.name, row.due_date, who(row.assigned_by_id)))
+            content.assigned.append(Line(row.title, name, row.due_date, who(row.assigned_by_id)))
             content.project_ids.add(row.project_id)
         if row.created_by_id == user.id and row.changed_at and row.changed_at > since and row.changed_by_id not in (None, user.id):
             target = content.ticked if row.changed_kind == "done" and row.status == "done" else content.reopened if row.changed_kind == "reopened" and row.status == "open" else None
             if target is not None:
-                target.append(Line(row.title, project.name, row.due_date, who(row.changed_by_id)))
+                target.append(Line(row.title, name, row.due_date, who(row.changed_by_id)))
                 content.project_ids.add(row.project_id)
     return content
 
 
-def _candidates(db: Session, company_id: uuid.UUID, project_ids: list[uuid.UUID]) -> set[uuid.UUID]:
-    rows = db.query(ProjectTask).filter(ProjectTask.company_id == company_id, ProjectTask.project_id.in_(project_ids)).all()
+def _candidates(db: Session, company_id: uuid.UUID, project_ids: list[uuid.UUID], general: bool = False) -> set[uuid.UUID]:
+    rows = db.query(ProjectTask).filter(ProjectTask.company_id == company_id, _in_slot(project_ids, general)).all()
     out: set[uuid.UUID] = set()
     for row in rows:
         if row.status == "open" and row.owner_id:
@@ -284,11 +297,17 @@ def run_due(db: Session, now: Optional[datetime] = None) -> dict:
         for project in projects:
             reminder = effective_reminder(company, project)
             slots.setdefault(reminder.key, (reminder, []))[1].append(project.id)
+        company_key = None
+        if db.query(ProjectTask.id).filter(ProjectTask.company_id == company_id, ProjectTask.project_id.is_(None)).first():
+            reminder = effective_reminder(company, None)
+            company_key = reminder.key
+            slots.setdefault(company_key, (reminder, []))
         for key, (reminder, project_ids) in slots.items():
+            general = key == company_key
             day = due_day(reminder, now)
             if day is None:
                 continue
-            for user_id in _candidates(db, company_id, project_ids):
+            for user_id in _candidates(db, company_id, project_ids, general):
                 user = db.get(User, user_id)
                 if user is None or not _eligible(db, company, user):
                     continue
@@ -305,7 +324,7 @@ def run_due(db: Session, now: Optional[datetime] = None) -> dict:
                     .first()
                 )
                 since = last[0] if last else now - FIRST_LOOKBACK
-                content = build_content(db, company_id, user, project_ids, reminder, day, since)
+                content = build_content(db, company_id, user, project_ids, reminder, day, since, general)
                 if content.empty():
                     continue
                 try:
@@ -317,7 +336,11 @@ def run_due(db: Session, now: Optional[datetime] = None) -> dict:
                 language = _language(user)
                 title, body = compose(content, language)
                 single = next(iter(content.project_ids)) if len(content.project_ids) == 1 else None
-                link = f"/projects/{single}?tab=overview" if single else "/"
+                if single:
+                    link = f"/projects/{single}?tab=overview"
+                else:
+                    # Only general tasks: the planner is where they are.
+                    link = "/planner?tab=tasks" if content.project_ids == {None} else "/"
                 if in_app:
                     db.add(Notification(user_id=user_id, type=NotificationType.task, title=title[:255], body=body[:2000], link=link, read=False))
                 if by_mail:

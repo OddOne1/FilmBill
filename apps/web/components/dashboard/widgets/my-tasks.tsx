@@ -11,8 +11,9 @@ import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import { taskApi, type MyTasks } from '@/components/tasks/task-api'
 import { WidgetError, WidgetLoading } from '../widget-states'
 
-/** My own open tasks over every project, overdue first (N2). Tick one here;
- *  the project's Overview is where the rest of it is. */
+/** My own open tasks, over every project and without one, overdue first (N2,
+ *  PL2). Tick one here; the rest is on the project's Overview or in the
+ *  Planner. */
 export function MyTasksWidget({ settings }: { settings: Record<string, string | number> }) {
   const t = useT()
   const locale = useIntlLocale()
@@ -28,7 +29,7 @@ export function MyTasksWidget({ settings }: { settings: Record<string, string | 
   if (!data) return <WidgetLoading />
   if (data.tasks.length === 0) return <p className="text-sm text-text-tertiary">{t('tk.widgetEmpty')}</p>
 
-  async function tick(projectId: string, id: string) {
+  async function tick(projectId: string | null, id: string) {
     setFailed(null)
     try {
       await taskApi.done(projectId, id)
@@ -57,20 +58,20 @@ export function MyTasksWidget({ settings }: { settings: Record<string, string | 
               role="checkbox"
               aria-checked={false}
               aria-label={t('tk.tick', { title: task.title })}
-              onClick={() => tick(task.project_id, task.id)}
+              onClick={() => tick(task.project_id ?? null, task.id)}
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center md:h-9 md:w-9"
             >
               <span className="inline-flex h-5 w-5 items-center justify-center rounded border border-border-strong bg-bg-primary">
                 <Check className="h-3.5 w-3.5 opacity-0" />
               </span>
             </button>
-            <Link href={`/projects/${task.project_id}`} className="min-h-11 min-w-0 flex-1 py-1.5 hover:text-accent md:min-h-9">
+            <Link href={task.project_id ? `/projects/${task.project_id}` : '/planner?tab=tasks'} className="min-h-11 min-w-0 flex-1 py-1.5 hover:text-accent md:min-h-9">
               <span className="block break-words text-sm text-text-primary">{task.title}</span>
               <span className="block truncate text-xs text-text-secondary">
                 <span className={cn(task.overdue && 'font-medium text-status-error')}>
                   {task.due_date ? (task.overdue ? t('tk.overdueOn', { date: format(task.due_date) }) : format(task.due_date)) : t('tk.noDue')}
                 </span>
-                {` · ${task.project_name}`}
+                {` · ${task.project_name ?? t('tk.noProject')}`}
               </span>
             </Link>
           </li>

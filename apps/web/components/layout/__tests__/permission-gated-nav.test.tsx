@@ -273,7 +273,7 @@ describe('Finance holds the overview, quotes and invoices', () => {
 })
 
 describe('Order of the entries', () => {
-  it('is Dashboard, Projects, Finance, Catalog, Contacts, and nothing else on the way', () => {
+  it('is Dashboard, Projects, Planner, Finance, Catalog, Contacts, and nothing else on the way', () => {
     seed(
       ['company.view', 'projects.view', 'budgets.view', 'quotes.view', 'invoices.view', 'catalog.view', 'parties.view'],
       'owner',
@@ -282,6 +282,6 @@ describe('Order of the entries', () => {
     const nav = screen.getByRole('navigation')
     expect(
       Array.from(nav.children).map((el) => el.textContent?.trim()),
-    ).toEqual(['Dashboard', 'Projects', 'Finance', 'Catalog', 'Contacts'])
+    ).toEqual(['Dashboard', 'Projects', 'Planner', 'Finance', 'Catalog', 'Contacts'])
   })
 })

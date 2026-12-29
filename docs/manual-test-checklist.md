@@ -486,7 +486,6 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 - [ ] 55.5 Sign in as someone who may only look at the folder (tax advisor). *Expect* **Download** but no **Email**, and the line that the document can be looked at but not changed.
 - [ ] 55.6 On the iPhone: send a photo from **Images** to yourself. *Expect* the window to fit the screen, and the photo to arrive as a photo.
 
-
 ## 56. Hide amounts (new, 2026-12-29; HA1)
 - [ ] 56.1 Open a project with a budget, then press the **eye** button at the top (left of Search). *Expect* every amount and margin as `••••`, price and cost fields blurred, days and quantities readable, and the button highlighted.
 - [ ] 56.2 Click into a blurred price. *Expect* that one field readable while you are in it.
@@ -508,3 +507,39 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 
 ## 63. Category of picked lines (new, 2026-12-29; MF2)
 - [ ] 63.1 On a new quote, **Add from catalog**, pick an item that has a category, finalize, invoice it and mark the invoice paid. *Expect* **Finance → Overview**, tab **Categories**, to count it under that category, not under "No category". Older quotes and invoices do not change.
+
+## 65. Planner (new, 2026-12-29; PL1)
+- [ ] 65.1 Click **Planner** in the left menu. *Expect* this month as a grid with one coloured bar per project and day, and on the left the layers and all projects.
+- [ ] 65.2 Untick one project. *Expect* its bars gone at once. Reload the page. *Expect* it is still unticked. Press **All on**.
+- [ ] 65.3 Press **only** beside a project. *Expect* just that project. Press **All on**.
+- [ ] 65.4 Click a day with bookings. *Expect* every person, piece of equipment, task and due date written out underneath, each a link.
+- [ ] 65.5 On the iPhone open **Planner**. *Expect* the list, nothing sticking out sideways, and **Projects and layers** folding the switches out.
+
+## 66. Tasks in the Planner (new, 2026-12-29; PL2)
+- [ ] 66.1 **Planner → Tasks**. *Expect* your own open tasks grouped by when they are due. Press **Everybody**. *Expect* your colleagues' too.
+- [ ] 66.2 Type a task, leave **Without a project**, **Add**. *Expect* it under **No due date**. Open it, give it a date, **Save**. *Expect* it in the matching group and in the Planner calendar on that day.
+- [ ] 66.3 Tick it. *Expect* it under the ticked-off ones. Untick it there.
+- [ ] 66.4 On the dashboard, **My tasks** shows your task without a project; tapping it opens the Planner's list.
+
+## 67. Planner timeline (new, 2026-12-29; PL3)
+- [ ] 67.1 **Planner → Timeline**. *Expect* one row per project and the days of the month across, coloured where something is on.
+- [ ] 67.2 Press **People**. *Expect* one row per booked person. Where one person is on two projects the same day, *expect* two colours side by side.
+- [ ] 67.3 Click that cell. *Expect* both bookings written out underneath, each a link.
+- [ ] 67.4 Press **Equipment**, then untick the **Equipment** layer. *Expect* the rows to go back to projects.
+- [ ] 67.5 On the iPhone, swipe the days sideways. *Expect* the names to stay put and the page itself not to move sideways.
+
+## 68. Company entries (new, 2026-12-29; PL4)
+- [ ] 68.1 **Planner → Add entry**. Title *Office closed*, two days, **Save**. *Expect* it on both days, grey, and **Company entries** as a layer on the left.
+- [ ] 68.2 Add an entry with a person who is booked on a project those days. *Expect* the entry saved, with a sentence naming the project.
+- [ ] 68.3 Open that project's strip. *Expect* the usual clash warning on the person, naming the entry.
+- [ ] 68.4 Add an entry with all pieces of one camera. Book that camera on a strip those days. *Expect* the overbooking warning naming the entry. The booking still saves.
+- [ ] 68.5 Open the entry from the calendar, **Remove entry**. *Expect* both warnings gone.
+- [ ] 68.6 **Settings → Calendars**: tick **Company entries**. *Expect* the entry in your subscribed calendar (title only), after the calendar app refreshes.
+- [ ] 68.7 On the iPhone, add an entry. *Expect* the form as a sheet from the bottom, nothing cut off.
+
+## 69. Dragging in the Planner (new, 2026-12-29; PL5)
+- [ ] 69.1 **Planner → Month** with a task that has no due date. *Expect* it under **Tasks without a date** above the month. Drag it onto a day. *Expect* it there, and on the **Tasks** tab with that date.
+- [ ] 69.2 Drag that task to another day. *Expect* it moved.
+- [ ] 69.3 Drag a two-day company entry one week later. *Expect* both its days moved, and a sentence if somebody on it is booked then.
+- [ ] 69.4 Try to drag a project's bar. *Expect* nothing moves.
+- [ ] 69.5 On the iPhone, **Month**: hold a task for a moment, then drag it. *Expect* it moves; a quick swipe still scrolls the page.

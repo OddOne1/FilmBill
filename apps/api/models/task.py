@@ -1,7 +1,8 @@
 """Tasks of a project, and the log of the daily reminder that told people (N2).
 
 A task is a small piece of work with **one creator, one owner and at most one
-due date**. It belongs to a project (and optionally to one stop of it), never
+due date**. It belongs to a project (and optionally to one stop of it) or to
+no project at all, a general task, and never
 to a note or a document: the person who writes a note may *offer* to make a
 task from it, but the two are separate rows.
 
@@ -47,8 +48,9 @@ class ProjectTask(CompanyScoped, Base):
     __tablename__ = "project_tasks"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    project_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="RESTRICT"), nullable=False
+    #: NULL for a general task: one that belongs to no project (PL2).
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="RESTRICT"), nullable=True
     )
     stop_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("project_stops.id", ondelete="SET NULL"), nullable=True

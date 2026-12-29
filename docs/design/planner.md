@@ -1,6 +1,6 @@
 # Planner: one calendar and task list across projects
 
-**Status: proposal (2026-12-28). Nothing is built. The questions in §6 are open.** Mathias's ask: an overall calendar and task manager that also works outside projects, where projects can be switched on to look at them, with equipment and personal bookings in one place. It adds to what exists and replaces nothing. Prompted by [mitracal.com](https://mitracal.com).
+**Status: approved. Mathias agreed all five questions in §6 (2026-12-29). PL1 built (D350, prompt 101), PL2 built (D351, prompt 102), PL3 built (D352, prompt 103), PL4 built (D353, prompt 104), calendar feed included; PL5 built (D354, prompt 105) without the week view with hours, which stays for later (§6, question 5).** Mathias's ask: an overall calendar and task manager that also works outside projects, where projects can be switched on to look at them, with equipment and personal bookings in one place. It adds to what exists and replaces nothing. Prompted by [mitracal.com](https://mitracal.com).
 
 Confidence tags: **[Certain]** read in this repo or the named source; **[Likely]** strong reference; **[Guessing]** filling a gap.
 
@@ -95,7 +95,7 @@ Mitra could also run **beside** FilmBill today and subscribe to FilmBill's calen
 
 Every slice works on a phone (rules P1–P12), has a cross-company 404 test for new routes, and raises the CI floors.
 
-## 6. Open questions
+## 6. Questions (all agreed, 2026-12-29)
 
 1. A **Planner** item in the sidebar, keeping the dashboard widgets? Recommended: yes.
 2. One **company entry** for everything without a project, where booked people and equipment count as not available? Recommended: yes.

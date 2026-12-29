@@ -8449,6 +8449,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/planner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Planner
+         * @description The projects and layers this person can switch on and off.
+         */
+        get: operations["get_planner"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Entry */
+        post: operations["create_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/entries/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Options */
+        get: operations["get_entry_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/entries/{company_entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Entry */
+        get: operations["get_entry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Entry */
+        patch: operations["update_entry"];
+        trace?: never;
+    };
+    "/planner/entries/{company_entry_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Entry */
+        post: operations["move_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/entries/{company_entry_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Entry */
+        post: operations["remove_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Planner Events
+         * @description What happens between two dates (at most 62 days apart) over every
+         *     project that is not switched off. A layer the person may not open stays
+         *     out, whatever is asked for.
+         */
+        get: operations["get_planner_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects": {
         parameters: {
             query?: never;
@@ -11738,6 +11866,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All Tasks
+         * @description Every open task of the company and the newest ticked-off ones, for the
+         *     planner. Tasks of archived projects are left out.
+         */
+        get: operations["all_tasks_tasks_get"];
+        put?: never;
+        /**
+         * Create Any Task
+         * @description A new task for a project, or (without `project_id`) a general one.
+         */
+        post: operations["create_any_task_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/mine": {
         parameters: {
             query?: never;
@@ -11752,6 +11905,91 @@ export interface paths {
         get: operations["my_tasks_tasks_mine_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All Task People */
+        get: operations["all_task_people_tasks_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Any Task */
+        patch: operations["update_any_task_tasks__task_id__patch"];
+        trace?: never;
+    };
+    "/tasks/{task_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Any Done */
+        post: operations["mark_any_done_tasks__task_id__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Any Task */
+        post: operations["delete_any_task_tasks__task_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen Any */
+        post: operations["reopen_any_tasks__task_id__reopen_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12609,6 +12847,19 @@ export interface components {
              * @default false
              */
             two_factor_required: boolean;
+        };
+        /**
+         * AllTasks
+         * @description Every task of the company the caller may read, for the planner.
+         */
+        AllTasks: {
+            /**
+             * More Done
+             * @default false
+             */
+            more_done: boolean;
+            /** Tasks */
+            tasks: components["schemas"]["TaskResponse"][];
         };
         /** AlternativeCreate */
         AlternativeCreate: {
@@ -15550,7 +15801,7 @@ export interface components {
         /** CalendarCategoriesWrite */
         CalendarCategoriesWrite: {
             /** Categories */
-            categories?: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
+            categories?: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "entries" | "due_dates")[];
         };
         /** CalendarConnectionOut */
         CalendarConnectionOut: {
@@ -15673,7 +15924,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "day" | "my_day" | "invoice_due" | "quote_expires" | "crew_day" | "gear_day";
+            kind: "day" | "my_day" | "invoice_due" | "quote_expires" | "crew_day" | "gear_day" | "task_due" | "entry";
             /** Label */
             label: string;
             /** Link */
@@ -15686,6 +15937,8 @@ export interface components {
             quantity?: number | null;
             /** Status */
             status?: string | null;
+            /** Subject Id */
+            subject_id?: string | null;
         };
         /** CalendarFeedCreated */
         CalendarFeedCreated: {
@@ -15716,7 +15969,7 @@ export interface components {
         /** CalendarProjectChoice */
         CalendarProjectChoice: {
             /** Categories */
-            categories: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
+            categories: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "entries" | "due_dates")[];
             /**
              * Mode
              * @enum {string}
@@ -15738,14 +15991,14 @@ export interface components {
         /** CalendarSettings */
         CalendarSettings: {
             /** Available */
-            available: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
+            available: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "entries" | "due_dates")[];
             /**
              * Calendar Feeds
              * @default []
              */
             calendar_feeds: components["schemas"]["CalendarFeedInfo"][];
             /** Categories */
-            categories: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
+            categories: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "entries" | "due_dates")[];
             feed?: components["schemas"]["CalendarFeedInfo"] | null;
             /**
              * Feed Calendars
@@ -19224,6 +19477,129 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** EntryDevice */
+        EntryDevice: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Owned */
+            owned: number;
+        };
+        /** EntryGear */
+        EntryGear: {
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /**
+             * Quantity
+             * @default 1
+             */
+            quantity: number;
+        };
+        /** EntryItem */
+        EntryItem: {
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Name */
+            name: string;
+            /** Owned */
+            owned: number;
+            /** Quantity */
+            quantity: number;
+        };
+        /**
+         * EntryMove
+         * @description PL5: how many days later (negative: earlier) the whole entry moves.
+         */
+        EntryMove: {
+            /** Days */
+            days: number;
+        };
+        /**
+         * EntryOptions
+         * @description Who and what can be put on an entry.
+         */
+        EntryOptions: {
+            /** Equipment */
+            equipment: components["schemas"]["EntryDevice"][];
+            /** People */
+            people: components["schemas"]["EntryPerson"][];
+        };
+        /** EntryPerson */
+        EntryPerson: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** EntryResponse */
+        EntryResponse: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Equipment */
+            equipment: components["schemas"]["EntryItem"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note?: string | null;
+            /** People */
+            people: components["schemas"]["EntryPerson"][];
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Title */
+            title: string;
+        };
+        /** EntrySaved */
+        EntrySaved: {
+            entry: components["schemas"]["EntryResponse"];
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * EntryWrite
+         * @description A company entry as saved: everything it holds, not only what changed.
+         */
+        EntryWrite: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Equipment */
+            equipment?: components["schemas"]["EntryGear"][];
+            /** Note */
+            note?: string | null;
+            /** People */
+            people?: string[];
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Title */
+            title: string;
+        };
         /**
          * EquipmentListMail
          * @description What the send window needs to know about a project's equipment list (DD7).
@@ -20531,14 +20907,12 @@ export interface components {
         };
         /**
          * GearHolder
-         * @description A booking that holds the device: which project, which strip.
+         * @description What holds the device: a booking (which project, which strip) or a
+         *     company entry (`entry_id`; its title is in `project_name`).
          */
         GearHolder: {
-            /**
-             * Block Id
-             * Format: uuid
-             */
-            block_id: string;
+            /** Block Id */
+            block_id?: string | null;
             /**
              * Booking Id
              * Format: uuid
@@ -20549,11 +20923,10 @@ export interface components {
              * @default []
              */
             dates: string[];
-            /**
-             * Project Id
-             * Format: uuid
-             */
-            project_id: string;
+            /** Entry Id */
+            entry_id?: string | null;
+            /** Project Id */
+            project_id?: string | null;
             /** Project Name */
             project_name: string;
             /** Project Number */
@@ -20775,6 +21148,24 @@ export interface components {
              * Format: date
              */
             worst_day: string;
+        };
+        /**
+         * GeneralTaskCreate
+         * @description A new task from the planner: for a project, or for none.
+         */
+        GeneralTaskCreate: {
+            /** Details */
+            details?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Owner Id */
+            owner_id?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Title */
+            title: string;
         };
         /** GoogleStart */
         GoogleStart: {
@@ -23717,13 +24108,10 @@ export interface components {
              * @default false
              */
             overdue: boolean;
-            /**
-             * Project Id
-             * Format: uuid
-             */
-            project_id: string;
+            /** Project Id */
+            project_id?: string | null;
             /** Project Name */
-            project_name: string;
+            project_name?: string | null;
             /** Title */
             title: string;
         };
@@ -25539,6 +25927,42 @@ export interface components {
             /** Picks */
             picks: components["schemas"]["PickIn"][];
         };
+        /** PlannerEvents */
+        PlannerEvents: {
+            /** Events */
+            events: components["schemas"]["CalendarEvent"][];
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** PlannerProject */
+        PlannerProject: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Project Number */
+            project_number: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * PlannerSetup
+         * @description What the page can offer this person.
+         */
+        PlannerSetup: {
+            /**
+             * Can Edit Entries
+             * @default false
+             */
+            can_edit_entries: boolean;
+            /** Layers */
+            layers: ("days" | "crew" | "gear" | "due" | "tasks" | "entries")[];
+            /** Projects */
+            projects: components["schemas"]["PlannerProject"][];
+        };
         /**
          * PreviewRequest
          * @description An UNSAVED layout: the editor previews what is on screen.
@@ -25628,13 +26052,13 @@ export interface components {
         /** ProjectCalendarSync */
         ProjectCalendarSync: {
             /** Available */
-            available: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
+            available: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "entries" | "due_dates")[];
             /** Categories */
-            categories: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
+            categories: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "entries" | "due_dates")[];
             /** Effective */
-            effective: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
+            effective: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "entries" | "due_dates")[];
             /** Global Categories */
-            global_categories: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
+            global_categories: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "entries" | "due_dates")[];
             /**
              * Mode
              * @enum {string}
@@ -25653,7 +26077,7 @@ export interface components {
         /** ProjectCalendarSyncWrite */
         ProjectCalendarSyncWrite: {
             /** Categories */
-            categories?: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "due_dates")[];
+            categories?: ("strips" | "days" | "my_bookings" | "crew" | "equipment" | "entries" | "due_dates")[];
             /**
              * Mode
              * @enum {string}
@@ -28402,11 +28826,10 @@ export interface components {
              */
             overdue: boolean;
             owner?: components["schemas"]["TaskPerson"] | null;
-            /**
-             * Project Id
-             * Format: uuid
-             */
-            project_id: string;
+            /** Project Id */
+            project_id?: string | null;
+            /** Project Name */
+            project_name?: string | null;
             /** Status */
             status: string;
             /** Stop Id */
@@ -45382,6 +45805,279 @@ export interface operations {
             };
         };
     };
+    get_planner: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerSetup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_entry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntrySaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_entry_options: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryOptions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_entry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                company_entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_entry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                company_entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntrySaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_entry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                company_entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntrySaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_entry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                company_entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_planner_events: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+                /** @description The layers to show; all when left out */
+                layer?: ("days" | "crew" | "gear" | "due" | "tasks" | "entries")[] | null;
+                /** @description Projects that are switched off */
+                hide?: string[];
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_projects_projects_get: {
         parameters: {
             query?: {
@@ -52157,6 +52853,72 @@ export interface operations {
             };
         };
     };
+    all_tasks_tasks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllTasks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_any_task_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneralTaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     my_tasks_tasks_mine_get: {
         parameters: {
             query?: {
@@ -52179,6 +52941,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyTasks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    all_task_people_tasks_people_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskPeople"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_any_task_tasks__task_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_any_done_tasks__task_id__done_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_any_task_tasks__task_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_any_tasks__task_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
                 };
             };
             /** @description Validation Error */

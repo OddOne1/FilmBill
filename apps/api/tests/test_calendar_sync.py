@@ -115,11 +115,11 @@ def plan(pg_client, world):
 @pytest.mark.parametrize(
     "role,expected",
     [
-        ("owner", ["strips", "days", "crew", "equipment", "due_dates"]),
-        ("producer", ["strips", "days", "crew", "equipment", "due_dates"]),
-        ("accountant", ["crew", "equipment", "due_dates"]),
+        ("owner", ["strips", "days", "crew", "equipment", "entries", "due_dates"]),
+        ("producer", ["strips", "days", "crew", "equipment", "entries", "due_dates"]),
+        ("accountant", ["crew", "equipment", "entries", "due_dates"]),
         # Staff may open the equipment list (devices.view) but not the crew list or any project planning.
-        ("staff", ["equipment"]),
+        ("staff", ["equipment", "entries"]),
     ],
 )
 def test_a_person_can_choose_only_what_their_role_may_see(pg_client, world, role, expected):
@@ -130,7 +130,7 @@ def test_a_category_the_role_does_not_allow_is_not_stored_as_chosen(pg_client, w
     # The staff member holds no project-planning permission: asking for strips is dropped.
     saved = _set_categories(pg_client, world, ["strips", "days", "due_dates"], role="staff")
     assert saved["categories"] == []
-    assert saved["available"] == ["equipment"]
+    assert saved["available"] == ["equipment", "entries"]
 
 
 def test_without_a_choice_everything_the_role_allows_is_on(pg_client, world):
@@ -443,7 +443,7 @@ def crew(pg_client, world, plan):
 
 
 def test_a_crew_member_chooses_my_bookings_and_gets_their_own_days(pg_client, world, plan, crew):
-    assert _settings(pg_client, world, "staff")["available"] == ["my_bookings", "equipment"]
+    assert _settings(pg_client, world, "staff")["available"] == ["my_bookings", "equipment", "entries"]
     events = _events(pg_client, _make_feed(pg_client, world, "staff")["url"])
     uids = sorted(str(e["UID"]) for e in events)
     assert len(uids) == 3, uids  # two booked days and one scheduled day

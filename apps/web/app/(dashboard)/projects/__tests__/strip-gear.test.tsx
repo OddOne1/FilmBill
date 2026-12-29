@@ -792,6 +792,18 @@ describe('Gear → Planner', () => {
     expect(within(row).getAllByTestId('gear-planner-cell')[0].dataset.light).toBe('amber')
   })
 
+  it('a company entry that holds the device is named as one and opens in the Planner', async () => {
+    const away = { ...HOLDER, booking_id: 'e-row', project_id: null, block_id: null, entry_id: 'e1', project_name: 'Office closed', strip_name: '' }
+    routeGets([{ ...LIGHT, days: [day('2026-07-06', { owned: 2, booked: 2, available: 0, holders: [away] })] }])
+    render(<GearPlanner categories={['Light']} />)
+    const [row] = await screen.findAllByTestId('gear-planner-row')
+    fireEvent.click(within(row).getAllByTestId('gear-planner-cell')[0])
+    const [entry] = within(screen.getByTestId('gear-day-popup')).getAllByTestId('gear-popup-entry')
+    expect(entry).toHaveTextContent('Office closed')
+    expect(entry).toHaveTextContent('Company entry')
+    expect(within(entry).getByTestId('gear-popup-strip-link')).toHaveAttribute('href', '/planner?entry=e1')
+  })
+
   it('hover says it in a sentence; a click opens that day’s bookings with a link to the strip', async () => {
     render(<GearPlanner categories={['Camera', 'Light']} />)
     const rows = await screen.findAllByTestId('gear-planner-row')

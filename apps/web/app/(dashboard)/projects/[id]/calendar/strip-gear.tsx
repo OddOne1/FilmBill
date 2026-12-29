@@ -1152,7 +1152,9 @@ export function OverbookingDialog({
                     <ul data-testid="gear-overbooking-held-by" className="mt-2 space-y-1 text-text-secondary">
                       {warning.held_by.map((holder) => (
                         <li key={holder.booking_id}>
-                          {t('sg.holder', { project: holder.project_name, strip: holder.strip_name, dates: holder.dates.map((d) => dayLabel(d)).join(', '), status: statusWord(t, holder.status), qty: holder.quantity })}
+                          {holder.entry_id
+                            ? t('sg.holderEntry', { title: holder.project_name, dates: holder.dates.map((d) => dayLabel(d)).join(', '), qty: holder.quantity })
+                            : t('sg.holder', { project: holder.project_name, strip: holder.strip_name, dates: holder.dates.map((d) => dayLabel(d)).join(', '), status: statusWord(t, holder.status), qty: holder.quantity })}
                         </li>
                       ))}
                     </ul>

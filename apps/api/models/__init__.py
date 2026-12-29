@@ -54,6 +54,7 @@ from .location import HotelStay, Location, LocationAttachment, ProjectLocation, 
 from .document_design import DocumentAsset, DocumentLayout, DocumentLayoutAssignment, DocumentTheme, DocumentThemeFavourite
 from .call_sheet import CallSheet, CallSheetEvent, CallSheetRevision
 from .call_sheet_approval import CallSheetApproval, CallSheetDelivery
+from .company_entry import CompanyEntry, CompanyEntryGear, CompanyEntryPerson
 from .crew_link import CrewLink, CrewLinkEvent
 from .dunning import DunningNotice, DunningSettings
 from .recurring import RecurringInvoice

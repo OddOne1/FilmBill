@@ -189,6 +189,7 @@ def get_calendar(
                 status=e.status,
                 person=e.person,
                 quantity=e.quantity,
+                subject_id=e.subject_id,
             )
             for e in found
         ]

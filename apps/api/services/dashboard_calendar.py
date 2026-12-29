@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..models.catalog import Item
@@ -66,6 +67,9 @@ class Event:
     person: Optional[str] = None
     #: `gear_day`: how many.
     quantity: Optional[int] = None
+    #: Who or what: the person of a `crew_day` (only with names), the device
+    #: of a `gear_day`. What the planner's timeline makes its rows from.
+    subject_id: Optional[uuid.UUID] = None
 
 
 class CalendarNotAllowed(Exception):
@@ -122,7 +126,18 @@ def layers_for(membership, preset: str, *, days: bool = True, due: bool = True) 
     return layers
 
 
-def _project_days(db: Session, membership, start: date, end: date, project_id) -> list[Event]:
+def only_projects(query, column, project_id, hidden=()):
+    """Narrow a layer to one project, or leave out the ones switched off in
+    the planner. A row without a project (a document can have none) stays
+    when projects are only switched off."""
+    if project_id is not None:
+        query = query.filter(column == project_id)
+    if hidden:
+        query = query.filter(or_(column.is_(None), column.notin_(list(hidden))))
+    return query
+
+
+def _project_days(db: Session, membership, start: date, end: date, project_id, hidden=()) -> list[Event]:
     query = (
         scoped(db.query(ProjectDay, Project.name), membership)
         .join(Project, Project.id == ProjectDay.project_id)
@@ -134,8 +149,7 @@ def _project_days(db: Session, membership, start: date, end: date, project_id) -
             Project.status != "archived",
         )
     )
-    if project_id is not None:
-        query = query.filter(ProjectDay.project_id == project_id)
+    query = only_projects(query, ProjectDay.project_id, project_id, hidden)
     seen: set[tuple] = set()
     out = []
     for day, name in query.order_by(ProjectDay.date, Project.name).all():
@@ -147,13 +161,15 @@ def _project_days(db: Session, membership, start: date, end: date, project_id) -
     return out
 
 
-def _own_days(db: Session, membership, start: date, end: date, project_id) -> list[Event]:
+def _own_days(db: Session, membership, start: date, end: date, project_id, hidden=()) -> list[Event]:
     party = team_crew_service.linked_contact(db, membership.company_id, membership.user.id)
     if party is None or not party.is_crew:
         return []
     out = []
     for entry in team_crew_service.my_schedule(db, membership.company_id, party.id):
         if project_id is not None and entry.assignment.project_id != project_id:
+            continue
+        if entry.assignment.project_id in hidden:
             continue
         for day in entry.days:
             if start <= day.date <= end and day.day_type != _NOT_A_WORKING_DAY:
@@ -163,14 +179,12 @@ def _own_days(db: Session, membership, start: date, end: date, project_id) -> li
     return out
 
 
-def _due(db: Session, membership, start: date, end: date, project_id, today: date) -> list[Event]:
+def _due(db: Session, membership, start: date, end: date, project_id, today: date, hidden=()) -> list[Event]:
     out: list[Event] = []
 
     def base(types):
         query = scoped(db.query(Document), membership).filter(Document.type.in_(types), Document.is_active.is_(True))
-        if project_id is not None:
-            query = query.filter(Document.project_id == project_id)
-        return query
+        return only_projects(query, Document.project_id, project_id, hidden)
 
     if membership.can("invoices.view"):
         rows = base((inv.INVOICE,)).filter(Document.status != "draft", Document.due_date >= start, Document.due_date <= end).all()
@@ -198,7 +212,9 @@ def _due(db: Session, membership, start: date, end: date, project_id, today: dat
     return out
 
 
-def _crew_days(db: Session, membership, start: date, end: date, project_id, show_names: bool) -> list[Event]:
+def _crew_days(
+    db: Session, membership, start: date, end: date, project_id, show_names: bool, hidden=(), limit: int = MAX_EVENTS
+) -> list[Event]:
     """Everybody's scheduled and booked days. Declined and cancelled bookings
     and retired strips and days are left out. Needs `parties.view` (D134);
     the caller has checked."""
@@ -213,9 +229,8 @@ def _crew_days(db: Session, membership, start: date, end: date, project_id, show
         CrewAssignmentDay.date <= end,
         CrewAssignment.status.in_(OCCUPYING_STATUSES),
     )
-    if project_id is not None:
-        query = query.filter(CrewAssignment.project_id == project_id)
-    rows = query.order_by(CrewAssignmentDay.date).limit(MAX_EVENTS).all()
+    query = only_projects(query, CrewAssignment.project_id, project_id, hidden)
+    rows = query.order_by(CrewAssignmentDay.date).limit(limit).all()
     if not rows:
         return []
     cid = membership.company_id
@@ -258,12 +273,13 @@ def _crew_days(db: Session, membership, start: date, end: date, project_id, show
                 assignment.project_id,
                 assignment.status,
                 names.get(assignment.party_id) if show_names else None,
+                subject_id=assignment.party_id if show_names else None,
             )
         )
     return out
 
 
-def _gear_days(db: Session, membership, start: date, end: date, project_id) -> list[Event]:
+def _gear_days(db: Session, membership, start: date, end: date, project_id, hidden=(), limit: int = MAX_EVENTS) -> list[Event]:
     """Equipment bookings by day: the item, how many, and for which project.
     Cancelled bookings and retired days are left out. Needs `devices.view`;
     the caller has checked."""
@@ -278,9 +294,8 @@ def _gear_days(db: Session, membership, start: date, end: date, project_id) -> l
         GearBookingDay.date <= end,
         GearBooking.status.in_(HOLDING_STATUSES),
     )
-    if project_id is not None:
-        query = query.filter(GearBooking.project_id == project_id)
-    rows = query.order_by(GearBookingDay.date).limit(MAX_EVENTS).all()
+    query = only_projects(query, GearBooking.project_id, project_id, hidden)
+    rows = query.order_by(GearBookingDay.date).limit(limit).all()
     if not rows:
         return []
     cid = membership.company_id
@@ -308,6 +323,7 @@ def _gear_days(db: Session, membership, start: date, end: date, project_id) -> l
                 booking.status,
                 None,
                 booking.quantity,
+                subject_id=booking.device_id,
             )
         )
     return out
