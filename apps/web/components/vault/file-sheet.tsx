@@ -218,7 +218,7 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
             <div className="space-y-4">
               {preview.data?.url && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={resolveApiMediaUrl(preview.data.url) ?? undefined} alt={file.name} className="max-h-72 w-full rounded-lg border border-border object-contain" />
+                <img src={resolveApiMediaUrl(preview.data.url) ?? undefined} data-document alt={file.name} className="max-h-72 w-full rounded-lg border border-border object-contain" />
               )}
 
               <div className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
