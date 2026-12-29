@@ -6,7 +6,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Category = Literal["strips", "days", "my_bookings", "crew", "equipment", "due_dates"]
+Category = Literal["strips", "days", "my_bookings", "crew", "equipment", "entries", "due_dates"]
 #: What an address shows: `choice` (the person's own choices) or one of the dashboard's calendars.
 FeedCalendar = Literal["choice", "company", "projects", "people", "equipment", "mine"]
 

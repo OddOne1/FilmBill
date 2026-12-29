@@ -10,6 +10,7 @@ from datetime import date
 
 from apps.api.models.company import CompanyRole
 from apps.api.models.company_entry import CompanyEntry
+from apps.api.services import calendar_feed_service as feed
 from apps.api.services import crew_assignment_service, gear_booking_service
 
 from .company_factories import auth_headers, make_company, make_crew_assignment, make_device, make_party
@@ -36,6 +37,10 @@ def _make(client, world, expect=201, user=None, **fields):
 
 def _ana(world):
     return make_party(world["db"], world["company"], name="Ana", is_crew=True)
+
+
+def _membership(world):
+    return feed.membership_for(world["db"], world["owner"].id, world["company"].id)
 
 
 def _events(client, world, user=None, **params):
@@ -125,3 +130,14 @@ def test_another_companys_people_and_equipment_cannot_be_put_on_an_entry(pg_clie
     _make(pg_client, world, people=[theirs], expect=404)
     _make(pg_client, world, equipment=[(camera, 1)], expect=404)
     assert world["db"].query(CompanyEntry).count() == 0
+
+
+def test_the_calendar_feed_holds_entries_only_when_chosen_and_names_nobody(pg_client, world):
+    ana = _ana(world)
+    _make(pg_client, world, title="Office closed", people=[ana], note="Keys with Ana")
+    membership = _membership(world)
+    today = date(2026, 6, 1)
+    assert not [e for e in feed.collect(world["db"], membership, today=today) if e.category == "entries"]
+    found = [e for e in feed.collect(world["db"], membership, today=today, calendar="company") if e.category == "entries"]
+    assert [(e.summary, e.start, e.end) for e in found] == [("Office closed", date(2026, 6, 3), date(2026, 6, 4))]
+    assert "Ana" not in found[0].summary + found[0].description

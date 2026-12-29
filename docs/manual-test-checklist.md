@@ -503,4 +503,5 @@ Do this on the iPhone and on the computer. You need two other people in the comp
 - [ ] 59.3 Open that project's strip. *Expect* the usual clash warning on the person, naming the entry.
 - [ ] 59.4 Add an entry with all pieces of one camera. Book that camera on a strip those days. *Expect* the overbooking warning naming the entry. The booking still saves.
 - [ ] 59.5 Open the entry from the calendar, **Remove entry**. *Expect* both warnings gone.
-- [ ] 59.6 On the iPhone, add an entry. *Expect* the form as a sheet from the bottom, nothing cut off.
+- [ ] 59.6 **Settings → Calendars**: tick **Company entries**. *Expect* the entry in your subscribed calendar (title only), after the calendar app refreshes.
+- [ ] 59.7 On the iPhone, add an entry. *Expect* the form as a sheet from the bottom, nothing cut off.

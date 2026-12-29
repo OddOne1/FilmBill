@@ -132,7 +132,7 @@ export function ProjectCalendarSync({ projectId }: { projectId: string }) {
 
           {mode === 'only' && (
             <div className="ml-6">
-              <CategoryList name="project" available={data.available} chosen={chosen} onChange={setChosen} disabled={busy} />
+              <CategoryList name="project" available={data.available.filter((c) => c !== 'entries')} chosen={chosen} onChange={setChosen} disabled={busy} />
             </div>
           )}
 

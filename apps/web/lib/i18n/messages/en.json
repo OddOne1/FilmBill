@@ -6333,5 +6333,7 @@
   "pn.entry.removeFailed": "The entry could not be removed. Try again.",
   "pn.entry.loadFailed": "This entry could not be opened. It may have been removed.",
   "sg.holderEntry": "{title} · company entry · {dates} · {qty}",
-  "gpl.openEntry": "Open the entry"
+  "gpl.openEntry": "Open the entry",
+  "cal.cat.entries": "Company entries",
+  "cal.cat.entries.hint": "Office closed, maintenance and other entries from the Planner. Titles only."
 }

@@ -12,8 +12,9 @@ person already may see:
 * `my_bookings` — the person's own crew bookings (their login is linked to a
   crew contact);
 * `crew` — everybody's scheduled and booked days, with their names
-  (`parties.view`); `equipment` — equipment bookings (`devices.view`) (COMP2).
-  Both are **opt-in**: a person who never chose gets neither, so a feed or a
+  (`parties.view`); `equipment` — equipment bookings (`devices.view`) (COMP2);
+  `entries` — company entries (`entries.view`, PL4b), their titles only.
+  All three are **opt-in**: a person who never chose gets neither, so a feed or a
   connected calendar that existed before does not suddenly fill up;
 * `due_dates` — invoice due dates (`invoices.view`) and quote expiry
   (`quotes.view`).
@@ -44,16 +45,17 @@ MY_BOOKINGS = "my_bookings"
 DUE_DATES = "due_dates"
 CREW = "crew"
 EQUIPMENT = "equipment"
+ENTRIES = "entries"
 #: In the order the screen shows them.
-CATEGORIES = (STRIPS, DAYS, MY_BOOKINGS, CREW, EQUIPMENT, DUE_DATES)
+CATEGORIES = (STRIPS, DAYS, MY_BOOKINGS, CREW, EQUIPMENT, ENTRIES, DUE_DATES)
 #: Not on until a person switches them on (see the module text).
-OPT_IN = (CREW, EQUIPMENT)
+OPT_IN = (CREW, EQUIPMENT, ENTRIES)
 
 #: The feed that follows the person's own choices; every other feed is one of
 #: the dashboard's calendars (COMP2) and shows what that calendar shows.
 CHOICE = "choice"
 FEED_CALENDARS: dict[str, tuple[str, ...]] = {
-    "company": (STRIPS, DAYS, CREW, EQUIPMENT, DUE_DATES),
+    "company": (STRIPS, DAYS, CREW, EQUIPMENT, ENTRIES, DUE_DATES),
     "projects": (STRIPS, DAYS, DUE_DATES),
     "people": (CREW,),
     "equipment": (EQUIPMENT,),
@@ -77,6 +79,8 @@ def available(db: Session, membership) -> list[str]:
         out.append(CREW)
     if membership.can("devices.view"):
         out.append(EQUIPMENT)
+    if membership.can("entries.view"):
+        out.append(ENTRIES)
     if membership.can("invoices.view") or membership.can("quotes.view"):
         out.append(DUE_DATES)
     return out

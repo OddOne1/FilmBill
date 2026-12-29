@@ -6566,5 +6566,7 @@
   "pn.entry.removeFailed": "Der Termin konnte nicht entfernt werden. Bitte noch einmal versuchen.",
   "pn.entry.loadFailed": "Dieser Termin konnte nicht geöffnet werden. Vielleicht wurde er entfernt.",
   "sg.holderEntry": "{title} · Firmentermin · {dates} · {qty}",
-  "gpl.openEntry": "Termin öffnen"
+  "gpl.openEntry": "Termin öffnen",
+  "cal.cat.entries": "Firmentermine",
+  "cal.cat.entries.hint": "Büro geschlossen, Wartung und andere Termine aus dem Planer. Nur die Titel."
 }
