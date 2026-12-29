@@ -543,3 +543,9 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 - [ ] 69.3 Drag a two-day company entry one week later. *Expect* both its days moved, and a sentence if somebody on it is booked then.
 - [ ] 69.4 Try to drag a project's bar. *Expect* nothing moves.
 - [ ] 69.5 On the iPhone, **Month**: hold a task for a moment, then drag it. *Expect* it moves; a quick swipe still scrolls the page.
+
+## 75. Receipts: who paid, paid back, VAT rate (new, 2026-12-29; RC1b)
+- [ ] 75.1 Add a receipt without choosing **Who paid**. *Expect* a sentence asking for it.
+- [ ] 75.2 Add one paid with **Own money**. Owner: open it and tick **Paid back to the person**. *Expect* the chip **Paid back**, today's date, and no **Delete receipt** button.
+- [ ] 75.3 Owner: on an open receipt, pick **20 %** under **VAT rate**. *Expect* the net amount filled in (24,90 gives 20,75). Type over it. *Expect* your number stays.
+- [ ] 75.4 Tax advisor login: **Finance → Receipts**. *Expect* every receipt, no **Add receipt** button, and nothing to change on a receipt.

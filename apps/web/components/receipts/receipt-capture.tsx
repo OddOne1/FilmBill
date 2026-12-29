@@ -63,6 +63,7 @@ export function ReceiptCapture() {
     if (!file) return setError(t('receipts.error.noFile'))
     if (!project) return setError(t('receipts.error.noProject'))
     if (!amount.trim()) return setError(t('receipts.error.noAmount'))
+    if (!paidBy) return setError(t('receipts.error.noPaidBy'))
     setBusy(true)
     setError(null)
     try {
@@ -142,7 +143,9 @@ export function ReceiptCapture() {
 
       <Labelled label={t('receipts.field.paidBy')} htmlFor="receipt-paid">
         <select id="receipt-paid" className={FIELD} value={paidBy} onChange={(e) => setPaidBy(e.target.value as PaidBy | '')}>
-          <option value="">{t('receipts.paid.none')}</option>
+          <option value="" disabled>
+            {t('receipts.paid.choose')}
+          </option>
           {PAID_BY.map((key) => (
             <option key={key} value={key}>
               {t(PAID_BY_LABEL[key])}

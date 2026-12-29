@@ -221,6 +221,7 @@ GET /quotes/{quote_id}/text-options
 GET /receipts
 GET /receipts/{receipt_id}
 GET /receipts/{receipt_id}/link
+GET /receipts/{receipt_id}/vat
 GET /recurring-invoices
 GET /setup/status
 GET /site-settings
@@ -644,6 +645,7 @@ POST /receipts
 POST /receipts/{receipt_id}/attach
 POST /receipts/{receipt_id}/book
 POST /receipts/{receipt_id}/done
+POST /receipts/{receipt_id}/paid-back
 POST /receipts/{receipt_id}/reopen
 POST /setup/create-superadmin
 POST /site-settings/favicon-upload

@@ -6,7 +6,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..core.money import Money
+from ..core.money import Money, Quantity
 
 ReceiptStatus = Literal["open", "filed", "done"]
 ReceiptPaidBy = Literal["company_card", "cash", "own_pocket"]
@@ -35,6 +35,10 @@ class ReceiptOut(BaseModel):
     uploaded_at: datetime
     uploaded_by_name: Optional[str] = None
     is_own: bool
+    #: Only for own money: the person was paid back.
+    paid_back: bool = False
+    paid_back_at: Optional[datetime] = None
+    can_mark_paid_back: bool = False
     original_name: str
     content_type: str
     size_bytes: int
@@ -85,6 +89,22 @@ class ReceiptBook(BaseModel):
 class ReceiptAttach(BaseModel):
     budget_id: uuid.UUID
     actual_id: uuid.UUID
+
+
+class ReceiptPaidBack(BaseModel):
+    paid_back: bool
+
+
+class ReceiptVatOption(BaseModel):
+    """The receipt's total split at one of the company's VAT rates. A suggestion: the person can type another net."""
+
+    rate: Quantity
+    net: Money
+    vat: Money
+
+
+class ReceiptVat(BaseModel):
+    options: list[ReceiptVatOption] = Field(default_factory=list)
 
 
 class ReceiptLink(BaseModel):

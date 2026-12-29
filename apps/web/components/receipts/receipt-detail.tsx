@@ -80,6 +80,7 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
 
   const canBook = !!meta.data?.can_book
   const canSetPaid = receipt.can_change || canBook
+  const paidDay = receipt.paid_back_at ? new Intl.DateTimeFormat(intl, { dateStyle: 'medium' }).format(new Date(receipt.paid_back_at)) : null
   const form = draft ?? {
     amount: receipt.amount,
     project: receipt.project_id ?? 'none',
@@ -105,7 +106,10 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
 
   function save(event: React.FormEvent) {
     event.preventDefault()
-    const body = receipt!.can_change
+    // Once paid back, only the note can still be changed (the server refuses the rest).
+    const body = receipt!.paid_back
+      ? { note: form.note }
+      : receipt!.can_change
       ? {
           amount: toWireAmount(form.amount),
           project_id: form.project === 'none' ? null : form.project,
@@ -158,9 +162,16 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
               <Labelled label={t('receipts.field.note')} htmlFor="edit-note">
                 <input id="edit-note" className={FIELD} value={form.note} maxLength={2000} onChange={(e) => set({ note: e.target.value })} />
               </Labelled>
-              <Labelled label={t('receipts.field.paidBy')} htmlFor="edit-paid">
-                <select id="edit-paid" className={FIELD} value={form.paidBy} onChange={(e) => set({ paidBy: e.target.value as PaidBy | '' })}>
-                  <option value="">{t('receipts.paid.none')}</option>
+              <Labelled label={t('receipts.field.paidBy')} hint={receipt.paid_back ? t('receipts.paidBack.locked') : undefined} htmlFor="edit-paid">
+                <select
+                  id="edit-paid"
+                  className={FIELD}
+                  value={form.paidBy}
+                  disabled={receipt.paid_back}
+                  title={receipt.paid_back ? t('receipts.paidBack.locked') : undefined}
+                  onChange={(e) => set({ paidBy: e.target.value as PaidBy | '' })}
+                >
+                  <option value="" disabled>{t('receipts.paid.choose')}</option>
                   {PAID_BY.map((key) => (
                     <option key={key} value={key}>{t(PAID_BY_LABEL[key])}</option>
                   ))}
@@ -174,6 +185,25 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
             <p className="text-sm text-text-secondary">{receipt.note || t('receipts.closedHint')}</p>
           )}
         </form>
+
+        {receipt.paid_by === 'own_pocket' && (receipt.can_mark_paid_back || paidDay) && (
+          <div className="rounded-lg border border-border bg-bg-secondary p-4">
+            {receipt.can_mark_paid_back ? (
+              <label className="flex min-h-[44px] items-center gap-2 text-sm text-text-primary">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={!!receipt.paid_back}
+                  disabled={busy}
+                  title={busy ? t('receipts.saving') : undefined}
+                  onChange={(e) => void run(() => receiptsApi.paidBack(receipt.id, e.target.checked), t('receipts.updated'))}
+                />
+                {t('receipts.paidBack.tick')}
+              </label>
+            ) : null}
+            {paidDay && <p className="text-xs text-text-tertiary">{t('receipts.paidBack.on', { date: paidDay })}</p>}
+          </div>
+        )}
 
         {error && <p role="alert" className="text-sm text-status-error">{error}</p>}
 

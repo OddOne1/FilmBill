@@ -29,7 +29,9 @@ def s3(world, monkeypatch):  # noqa: F811 - after `world`, so it replaces pg_cli
 
 
 def _upload(client, world, role="staff", *, data=None, filename="receipt.png", amount="24.90", project=True, expect=201, **form):
-    body = {"amount": amount, **form}
+    # `paid_by=None` leaves the field out of the form.
+    body = {"amount": amount, "paid_by": "company_card", **form}
+    body = {k: v for k, v in body.items() if v is not None}
     if project:
         body["project_id"] = world["project"]["id"] if project is True else str(project)
     response = client.post(
@@ -102,7 +104,6 @@ def test_crew_see_only_their_own_and_people_with_budget_rights_see_all(pg_client
     for role in ("owner", "admin", "producer", "accountant"):
         assert {r["id"] for r in _list(pg_client, world, role)["items"]} == {mine["id"], theirs["id"]}, role
     assert _list(pg_client, world, "accountant")["can_book"] is False
-    assert pg_client.get("/receipts", headers=_h(world, "tax_advisor")).status_code == 404
     _upload(pg_client, world, "tax_advisor", expect=404)
     assert _list(pg_client, world, "stranger")["total"] == 0
 
@@ -120,10 +121,10 @@ def test_what_is_not_a_receipt_is_refused_and_stores_nothing(pg_client, world, s
 
 def test_another_companys_project_budget_and_cost_are_not_found(pg_client, world, s3):
     budget, section = _a_budget(pg_client, world)
-    body = {"amount": "3.00", "project_id": world["project"]["id"]}
+    body = {"amount": "3.00", "project_id": world["project"]["id"], "paid_by": "cash"}
     refused = pg_client.post("/receipts", headers=_h(world, "stranger"), files={"file": ("r.png", png())}, data=body)
     assert refused.status_code == 404, refused.text
-    theirs = pg_client.post("/receipts", headers=_h(world, "stranger"), files={"file": ("r.png", png())}, data={"amount": "3.00"})
+    theirs = pg_client.post("/receipts", headers=_h(world, "stranger"), files={"file": ("r.png", png())}, data={"amount": "3.00", "paid_by": "cash"})
     assert theirs.status_code == 201, theirs.text
     for verb, payload in (("book", _book_body(budget, section)), ("attach", {"budget_id": budget["id"], "actual_id": str(uuid.uuid4())})):
         answer = pg_client.post(f"/receipts/{theirs.json()['id']}/{verb}", headers=_h(world, "stranger"), json=payload)
@@ -241,6 +242,85 @@ def test_a_project_with_a_receipt_is_not_deleted(pg_client, world, s3):
     assert pg_client.delete(f"/receipts/{row['id']}", headers=_h(world, "staff")).status_code == 204
     assert pg_client.get(f"/projects/{other.id}/delete-check", headers=_h(world)).json()["can_delete"] is True
     assert pg_client.post(f"/projects/{other.id}/discard", headers=_h(world)).status_code == 200
+
+
+# ─── Who paid, paid back, the VAT split, the tax advisor ────────────────────
+
+
+def test_who_paid_must_be_filled_in(pg_client, world, s3):
+    refused = _upload(pg_client, world, paid_by=None, expect=422)
+    assert "who paid" in refused["detail"]
+    assert not [k for k in s3.objects if k.startswith("receipts/")]
+    row = _upload(pg_client, world)
+    cleared = pg_client.patch(f"/receipts/{row['id']}", headers=_h(world, "staff"), json={"paid_by": None})
+    assert cleared.status_code == 422, cleared.text
+
+
+def test_a_receipt_from_before_is_closed_only_after_saying_who_paid(pg_client, world, s3):
+    row = _upload(pg_client, world)
+    world["db"].get(Receipt, uuid.UUID(row["id"])).paid_by = None
+    world["db"].commit()
+    refused = _act(pg_client, world, row["id"], "done", expect=409)
+    assert "who paid" in refused["detail"]
+    assert pg_client.patch(f"/receipts/{row['id']}", headers=_h(world, "staff"), json={"paid_by": "cash"}).status_code == 200
+    assert _act(pg_client, world, row["id"], "done")["status"] == "done"
+
+
+def test_own_money_is_ticked_as_paid_back_by_somebody_who_books(pg_client, world, s3):
+    company = _upload(pg_client, world, data=png((3, 3, 3)))
+    _act(pg_client, world, company["id"], "paid-back", body={"paid_back": True}, expect=409)
+    row = _upload(pg_client, world, paid_by="own_pocket")
+    assert row["paid_back"] is False and row["can_mark_paid_back"] is False, "crew cannot tick their own"
+    for role in ("staff", "accountant", "tax_advisor"):
+        _act(pg_client, world, row["id"], "paid-back", role=role, body={"paid_back": True}, expect=404)
+
+    ticked = _act(pg_client, world, row["id"], "paid-back", body={"paid_back": True})
+    assert ticked["paid_back"] is True and ticked["paid_back_at"] and ticked["status"] == "open"
+    mine = pg_client.get(f"/receipts/{row['id']}", headers=_h(world, "staff")).json()
+    assert mine["paid_back"] is True and mine["can_change"] is False and mine["can_delete"] is False
+    # The money left the company for this amount: it can be neither changed nor removed while the tick is on.
+    assert pg_client.delete(f"/receipts/{row['id']}", headers=_h(world, "staff")).status_code == 409
+    for change in ({"amount": "1.00"}, {"paid_by": "cash"}):
+        refused = pg_client.patch(f"/receipts/{row['id']}", headers=_h(world, "producer"), json=change)
+        assert refused.status_code == 409 and "paid back" in refused.json()["detail"]
+    # A closed receipt can be ticked and unticked too.
+    _act(pg_client, world, row["id"], "done")
+    assert _act(pg_client, world, row["id"], "paid-back", body={"paid_back": False})["paid_back"] is False
+    assert _act(pg_client, world, row["id"], "paid-back", body={"paid_back": True})["paid_back"] is True
+
+
+def test_the_net_is_worked_out_from_the_companys_vat_rates(pg_client, world, s3):
+    row = _upload(pg_client, world, amount="24.90")
+    answer = pg_client.get(f"/receipts/{row['id']}/vat", headers=_h(world, "producer"))
+    assert answer.status_code == 200, answer.text
+    by_rate = {Decimal(o["rate"]): (o["net"], o["vat"]) for o in answer.json()["options"]}
+    assert by_rate[Decimal("20")] == ("20.75", "4.15")
+    assert by_rate[Decimal("10")] == ("22.64", "2.26")
+    assert by_rate[Decimal("0")] == ("24.90", "0.00")
+    assert all(Decimal(net) + Decimal(vat) == Decimal("24.90") for net, vat in by_rate.values())
+    for role in ("staff", "accountant", "tax_advisor"):
+        assert pg_client.get(f"/receipts/{row['id']}/vat", headers=_h(world, role)).status_code == 404
+
+
+def test_the_tax_advisor_sees_every_receipt_and_changes_nothing(pg_client, world, s3):
+    budget, section = _a_budget(pg_client, world)
+    row = _upload(pg_client, world, paid_by="own_pocket")
+    _act(pg_client, world, row["id"], "book", body=_book_body(budget, section))
+    advisor = _h(world, "tax_advisor")
+
+    listed = _list(pg_client, world, "tax_advisor")
+    assert [r["id"] for r in listed["items"]] == [row["id"]] and listed["sees_all"] and not listed["can_book"]
+    seen = pg_client.get(f"/receipts/{row['id']}", headers=advisor).json()
+    assert seen["amount"] == "24.90" and seen["paid_by"] == "own_pocket"
+    assert seen["cost"] is None, "the budget entry is budget data"
+    assert not (seen["can_change"] or seen["can_delete"] or seen["can_mark_paid_back"])
+    link = pg_client.get(f"/receipts/{row['id']}/link", headers=advisor)
+    assert link.status_code == 200 and pg_client.get(link.json()["url"]).status_code == 200
+
+    assert pg_client.patch(f"/receipts/{row['id']}", headers=advisor, json={"note": "x"}).status_code == 404
+    assert pg_client.delete(f"/receipts/{row['id']}", headers=advisor).status_code == 404
+    for verb, body in (("done", None), ("reopen", None), ("paid-back", {"paid_back": True})):
+        _act(pg_client, world, row["id"], verb, role="tax_advisor", body=body, expect=404)
 
 
 def test_a_receipt_reaches_the_real_object_store(pg_client, world, real_store):
