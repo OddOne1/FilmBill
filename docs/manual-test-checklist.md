@@ -469,6 +469,15 @@ Do this on the iPhone and on the computer. You need two other people in the comp
 - [ ] 53.5 In a project with shoot days, add a permit that runs out before the last shoot day. *Expect* an amber "Runs out before the last shoot day" line on the file, straight away.
 - [ ] 53.6 Open a document with two versions and change **Valid until**. *Expect* the date of the newest version changes (the versions list shows Version 2 first).
 
+## 54. Receipts (new, 2026-12-29; RC1)
+Do the upload on the iPhone, the booking on the computer. You need a second person with the staff role (or ask a colleague).
+- [ ] 54.1 Staff, iPhone: **Finance → Receipts → Add receipt → Take a photo**. Pick a project, type the total with a comma, choose **Own money**, **Save receipt**. *Expect* "Receipt saved", and it is in the list.
+- [ ] 54.2 Press **Save receipt** with nothing filled in. *Expect* a sentence saying what is missing.
+- [ ] 54.3 Staff: *Expect* only your own receipts. Owner: *Expect* everybody's.
+- [ ] 54.4 Owner: open the receipt, choose a budget line, type the net amount, **Book the cost**. *Expect* status **Booked** and the amount in the budget under Spent.
+- [ ] 54.5 Add one with **No project**, then **Mark as done without booking**. *Expect* it under **Booked and done**.
+- [ ] 54.6 Project → **Documents → Receipts**. *Expect* only that project's receipts.
+
 ## 55. Documents on contacts, and sending a document (new, 2026-12-29; V3 part a)
 - [ ] 55.1 Open a document in a project's **Quotes received**, link it to a contact (field **Contact** in its sheet), then open that contact → **Documents**. *Expect* the document there, with its folder. A person who cannot open that folder (e.g. staff, for a restricted one) sees nothing of it.
 - [ ] 55.2 On the contact's **Documents** tab press **Add a document**. *Expect* folders named by where they are ("Project › Permits"); choose a file, **Save document**. *Expect* it in the list, and in that folder under **Documents**, linked to the contact.

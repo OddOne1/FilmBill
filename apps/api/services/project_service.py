@@ -570,6 +570,11 @@ def delete_check(db: Session, project: Project) -> DeleteCheck:
     if vault_blocker:
         blockers.append(vault_blocker)
     keys += vault_service.project_file_keys(db, project)
+    from . import receipt_service
+
+    receipts_blocker = receipt_service.project_blocker(db, project)
+    if receipts_blocker:
+        blockers.append(receipts_blocker)
     return DeleteCheck(blockers=blockers, removes=removes, file_keys=keys)
 
 
