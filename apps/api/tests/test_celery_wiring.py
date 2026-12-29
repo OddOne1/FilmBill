@@ -170,7 +170,7 @@ def test_the_schedule_is_exactly_what_is_meant_to_be_scheduled(celery_app):
     assert set(celery_app.conf.beat_schedule) == {
         "tax-id-checks-run-due", "mail-log-prune", "recurring-invoices-run-due", "calendar-push-run-all",
         "callsheet-approvals-run-due",
-        "task-digest-run-due",
+        "task-digest-run-due", "vault-expiry-run",
     }
 
     # M1: the mail log's 90-day retention, daily, on the maintenance worker
@@ -192,6 +192,13 @@ def test_the_schedule_is_exactly_what_is_meant_to_be_scheduled(celery_app):
     digest = celery_app.conf.beat_schedule["task-digest-run-due"]
     assert digest["task"] == "task_digest.run_due" and digest["schedule"] == 900.0
     assert _queue_for(celery_app, "task_digest.run_due") == "maintenance"
+
+    # V2: documents that run out, hourly (a company's day starts at its own midnight),
+    # on the maintenance worker. The job itself is run through its registered name in
+    # `test_vault_expiry.py`.
+    vault = celery_app.conf.beat_schedule["vault-expiry-run"]
+    assert vault["task"] == "vault_expiry.run" and vault["schedule"] == 3600.0
+    assert _queue_for(celery_app, "vault_expiry.run") == "maintenance"
 
     entry = celery_app.conf.beat_schedule["tax-id-checks-run-due"]
     assert entry["task"] == "tax_id_checks.run_due"

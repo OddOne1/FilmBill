@@ -43,6 +43,9 @@ class NotificationType(str, PyEnum):
     #: N2. A task was assigned to you, or someone ticked off yours, or your
     #: daily task digest.
     task = "task"
+    #: V2. A document in Documents is about to run out, or has: "Insurance
+    #: certificate Hiscox expires in 7 days".
+    vault = "vault"
 
 
 class ActivityLog(Base):

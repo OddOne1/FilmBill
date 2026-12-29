@@ -10,6 +10,7 @@ import {
   Calculator,
   CalendarDays,
   FileText,
+  FolderOpen,
   Hash,
   LayoutTemplate,
   ScrollText,
@@ -115,6 +116,13 @@ const settingsNavGroups: SettingsNavItem[][] = [
       // Q1: the intro and closing text of a new quote. `quotes.edit`, the
       // key its endpoints enforce.
       permission: 'quotes.edit',
+    },
+    {
+      href: '/settings/documents',
+      label: 'settings.nav.documents',
+      icon: FolderOpen,
+      // V2: the kinds of document and their reminders. `vault.manage`, the key its endpoints enforce.
+      permission: 'vault.manage',
     },
     {
       href: '/settings/company/members',

@@ -115,6 +115,7 @@ const ROUTES = (ids) => [
   `/projects/${ids.project}?tab=documents&sub=quotes`,
   `/projects/${ids.project}?tab=documents&sub=files`,
   '/documents',
+  '/settings/documents',
   `/projects/${ids.project}/budgets/${ids.budget}`,
   '/quotes',
   `/quotes/${ids.quote}`,

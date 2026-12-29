@@ -17,9 +17,15 @@ Four tables, all company-scoped, none hard-deleted by an endpoint:
   change (a replacement is a new version); only its dates and note may be
   corrected.
 
-There is no `vault_kinds` table yet: a file's `kind` is one of `KINDS` below
-and V2 turns the list into data a company can edit. Expiry dates are stored on
-the version from the start; the reminders are V2.
+Two more tables came with V2:
+
+* `vault_kinds` — what kinds of document a company keeps (Permit, Insurance …),
+  data and not code: whether the kind asks for a "valid until" date, the days
+  before it that a reminder is due, and whether admins are told as well. A
+  company's rows are seeded from `KINDS` below the first time they are asked
+  for; a file's `kind` is the row's `key`.
+* `vault_expiry_notices` — which reminder went to whom for which version, so
+  the nightly job can run any number of times and tell a person once.
 """
 
 import uuid
@@ -77,6 +83,12 @@ KINDS: tuple[tuple[str, bool], ...] = (
 )
 KIND_KEYS = tuple(k for k, _ in KINDS)
 KINDS_WITH_EXPIRY = frozenset(k for k, e in KINDS if e)
+
+#: Days before the end that a reminder is due, 0 meaning the day itself
+#: (SCOPE D338; Mathias asked for 60, 30, 7, the day and once after).
+DEFAULT_REMINDER_DAYS = (60, 30, 7, 0)
+#: Kinds whose reminders also go to every admin (the design: insurance).
+KINDS_NOTIFYING_ADMINS = frozenset({"insurance"})
 
 
 class VaultFolder(CompanyScoped, Base):
@@ -177,6 +189,9 @@ class VaultFile(CompanyScoped, Base):
     )
     tags: Mapped[Optional[list]] = mapped_column(ARRAY(String).with_variant(JSON, "sqlite"), nullable=True)
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: Set when somebody says this document no longer matters: it drops out of
+    #: the expiry warnings and counts (the file and its versions stay).
+    no_longer_needed: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     #: The person warned about an expiry (V2); the uploader by default.
     owner_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
@@ -224,4 +239,63 @@ class VaultFileVersion(CompanyScoped, Base):
         CheckConstraint("version_no >= 1", name="ck_vault_file_versions_no"),
         CheckConstraint("expires_on IS NULL OR valid_from IS NULL OR expires_on >= valid_from", name="ck_vault_file_versions_dates"),
         Index("ix_vault_file_versions_sha", "company_id", "sha256"),
+    )
+
+
+class VaultKind(CompanyScoped, Base):
+    """One kind of document a company keeps, and how its expiry is watched."""
+
+    __tablename__ = "vault_kinds"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    #: What a file's `kind` holds: `permit` for a seeded kind, `custom_…` for one a company made.
+    key: Mapped[str] = mapped_column(String(24), nullable=False)
+    #: A company's own name. Empty for a seeded kind, whose name the screen translates.
+    name: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    #: Asks for "valid until" on upload and watches the date.
+    has_expiry: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    #: Days before the end that a reminder is due (0 = the day itself).
+    reminder_days: Mapped[list] = mapped_column(ARRAY(Integer).with_variant(JSON, "sqlite"), nullable=False)
+    #: One more reminder the day after it ran out.
+    remind_after: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    #: Every admin is told, not only the file's owner.
+    notify_admins: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    #: A company's own kind that was put away: no new file takes it, old ones keep it.
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+
+    __table_args__ = (
+        UniqueConstraint("company_id", "key", name="uq_vault_kinds_company_key"),
+        CheckConstraint("name IS NULL OR length(trim(name)) > 0", name="ck_vault_kinds_name"),
+    )
+
+
+class VaultExpiryNotice(CompanyScoped, Base):
+    """A reminder that was decided on for one person and one version.
+
+    The row is written in the same transaction as the notification, and its
+    unique key is what makes the job safe to run twice. `days` is the reminder
+    that was due (60, 30, 7, 0, or -1 for "after").
+    """
+
+    __tablename__ = "vault_expiry_notices"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("vault_file_versions.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    days: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: The date it was about. A version whose "valid until" is corrected gets its reminders again.
+    expires_on: Mapped[date] = mapped_column(Date, nullable=False)
+    #: True when a notification was written; False when the reminder was already
+    #: overtaken by a tighter one and only recorded, so it is never sent late.
+    sent: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("version_id", "user_id", "days", "expires_on", name="uq_vault_expiry_notices"),
     )

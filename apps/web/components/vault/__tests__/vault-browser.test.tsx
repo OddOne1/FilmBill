@@ -24,6 +24,8 @@ const server = vi.hoisted(() => {
     gets: [] as string[],
     posts: [] as { path: string; body: unknown }[],
     puts: [] as { path: string; body: unknown }[],
+    patches: [] as { path: string; body: Record<string, unknown> }[],
+    kinds: { kinds: [] } as Record<string, unknown>,
     deletes: [] as string[],
     uploads: [] as { path: string; name: string; kind: string | null }[],
     FakeApiError,
@@ -38,6 +40,7 @@ vi.mock('@/lib/api', () => ({
     get: vi.fn(async (path: string) => {
       server.gets.push(path)
       if (path === '/vault/people') return server.people
+      if (path.startsWith('/vault/kinds')) return server.kinds
       if (path.startsWith('/vault/folders/')) return server.details[path.split('/').pop() as string]
       if (path.startsWith('/vault/files/') && path.includes('/link')) return { url: 'https://store.example/x', expires_in_seconds: 300, inline: true }
       if (path.startsWith('/vault/files/')) return server.fileDetails[path.split('/').pop() as string]
@@ -55,7 +58,15 @@ vi.mock('@/lib/api', () => ({
       server.puts.push({ path, body })
       return server.details[path.split('/')[3]]
     }),
-    patch: vi.fn(async () => ({})),
+    patch: vi.fn(async (path: string, body: Record<string, unknown>) => {
+      server.patches.push({ path, body })
+      if (path.startsWith('/vault/files/')) {
+        const id = path.split('/')[3]
+        server.fileDetails[id] = { ...server.fileDetails[id], ...body }
+        return server.fileDetails[id]
+      }
+      return {}
+    }),
     delete: vi.fn(async (path: string) => {
       server.deletes.push(path)
     }),
@@ -130,6 +141,9 @@ beforeEach(() => {
   server.puts = []
   server.deletes = []
   server.uploads = []
+  server.patches = []
+  server.kinds = { kinds: [] }
+  window.history.replaceState(null, '', '/')
 })
 
 describe('a project\'s Files tab', () => {
@@ -244,5 +258,82 @@ describe('a document', () => {
     expect(await within(sheet).findByText(/look at this document but not change it/)).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Delete' })).toBeDisabled()
     expect(within(sheet).getByRole('button', { name: 'Upload new version' })).toBeDisabled()
+  })
+})
+
+
+describe('kinds, reminders and who is told', () => {
+  const kind = (over: Record<string, unknown>) => ({
+    id: 'k1', key: 'permit', name: null, is_system: true, has_expiry: true, reminder_days: [60, 30, 7, 0], remind_after: true,
+    notify_admins: false, is_active: true, in_use: 0, ...over,
+  })
+  const twoVersions = () => ({
+    ...file({ version_no: 2, expires_on: '2027-02-01', can_edit: true, owner_user_id: 'u1', owner_name: 'Anna Berger' }),
+    versions: [
+      { version_no: 2, size_bytes: 2000, content_type: 'application/pdf', original_name: 'v2.pdf', uploaded_at: NOW, uploaded_by: 'Anna', note: 'Renewed' },
+      { version_no: 1, size_bytes: 1000, content_type: 'application/pdf', original_name: 'v1.pdf', uploaded_at: NOW, uploaded_by: 'Anna', note: null },
+    ],
+    path: [],
+  })
+
+  async function openFile(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: /Permits/ }))
+    await user.click(await screen.findByText('Drone permit.pdf'))
+    return screen.findByRole('dialog')
+  }
+
+  it('edits the CURRENT version (the newest, which the API lists first), not the oldest', async () => {
+    const user = userEvent.setup()
+    server.fileDetails.file1 = twoVersions()
+    view()
+    const sheet = await openFile(user)
+    const dates = await within(sheet).findByLabelText('Valid until')
+    await user.clear(dates)
+    await user.type(dates, '2027-06-01')
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(server.patches.some((p) => p.path === '/vault/files/file1/versions/2')).toBe(true))
+    expect(server.patches.some((p) => p.path === '/vault/files/file1/versions/1')).toBe(false)
+    const rows = within(sheet).getAllByRole('listitem')
+    expect(within(rows[0]).getByText(/Version 2/)).toBeInTheDocument()
+  })
+
+  it('marks a document no longer needed with one tick, and names a company\'s own kind', async () => {
+    const user = userEvent.setup()
+    server.kinds = { kinds: [kind({ id: 'k9', key: 'custom_ab12cd34', name: 'Crew visa', is_system: false })] }
+    server.fileDetails.file1 = { ...twoVersions(), kind: 'custom_ab12cd34' }
+    view()
+    const sheet = await openFile(user)
+    expect(await within(sheet).findByText('Crew visa', { selector: 'span' })).toBeInTheDocument()
+    await user.click(within(sheet).getByRole('checkbox', { name: /No longer needed/ }))
+    await waitFor(() => expect(server.patches).toContainEqual({ path: '/vault/files/file1', body: { no_longer_needed: true } }))
+  })
+
+  it('warns, in amber, that a document runs out before the last shoot day, and asks for a date when the kind needs one', async () => {
+    const user = userEvent.setup()
+    server.kinds = { kinds: [kind({})] }
+    server.details.permits = detail(PERMITS, { files: [file({ ends_before_shoot: '2027-05-10' })] })
+    server.fileDetails.file1 = { ...twoVersions(), expires_on: null, valid_from: null, ends_before_shoot: null }
+    view()
+    await user.click(await screen.findByRole('button', { name: /Permits/ }))
+    expect(await screen.findByText(/Runs out before the last shoot day/)).toBeInTheDocument()
+    await user.click(screen.getByText('Drone permit.pdf'))
+    expect(await screen.findByText(/usually has a valid-until date/)).toBeInTheDocument()
+  })
+
+  it('lets only an owner or admin choose who is told, and shows everybody else who it is', async () => {
+    const user = userEvent.setup()
+    server.fileDetails.file1 = twoVersions()
+    view('producer')
+    const sheet = await openFile(user)
+    expect(await within(sheet).findByText('Anna Berger')).toBeInTheDocument()
+    expect(within(sheet).queryByLabelText('Told when it runs out')).not.toBeInTheDocument()
+  })
+
+  it('opens the document named in the address, as a notification link does', async () => {
+    window.history.replaceState(null, '', '/?folder=permits&file=file1')
+    server.fileDetails.file1 = twoVersions()
+    view()
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(await screen.findByText('Versions')).toBeInTheDocument()
   })
 })

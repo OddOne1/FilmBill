@@ -303,6 +303,7 @@ PATCH /users/{user_id}/reactivate
 PATCH /vault/files/{file_id}
 PATCH /vault/files/{file_id}/versions/{version_no}
 PATCH /vault/folders/{folder_id}
+PATCH /vault/kinds/{kind_id}
 POST /auth/2fa/confirm-setup
 POST /auth/2fa/disable
 POST /auth/2fa/regenerate-backup-codes
@@ -635,6 +636,7 @@ POST /vault/files/{file_id}/restore
 POST /vault/files/{file_id}/versions
 POST /vault/folders
 POST /vault/folders/{folder_id}/files
+POST /vault/kinds
 POST /vault/open
 PUT /budgets/{budget_id}/lines/{line_id}/etc
 PUT /budgets/{budget_id}/production-fee

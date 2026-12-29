@@ -49,14 +49,13 @@ from ..models.party import Party
 from ..models.project import Project, ProjectStop
 from ..models.user import User
 from ..models.vault import (
-    KIND_KEYS,
     ROOT_KINDS,
     VaultFile,
     VaultFileVersion,
     VaultFolder,
     VaultFolderAccess,
 )
-from . import audit, s3_service
+from . import audit, s3_service, vault_kind_service
 from .permissions import VAULT_BASELINE_ROLES, scoped
 from .quote_service import QuoteConflict, QuoteError
 
@@ -235,9 +234,9 @@ def file_counts(db: Session, membership) -> dict[uuid.UUID, int]:
 EXPIRY_SOON_DAYS = 30
 
 
-def expiry_state(version: Optional[VaultFileVersion], today: Optional[date] = None) -> str:
-    """`none`, `ok`, `soon` (within 30 days) or `expired`."""
-    if version is None or version.expires_on is None:
+def expiry_state(version: Optional[VaultFileVersion], today: Optional[date] = None, file: Optional[VaultFile] = None) -> str:
+    """`none`, `ok`, `soon` (within 30 days) or `expired`. A document marked no longer needed is `none`."""
+    if version is None or version.expires_on is None or (file is not None and file.no_longer_needed):
         return "none"
     today = today or date.today()
     if version.expires_on < today:
@@ -254,7 +253,7 @@ def expiry_counts(db: Session, membership, folder_ids: set[uuid.UUID]) -> dict[u
     versions = versions_of(db, [f.id for f in files])
     for f in files:
         vs = versions[f.id]
-        state = expiry_state(vs[-1] if vs else None)
+        state = expiry_state(vs[-1] if vs else None, file=f)
         if state in ("expired", "soon"):
             out.setdefault(f.folder_id, {"expired": 0, "soon": 0})[state] += 1
     return out
@@ -638,7 +637,7 @@ def add_file(
 ) -> tuple[VaultFile, VaultFileVersion, list[VaultFile]]:
     """Store a new document: its row and its first version. Also returns the
     files of the same content that this person may already open elsewhere."""
-    if kind not in KIND_KEYS:
+    if kind not in vault_kind_service.active_keys(db, membership):
         raise QuoteError("Choose what kind of document this is, for example Permit or Contract.")
     _check_party(db, membership, party_id)
     name = _unique_name(db, membership, folder.id, _clean_file_name(display_name or filename, "document"))
@@ -732,13 +731,20 @@ def same_content(db: Session, membership, sha256: str, *, exclude_file: Optional
     return out
 
 
+def _file_snapshot(file: VaultFile) -> dict:
+    return {
+        "name": file.name, "kind": file.kind, "folder_id": str(file.folder_id), "party_id": str(file.party_id) if file.party_id else None,
+        "no_longer_needed": file.no_longer_needed, "owner_user_id": str(file.owner_user_id) if file.owner_user_id else None,
+    }
+
+
 def update_file(
     db: Session, membership, access: Access, file: VaultFile, *, fields: set[str], name, kind, party_id, notes, tags, folder_id,
-    actor: audit.Actor,
+    actor: audit.Actor, no_longer_needed=None, owner_user_id=None,
 ) -> VaultFile:
-    before = {"name": file.name, "kind": file.kind, "folder_id": str(file.folder_id), "party_id": str(file.party_id) if file.party_id else None}
+    before = _file_snapshot(file)
     if "kind" in fields:
-        if kind not in KIND_KEYS:
+        if kind != file.kind and kind not in vault_kind_service.active_keys(db, membership):
             raise QuoteError("Choose what kind of document this is, for example Permit or Contract.")
         file.kind = kind
     if "party_id" in fields:
@@ -748,6 +754,20 @@ def update_file(
         file.notes = (notes or "").strip() or None
     if "tags" in fields:
         file.tags = _clean_tags(tags)
+    if "no_longer_needed" in fields:
+        file.no_longer_needed = bool(no_longer_needed)
+    if "owner_user_id" in fields:
+        if owner_user_id is None:
+            file.owner_user_id = None
+        else:
+            member = (
+                scoped(db.query(CompanyMembership), membership)
+                .filter(CompanyMembership.user_id == owner_user_id, CompanyMembership.revoked_at.is_(None))
+                .first()
+            )
+            if member is None or not member.is_active():
+                raise QuoteError("This person is not a member of your company. Choose someone from the list.")
+            file.owner_user_id = owner_user_id
     target = access.by_id.get(file.folder_id)
     moved = False
     if "folder_id" in fields and folder_id != file.folder_id:
@@ -762,8 +782,7 @@ def update_file(
     elif moved:
         file.name = _unique_name(db, membership, file.folder_id, file.name, except_id=file.id)
     file.updated_at = datetime.now(timezone.utc)
-    after = {"name": file.name, "kind": file.kind, "folder_id": str(file.folder_id), "party_id": str(file.party_id) if file.party_id else None}
-    audit.record(db, actor, file, "vault.file_moved" if moved else "vault.file_updated", before=before, after=after)
+    audit.record(db, actor, file, "vault.file_moved" if moved else "vault.file_updated", before=before, after=_file_snapshot(file))
     return file
 
 
@@ -837,7 +856,7 @@ def search(
     files = query.order_by(func.lower(VaultFile.name)).limit(limit * 3 if expiring else limit).all()
     if expiring:
         versions = versions_of(db, [f.id for f in files])
-        files = [f for f in files if expiry_state(versions[f.id][-1] if versions[f.id] else None) in ("expired", "soon")][:limit]
+        files = [f for f in files if expiry_state(versions[f.id][-1] if versions[f.id] else None, file=f) in ("expired", "soon")][:limit]
     return files
 
 
