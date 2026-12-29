@@ -110,6 +110,7 @@ from them. `docs/SCOPE.md` is where the product is decided.
 | FIN3b | Bug fix: tints and coloured borders show on warning and error boxes, tags and dividers (web only) | (no prompt file) | | open |
 | V1 | Document vault: folders, upload, versions, access, trash, search; Documents page and project Files sub tab (migration 0092) | [`88-filmbill-V1-document-vault.md`](88-filmbill-V1-document-vault.md) | `6375df9` | done — see SCOPE D337 |
 | V2 | Document vault: kinds as data (Settings → Documents), hourly in-app expiry reminders, no-longer-needed, the shoot check; fixes the file sheet editing the oldest version (migration 0093) | [`89-filmbill-V2-vault-kinds-and-expiry.md`](89-filmbill-V2-vault-kinds-and-expiry.md) | _this PR_ | pending |
+| RC1 | Receipts inbox: phone capture, Finance → Receipts, book as a cost entry (net typed by a person) or mark done; who paid; crew see only their own (migration 0094) | [`90-filmbill-RC1-receipts.md`](90-filmbill-RC1-receipts.md) | _this PR_ | pending |
 | COMP1 | Company-wide calendars on the dashboard: Company, Projects & info, People, Equipment, Mine | [`77-filmbill-COMP1-company-calendars.md`](77-filmbill-COMP1-company-calendars.md) | _this PR_ | pending |
 | COMP2 | The dashboard calendars in a person's own calendar app: crew and equipment as sync categories, one address per calendar | [`78-filmbill-COMP2-calendar-addresses.md`](78-filmbill-COMP2-calendar-addresses.md) | _this PR_ | pending |
 | CL1 | Crew confirm links, slices 1–4: a no-login page where crew say yes or no to a job (a yes books nobody since D317) (API migration 0067, public page, producer chips and Copy link, approved call sheets migration 0068); "you're booked" / "not this time" emails (migration 0075, D318); automatic reminders open | [`80-filmbill-CL1-crew-confirm-links.md`](80-filmbill-CL1-crew-confirm-links.md) | _this PR_ | pending |
@@ -2233,4 +2234,5 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.
 | V3a | Document vault: Documents tab on a contact, send a stored document through the review window (no migration) | [`91-filmbill-V3a-vault-contacts-and-send.md`](91-filmbill-V3a-vault-contacts-and-send.md) | _this PR_ | pending |
-| PL1 | Planner page: one calendar over the projects a person switches on, month and list (no migration) | [`92-filmbill-PL1-planner-page.md`](92-filmbill-PL1-planner-page.md) | _this PR_ | pending |
+| HA1 | Hide amounts: a switch in the top bar (web only) | [`92-filmbill-HA1-hide-amounts.md`](92-filmbill-HA1-hide-amounts.md) | this PR | built |
+| PL1 | Planner page: one calendar over the projects a person switches on, month and list (no migration) | [`93-filmbill-PL1-planner-page.md`](93-filmbill-PL1-planner-page.md) | _this PR_ | pending |

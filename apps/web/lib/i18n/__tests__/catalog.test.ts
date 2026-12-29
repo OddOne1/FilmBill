@@ -108,7 +108,7 @@ describe('message catalogues', () => {
       'bt.f.code', 'bt.l.status', 'bt.phase', 
       
       'bi.col.detail', 
-      'bg.budget', 'bg.nav', 'bg.top.code', 
+      'bg.budget', 'bg.nav', 'bg.top.code', 'receipts.book.budget', 
       
       'dl.c.feedback', 'dl.format', 'dl.name', 'dl.optional', 
       'cb.call', 'cb.wrap', 

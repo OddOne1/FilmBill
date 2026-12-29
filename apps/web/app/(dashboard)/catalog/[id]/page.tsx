@@ -802,6 +802,7 @@ function RateTable({
                 <td className="py-2 pr-3">
                   <Input
                     aria-label={t('cit.r.amount')}
+                    data-money
                     value={row.amount}
                     disabled={!canEdit}
                     onChange={(event) =>

@@ -43,6 +43,8 @@ SNAPSHOT = Path(__file__).resolve().parent / "snapshots" / "openapi_paths.txt"
 #:     avatars and brand images reachable without making the bucket
 #:     browser-facing (CLAUDE.md rule 16).
 EXPECTED_TAGS = {
+    #: RC1. Receipts: upload, list, book as a cost.
+    "receipts",
     #: V1. The document vault: folders, access lists, documents and their versions.
     "vault",
     "admin",

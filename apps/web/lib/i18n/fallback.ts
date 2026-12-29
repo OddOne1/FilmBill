@@ -16,6 +16,8 @@ export interface I18nValue {
   locale: Locale
   messages: Messages
   formality: Formality
+  /** Set by the provider only; see `useHideAmounts`. */
+  hideAmounts?: boolean
 }
 
 let fallback: I18nValue = { locale: DEFAULT_LOCALE, messages: {}, formality: DEFAULT_FORMALITY }

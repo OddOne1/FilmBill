@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { usePathname } from 'next/navigation'
-import { Menu, Search, ChevronRight } from 'lucide-react'
+import { Menu, Search, ChevronRight, Eye, EyeOff } from 'lucide-react'
 import Link from 'next/link'
 import { useBreadcrumbStore } from '@/stores/breadcrumb-store'
 import { usePermissions } from '@/hooks/use-permissions'
@@ -10,7 +10,7 @@ import { financePageAt, financePagesFor } from '@/lib/finance-pages'
 import { CompanySwitcher } from './company-switcher'
 import { NotificationBell } from './notification-popover'
 import { UserMenu } from './user-menu'
-import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
+import { useHideAmounts, useT, type TranslateFn } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
 
 interface HeaderProps {
@@ -30,6 +30,7 @@ const LABEL_KEYS: Record<string, MessageKey> = {
   projects: 'crumb.projects',
   quotes: 'crumb.quotes',
   invoices: 'crumb.invoices',
+  receipts: 'crumb.receipts',
   finance: 'crumb.finance',
   planner: 'crumb.planner',
   'credit-notes': 'crumb.creditNotes',
@@ -98,6 +99,7 @@ function buildBreadcrumbs(
 
 export function Header({ onSearchOpen, onMenuOpen }: HeaderProps) {
   const t = useT()
+  const [hideAmounts, setHideAmounts] = useHideAmounts()
   const pathname = usePathname()
   const { labels, extraCrumbs } = useBreadcrumbStore()
   const { can, loaded } = usePermissions()
@@ -163,6 +165,22 @@ export function Header({ onSearchOpen, onMenuOpen }: HeaderProps) {
         {/* Which company this app is acting in. Renders nothing at all when
             there is only one, which is most installations. */}
         <CompanySwitcher />
+
+        {/* Hide amounts, for showing this screen to somebody. One tap, and
+            the icon says which way it stands. */}
+        <button
+          type="button"
+          onClick={() => setHideAmounts(!hideAmounts)}
+          aria-label={t('header.hideAmounts')}
+          aria-pressed={hideAmounts}
+          title={t(hideAmounts ? 'header.amountsHidden' : 'header.hideAmounts')}
+          data-testid="hide-amounts"
+          className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors max-md:h-9 max-md:w-9 ${
+            hideAmounts ? 'bg-accent text-accent-foreground' : 'text-nav-text/75 hover:text-nav-text'
+          }`}
+        >
+          {hideAmounts ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
 
         {/* Search trigger */}
         <button

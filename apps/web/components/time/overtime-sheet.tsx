@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { useT } from '@/components/shared/i18n-provider'
+import { maskAmount } from '@/lib/money'
 import { saveBlob } from '@/lib/save-file'
 import type { InvoiceTarget, OvertimeOpen, Project, SheetDetail, SheetInvoiced } from '@/types'
 import { hm } from './hours'
@@ -155,7 +156,7 @@ export function OvertimeSection({
               <p className="text-xs text-text-secondary">
                 {t(sheet.invoice_id ? 'tt.sh.status.invoiced' : sheet.status === 'approved' ? 'tt.sh.status.approved' : 'tt.sh.status.draft')}
                 {' · '}
-                {sheet.total} {sheet.currency}
+                {maskAmount(sheet.total)} {sheet.currency}
               </p>
             </div>
             <button
@@ -406,9 +407,9 @@ function SheetCard({
                 <td className="py-1">{c.person_name}</td>
                 <td className="py-1 text-right tabular-nums">{hm(c.minutes)}</td>
                 <td className="py-1 text-right tabular-nums">
-                  × {c.unit_price} (+{pct(c.surcharge_percent)} %)
+                  × {maskAmount(c.unit_price)} (+{pct(c.surcharge_percent)} %)
                 </td>
-                <td className="py-1 text-right tabular-nums">{c.amount}</td>
+                <td className="py-1 text-right tabular-nums">{maskAmount(c.amount)}</td>
               </tr>
             ))}
             <tr className="border-t border-border font-medium">
@@ -416,7 +417,7 @@ function SheetCard({
                 {t('tt.sh.totalLabel')}
               </td>
               <td data-testid="time-sheet-total" className="py-1 text-right tabular-nums">
-                {sheet.total} {sheet.currency}
+                {maskAmount(sheet.total)} {sheet.currency}
               </td>
             </tr>
           </tbody>

@@ -469,6 +469,15 @@ Do this on the iPhone and on the computer. You need two other people in the comp
 - [ ] 53.5 In a project with shoot days, add a permit that runs out before the last shoot day. *Expect* an amber "Runs out before the last shoot day" line on the file, straight away.
 - [ ] 53.6 Open a document with two versions and change **Valid until**. *Expect* the date of the newest version changes (the versions list shows Version 2 first).
 
+## 54. Receipts (new, 2026-12-29; RC1)
+Do the upload on the iPhone, the booking on the computer. You need a second person with the staff role (or ask a colleague).
+- [ ] 54.1 Staff, iPhone: **Finance → Receipts → Add receipt → Take a photo**. Pick a project, type the total with a comma, choose **Own money**, **Save receipt**. *Expect* "Receipt saved", and it is in the list.
+- [ ] 54.2 Press **Save receipt** with nothing filled in. *Expect* a sentence saying what is missing.
+- [ ] 54.3 Staff: *Expect* only your own receipts. Owner: *Expect* everybody's.
+- [ ] 54.4 Owner: open the receipt, choose a budget line, type the net amount, **Book the cost**. *Expect* status **Booked** and the amount in the budget under Spent.
+- [ ] 54.5 Add one with **No project**, then **Mark as done without booking**. *Expect* it under **Booked and done**.
+- [ ] 54.6 Project → **Documents → Receipts**. *Expect* only that project's receipts.
+
 ## 55. Documents on contacts, and sending a document (new, 2026-12-29; V3 part a)
 - [ ] 55.1 Open a document in a project's **Quotes received**, link it to a contact (field **Contact** in its sheet), then open that contact → **Documents**. *Expect* the document there, with its folder. A person who cannot open that folder (e.g. staff, for a restricted one) sees nothing of it.
 - [ ] 55.2 On the contact's **Documents** tab press **Add a document**. *Expect* folders named by where they are ("Project › Permits"); choose a file, **Save document**. *Expect* it in the list, and in that folder under **Documents**, linked to the contact.
@@ -477,10 +486,15 @@ Do this on the iPhone and on the computer. You need two other people in the comp
 - [ ] 55.5 Sign in as someone who may only look at the folder (tax advisor). *Expect* **Download** but no **Email**, and the line that the document can be looked at but not changed.
 - [ ] 55.6 On the iPhone: send a photo from **Images** to yourself. *Expect* the window to fit the screen, and the photo to arrive as a photo.
 
-## 56. Planner (new, 2026-12-29; PL1)
-- [ ] 56.1 Click **Planner** in the left menu. *Expect* this month as a grid with one coloured bar per project and day, and on the left the layers and all projects.
-- [ ] 56.2 Untick one project. *Expect* its bars gone at once. Reload the page. *Expect* it is still unticked. Press **All on**.
-- [ ] 56.3 Press **only** beside a project. *Expect* just that project. Press **All on**.
-- [ ] 56.4 Click a day with bookings. *Expect* every person, piece of equipment, task and due date written out underneath, each a link.
-- [ ] 56.5 On the iPhone open **Planner**. *Expect* the list, nothing sticking out sideways, and **Projects and layers** folding the switches out.
+## 56. Hide amounts (new, 2026-12-29; HA1)
+- [ ] 56.1 Open a project with a budget, then press the **eye** button at the top (left of Search). *Expect* every amount and margin as `••••`, price and cost fields blurred, days and quantities readable, and the button highlighted.
+- [ ] 56.2 Click into a blurred price. *Expect* that one field readable while you are in it.
+- [ ] 56.3 Reload the page and go to **Finance**, **Quotes** and the dashboard. *Expect* amounts still hidden. Press the eye again. *Expect* everything back.
+- [ ] 56.4 On the iPhone: switch it on and off once. *Expect* the top bar still to fit.
 
+## 57. Planner (new, 2026-12-29; PL1)
+- [ ] 57.1 Click **Planner** in the left menu. *Expect* this month as a grid with one coloured bar per project and day, and on the left the layers and all projects.
+- [ ] 57.2 Untick one project. *Expect* its bars gone at once. Reload the page. *Expect* it is still unticked. Press **All on**.
+- [ ] 57.3 Press **only** beside a project. *Expect* just that project. Press **All on**.
+- [ ] 57.4 Click a day with bookings. *Expect* every person, piece of equipment, task and due date written out underneath, each a link.
+- [ ] 57.5 On the iPhone open **Planner**. *Expect* the list, nothing sticking out sideways, and **Projects and layers** folding the switches out.

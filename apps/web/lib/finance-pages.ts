@@ -1,8 +1,8 @@
 import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
- * The pages of the Finance section (Mathias, 2026-12-23): Overview, Quotes and
- * Invoices, with Receipts to join when it is built. One sidebar entry, one tab
+ * The pages of the Finance section (Mathias, 2026-12-23): Overview, Quotes,
+ * Invoices and Receipts. One sidebar entry, one tab
  * strip, one list: the sidebar, the tabs and the breadcrumb read this.
  *
  * The addresses did not move, so every old link and bookmark still works.
@@ -11,7 +11,7 @@ import type { MessageKey } from '@/lib/i18n/keys'
  * API enforces the same keys.
  */
 export interface FinancePage {
-  key: 'overview' | 'quotes' | 'invoices'
+  key: 'overview' | 'quotes' | 'invoices' | 'receipts'
   href: string
   label: MessageKey
   /** Any one of these opens the page. */
@@ -24,6 +24,7 @@ export const FINANCE_PAGES: readonly FinancePage[] = [
   { key: 'overview', href: '/finance', label: 'finance.tab.overview', anyOf: ['reports.view', 'finance.view'], paths: ['/finance'] },
   { key: 'quotes', href: '/quotes', label: 'nav.quotes', anyOf: ['quotes.view'], paths: ['/quotes'] },
   { key: 'invoices', href: '/invoices', label: 'nav.invoices', anyOf: ['invoices.view'], paths: ['/invoices', '/credit-notes'] },
+  { key: 'receipts', href: '/receipts', label: 'nav.receipts', anyOf: ['costs.capture'], paths: ['/receipts'] },
 ]
 
 /** The pages this person may open, in order. The first is where "Finance" leads. */
