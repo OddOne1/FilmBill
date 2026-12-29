@@ -786,9 +786,30 @@ def update_file(
     return file
 
 
-def trash_file(db: Session, file: VaultFile, *, actor: audit.Actor) -> None:
+def attached_note_count(db: Session, membership, file_id: uuid.UUID) -> int:
+    """How many notes (that this person can read, not removed) carry the document."""
+    from ..models.note import NoteAttachment, ProjectNote
+    from .note_service import sees_management_notes
+
+    query = (
+        scoped(db.query(func.count(NoteAttachment.id)), membership)
+        .join(ProjectNote, ProjectNote.id == NoteAttachment.note_id)
+        .filter(NoteAttachment.file_id == file_id, ProjectNote.deleted_at.is_(None))
+    )
+    if not sees_management_notes(membership.role):
+        query = query.filter(ProjectNote.management_only.is_(False))
+    return int(query.scalar() or 0)
+
+
+def trash_file(db: Session, membership, file: VaultFile, *, actor: audit.Actor, confirmed: bool = False) -> None:
     if file.deleted_at is not None:
         return
+    n = attached_note_count(db, membership, file.id)
+    if n and not confirmed:
+        raise QuoteConflict(
+            f"This document is attached to {n} note{'s' if n != 1 else ''}. Those notes will show “File removed”. "
+            "Move it to the trash anyway?"
+        )
     file.deleted_at = datetime.now(timezone.utc)
     file.deleted_by = actor.user_id
     audit.record(db, actor, file, "vault.file_deleted", before={"name": file.name})

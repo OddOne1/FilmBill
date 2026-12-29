@@ -72,7 +72,7 @@ def create_note(
     try:
         row, outbox = service.create_note(
             db, membership, project, body=body.body, stop_id=body.stop_id, day_id=body.day_id,
-            parent_id=body.parent_id, management_only=body.management_only,
+            parent_id=body.parent_id, management_only=body.management_only, attachment_ids=body.attachment_ids,
         )
         db.commit()
     except service.NoteNotFound:
@@ -97,7 +97,7 @@ def update_note(
     project = _project_or_404(db, membership, project_id)
     try:
         row = service.get_note(db, membership, project.id, note_id)
-        row, outbox = service.update_note(db, membership, project, row, body=body.body)
+        row, outbox = service.update_note(db, membership, project, row, body=body.body, attachment_ids=body.attachment_ids)
         db.commit()
     except service.NoteNotFound:
         db.rollback()

@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { useT } from '@/components/shared/i18n-provider'
 import { AutoGrowTextarea } from '@/components/ui/auto-grow-textarea'
 import { noteApi, toStoredBody, type Mention, type NotePerson } from './note-api'
+import { AttachButtons, AttachedChips, type Attached } from './note-attachments'
 
 /**
  * Where a new note goes, as the composer's scope picker offers it.
@@ -56,6 +57,7 @@ export function NoteComposer({
   initialText = '',
   initialMentions = [],
   initialManagementOnly = false,
+  initialAttachments = [],
   editing = false,
   onSubmitEdit,
   onCancelEdit,
@@ -71,14 +73,16 @@ export function NoteComposer({
   initialText?: string
   initialMentions?: Mention[]
   initialManagementOnly?: boolean
+  initialAttachments?: Attached[]
   editing?: boolean
-  onSubmitEdit?: (body: string) => Promise<void>
+  onSubmitEdit?: (body: string, attachmentIds: string[]) => Promise<void>
   onCancelEdit?: () => void
 }) {
   const t = useT()
   const [text, setText] = React.useState(initialText)
   const [mentions, setMentions] = React.useState<Mention[]>(initialMentions)
   const [managementOnly, setManagementOnly] = React.useState(initialManagementOnly)
+  const [attached, setAttached] = React.useState<Attached[]>(initialAttachments)
   const [people, setPeople] = React.useState<NotePerson[]>([])
   const [peopleFailed, setPeopleFailed] = React.useState(false)
   const [caret, setCaret] = React.useState(0)
@@ -151,7 +155,7 @@ export function NoteComposer({
 
   const send = async () => {
     setError(null)
-    if (!text.trim()) {
+    if (!text.trim() && attached.length === 0) {
       setError(t('nt.empty'))
       box.current?.focus()
       return
@@ -160,7 +164,7 @@ export function NoteComposer({
     try {
       const body = toStoredBody(text, mentions)
       if (editing && onSubmitEdit) {
-        await onSubmitEdit(body)
+        await onSubmitEdit(body, attached.map((a) => a.id))
       } else {
         const choice = scopes.find((s) => s.key === scopeKey) ?? scopes[0]
         await noteApi.create(projectId, {
@@ -169,8 +173,10 @@ export function NoteComposer({
           day_id: replyTo ? null : choice.target.kind === 'day' ? choice.target.id : null,
           parent_id: replyTo?.id ?? null,
           management_only: replyTo ? false : managementOnly,
+          attachment_ids: attached.map((a) => a.id),
         })
         setText('')
+        setAttached([])
         setMentions([])
         setManagementOnly(false)
         await onPosted()
@@ -252,6 +258,7 @@ export function NoteComposer({
           className="max-h-48 min-h-[3rem] w-full resize-none rounded-md border border-border bg-bg-tertiary px-3 py-2 text-base text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-accent md:text-sm"
         />
       </div>
+      <AttachedChips items={attached} onRemove={(id) => setAttached((list) => list.filter((a) => a.id !== id))} />
       {error && (
         <p role="alert" className="mt-1 text-sm text-red-400">
           {error}
@@ -266,6 +273,12 @@ export function NoteComposer({
           <AtSign className="h-4 w-4" />
           <span>{t('nt.mention')}</span>
         </button>
+        <AttachButtons
+          projectId={projectId}
+          chosen={attached}
+          onAdd={(item) => setAttached((list) => (list.some((a) => a.id === item.id) ? list : [...list, item]))}
+          onError={setError}
+        />
         {!editing && !replyTo && scopes.length > 1 && (
           <label className="flex items-center gap-1 text-sm text-text-secondary">
             <span className="sr-only md:not-sr-only">{t('nt.addTo')}</span>
