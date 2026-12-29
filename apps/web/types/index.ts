@@ -672,6 +672,15 @@ export type FinanceTab = Schemas['FinanceResponse']['tab']
 export type FinanceAccess = Schemas['FinanceAccessResponse']
 export type FinanceProducer = Schemas['FinanceProducer']
 
+// ─── Company year plan (YP1) ────────────────────────────────────────────────
+
+export type YearPlan = Schemas['YearPlanResponse']
+export type YearPlanRow = Schemas['YearPlanRow']
+export type YearPlanCell = Schemas['YearPlanCell']
+export type YearPlanEntry = Schemas['YearPlanEntry']
+export type YearPlanEntryData = Schemas['YearPlanEntryData']
+export type YearPlanFrequency = Schemas['YearPlanEntry']['frequency']
+
 // ─── Calendar sync (CAL1) ───────────────────────────────────────────────────
 
 export type CalendarSettings = Schemas['CalendarSettings']

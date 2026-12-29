@@ -125,6 +125,7 @@ const ROUTES = (ids) => [
   `/quotes/${ids.quote}`,
   '/invoices',
   '/finance',
+  '/finance/year-plan',
   '/receipts',
   '/receipts/new',
   '/catalog/equipment',

@@ -55,6 +55,7 @@ from .document_design import DocumentAsset, DocumentLayout, DocumentLayoutAssign
 from .call_sheet import CallSheet, CallSheetEvent, CallSheetRevision
 from .call_sheet_approval import CallSheetApproval, CallSheetDelivery
 from .company_entry import CompanyEntry, CompanyEntryGear, CompanyEntryPerson
+from .year_plan import YearPlan, YearPlanCell, YearPlanEntry
 from .crew_link import CrewLink, CrewLinkEvent
 from .dunning import DunningNotice, DunningSettings
 from .recurring import RecurringInvoice
@@ -90,6 +91,9 @@ from .party import (
 )
 
 __all__ = [
+    "YearPlan",
+    "YearPlanCell",
+    "YearPlanEntry",
     "CrewAssignment",
     "CrewAssignmentDay",
     "CrewUnavailability",

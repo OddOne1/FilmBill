@@ -372,6 +372,10 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     #: (`project_finance_access`). Not in TAX_ADVISOR_OPTIONAL: the advisor
     #: gets the whole page through `reports.view`, or nothing.
     "finance.view": _BOOKS | {CompanyRole.producer},
+    #: YP1. The company year plan: fixed costs, salaries, the bank balance.
+    #: Owner, admin and accountant, to read and to change (Mathias,
+    #: 2026-12-29). Not for producers, not in TAX_ADVISOR_OPTIONAL.
+    "yearplan.manage": _BOOKS,
     "exports.download": _BOOKS,
 }
 

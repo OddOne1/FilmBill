@@ -543,3 +543,12 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 - [ ] 69.3 Drag a two-day company entry one week later. *Expect* both its days moved, and a sentence if somebody on it is booked then.
 - [ ] 69.4 Try to drag a project's bar. *Expect* nothing moves.
 - [ ] 69.5 On the iPhone, **Month**: hold a task for a moment, then drag it. *Expect* it moves; a quick swipe still scrolls the page.
+
+## 70. Year plan (new, 2026-12-29; YP1)
+- [ ] 70.1 **Finance → Year plan**. *Expect* a table with the twelve months, **Money in**, **Money out** and **Balance at month end**.
+- [ ] 70.2 **Change balance or tax rate**: type your bank balance on 1 January. *Expect* the balance row to start from it.
+- [ ] 70.3 **Add cost**: your rent, monthly, with its tax. **Add cost**: salaries, *14 salaries a year*. *Expect* the rent in every month and the salaries twice in June and November.
+- [ ] 70.4 Look at **Invoices** and **Accepted quotes, not billed**. Open a figure. *Expect* the documents behind it, in the month you would expect the money.
+- [ ] 70.5 Type over one figure and **Save**. *Expect* a dot beside it. Open it again, **Back to automatic**. *Expect* the old figure.
+- [ ] 70.6 Tick **With taxes**. *Expect* higher figures and a note about the tax office.
+- [ ] 70.7 On the iPhone, swipe the table sideways. *Expect* the row names stay on the left.

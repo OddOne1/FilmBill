@@ -39,6 +39,7 @@ from .routers import (
     planner,
     planner_entries,
     finance,
+    year_plan,
     number_series,
     parties,
     project_calendar,
@@ -183,6 +184,7 @@ app.include_router(dashboard.router)
 app.include_router(planner.router)
 app.include_router(planner_entries.router)
 app.include_router(finance.router)
+app.include_router(year_plan.router)
 app.include_router(events.router)
 app.include_router(site_settings.router)
 app.include_router(email_settings.router)
