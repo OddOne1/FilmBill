@@ -492,3 +492,9 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 - [ ] 56.2 Click into a blurred price. *Expect* that one field readable while you are in it.
 - [ ] 56.3 Reload the page and go to **Finance**, **Quotes** and the dashboard. *Expect* amounts still hidden. Press the eye again. *Expect* everything back.
 - [ ] 56.4 On the iPhone: switch it on and off once. *Expect* the top bar still to fit.
+
+## 57. Where the money goes (new, 2026-12-29; MF1)
+- [ ] 57.1 **Finance → Overview**, choose a period with paid invoices and costs. *Expect* the chart under the three totals: categories on the left, costs and **Profit** on the right, and the figures adding up to the totals above.
+- [ ] 57.2 Choose one project. *Expect* the chart to follow. From a project's **Overview**, **See where it goes** opens the same view.
+- [ ] 57.3 Press the eye (hide amounts). *Expect* a sentence instead of the chart.
+- [ ] 57.4 On the iPhone: *Expect* two lists with bars instead of the chart, nothing sideways.

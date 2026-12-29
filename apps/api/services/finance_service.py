@@ -584,6 +584,57 @@ def _category_rows(db: Session, membership, facts: list[Fact]) -> list[Row]:
     return out
 
 
+#: The most parts drawn on one side of the money flow; the smallest of the
+#: rest are added up into one "other" part.
+FLOW_PARTS = 8
+
+
+@dataclass
+class FlowPart:
+    #: revenue, cost, deduction, profit, loss or other.
+    kind: str
+    key: str
+    label: str
+    amount: Decimal
+
+
+def money_flow(db: Session, membership, facts: list[Fact]) -> tuple[list[FlowPart], list[FlowPart], Decimal]:
+    """Where the money came from and where it went, as two sides that add up
+    to the same total: revenue by top-level category on the left; cost by the
+    same categories, what was taken off (discounts, credits) and the profit on
+    the right. A loss is what the left side lacks, so it stands there."""
+    rows = [r for r in _category_rows(db, membership, facts) if r.parent_key is None]
+    sources: list[FlowPart] = []
+    uses: list[FlowPart] = []
+    for row in rows:
+        if row.revenue > 0:
+            sources.append(FlowPart("revenue", row.key, row.label, row.revenue))
+        elif row.revenue < 0:
+            uses.append(FlowPart("deduction", row.key, row.label, -row.revenue))
+        if row.cost > 0:
+            uses.append(FlowPart("cost", row.key, row.label, row.cost))
+        elif row.cost < 0:
+            sources.append(FlowPart("revenue", row.key, row.label, -row.cost))
+    sources = _largest(sources)
+    uses = _largest(uses)
+    margin = sum((r.revenue - r.cost for r in rows), ZERO)
+    # Last on their side and never folded into "other": they are the answer.
+    if margin > 0:
+        uses.append(FlowPart("profit", "profit", "", margin))
+    elif margin < 0:
+        sources.append(FlowPart("loss", "loss", "", -margin))
+    return sources, uses, sum((p.amount for p in sources), ZERO)
+
+
+def _largest(parts: list[FlowPart]) -> list[FlowPart]:
+    parts = sorted(parts, key=lambda p: (-p.amount, p.label.lower(), p.key))
+    if len(parts) <= FLOW_PARTS:
+        return parts
+    rest = parts[FLOW_PARTS - 1:]
+    other = FlowPart("other", "other", "", sum((p.amount for p in rest), ZERO))
+    return parts[: FLOW_PARTS - 1] + [other]
+
+
 def _item_label(db_items: dict[uuid.UUID, Item], key: str) -> tuple[str, bool]:
     if key == ADJUSTMENTS:
         return "Adjustments and fees", True

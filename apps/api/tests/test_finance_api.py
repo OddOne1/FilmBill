@@ -33,6 +33,7 @@ from decimal import Decimal
 import pytest
 
 from apps.api.models.company import CompanyRole
+from apps.api.services import finance_service
 
 from .company_factories import (
     make_crew_assignment,
@@ -535,3 +536,50 @@ def test_part_invoices_of_a_plan_add_up_to_the_quote_on_every_tab(pg_client, wor
     assert D(june["revenue"]) == half
     assert sum(D(r["revenue"]) for r in june["rows"]) == half
     assert D(_row(june, "DoP")["revenue"]) == (D("1000.00") * half / D("2035.00")).quantize(D("0.01"))
+
+
+# ─── Money flow ─────────────────────────────────────────────────────────────
+
+
+def _parts(body, side):
+    return {(p["kind"], p["label"]): D(p["amount"]) for p in body["flow"][side]}
+
+
+def test_the_money_flow_has_two_sides_that_add_up_to_the_same_total(pg_client, world, catalogue, s3, gotenberg_stub):
+    budget, section = _priced_budget(pg_client, world, catalogue)
+    _paid_invoice(pg_client, world, budget)  # 2035 net: 1850 of lines, 185 surcharge
+    _cost(pg_client, world, budget, section, "400.00", line=budget["lines"]["dop"])
+    _cost(pg_client, world, budget, section, "75.00", payee="Taxi Huber")
+
+    body = _finance(pg_client, world, tab="people")  # the flow is the same on every tab
+    assert body["flow"] == _finance(pg_client, world, tab="categories")["flow"]
+    sources, uses = _parts(body, "sources"), _parts(body, "uses")
+    # Top-level categories only: "Camera crew" is inside "Crew".
+    assert ("revenue", "Crew") in sources and ("revenue", "Camera crew") not in sources
+    assert sources[("revenue", "Adjustments and fees")] == D("185.00")
+    assert uses[("cost", "Crew")] == D("400.00")
+    assert uses[("cost", "No category")] == D("75.00")
+    assert uses[("profit", "")] == D("1560.00")
+    assert sum(sources.values()) == sum(uses.values()) == D(body["flow"]["total"]) == D("2035.00")
+    assert abs(sum(D(p["share"]) for p in body["flow"]["uses"]) - D("100")) <= D("0.05")
+
+
+def test_a_loss_stands_on_the_source_side(pg_client, world, catalogue, s3, gotenberg_stub):
+    budget, section = _priced_budget(pg_client, world, catalogue)
+    _cost(pg_client, world, budget, section, "300.00", line=budget["lines"]["dop"])
+    body = _finance(pg_client, world)
+    assert _parts(body, "sources") == {("loss", ""): D("300.00")}
+    assert _parts(body, "uses") == {("cost", "Crew"): D("300.00")}
+
+
+def test_there_is_no_money_flow_without_money(pg_client, world):
+    assert _finance(pg_client, world)["flow"] is None
+
+
+def test_the_smallest_parts_of_a_crowded_side_become_one():
+    parts = [finance_service.FlowPart("cost", str(i), f"C{i}", D(i)) for i in range(1, 13)]
+    shown = finance_service._largest(parts)
+    assert len(shown) == finance_service.FLOW_PARTS
+    assert [p.amount for p in shown[:2]] == [D(12), D(11)]
+    assert shown[-1].kind == "other" and shown[-1].amount == D(sum(range(1, 6)))
+    assert sum(p.amount for p in shown) == sum(p.amount for p in parts)

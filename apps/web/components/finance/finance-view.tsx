@@ -13,6 +13,7 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
 import { fieldClass } from '@/components/design/fields'
 import { FinanceTabs } from '@/components/finance/finance-tabs'
+import { MoneyFlow } from '@/components/finance/money-flow'
 import { TabStrip } from '@/components/shared/tab-strip'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
@@ -211,6 +212,7 @@ function FinanceBody() {
           )}
           {data.truncated && <p className="text-xs text-text-tertiary">{t('finance.truncated')}</p>}
           {data.unavailable > 0 && <p className="text-xs text-text-tertiary">{t('finance.unavailable', { count: data.unavailable })}</p>}
+          {data.flow && <MoneyFlow flow={data.flow} currency={data.currency} locale={locale} />}
         </>
       )}
 

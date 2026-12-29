@@ -31,6 +31,8 @@ from ..schemas.finance import (
     FinanceProducer,
     FinanceDetailResponse,
     FinanceDetailRow,
+    FinanceFlow,
+    FinanceFlowPart,
     FinanceResponse,
     FinanceRow,
     FinanceTab,
@@ -57,6 +59,20 @@ def finance_reader(membership: Membership = Depends(current_membership)) -> Memb
 def _m(value: Decimal) -> Decimal:
     """Two decimals, always, so an empty total reads 0.00 like every other amount."""
     return quantize_amount(value)
+
+
+def _flow(db: Session, membership: Membership, facts) -> Optional[FinanceFlow]:
+    sources, uses, total = service.money_flow(db, membership, facts)
+    if total <= 0:
+        return None
+
+    def part(p) -> FinanceFlowPart:
+        return FinanceFlowPart(
+            kind=p.kind, key=p.key, label=p.label, amount=_m(p.amount),
+            share=(p.amount * 100 / total).quantize(Decimal("0.01")),
+        )
+
+    return FinanceFlow(total=_m(total), sources=[part(p) for p in sources], uses=[part(p) for p in uses])
 
 
 def _report(db, membership, *, tab, start, end, currency, project_id, quotes):
@@ -113,6 +129,7 @@ def get_finance(
             )
             for r in report.rows
         ],
+        flow=_flow(db, membership, report.facts),
         unavailable=report.unavailable, truncated=report.truncated,
     )
 
