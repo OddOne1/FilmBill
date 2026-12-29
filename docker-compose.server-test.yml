@@ -271,12 +271,14 @@ services:
   # uploads are refused with a sentence that says the scanner is not answering.
   # The image is pulled, never pushed (CLAUDE.md rule 18).
   clamav:
-    image: clamav/clamav:1.5.2
+    # `_base`: no signatures baked in; they are downloaded into the mounted directory on the first start.
+    image: clamav/clamav:1.5.2_base
     container_name: filmbill-v2-clamav
     labels: *labels
     volumes:
-      # The signature set survives a rebuild; without it every `up` would download it again.
-      - clamav_db:/var/lib/clamav
+      # The signature set survives a rebuild; without it every `up` would download it again. The image's entrypoint
+      # makes this directory its own on the first start (the official guide says so for bind mounts).
+      - ${DATA_DIR}/clamav:/var/lib/clamav
     restart: unless-stopped
 
   mailpit:
@@ -558,6 +560,3 @@ services:
 networks:
   default:
     name: filmbill-v2-net
-
-volumes:
-  clamav_db:
