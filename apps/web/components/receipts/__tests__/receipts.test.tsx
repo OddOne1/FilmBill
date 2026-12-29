@@ -25,7 +25,10 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { ReceiptCapture } from '../receipt-capture'
+import { ReceiptsList } from '../receipts-list'
 import { BookingPanel } from '../booking-panel'
+import { ReceiptDetail } from '../receipt-detail'
+import { ToastProvider } from '@/components/shared/toast'
 import { toWireAmount, type Receipt } from '../receipts-api'
 import { useCompanyStore } from '@/stores/company-store'
 
@@ -38,6 +41,8 @@ function answer(path: string) {
   if (path === '/budgets/b1') return Promise.resolve({ sections: [{ id: 's1', name: 'Travel', code: 'T', position: 1 }], lines: [] })
   if (path === '/budgets/b1/ledger') return Promise.resolve({ commitments: [], actuals: [] })
   if (path.startsWith('/parties')) return Promise.resolve({ parties: [] })
+  if (path === '/receipts/r1/vat?total=24.90')
+    return Promise.resolve({ options: [{ rate: '20.0000', net: '20.75', vat: '4.15' }, { rate: '0', net: '24.90', vat: '0.00' }] })
   return Promise.reject(new Error(`unexpected ${path}`))
 }
 
@@ -78,6 +83,9 @@ describe('capturing a receipt', () => {
     expect(upload).not.toHaveBeenCalled()
 
     await user.type(screen.getByLabelText('Amount on the receipt'), '24,90')
+    await user.click(screen.getByRole('button', { name: 'Save receipt' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('does not say who paid')
+    expect(upload).not.toHaveBeenCalled()
     await user.selectOptions(screen.getByLabelText('Who paid'), 'own_pocket')
     await user.click(screen.getByRole('button', { name: 'Save receipt' }))
     await screen.findByRole('status')
@@ -97,6 +105,7 @@ describe('capturing a receipt', () => {
     fireEvent.change(screen.getByTestId('file-input'), { target: { files: [new File(['%PDF-'], 'a.pdf', { type: 'application/pdf' })] } })
     await user.selectOptions(screen.getByLabelText('Project'), 'none')
     await user.type(screen.getByLabelText('Amount on the receipt'), '5')
+    await user.selectOptions(screen.getByLabelText('Who paid'), 'cash')
     await user.click(screen.getByRole('button', { name: 'Save receipt' }))
     await screen.findByRole('status')
     expect((upload.mock.calls[0][1] as FormData).has('project_id')).toBe(false)
@@ -132,10 +141,68 @@ describe('booking a receipt', () => {
     ])
   })
 
-  it('copies the total only when the person asks for it', async () => {
+  it("fills the net from the server's split for the picked VAT rate, and typing over it wins", async () => {
+    post.mockResolvedValue(RECEIPT)
     const user = userEvent.setup()
     wrap(<BookingPanel receipt={RECEIPT} onDone={vi.fn()} />)
-    await user.click(await screen.findByRole('button', { name: 'No VAT: use total' }))
-    expect(screen.getByLabelText('Net amount (without VAT)')).toHaveValue('24.90')
+    await screen.findByRole('option', { name: /Travel/ })
+    await user.selectOptions(screen.getByLabelText('Cost line'), 's1|')
+    const net = screen.getByLabelText('Net amount (without VAT)')
+
+    await screen.findByRole('option', { name: /20 %/ })
+    await user.selectOptions(screen.getByLabelText('VAT rate'), '20.0000')
+    expect(net).toHaveValue('20.75')
+
+    await user.clear(net)
+    await user.type(net, '21,00')
+    expect(screen.getByLabelText('VAT rate')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Book the cost' }))
+    await waitFor(() => expect(post).toHaveBeenCalled())
+    expect(post.mock.calls[0][1]).toEqual(expect.objectContaining({ amount: '21.00' }))
+  })
+})
+
+describe('paying somebody back', () => {
+  it('offers the tick only for own money, and sends it', async () => {
+    const own = { ...RECEIPT, paid_by: 'own_pocket', paid_back: false, can_mark_paid_back: true } as Receipt
+    get.mockImplementation((path: string) => {
+      if (path === '/receipts/r1') return Promise.resolve(own)
+      if (path === '/receipts/r1/link') return Promise.resolve({ url: '/files/object/x', inline: true })
+      return answer(path)
+    })
+    post.mockImplementation((path: string) =>
+      path === '/receipts/r1/paid-back'
+        ? Promise.resolve({ ...own, paid_back: true, paid_back_at: '2026-06-03T10:00:00Z', can_change: false, can_delete: false })
+        : Promise.reject(new Error(`unexpected ${path}`)),
+    )
+    const user = userEvent.setup()
+    wrap(
+      <ToastProvider>
+        <ReceiptDetail receiptId="r1" />
+      </ToastProvider>,
+    )
+    await user.click(await screen.findByRole('checkbox', { name: 'Paid back to the person' }))
+    expect(post).toHaveBeenCalledWith('/receipts/r1/paid-back', { paid_back: true })
+    await screen.findByText(/Paid back on/)
+    expect(screen.getByLabelText('Who paid')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Delete receipt' })).not.toBeInTheDocument()
+  })
+})
+
+describe('the list', () => {
+  it('asks for unpaid own money, whatever its status, on "Still to pay back"', async () => {
+    const asked: string[] = []
+    get.mockImplementation((path: string) => {
+      if (path.startsWith('/receipts?')) {
+        asked.push(path)
+        return Promise.resolve({ items: [], total: 0, currency: 'EUR', sees_all: true, can_book: true })
+      }
+      return answer(path)
+    })
+    const user = userEvent.setup()
+    wrap(<ReceiptsList />)
+    await user.click(screen.getByRole('button', { name: 'Still to pay back' }))
+    await waitFor(() => expect(asked.at(-1)).toContain('unpaid=true'))
+    expect(asked.at(-1)).not.toContain('status=')
   })
 })

@@ -14,9 +14,9 @@ export default function ReceiptsPage() {
       <FinanceTabs current="receipts" />
       <div>
         <h1 className="text-lg font-semibold text-text-primary">{t('receipts.title')}</h1>
-        <p className="text-sm text-text-secondary">{t('receipts.intro')}</p>
+        {can('costs.capture') && <p className="text-sm text-text-secondary">{t('receipts.intro')}</p>}
       </div>
-      {!loaded ? null : can('costs.capture') ? <ReceiptsList /> : <p className="text-sm text-text-secondary">{t('receipts.noAccess')}</p>}
+      {!loaded ? null : can('receipts.view') ? <ReceiptsList /> : <p className="text-sm text-text-secondary">{t('receipts.noAccess')}</p>}
     </div>
   )
 }

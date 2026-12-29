@@ -54,6 +54,9 @@ export function StatusChips({ receipt }: { receipt: Receipt }) {
     <>
       <Chip tone={receipt.status === 'open' ? 'warn' : 'good'}>{t(STATUS_LABEL[receipt.status])}</Chip>
       {receipt.paid_by && <Chip tone="plain">{t(PAID_BY_LABEL[receipt.paid_by])}</Chip>}
+      {receipt.paid_by === 'own_pocket' && (
+        <Chip tone={receipt.paid_back ? 'good' : 'warn'}>{t(receipt.paid_back ? 'receipts.paidBack.yes' : 'receipts.paidBack.no')}</Chip>
+      )}
       {receipt.same_file_count > 1 && <Chip tone="warn">{t('receipts.sameFile')}</Chip>}
     </>
   )

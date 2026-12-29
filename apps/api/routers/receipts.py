@@ -1,9 +1,10 @@
 """Receipts (RC1, docs/design/purchasing-and-actuals.md §4).
 
-**Permissions.** `costs.capture` opens the routes (everybody but the tax
-advisor): upload, and see and change your own while open. `budgets.view` sees
-all of the company's; `budgets.edit` books them. A receipt the caller may not
-see is 404, as is another company's (rule 6).
+**Permissions.** `receipts.view` (every role) reads your own,
+`receipts.view_all` reads all of the company's (budget people and the tax
+advisor). `costs.capture` (everybody but the tax advisor) uploads and changes
+your own while open. `budgets.edit` books and ticks "paid back". A receipt the
+caller may not see is 404, as is another company's (rule 6).
 
 **No DELETE of the stored file.** `DELETE /receipts/{id}` hides the receipt;
 the bytes stay.
@@ -12,18 +13,32 @@ the bytes stay.
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 from typing import Optional
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
+from ..billing.calc import net_from_gross
 from ..database import get_db
 from ..middleware.company import Membership, require
 from ..models.project import Budget, BudgetActual, Project
 from ..models.receipt import Receipt
+from ..models.tax import TaxCode
 from ..models.user import User
-from ..schemas.receipt import ReceiptAttach, ReceiptBook, ReceiptCost, ReceiptLink, ReceiptList, ReceiptOut, ReceiptUpdate
+from ..schemas.receipt import (
+    ReceiptAttach,
+    ReceiptBook,
+    ReceiptCost,
+    ReceiptLink,
+    ReceiptList,
+    ReceiptOut,
+    ReceiptPaidBack,
+    ReceiptUpdate,
+    ReceiptVat,
+    ReceiptVatOption,
+)
 from ..services import audit
 from ..services import budget_service, vault_service
 from ..services import receipt_service as service
@@ -32,6 +47,7 @@ from .files import proxy_url_for
 
 router = APIRouter(tags=["receipts"])
 
+can_read = require("receipts.view")
 can_capture = require("costs.capture")
 can_book = require("budgets.edit")
 
@@ -73,7 +89,7 @@ def _outs(db: Session, membership: Membership, rows: list[Receipt]) -> list[Rece
     people = {u.id: u.name for u in db.query(User).filter(User.id.in_(user_ids))} if user_ids else {}
     costs: dict[uuid.UUID, ReceiptCost] = {}
     actual_ids = {r.actual_id for r in rows if r.actual_id}
-    if actual_ids and service.sees_all(membership):
+    if actual_ids and service.sees_cost(membership):
         actuals = scoped(db.query(BudgetActual), membership).filter(BudgetActual.id.in_(actual_ids)).all()
         budgets = {
             b.id: b.name for b in scoped(db.query(Budget), membership).filter(Budget.id.in_({a.budget_id for a in actuals}))
@@ -92,6 +108,8 @@ def _outs(db: Session, membership: Membership, rows: list[Receipt]) -> list[Rece
                 id=r.id, project_id=r.project_id, project_name=projects.get(r.project_id), amount=r.amount, currency=r.currency,
                 note=r.note, paid_by=r.paid_by, status=r.status, uploaded_at=r.uploaded_at,
                 uploaded_by_name=people.get(r.uploaded_by), is_own=service.is_own(membership, r),
+                paid_back=r.paid_back_at is not None, paid_back_at=r.paid_back_at,
+                can_mark_paid_back=r.paid_by == "own_pocket" and service.can_book(membership),
                 original_name=r.original_name, content_type=r.content_type, size_bytes=r.size_bytes,
                 thumb_url=proxy_url_for(r.thumb_key, expires_hours=vault_service.LINK_MINUTES / 60.0) if r.thumb_key else None,
                 same_file_count=copies.get(r.sha256, 1), cost=costs.get(r.actual_id), can_change=changeable, can_delete=changeable,
@@ -116,10 +134,11 @@ def list_receipts(
     state: Optional[str] = Query(default=None, alias="status", pattern="^(open|closed)$", description="open, or closed (booked and done)."),
     project_id: Optional[uuid.UUID] = Query(default=None),
     no_project: bool = Query(default=False),
+    unpaid: bool = Query(default=False, description="Own money that has not been paid back, open or closed."),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    membership: Membership = Depends(can_capture),
+    membership: Membership = Depends(can_read),
 ):
     query = service.visible(db, membership)
     if state == "open":
@@ -130,6 +149,8 @@ def list_receipts(
         query = query.filter(Receipt.project_id == project_id)
     elif no_project:
         query = query.filter(Receipt.project_id.is_(None))
+    if unpaid:
+        query = query.filter(Receipt.paid_by == "own_pocket", Receipt.paid_back_at.is_(None))
     total = query.count()
     rows = query.order_by(Receipt.uploaded_at.desc(), Receipt.id).offset(offset).limit(limit).all()
     return ReceiptList(
@@ -174,7 +195,7 @@ async def upload_receipt(
 
 
 @router.get("/receipts/{receipt_id}", response_model=ReceiptOut)
-def receipt_detail(receipt_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_capture)):
+def receipt_detail(receipt_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_read)):
     return _one(db, membership, _get(db, membership, receipt_id))
 
 
@@ -183,7 +204,7 @@ def receipt_link(
     receipt_id: uuid.UUID,
     download: bool = Query(default=False),
     db: Session = Depends(get_db),
-    membership: Membership = Depends(can_capture),
+    membership: Membership = Depends(can_read),
 ):
     """A link to the file that works for five minutes."""
     row = _get(db, membership, receipt_id)
@@ -191,6 +212,29 @@ def receipt_link(
         url=proxy_url_for(row.s3_key, expires_hours=vault_service.LINK_MINUTES / 60.0, download_filename=row.original_name if download else None),
         inline=row.s3_key.rsplit(".", 1)[-1] in vault_service.INLINE_EXTS,
     )
+
+
+@router.get("/receipts/{receipt_id}/vat", response_model=ReceiptVat)
+def receipt_vat(receipt_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_book)):
+    """The total split at each VAT rate the company has, for the person booking to pick from."""
+    row = _get(db, membership, receipt_id)
+    found = scoped(db.query(TaxCode), membership).filter(TaxCode.is_active.is_(True)).with_entities(TaxCode.rate).distinct()
+    rates = sorted({Decimal(rate) for (rate,) in found} | {Decimal(0)}, reverse=True)
+    options = []
+    for rate in rates:
+        net = net_from_gross(row.amount, rate)
+        options.append(ReceiptVatOption(rate=rate, net=net, vat=row.amount - net))
+    return ReceiptVat(options=options)
+
+
+@router.post("/receipts/{receipt_id}/paid-back", response_model=ReceiptOut)
+def set_paid_back(
+    receipt_id: uuid.UUID, body: ReceiptPaidBack, request: Request, db: Session = Depends(get_db),
+    membership: Membership = Depends(can_book),
+):
+    row = _get(db, membership, receipt_id, lock=True)
+    _run(db, lambda: service.set_paid_back(db, membership, row, body.paid_back, actor=_actor(request, membership)))
+    return _one(db, membership, row)
 
 
 @router.patch("/receipts/{receipt_id}", response_model=ReceiptOut)

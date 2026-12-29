@@ -2,9 +2,10 @@
 
 Who sees what (`docs/design/purchasing-and-actuals.md` §4, Mathias 2026-12-23):
 
-* `costs.capture` (everybody but the tax advisor, crew included) uploads and
-  sees only their own receipts, and may change or delete them while open.
-* `budgets.view` sees every receipt of the company.
+* `costs.capture` (everybody but the tax advisor, crew included) uploads, and
+  may change or delete their own receipts while open.
+* `receipts.view` (every role) sees their own; `receipts.view_all` (budget
+  people and the tax advisor) sees every receipt of the company.
 * `budgets.edit` books them: a new cost entry, an existing one, or "done"
   without one.
 
@@ -49,6 +50,11 @@ class ReceiptNotFound(ReceiptError):
 
 
 def sees_all(membership) -> bool:
+    return membership.can("receipts.view_all")
+
+
+def sees_cost(membership) -> bool:
+    """The cost entry a receipt was booked as is budget data: `receipts.view_all` alone does not show it."""
     return membership.can("budgets.view")
 
 
@@ -81,8 +87,10 @@ def is_own(membership, row: Receipt) -> bool:
 
 
 def may_change(membership, row: Receipt) -> bool:
-    """Amount, project, note, who paid, delete: only while open."""
-    return row.status == "open" and (is_own(membership, row) or can_book(membership))
+    """Amount, project, note, who paid, delete: only while open, and not once the money was paid back."""
+    if row.status != "open" or row.paid_back_at is not None or not membership.can("costs.capture"):
+        return False
+    return is_own(membership, row) or can_book(membership)
 
 
 def same_file_counts(db: Session, membership, rows: list[Receipt]) -> dict[str, int]:
@@ -115,10 +123,8 @@ def parse_amount(value) -> Decimal:
     return amount
 
 
-def _paid_by(value: Optional[str]) -> Optional[str]:
-    if not value:
-        return None
-    if value not in PAID_BY:
+def _paid_by(value: Optional[str]) -> str:
+    if not value or value not in PAID_BY:
         raise ReceiptError("Choose who paid: company card, cash or own money.")
     return value
 
@@ -132,7 +138,7 @@ def _project(db: Session, membership, project_id: Optional[uuid.UUID]) -> Option
     return row.id
 
 
-AUDITED = ("project_id", "amount", "currency", "note", "paid_by", "status", "actual_id")
+AUDITED = ("project_id", "amount", "currency", "note", "paid_by", "status", "actual_id", "paid_back_at")
 
 
 def _snapshot(row: Receipt) -> dict:
@@ -194,6 +200,8 @@ def update(db: Session, membership, row: Receipt, changes: dict, *, actor: audit
     """A PATCH. Who paid and the note stay editable for whoever books, so a
     mistake found after booking can still be put right."""
     late = {"note", "paid_by"}
+    if row.paid_back_at is not None and (set(changes) - {"note"}):
+        raise ReceiptConflict("This receipt is marked as paid back. Remove that tick first, then change it.")
     if not may_change(membership, row) and not (can_book(membership) and set(changes) <= late):
         raise ReceiptConflict("This receipt is already closed, so it cannot be changed. Move it back to open first.")
     before = _snapshot(row)
@@ -211,6 +219,8 @@ def update(db: Session, membership, row: Receipt, changes: dict, *, actor: audit
 
 
 def remove(db: Session, membership, row: Receipt, *, actor: audit.Actor) -> None:
+    if row.paid_back_at is not None:
+        raise ReceiptConflict("This receipt is marked as paid back, so it cannot be deleted.")
     if not may_change(membership, row):
         raise ReceiptConflict("This receipt is already booked or done, so it cannot be deleted.")
     row.deleted_at = datetime.now(timezone.utc)
@@ -225,6 +235,9 @@ def remove(db: Session, membership, row: Receipt, *, actor: audit.Actor) -> None
 def _require_open(row: Receipt) -> None:
     if row.status != "open":
         raise ReceiptConflict("This receipt is already booked or done. Move it back to open first.")
+    # Receipts from before "who paid" was required.
+    if row.paid_by is None:
+        raise ReceiptConflict("This receipt does not say who paid. Choose who paid and save it first.")
 
 
 def _budget_for(db: Session, membership, row: Receipt, budget_id: uuid.UUID) -> Budget:
@@ -306,6 +319,25 @@ def reopen(db: Session, membership, row: Receipt, *, actor: audit.Actor) -> Rece
     row.closed_at = None
     db.flush()
     audit.record(db, actor, row, "receipt.reopened", before=before, after=_snapshot(row), fields=AUDITED)
+    return row
+
+
+# ─── Paid back ──────────────────────────────────────────────────────────────
+
+
+def set_paid_back(db: Session, membership, row: Receipt, paid_back: bool, *, actor: audit.Actor) -> Receipt:
+    """The tick for a person who paid with their own money. Open or closed: paying
+    them back has nothing to do with booking the cost."""
+    if row.paid_by != "own_pocket":
+        raise ReceiptConflict("Only a receipt paid with own money can be paid back.")
+    if (row.paid_back_at is not None) == paid_back:
+        return row
+    before = _snapshot(row)
+    row.paid_back_at = datetime.now(timezone.utc) if paid_back else None
+    row.paid_back_by = membership.user.id if paid_back else None
+    db.flush()
+    action = "receipt.paid_back" if paid_back else "receipt.paid_back_undone"
+    audit.record(db, actor, row, action, before=before, after=_snapshot(row), fields=AUDITED)
     return row
 
 

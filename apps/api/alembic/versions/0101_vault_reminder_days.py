@@ -11,14 +11,14 @@ choice is theirs.
 Nothing is created or dropped.
 
 Revision ID: 0101_vault_reminder_days
-Revises: 0098_company_entries
+Revises: 0100_receipts_paid_back
 """
 from typing import Sequence, Union
 
 from alembic import op
 
 revision: str = "0101_vault_reminder_days"
-down_revision: Union[str, Sequence[str], None] = "0098_company_entries"
+down_revision: Union[str, Sequence[str], None] = "0100_receipts_paid_back"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

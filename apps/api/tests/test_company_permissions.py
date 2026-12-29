@@ -152,6 +152,9 @@ def test_a_tax_advisors_permissions_are_the_archive_the_audit_log_and_the_compan
         "archive.view",
         "audit.view",
         "company.view",
+        # RC1b. The advisor reads the receipts, every one of them, and writes none (Mathias, 2026-12-29).
+        "receipts.view",
+        "receipts.view_all",
         # V1. Every role may open the vault's routes; what they see is decided per folder, and the
         # tax advisor sees only a folder shared with them by name, read-only (SCOPE D337).
         "vault.view",
@@ -175,6 +178,8 @@ def test_the_optional_grant_needs_the_company_to_say_yes(pg_db):
         "audit.view",
         "company.view",
         "exports.download",
+        "receipts.view",
+        "receipts.view_all",
         "reports.view",
         "vault.view",
     }
