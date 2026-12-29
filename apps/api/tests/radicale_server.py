@@ -75,13 +75,14 @@ class Radicale:
     def _client(self) -> httpx.Client:
         return httpx.Client(auth=(USER, PASSWORD), timeout=10)
 
-    def new_calendar(self) -> str:
-        """A fresh, empty calendar collection; its address."""
+    def new_calendar(self, name: str | None = None, component: str = "VEVENT") -> str:
+        """A fresh, empty calendar collection; its address. `component="VTODO"` makes a reminders list."""
         url = f"{self.base}/{USER}/{uuid.uuid4().hex}/"
+        shown = f"<D:displayname>{name}</D:displayname>" if name else ""
         body = (
             '<?xml version="1.0"?><C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">'
-            '<D:set><D:prop><D:resourcetype><D:collection/><C:calendar/></D:resourcetype>'
-            "<C:supported-calendar-component-set><C:comp name=\"VEVENT\"/></C:supported-calendar-component-set>"
+            f'<D:set><D:prop>{shown}<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>'
+            f'<C:supported-calendar-component-set><C:comp name="{component}"/></C:supported-calendar-component-set>'
             "</D:prop></D:set></C:mkcalendar>"
         )
         with self._client() as client:

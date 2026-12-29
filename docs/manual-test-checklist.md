@@ -543,3 +543,15 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 - [ ] 69.3 Drag a two-day company entry one week later. *Expect* both its days moved, and a sentence if somebody on it is booked then.
 - [ ] 69.4 Try to drag a project's bar. *Expect* nothing moves.
 - [ ] 69.5 On the iPhone, **Month**: hold a task for a moment, then drag it. *Expect* it moves; a quick swipe still scrolls the page.
+
+## 85. Connect an iCloud or Nextcloud calendar (new, 2026-12-29)
+Before you start for iCloud: make an **app-specific password**: https://appleid.apple.com → Sign-In and Security → App-Specific Passwords → the plus button → name it FilmBill → copy the code (looks like abcd-efgh-ijkl-mnop). Your normal Apple ID password does not work.
+- [ ] 85.1 Settings → **Calendars** → **Connected calendars** → **Add an iCloud or Nextcloud calendar**. *Expect* a form with the kinds iCloud, Nextcloud, Other, and a help text for the chosen kind.
+- [ ] 85.2 Choose **iCloud**. *Expect* no server address field. **Find my calendars** is dead and the sentence beside it says what is missing.
+- [ ] 85.3 Enter your Apple ID address and a **wrong** password, **Find my calendars**. *Expect* a sentence that the server did not accept the user name and password and that iCloud needs an app-specific password.
+- [ ] 85.4 Enter the real app password, **Find my calendars**. *Expect* your iCloud calendars (not Reminders, not subscribed ones).
+- [ ] 85.5 Pick one, **Connect this calendar**. *Expect* it appears under Connected calendars with its name and **Connected**; within a minute your project phases appear in Calendar on the iPhone or Mac.
+- [ ] 85.6 Change a strip's end date in FilmBill. *Expect* the entry in iCloud changes within about 10 seconds. Add your own appointment in iCloud: FilmBill never touches it.
+- [ ] 85.7 In appleid.apple.com delete the app password, **Update now**. *Expect* **Needs to be connected again** with a **New password** field; make a new app password, enter it, **Save new password**. *Expect* the same calendar is active again, no second one in the list.
+- [ ] 85.8 Nextcloud (later): kind Nextcloud, address like https://cloud.example.com, user name, app password (Settings → Security → Devices & sessions). A Nextcloud inside the LAN needs `CALDAV_ALLOW_PRIVATE_HOSTS=true` in `.env.server-test`; without it the screen says the address is inside a private network.
+

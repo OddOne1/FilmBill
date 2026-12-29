@@ -31,13 +31,18 @@ from ..models.calendar_sync import CalendarConnection, CalendarEventLink
 from ..schemas.calendar_sync import (
     CalendarConnectionOut,
     CalendarConnections,
+    CaldavCalendar,
+    CaldavConnectIn,
+    CaldavDiscovered,
+    CaldavDiscoverIn,
+    CaldavPasswordIn,
     GoogleStart,
     SyncQueued,
 )
 from ..services import audit
 from ..services import calendar_feed_service as feed
 from ..services import calendar_push_service  # noqa: F401 - importing it installs the commit listener (see below)
-from ..services import google_oauth
+from ..services import caldav_discovery, google_oauth, redis_service
 from ..services.permissions import scoped
 from ..services.secrets_service import decrypt_secret, encrypt_secret
 
@@ -74,7 +79,7 @@ def _out(db: Session, rows: list[CalendarConnection]) -> list[CalendarConnection
     ) if rows else {}
     return [
         CalendarConnectionOut(
-            id=r.id, provider=r.provider, account=r.account, status=r.status, last_error=r.last_error,
+            id=r.id, provider=r.provider, account=r.account, label=r.label, status=r.status, last_error=r.last_error,
             last_synced_at=r.last_synced_at, entries=int(counts.get(r.id, 0)),
         )
         for r in rows
@@ -220,3 +225,116 @@ def disconnect(
     except Exception:  # noqa: BLE001 - the connection is gone either way
         pass
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ─── A CalDAV calendar: iCloud, Nextcloud and the rest (CAL2b) ──────────────
+
+#: Looking for calendars is somebody else's server being asked for a password:
+#: twenty tries in ten minutes per person is plenty for typing it right.
+_DISCOVER_LIMIT = 20
+_DISCOVER_WINDOW = 600
+
+
+def _unprocessable(detail: str):
+    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=detail)
+
+
+@router.post("/me/calendar/connections/caldav/discover", response_model=CaldavDiscovered)
+def discover_caldav(body: CaldavDiscoverIn, membership: Membership = Depends(current_membership)):
+    allowed, _ = redis_service.check_rate_limit(str(membership.user.id), "caldav_discover", _DISCOVER_LIMIT, _DISCOVER_WINDOW)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many tries. Wait a few minutes and try again."
+        )
+    try:
+        found = caldav_discovery.discover(body.server_url, body.username.strip(), body.password)
+    except caldav_discovery.DiscoveryError as exc:
+        _unprocessable(str(exc))
+    return CaldavDiscovered(calendars=[CaldavCalendar(name=f.name, url=f.url) for f in found])
+
+
+@router.post("/me/calendar/connections/caldav", response_model=CalendarConnectionOut, status_code=status.HTTP_201_CREATED)
+def connect_caldav(
+    body: CaldavConnectIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(current_membership),
+):
+    from ..services.caldav_client import Auth, CalDavClient, CalDavError
+
+    username = body.username.strip()
+    url = body.calendar_url.strip()
+    try:
+        with CalDavClient(Auth(username=username, password=body.password)) as client:
+            client.check(url)
+    except CalDavError as exc:
+        _unprocessable(
+            "The calendar server did not accept this user name and password."
+            if exc.kind == "auth"
+            else str(exc)
+            if exc.kind == "blocked"
+            else "The calendar could not be reached. Check the address and try again."
+        )
+    url = url if url.endswith("/") else url + "/"
+    row = (
+        scoped(db.query(CalendarConnection), membership)
+        .filter(CalendarConnection.user_id == membership.user.id, CalendarConnection.calendar_url == url)
+        .first()
+    )
+    action = "calendar.connection_added"
+    if row is None:
+        row = CalendarConnection(
+            company_id=membership.company_id, user_id=membership.user.id, provider="caldav", account=username,
+            calendar_url=url, secret_enc=encrypt_secret(body.password), label=(body.name or "").strip() or None,
+            language=feed.normal_language(i18n.current_language()),
+        )
+        db.add(row)
+        db.flush()
+    else:
+        action = "calendar.connection_renewed"
+        row.account, row.secret_enc = username, encrypt_secret(body.password)
+        row.label = (body.name or "").strip() or row.label
+        row.status, row.last_error = "active", None
+    audit.record(
+        db, audit.actor_from(request, membership=membership), row, action,
+        after={"provider": "caldav", "account": username, "calendar": row.label},
+    )
+    db.commit()
+    _queue_sync(str(row.id))
+    return _out(db, [row])[0]
+
+
+@router.post("/me/calendar/connections/{connection_id}/credentials", response_model=CalendarConnectionOut)
+def renew_credentials(
+    connection_id: str,
+    body: CaldavPasswordIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(current_membership),
+):
+    """A new password for a CalDAV calendar whose sign-in stopped working."""
+    from ..services.caldav_client import Auth, CalDavClient, CalDavError
+
+    row = _own(db, membership, connection_id)
+    if row.provider != "caldav":
+        _unprocessable("Google calendars are connected again through Google, not with a password.")
+    try:
+        with CalDavClient(Auth(username=row.account, password=body.password)) as client:
+            client.check(row.calendar_url)
+    except CalDavError as exc:
+        _unprocessable(
+            "The calendar server did not accept this password."
+            if exc.kind == "auth"
+            else str(exc)
+            if exc.kind == "blocked"
+            else "The calendar could not be reached. Try again in a minute."
+        )
+    row.secret_enc = encrypt_secret(body.password)
+    row.status, row.last_error = "active", None
+    audit.record(
+        db, audit.actor_from(request, membership=membership), row, "calendar.connection_renewed",
+        after={"provider": "caldav", "account": row.account},
+    )
+    db.commit()
+    _queue_sync(str(row.id))
+    return _out(db, [row])[0]

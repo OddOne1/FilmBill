@@ -177,3 +177,16 @@ No decision is recorded in SCOPE.md yet; D210 stays "recorded, not built" until 
 6. Google shows a **Client ID** and a **Client secret**. The secret is a password: never paste it in a chat, a ticket or the repository.
 7. On the server put both into `.env.server-test`, next to the other settings (`GOOGLE_OAUTH_CLIENT_ID=…`, `GOOGLE_OAUTH_CLIENT_SECRET=…`) and make sure `PUBLIC_URL=https://filmbill.yon.studio` is set there too. Then update the server as usual (the two commands `build --no-cache` and `up -d` stay separate).
 8. In FilmBill: Settings → Calendars → **Connect Google Calendar**.
+
+## 12. CAL2b as built (D370): connecting iCloud, Nextcloud and other CalDAV calendars
+
+**What a person does.** Settings → Calendars → *Add an iCloud or Nextcloud calendar*. iCloud: Apple ID and an **app-specific password** (appleid.apple.com → Sign-In and Security → App-Specific Passwords → plus; the normal password is refused by Apple). Nextcloud: the address you open it with, the user name and an app password (Settings → Security → Devices & sessions → Create new app password). FilmBill finds the calendars and the person picks one.
+
+**Discovery.** `caldav_discovery.discover` asks the address for the user's principal, then the calendar home, then lists the calendars (RFC 6764). iCloud answers on `caldav.icloud.com` and sends the calendars to another host (`pNN-caldav.icloud.com`); that is followed. If the address already is a calendar it is offered as it is. A server without the front door tries `/.well-known/caldav`. Subscribed calendars (read-only) and lists that only hold reminders are not offered.
+
+**Address guard.** The address is typed by a person, so a plain client would let them aim the server at its own network (cloud metadata, Redis, the API). `url_guard.check` requires `https` and refuses private, loopback, link-local, multicast and reserved addresses, for every address a name resolves to and for every redirect hop. For a Nextcloud inside the LAN the server owner sets `CALDAV_ALLOW_PRIVATE_HOSTS=true` (the person cannot). **Limit:** the check resolves the name itself, the HTTP client resolves it again; a hostile DNS that answers differently the second time (rebinding) gets through. Fixing that means connecting to the checked address; not done. The risk needs a logged-in member of the company and a hostile DNS name.
+
+**Rest.** Server XML is read with `defusedxml` (entity bombs). The password is encrypted like the Google token and never in the audit log. `calendar_connections.label` holds the calendar's own name. A refused password sets the connection to *Needs to be connected again*; entering a new one on the connection keeps its entries and links.
+
+**Not checked against real iCloud** in the build: its answers are played from the known shape, the engine and discovery run against a real Radicale server. The first real iCloud connection is checklist section 85.
+

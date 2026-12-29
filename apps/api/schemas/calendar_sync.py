@@ -78,6 +78,8 @@ class CalendarConnectionOut(BaseModel):
     provider: Literal["google", "caldav"]
     #: The Google address or the CalDAV user name.
     account: str
+    #: The calendar's own name on its server (CalDAV); none for Google's main calendar.
+    label: Optional[str] = None
     status: Literal["active", "needs_reconnect", "error"]
     #: A sentence for the person, never a technical message.
     last_error: Optional[str] = None
@@ -102,3 +104,30 @@ class GoogleStart(BaseModel):
 
 class SyncQueued(BaseModel):
     queued: bool
+
+
+class CaldavDiscoverIn(BaseModel):
+    server_url: str = Field(max_length=500)
+    username: str = Field(max_length=320)
+    password: str = Field(max_length=500)
+
+
+class CaldavCalendar(BaseModel):
+    name: str
+    url: str
+
+
+class CaldavDiscovered(BaseModel):
+    calendars: list[CaldavCalendar]
+
+
+class CaldavConnectIn(BaseModel):
+    username: str = Field(max_length=320)
+    password: str = Field(max_length=500)
+    #: One of the addresses `discover` answered with.
+    calendar_url: str = Field(max_length=1000)
+    name: Optional[str] = Field(default=None, max_length=200)
+
+
+class CaldavPasswordIn(BaseModel):
+    password: str = Field(min_length=1, max_length=500)
