@@ -9,7 +9,7 @@ import type { MessageKey } from '@/lib/i18n/keys'
  * second row of sub tabs under it:
  *
  *   Overview · Calendar · Crew & gear (Crew | Gear) · Time · Locations ·
- *   Budgets · Documents (Call sheets | Quotes | Invoices | Notes | Files) · Deliverables ·
+ *   Budgets · Documents (Call sheets | Quotes | Invoices | Receipts | Notes | Files) · Deliverables ·
  *   Settings
  *
  * The address keeps both levels: `?tab=documents&sub=quotes`. Every address
@@ -32,7 +32,7 @@ export type TopTab =
   | 'deliverables'
   | 'settings'
 
-export type SubTab = 'crew' | 'gear' | 'callsheets' | 'quotes' | 'invoices' | 'notes' | 'files'
+export type SubTab = 'crew' | 'gear' | 'callsheets' | 'quotes' | 'invoices' | 'receipts' | 'notes' | 'files'
 
 export const TOP_TABS: readonly TopTab[] = [
   'overview',
@@ -49,7 +49,7 @@ export const TOP_TABS: readonly TopTab[] = [
 /** Which sub tabs a top tab holds, in order. A top tab not listed has none. */
 export const SUB_TABS: Partial<Record<TopTab, readonly SubTab[]>> = {
   resources: ['crew', 'gear'],
-  documents: ['callsheets', 'quotes', 'invoices', 'notes', 'files'],
+  documents: ['callsheets', 'quotes', 'invoices', 'receipts', 'notes', 'files'],
 }
 
 export const TOP_TAB_LABEL: Record<TopTab, MessageKey> = {
@@ -70,6 +70,7 @@ export const SUB_TAB_LABEL: Record<SubTab, MessageKey> = {
   callsheets: 'projects.tab.callsheets',
   quotes: 'projects.tab.quotes',
   invoices: 'projects.tab.invoices',
+  receipts: 'projects.tab.receipts',
   notes: 'projects.tab.notes',
   files: 'projects.tab.files',
 }

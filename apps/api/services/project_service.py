@@ -456,6 +456,9 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     # The project's documents (V1): stored files in use block the delete first (`vault_service.project_blocker`);
     # folders, trashed documents and their versions go with it, and their stored objects are removed after the commit.
     "vault_folders", "vault_files", "vault_file_versions",
+    # Receipts (RC1): a receipt that is not deleted blocks the delete (`receipt_service.project_blocker`); a deleted
+    # one stays and only loses the project.
+    "receipts",
 })
 
 
@@ -570,6 +573,11 @@ def delete_check(db: Session, project: Project) -> DeleteCheck:
     if vault_blocker:
         blockers.append(vault_blocker)
     keys += vault_service.project_file_keys(db, project)
+    from . import receipt_service
+
+    receipts_blocker = receipt_service.project_blocker(db, project)
+    if receipts_blocker:
+        blockers.append(receipts_blocker)
     return DeleteCheck(blockers=blockers, removes=removes, file_keys=keys)
 
 
