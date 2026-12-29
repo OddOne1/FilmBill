@@ -122,13 +122,14 @@ def test_a_reminder_is_written_once_for_each_step_and_never_twice(pg_client, wor
     assert len(_notices(world, "producer")) == 1
     _run(world, NOON + timedelta(days=1))  # 7 days left
     _run(world, NOON + timedelta(days=1, hours=3))
-    _run(world, NOON + timedelta(days=8))  # the day itself
+    _run(world, NOON + timedelta(days=8))  # the day itself: no reminder (D365, Mathias: 60, 30, 14, 7 and once after)
+    assert len(_notices(world, "producer")) == 2
     _run(world, NOON + timedelta(days=9))  # the day after
     assert [n.title for n in _notices(world, "producer")] == [
-        "drone.pdf expires in 8 days", "drone.pdf expires in 7 days", "drone.pdf expires today", "drone.pdf expired on 6 Jan 2027",
+        "drone.pdf expires in 8 days", "drone.pdf expires in 7 days", "drone.pdf expired on 6 Jan 2027",
     ]
     _run(world, NOON + timedelta(days=20))  # long after: nothing more, ever
-    assert len(_notices(world, "producer")) == 4
+    assert len(_notices(world, "producer")) == 3
 
 
 def test_a_document_stored_late_gets_only_the_tightest_reminder(pg_client, world, s3):
@@ -137,7 +138,7 @@ def test_a_document_stored_late_gets_only_the_tightest_reminder(pg_client, world
     assert _run(world)["notifications"] == 1
     assert [n.title for n in _notices(world, "producer")] == ["permit.pdf expires in 5 days"]
     rows = world["db"].query(VaultExpiryNotice).filter_by(user_id=world["people"]["producer"].id).all()
-    assert sorted((r.days, r.sent) for r in rows) == [(7, True), (30, False), (60, False)]
+    assert sorted((r.days, r.sent) for r in rows) == [(7, True), (14, False), (30, False), (60, False)]
     _run(world, NOON + timedelta(days=1))
     assert len(_notices(world, "producer")) == 1  # 4 days left: nothing new is due
 
@@ -248,6 +249,18 @@ def test_the_steps_that_are_due():
     assert due(-1, [60, 30, 7, 0], True) == [60, 30, 7, 0, -1]
     assert due(-1, [60, 30, 7, 0], False) == [60, 30, 7, 0]
     assert due(5, [], True) == []
+
+
+def test_the_default_steps_are_the_ones_mathias_asked_for():
+    """60, 30, 14 and 7 days before and once after; nothing on the day itself (D365)."""
+    from apps.api.models.vault import DEFAULT_REMINDER_DAYS
+
+    due = vault_expiry_service.due_reminders
+    steps = list(DEFAULT_REMINDER_DAYS)
+    assert steps == [60, 30, 14, 7]
+    assert due(14, steps, True) == [60, 30, 14]
+    assert due(7, steps, True) == [60, 30, 14, 7]
+    assert due(0, steps, True) == [60, 30, 14, 7] and due(-1, steps, True) == [60, 30, 14, 7, -1]
 
 
 # ─── Does the document outlast the shoot? ───────────────────────────────────

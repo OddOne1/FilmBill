@@ -49,7 +49,7 @@ import { useCompanyStore } from '@/stores/company-store'
 import { KindsSettings, parseDays } from '../kinds-settings'
 
 const kind = (over: Record<string, unknown>) => ({
-  id: 'k1', key: 'permit', name: null, is_system: true, has_expiry: true, reminder_days: [60, 30, 7, 0], remind_after: true,
+  id: 'k1', key: 'permit', name: null, is_system: true, has_expiry: true, reminder_days: [60, 30, 14, 7], remind_after: true,
   notify_admins: false, is_active: true, in_use: 2, ...over,
 })
 
@@ -140,6 +140,6 @@ describe('Settings → Documents', () => {
     await user.type(screen.getByLabelText('Name', { selector: 'form input' }), 'Drone licence')
     expect(create).toBeEnabled()
     await user.click(create)
-    await waitFor(() => expect(server.posts).toEqual([{ path: '/vault/kinds', body: { name: 'Drone licence', has_expiry: true, reminder_days: [60, 30, 7, 0], remind_after: true, notify_admins: false } }]))
+    await waitFor(() => expect(server.posts).toEqual([{ path: '/vault/kinds', body: { name: 'Drone licence', has_expiry: true, reminder_days: [60, 30, 14, 7], remind_after: true, notify_admins: false } }]))
   })
 })

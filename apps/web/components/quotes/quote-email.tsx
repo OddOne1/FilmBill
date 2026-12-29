@@ -192,6 +192,7 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
   const [body, setBody] = React.useState('')
   const [copy, setCopy] = React.useState(false)
   const [again, setAgain] = React.useState(false)
+  const [largeOk, setLargeOk] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [pdfUrl, setPdfUrl] = React.useState<string | null>(null)
@@ -276,7 +277,9 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
           ? t('qe.whyBody')
           : earlier.length > 0 && !again
             ? t('qe.whyAgain', { noun: nounLabel })
-            : (extraWhy ?? null)
+            : draft.needs_approval && !largeOk
+              ? t('qe.whyLarge', { size: size(draft.attachment_bytes) })
+              : (extraWhy ?? null)
 
   const addable = (draft?.suggestions ?? []).filter((s) => !recipients.some((r) => r.toLowerCase() === s.address.toLowerCase()))
 
@@ -291,6 +294,8 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
         body: body.trim(),
         copy_to_me: copy,
         send_again: again,
+        // Only a stored document of 15 to 20 MB asks for it; the server ignores the flag for everything else.
+        confirm_large: !!draft?.needs_approval && largeOk,
       })
       onOpenChange(false)
       onQueued(queued)
@@ -389,6 +394,15 @@ export function EmailComposer<T extends Sendable = QuoteDetail>({
             <br />
             {t('qe.sentAs', { name: draft.from_name, replyTo: draft.reply_to })}
           </p>
+        )}
+        {draft?.needs_approval && (
+          <div className="rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1.5 text-xs text-text-primary" data-testid="email-large">
+            <p>{t('qe.largeText', { size: size(draft.attachment_bytes) })}</p>
+            <label className="mt-1 flex items-center gap-1.5">
+              <input type="checkbox" aria-label={t('qe.largeConfirm')} checked={largeOk} onChange={(e) => setLargeOk(e.target.checked)} />
+              {t('qe.largeConfirm')}
+            </label>
+          </div>
         )}
         <label className="flex items-center gap-1.5 text-xs text-text-primary">
           <input type="checkbox" aria-label={t('qe.copyMe')} checked={copy} onChange={(e) => setCopy(e.target.checked)} />

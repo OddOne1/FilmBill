@@ -8,7 +8,7 @@ vi.mock('@/lib/api', () => ({ api: { get: vi.fn() } }))
 
 const sendEmail = vi.fn()
 const docApi = { sendEmail, emailDraft: vi.fn(), pdf: vi.fn(), viewPdf: vi.fn() }
-const BODY = { to: ['a@b.example'], cc: [], subject: 's', body: 'b', copy_to_me: false, send_again: false }
+const BODY = { to: ['a@b.example'], cc: [], subject: 's', body: 'b', copy_to_me: false, send_again: false, confirm_large: false }
 
 function Window({ invoiceId }: { invoiceId: string | null }) {
   const { emailApi, extra } = useOvertimeAttachments(docApi, invoiceId)

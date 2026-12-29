@@ -7472,6 +7472,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/calendar/connections/caldav": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connect Caldav */
+        post: operations["connect_caldav_me_calendar_connections_caldav_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar/connections/caldav/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discover Caldav */
+        post: operations["discover_caldav_me_calendar_connections_caldav_discover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/calendar/connections/google/start": {
         parameters: {
             query?: never;
@@ -7501,6 +7535,26 @@ export interface paths {
         post?: never;
         /** Disconnect */
         delete: operations["disconnect_me_calendar_connections__connection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar/connections/{connection_id}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew Credentials
+         * @description A new password for a CalDAV calendar whose sign-in stopped working.
+         */
+        post: operations["renew_credentials_me_calendar_connections__connection_id__credentials_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -12579,6 +12633,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vault/scanner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scanner Status
+         * @description Whether uploads are scanned and the scanner answers now, for Settings → Documents. Sends no file.
+         */
+        get: operations["scanner_status_vault_scanner_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vault/search": {
         parameters: {
             query?: never;
@@ -15941,6 +16015,43 @@ export interface components {
             /** Where */
             where?: string | null;
         };
+        /** CaldavCalendar */
+        CaldavCalendar: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+        };
+        /** CaldavConnectIn */
+        CaldavConnectIn: {
+            /** Calendar Url */
+            calendar_url: string;
+            /** Name */
+            name?: string | null;
+            /** Password */
+            password: string;
+            /** Username */
+            username: string;
+        };
+        /** CaldavDiscoverIn */
+        CaldavDiscoverIn: {
+            /** Password */
+            password: string;
+            /** Server Url */
+            server_url: string;
+            /** Username */
+            username: string;
+        };
+        /** CaldavDiscovered */
+        CaldavDiscovered: {
+            /** Calendars */
+            calendars: components["schemas"]["CaldavCalendar"][];
+        };
+        /** CaldavPasswordIn */
+        CaldavPasswordIn: {
+            /** Password */
+            password: string;
+        };
         /** CalendarCategoriesWrite */
         CalendarCategoriesWrite: {
             /** Categories */
@@ -15957,6 +16068,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Label */
+            label?: string | null;
             /** Last Error */
             last_error?: string | null;
             /** Last Synced At */
@@ -19458,6 +19571,11 @@ export interface components {
             earlier: components["schemas"]["EarlierSend"][];
             /** From Name */
             from_name: string;
+            /**
+             * Needs Approval
+             * @default false
+             */
+            needs_approval: boolean;
             /** Reply To */
             reply_to: string;
             /** Subject */
@@ -20103,6 +20221,11 @@ export interface components {
              */
             attached_notes: number;
             /**
+             * Can Download
+             * @default false
+             */
+            can_download: boolean;
+            /**
              * Can Edit
              * @default false
              */
@@ -20202,6 +20325,11 @@ export interface components {
         };
         /** FileOut */
         FileOut: {
+            /**
+             * Can Download
+             * @default false
+             */
+            can_download: boolean;
             /**
              * Can Edit
              * @default false
@@ -20314,6 +20442,11 @@ export interface components {
             note?: string | null;
             /** Original Name */
             original_name: string;
+            /**
+             * Previewable
+             * @default false
+             */
+            previewable: boolean;
             /** Size Bytes */
             size_bytes: number;
             /**
@@ -28260,6 +28393,18 @@ export interface components {
              */
             sent_on: string;
         };
+        /**
+         * ScannerStatus
+         * @description Whether uploads are checked for viruses, and whether the scanner answers right now (D369).
+         */
+        ScannerStatus: {
+            /** Enabled */
+            enabled: boolean;
+            /** Reachable */
+            reachable: boolean;
+            /** Version */
+            version?: string | null;
+        };
         /** SearchOut */
         SearchOut: {
             /** Files */
@@ -28271,6 +28416,11 @@ export interface components {
             body: string;
             /** Cc */
             cc?: string[];
+            /**
+             * Confirm Large
+             * @default false
+             */
+            confirm_large: boolean;
             /**
              * Copy To Me
              * @default false
@@ -44473,6 +44623,76 @@ export interface operations {
             };
         };
     };
+    connect_caldav_me_calendar_connections_caldav_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaldavConnectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discover_caldav_me_calendar_connections_caldav_discover_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaldavDiscoverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaldavDiscovered"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_google_me_calendar_connections_google_start_post: {
         parameters: {
             query?: never;
@@ -44525,6 +44745,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    renew_credentials_me_calendar_connections__connection_id__credentials_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaldavPasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -54799,6 +55056,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PeopleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scanner_status_vault_scanner_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerStatus"];
                 };
             };
             /** @description Validation Error */

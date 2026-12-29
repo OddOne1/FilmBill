@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     s3_region: str = "us-east-1"
     # Largest document the vault stores, in MB. A phone photo is 3-10 MB; the body is held in memory while it is stored.
     vault_max_file_mb: int = 50
+    # Virus scan of what is uploaded to the vault (D369). Off unless VIRUS_SCAN=true, because it needs the clamd
+    # container (service `clamav`); when it is on and the scanner does not answer, an upload is refused, never waved through.
+    virus_scan: bool = False
+    clamd_host: str = "clamav"
+    clamd_port: int = 3310
+    clamd_timeout_seconds: int = 60
     s3_public_endpoint: str | None = None  # External URL for presigned URLs (e.g. http://localhost:9100 when S3_ENDPOINT is http://minio:9000)
     jwt_secret: str
     jwt_algorithm: str = "HS256"
@@ -52,6 +58,17 @@ class Settings(BaseSettings):
     #: Address of this installation as Google must call it back, e.g.
     #: https://filmbill.example. Empty = `frontend_url`.
     public_url: str = ""
+
+    # ── Connecting a CalDAV calendar (CAL2b) ──────────────────────────────
+    #
+    # The person types the address of their calendar server and FilmBill's
+    # server then calls it: that is a request the person steers. By default
+    # only https addresses that resolve to public internet addresses are
+    # allowed, so nobody can point it at this installation's own network
+    # (database, storage, the PDF service...). Set true when the calendar
+    # server is on the same private network, e.g. a Nextcloud in the office;
+    # then http and private addresses are allowed too.
+    caldav_allow_private_hosts: bool = False
 
     # Worker concurrency settings
     email_concurrency: int = 2  # Number of concurrent email sending jobs

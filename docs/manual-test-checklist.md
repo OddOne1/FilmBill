@@ -559,3 +559,24 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 - [ ] 75.3 Owner: on an open receipt, pick **20 %** under **VAT rate**. *Expect* the net amount filled in (24,90 gives 20,75). Type over it. *Expect* your number stays.
 - [ ] 75.4 **Receipts → Still to pay back**. *Expect* only own-money receipts without the tick, open and booked alike.
 - [ ] 75.5 Tax advisor login: **Finance → Receipts**. *Expect* every receipt, no **Add receipt** button, and nothing to change on a receipt.
+
+## 80. Vault: reminders, view-only, big mails, virus scan (new, 2026-12-29; V4a)
+- [ ] 80.1 **Settings → Documents**, open the **Permit** kind. *Expect* the reminder days **60, 30, 14, 7** (unless you changed them before) and the line about the virus scan at the top saying it is on and which scanner version answers.
+- [ ] 80.2 Sign in as someone who may only **look** at a folder (view access). Open a PDF. *Expect* **Open**, no **Download**, no **Email**, and a sentence saying you can look but not change, download or email. Open a Word or Excel file the same way. *Expect* no way to open it and a sentence saying why.
+- [ ] 80.3 On a document with two versions, as that person. *Expect* an eye on a PDF version and "Cannot be shown here" on a version that is not a PDF or picture; no download arrows.
+- [ ] 80.4 As an admin, store a file of about **16 MB** and press **Email**. *Expect* a yellow box and Send switched off with the reason; tick **I want to send this large file**, *expect* Send on. A file of **19 MB** *expect* a refusal that says 18 MB.
+- [ ] 80.5 On a note, add **more than ten** documents. *Expect* all are accepted and shown in the order you picked them.
+- [ ] 80.6 **Virus test.** On your own computer make a text file containing the standard EICAR test line (search "EICAR test file"; it is harmless) and upload it to **Documents**. *Expect* a red sentence "… was not saved: the virus scanner found … in it. Nothing was stored." and the file nowhere in the list. A normal PDF still uploads.
+- [ ] 80.7 Stop the scanner (`docker stop filmbill-v2-clamav`) and try to upload a normal PDF. *Expect* "was not saved because the virus scanner is not answering", and Settings → Documents saying it is not answering. Start it again (`docker start filmbill-v2-clamav`); the first start after a fresh install needs a few minutes to download the signatures.
+
+## 85. Connect an iCloud or Nextcloud calendar (new, 2026-12-29)
+Before you start for iCloud: make an **app-specific password**: https://appleid.apple.com → Sign-In and Security → App-Specific Passwords → the plus button → name it FilmBill → copy the code (looks like abcd-efgh-ijkl-mnop). Your normal Apple ID password does not work.
+- [ ] 85.1 Settings → **Calendars** → **Connected calendars** → **Add an iCloud or Nextcloud calendar**. *Expect* a form with the kinds iCloud, Nextcloud, Other, and a help text for the chosen kind.
+- [ ] 85.2 Choose **iCloud**. *Expect* no server address field. **Find my calendars** is dead and the sentence beside it says what is missing.
+- [ ] 85.3 Enter your Apple ID address and a **wrong** password, **Find my calendars**. *Expect* a sentence that the server did not accept the user name and password and that iCloud needs an app-specific password.
+- [ ] 85.4 Enter the real app password, **Find my calendars**. *Expect* your iCloud calendars (not Reminders, not subscribed ones).
+- [ ] 85.5 Pick one, **Connect this calendar**. *Expect* it appears under Connected calendars with its name and **Connected**; within a minute your project phases appear in Calendar on the iPhone or Mac.
+- [ ] 85.6 Change a strip's end date in FilmBill. *Expect* the entry in iCloud changes within about 10 seconds. Add your own appointment in iCloud: FilmBill never touches it.
+- [ ] 85.7 In appleid.apple.com delete the app password, **Update now**. *Expect* **Needs to be connected again** with a **New password** field; make a new app password, enter it, **Save new password**. *Expect* the same calendar is active again, no second one in the list.
+- [ ] 85.8 Nextcloud (later): kind Nextcloud, address like https://cloud.example.com, user name, app password (Settings → Security → Devices & sessions). A Nextcloud inside the LAN needs `CALDAV_ALLOW_PRIVATE_HOSTS=true` in `.env.server-test`; without it the screen says the address is inside a private network.
+

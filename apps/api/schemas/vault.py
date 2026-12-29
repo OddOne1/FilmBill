@@ -58,6 +58,8 @@ class FileVersionOut(BaseModel):
     note: Optional[str] = None
     uploaded_by: Optional[str] = None
     uploaded_at: datetime
+    #: The app can show this version itself (a PDF or a picture); the others can only be downloaded.
+    previewable: bool = False
 
 
 class FileOut(BaseModel):
@@ -94,6 +96,8 @@ class FileOut(BaseModel):
     folder_name: Optional[str] = None
     project_id: Optional[uuid.UUID] = None
     can_edit: bool = False
+    #: Whether this person may download the file or have it mailed: edit rights on the folder (D366). Without it the file can be looked at, not taken.
+    can_download: bool = False
 
 
 class FileDetail(FileOut):
@@ -225,7 +229,7 @@ class KindCreate(BaseModel):
 
     name: str = Field(min_length=0, max_length=80)
     has_expiry: bool = True
-    reminder_days: list[int] = Field(default_factory=lambda: [60, 30, 7, 0], max_length=8)
+    reminder_days: list[int] = Field(default_factory=lambda: [60, 30, 14, 7], max_length=8)
     remind_after: bool = True
     notify_admins: bool = False
 
@@ -254,3 +258,11 @@ class PeopleOut(BaseModel):
 
 class TrashOut(BaseModel):
     files: list[FileOut]
+
+
+class ScannerStatus(BaseModel):
+    """Whether uploads are checked for viruses, and whether the scanner answers right now (D369)."""
+
+    enabled: bool
+    reachable: bool
+    version: Optional[str] = None

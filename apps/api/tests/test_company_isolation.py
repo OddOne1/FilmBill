@@ -827,6 +827,13 @@ CASES: dict[str, object] = {
     # CAL2. Connected calendars are per person and company; `{connection_id}` is B's.
     "GET /me/calendar/connections": {"body": None},
     "POST /me/calendar/connections/google/start": {"body": None},
+    "POST /me/calendar/connections/caldav/discover": {
+        "body": {"server_url": "https://cal.example", "username": "me", "password": "pw"}
+    },
+    "POST /me/calendar/connections/caldav": {
+        "body": {"username": "me", "password": "pw", "calendar_url": "https://cal.example/dav/me/work/", "name": "Work"}
+    },
+    "POST /me/calendar/connections/{connection_id}/credentials": {"body": {"password": "pw"}},
     "POST /me/calendar/connections/{connection_id}/sync": {"body": None},
     "DELETE /me/calendar/connections/{connection_id}": {"body": None},
     "GET /projects/{project_id}/calendar-sync": {"body": None},
@@ -1157,6 +1164,8 @@ CASES: dict[str, object] = {
     "POST /receipts/{receipt_id}/paid-back": {"body": {"paid_back": True}},
     "GET /vault/folders": {"body": None},
     "POST /vault/open": {"body": None},
+    # V4a: says whether the virus scanner is on and answering. It reads no company data at all (settings and a socket).
+    "GET /vault/scanner": NO_COMPANY_CONTEXT,
     "GET /vault/kinds": {"body": None},
     "GET /vault/people": {"body": None},
     "GET /vault/trash": {"body": None},
@@ -1350,6 +1359,21 @@ def _scoped_operations() -> list[str]:
         for method in operations:
             found.append(f"{method.upper()} {path}")
     return sorted(found)
+
+
+@pytest.fixture(autouse=True)
+def _no_calendar_server_is_called(monkeypatch):
+    """CAL2b's connect routes ask a calendar server on the network. This file is about
+    companies, not CalDAV (that is `test_caldav_connect.py`, against a real server): the
+    two calls to the server are answered here so the owner's legitimate request can succeed."""
+    from apps.api.routers import calendar_connections
+    from apps.api.services import caldav_client, caldav_discovery
+
+    monkeypatch.setattr(
+        calendar_connections.caldav_discovery, "discover",
+        lambda *a, **k: [caldav_discovery.Found("Work", "https://cal.example/dav/me/work/")],
+    )
+    monkeypatch.setattr(caldav_client.CalDavClient, "check", lambda self, url: None)
 
 
 @pytest.fixture(autouse=True)

@@ -120,6 +120,8 @@ class CalendarConnection(CompanyScoped, Base):
     account: Mapped[str] = mapped_column(String(320), nullable=False)
     calendar_url: Mapped[str] = mapped_column(String(1024), nullable=False)
     secret_enc: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The calendar's own name ("Work", "Dreh"), so a person with two calendars can tell them apart.
+    label: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
     language: Mapped[str] = mapped_column(String(8), nullable=False, server_default="en")
     #: `active`: pushing. `needs_reconnect`: the provider refused our credentials.
     #: `error`: something else failed last time; the next run tries again.
