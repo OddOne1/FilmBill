@@ -8,6 +8,9 @@ import { resolveApiMediaUrl } from '@/lib/utils'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import { useCompanyStore } from '@/stores/company-store'
 import { Button } from '@/components/ui/button'
+import { PageEmail } from '@/components/shared/page-email'
+import { usePermissions } from '@/hooks/use-permissions'
+import { ContactField } from './contact-field'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
   formatBytes,
@@ -42,6 +45,14 @@ async function openLink(get: () => Promise<{ url: string }>): Promise<void> {
   }
 }
 
+/** The stored file itself, for the send window to show or to download. A download of a restricted document is logged. */
+async function fetchStored(fileId: string, download: boolean): Promise<Blob> {
+  const { url } = await vaultApi.link(fileId, download ? { download: true } : {})
+  const response = await fetch(resolveApiMediaUrl(url) as string)
+  if (!response.ok) throw new Error(String(response.status))
+  return response.blob()
+}
+
 /**
  * One document: a look at it, its versions, and what can be changed. Every
  * control that cannot be used says why (the person may view but not edit).
@@ -66,6 +77,7 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
   const { kinds, label: kindOf } = useKinds()
   const role = useCompanyStore((s) => s.companies.find((c) => c.id === s.activeCompanyId)?.role ?? null)
   const isManager = role === 'owner' || role === 'admin'
+  const { can } = usePermissions()
   const people = useVaultGet<People>(fileId && isManager ? '/vault/people' : null)
   React.useEffect(() => {
     if (!file) return
@@ -124,6 +136,14 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
         })
       }
       await reload(next, { revalidate: false })
+      onChanged()
+    })
+  }
+
+  function setContact(party: { id: string } | null) {
+    if (!file) return
+    void run(async () => {
+      await reload(await vaultApi.updateFile(file.id, { party_id: party?.id ?? null }), { revalidate: false })
       onChanged()
     })
   }
@@ -220,6 +240,21 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
                 <Button variant="secondary" disabled={busy} onClick={() => void run(() => openLink(() => vaultApi.link(file.id, { download: true })))}>
                   <Download className="h-4 w-4" aria-hidden /> {t('vault.download')}
                 </Button>
+                {canEdit && (
+                  <PageEmail
+                    id={file.id}
+                    noun="document"
+                    base={`/vault/files/${file.id}`}
+                    fetchFile={() => fetchStored(file.id, true)}
+                    viewFile={() => (file.previewable ? fetchStored(file.id, false) : Promise.reject(new Error('no preview')))}
+                    description={t('vault.send.description')}
+                    emails={file.emails ?? []}
+                    canSend
+                    onChanged={async () => {
+                      await reload()
+                    }}
+                  />
+                )}
                 {!file.previewable && <span className="self-center text-xs text-text-tertiary">{t('vault.noPreview')}</span>}
               </div>
 
@@ -296,10 +331,20 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
                     </select>
                   </label>
                 )}
-                {file.party_name && (
-                  <p className="text-sm text-text-secondary">
-                    {t('vault.field.contact')}: <span className="text-text-primary">{file.party_name}</span>
-                  </p>
+                {canEdit && can('parties.view') ? (
+                  <div className="text-sm text-text-secondary">
+                    {t('vault.field.contact')}
+                    <ContactField
+                      value={file.party_id && file.party_name ? { id: file.party_id, name: file.party_name } : null}
+                      onChange={setContact}
+                    />
+                  </div>
+                ) : (
+                  file.party_name && (
+                    <p className="text-sm text-text-secondary">
+                      {t('vault.field.contact')}: <span className="text-text-primary">{file.party_name}</span>
+                    </p>
+                  )
                 )}
                 <label className="block text-sm text-text-secondary">
                   {t('vault.moveTo')}

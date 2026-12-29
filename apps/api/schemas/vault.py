@@ -8,6 +8,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .quote import EmailOut
+
 
 class FolderOut(BaseModel):
     id: uuid.UUID
@@ -97,6 +99,8 @@ class FileOut(BaseModel):
 class FileDetail(FileOut):
     versions: list[FileVersionOut] = []
     path: list[PathItem] = []
+    #: The emails this document went out with, newest first (V3).
+    emails: list[EmailOut] = []
 
 
 class DuplicateOut(BaseModel):

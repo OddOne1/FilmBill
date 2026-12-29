@@ -6469,5 +6469,20 @@
   "vault.kinds.bringBack": "Diese Art zurückholen",
   "vault.kinds.new": "Neue Dokumentart",
   "vault.kinds.newNeedsName": "Zum Anlegen einen Namen eingeben.",
-  "vault.kinds.ownerOnly": "Nur Inhaber:innen und Admins können die Dokumentarten ändern."
+  "vault.kinds.ownerOnly": "Nur Inhaber:innen und Admins können die Dokumentarten ändern.",
+  "qe.noun.document": "Dokument",
+  "vault.send.description": "Prüfen Sie die Nachricht und senden Sie dann ab. Das Dokument geht unverändert als Anhang mit, so wie es abgelegt ist.",
+  "cd.tab.documents": "Dokumente",
+  "vault.contact.empty": "Zu diesem Kontakt gibt es noch keine Dokumente. Dokumente, die Sie unter Dokumente mit diesem Kontakt verknüpfen, erscheinen hier.",
+  "vault.contact.add": "Dokument hinzufügen",
+  "vault.contact.folder": "Ablegen in Ordner",
+  "vault.contact.file": "Datei",
+  "vault.contact.noFolder": "Sie haben keinen Ordner, in dem Sie Dokumente ablegen dürfen. Bitten Sie Inhaber oder Admin um Zugriff auf einen Ordner unter Dokumente.",
+  "vault.contact.save": "Dokument speichern",
+  "vault.contact.noFile": "Wählen Sie zuerst eine Datei.",
+  "vault.contact.openAll": "Dokumente öffnen",
+  "vault.contact.loadFailed": "Die Dokumente dieses Kontakts konnten nicht geladen werden. Versuchen Sie es gleich noch einmal.",
+  "vault.contact.find": "Kontakt suchen",
+  "vault.contact.pick": "Name eintippen, um einen Kontakt zu finden",
+  "vault.contact.remove": "Kontakt entfernen"
 }

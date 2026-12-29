@@ -130,6 +130,7 @@ const ROUTES = (ids) => [
   '/contacts',
   '/contacts?tab=crew',
   `/contacts/${ids.party}`,
+  `/contacts/${ids.party}?tab=documents`,
   '/my/schedule',
   '/notifications',
   '/archive',

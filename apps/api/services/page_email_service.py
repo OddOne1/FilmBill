@@ -27,6 +27,7 @@ from ..models.letter import Letter
 from ..models.order_confirmation import OrderConfirmation
 from ..models.party import Party
 from ..models.project import Project
+from ..models.vault import VaultFile, VaultFileVersion
 from . import audit, delivery_note_service, letter_service, mail_attachments, order_confirmation_service
 from . import quote_email_service as qe
 from . import quote_service as qs
@@ -35,11 +36,13 @@ CONFIRMATION = "order_confirmation"
 NOTE = "delivery_note"
 LIST = "equipment_list"
 LETTER = "letter"
+#: V3: a stored document of the vault, sent as it is.
+VAULT = "vault_file"
 
 #: What the worker reads again before sending: a page deleted or cancelled meanwhile does not go out.
-MODELS = {CONFIRMATION: OrderConfirmation, NOTE: DeliveryNote, LETTER: Letter, LIST: Project}
+MODELS = {CONFIRMATION: OrderConfirmation, NOTE: DeliveryNote, LETTER: Letter, LIST: Project, VAULT: VaultFile}
 ENTITY = {kind: model.__tablename__ for kind, model in MODELS.items()}
-_WORDS = {CONFIRMATION: "order confirmation", NOTE: "delivery note", LIST: "equipment list", LETTER: "letter"}
+_WORDS = {CONFIRMATION: "order confirmation", NOTE: "delivery note", LIST: "equipment list", LETTER: "letter", VAULT: "document"}
 
 
 @dataclass
@@ -65,6 +68,8 @@ class Page:
     pdf_sha256: Optional[str] = None
     pdf_bytes: int = 0
     pdf: Optional[bytes] = field(default=None, repr=False)
+    #: What the attached file is; the pages made by FilmBill are all PDFs.
+    mime: str = "application/pdf"
 
 
 def _party(db: Session, company_id, party_id) -> Optional[Party]:
@@ -116,6 +121,29 @@ def of_letter(db: Session, row: Letter) -> Page:
     )
 
 
+#: What a sent document says when no text of the company's exists for it (the vault has no text templates).
+VAULT_WORDS = {
+    "de": ("{file_name}", "{salutation}\n\nanbei senden wir Ihnen das Dokument „{file_name}“.\n\nFreundliche Grüße\n{sender_name}\n{company_name}"),
+    "en": ("{file_name}", "{salutation}\n\nplease find the document “{file_name}” attached.\n\nKind regards\n{sender_name}\n{company_name}"),
+}
+
+
+def of_vault_file(db: Session, company, row: VaultFile, version: VaultFileVersion) -> Page:
+    """A stored document as it is now: its current version, with the stored file's own hash."""
+    party = _party(db, row.company_id, row.party_id)
+    language = next(
+        (v[:2].lower() for v in (party.language if party is not None else None, company.default_language) if v and v.lower().startswith(("de", "en"))),
+        "en",
+    )
+    name = version.original_name or row.name
+    return Page(
+        kind=VAULT, entity_id=row.id, company_id=row.company_id, party=party, language=language, number="",
+        document_date=datetime.now(timezone.utc).date(), file_name=name.replace("/", "-"),
+        log_subject=f"Document “{row.name}”"[:200], link=f"/documents?folder={row.folder_id}&file={row.id}",
+        pdf_key=version.s3_key, pdf_sha256=version.sha256, pdf_bytes=version.size_bytes, mime=version.content_type,
+    )
+
+
 def of_equipment_list(
     db: Session, company, project: Project, user, scope, language: Optional[str], today: date
 ) -> Page:
@@ -149,6 +177,8 @@ def values_for(db: Session, company, page: Page, user) -> dict[str, str]:
     }
     if page.kind == LETTER:
         values["subject"] = page.subject
+    elif page.kind == VAULT:
+        values["file_name"] = page.file_name
     else:
         values["number"] = page.number
         values["project_name"] = page.project_name
@@ -157,6 +187,8 @@ def values_for(db: Session, company, page: Page, user) -> dict[str, str]:
 
 def _wording(db: Session, company, page: Page, user) -> tuple[str, str]:
     values = values_for(db, company, page, user)
+    if page.kind == VAULT:
+        return tuple(qs.fill_text(text, values, qs.variables_for("email_body", VAULT)) for text in VAULT_WORDS[page.language])  # type: ignore[return-value]
     subject, body = (
         qs.fill_text(
             qs.text_template(db, company.id, page.language, kind, page.kind), values, qs.variables_for(kind, page.kind)
@@ -228,7 +260,12 @@ def _sent_before(db: Session, page: Page) -> list[dict]:
     return [s for s in reversed(sends) if s["status"] == "sent"]
 
 
-def _too_big(size: int) -> str:
+def _too_big(size: int, kind: str = "") -> str:
+    if kind == VAULT:
+        return (
+            f"The file is {size / (1024 * 1024):.1f} MB. Many mail servers refuse more than 20 MB, so FilmBill sends "
+            f"at most {qe.MAX_PDF_BYTES // (1024 * 1024)} MB. Download the file and send it another way."
+        )
     return (
         f"The PDF is {size / (1024 * 1024):.1f} MB. Many mail servers refuse more than 20 MB, so FilmBill sends "
         f"at most {qe.MAX_PDF_BYTES // (1024 * 1024)} MB. Download the PDF and send it another way."
@@ -251,11 +288,15 @@ def compose(db: Session, membership, page: Page) -> dict:
     addresses = _addresses(db, page)
     warnings: list[str] = []
     if page.party is None:
-        warnings.append("This project has no customer, so no address is filled in. Type one below.")
+        warnings.append(
+            "This document is not linked to a contact, so no address is filled in. Type one below."
+            if page.kind == VAULT
+            else "This project has no customer, so no address is filled in. Type one below."
+        )
     elif not addresses:
         warnings.append("The contact has no email address on file. Type one below, or add it on the contact.")
     if page.pdf_bytes > qe.MAX_PDF_BYTES:
-        warnings.append(_too_big(page.pdf_bytes))
+        warnings.append(_too_big(page.pdf_bytes, page.kind))
     return {
         "to": [addresses[0]["address"]] if addresses else [],
         "suggestions": addresses,
@@ -298,11 +339,15 @@ def queue(
     if len(subject) > qe.MAX_SUBJECT:
         raise qs.QuoteError(f"The subject is longer than {qe.MAX_SUBJECT} characters. Shorten it.")
     if not body:
-        raise qs.QuoteError("This email has no text. Write a short message to go with the PDF.")
+        raise qs.QuoteError(
+            "This email has no text. Write a short message to go with the file."
+            if page.kind == VAULT
+            else "This email has no text. Write a short message to go with the PDF."
+        )
     if len(body) > qe.MAX_BODY:
         raise qs.QuoteError(f"The message is longer than {qe.MAX_BODY} characters. Shorten it.")
     if page.pdf_bytes > qe.MAX_PDF_BYTES:
-        raise qs.QuoteError(_too_big(page.pdf_bytes))
+        raise qs.QuoteError(_too_big(page.pdf_bytes, page.kind))
 
     before = history(db, page.company_id, page.kind, [page.entity_id]).get(page.entity_id, [])
     sent = [s for s in before if s["status"] == "sent"]
@@ -322,7 +367,7 @@ def queue(
     if page.pdf is not None:
         stored = mail_attachments.store(page.company_id, "equipment-lists", page.file_name, page.pdf)
     else:
-        stored = {"key": page.pdf_key, "sha256": page.pdf_sha256, "name": page.file_name}
+        stored = {"key": page.pdf_key, "sha256": page.pdf_sha256, "name": page.file_name, "mime": page.mime}
     send_id = str(uuid.uuid4())
     audit.record(
         db, actor, None, _action(page.kind, "email_queued"), None,

@@ -2,7 +2,8 @@ import logging
 import re
 import smtplib
 from dataclasses import dataclass
-from email.mime.application import MIMEApplication
+from email import encoders
+from email.mime.base import MIMEBase
 from email.mime.image import MIMEImage
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -383,8 +384,14 @@ class EmailService:
             msg = MIMEMultipart("mixed")
             msg.attach(body)
             for item in attachments:
-                subtype = item.mime_type.split("/", 1)[1] if "/" in item.mime_type else "octet-stream"
-                part = MIMEApplication(item.content, _subtype=subtype)
+                maintype, _, subtype = item.mime_type.partition("/")
+                # A mail client shows an attached picture as a picture only under its own main type; a stored
+                # .eml or anything unknown goes as plain data (a nested message part would be opened by the server).
+                if maintype not in ("application", "image", "text") or not subtype:
+                    maintype, subtype = "application", "octet-stream"
+                part = MIMEBase(maintype, subtype)
+                part.set_payload(item.content)
+                encoders.encode_base64(part)
                 part.add_header("Content-Disposition", "attachment", filename=item.filename)
                 msg.attach(part)
         else:

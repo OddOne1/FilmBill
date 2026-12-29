@@ -13,6 +13,7 @@ import { CrewRolesSection } from './crew-roles'
 import { UnavailabilitySection } from './unavailability'
 import { PartyBookingsTab } from './bookings-tab'
 import { LettersTab } from './letters-tab'
+import { DocumentsTab } from './documents-tab'
 import {
   PersonNameFields,
   SalutationField,
@@ -52,7 +53,7 @@ import type {
  * because it saw a check row, when the check was of a different number.
  */
 
-type Tab = 'basics' | 'bookings' | 'addresses' | 'contacts' | 'hierarchy' | 'tax' | 'banking' | 'letters'
+type Tab = 'basics' | 'bookings' | 'addresses' | 'contacts' | 'hierarchy' | 'tax' | 'banking' | 'letters' | 'documents'
 
 const TABS: Tab[] = [
   'basics',
@@ -66,6 +67,8 @@ const TABS: Tab[] = [
   'banking',
   // DD6e: free letters on the company's letterhead.
   'letters',
+  // V3: stored documents that concern this contact.
+  'documents',
 ]
 
 /** What each kind of identifier is called, in words: `cd.taxid.<kind>`. */
@@ -265,6 +268,7 @@ export default function PartyDetailPage() {
             <AddressesTab party={party} resolved={resolved} canEdit={canEdit} onSaved={refresh} />
           )}
           {shownTab === 'letters' && <LettersTab partyId={party.id} canEdit={canEdit} />}
+          {shownTab === 'documents' && <DocumentsTab partyId={party.id} />}
           {shownTab === 'contacts' && (
             <ContactsTab party={party} canEdit={canEdit} onSaved={refresh} />
           )}
