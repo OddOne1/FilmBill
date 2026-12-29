@@ -6533,5 +6533,8 @@
   "pn.thisWeek": "Nächste 7 Tage",
   "pn.later": "Später",
   "pn.noTasks": "Hier sind keine offenen Aufgaben.",
-  "pn.moreDone": "Nur die zuletzt erledigten Aufgaben sind aufgeführt."
+  "pn.moreDone": "Nur die zuletzt erledigten Aufgaben sind aufgeführt.",
+  "pn.timeline": "Zeitleiste",
+  "pn.rows": "Zeilen",
+  "pn.cell": "{name}, Tag {day}"
 }

@@ -15707,6 +15707,8 @@ export interface components {
             quantity?: number | null;
             /** Status */
             status?: string | null;
+            /** Subject Id */
+            subject_id?: string | null;
         };
         /** CalendarFeedCreated */
         CalendarFeedCreated: {

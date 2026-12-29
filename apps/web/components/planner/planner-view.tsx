@@ -6,7 +6,7 @@ import useSWR from 'swr'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { addDays, monthGridFor, shiftMonth, toUtc, todayIso, type IsoDate } from '@/lib/calendar-dates'
+import { addDays, datesBetween, monthGridFor, shiftMonth, toUtc, todayIso, type IsoDate } from '@/lib/calendar-dates'
 import { useUrlParam } from '@/lib/use-url-state'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { usePermissions } from '@/hooks/use-permissions'
@@ -18,8 +18,9 @@ import { byDay, chipsFor, entryDetail, entryText, projectColour } from './planne
 import { usePlannerChoice } from './planner-prefs'
 import { PlannerSwitches } from './planner-switches'
 import { PlannerTasks } from './planner-tasks'
+import { PlannerTimeline, rowChoices, type TimelineRows } from './planner-timeline'
 
-type View = 'auto' | 'month' | 'list'
+type View = 'auto' | 'month' | 'timeline' | 'list'
 type Tab = 'calendar' | 'tasks'
 const CHIPS_PER_DAY = 3
 /** A general task has no page of its own: it is on this one's second tab. */
@@ -61,12 +62,13 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
   const { choice, save, failed } = usePlannerChoice()
 
   const today = todayIso()
-  const [wanted, setView] = useUrlParam<View>('view', 'auto', { allowed: ['auto', 'month', 'list'] })
+  const [wanted, setView] = useUrlParam<View>('view', 'auto', { allowed: ['auto', 'month', 'timeline', 'list'] })
   // A month grid is unreadable on a phone, so a phone opens the list.
   const view = wanted === 'auto' ? (isPhone ? 'list' : 'month') : wanted
   const [rawMonth, setMonth] = useUrlParam<string>('month', today.slice(0, 7))
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(rawMonth) ? rawMonth : today.slice(0, 7)
   const [selected, setSelected] = React.useState<IsoDate | null>(today)
+  const [wantedRows, setRows] = useUrlParam<TimelineRows>('rows', 'projects', { allowed: ['projects', 'people', 'equipment'] })
 
   const weeks = monthGridFor(month)
   const start = weeks[0][0]
@@ -93,6 +95,8 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
   )
 
   const events = layers.length === 0 ? [] : (data?.events ?? [])
+  const choices = rowChoices(layers)
+  const rows = choices.includes(wantedRows) ? wantedRows : 'projects'
   const days = byDay(events)
   const monthTitle = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(toUtc(`${month}-01`))
   const dayTitle = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
@@ -148,6 +152,7 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
     )
   }
 
+  const monthDates = datesBetween(`${month}-01`, addDays(`${shiftMonth(month, 1)}-01`, -1))
   const listDays = Array.from(days.keys()).filter((date) => date.slice(0, 7) === month).sort()
   const loading = layers.length > 0 && !data
   const nothingOn = !!setup && layers.length === 0
@@ -156,7 +161,7 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
     <div>
       <div className="mb-4 flex justify-end">
         <div className="flex rounded border border-border text-sm" role="group" aria-label={t('pn.view')}>
-          {(['month', 'list'] as const).map((name) => (
+          {(['month', 'timeline', 'list'] as const).map((name) => (
             <button
               key={name}
               type="button"
@@ -164,7 +169,7 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
               onClick={() => setView(name)}
               className={cn('px-3 py-1.5', view === name ? 'bg-accent-muted text-text-primary' : 'text-text-secondary hover:bg-bg-hover')}
             >
-              {t(name === 'month' ? 'pn.month' : 'pn.list')}
+              {t(name === 'month' ? 'pn.month' : name === 'timeline' ? 'pn.timeline' : 'pn.list')}
             </button>
           ))}
         </div>
@@ -208,7 +213,41 @@ function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
           )}
           {nothingOn && <p className="text-sm text-text-tertiary">{t('pn.nothingOn')}</p>}
 
-          {view === 'month' ? (
+          {view === 'timeline' ? (
+            <>
+              {choices.length > 1 && (
+                <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label={t('pn.rows')}>
+                  {choices.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={rows === name}
+                      onClick={() => setRows(name)}
+                      className={cn(
+                        'rounded-full border px-3 py-1 max-md:py-2.5',
+                        rows === name ? 'border-accent bg-accent-muted text-text-primary' : 'border-border text-text-secondary',
+                      )}
+                    >
+                      {t(name === 'people' ? 'pn.layerCrew' : name === 'equipment' ? 'pn.layerGear' : 'pn.projects')}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {loading ? (
+                <p className="text-sm text-text-tertiary">{t('pn.loading')}</p>
+              ) : (
+                !nothingOn && (
+                  <PlannerTimeline
+                    key={`${month}-${rows}`}
+                    rows={rows}
+                    dates={monthDates}
+                    events={events}
+                    projectNames={new Map((setup?.projects ?? []).map((p) => [p.id, p.name]))}
+                  />
+                )
+              )}
+            </>
+          ) : view === 'month' ? (
             <>
               <div className="grid grid-cols-7 gap-px text-center text-xs text-text-tertiary" aria-hidden>
                 {weeks[0].map((date) => (

@@ -113,6 +113,8 @@ class CalendarEvent(BaseModel):
     person: str | None = None
     #: `gear_day`: how many.
     quantity: int | None = None
+    #: `crew_day`: the person (with names); `gear_day`: the device.
+    subject_id: uuid.UUID | None = None
 
 
 class CalendarResponse(BaseModel):

@@ -221,3 +221,41 @@ describe('the task list', () => {
     expect(await screen.findByRole('textbox', { name: 'New task' })).toBeInTheDocument()
   })
 })
+
+describe('the timeline', () => {
+  const two = () => [
+    entry({ kind: 'crew_day', person: 'Ana', subject_id: 'ana', status: 'booked' }),
+    entry({ kind: 'crew_day', person: 'Ana', subject_id: 'ana', label: 'Spot', project_id: 'p2', status: 'scheduled' }),
+    entry({ kind: 'gear_day', label: 'Camera A', subject_id: 'cam', detail: 'Season', quantity: 1, day_type: null }),
+  ]
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/planner?view=timeline')
+    server.events = two()
+  })
+
+  it('has one row per project', async () => {
+    draw()
+    await waitFor(() => expect(screen.getAllByTestId('timeline-row')).toHaveLength(2))
+    expect(screen.getByTitle('Season')).toBeInTheDocument()
+    expect(screen.getByTitle('Spot')).toBeInTheDocument()
+  })
+
+  it('puts a person booked twice on one day into one cell with both projects, and writes them out', async () => {
+    const user = userEvent.setup()
+    draw()
+    await user.click(await screen.findByRole('button', { name: 'People', pressed: false }))
+    const row = await screen.findByTestId('timeline-row')
+    expect(within(row).getAllByTestId('timeline-block')).toHaveLength(2)
+    await user.click(within(row).getByRole('button', { name: `Ana, day ${Number(today.slice(8, 10))}` }))
+    expect(screen.getByRole('link', { name: 'Ana is on Season' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ana is on Spot' })).toBeInTheDocument()
+  })
+
+  it('offers no equipment rows when this person may not see equipment', async () => {
+    draw()
+    await screen.findAllByTestId('timeline-row')
+    const rows = screen.getByRole('group', { name: 'Rows' })
+    expect(within(rows).queryByRole('button', { name: 'Equipment' })).not.toBeInTheDocument()
+  })
+})

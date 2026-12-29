@@ -67,6 +67,9 @@ class Event:
     person: Optional[str] = None
     #: `gear_day`: how many.
     quantity: Optional[int] = None
+    #: Who or what: the person of a `crew_day` (only with names), the device
+    #: of a `gear_day`. What the planner's timeline makes its rows from.
+    subject_id: Optional[uuid.UUID] = None
 
 
 class CalendarNotAllowed(Exception):
@@ -270,6 +273,7 @@ def _crew_days(
                 assignment.project_id,
                 assignment.status,
                 names.get(assignment.party_id) if show_names else None,
+                subject_id=assignment.party_id if show_names else None,
             )
         )
     return out
@@ -319,6 +323,7 @@ def _gear_days(db: Session, membership, start: date, end: date, project_id, hidd
                 booking.status,
                 None,
                 booking.quantity,
+                subject_id=booking.device_id,
             )
         )
     return out

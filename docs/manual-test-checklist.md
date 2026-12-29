@@ -490,3 +490,9 @@ Do this on the iPhone and on the computer. You need two other people in the comp
 - [ ] 57.3 Tick it. *Expect* it under the ticked-off ones. Untick it there.
 - [ ] 57.4 On the dashboard, **My tasks** shows your task without a project; tapping it opens the Planner's list.
 
+## 58. Planner timeline (new, 2026-12-29; PL3)
+- [ ] 58.1 **Planner → Timeline**. *Expect* one row per project and the days of the month across, coloured where something is on.
+- [ ] 58.2 Press **People**. *Expect* one row per booked person. Where one person is on two projects the same day, *expect* two colours side by side.
+- [ ] 58.3 Click that cell. *Expect* both bookings written out underneath, each a link.
+- [ ] 58.4 Press **Equipment**, then untick the **Equipment** layer. *Expect* the rows to go back to projects.
+- [ ] 58.5 On the iPhone, swipe the days sideways. *Expect* the names to stay put and the page itself not to move sideways.

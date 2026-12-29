@@ -6300,5 +6300,8 @@
   "pn.thisWeek": "Next 7 days",
   "pn.later": "Later",
   "pn.noTasks": "No open tasks here.",
-  "pn.moreDone": "Only the latest ticked-off tasks are listed."
+  "pn.moreDone": "Only the latest ticked-off tasks are listed.",
+  "pn.timeline": "Timeline",
+  "pn.rows": "Rows",
+  "pn.cell": "{name}, day {day}"
 }

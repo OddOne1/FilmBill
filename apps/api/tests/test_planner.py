@@ -204,3 +204,11 @@ def test_the_daily_reminder_carries_general_tasks(pg_client, world):
     sent = world["db"].query(Notification).filter(Notification.user_id == world["owner"].id).one()
     assert "• Renew insurance" in sent.body and "()" not in sent.body
     assert sent.link == "/planner?tab=tasks"
+
+
+def test_a_booking_names_the_person_it_is_for(pg_client, world):
+    block = _strip(world, 3, 3)
+    person = make_party(world["db"], world["company"], name="Ana", is_crew=True)
+    make_crew_assignment(world["db"], world["company"], world["project"], block, person, status="booked", dates=[date(2026, 6, 3)])
+    body = _events(pg_client, world, layer=["crew"])
+    assert [(e["person"], e["subject_id"]) for e in body["events"]] == [("Ana", str(person.id))]
