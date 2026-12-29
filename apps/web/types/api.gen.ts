@@ -10494,6 +10494,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/vault": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Folders
+         * @description The folders of one project that the caller may open.
+         */
+        get: operations["project_folders_projects__project_id__vault_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/vault/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Project Vault
+         * @description Make the project's folders (and one set per stop) if they are missing. Idempotent.
+         */
+        post: operations["open_project_vault_projects__project_id__vault_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/purchase-orders/{order_id}": {
         parameters: {
             query?: never;
@@ -11854,6 +11894,267 @@ export interface paths {
         patch: operations["reactivate_user_users__user_id__reactivate_patch"];
         trace?: never;
     };
+    "/vault/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File Detail */
+        get: operations["file_detail_vault_files__file_id__get"];
+        put?: never;
+        post?: never;
+        /** Trash File */
+        delete: operations["trash_file_vault_files__file_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update File */
+        patch: operations["update_file_vault_files__file_id__patch"];
+        trace?: never;
+    };
+    "/vault/files/{file_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * File Link
+         * @description A link that works for five minutes, made only after the folder's access was checked just now.
+         */
+        get: operations["file_link_vault_files__file_id__link_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/files/{file_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore File */
+        post: operations["restore_file_vault_files__file_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/files/{file_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Version */
+        post: operations["add_version_vault_files__file_id__versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/files/{file_id}/versions/{version_no}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Version */
+        patch: operations["update_version_vault_files__file_id__versions__version_no__patch"];
+        trace?: never;
+    };
+    "/vault/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Folders
+         * @description Every folder the caller may open, flat; the screen builds the tree.
+         */
+        get: operations["list_folders_vault_folders_get"];
+        put?: never;
+        /** Create Folder */
+        post: operations["create_folder_vault_folders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/folders/{folder_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Folder Detail */
+        get: operations["folder_detail_vault_folders__folder_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Archive Folder
+         * @description Archive an empty folder. A folder with documents in it answers 409.
+         */
+        delete: operations["archive_folder_vault_folders__folder_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename Folder */
+        patch: operations["rename_folder_vault_folders__folder_id__patch"];
+        trace?: never;
+    };
+    "/vault/folders/{folder_id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Access */
+        put: operations["put_access_vault_folders__folder_id__access_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/folders/{folder_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload File */
+        post: operations["upload_file_vault_folders__folder_id__files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kinds */
+        get: operations["kinds_vault_kinds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Company Vault
+         * @description Make the company's own folder if it does not exist yet. Idempotent.
+         */
+        post: operations["open_company_vault_vault_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People
+         * @description Who a folder can be shared with: the company's active members, and the roles.
+         */
+        get: operations["people_vault_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description Documents by name, notes, tags, kind or contact, only among the folders the caller may open.
+         */
+        get: operations["search_vault_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trash */
+        get: operations["trash_vault_trash_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11864,6 +12165,48 @@ export interface components {
             password: string;
             /** Token */
             token: string;
+        };
+        /** AccessEntryIn */
+        AccessEntryIn: {
+            /**
+             * Level
+             * @default view
+             * @enum {string}
+             */
+            level: "view" | "edit";
+            /** Role */
+            role?: string | null;
+            /** User Id */
+            user_id?: string | null;
+        };
+        /** AccessEntryOut */
+        AccessEntryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "view" | "edit";
+            /** Role */
+            role?: string | null;
+            /** User Id */
+            user_id?: string | null;
+            /** User Name */
+            user_name?: string | null;
+        };
+        /** AccessPut */
+        AccessPut: {
+            /**
+             * Entries
+             * @default []
+             */
+            entries: components["schemas"]["AccessEntryIn"][];
+            /** Restricted */
+            restricted: boolean;
         };
         /**
          * AcknowledgeRequest
@@ -13089,6 +13432,20 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** Body_add_version_vault_files__file_id__versions_post */
+        Body_add_version_vault_files__file_id__versions_post: {
+            /** Expires On */
+            expires_on?: string | null;
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /** Note */
+            note?: string | null;
+            /** Valid From */
+            valid_from?: string | null;
+        };
         /** Body_apply_actuals_import_budgets__budget_id__actuals_import_post */
         Body_apply_actuals_import_budgets__budget_id__actuals_import_post: {
             /**
@@ -13208,6 +13565,36 @@ export interface components {
              * Format: binary
              */
             file: string;
+        };
+        /** Body_upload_file_vault_folders__folder_id__files_post */
+        Body_upload_file_vault_folders__folder_id__files_post: {
+            /** Expires On */
+            expires_on?: string | null;
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /**
+             * Kind
+             * @default other
+             */
+            kind: string;
+            /** Name */
+            name?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Party Id */
+            party_id?: string | null;
+            /**
+             * Tags
+             * @description Comma-separated.
+             */
+            tags?: string | null;
+            /** Valid From */
+            valid_from?: string | null;
         };
         /** Body_upload_image_devices__device_id__image_post */
         Body_upload_image_devices__device_id__image_post: {
@@ -18389,6 +18776,23 @@ export interface components {
             /** Level3 Days */
             level3_days: number;
         };
+        /** DuplicateOut */
+        DuplicateOut: {
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /**
+             * Folder Id
+             * Format: uuid
+             */
+            folder_id: string;
+            /** Folder Name */
+            folder_name: string;
+            /** Name */
+            name: string;
+        };
         /**
          * DuplicateWarning
          * @description "This might be one you already have." Never blocking.
@@ -18967,6 +19371,203 @@ export interface components {
             /** Spent Percent */
             spent_percent?: string | null;
         };
+        /** FileDetail */
+        FileDetail: {
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit: boolean;
+            /** Content Type */
+            content_type: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Deleted At */
+            deleted_at?: string | null;
+            /** Expires On */
+            expires_on?: string | null;
+            /**
+             * Expiry State
+             * @default none
+             * @enum {string}
+             */
+            expiry_state: "none" | "ok" | "soon" | "expired";
+            /**
+             * Folder Id
+             * Format: uuid
+             */
+            folder_id: string;
+            /** Folder Name */
+            folder_name?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /** Party Id */
+            party_id?: string | null;
+            /** Party Name */
+            party_name?: string | null;
+            /**
+             * Path
+             * @default []
+             */
+            path: components["schemas"]["PathItem"][];
+            /**
+             * Previewable
+             * @default false
+             */
+            previewable: boolean;
+            /** Project Id */
+            project_id?: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
+            /** Thumb Url */
+            thumb_url?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Uploaded By */
+            uploaded_by?: string | null;
+            /** Valid From */
+            valid_from?: string | null;
+            /** Version No */
+            version_no: number;
+            /**
+             * Versions
+             * @default []
+             */
+            versions: components["schemas"]["FileVersionOut"][];
+        };
+        /** FileOut */
+        FileOut: {
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit: boolean;
+            /** Content Type */
+            content_type: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Deleted At */
+            deleted_at?: string | null;
+            /** Expires On */
+            expires_on?: string | null;
+            /**
+             * Expiry State
+             * @default none
+             * @enum {string}
+             */
+            expiry_state: "none" | "ok" | "soon" | "expired";
+            /**
+             * Folder Id
+             * Format: uuid
+             */
+            folder_id: string;
+            /** Folder Name */
+            folder_name?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /** Party Id */
+            party_id?: string | null;
+            /** Party Name */
+            party_name?: string | null;
+            /**
+             * Previewable
+             * @default false
+             */
+            previewable: boolean;
+            /** Project Id */
+            project_id?: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
+            /** Thumb Url */
+            thumb_url?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Uploaded By */
+            uploaded_by?: string | null;
+            /** Valid From */
+            valid_from?: string | null;
+            /** Version No */
+            version_no: number;
+        };
+        /** FileUpdate */
+        FileUpdate: {
+            /** Folder Id */
+            folder_id?: string | null;
+            /** Kind */
+            kind?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Party Id */
+            party_id?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+        };
+        /** FileVersionOut */
+        FileVersionOut: {
+            /** Content Type */
+            content_type: string;
+            /** Expires On */
+            expires_on?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Original Name */
+            original_name: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Uploaded At
+             * Format: date-time
+             */
+            uploaded_at: string;
+            /** Uploaded By */
+            uploaded_by?: string | null;
+            /** Valid From */
+            valid_from?: string | null;
+            /** Version No */
+            version_no: number;
+        };
         /** FinalizeCheck */
         FinalizeCheck: {
             /** Checks */
@@ -19225,6 +19826,109 @@ export interface components {
              * @default false
              */
             confirm_open_commitment: boolean;
+        };
+        /** FolderCreate */
+        FolderCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Parent Id
+             * Format: uuid
+             */
+            parent_id: string;
+        };
+        /** FolderDetail */
+        FolderDetail: {
+            /** Access */
+            access?: components["schemas"]["AccessEntryOut"][] | null;
+            /** Audience */
+            audience: number;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Can Manage */
+            can_manage: boolean;
+            /** Children */
+            children: components["schemas"]["FolderOut"][];
+            /** Files */
+            files: components["schemas"]["FileOut"][];
+            folder: components["schemas"]["FolderOut"];
+            /** Path */
+            path: components["schemas"]["PathItem"][];
+        };
+        /** FolderList */
+        FolderList: {
+            /**
+             * Can Set Up
+             * @default false
+             */
+            can_set_up: boolean;
+            /** Folders */
+            folders: components["schemas"]["FolderOut"][];
+            /**
+             * Needs Setup
+             * @default false
+             */
+            needs_setup: boolean;
+        };
+        /** FolderOut */
+        FolderOut: {
+            /**
+             * Entry Point
+             * @default false
+             */
+            entry_point: boolean;
+            /**
+             * Expired Count
+             * @default 0
+             */
+            expired_count: number;
+            /**
+             * File Count
+             * @default 0
+             */
+            file_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "company_root" | "project_root" | "stop_root" | "folder";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "view" | "edit" | "manage";
+            /** Name */
+            name: string;
+            /** Parent Id */
+            parent_id?: string | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /** Project Id */
+            project_id?: string | null;
+            /** Restricted */
+            restricted: boolean;
+            /**
+             * Soon Count
+             * @default 0
+             */
+            soon_count: number;
+            /** Stop Id */
+            stop_id?: string | null;
+            /** Template Key */
+            template_key?: string | null;
+        };
+        /** FolderUpdate */
+        FolderUpdate: {
+            /** Name */
+            name: string;
         };
         /** FontInfo */
         FontInfo: {
@@ -20953,6 +21657,18 @@ export interface components {
             /** Unit Id */
             unit_id?: string | null;
         };
+        /** KindList */
+        KindList: {
+            /** Kinds */
+            kinds: components["schemas"]["KindOut"][];
+        };
+        /** KindOut */
+        KindOut: {
+            /** Has Expiry */
+            has_expiry: boolean;
+            /** Key */
+            key: string;
+        };
         /** LaborItemChoice */
         LaborItemChoice: {
             /**
@@ -21690,6 +22406,15 @@ export interface components {
             tax_override_reason?: string | null;
             /** Unit Price */
             unit_price?: string | null;
+        };
+        /** LinkOut */
+        LinkOut: {
+            /** Expires In Seconds */
+            expires_in_seconds: number;
+            /** Inline */
+            inline: boolean;
+            /** Url */
+            url: string;
         };
         /** LinkedBudget */
         LinkedBudget: {
@@ -24282,6 +25007,25 @@ export interface components {
             /** Requires Upper */
             requires_upper: boolean;
         };
+        /** PathItem */
+        PathItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /**
+             * Openable
+             * @default true
+             */
+            openable: boolean;
+            /** Template Key */
+            template_key?: string | null;
+        };
         /** PaymentIn */
         PaymentIn: {
             /** Amount */
@@ -24341,6 +25085,25 @@ export interface components {
         PdfLink: {
             /** Url */
             url: string;
+        };
+        /** PeopleOut */
+        PeopleOut: {
+            /** People */
+            people: components["schemas"]["PersonOut"][];
+            /** Roles */
+            roles: string[];
+        };
+        /** PersonOut */
+        PersonOut: {
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /** PickIn */
         PickIn: {
@@ -26329,6 +27092,11 @@ export interface components {
              */
             sent_on: string;
         };
+        /** SearchOut */
+        SearchOut: {
+            /** Files */
+            files: components["schemas"]["FileOut"][];
+        };
         /** SendEmailRequest */
         SendEmailRequest: {
             /** Body */
@@ -28147,6 +28915,11 @@ export interface components {
             /** Vat Total */
             vat_total?: string | null;
         };
+        /** TrashOut */
+        TrashOut: {
+            /** Files */
+            files: components["schemas"]["FileOut"][];
+        };
         /**
          * TreeNode
          * @description One row of the quote in the one order the preview and the PDF use.
@@ -28473,6 +29246,15 @@ export interface components {
             /** On */
             on: boolean;
         };
+        /** UploadOut */
+        UploadOut: {
+            /**
+             * Duplicates
+             * @default []
+             */
+            duplicates: components["schemas"]["DuplicateOut"][];
+            file: components["schemas"]["FileDetail"];
+        };
         /**
          * UserGlobalRole
          * @enum {string}
@@ -28608,6 +29390,15 @@ export interface components {
             status: string;
             /** Version */
             version: number;
+        };
+        /** VersionUpdate */
+        VersionUpdate: {
+            /** Expires On */
+            expires_on?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Valid From */
+            valid_from?: string | null;
         };
         /**
          * VoidRequest
@@ -48278,6 +49069,72 @@ export interface operations {
             };
         };
     };
+    project_folders_projects__project_id__vault_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_project_vault_projects__project_id__vault_open_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_order_purchase_orders__order_id__get: {
         parameters: {
             query?: never;
@@ -50842,6 +51699,653 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    file_detail_vault_files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trash_file_vault_files__file_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_file_vault_files__file_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    file_link_vault_files__file_id__link_get: {
+        parameters: {
+            query?: {
+                /** @description A version number; the current one by default. */
+                version?: number | null;
+                download?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_file_vault_files__file_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_version_vault_files__file_id__versions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_version_vault_files__file_id__versions_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_version_vault_files__file_id__versions__version_no__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                file_id: string;
+                version_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_folders_vault_folders_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_folder_vault_folders_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    folder_detail_vault_folders__folder_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                folder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_folder_vault_folders__folder_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                folder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_folder_vault_folders__folder_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                folder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_access_vault_folders__folder_id__access_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                folder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_file_vault_folders__folder_id__files_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                folder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_file_vault_folders__folder_id__files_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    kinds_vault_kinds_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KindList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_company_vault_vault_open_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    people_vault_people_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeopleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_vault_search_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                project_id?: string | null;
+                kind?: string | null;
+                expiring?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trash_vault_trash_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashOut"];
                 };
             };
             /** @description Validation Error */

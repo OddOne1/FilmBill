@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import {
   Archive,
   ChevronsLeft,
+  FolderOpen,
   Clapperboard,
   LayoutDashboard,
   Tags,
@@ -61,6 +62,10 @@ const navItems: NavItem[] = [
   // person with quotes but no finance figures still gets to their quotes.
   // Staff hold none of the keys and get no entry.
   { href: '/finance', label: 'nav.finance', icon: TrendingUp, finance: true },
+  // The document vault (V1): folders of papers and pictures, shared by name.
+  // `vault.view` is held by every role; what a person sees inside is the
+  // API's decision, folder by folder.
+  { href: '/documents', label: 'nav.documents', icon: FolderOpen, permission: 'vault.view' },
   // A1. The price list, and the calculator that runs on the same engine
   // every quote and invoice will. `catalog.view` is held by everybody except
   // the tax advisor — staff included, because looking up what a truck costs

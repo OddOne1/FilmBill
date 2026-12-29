@@ -43,6 +43,8 @@ SNAPSHOT = Path(__file__).resolve().parent / "snapshots" / "openapi_paths.txt"
 #:     avatars and brand images reachable without making the bucket
 #:     browser-facing (CLAUDE.md rule 16).
 EXPECTED_TAGS = {
+    #: V1. The document vault: folders, access lists, documents and their versions.
+    "vault",
     "admin",
     #: P0b-3. Settings → Company → Audit log, read-only. A tag of its own
     #: because there will be more of it (a document's own history page in

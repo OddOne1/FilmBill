@@ -1,0 +1,327 @@
+'use client'
+
+import * as React from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
+import { Download, Eye, Trash2, Upload, X } from 'lucide-react'
+import { ApiError } from '@/lib/api'
+import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
+import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import {
+  formatBytes,
+  useVaultGet,
+  vaultApi,
+  type FileDetail,
+  type VaultFolder,
+} from './vault-api'
+import { ExpiryChip, folderName, formatDay, KIND_KEYS, kindLabel } from './vault-bits'
+
+interface Props {
+  fileId: string | null
+  onClose: () => void
+  /** Every folder the person may open, for "Move to". */
+  folders: VaultFolder[]
+  /** Called after anything changed, so the list behind the sheet reloads. */
+  onChanged: () => void
+}
+
+/** Show a link in the page. A window is opened first: Safari blocks one opened after an await. */
+async function openLink(get: () => Promise<{ url: string }>): Promise<void> {
+  const popup = typeof window !== 'undefined' ? window.open('', '_blank') : null
+  try {
+    const { url } = await get()
+    if (popup) popup.location.href = url
+    else window.location.assign(url)
+  } catch (e) {
+    popup?.close()
+    throw e
+  }
+}
+
+/**
+ * One document: a look at it, its versions, and what can be changed. Every
+ * control that cannot be used says why (the person may view but not edit).
+ */
+export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
+  const t = useT()
+  const intl = useIntlLocale()
+  const { data: file, error: loadError, mutate: reload } = useVaultGet<FileDetail>(fileId ? `/vault/files/${fileId}` : null)
+  const [error, setError] = React.useState<string | null>(null)
+  const [busy, setBusy] = React.useState(false)
+  const [confirmDelete, setConfirmDelete] = React.useState(false)
+  const [name, setName] = React.useState('')
+  const [notes, setNotes] = React.useState('')
+  const [tags, setTags] = React.useState('')
+  const [expires, setExpires] = React.useState('')
+  const [validFrom, setValidFrom] = React.useState('')
+  const [versionNote, setVersionNote] = React.useState('')
+  const fileInput = React.useRef<HTMLInputElement>(null)
+
+  const current = file?.versions?.length ? file.versions[file.versions.length - 1] : undefined
+  React.useEffect(() => {
+    if (!file) return
+    setName(file.name)
+    setNotes(file.notes ?? '')
+    setTags((file.tags ?? []).join(', '))
+    setExpires(file.expires_on ?? '')
+    setValidFrom(file.valid_from ?? '')
+    setVersionNote(current?.note ?? '')
+    setError(null)
+    // only when another file or another version arrives
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file?.id, file?.version_no, file?.updated_at])
+
+  // A picture is shown in the sheet itself: one link, five minutes, asked for when the sheet opens.
+  const preview = useVaultGet<{ url: string }>(
+    file && file.previewable && file.content_type.startsWith('image/') ? `/vault/files/${file.id}/link?version=${file.version_no}` : null,
+  )
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true)
+    setError(null)
+    try {
+      await action()
+    } catch (e) {
+      setError(e instanceof ApiError ? e.detail : t('vault.error.generic'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const canEdit = !!file?.can_edit
+  const dirty =
+    !!file &&
+    (name !== file.name ||
+      notes !== (file.notes ?? '') ||
+      tags !== (file.tags ?? []).join(', ') ||
+      expires !== (file.expires_on ?? '') ||
+      validFrom !== (file.valid_from ?? '') ||
+      versionNote !== (current?.note ?? ''))
+
+  function save() {
+    if (!file || !current) return
+    void run(async () => {
+      let next = file
+      const body: Record<string, unknown> = {}
+      if (name !== file.name) body.name = name
+      if (notes !== (file.notes ?? '')) body.notes = notes
+      if (tags !== (file.tags ?? []).join(', ')) body.tags = tags.split(',').map((x) => x.trim()).filter(Boolean)
+      if (Object.keys(body).length) next = await vaultApi.updateFile(file.id, body)
+      if (expires !== (file.expires_on ?? '') || validFrom !== (file.valid_from ?? '') || versionNote !== (current.note ?? '')) {
+        next = await vaultApi.updateVersion(file.id, current.version_no, {
+          expires_on: expires || null,
+          valid_from: validFrom || null,
+          note: versionNote || null,
+        })
+      }
+      await reload(next, { revalidate: false })
+      onChanged()
+    })
+  }
+
+  function setKind(kind: string) {
+    if (!file) return
+    void run(async () => {
+      await reload(await vaultApi.updateFile(file.id, { kind }), { revalidate: false })
+      onChanged()
+    })
+  }
+
+  function move(folderId: string) {
+    if (!file || !folderId || folderId === file.folder_id) return
+    void run(async () => {
+      await reload(await vaultApi.updateFile(file.id, { folder_id: folderId }), { revalidate: false })
+      onChanged()
+    })
+  }
+
+  function newVersion(picked: File | undefined) {
+    if (!file || !picked) return
+    void run(async () => {
+      await reload(await vaultApi.addVersion(file.id, picked, {}), { revalidate: false })
+      onChanged()
+    })
+  }
+
+  async function remove() {
+    if (!file) return
+    await vaultApi.trashFile(file.id)
+    onChanged()
+    onClose()
+  }
+
+  const targets = folders.filter((f) => f.level !== 'view')
+
+  return (
+    <Dialog.Root open={fileId !== null} onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-full max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-bg-secondary p-5 shadow-xl"
+        >
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <Dialog.Title className="min-w-0 break-words text-lg font-semibold text-text-primary">{file?.name ?? t('vault.loading')}</Dialog.Title>
+            <Dialog.Close className="rounded p-1 text-text-tertiary hover:bg-bg-hover" aria-label={t('vault.close')}>
+              <X className="h-5 w-5" />
+            </Dialog.Close>
+          </div>
+
+          {loadError && <p role="alert" className="text-sm text-status-error">{t('vault.error.fileGone')}</p>}
+
+          {file && current && (
+            <div className="space-y-4">
+              {preview.data?.url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={preview.data.url} alt={file.name} className="max-h-72 w-full rounded-lg border border-border object-contain" />
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
+                <span>{kindLabel(t, file.kind)}</span>
+                <span aria-hidden>·</span>
+                <span>{formatBytes(file.size_bytes, intl)}</span>
+                <span aria-hidden>·</span>
+                <span>{t('vault.versionNo', { n: file.version_no })}</span>
+                <ExpiryChip file={file} />
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {file.previewable && (
+                  <Button variant="secondary" disabled={busy} onClick={() => void run(() => openLink(() => vaultApi.link(file.id)))}>
+                    <Eye className="h-4 w-4" aria-hidden /> {t('vault.open')}
+                  </Button>
+                )}
+                <Button variant="secondary" disabled={busy} onClick={() => void run(() => openLink(() => vaultApi.link(file.id, { download: true })))}>
+                  <Download className="h-4 w-4" aria-hidden /> {t('vault.download')}
+                </Button>
+                {!file.previewable && <span className="self-center text-xs text-text-tertiary">{t('vault.noPreview')}</span>}
+              </div>
+
+              {!canEdit && <p className="rounded-lg bg-bg-tertiary p-3 text-sm text-text-secondary">{t('vault.fileViewOnly')}</p>}
+
+              <fieldset disabled={!canEdit || busy} className="space-y-3 disabled:opacity-80">
+                <label className="block text-sm text-text-secondary">
+                  {t('vault.field.name')}
+                  <input value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-border bg-bg-primary px-3 text-sm text-text-primary" />
+                </label>
+                <label className="block text-sm text-text-secondary">
+                  {t('vault.field.kind')}
+                  <select value={file.kind} onChange={(e) => setKind(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary">
+                    {KIND_KEYS.map((k) => (
+                      <option key={k} value={k}>
+                        {kindLabel(t, k)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-sm text-text-secondary">
+                    {t('vault.field.validFrom')}
+                    <input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary" />
+                  </label>
+                  <label className="block text-sm text-text-secondary">
+                    {t('vault.field.expiresOn')}
+                    <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary" />
+                  </label>
+                </div>
+                <label className="block text-sm text-text-secondary">
+                  {t('vault.field.tags')}
+                  <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t('vault.field.tagsHint')} className="mt-1 h-10 w-full rounded-md border border-border bg-bg-primary px-3 text-sm text-text-primary" />
+                </label>
+                <label className="block text-sm text-text-secondary">
+                  {t('vault.field.notes')}
+                  <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="mt-1 w-full rounded-md border border-border bg-bg-primary px-3 py-2 text-sm text-text-primary" />
+                </label>
+                <label className="block text-sm text-text-secondary">
+                  {t('vault.field.versionNote')}
+                  <input value={versionNote} onChange={(e) => setVersionNote(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-border bg-bg-primary px-3 text-sm text-text-primary" />
+                </label>
+                {file.party_name && (
+                  <p className="text-sm text-text-secondary">
+                    {t('vault.field.contact')}: <span className="text-text-primary">{file.party_name}</span>
+                  </p>
+                )}
+                <label className="block text-sm text-text-secondary">
+                  {t('vault.moveTo')}
+                  <select value="" onChange={(e) => move(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary">
+                    <option value="">{t('vault.moveChoose')}</option>
+                    {targets
+                      .filter((f) => f.id !== file.folder_id)
+                      .map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {folderName(t, f)}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </fieldset>
+
+              {error && <p role="alert" className="text-sm text-status-error">{error}</p>}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button onClick={save} disabled={!canEdit || !dirty} loading={busy}>
+                  {t('vault.save')}
+                </Button>
+                {canEdit && !dirty && <span className="text-xs text-text-tertiary">{t('vault.nothingToSave')}</span>}
+                <input
+                  ref={fileInput}
+                  type="file"
+                  className="hidden"
+                  data-testid="vault-version-input"
+                  onChange={(e) => {
+                    newVersion(e.target.files?.[0])
+                    e.target.value = ''
+                  }}
+                />
+                <Button variant="secondary" disabled={!canEdit || busy} onClick={() => fileInput.current?.click()} title={canEdit ? undefined : t('vault.fileViewOnly')}>
+                  <Upload className="h-4 w-4" aria-hidden /> {t('vault.newVersion')}
+                </Button>
+                <Button variant="ghost" disabled={!canEdit || busy} onClick={() => setConfirmDelete(true)} title={canEdit ? undefined : t('vault.fileViewOnly')}>
+                  <Trash2 className="h-4 w-4" aria-hidden /> {t('vault.delete')}
+                </Button>
+              </div>
+
+              <section aria-labelledby="vault-versions">
+                <h3 id="vault-versions" className="mb-2 text-sm font-semibold text-text-primary">{t('vault.versions')}</h3>
+                <ul className="divide-y divide-border rounded-lg border border-border">
+                  {[...file.versions].reverse().map((v) => (
+                    <li key={v.version_no} className="flex items-center gap-3 p-3 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-text-primary">
+                          {t('vault.versionNo', { n: v.version_no })} · {formatBytes(v.size_bytes, intl)}
+                        </p>
+                        <p className="truncate text-xs text-text-tertiary">
+                          {formatDay(v.uploaded_at.slice(0, 10), intl)}
+                          {v.uploaded_by ? ` · ${v.uploaded_by}` : ''}
+                          {v.note ? ` · ${v.note}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="rounded p-2 text-text-secondary hover:bg-bg-hover"
+                        aria-label={t('vault.downloadVersion', { n: v.version_no })}
+                        onClick={() => void run(() => openLink(() => vaultApi.link(file.id, { version: v.version_no, download: true })))}
+                      >
+                        <Download className="h-4 w-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={t('vault.deleteTitle')}
+        description={t('vault.deleteText')}
+        confirmLabel={t('vault.delete')}
+        cancelLabel={t('vault.cancel')}
+        variant="danger"
+        onConfirm={remove}
+      />
+    </Dialog.Root>
+  )
+}

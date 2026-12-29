@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     s3_access_key: str = "minioadmin"
     s3_secret_key: str = "minioadmin"
     s3_region: str = "us-east-1"
+    # Largest document the vault stores, in MB. A phone photo is 3-10 MB; the body is held in memory while it is stored.
+    vault_max_file_mb: int = 50
     s3_public_endpoint: str | None = None  # External URL for presigned URLs (e.g. http://localhost:9100 when S3_ENDPOINT is http://minio:9000)
     jwt_secret: str
     jwt_algorithm: str = "HS256"

@@ -152,6 +152,9 @@ def test_a_tax_advisors_permissions_are_the_archive_the_audit_log_and_the_compan
         "archive.view",
         "audit.view",
         "company.view",
+        # V1. Every role may open the vault's routes; what they see is decided per folder, and the
+        # tax advisor sees only a folder shared with them by name, read-only (SCOPE D337).
+        "vault.view",
     ]
 
 
@@ -173,6 +176,7 @@ def test_the_optional_grant_needs_the_company_to_say_yes(pg_db):
         "company.view",
         "exports.download",
         "reports.view",
+        "vault.view",
     }
 
 

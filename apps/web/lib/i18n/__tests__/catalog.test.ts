@@ -133,6 +133,8 @@ describe('message catalogues', () => {
       // Company calendars: "Equipment" and "Crew" are the German words too.
       'dashboard.choiceEquipment', 'dashboard.calLegendCrew', 'dashboard.calLegendGear',
       // Multi-stop projects: "Name", "Status" and the placeholders that are the stop's own word.
+      // Documents: "Version 2", "Name" and "Admin" are the German words too.
+      'vault.versionNo', 'vault.field.name', 'vault.role.admin',
       'stops.default.word', 'stops.default.words', 'stops.nameLabel', 'stops.title', 'stops.status', 'stops.stopColumn', 'bp.stopIn',
     ])
     const untranslated = Object.keys(english).filter(
