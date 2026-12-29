@@ -1,4 +1,4 @@
-# 93 — Money flow chart on the finance page
+# 98 — Money flow chart on the finance page
 
 Written by Claude from the Ocular review; Mathias agreed idea 3 on 2026-12-29 ("1-3 Build"). No migration. All of CLAUDE.md applies.
 
@@ -6,4 +6,4 @@ Written by Claude from the Ocular review; Mathias agreed idea 3 on 2026-12-29 ("
 2. **Web**: `components/finance/money-flow.tsx`, our own SVG (no chart library): three columns from 1024 px, two lists with bars below. Not drawn while amounts are hidden.
 3. **Project Overview**: the money card links to `/finance?project=<id>&period=all` for people who may open finance.
 
-Known: a quote line added with the catalog picker keeps no link to its item (by design, a later catalog change moves no quote), so its revenue is "No category".
+A quote line added with the catalog picker kept no link to its item, so its revenue was "No category"; fixed by MF2 (prompt 99).
