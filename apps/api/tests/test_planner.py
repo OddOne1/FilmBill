@@ -134,3 +134,73 @@ def test_a_tax_advisor_has_no_planner_and_long_periods_are_refused(pg_client, wo
     response = pg_client.get("/planner", headers=auth_headers(advisor, world["company"]))
     assert response.status_code == 404
     _events(pg_client, world, end="2026-12-31", expect=422)
+
+
+# ─── Tasks over every project, and without one (PL2) ────────────────────────
+
+
+def _call(client, world, method, path, user=None, company="company", expect=200, **kwargs):
+    response = client.request(method, path, headers=auth_headers(user or world["owner"], world[company]), **kwargs)
+    assert response.status_code == expect, response.text
+    return response.json() if response.content else None
+
+
+def test_a_general_task_is_made_listed_ticked_and_removed(pg_client, world):
+    made = _call(pg_client, world, "POST", "/tasks", expect=201, json={"title": "Renew insurance", "due_date": "2026-06-05"})
+    assert made["project_id"] is None and made["project_name"] is None
+    _task(world, "Permit", date(2026, 6, 9))
+    listed = _call(pg_client, world, "GET", "/tasks")
+    assert [(t["title"], t["project_name"]) for t in listed["tasks"]] == [("Renew insurance", None), ("Permit", "Spot Sommer")]
+    assert listed["more_done"] is False
+    _call(pg_client, world, "PATCH", f"/tasks/{made['id']}", json={"title": "Renew the insurance"})
+    assert _call(pg_client, world, "POST", f"/tasks/{made['id']}/done")["status"] == "done"
+    assert _call(pg_client, world, "POST", f"/tasks/{made['id']}/reopen")["status"] == "open"
+    _call(pg_client, world, "POST", f"/tasks/{made['id']}/remove", expect=204)
+    assert [t["title"] for t in _call(pg_client, world, "GET", "/tasks")["tasks"]] == ["Permit"]
+
+
+def test_a_general_task_shows_in_the_calendar_and_on_my_tasks_whatever_is_switched_off(pg_client, world):
+    _call(pg_client, world, "POST", "/tasks", expect=201, json={"title": "Renew insurance", "due_date": "2026-06-05"})
+    body = _events(pg_client, world, layer=["tasks"], hide=[str(world["project"].id)])
+    assert [(e["label"], e["link"], e["project_id"]) for e in body["events"]] == [("Renew insurance", "/planner?tab=tasks", None)]
+    mine = _call(pg_client, world, "GET", "/tasks/mine")
+    assert [(t["title"], t["project_id"]) for t in mine["tasks"]] == [("Renew insurance", None)]
+    one_project = _call(pg_client, world, "GET", "/tasks/mine", params={"project_id": str(world["project"].id)})
+    assert one_project["tasks"] == []
+
+
+def test_a_task_can_be_made_for_a_project_from_the_planner(pg_client, world):
+    made = _call(pg_client, world, "POST", "/tasks", expect=201, json={"title": "Book van", "project_id": str(world["project"].id)})
+    assert made["project_name"] == "Spot Sommer"
+
+
+def test_general_tasks_stay_in_their_company(pg_client, world):
+    theirs = _call(pg_client, world, "POST", "/tasks", company="other", expect=201, json={"title": "Theirs"})
+    assert _call(pg_client, world, "GET", "/tasks")["tasks"] == []
+    for suffix in ("done", "reopen", "remove"):
+        _call(pg_client, world, "POST", f"/tasks/{theirs['id']}/{suffix}", expect=404)
+    _call(pg_client, world, "PATCH", f"/tasks/{theirs['id']}", expect=404, json={"title": "Mine now"})
+    foreign = make_project(world["db"], world["other"], name="Fremd", project_number="PRJ-1")
+    world["db"].commit()
+    _call(pg_client, world, "POST", "/tasks", expect=404, json={"title": "Stolen", "project_id": str(foreign.id)})
+
+
+def test_the_tax_advisor_reads_no_tasks(pg_client, world):
+    advisor = _member(world, CompanyRole.tax_advisor)
+    _call(pg_client, world, "GET", "/tasks", advisor, expect=404)
+
+
+def test_the_daily_reminder_carries_general_tasks(pg_client, world):
+    from datetime import datetime, timezone
+
+    from apps.api.models.activity import Notification
+    from apps.api.services import task_digest_service
+
+    world["company"].timezone = "UTC"
+    world["db"].commit()
+    _call(pg_client, world, "POST", "/tasks", expect=201, json={"title": "Renew insurance", "due_date": "2026-06-05"})
+    result = task_digest_service.run_due(world["db"], now=datetime(2026, 6, 5, 7, 30, tzinfo=timezone.utc))
+    assert result["reminders"] == 1
+    sent = world["db"].query(Notification).filter(Notification.user_id == world["owner"].id).one()
+    assert "• Renew insurance" in sent.body and "()" not in sent.body
+    assert sent.link == "/planner?tab=tasks"

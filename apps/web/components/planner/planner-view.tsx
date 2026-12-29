@@ -9,17 +9,51 @@ import { cn } from '@/lib/utils'
 import { addDays, monthGridFor, shiftMonth, toUtc, todayIso, type IsoDate } from '@/lib/calendar-dates'
 import { useUrlParam } from '@/lib/use-url-state'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
+import { TabStrip } from '@/components/shared/tab-strip'
 import type { DashboardCalendarEvent, PlannerEvents, PlannerSetup } from '@/types'
 import { byDay, chipsFor, entryDetail, entryText, projectColour } from './planner-entries'
 import { usePlannerChoice } from './planner-prefs'
 import { PlannerSwitches } from './planner-switches'
+import { PlannerTasks } from './planner-tasks'
 
 type View = 'auto' | 'month' | 'list'
+type Tab = 'calendar' | 'tasks'
 const CHIPS_PER_DAY = 3
+/** A general task has no page of its own: it is on this one's second tab. */
+const TASKS_LINK = '/planner?tab=tasks'
 
+/** The Planner: the calendar, and next to it the task list (PL2). */
 export function PlannerView() {
+  const t = useT()
+  const { can } = usePermissions()
+  const [wanted, setTab] = useUrlParam<Tab>('tab', 'calendar', { allowed: ['calendar', 'tasks'] })
+  const tasks = can('tasks.view')
+  const tab: Tab = tasks ? wanted : 'calendar'
+
+  return (
+    <div className="p-4 md:p-8">
+      <h1 className="mb-4 text-2xl font-semibold text-text-primary">{t('pn.title')}</h1>
+      {tasks && (
+        <TabStrip
+          className="mb-4"
+          label={t('pn.tabs')}
+          value={tab}
+          onChange={setTab}
+          items={[
+            { key: 'calendar', label: t('pn.tabCalendar') },
+            { key: 'tasks', label: t('pn.tabTasks') },
+          ]}
+        />
+      )}
+      {tab === 'tasks' ? <PlannerTasks /> : <PlannerCalendar openTasks={() => setTab('tasks')} />}
+    </div>
+  )
+}
+
+function PlannerCalendar({ openTasks }: { openTasks: () => void }) {
   const t = useT()
   const locale = useIntlLocale()
   const isPhone = useIsPhone()
@@ -77,7 +111,11 @@ export function PlannerView() {
           className="border-l-4 pl-2 text-sm"
           style={{ borderLeftColor: projectColour(event.project_id) }}
         >
-          {event.link ? (
+          {event.link === TASKS_LINK ? (
+            <button type="button" onClick={openTasks} className="text-left text-text-primary hover:text-accent">
+              {t('pn.task', { title: event.label })}
+            </button>
+          ) : event.link ? (
             <Link href={event.link} className="text-text-primary hover:text-accent">
               {event.kind === 'task_due' ? t('pn.task', { title: event.label }) : entryText(t, event)}
             </Link>
@@ -92,8 +130,7 @@ export function PlannerView() {
 
   if (setupError || error) {
     return (
-      <div className="p-4 md:p-8">
-        <h1 className="mb-4 text-2xl font-semibold text-text-primary">{t('pn.title')}</h1>
+      <div>
         <p role="alert" className="text-sm text-status-error">
           {t('pn.loadFailed')}
         </p>
@@ -116,9 +153,8 @@ export function PlannerView() {
   const nothingOn = !!setup && layers.length === 0
 
   return (
-    <div className="p-4 md:p-8">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-2xl font-semibold text-text-primary">{t('pn.title')}</h1>
+    <div>
+      <div className="mb-4 flex justify-end">
         <div className="flex rounded border border-border text-sm" role="group" aria-label={t('pn.view')}>
           {(['month', 'list'] as const).map((name) => (
             <button

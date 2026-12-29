@@ -18,7 +18,9 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
 from ..schemas.task import (
+    AllTasks,
     CompanyReminderResponse,
+    GeneralTaskCreate,
     MyTasks,
     ProjectReminderResponse,
     ReminderSettings,
@@ -48,8 +50,8 @@ def _refuse(error: Exception):
     raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from None
 
 
-def _one(db: Session, membership, project, row) -> TaskResponse:
-    return service.responses(db, membership, project, [row])[0]
+def _one(db: Session, membership, row) -> TaskResponse:
+    return service.responses(db, membership, [row])[0]
 
 
 @router.get("/projects/{project_id}/tasks", response_model=TaskList)
@@ -61,7 +63,7 @@ def list_tasks(
 ):
     project = _project_or_404(db, membership, project_id)
     rows = service.list_tasks(db, membership, project.id, stop_id=stop_id)
-    out = service.responses(db, membership, project, rows)
+    out = service.responses(db, membership, rows)
     return TaskList(
         tasks=out,
         open_count=sum(1 for t in out if t.status == "open"),
@@ -98,7 +100,7 @@ def create_task(
         db.rollback()
         _refuse(error)
     db.refresh(row)
-    return _one(db, membership, project, row)
+    return _one(db, membership, row)
 
 
 @router.post("/projects/{project_id}/tasks/starter", response_model=StarterResult)
@@ -117,7 +119,7 @@ def add_starter_tasks(
         _refuse(error)
     for row in added:
         db.refresh(row)
-    return StarterResult(added=service.responses(db, membership, project, added), skipped=skipped)
+    return StarterResult(added=service.responses(db, membership, added), skipped=skipped)
 
 
 @router.patch("/projects/{project_id}/tasks/{task_id}", response_model=TaskResponse)
@@ -141,7 +143,7 @@ def update_task(
         db.rollback()
         _refuse(error)
     db.refresh(row)
-    return _one(db, membership, project, row)
+    return _one(db, membership, row)
 
 
 def _tick(project_id, task_id, done, request, db, membership):
@@ -154,7 +156,7 @@ def _tick(project_id, task_id, done, request, db, membership):
         db.rollback()
         _404()
     db.refresh(row)
-    return _one(db, membership, project, row)
+    return _one(db, membership, row)
 
 
 @router.post("/projects/{project_id}/tasks/{task_id}/done", response_model=TaskResponse)
@@ -198,6 +200,116 @@ def my_tasks(
 ):
     """The caller's own open tasks, overdue first: the dashboard's My tasks."""
     return service.my_tasks(db, membership, limit=limit, project_id=project_id)
+
+
+# ─── Over every project, and without one (PL2) ──────────────────────────────
+
+
+@router.get("/tasks", response_model=AllTasks)
+def all_tasks(db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    """Every open task of the company and the newest ticked-off ones, for the
+    planner. Tasks of archived projects are left out."""
+    rows, more_done = service.all_tasks(db, membership)
+    return AllTasks(tasks=service.responses(db, membership, rows), more_done=more_done)
+
+
+@router.get("/tasks/people", response_model=TaskPeople)
+def all_task_people(db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    return TaskPeople(people=service.people(db, membership))
+
+
+@router.post("/tasks", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
+def create_any_task(
+    body: GeneralTaskCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """A new task for a project, or (without `project_id`) a general one."""
+    project = _project_or_404(db, membership, body.project_id) if body.project_id else None
+    try:
+        row = service.create_task(
+            db, membership, project, title=body.title, details=body.details, owner_id=body.owner_id,
+            due_date=body.due_date, stop_id=body.stop_id, actor=audit.actor_from(request, membership=membership),
+        )
+        db.commit()
+    except service.TaskNotFound:
+        db.rollback()
+        _404()
+    except service.TaskError as error:
+        db.rollback()
+        _refuse(error)
+    db.refresh(row)
+    return _one(db, membership, row)
+
+
+@router.patch("/tasks/{task_id}", response_model=TaskResponse)
+def update_any_task(
+    task_id: uuid.UUID,
+    body: TaskUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    try:
+        row = service.get_any_task(db, membership, task_id)
+        service.update_task(
+            db, membership, service.project_of(db, membership, row), row,
+            fields=body.model_dump(exclude_unset=True), actor=audit.actor_from(request, membership=membership),
+        )
+        db.commit()
+    except service.TaskNotFound:
+        db.rollback()
+        _404()
+    except service.TaskError as error:
+        db.rollback()
+        _refuse(error)
+    db.refresh(row)
+    return _one(db, membership, row)
+
+
+def _tick_any(task_id, done, request, db, membership):
+    try:
+        row = service.get_any_task(db, membership, task_id)
+        service.set_done(
+            db, membership, service.project_of(db, membership, row), row,
+            done=done, actor=audit.actor_from(request, membership=membership),
+        )
+        db.commit()
+    except service.TaskNotFound:
+        db.rollback()
+        _404()
+    db.refresh(row)
+    return _one(db, membership, row)
+
+
+@router.post("/tasks/{task_id}/done", response_model=TaskResponse)
+def mark_any_done(task_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    return _tick_any(task_id, True, request, db, membership)
+
+
+@router.post("/tasks/{task_id}/reopen", response_model=TaskResponse)
+def reopen_any(task_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    return _tick_any(task_id, False, request, db, membership)
+
+
+@router.post("/tasks/{task_id}/remove", status_code=status.HTTP_204_NO_CONTENT)
+def delete_any_task(
+    task_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    try:
+        row = service.get_any_task(db, membership, task_id)
+        service.delete_task(db, membership, row, actor=audit.actor_from(request, membership=membership))
+        db.commit()
+    except service.TaskNotFound:
+        db.rollback()
+        _404()
+    except service.TaskError as error:
+        db.rollback()
+        _refuse(error)
 
 
 # ─── The daily reminder ─────────────────────────────────────────────────────

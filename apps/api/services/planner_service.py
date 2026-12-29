@@ -17,6 +17,7 @@ import uuid
 from datetime import date
 from typing import Iterable, Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..models.project import Project
@@ -58,13 +59,16 @@ def projects(db: Session, membership) -> list[Project]:
 def _task_days(db: Session, membership, start: date, end: date, hidden, today: date, limit: int) -> list[Event]:
     """Open tasks by their due date."""
     query = (
-        scoped(db.query(ProjectTask, Project.name), membership)
-        .join(Project, Project.id == ProjectTask.project_id)
+        # Scoped on the task alone first: scoping a joined project would drop
+        # the general tasks, which have none.
+        scoped(db.query(ProjectTask), membership)
+        .outerjoin(Project, Project.id == ProjectTask.project_id)
+        .add_columns(Project.name)
         .filter(
             ProjectTask.status == "open",
             ProjectTask.due_date >= start,
             ProjectTask.due_date <= end,
-            Project.status.notin_(CLOSED_PROJECT_STATUSES),
+            or_(ProjectTask.project_id.is_(None), Project.status.notin_(CLOSED_PROJECT_STATUSES)),
         )
     )
     query = calendar.only_projects(query, ProjectTask.project_id, None, hidden)
@@ -76,7 +80,7 @@ def _task_days(db: Session, membership, start: date, end: date, hidden, today: d
             task.due_date,
             "task_due",
             task.title,
-            f"/projects/{task.project_id}",
+            f"/projects/{task.project_id}" if task.project_id else "/planner?tab=tasks",
             project_name,
             None,
             task.project_id,

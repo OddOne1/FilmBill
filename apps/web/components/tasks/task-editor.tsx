@@ -24,7 +24,8 @@ export function TaskEditor({
   onRemoved,
   onClose,
 }: {
-  projectId: string
+  /** null in the planner, where a task is changed by its own id. */
+  projectId: string | null
   task: Task
   people: TaskPerson[]
   stops: ProjectStop[]

@@ -14,6 +14,8 @@ const server = vi.hoisted(() => ({
   events: [] as Record<string, unknown>[],
   truncated: false,
   failSave: false,
+  tasks: [] as Record<string, unknown>[],
+  posts: [] as { path: string; body: Record<string, any> }[],
 }))
 
 vi.mock('@/lib/api', () => ({
@@ -23,6 +25,8 @@ vi.mock('@/lib/api', () => ({
   api: {
     get: vi.fn(async (path: string) => {
       server.gets.push(path)
+      if (path === '/tasks') return { tasks: server.tasks, more_done: false }
+      if (path === '/tasks/people') return { people: [] }
       if (path === '/planner') {
         return {
           projects: [
@@ -33,6 +37,10 @@ vi.mock('@/lib/api', () => ({
         }
       }
       return { events: server.events, truncated: server.truncated }
+    }),
+    post: vi.fn(async (path: string, body: Record<string, any>) => {
+      server.posts.push({ path, body })
+      return {}
     }),
     patch: vi.fn(async (path: string, body: Record<string, any>) => {
       server.patches.push({ path, body })
@@ -55,7 +63,11 @@ const entry = (over: Record<string, unknown>) => ({
 
 function draw(preferences: Record<string, unknown> = {}) {
   useAuthStore.setState({ user: { id: 'u', preferences } as never })
-  useCompanyStore.setState({ activeCompanyId: 'c1' })
+  useCompanyStore.setState({
+    activeCompanyId: 'c1',
+    loaded: true,
+    companies: [{ id: 'c1', role: 'owner', permissions: ['projects.view', 'tasks.view', 'tasks.edit'] } as never],
+  })
   return render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
       <PlannerView />
@@ -71,6 +83,8 @@ beforeEach(() => {
   server.events = [entry({})]
   server.truncated = false
   server.failSave = false
+  server.tasks = []
+  server.posts.length = 0
   window.history.replaceState(null, '', '/planner')
 })
 
@@ -141,5 +155,69 @@ describe('the planner', () => {
     expect(await screen.findByText(/Not everything is shown/)).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: 'People' }))
     expect(await screen.findByText(/could not be saved/)).toBeInTheDocument()
+  })
+})
+
+const task = (over: Record<string, unknown>) => ({
+  id: 't', title: 'Permit', details: null, project_id: 'p1', project_name: 'Season', stop_id: null, stop_name: null,
+  owner: { id: 'u', name: 'Me' }, created_by: null, due_date: null, status: 'open', done_at: null, done_by: null,
+  overdue: false, created_at: '2026-01-01T00:00:00Z', can_edit: true, can_remove: true, ...over,
+})
+
+describe('the task list', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/planner?tab=tasks')
+    server.tasks = [
+      task({ id: 'late', title: 'Insurance', due_date: '2020-01-01', overdue: true }),
+      task({ id: 'gen', title: 'Renew licence', project_id: null, project_name: null }),
+      task({ id: 'theirs', title: 'Van', owner: { id: 'x', name: 'Ben' }, due_date: today }),
+    ]
+  })
+
+  it('opens on my own tasks, grouped by when they are due', async () => {
+    draw()
+    expect(within(await screen.findByTestId('group-overdue')).getByText('Insurance')).toBeInTheDocument()
+    expect(within(screen.getByTestId('group-nodate')).getByText('Renew licence')).toBeInTheDocument()
+    expect(screen.queryByText('Van')).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Everybody' }))
+    expect(within(screen.getByTestId('group-today')).getByText('Van')).toBeInTheDocument()
+  })
+
+  it('shows only the tasks without a project when asked', async () => {
+    const user = userEvent.setup()
+    draw()
+    await screen.findByText('Insurance')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Show project' }), 'none')
+    expect(screen.queryByText('Insurance')).not.toBeInTheDocument()
+    expect(screen.getByText('Renew licence')).toBeInTheDocument()
+  })
+
+  it('adds a task without a project, or for the chosen one', async () => {
+    const user = userEvent.setup()
+    draw()
+    await user.type(await screen.findByRole('textbox', { name: 'New task' }), 'Call the bank')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(server.posts.at(-1)).toEqual({ path: '/tasks', body: { title: 'Call the bank', project_id: null } }))
+    await screen.findAllByRole('option', { name: 'Spot' })
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Project of the new task' }), 'p2')
+    await user.type(screen.getByRole('textbox', { name: 'New task' }), 'Book van')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(server.posts.at(-1)).toEqual({ path: '/tasks', body: { title: 'Book van', project_id: 'p2' } }))
+  })
+
+  it('ticks a task by its own id', async () => {
+    const user = userEvent.setup()
+    draw()
+    await user.click(await screen.findByRole('checkbox', { name: /Renew licence/ }))
+    await waitFor(() => expect(server.posts.at(-1)).toEqual({ path: '/tasks/gen/done', body: {} }))
+  })
+
+  it('a general task in the calendar leads to the list', async () => {
+    window.history.replaceState(null, '', '/planner')
+    server.events = [entry({ kind: 'task_due', label: 'Renew licence', project_id: null, link: '/planner?tab=tasks' })]
+    const user = userEvent.setup()
+    draw()
+    await user.click(await screen.findByRole('button', { name: 'Task: Renew licence' }))
+    expect(await screen.findByRole('textbox', { name: 'New task' })).toBeInTheDocument()
   })
 })

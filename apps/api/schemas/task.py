@@ -42,9 +42,17 @@ class TaskUpdate(BaseModel):
     stop_id: Optional[uuid.UUID] = None
 
 
+class GeneralTaskCreate(TaskCreate):
+    """A new task from the planner: for a project, or for none."""
+
+    project_id: Optional[uuid.UUID] = None
+
+
 class TaskResponse(BaseModel):
     id: uuid.UUID
-    project_id: uuid.UUID
+    #: None for a general task.
+    project_id: Optional[uuid.UUID] = None
+    project_name: Optional[str] = None
     stop_id: Optional[uuid.UUID] = None
     stop_name: Optional[str] = None
     title: str
@@ -69,6 +77,14 @@ class TaskList(BaseModel):
     done_count: int
 
 
+class AllTasks(BaseModel):
+    """Every task of the company the caller may read, for the planner."""
+
+    tasks: list[TaskResponse]
+    #: True when older ticked-off tasks were left out.
+    more_done: bool = False
+
+
 class TaskPeople(BaseModel):
     people: list[TaskPerson]
 
@@ -81,8 +97,9 @@ class StarterResult(BaseModel):
 
 class MyTask(BaseModel):
     id: uuid.UUID
-    project_id: uuid.UUID
-    project_name: str
+    #: Both None for a general task.
+    project_id: Optional[uuid.UUID] = None
+    project_name: Optional[str] = None
     title: str
     due_date: Optional[date] = None
     overdue: bool = False

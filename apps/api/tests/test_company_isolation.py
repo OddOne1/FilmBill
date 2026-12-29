@@ -167,6 +167,9 @@ _SCOPED_PREFIXES = (
     "/letters",
     # V1. The document vault: another top-level path.
     "/vault",
+    # PL1, PL2. The planner, and tasks over every project or none: two more.
+    "/planner",
+    "/tasks",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
@@ -1162,6 +1165,17 @@ CASES: dict[str, object] = {
     "POST /projects/{project_id}/tasks/{task_id}/reopen": {"body": None},
     "POST /projects/{project_id}/tasks/{task_id}/remove": {"body": None},
     "GET /tasks/mine": {"body": None},
+    # PL2: the same tasks by their own id, for projects and for none.
+    "GET /tasks": {"body": None},
+    "GET /tasks/people": {"body": None},
+    "POST /tasks": {"body": {"title": "Stolen"}},
+    "PATCH /tasks/{task_id}": {"body": {"title": "Stolen"}},
+    "POST /tasks/{task_id}/done": {"body": None},
+    "POST /tasks/{task_id}/reopen": {"body": None},
+    "POST /tasks/{task_id}/remove": {"body": None},
+    # PL1: what the planner offers and shows. Neither names a row.
+    "GET /planner": {"body": None},
+    "GET /planner/events": {"body": None, "query": {"start": "2026-06-01", "end": "2026-06-30"}},
     "GET /company/task-reminders": {"body": None},
     "PUT /company/task-reminders": {"body": {"time": "07:00:00", "lead_days": 1}},
     "GET /projects/{project_id}/task-reminders": {"body": None},

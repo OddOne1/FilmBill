@@ -219,7 +219,9 @@ GET /recurring-invoices
 GET /setup/status
 GET /site-settings
 GET /site-settings/logo-image
+GET /tasks
 GET /tasks/mine
+GET /tasks/people
 GET /team
 GET /users
 GET /users/search
@@ -300,6 +302,7 @@ PATCH /quotes/{quote_id}/groups/{group_id}
 PATCH /quotes/{quote_id}/lines/{line_id}
 PATCH /recurring-invoices/{schedule_id}
 PATCH /site-settings
+PATCH /tasks/{task_id}
 PATCH /users/{user_id}
 PATCH /users/{user_id}/deactivate
 PATCH /users/{user_id}/reactivate
@@ -629,6 +632,10 @@ POST /quotes/{quote_id}/withdraw
 POST /setup/create-superadmin
 POST /site-settings/favicon-upload
 POST /site-settings/logo-upload
+POST /tasks
+POST /tasks/{task_id}/done
+POST /tasks/{task_id}/remove
+POST /tasks/{task_id}/reopen
 POST /team/{user_id}/crew
 POST /team/{user_id}/crew/roles/{role_id}/confirm
 POST /team/{user_id}/crew/stop

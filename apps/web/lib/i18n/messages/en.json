@@ -6286,5 +6286,19 @@
   "pn.saveFailed": "Your choice could not be saved. It applies until you leave this page.",
   "pn.truncated": "Not everything is shown. Switch off a project or a layer.",
   "pn.nothingOn": "Every layer is switched off.",
-  "pn.nothingThisMonth": "Nothing in this month."
+  "pn.nothingThisMonth": "Nothing in this month.",
+  "tk.noProject": "Without a project",
+  "pn.tabCalendar": "Calendar",
+  "pn.tabTasks": "Tasks",
+  "pn.tabs": "Planner sections",
+  "pn.whose": "Whose tasks",
+  "pn.mine": "Mine",
+  "pn.everybody": "Everybody",
+  "pn.filterProject": "Show project",
+  "pn.allProjects": "All projects",
+  "pn.newProject": "Project of the new task",
+  "pn.thisWeek": "Next 7 days",
+  "pn.later": "Later",
+  "pn.noTasks": "No open tasks here.",
+  "pn.moreDone": "Only the latest ticked-off tasks are listed."
 }

@@ -484,3 +484,9 @@ Do this on the iPhone and on the computer. You need two other people in the comp
 - [ ] 56.4 Click a day with bookings. *Expect* every person, piece of equipment, task and due date written out underneath, each a link.
 - [ ] 56.5 On the iPhone open **Planner**. *Expect* the list, nothing sticking out sideways, and **Projects and layers** folding the switches out.
 
+## 57. Tasks in the Planner (new, 2026-12-29; PL2)
+- [ ] 57.1 **Planner → Tasks**. *Expect* your own open tasks grouped by when they are due. Press **Everybody**. *Expect* your colleagues' too.
+- [ ] 57.2 Type a task, leave **Without a project**, **Add**. *Expect* it under **No due date**. Open it, give it a date, **Save**. *Expect* it in the matching group and in the Planner calendar on that day.
+- [ ] 57.3 Tick it. *Expect* it under the ticked-off ones. Untick it there.
+- [ ] 57.4 On the dashboard, **My tasks** shows your task without a project; tapping it opens the Planner's list.
+

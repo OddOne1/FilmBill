@@ -6519,5 +6519,19 @@
   "pn.saveFailed": "Die Auswahl konnte nicht gespeichert werden. Sie gilt bis zum Verlassen der Seite.",
   "pn.truncated": "Nicht alles wird angezeigt. Ein Projekt oder eine Ebene ausblenden.",
   "pn.nothingOn": "Alle Ebenen sind ausgeblendet.",
-  "pn.nothingThisMonth": "In diesem Monat ist nichts eingetragen."
+  "pn.nothingThisMonth": "In diesem Monat ist nichts eingetragen.",
+  "tk.noProject": "Ohne Projekt",
+  "pn.tabCalendar": "Kalender",
+  "pn.tabTasks": "Aufgaben",
+  "pn.tabs": "Bereiche des Planers",
+  "pn.whose": "Wessen Aufgaben",
+  "pn.mine": "Meine",
+  "pn.everybody": "Alle",
+  "pn.filterProject": "Projekt anzeigen",
+  "pn.allProjects": "Alle Projekte",
+  "pn.newProject": "Projekt der neuen Aufgabe",
+  "pn.thisWeek": "Nächste 7 Tage",
+  "pn.later": "Später",
+  "pn.noTasks": "Hier sind keine offenen Aufgaben.",
+  "pn.moreDone": "Nur die zuletzt erledigten Aufgaben sind aufgeführt."
 }

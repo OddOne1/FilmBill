@@ -13,14 +13,24 @@ export type TaskUpdateBody = S['TaskUpdate']
 export type ProjectReminder = S['ProjectReminderResponse']
 export type CompanyReminder = S['CompanyReminderResponse']
 
+export type AllTasks = S['AllTasks']
+
+/** A project's tasks live under the project; `null` is the planner's way, by
+ *  the task's own id, which works for every task and is the only one for a
+ *  task without a project. */
+const base = (projectId: string | null) => (projectId ? `/projects/${projectId}/tasks` : '/tasks')
+
 export const taskApi = {
+  all: () => api.get<AllTasks>('/tasks'),
+  allPeople: () => api.get<S['TaskPeople']>('/tasks/people'),
+  createAny: (body: S['GeneralTaskCreate']) => api.post<Task>('/tasks', body),
   list: (projectId: string) => api.get<TaskList>(`/projects/${projectId}/tasks`),
   people: (projectId: string) => api.get<S['TaskPeople']>(`/projects/${projectId}/tasks/people`),
   create: (projectId: string, body: S['TaskCreate']) => api.post<Task>(`/projects/${projectId}/tasks`, body),
-  update: (projectId: string, id: string, body: TaskUpdateBody) => api.patch<Task>(`/projects/${projectId}/tasks/${id}`, body),
-  done: (projectId: string, id: string) => api.post<Task>(`/projects/${projectId}/tasks/${id}/done`, {}),
-  reopen: (projectId: string, id: string) => api.post<Task>(`/projects/${projectId}/tasks/${id}/reopen`, {}),
-  remove: (projectId: string, id: string) => api.post<void>(`/projects/${projectId}/tasks/${id}/remove`, {}),
+  update: (projectId: string | null, id: string, body: TaskUpdateBody) => api.patch<Task>(`${base(projectId)}/${id}`, body),
+  done: (projectId: string | null, id: string) => api.post<Task>(`${base(projectId)}/${id}/done`, {}),
+  reopen: (projectId: string | null, id: string) => api.post<Task>(`${base(projectId)}/${id}/reopen`, {}),
+  remove: (projectId: string | null, id: string) => api.post<void>(`${base(projectId)}/${id}/remove`, {}),
   starter: (projectId: string) => api.post<S['StarterResult']>(`/projects/${projectId}/tasks/starter`, {}),
   mine: (limit: number, projectId?: string) =>
     api.get<MyTasks>(`/tasks/mine?limit=${limit}${projectId ? `&project_id=${projectId}` : ''}`),

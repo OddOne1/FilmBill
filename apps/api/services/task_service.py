@@ -1,4 +1,4 @@
-"""Tasks of a project (N2).
+"""Tasks (N2; general tasks without a project since PL2).
 
 See `models/task.py` for what a task is. Rules in one place:
 
@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..models.activity import Notification, NotificationType
@@ -55,6 +56,10 @@ MAX_LEAD_DAYS = 14
 _STARTER_FILE = Path(__file__).resolve().parent.parent / "data" / "starter_tasks.json"
 #: A project that is over has no daily reminder and no entry on "My tasks".
 CLOSED_PROJECT_STATUSES = ("archived",)
+
+
+#: The planner shows this many ticked-off tasks, the newest first.
+MAX_DONE = 200
 
 
 class TaskError(Exception):
@@ -174,33 +179,81 @@ def list_tasks(
     )
 
 
+def get_any_task(db: Session, membership, task_id: uuid.UUID) -> ProjectTask:
+    """A task of this company by its id alone, general or of any project."""
+    row = scoped(db.query(ProjectTask), membership).filter(ProjectTask.id == task_id).first()
+    if row is None:
+        raise TaskNotFound()
+    return row
+
+
+def project_of(db: Session, membership, row: ProjectTask) -> Optional[Project]:
+    if row.project_id is None:
+        return None
+    return scoped(db.query(Project), membership).filter(Project.id == row.project_id).first()
+
+
+def _not_in_a_closed_project(query):
+    """General tasks and the tasks of projects that are still open."""
+    return query.outerjoin(Project, Project.id == ProjectTask.project_id).filter(
+        or_(ProjectTask.project_id.is_(None), Project.status.notin_(CLOSED_PROJECT_STATUSES))
+    )
+
+
+def all_tasks(db: Session, membership) -> tuple[list[ProjectTask], bool]:
+    """Every open task, and the newest ticked-off ones; whether older ones
+    were left out. Tasks of archived projects are not listed."""
+    query = _not_in_a_closed_project(scoped(db.query(ProjectTask), membership))
+    open_rows = query.filter(ProjectTask.status == "open").all()
+    open_rows.sort(key=lambda r: (r.due_date is None, r.due_date or date.max, r.created_at, r.id))
+    done = (
+        query.filter(ProjectTask.status == "done")
+        .order_by(ProjectTask.done_at.desc(), ProjectTask.id)
+        .limit(MAX_DONE + 1)
+        .all()
+    )
+    return open_rows + done[:MAX_DONE], len(done) > MAX_DONE
+
+
 def _person(user: Optional[User], active: set[uuid.UUID]) -> Optional[TaskPerson]:
     if user is None:
         return None
     return TaskPerson(id=user.id, name=_name(user), former=user.id not in active)
 
 
-def responses(db: Session, membership, project: Project, rows: list[ProjectTask]) -> list[TaskResponse]:
+def responses(db: Session, membership, rows: list[ProjectTask]) -> list[TaskResponse]:
     """The wire shape: names resolved, overdue worked out, the caller's rights."""
     user_ids: set[uuid.UUID] = set()
     for row in rows:
         user_ids |= {u for u in (row.owner_id, row.created_by_id, row.done_by_id) if u}
     users = {u.id: u for u in db.query(User).filter(User.id.in_(list(user_ids))).all()} if user_ids else {}
     active = _active_member_ids(db, membership.company_id, user_ids)
-    stops = {
-        s.id: s.name
-        for s in scoped(db.query(ProjectStop), membership).filter(ProjectStop.project_id == project.id).all()
-    }
-    today = effective_reminder(membership.company, project).today()
+    project_ids = list({row.project_id for row in rows if row.project_id})
+    projects = (
+        {p.id: p for p in scoped(db.query(Project), membership).filter(Project.id.in_(project_ids)).all()}
+        if project_ids
+        else {}
+    )
+    stops = (
+        {
+            s.id: s.name
+            for s in scoped(db.query(ProjectStop), membership).filter(ProjectStop.project_id.in_(project_ids)).all()
+        }
+        if project_ids
+        else {}
+    )
+    today = {key: effective_reminder(membership.company, projects.get(key)).today() for key in {r.project_id for r in rows}}
     can_manage = membership.can("tasks.manage")
     me = membership.user.id
     out = []
     for row in rows:
         mine = row.created_by_id == me
+        project = projects.get(row.project_id)
         out.append(
             TaskResponse(
                 id=row.id,
                 project_id=row.project_id,
+                project_name=project.name if project else None,
                 stop_id=row.stop_id,
                 stop_name=stops.get(row.stop_id) if row.stop_id else None,
                 title=row.title,
@@ -211,7 +264,7 @@ def responses(db: Session, membership, project: Project, rows: list[ProjectTask]
                 status=row.status,
                 done_at=row.done_at,
                 done_by=_person(users.get(row.done_by_id), active) if row.done_by_id else None,
-                overdue=row.status == "open" and row.due_date is not None and row.due_date < today,
+                overdue=row.status == "open" and row.due_date is not None and row.due_date < today[row.project_id],
                 created_at=row.created_at,
                 can_edit=mine or can_manage,
                 can_remove=mine or can_manage,
@@ -242,20 +295,15 @@ def people(db: Session, membership) -> list[TaskPerson]:
 
 def my_tasks(db: Session, membership, *, limit: int = 5, project_id: Optional[uuid.UUID] = None) -> MyTasks:
     """The caller's own open tasks over every open project of the company."""
-    query = (
-        scoped(db.query(ProjectTask), membership)
-        .join(Project, Project.id == ProjectTask.project_id)
-        .filter(
-            ProjectTask.owner_id == membership.user.id,
-            ProjectTask.status == "open",
-            Project.status.notin_(CLOSED_PROJECT_STATUSES),
-        )
+    query = _not_in_a_closed_project(scoped(db.query(ProjectTask), membership)).filter(
+        ProjectTask.owner_id == membership.user.id, ProjectTask.status == "open"
     )
     if project_id is not None:
         query = query.filter(ProjectTask.project_id == project_id)
     rows = query.all()
-    projects = {p.id: p for p in scoped(db.query(Project), membership).filter(Project.id.in_({r.project_id for r in rows})).all()} if rows else {}
-    today = {pid: effective_reminder(membership.company, p).today() for pid, p in projects.items()}
+    project_ids = list({r.project_id for r in rows if r.project_id})
+    projects = {p.id: p for p in scoped(db.query(Project), membership).filter(Project.id.in_(project_ids)).all()} if project_ids else {}
+    today = {key: effective_reminder(membership.company, projects.get(key)).today() for key in {r.project_id for r in rows}}
     rows.sort(key=lambda r: (r.due_date is None, r.due_date or date.max, r.created_at, r.id))
     overdue = [r for r in rows if r.due_date is not None and r.due_date < today[r.project_id]]
     creators = {r.created_by_id for r in rows[:limit] if r.created_by_id}
@@ -268,7 +316,7 @@ def my_tasks(db: Session, membership, *, limit: int = 5, project_id: Optional[uu
             MyTask(
                 id=r.id,
                 project_id=r.project_id,
-                project_name=projects[r.project_id].name,
+                project_name=projects[r.project_id].name if r.project_id else None,
                 title=r.title,
                 due_date=r.due_date,
                 overdue=r in overdue,
@@ -307,9 +355,11 @@ def _check_owner(db: Session, membership, owner_id: uuid.UUID) -> uuid.UUID:
     return owner_id
 
 
-def _check_stop(db: Session, membership, project: Project, stop_id: Optional[uuid.UUID]) -> Optional[uuid.UUID]:
+def _check_stop(db: Session, membership, project: Optional[Project], stop_id: Optional[uuid.UUID]) -> Optional[uuid.UUID]:
     if stop_id is None:
         return None
+    if project is None:
+        raise TaskError("This task has no project, so it cannot belong to a stop.")
     stop = scoped(db.query(ProjectStop), membership).filter(ProjectStop.id == stop_id, ProjectStop.project_id == project.id).first()
     if stop is None:
         raise TaskNotFound()
@@ -320,7 +370,7 @@ def _snapshot(row: ProjectTask) -> dict:
     return audit.snapshot(row, TASK_AUDITED)
 
 
-def _tell(db: Session, user_id: Optional[uuid.UUID], actor_id: uuid.UUID, company_id: uuid.UUID, project: Project, task: ProjectTask, *, kind: str, who: User) -> None:
+def _tell(db: Session, user_id: Optional[uuid.UUID], actor_id: uuid.UUID, company_id: uuid.UUID, project: Optional[Project], task: ProjectTask, *, kind: str, who: User) -> None:
     """One in-app row for one person, in their language, if they want it and
     are a member who may read the task. Never the actor themselves."""
     if user_id is None or user_id == actor_id:
@@ -345,21 +395,23 @@ def _tell(db: Session, user_id: Optional[uuid.UUID], actor_id: uuid.UUID, compan
             user_id=user_id,
             type=NotificationType.task,
             title=title[:255],
-            body=project.name,
+            body=project.name if project else ("Ohne Projekt" if de else "Without a project"),
             link=link_to(project, task),
             read=False,
         )
     )
 
 
-def link_to(project: Project, task: Optional[ProjectTask] = None) -> str:
+def link_to(project: Optional[Project], task: Optional[ProjectTask] = None) -> str:
+    if project is None:
+        return "/planner?tab=tasks"
     return f"/projects/{project.id}?tab=overview#tasks" + (f"-{task.id}" if task else "")
 
 
 def create_task(
     db: Session,
     membership,
-    project: Project,
+    project: Optional[Project],
     *,
     title: str,
     details: Optional[str],
@@ -374,8 +426,8 @@ def create_task(
     owner = _check_owner(db, membership, owner_id or me.id)
     now = datetime.now(timezone.utc)
     row = ProjectTask(
-        company_id=project.company_id,
-        project_id=project.id,
+        company_id=membership.company_id,
+        project_id=project.id if project else None,
         stop_id=_check_stop(db, membership, project, stop_id),
         title=text,
         details=_check_details(details),
@@ -390,7 +442,7 @@ def create_task(
     db.add(row)
     db.flush()
     audit.record(db, actor, row, TASK_CREATED, None, _snapshot(row), fields=TASK_AUDITED)
-    _tell(db, owner, me.id, project.company_id, project, row, kind="assigned", who=me)
+    _tell(db, owner, me.id, membership.company_id, project, row, kind="assigned", who=me)
     db.flush()
     return row
 
@@ -403,7 +455,7 @@ def _may_change(membership, row: ProjectTask) -> None:
 def update_task(
     db: Session,
     membership,
-    project: Project,
+    project: Optional[Project],
     row: ProjectTask,
     *,
     fields: dict,
@@ -435,12 +487,12 @@ def update_task(
     if before != after:
         audit.record(db, actor, row, TASK_ASSIGNED if owner_changed else TASK_CHANGED, before, after, fields=TASK_AUDITED)
     if owner_changed:
-        _tell(db, row.owner_id, me.id, project.company_id, project, row, kind="assigned", who=me)
+        _tell(db, row.owner_id, me.id, membership.company_id, project, row, kind="assigned", who=me)
     db.flush()
     return row
 
 
-def set_done(db: Session, membership, project: Project, row: ProjectTask, *, done: bool, actor: audit.Actor) -> ProjectTask:
+def set_done(db: Session, membership, project: Optional[Project], row: ProjectTask, *, done: bool, actor: audit.Actor) -> ProjectTask:
     """Tick or reopen. Anybody who may write tasks may do either to any task."""
     if (row.status == "done") == done:
         return row  # already so; ticking twice must not re-notify
@@ -453,7 +505,7 @@ def set_done(db: Session, membership, project: Project, row: ProjectTask, *, don
     row.changed_at, row.changed_by_id, row.changed_kind = now, me.id, "done" if done else "reopened"
     db.flush()
     audit.record(db, actor, row, TASK_DONE if done else TASK_REOPENED, before, _snapshot(row), fields=TASK_AUDITED)
-    _tell(db, row.created_by_id, me.id, project.company_id, project, row, kind="done" if done else "reopened", who=me)
+    _tell(db, row.created_by_id, me.id, membership.company_id, project, row, kind="done" if done else "reopened", who=me)
     db.flush()
     return row
 

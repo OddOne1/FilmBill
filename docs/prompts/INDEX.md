@@ -2234,3 +2234,4 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 **Assumptions to confirm** ([Guessing]): the German wording; the role names in the company menu.
 | V3a | Document vault: Documents tab on a contact, send a stored document through the review window (no migration) | [`91-filmbill-V3a-vault-contacts-and-send.md`](91-filmbill-V3a-vault-contacts-and-send.md) | _this PR_ | pending |
 | PL1 | Planner page: one calendar over the projects a person switches on, month and list (no migration) | [`92-filmbill-PL1-planner-page.md`](92-filmbill-PL1-planner-page.md) | _this PR_ | pending |
+| PL2 | Planner: task list across projects, tasks without a project (migration 0096) | [`93-filmbill-PL2-tasks-without-project.md`](93-filmbill-PL2-tasks-without-project.md) | _this PR_ | pending |
