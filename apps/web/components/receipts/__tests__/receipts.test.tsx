@@ -25,6 +25,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { ReceiptCapture } from '../receipt-capture'
+import { ReceiptsList } from '../receipts-list'
 import { BookingPanel } from '../booking-panel'
 import { ReceiptDetail } from '../receipt-detail'
 import { ToastProvider } from '@/components/shared/toast'
@@ -185,5 +186,23 @@ describe('paying somebody back', () => {
     await screen.findByText(/Paid back on/)
     expect(screen.getByLabelText('Who paid')).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Delete receipt' })).not.toBeInTheDocument()
+  })
+})
+
+describe('the list', () => {
+  it('asks for unpaid own money, whatever its status, on "Still to pay back"', async () => {
+    const asked: string[] = []
+    get.mockImplementation((path: string) => {
+      if (path.startsWith('/receipts?')) {
+        asked.push(path)
+        return Promise.resolve({ items: [], total: 0, currency: 'EUR', sees_all: true, can_book: true })
+      }
+      return answer(path)
+    })
+    const user = userEvent.setup()
+    wrap(<ReceiptsList />)
+    await user.click(screen.getByRole('button', { name: 'Still to pay back' }))
+    await waitFor(() => expect(asked.at(-1)).toContain('unpaid=true'))
+    expect(asked.at(-1)).not.toContain('status=')
   })
 })

@@ -654,6 +654,7 @@
   "receipts.filter.label": "Which receipts",
   "receipts.filter.open": "Open",
   "receipts.filter.closed": "Booked and done",
+  "receipts.filter.unpaid": "Still to pay back",
   "receipts.filter.all": "All",
   "receipts.filter.allProjects": "All projects",
   "receipts.noProject": "No project",

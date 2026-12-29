@@ -16,8 +16,13 @@ import { FIELD, StatusChips } from './receipt-bits'
 import { useCompanyGet, type Receipt, type ReceiptList } from './receipts-api'
 
 const PAGE = 50
-const STATES = ['open', 'closed', 'all'] as const
-const STATE_LABEL = { open: 'receipts.filter.open', closed: 'receipts.filter.closed', all: 'receipts.filter.all' } as const
+const STATES = ['open', 'closed', 'unpaid', 'all'] as const
+const STATE_LABEL = {
+  open: 'receipts.filter.open',
+  closed: 'receipts.filter.closed',
+  unpaid: 'receipts.filter.unpaid',
+  all: 'receipts.filter.all',
+} as const
 
 function Row({ receipt, showUploader }: { receipt: Receipt; showUploader: boolean }) {
   const t = useT()
@@ -65,7 +70,9 @@ export function ReceiptsList({ projectId }: { projectId?: string }) {
   const [limit, setLimit] = React.useState(PAGE)
 
   const params = new URLSearchParams({ limit: String(limit) })
-  if (state !== 'all') params.set('status', state)
+  // "Still to pay back" is about money, not about booking: open and closed receipts alike.
+  if (state === 'unpaid') params.set('unpaid', 'true')
+  else if (state !== 'all') params.set('status', state)
   if (projectId) params.set('project_id', projectId)
   else if (project === 'none') params.set('no_project', 'true')
   else if (project) params.set('project_id', project)
@@ -82,7 +89,7 @@ export function ReceiptsList({ projectId }: { projectId?: string }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={t('receipts.filter.label')} className="flex gap-1">
+        <div role="group" aria-label={t('receipts.filter.label')} className="flex flex-wrap gap-1">
           {STATES.map((key) => (
             <Button key={key} size="sm" variant={state === key ? 'secondary' : 'ghost'} aria-pressed={state === key} onClick={() => setState(key)}>
               {t(STATE_LABEL[key])}

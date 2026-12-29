@@ -52330,6 +52330,8 @@ export interface operations {
                 status?: string | null;
                 project_id?: string | null;
                 no_project?: boolean;
+                /** @description Own money that has not been paid back, open or closed. */
+                unpaid?: boolean;
                 limit?: number;
                 offset?: number;
             };

@@ -289,6 +289,21 @@ def test_own_money_is_ticked_as_paid_back_by_somebody_who_books(pg_client, world
     assert _act(pg_client, world, row["id"], "paid-back", body={"paid_back": True})["paid_back"] is True
 
 
+def test_still_to_pay_back_lists_own_money_that_is_not_ticked_open_or_closed(pg_client, world, s3):
+    _upload(pg_client, world, data=png((11, 1, 1)))  # company card: nobody is owed anything
+    open_one = _upload(pg_client, world, data=png((12, 1, 1)), paid_by="own_pocket")
+    closed = _upload(pg_client, world, data=png((13, 1, 1)), paid_by="own_pocket")
+    paid = _upload(pg_client, world, data=png((14, 1, 1)), paid_by="own_pocket")
+    theirs = _upload(pg_client, world, "producer", data=png((15, 1, 1)), paid_by="own_pocket")
+    _act(pg_client, world, closed["id"], "done")
+    _act(pg_client, world, paid["id"], "paid-back", body={"paid_back": True})
+
+    owed = _list(pg_client, world, "owner", unpaid=True)
+    assert {r["id"] for r in owed["items"]} == {open_one["id"], closed["id"], theirs["id"]} and owed["total"] == 3
+    # Crew see what they are still owed, and nobody else's.
+    assert {r["id"] for r in _list(pg_client, world, "staff", unpaid=True)["items"]} == {open_one["id"], closed["id"]}
+
+
 def test_the_net_is_worked_out_from_the_companys_vat_rates(pg_client, world, s3):
     row = _upload(pg_client, world, amount="24.90")
     answer = pg_client.get(f"/receipts/{row['id']}/vat", headers=_h(world, "producer"))

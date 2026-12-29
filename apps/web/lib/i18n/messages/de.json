@@ -675,6 +675,7 @@
   "receipts.filter.label": "Welche Belege",
   "receipts.filter.open": "Offen",
   "receipts.filter.closed": "Gebucht und erledigt",
+  "receipts.filter.unpaid": "Noch zurückzuzahlen",
   "receipts.filter.all": "Alle",
   "receipts.filter.allProjects": "Alle Projekte",
   "receipts.noProject": "Kein Projekt",

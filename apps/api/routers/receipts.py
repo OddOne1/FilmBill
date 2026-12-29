@@ -134,6 +134,7 @@ def list_receipts(
     state: Optional[str] = Query(default=None, alias="status", pattern="^(open|closed)$", description="open, or closed (booked and done)."),
     project_id: Optional[uuid.UUID] = Query(default=None),
     no_project: bool = Query(default=False),
+    unpaid: bool = Query(default=False, description="Own money that has not been paid back, open or closed."),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
@@ -148,6 +149,8 @@ def list_receipts(
         query = query.filter(Receipt.project_id == project_id)
     elif no_project:
         query = query.filter(Receipt.project_id.is_(None))
+    if unpaid:
+        query = query.filter(Receipt.paid_by == "own_pocket", Receipt.paid_back_at.is_(None))
     total = query.count()
     rows = query.order_by(Receipt.uploaded_at.desc(), Receipt.id).offset(offset).limit(limit).all()
     return ReceiptList(
