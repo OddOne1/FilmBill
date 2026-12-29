@@ -190,7 +190,7 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
 
   async function remove() {
     if (!file) return
-    await vaultApi.trashFile(file.id)
+    await vaultApi.trashFile(file.id, (file.attached_notes ?? 0) > 0)
     onChanged()
     onClose()
   }
@@ -229,6 +229,7 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
                 <span>{t('vault.versionNo', { n: file.version_no })}</span>
                 <ExpiryChip file={file} />
                 <ShootChip file={file} />
+                {(file.attached_notes ?? 0) > 0 && <span>{t('vault.attachedNotes', { n: file.attached_notes ?? 0 })}</span>}
               </div>
 
               <div className="flex flex-wrap gap-2">
@@ -421,7 +422,7 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={t('vault.deleteTitle')}
-        description={t('vault.deleteText')}
+        description={(file?.attached_notes ?? 0) > 0 ? t('vault.deleteAttachedText', { n: file?.attached_notes ?? 0 }) : t('vault.deleteText')}
         confirmLabel={t('vault.delete')}
         cancelLabel={t('vault.cancel')}
         variant="danger"

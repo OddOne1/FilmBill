@@ -221,6 +221,7 @@ def _file_detail(db: Session, membership: Membership, access: service.Access, fi
     return FileDetail(
         **base_out.model_dump(),
         emails=pages.emails_out(sends),
+        attached_notes=service.attached_note_count(db, membership, file.id),
         versions=[
             FileVersionOut(
                 version_no=v.version_no, size_bytes=v.size_bytes, content_type=v.content_type, original_name=v.original_name,
@@ -641,10 +642,16 @@ def send_file_email(
 
 
 @router.delete("/vault/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
-def trash_file(file_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+def trash_file(
+    file_id: uuid.UUID,
+    request: Request,
+    confirm_attached: bool = Query(default=False, description="Yes, move it even though notes carry it."),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
     access = _access(db, membership)
     row = _file(db, membership, access, file_id, edit=True)
-    _run(db, lambda: service.trash_file(db, row, actor=base._actor(request, membership)))
+    _run(db, lambda: service.trash_file(db, membership, row, actor=base._actor(request, membership), confirmed=confirm_attached))
 
 
 @router.post("/vault/files/{file_id}/restore", response_model=FileDetail)

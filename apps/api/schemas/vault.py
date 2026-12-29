@@ -101,6 +101,8 @@ class FileDetail(FileOut):
     path: list[PathItem] = []
     #: The emails this document went out with, newest first (V3).
     emails: list[EmailOut] = []
+    #: How many notes carry this document (V3b), counting only notes this person can read.
+    attached_notes: int = 0
 
 
 class DuplicateOut(BaseModel):

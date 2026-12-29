@@ -151,7 +151,7 @@ describe('Notes tab', () => {
     await waitFor(() => expect(server.posts).toHaveLength(1))
     expect(server.posts[0].path).toBe('/projects/p1/notes')
     expect(server.posts[0].body).toEqual({
-      body: 'Hi @[u-prod] please check', stop_id: null, day_id: null, parent_id: null, management_only: false,
+      body: 'Hi @[u-prod] please check', stop_id: null, day_id: null, parent_id: null, management_only: false, attachment_ids: [],
     })
   })
 

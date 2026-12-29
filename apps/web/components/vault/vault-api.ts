@@ -73,7 +73,8 @@ export const vaultApi = {
     const query = params.toString()
     return api.get<S['LinkOut']>(`/vault/files/${id}/link${query ? `?${query}` : ''}`)
   },
-  trashFile: (id: string) => api.delete<void>(`/vault/files/${id}`),
+  /** `confirmAttached`: the person was told that notes carry the document and said yes. */
+  trashFile: (id: string, confirmAttached = false) => api.delete<void>(`/vault/files/${id}${confirmAttached ? '?confirm_attached=true' : ''}`),
   restoreFile: (id: string) => api.post<FileDetail>(`/vault/files/${id}/restore`, {}),
 }
 
