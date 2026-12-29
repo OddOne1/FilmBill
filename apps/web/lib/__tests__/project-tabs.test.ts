@@ -10,6 +10,7 @@ describe('resolveProjectTab', () => {
   it('reads the two-level address', () => {
     expect(resolveProjectTab('documents', 'quotes')).toEqual({ tab: 'documents', sub: 'quotes' })
     expect(resolveProjectTab('resources', 'gear')).toEqual({ tab: 'resources', sub: 'gear' })
+    expect(resolveProjectTab('documents', 'files')).toEqual({ tab: 'documents', sub: 'files' })
   })
 
   it('takes a sub tab only from the tab that holds it', () => {

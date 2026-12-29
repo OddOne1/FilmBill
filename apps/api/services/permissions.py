@@ -102,6 +102,11 @@ _LOCATION_VIEW: set[CompanyRole] = _PRODUCTION | {CompanyRole.staff}
 #: them: the people who make the paper go out — owner, admin, producer.
 _DESIGN_VIEW: set[CompanyRole] = _PRODUCTION | {CompanyRole.staff}
 
+#: V1. Who opens a vault folder that is NOT restricted, with edit rights:
+#: everybody who works with the books or runs a production. Staff and the tax
+#: advisor are not in it: they open only what is shared with them by name.
+VAULT_BASELINE_ROLES: set[CompanyRole] = set(_PRODUCTION)
+
 #: Every permission this system knows about, and which roles hold it.
 #:
 #: Keys are dotted and read noun-first (`company.settings.edit`, not
@@ -241,6 +246,18 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     "tasks.view": _PROJECT_VIEW,
     "tasks.edit": _PROJECT_VIEW,
     "tasks.manage": _PRODUCTION,
+    #: V1. The document vault. `vault.view` is every role, because a folder
+    #: can be shared by name with staff or the tax advisor; what a person
+    #: actually opens is decided per folder (`services/vault_service.Access`),
+    #: never by this key alone. `vault.edit` gates every write route (staff
+    #: hold it so that a folder shared with them by name can take an upload);
+    #: the folder says how far. `vault.manage` decides who may open a
+    #: restricted folder, and reads the trash: owner and admin only (Mathias,
+    #: 2026-12-18; producers or production managers may get it later, which is
+    #: this one line).
+    "vault.view": _ALL,
+    "vault.edit": _PRODUCTION | {CompanyRole.staff},
+    "vault.manage": _OWNER_ADMIN,
     #: A2. The Budget sheet: sections, lines, globals, adjustments and the
     #: calculated view.
     #:

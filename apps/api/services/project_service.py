@@ -453,6 +453,9 @@ KNOWN_PROJECT_TABLES: frozenset[str] = frozenset({
     "project_notes", "note_mentions",
     # An approval and its mails belong to a released call sheet revision, which blocks the delete first.
     "call_sheet_approvals", "call_sheet_deliveries",
+    # The project's documents (V1): stored files in use block the delete first (`vault_service.project_blocker`);
+    # folders, trashed documents and their versions go with it, and their stored objects are removed after the commit.
+    "vault_folders", "vault_files", "vault_file_versions",
 })
 
 
@@ -561,6 +564,12 @@ def delete_check(db: Session, project: Project) -> DeleteCheck:
             LocationAttachment.project_id == project.id, LocationAttachment.s3_key.isnot(None)
         )
     ]
+    from . import vault_service
+
+    vault_blocker = vault_service.project_blocker(db, project)
+    if vault_blocker:
+        blockers.append(vault_blocker)
+    keys += vault_service.project_file_keys(db, project)
     return DeleteCheck(blockers=blockers, removes=removes, file_keys=keys)
 
 

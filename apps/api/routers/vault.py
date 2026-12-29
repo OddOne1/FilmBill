@@ -1,0 +1,578 @@
+"""The document vault (V1, docs/design/document-vault.md).
+
+**Permissions.** `vault.view` (every role) opens the routes; what a person
+sees and may change is decided **per folder** by `vault_service.Access`: owner
+and admin open everything, a restricted folder only its list, and staff and the
+tax advisor only what is shared with them by name. A folder the caller may not
+open answers 404, like a folder of another company, a missing permission and a
+document in such a folder (rule 6). Writes need `vault.edit` and edit rights on
+the folder; who may open a restricted folder, and the trash, need
+`vault.manage` (owner and admin).
+
+**No DELETE of a stored document.** `DELETE /vault/files/{id}` moves it to the
+trash; the bytes stay in the store.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime, timedelta, timezone
+from typing import Optional
+
+from botocore.exceptions import BotoCoreError, ClientError
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
+from ..models.audit import AuditEvent
+from ..models.company import CompanyMembership, CompanyRole
+from ..models.party import Party
+from ..models.project import Project, ProjectStop
+from ..models.user import User
+from ..models.vault import KINDS, VaultFile, VaultFileVersion, VaultFolder
+from ..schemas.vault import (
+    AccessEntryOut,
+    AccessPut,
+    DuplicateOut,
+    FileDetail,
+    FileOut,
+    FileUpdate,
+    FolderCreate,
+    FolderDetail,
+    FolderList,
+    FolderOut,
+    FolderUpdate,
+    KindList,
+    KindOut,
+    LinkOut,
+    PathItem,
+    PeopleOut,
+    PersonOut,
+    SearchOut,
+    TrashOut,
+    UploadOut,
+    FileVersionOut,
+    VersionUpdate,
+)
+from ..services import audit
+from ..services import vault_service as service
+from ..services.permissions import VAULT_BASELINE_ROLES, scoped
+from . import quotes as base
+
+router = APIRouter(tags=["vault"])
+
+can_view = require("vault.view")
+can_edit = require("vault.edit")
+can_manage = require("vault.manage")
+
+STORE_DOWN = "The document store did not answer. Try again in a moment; nothing was saved."
+
+
+def _404():
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+
+
+def _run(db: Session, call):
+    """`base._run`, plus a sentence when the object store itself fails."""
+    try:
+        return base._run(db, call)
+    except (BotoCoreError, ClientError):
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=STORE_DOWN) from None
+
+
+# ─── Looking things up (every one answers 404 for what the caller may not open) ───
+
+
+def _access(db: Session, membership: Membership) -> service.Access:
+    return service.Access.build(db, membership)
+
+
+def _folder(access: service.Access, folder_id: uuid.UUID, *, edit: bool = False) -> VaultFolder:
+    folder = access.by_id.get(folder_id)
+    level = access.level(folder)
+    if folder is None or level is None or (edit and not access.can_edit(folder)):
+        _404()
+    return folder
+
+
+def _file(db: Session, membership: Membership, access: service.Access, file_id: uuid.UUID, *, edit: bool = False, trashed_ok: bool = False) -> VaultFile:
+    row = service.get_file(db, membership, file_id)
+    if row is None or (row.deleted_at is not None and not trashed_ok):
+        _404()
+    folder = access.by_id.get(row.folder_id)
+    # A trashed document's folder may have been archived since; owner and admin still see it in the trash.
+    if folder is None:
+        if not (trashed_ok and membership.role in (CompanyRole.owner, CompanyRole.admin)):
+            _404()
+    elif access.level(folder) is None or (edit and not access.can_edit(folder)):
+        _404()
+    return row
+
+
+# ─── Response builders ──────────────────────────────────────────────────────
+
+
+def _names(db: Session, membership: Membership, folders: list[VaultFolder]) -> dict[uuid.UUID, str]:
+    """Current names of the folders the system names itself (a project root follows its project)."""
+    out: dict[uuid.UUID, str] = {}
+    project_ids = {f.project_id for f in folders if f.kind == "project_root" and f.project_id}
+    stop_ids = {f.stop_id for f in folders if f.kind == "stop_root" and f.stop_id}
+    projects = {p.id: p for p in scoped(db.query(Project), membership).filter(Project.id.in_(project_ids))} if project_ids else {}
+    stops = {s.id: s for s in scoped(db.query(ProjectStop), membership).filter(ProjectStop.id.in_(stop_ids))} if stop_ids else {}
+    for f in folders:
+        if f.kind == "project_root" and f.project_id in projects:
+            out[f.id] = service.project_root_name(projects[f.project_id])
+        elif f.kind == "stop_root" and f.stop_id in stops:
+            out[f.id] = stops[f.stop_id].name
+        else:
+            out[f.id] = f.name
+    return out
+
+
+def _folder_outs(db: Session, membership: Membership, access: service.Access, folders: list[VaultFolder]) -> list[FolderOut]:
+    counts = service.file_counts(db, membership)
+    expiry = service.expiry_counts(db, membership, {f.id for f in folders})
+    names = _names(db, membership, folders)
+    out = []
+    for f in folders:
+        level = access.level(f)
+        if level is None:
+            continue
+        parent_open = f.parent_id is not None and access.level_of(f.parent_id) is not None
+        e = expiry.get(f.id, {})
+        out.append(
+            FolderOut(
+                id=f.id, parent_id=f.parent_id, kind=f.kind, name=names[f.id], template_key=f.template_key, project_id=f.project_id,
+                stop_id=f.stop_id, restricted=f.restricted, level=level, entry_point=not parent_open,
+                file_count=counts.get(f.id, 0), expired_count=e.get("expired", 0), soon_count=e.get("soon", 0), position=f.position,
+            )
+        )
+    return out
+
+
+def _sorted(folders: list[VaultFolder]) -> list[VaultFolder]:
+    return sorted(folders, key=lambda f: (f.position, f.name.lower()))
+
+
+def _people_names(db: Session, ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    if not ids:
+        return {}
+    return {u.id: u.name for u in db.query(User).filter(User.id.in_(ids))}
+
+
+def _file_outs(
+    db: Session, membership: Membership, access: service.Access, files: list[VaultFile], *, with_where: bool = False
+) -> list[FileOut]:
+    versions = service.versions_of(db, [f.id for f in files])
+    people = _people_names(db, {v.uploaded_by for vs in versions.values() for v in vs if v.uploaded_by})
+    party_ids = {f.party_id for f in files if f.party_id}
+    parties = {p.id: p.name for p in scoped(db.query(Party), membership).filter(Party.id.in_(party_ids))} if party_ids else {}
+    out = []
+    for f in files:
+        vs = versions[f.id]
+        if not vs:  # pragma: no cover - a file is made with its first version
+            continue
+        v = vs[-1]
+        folder = access.by_id.get(f.folder_id)
+        ext = v.s3_key.rsplit(".", 1)[-1]
+        out.append(
+            FileOut(
+                id=f.id, folder_id=f.folder_id, name=f.name, kind=f.kind, party_id=f.party_id, party_name=parties.get(f.party_id),
+                tags=list(f.tags or []), notes=f.notes, version_no=v.version_no, size_bytes=v.size_bytes, content_type=v.content_type,
+                valid_from=v.valid_from, expires_on=v.expires_on, expiry_state=service.expiry_state(v),
+                thumb_url=service.link_for(v, download=False, thumb=True) if v.thumb_key and f.deleted_at is None else None,
+                previewable=ext in service.INLINE_EXTS, uploaded_by=people.get(v.uploaded_by), created_at=f.created_at,
+                updated_at=f.updated_at, deleted_at=f.deleted_at, folder_name=folder.name if (with_where and folder) else None,
+                project_id=folder.project_id if folder else None, can_edit=bool(folder and access.can_edit(folder) and f.deleted_at is None),
+            )
+        )
+    return out
+
+
+def _path(db: Session, membership: Membership, access: service.Access, folder: VaultFolder) -> list[PathItem]:
+    chain = access.chain(folder)
+    names = _names(db, membership, chain)
+    return [
+        PathItem(id=n.id, name=names[n.id], kind=n.kind, template_key=n.template_key, openable=access.level(n) is not None)
+        for n in chain
+    ]
+
+
+def _file_detail(db: Session, membership: Membership, access: service.Access, file: VaultFile) -> FileDetail:
+    base_out = _file_outs(db, membership, access, [file], with_where=True)[0]
+    versions = service.versions_of(db, [file.id])[file.id]
+    people = _people_names(db, {v.uploaded_by for v in versions if v.uploaded_by})
+    folder = access.by_id.get(file.folder_id)
+    return FileDetail(
+        **base_out.model_dump(),
+        versions=[
+            FileVersionOut(
+                version_no=v.version_no, size_bytes=v.size_bytes, content_type=v.content_type, original_name=v.original_name,
+                valid_from=v.valid_from, expires_on=v.expires_on, note=v.note, uploaded_by=people.get(v.uploaded_by), uploaded_at=v.uploaded_at,
+            )
+            for v in reversed(versions)
+        ],
+        path=_path(db, membership, access, folder) if folder else [],
+    )
+
+
+def _set_up_allowed(membership: Membership) -> bool:
+    return membership.can("vault.edit") and membership.role in VAULT_BASELINE_ROLES
+
+
+def _list(db: Session, membership: Membership, access: service.Access, *, project_id: Optional[uuid.UUID], root_exists: bool) -> FolderList:
+    folders = [f for f in _sorted(list(access.by_id.values())) if (project_id is None or f.project_id == project_id) and access.level(f) is not None]
+    return FolderList(folders=_folder_outs(db, membership, access, folders), needs_setup=not root_exists, can_set_up=_set_up_allowed(membership))
+
+
+# ─── Folders ────────────────────────────────────────────────────────────────
+
+
+@router.get("/vault/folders", response_model=FolderList)
+def list_folders(db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    """Every folder the caller may open, flat; the screen builds the tree."""
+    access = _access(db, membership)
+    root = scoped(db.query(VaultFolder.id), membership).filter(VaultFolder.kind == "company_root").first()
+    return _list(db, membership, access, project_id=None, root_exists=root is not None)
+
+
+@router.post("/vault/open", response_model=FolderList)
+def open_company_vault(request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    """Make the company's own folder if it does not exist yet. Idempotent."""
+    if not _set_up_allowed(membership):
+        _404()
+    _run(db, lambda: service.ensure_company_root(db, membership, actor=base._actor(request, membership)))
+    return _list(db, membership, _access(db, membership), project_id=None, root_exists=True)
+
+
+def _project_or_404(db: Session, membership: Membership, project_id: uuid.UUID) -> Project:
+    project = scoped(db.query(Project), membership).filter(Project.id == project_id).first()
+    if project is None:
+        _404()
+    return project
+
+
+@router.get("/projects/{project_id}/vault", response_model=FolderList)
+def project_folders(project_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    """The folders of one project that the caller may open."""
+    project = _project_or_404(db, membership, project_id)
+    access = _access(db, membership)
+    root = scoped(db.query(VaultFolder.id), membership).filter(VaultFolder.kind == "project_root", VaultFolder.project_id == project.id).first()
+    return _list(db, membership, access, project_id=project.id, root_exists=root is not None)
+
+
+@router.post("/projects/{project_id}/vault/open", response_model=FolderList)
+def open_project_vault(project_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    """Make the project's folders (and one set per stop) if they are missing. Idempotent."""
+    if not _set_up_allowed(membership):
+        _404()
+    project = _project_or_404(db, membership, project_id)
+    _run(db, lambda: service.ensure_project(db, membership, project, actor=base._actor(request, membership)))
+    return _list(db, membership, _access(db, membership), project_id=project.id, root_exists=True)
+
+
+def _opened_by_admin(db: Session, membership: Membership, access: service.Access, folder: VaultFolder, request: Request) -> None:
+    """Owner and admin may open every restricted folder; opening one they are not listed on is audited (once an hour)."""
+    if membership.role not in (CompanyRole.owner, CompanyRole.admin) or not access.is_restricted_path(folder):
+        return
+    me, role = membership.user.id, membership.role
+    listed = all(access._grant_on(n.id, role, me) is not None for n in access.chain(folder) if n.restricted)
+    if listed:
+        return
+    since = datetime.now(timezone.utc) - timedelta(hours=1)
+    recent = (
+        audit.company_events(db, membership)
+        .filter(AuditEvent.action == "vault.folder_opened_unlisted", AuditEvent.entity_id == folder.id, AuditEvent.user_id == me, AuditEvent.created_at >= since)
+        .first()
+    )
+    if recent is None:
+        audit.record(db, base._actor(request, membership), folder, "vault.folder_opened_unlisted", after={"name": folder.name})
+        db.commit()
+
+
+@router.get("/vault/folders/{folder_id}", response_model=FolderDetail)
+def folder_detail(folder_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    access = _access(db, membership)
+    folder = _folder(access, folder_id)
+    _opened_by_admin(db, membership, access, folder, request)
+    children = _sorted([c for c in access.by_id.values() if c.parent_id == folder.id and access.level(c) is not None])
+    files = service.files_in(db, membership, [folder.id])
+    manage = access.level(folder) == "manage"
+    entries = None
+    if manage:
+        rows = service.access_entries(db, membership, folder)
+        names = _people_names(db, {r.user_id for r in rows if r.user_id})
+        entries = [AccessEntryOut(id=r.id, user_id=r.user_id, user_name=names.get(r.user_id), role=r.role, level=r.level) for r in rows]
+    return FolderDetail(
+        folder=_folder_outs(db, membership, access, [folder])[0],
+        path=_path(db, membership, access, folder),
+        children=_folder_outs(db, membership, access, children),
+        files=_file_outs(db, membership, access, files),
+        audience=access.audience(db, folder),
+        access=entries,
+        can_edit=access.can_edit(folder),
+        can_manage=manage,
+    )
+
+
+@router.post("/vault/folders", response_model=FolderOut, status_code=status.HTTP_201_CREATED)
+def create_folder(body: FolderCreate, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    access = _access(db, membership)
+    parent = _folder(access, body.parent_id, edit=True)
+    folder = _run(db, lambda: service.create_folder(db, membership, parent, body.name, actor=base._actor(request, membership)))
+    return _folder_outs(db, membership, _access(db, membership), [folder])[0]
+
+
+@router.patch("/vault/folders/{folder_id}", response_model=FolderOut)
+def rename_folder(folder_id: uuid.UUID, body: FolderUpdate, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    access = _access(db, membership)
+    folder = _folder(access, folder_id, edit=True)
+    _run(db, lambda: service.rename_folder(db, membership, folder, body.name, actor=base._actor(request, membership)))
+    return _folder_outs(db, membership, _access(db, membership), [folder])[0]
+
+
+@router.delete("/vault/folders/{folder_id}", status_code=status.HTTP_204_NO_CONTENT)
+def archive_folder(folder_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    """Archive an empty folder. A folder with documents in it answers 409."""
+    access = _access(db, membership)
+    folder = _folder(access, folder_id, edit=True)
+    _run(db, lambda: service.archive_folder(db, membership, folder, actor=base._actor(request, membership)))
+
+
+@router.put("/vault/folders/{folder_id}/access", response_model=FolderDetail)
+def put_access(folder_id: uuid.UUID, body: AccessPut, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_manage)):
+    access = _access(db, membership)
+    folder = _folder(access, folder_id)
+    entries = [service.AccessEntryInput(level=e.level, user_id=e.user_id, role=e.role) for e in body.entries]
+    _run(db, lambda: service.set_access(db, membership, folder, restricted=body.restricted, entries=entries, actor=base._actor(request, membership)))
+    return folder_detail(folder_id, request, db, membership)
+
+
+@router.get("/vault/people", response_model=PeopleOut)
+def people(db: Session = Depends(get_db), membership: Membership = Depends(can_manage)):
+    """Who a folder can be shared with: the company's active members, and the roles."""
+    rows = [m for m in scoped(db.query(CompanyMembership), membership).filter(CompanyMembership.revoked_at.is_(None)).all() if m.is_active()]
+    names = _people_names(db, {m.user_id for m in rows})
+    return PeopleOut(
+        people=sorted(
+            [PersonOut(user_id=m.user_id, name=names.get(m.user_id, "?"), role=m.role.value) for m in rows], key=lambda p: p.name.lower()
+        ),
+        roles=[r.value for r in CompanyRole],
+    )
+
+
+@router.get("/vault/kinds", response_model=KindList)
+def kinds(membership: Membership = Depends(can_view)):
+    return KindList(kinds=[KindOut(key=k, has_expiry=e) for k, e in KINDS])
+
+
+# ─── Documents ──────────────────────────────────────────────────────────────
+
+
+def _date(value: Optional[str], what: str) -> Optional[date]:
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise HTTPException(status_code=422, detail=f"The {what} date is not a valid date. Use the date picker.") from None
+
+
+def _party(value: Optional[str]) -> Optional[uuid.UUID]:
+    if not value:
+        return None
+    try:
+        return uuid.UUID(value)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="That contact was not found. Choose a contact from the list, or leave it empty.") from None
+
+
+async def _read(upload: UploadFile) -> bytes:
+    """Read an upload, refusing one over the limit without keeping all of it."""
+    limit = service.MAX_FILE_BYTES
+    chunks: list[bytes] = []
+    size = 0
+    while True:
+        chunk = await upload.read(1024 * 1024)
+        if not chunk:
+            break
+        size += len(chunk)
+        if size > limit:
+            raise HTTPException(
+                status_code=422,
+                detail=f"That file is larger than {limit // (1024 * 1024)} MB. Send a smaller file.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+@router.post("/vault/folders/{folder_id}/files", response_model=UploadOut, status_code=status.HTTP_201_CREATED)
+async def upload_file(
+    folder_id: uuid.UUID,
+    request: Request,
+    file: UploadFile = File(...),
+    kind: str = Form(default="other"),
+    name: Optional[str] = Form(default=None),
+    party_id: Optional[str] = Form(default=None),
+    notes: Optional[str] = Form(default=None),
+    tags: Optional[str] = Form(default=None, description="Comma-separated."),
+    valid_from: Optional[str] = Form(default=None),
+    expires_on: Optional[str] = Form(default=None),
+    note: Optional[str] = Form(default=None),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    access = _access(db, membership)
+    folder = _folder(access, folder_id, edit=True)
+    body = await _read(file)
+    tag_list = [t for t in (tags or "").split(",") if t.strip()]
+    created = _run(
+        db,
+        lambda: service.add_file(
+            db, membership, folder, filename=file.filename or "document", body=body, kind=kind, party_id=_party(party_id), notes=notes,
+            tags=tag_list, valid_from=_date(valid_from, "valid from"), expires_on=_date(expires_on, "valid until"), note=note,
+            display_name=name, actor=base._actor(request, membership),
+        ),
+    )
+    row, _version, duplicates = created
+    access = _access(db, membership)
+    folders = {d.folder_id: access.by_id[d.folder_id].name for d in duplicates if d.folder_id in access.by_id}
+    return UploadOut(
+        file=_file_detail(db, membership, access, row),
+        duplicates=[DuplicateOut(file_id=d.id, name=d.name, folder_id=d.folder_id, folder_name=folders.get(d.folder_id, "")) for d in duplicates],
+    )
+
+
+@router.get("/vault/files/{file_id}", response_model=FileDetail)
+def file_detail(file_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    access = _access(db, membership)
+    row = _file(db, membership, access, file_id)
+    return _file_detail(db, membership, access, row)
+
+
+@router.patch("/vault/files/{file_id}", response_model=FileDetail)
+def update_file(file_id: uuid.UUID, body: FileUpdate, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    access = _access(db, membership)
+    row = _file(db, membership, access, file_id, edit=True)
+    fields = set(body.model_fields_set)
+    _run(
+        db,
+        lambda: service.update_file(
+            db, membership, access, row, fields=fields, name=body.name, kind=body.kind, party_id=body.party_id, notes=body.notes,
+            tags=body.tags, folder_id=body.folder_id, actor=base._actor(request, membership),
+        ),
+    )
+    return _file_detail(db, membership, _access(db, membership), row)
+
+
+@router.post("/vault/files/{file_id}/versions", response_model=FileDetail, status_code=status.HTTP_201_CREATED)
+async def add_version(
+    file_id: uuid.UUID,
+    request: Request,
+    file: UploadFile = File(...),
+    valid_from: Optional[str] = Form(default=None),
+    expires_on: Optional[str] = Form(default=None),
+    note: Optional[str] = Form(default=None),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    access = _access(db, membership)
+    row = _file(db, membership, access, file_id, edit=True)
+    body = await _read(file)
+    _run(
+        db,
+        lambda: service.add_version(
+            db, membership, row, filename=file.filename or row.name, body=body, valid_from=_date(valid_from, "valid from"),
+            expires_on=_date(expires_on, "valid until"), note=note, actor=base._actor(request, membership),
+        ),
+    )
+    return _file_detail(db, membership, _access(db, membership), row)
+
+
+@router.patch("/vault/files/{file_id}/versions/{version_no}", response_model=FileDetail)
+def update_version(
+    file_id: uuid.UUID, version_no: int, body: VersionUpdate, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)
+):
+    access = _access(db, membership)
+    row = _file(db, membership, access, file_id, edit=True)
+    version = db.query(VaultFileVersion).filter(VaultFileVersion.file_id == row.id, VaultFileVersion.version_no == version_no).first()
+    if version is None:
+        _404()
+    fields = set(body.model_fields_set)
+    _run(
+        db,
+        lambda: service.update_version(
+            db, version, row, valid_from=body.valid_from, expires_on=body.expires_on, note=body.note, fields=fields,
+            actor=base._actor(request, membership),
+        ),
+    )
+    return _file_detail(db, membership, _access(db, membership), row)
+
+
+@router.get("/vault/files/{file_id}/link", response_model=LinkOut)
+def file_link(
+    file_id: uuid.UUID,
+    request: Request,
+    version: Optional[int] = Query(default=None, description="A version number; the current one by default."),
+    download: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_view),
+):
+    """A link that works for five minutes, made only after the folder's access was checked just now."""
+    access = _access(db, membership)
+    row = _file(db, membership, access, file_id)
+    versions = service.versions_of(db, [row.id])[row.id]
+    chosen = next((v for v in versions if v.version_no == version), None) if version else (versions[-1] if versions else None)
+    if chosen is None:
+        _404()
+    folder = access.by_id[row.folder_id]
+    if access.is_restricted_path(folder):
+        audit.record(
+            db, base._actor(request, membership), row, "vault.file_downloaded" if download else "vault.file_viewed",
+            after={"name": row.name, "version": chosen.version_no},
+        )
+        db.commit()
+    return LinkOut(
+        url=service.link_for(chosen, download=download), expires_in_seconds=service.LINK_MINUTES * 60,
+        inline=chosen.s3_key.rsplit(".", 1)[-1] in service.INLINE_EXTS,
+    )
+
+
+@router.delete("/vault/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
+def trash_file(file_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    access = _access(db, membership)
+    row = _file(db, membership, access, file_id, edit=True)
+    _run(db, lambda: service.trash_file(db, row, actor=base._actor(request, membership)))
+
+
+@router.post("/vault/files/{file_id}/restore", response_model=FileDetail)
+def restore_file(file_id: uuid.UUID, request: Request, db: Session = Depends(get_db), membership: Membership = Depends(can_manage)):
+    access = _access(db, membership)
+    row = _file(db, membership, access, file_id, trashed_ok=True)
+    _run(db, lambda: service.restore_file(db, membership, access, row, actor=base._actor(request, membership)))
+    return _file_detail(db, membership, _access(db, membership), row)
+
+
+@router.get("/vault/trash", response_model=TrashOut)
+def trash(db: Session = Depends(get_db), membership: Membership = Depends(can_manage)):
+    access = _access(db, membership)
+    folder_ids = {f.id for f in access.by_id.values()}
+    rows = service.files_in(db, membership, folder_ids, trashed=True)
+    return TrashOut(files=_file_outs(db, membership, access, rows, with_where=True))
+
+
+@router.get("/vault/search", response_model=SearchOut)
+def search(
+    q: Optional[str] = Query(default=None, max_length=200),
+    project_id: Optional[uuid.UUID] = None,
+    kind: Optional[str] = None,
+    expiring: bool = False,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_view),
+):
+    """Documents by name, notes, tags, kind or contact, only among the folders the caller may open."""
+    access = _access(db, membership)
+    rows = service.search(db, membership, access, q=q, project_id=project_id, kind=kind, expiring=expiring)
+    return SearchOut(files=_file_outs(db, membership, access, rows, with_where=True))

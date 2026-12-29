@@ -9,6 +9,8 @@ DELETE /dashboard
 DELETE /letters/{letter_id}
 DELETE /me/calendar/connections/{connection_id}
 DELETE /users/{user_id}
+DELETE /vault/files/{file_id}
+DELETE /vault/folders/{folder_id}
 GET /admin/users
 GET /auth/invite/{token}
 GET /auth/me
@@ -194,6 +196,7 @@ GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}
 GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoices
 GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/pdf
 GET /projects/{project_id}/time/summary
+GET /projects/{project_id}/vault
 GET /purchase-orders/{order_id}
 GET /purchase-orders/{order_id}/email-draft
 GET /purchase-orders/{order_id}/pdf
@@ -218,6 +221,14 @@ GET /tasks/mine
 GET /team
 GET /users
 GET /users/search
+GET /vault/files/{file_id}
+GET /vault/files/{file_id}/link
+GET /vault/folders
+GET /vault/folders/{folder_id}
+GET /vault/kinds
+GET /vault/people
+GET /vault/search
+GET /vault/trash
 PATCH /admin/users/{user_id}/clear-account-gate
 PATCH /admin/users/{user_id}/deactivate
 PATCH /admin/users/{user_id}/disable-2fa
@@ -289,6 +300,9 @@ PATCH /site-settings
 PATCH /users/{user_id}
 PATCH /users/{user_id}/deactivate
 PATCH /users/{user_id}/reactivate
+PATCH /vault/files/{file_id}
+PATCH /vault/files/{file_id}/versions/{version_no}
+PATCH /vault/folders/{folder_id}
 POST /auth/2fa/confirm-setup
 POST /auth/2fa/disable
 POST /auth/2fa/regenerate-backup-codes
@@ -578,6 +592,7 @@ POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/approve
 POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/discard
 POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoice
 POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/reopen
+POST /projects/{project_id}/vault/open
 POST /purchase-orders/{order_id}/cancel
 POST /purchase-orders/{order_id}/issue
 POST /purchase-orders/{order_id}/send-email
@@ -616,6 +631,11 @@ POST /team/{user_id}/crew/stop
 POST /team/{user_id}/unlink
 POST /users/invite
 POST /users/me/avatar
+POST /vault/files/{file_id}/restore
+POST /vault/files/{file_id}/versions
+POST /vault/folders
+POST /vault/folders/{folder_id}/files
+POST /vault/open
 PUT /budgets/{budget_id}/lines/{line_id}/etc
 PUT /budgets/{budget_id}/production-fee
 PUT /call-sheets/{sheet_id}/rows
@@ -639,3 +659,4 @@ PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/lines/{sheet
 PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/rate
 PUT /purchase-orders/{order_id}
 PUT /quotes/{quote_id}/billing-plan
+PUT /vault/folders/{folder_id}/access

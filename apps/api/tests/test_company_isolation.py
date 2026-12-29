@@ -165,6 +165,8 @@ _SCOPED_PREFIXES = (
     "/delivery-notes",
     "/order-confirmations",
     "/letters",
+    # V1. The document vault: another top-level path.
+    "/vault",
 )
 _SCOPED_EXACT = (
     "/companies", "/company", "/parties", "/projects", "/crew", "/devices", "/gear", "/team", "/locations",
@@ -1120,6 +1122,30 @@ CASES: dict[str, object] = {
     "POST /projects/{project_id}/notes": {"body": {"body": "Stolen"}},
     "PATCH /projects/{project_id}/notes/{note_id}": {"body": {"body": "Stolen"}},
     "POST /projects/{project_id}/notes/{note_id}/remove": {"body": None},
+    # V1: the document vault. B's project, B's folder and B's document. `GET /vault/folders`,
+    # `/vault/kinds`, `/vault/people`, `/vault/trash` and `/vault/search` name no row: they list the
+    # caller's own, and A sees none of B's (asserted in test_vault.py).
+    "GET /vault/folders": {"body": None},
+    "POST /vault/open": {"body": None},
+    "GET /vault/kinds": {"body": None},
+    "GET /vault/people": {"body": None},
+    "GET /vault/trash": {"body": None},
+    "GET /vault/search": {"body": None, "query": {"q": "secret"}},
+    "GET /projects/{project_id}/vault": {"body": None},
+    "POST /projects/{project_id}/vault/open": {"body": None},
+    "GET /vault/folders/{folder_id}": {"body": None},
+    "PATCH /vault/folders/{folder_id}": {"body": {"name": "Stolen"}},
+    "DELETE /vault/folders/{folder_id}": {"body": None},
+    "PUT /vault/folders/{folder_id}/access": {"body": {"restricted": True, "entries": []}},
+    "POST /vault/folders": {"body": {"name": "Stolen"}, "body_rows": {"parent_id": "vault_folder_in_b"}},
+    "POST /vault/folders/{folder_id}/files": {"files": {"file": ("a.pdf", b"%PDF-1.4\n")}, "data": {"kind": "other"}},
+    "GET /vault/files/{file_id}": {"body": None},
+    "PATCH /vault/files/{file_id}": {"body": {"notes": "Stolen"}},
+    "DELETE /vault/files/{file_id}": {"body": None},
+    "POST /vault/files/{file_id}/restore": {"body": None},
+    "POST /vault/files/{file_id}/versions": {"files": {"file": ("a.pdf", b"%PDF-1.4\n")}},
+    "PATCH /vault/files/{file_id}/versions/{version_no}": {"body": {"note": "Stolen"}},
+    "GET /vault/files/{file_id}/link": {"body": None},
     # N2: tasks and the daily reminder. B's project and B's task. `/tasks/mine`
     # names no row: it is the caller's own tasks, and A has none of B's.
     "GET /projects/{project_id}/tasks": {"body": None},
@@ -1237,6 +1263,10 @@ OTHER_COMPANY_ROWS = {
     "{notice_id}": "notice_in_b",
     "{letter_id}": "letter_in_b",
     "{note_id}": "note_in_b",
+    "{folder_id}": "vault_folder_in_b",
+    "{file_id}": "vault_file_in_b",
+    # Not a row id: B's document has a version 1, so the number names a real version.
+    "{version_no}": "vault_version_number_in_b",
     "{task_id}": "task_in_b",
     "{entry_id}": "time_entry_in_b",
     "{overtime_sheet_id}": "overtime_sheet_in_b",
@@ -1572,6 +1602,21 @@ def two_companies(pg_db):
 
     note_in_b = ProjectNote(company_id=company_b.id, project_id=project_in_b.id, body="Their secret note")
     pg_db.add(note_in_b)
+    # V1: B's project has a folder holding a document with one version.
+    from apps.api.models.vault import VaultFile, VaultFileVersion, VaultFolder
+
+    vault_folder_in_b = VaultFolder(company_id=company_b.id, kind="project_root", name="Their documents", project_id=project_in_b.id)
+    pg_db.add(vault_folder_in_b)
+    pg_db.flush()
+    vault_file_in_b = VaultFile(company_id=company_b.id, folder_id=vault_folder_in_b.id, name="their-secret.pdf", kind="permit")
+    pg_db.add(vault_file_in_b)
+    pg_db.flush()
+    pg_db.add(
+        VaultFileVersion(
+            company_id=company_b.id, file_id=vault_file_in_b.id, version_no=1, s3_key="vault/x/file.pdf", sha256="0" * 64,
+            size_bytes=9, content_type="application/pdf", original_name="their-secret.pdf",
+        )
+    )
     # N2: and a task.
     from apps.api.models.task import ProjectTask
 
@@ -1622,6 +1667,8 @@ def two_companies(pg_db):
         "delivery_note_in_b": delivery_note_in_b,
         "confirmation_in_b": confirmation_in_b,
         "note_in_b": note_in_b,
+        "vault_folder_in_b": vault_folder_in_b,
+        "vault_file_in_b": vault_file_in_b,
         "task_in_b": task_in_b,
         "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,
@@ -1633,6 +1680,7 @@ def two_companies(pg_db):
         "letter_in_b": letter_in_b,
         "call_sheet_in_b": call_sheet_in_b,
         "revision_number_in_b": SimpleNamespace(id=1),
+        "vault_version_number_in_b": SimpleNamespace(id=1),
         "theme_in_b": theme_in_b,
         "layout_in_b": layout_in_b,
         "letter_layout_in_b": letter_layout_in_b,

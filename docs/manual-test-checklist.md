@@ -450,3 +450,14 @@ Test in **Safari on the iPhone itself**, not a narrowed desktop window. After th
 ## 51. Overtime sheet as PDF (new, 2026-12-28; DD6d)
 - [ ] 51.1 Project → **Time** → open an approved overtime sheet → **Overtime sheet (PDF)**. *Expect* the days per person, then hours × price = amount, the same figures as on screen.
 - [ ] 51.2 Add the sheet to a draft invoice, finalize it, **Review and send**. *Expect* a ticked line "Also attach the overtime sheet". Send to yourself: the invoice and the sheet arrive.
+
+## 52. Documents (new, 2026-12-29; V1)
+Do this on the iPhone and on the computer. You need two other people in the company: one producer and one staff member (or ask a colleague).
+- [ ] 52.1 Open a project → **Documents → Files**. *Expect* a button **Set up documents** the first time; press it. *Expect* folders Permits, Contracts, Insurance, Quotes received, Images, and the lock icon on the first three.
+- [ ] 52.2 Open **Images**, press **Take photo** (iPhone) or **Add photo**, choose one. *Expect* the picture in a grid with its thumbnail. Tap it: *Expect* the picture, **Upload new version**, **Delete**.
+- [ ] 52.3 Open **Permits**, add a PDF. *Expect* its sheet opens by itself. Set **Valid until** to a date next week and save. *Expect* a yellow note "Valid until …" on the file and "1 expires soon" on the folder.
+- [ ] 52.4 In **Permits** press **Access**. *Expect* "Restricted" selected and the producer role listed. Add the staff member as **Can view**, save. Log in as that staff member: *Expect* only Permits is visible, with no **Add file** button but a line telling why.
+- [ ] 52.5 As owner, open **Documents** in the sidebar. *Expect* "Company documents" (press **Set up documents** once) and every project's folder. Search for a word from a file name. *Expect* the file with its folder name.
+- [ ] 52.6 Delete a file. *Expect* a question first. Press **Show trash** below the list, then **Restore**. *Expect* the file is back.
+- [ ] 52.7 Try to delete the project while it holds a stored file. *Expect* the message that it has stored documents and to archive instead.
+

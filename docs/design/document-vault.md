@@ -1,6 +1,6 @@
 # Document vault — design
 
-**Status: design only, 2026-12-18. Nothing is built.** From Mathias's brief: a vault per project and one for the whole company. It holds permits, contracts and insurance with expiry warnings, our own quotes, and the quotes of the people and companies we work with. It has folders, and access to a folder can be limited to certain team members. It must work well on a phone, like everything else. Items marked **[Guessing]** are proposals, **[Likely]** has a reason next to it. Questions for Mathias are in §11.
+**Status: V1 built 2026-12-29 (migration 0092, SCOPE D337, prompt 88); V2 to V4 are not built.** Written as a design on 2026-12-18. V1 differs from §3 and §10 in six places: no `vault_kinds` table (a fixed list of ten kinds), no `vault_links`, no 30-day trash purge, no company quota, no editing of the folder template, and HEIC photos download only. Everything else in §4 (who may see what) is built as written. From Mathias's brief: a vault per project and one for the whole company. It holds permits, contracts and insurance with expiry warnings, our own quotes, and the quotes of the people and companies we work with. It has folders, and access to a folder can be limited to certain team members. It must work well on a phone, like everything else. Items marked **[Guessing]** are proposals, **[Likely]** has a reason next to it. Questions for Mathias are in §11.
 
 ## 1. What a person sees
 
