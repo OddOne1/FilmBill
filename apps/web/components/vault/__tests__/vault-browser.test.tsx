@@ -42,7 +42,7 @@ vi.mock('@/lib/api', () => ({
       if (path === '/vault/people') return server.people
       if (path.startsWith('/vault/kinds')) return server.kinds
       if (path.startsWith('/vault/folders/')) return server.details[path.split('/').pop() as string]
-      if (path.startsWith('/vault/files/') && path.includes('/link')) return { url: 'https://store.example/x', expires_in_seconds: 300, inline: true }
+      if (path.startsWith('/vault/files/') && path.includes('/link')) return { url: '/files/object/file.pdf?token=t', expires_in_seconds: 300, inline: true }
       if (path.startsWith('/vault/files/')) return server.fileDetails[path.split('/').pop() as string]
       return server.list
     }),
@@ -335,5 +335,26 @@ describe('kinds, reminders and who is told', () => {
     view()
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(await screen.findByText('Versions')).toBeInTheDocument()
+  })
+})
+
+
+describe('addresses the API hands out', () => {
+  it('draws a thumbnail and opens a download on the API\'s own origin, not on the web page\'s', async () => {
+    const user = userEvent.setup()
+    server.details.images = detail(IMAGES, { files: [file({ id: 'pic', folder_id: 'images', name: 'set.jpg', content_type: 'image/jpeg', thumb_url: '/files/object/thumb.webp?token=t' })] })
+    server.fileDetails.pic = { ...file({ id: 'pic', name: 'set.jpg', content_type: 'application/pdf' }), versions: [{ version_no: 1, size_bytes: 1, content_type: 'image/jpeg', original_name: 'set.jpg', uploaded_at: NOW, uploaded_by: null, note: null }], path: [] }
+    const popup = { location: { href: '' }, close: vi.fn() }
+    vi.spyOn(window, 'open').mockReturnValue(popup as never)
+    view()
+    await user.click(await screen.findByRole('button', { name: /Images/ }))
+    const row = await screen.findByText('set.jpg')
+    const thumb = row.closest('button')!.querySelector('img')!
+    const origin = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+    expect(thumb.getAttribute('src')).toBe(`${origin}/files/object/thumb.webp?token=t`)
+    await user.click(row)
+    const sheet = await screen.findByRole('dialog')
+    await user.click(await within(sheet).findByRole('button', { name: 'Download' }))
+    await waitFor(() => expect(popup.location.href).toBe(`${origin}/files/object/file.pdf?token=t`))
   })
 })

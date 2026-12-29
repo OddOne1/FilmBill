@@ -4,7 +4,7 @@ import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Camera, ChevronRight, FilePlus, FolderPlus, Image as ImageIcon, LayoutGrid, List, Lock, Pencil, Search, Trash2, Undo2, X } from 'lucide-react'
 import { ApiError } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { cn, resolveApiMediaUrl } from '@/lib/utils'
 import { useUrlParam } from '@/lib/use-url-state'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import { useToast } from '@/components/shared/toast'
@@ -41,7 +41,7 @@ function FileRow({ file, grid, onOpen }: { file: VaultFile; grid: boolean; onOpe
         <div className="flex aspect-square items-center justify-center bg-bg-tertiary">
           {file.thumb_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={file.thumb_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <img src={resolveApiMediaUrl(file.thumb_url) ?? undefined} alt="" loading="lazy" className="h-full w-full object-cover" />
           ) : (
             <FileGlyph file={file} className="h-8 w-8" />
           )}
@@ -58,7 +58,7 @@ function FileRow({ file, grid, onOpen }: { file: VaultFile; grid: boolean; onOpe
     <button type="button" onClick={onOpen} className={ROW}>
       {file.thumb_url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={file.thumb_url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-cover" />
+        <img src={resolveApiMediaUrl(file.thumb_url) ?? undefined} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-cover" />
       ) : (
         <FileGlyph file={file} />
       )}

@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Download, Eye, Trash2, Upload, X } from 'lucide-react'
 import { ApiError } from '@/lib/api'
+import { resolveApiMediaUrl } from '@/lib/utils'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
 import { useCompanyStore } from '@/stores/company-store'
 import { Button } from '@/components/ui/button'
@@ -31,7 +32,8 @@ interface Props {
 async function openLink(get: () => Promise<{ url: string }>): Promise<void> {
   const popup = typeof window !== 'undefined' ? window.open('', '_blank') : null
   try {
-    const { url } = await get()
+    // The API answers with an address on its own origin ("/files/object/…"): the web page is somewhere else.
+    const url = resolveApiMediaUrl((await get()).url) as string
     if (popup) popup.location.href = url
     else window.location.assign(url)
   } catch (e) {
@@ -196,7 +198,7 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
             <div className="space-y-4">
               {preview.data?.url && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={preview.data.url} alt={file.name} className="max-h-72 w-full rounded-lg border border-border object-contain" />
+                <img src={resolveApiMediaUrl(preview.data.url) ?? undefined} alt={file.name} className="max-h-72 w-full rounded-lg border border-border object-contain" />
               )}
 
               <div className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
