@@ -36,6 +36,7 @@ from sqlalchemy import and_
 from sqlalchemy.orm import Session
 
 from ..models.catalog import Item
+from ..models.company_entry import CompanyEntry, CompanyEntryPerson
 from ..models.crew import (
     ASSIGNMENT_BOOKED,
     ASSIGNMENT_CANCELLED,
@@ -146,6 +147,8 @@ class Clash:
     reason: Optional[str] = None
     start_date: Optional[date] = None
     end_date: Optional[date] = None
+    #: PL4: the company entry, when that is what makes them unavailable.
+    entry_id: Optional[uuid.UUID] = None
 
     @property
     def message(self) -> str:
@@ -187,6 +190,9 @@ class Occupation:
     #: as. None for unavailability.
     day_type: Optional[str] = None
     role_item_id: Optional[uuid.UUID] = None
+    #: PL4: a company entry. It is `unavailable` like a period, with the
+    #: entry's title as the reason.
+    entry_id: Optional[uuid.UUID] = None
 
 
 def occupations(
@@ -278,6 +284,33 @@ def occupations(
                     end_date=period.end_date,
                 )
             )
+    entries = (
+        db.query(CompanyEntryPerson.party_id, CompanyEntry)
+        .join(CompanyEntry, CompanyEntry.id == CompanyEntryPerson.entry_id)
+        .filter(
+            CompanyEntryPerson.company_id == company_id,
+            CompanyEntry.company_id == company_id,
+            CompanyEntryPerson.party_id.in_(ids),
+            CompanyEntry.is_active.is_(True),
+            CompanyEntry.start_date <= end,
+            CompanyEntry.end_date >= start,
+        )
+        .order_by(CompanyEntry.start_date, CompanyEntry.title)
+        .all()
+    )
+    for party_id, entry in entries:
+        for day in _dates(max(entry.start_date, start), min(entry.end_date, end)):
+            out[party_id].append(
+                Occupation(
+                    kind="unavailable",
+                    party_id=party_id,
+                    date=day,
+                    entry_id=entry.id,
+                    reason=entry.title,
+                    start_date=entry.start_date,
+                    end_date=entry.end_date,
+                )
+            )
     return out
 
 
@@ -319,7 +352,7 @@ def clashes_for(
                     status=occ.status,
                 )
             else:
-                group = ("u", occ.unavailability_id)
+                group = ("u", occ.unavailability_id, occ.entry_id)
                 clash = grouped.get(group) or Clash(
                     kind="unavailable",
                     party_id=party_id,
@@ -328,6 +361,7 @@ def clashes_for(
                     reason=occ.reason,
                     start_date=occ.start_date,
                     end_date=occ.end_date,
+                    entry_id=occ.entry_id,
                 )
             clash.dates.append(occ.date)
             grouped[group] = clash

@@ -158,6 +158,7 @@ def _holder(holder: service.Holder, dates: list[date]) -> GearHolder:
         project_number=holder.project_number,
         block_id=holder.block_id,
         strip_name=holder.strip_name,
+        entry_id=holder.entry_id,
         status=holder.status,
         quantity=holder.quantity,
         dates=sorted(dates),

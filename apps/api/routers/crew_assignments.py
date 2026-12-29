@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 from ..billing.documents.callsheet import times
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, require
+from ..models.company_entry import CompanyEntry, CompanyEntryPerson
 from ..models.catalog import Item
 from ..models.crew import (
     ASSIGNMENT_BOOKED,
@@ -424,7 +425,7 @@ def party_bookings(
     return PartyBookingsResponse(
         party_id=party.id,
         bookings=booking_responses(db, membership, rows),
-        unavailability=_periods(db, membership, party).periods,
+        unavailability=_periods(db, membership, party).periods + _entry_periods(db, membership, [party.id]),
     )
 
 
@@ -472,7 +473,7 @@ def role_bookings(
         item_id=item.id,
         people=[RolePerson(party_id=pid, name=name) for pid, name in holders],
         bookings=booking_responses(db, membership, rows),
-        unavailability=[_period(p) for p in periods],
+        unavailability=[_period(p) for p in periods] + _entry_periods(db, membership, ids),
     )
 
 
@@ -989,6 +990,32 @@ def _period(row: CrewUnavailability) -> UnavailabilityResponse:
         note=row.note,
         created_at=row.created_at,
     )
+
+
+def _entry_periods(db: Session, membership: Membership, party_ids: list[uuid.UUID]) -> list[UnavailabilityResponse]:
+    """PL4: the company entries these people are on, shown with their days
+    away. Changed in the Planner, not here."""
+    if not party_ids:
+        return []
+    rows = (
+        db.query(CompanyEntryPerson.party_id, CompanyEntry)
+        .join(CompanyEntry, CompanyEntry.id == CompanyEntryPerson.entry_id)
+        .filter(
+            CompanyEntryPerson.company_id == membership.company_id,
+            CompanyEntry.company_id == membership.company_id,
+            CompanyEntryPerson.party_id.in_(party_ids),
+            CompanyEntry.is_active.is_(True),
+        )
+        .order_by(CompanyEntry.start_date)
+        .all()
+    )
+    return [
+        UnavailabilityResponse(
+            id=entry.id, party_id=party_id, start_date=entry.start_date, end_date=entry.end_date,
+            reason=entry.title, note=None, created_at=entry.created_at,
+        )
+        for party_id, entry in rows
+    ]
 
 
 def _periods(db: Session, membership: Membership, party: Party) -> UnavailabilityList:

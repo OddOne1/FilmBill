@@ -246,6 +246,11 @@ PERMISSIONS: dict[str, set[CompanyRole]] = {
     "tasks.view": _PROJECT_VIEW,
     "tasks.edit": _PROJECT_VIEW,
     "tasks.manage": _PRODUCTION,
+    # PL4: company entries ("Office closed"). Everybody but the tax advisor
+    # sees them; whoever books crew and equipment adds and changes them,
+    # because an entry makes people and equipment unavailable.
+    "entries.view": _PROJECT_VIEW,
+    "entries.edit": _PARTY_EDIT,
     #: V1. The document vault. `vault.view` is every role, because a folder
     #: can be shared by name with staff or the tax advisor; what a person
     #: actually opens is decided per folder (`services/vault_service.Access`),

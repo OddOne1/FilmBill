@@ -69,7 +69,7 @@ def test_setup_lists_projects_and_layers(pg_client, world):
     world["db"].commit()
     body = _setup(pg_client, world)
     assert [p["name"] for p in body["projects"]] == ["Spot Sommer"]
-    assert body["layers"] == ["days", "crew", "gear", "due", "tasks"]
+    assert body["layers"] == ["days", "crew", "gear", "due", "tasks", "entries"]
 
 
 def test_every_project_shows_until_it_is_switched_off(pg_client, world):
@@ -98,7 +98,7 @@ def test_only_the_layers_asked_for_answer(pg_client, world):
 def test_staff_never_get_crew_or_money_however_they_ask(pg_client, world):
     _everything(world)
     staff = _member(world, CompanyRole.staff)
-    assert _setup(pg_client, world, staff)["layers"] == ["days", "gear", "tasks"]
+    assert _setup(pg_client, world, staff)["layers"] == ["days", "gear", "tasks", "entries"]
     body = _events(pg_client, world, staff, layer=["crew", "due", "tasks"])
     assert {e["kind"] for e in body["events"]} == {"task_due"}
 

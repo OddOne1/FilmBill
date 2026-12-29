@@ -19,6 +19,7 @@ from typing import Iterable, Optional
 from sqlalchemy.orm import Session
 
 from ..billing.planning import Holding, PeriodAvailability, period
+from ..models.company_entry import CompanyEntry, CompanyEntryGear
 from ..models.device import (
     ASSOCIATION_ALWAYS,
     ASSOCIATION_ASK,
@@ -81,11 +82,14 @@ class Holder:
     device_id: uuid.UUID
     quantity: int
     status: str
-    project_id: uuid.UUID
+    #: None when a company entry holds the device (PL4): then `project_name`
+    #: is the entry's title and there is no strip.
+    project_id: Optional[uuid.UUID]
     project_name: str
     project_number: str
-    block_id: uuid.UUID
+    block_id: Optional[uuid.UUID]
     strip_name: str
+    entry_id: Optional[uuid.UUID] = None
 
 
 @dataclass
@@ -145,6 +149,37 @@ def load(
                 block_id=block.id,
                 strip_name=strip_name(block),
             ),
+        )
+    entries = (
+        db.query(CompanyEntryGear, CompanyEntry)
+        .join(CompanyEntry, CompanyEntry.id == CompanyEntryGear.entry_id)
+        .filter(
+            CompanyEntryGear.company_id == company_id,
+            CompanyEntry.company_id == company_id,
+            CompanyEntryGear.device_id.in_(ids),
+            CompanyEntry.is_active.is_(True),
+            CompanyEntry.start_date <= end,
+            CompanyEntry.end_date >= start,
+        )
+        .order_by(CompanyEntry.start_date, CompanyEntry.title, CompanyEntry.id)
+        .all()
+    )
+    for item, entry in entries:
+        for when in dates_between(max(entry.start_date, start), min(entry.end_date, end)):
+            out.by_device[item.device_id].setdefault(when, []).append(
+                Holding(booking_id=item.id, quantity=item.quantity, status=GEAR_BOOKED)
+            )
+        out.holders[item.id] = Holder(
+            booking_id=item.id,
+            device_id=item.device_id,
+            quantity=item.quantity,
+            status=GEAR_BOOKED,
+            project_id=None,
+            project_name=entry.title,
+            project_number="",
+            block_id=None,
+            strip_name="",
+            entry_id=entry.id,
         )
     return out
 
@@ -242,7 +277,9 @@ class Overbooking:
     def message(self) -> str:
         """B1.2: names the device, says what is wrong and what to do."""
         others = ", ".join(
-            f"{h.holder.project_name} (strip “{h.holder.strip_name}”, {h.holder.status} {h.holder.quantity})"
+            f"{h.holder.project_name} (company entry, {h.holder.quantity})"
+            if h.holder.entry_id
+            else f"{h.holder.project_name} (strip “{h.holder.strip_name}”, {h.holder.status} {h.holder.quantity})"
             for h in self.held_by
         )
         held = f" {others} {'holds' if len(self.held_by) == 1 else 'hold'} it there." if others else ""

@@ -1175,6 +1175,16 @@ CASES: dict[str, object] = {
     "POST /tasks/{task_id}/remove": {"body": None},
     # PL1: what the planner offers and shows. Neither names a row.
     "GET /planner": {"body": None},
+    # PL4: B's company entry, and nobody of B's on an entry of A's own.
+    "GET /planner/entries/options": {"body": None},
+    "GET /planner/entries/{company_entry_id}": {"body": None},
+    "POST /planner/entries": {
+        "body": {"title": "Stolen", "start_date": "2026-06-01", "end_date": "2026-06-01"},
+    },
+    "PATCH /planner/entries/{company_entry_id}": {
+        "body": {"title": "Stolen", "start_date": "2026-06-01", "end_date": "2026-06-01"},
+    },
+    "POST /planner/entries/{company_entry_id}/remove": {"body": None},
     "GET /planner/events": {"body": None, "query": {"start": "2026-06-01", "end": "2026-06-30"}},
     "GET /company/task-reminders": {"body": None},
     "PUT /company/task-reminders": {"body": {"time": "07:00:00", "lead_days": 1}},
@@ -1288,6 +1298,7 @@ OTHER_COMPANY_ROWS = {
     # Not a row id: B's document has a version 1, so the number names a real version.
     "{version_no}": "vault_version_number_in_b",
     "{task_id}": "task_in_b",
+    "{company_entry_id}": "company_entry_in_b",
     "{entry_id}": "time_entry_in_b",
     "{overtime_sheet_id}": "overtime_sheet_in_b",
     "{sheet_line_id}": "overtime_sheet_line_in_b",
@@ -1649,6 +1660,12 @@ def two_companies(pg_db):
 
     task_in_b = ProjectTask(company_id=company_b.id, project_id=project_in_b.id, title="Their secret task", status="open")
     pg_db.add(task_in_b)
+    from apps.api.models.company_entry import CompanyEntry
+
+    company_entry_in_b = CompanyEntry(
+        company_id=company_b.id, title="Their closed week", start_date=date(2026, 6, 1), end_date=date(2026, 6, 5)
+    )
+    pg_db.add(company_entry_in_b)
     # TT1: B's person worked a day on B's strip.
     from datetime import time as _time
 
@@ -1698,6 +1715,7 @@ def two_companies(pg_db):
         "vault_file_in_b": vault_file_in_b,
         "vault_kind_in_b": vault_kind_in_b,
         "task_in_b": task_in_b,
+        "company_entry_in_b": company_entry_in_b,
         "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,
         "invoice_in_b": invoice_in_b,

@@ -29,6 +29,7 @@ def get_planner(db: Session = Depends(get_db), membership: Membership = Depends(
             for p in service.projects(db, membership)
         ],
         layers=service.allowed_layers(membership),
+        can_edit_entries=membership.can("entries.edit"),
     )
 
 

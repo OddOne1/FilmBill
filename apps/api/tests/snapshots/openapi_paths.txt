@@ -159,6 +159,8 @@ GET /parties/{party_id}/tax-ids/{tax_id_id}/checks
 GET /parties/{party_id}/unavailability
 GET /parties/{party_id}/vat-checks
 GET /planner
+GET /planner/entries/options
+GET /planner/entries/{company_entry_id}
 GET /planner/events
 GET /projects
 GET /projects/{project_id}
@@ -285,6 +287,7 @@ PATCH /parties/{party_id}
 PATCH /parties/{party_id}/crew-roles/{role_id}
 PATCH /parties/{party_id}/tax-ids/{tax_id_id}
 PATCH /parties/{party_id}/unavailability/{unavailability_id}
+PATCH /planner/entries/{company_entry_id}
 PATCH /projects/{project_id}
 PATCH /projects/{project_id}/blocks/{block_id}
 PATCH /projects/{project_id}/bookings/{table_booking_id}
@@ -536,6 +539,8 @@ POST /parties/{party_id}/tax-ids/{tax_id_id}/retire
 POST /parties/{party_id}/tax-preview
 POST /parties/{party_id}/unavailability
 POST /parties/{party_id}/unavailability/{unavailability_id}/remove
+POST /planner/entries
+POST /planner/entries/{company_entry_id}/remove
 POST /projects
 POST /projects/{project_id}/attachments/{attachment_id}/remove
 POST /projects/{project_id}/blocks

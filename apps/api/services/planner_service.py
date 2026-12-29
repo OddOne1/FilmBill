@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from ..models.project import Project
 from ..models.task import ProjectTask
 from ..models.user import User
+from . import company_entry_service as entries
 from . import dashboard_calendar as calendar
 from .dashboard_calendar import Event
 from .permissions import scoped
@@ -31,9 +32,9 @@ from .task_service import CLOSED_PROJECT_STATUSES, _name
 #: A busy six-week month of a company with several productions.
 MAX_EVENTS = 3000
 
-DAYS, DUE, CREW, GEAR, TASKS = "days", "due", "crew", "gear", "tasks"
+DAYS, DUE, CREW, GEAR, TASKS, ENTRIES = "days", "due", "crew", "gear", "tasks", "entries"
 #: Every layer, in the order the page lists them.
-LAYERS = (DAYS, CREW, GEAR, DUE, TASKS)
+LAYERS = (DAYS, CREW, GEAR, DUE, TASKS, ENTRIES)
 
 
 def allowed_layers(membership) -> list[str]:
@@ -45,6 +46,7 @@ def allowed_layers(membership) -> list[str]:
         GEAR: membership.can(calendar.LAYER_PERMISSION[calendar.GEAR]),
         DUE: membership.can("invoices.view") or membership.can("quotes.view"),
         TASKS: membership.can("tasks.view"),
+        ENTRIES: membership.can("entries.view"),
     }
     return [layer for layer in LAYERS if allowed[layer]]
 
@@ -91,6 +93,34 @@ def _task_days(db: Session, membership, start: date, end: date, hidden, today: d
     ]
 
 
+def _entry_days(db: Session, membership, start: date, end: date, people: bool, gear: bool) -> list[Event]:
+    """Company entries, one event a day. `people` and `gear` add one for each
+    person and item on them, so that the rows per person and per item show
+    who and what is away."""
+    cid = membership.company_id
+    rows = entries.between(db, cid, start, end)
+    ids = [r.id for r in rows]
+    who = entries.people_of(db, cid, ids) if people else {}
+    what = entries.gear_of(db, cid, ids) if gear else {}
+    out: list[Event] = []
+    for row in rows:
+        link = f"/planner?entry={row.id}"
+        for day in entries.days_of(row, start, end):
+            out.append(Event(day, "entry", row.title, link))
+            for party_id, name in who.get(row.id, []):
+                out.append(
+                    Event(day, "crew_day", row.title, link, status="booked", person=name, subject_id=party_id)
+                )
+            for device, quantity in what.get(row.id, []):
+                out.append(
+                    Event(
+                        day, "gear_day", device.name, link, detail=row.title, status="booked",
+                        quantity=quantity, subject_id=device.id,
+                    )
+                )
+    return out
+
+
 def events(
     db: Session,
     membership,
@@ -126,5 +156,11 @@ def events(
         out += calendar._gear_days(db, membership, start, end, None, hidden, ask)
     if TASKS in wanted:
         out += _task_days(db, membership, start, end, hidden, today, ask)
+    if ENTRIES in wanted:
+        # Entries belong to no project, so no switched-off project hides them.
+        out += _entry_days(
+            db, membership, start, end,
+            CREW in wanted, GEAR in wanted,
+        )
     out.sort(key=lambda e: (e.date, e.kind, e.label))
     return out[:MAX_EVENTS], len(out) > MAX_EVENTS
