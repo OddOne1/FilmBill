@@ -34,6 +34,8 @@ STDLIB = {
     "errno", "fnmatch", "importlib", "sysconfig", "weakref",
     "decimal", "difflib", "email", "enum", "functools", "glob", "gzip",
     "hashlib",
+    # `ipaddress`: the CalDAV address guard (CAL2b).
+    "ipaddress",
     # `http.server`: the tests' local stand-ins for OpenStreetMap and a
     # short-link host (L1b).
     "hmac", "html", "http", "inspect", "io", "itertools", "json", "logging", "math",

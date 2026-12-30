@@ -23,6 +23,10 @@ icalendar==7.3.3
 # independent implementation of RFC 4791 and not against a double of our own.
 # GPL-3.0, compatible with this project's AGPL-3.0; see docs/licences.md.
 radicale==3.9.3
+# Reads the XML a CalDAV server answers with (calendar discovery, CAL2b). A
+# server we do not control must not be able to hand us entity bombs. Explicit
+# because Radicale above also pulls it in, and production needs it too.
+defusedxml==0.7.1
 email-validator==2.3.0
 jinja2==3.1.6
 # Pinned explicitly rather than relying on python-jose[cryptography] to pull

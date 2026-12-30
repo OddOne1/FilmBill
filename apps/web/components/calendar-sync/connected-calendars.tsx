@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
+import { AddCaldav } from './add-caldav'
 import { useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { CalendarConnection, CalendarConnections } from '@/types'
@@ -31,6 +32,7 @@ export function ConnectedCalendars() {
   const [busy, setBusy] = React.useState<string | null>(null)
   const [leaving, setLeaving] = React.useState<string | null>(null)
   const [removeEntries, setRemoveEntries] = React.useState(true)
+  const [newPassword, setNewPassword] = React.useState('')
 
   const load = React.useCallback(async () => {
     try {
@@ -80,6 +82,22 @@ export function ConnectedCalendars() {
       window.setTimeout(() => void load(), 4000)
     } catch (err) {
       setError(failure(err, t('cal.conn.syncFailed')))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function renewPassword(row: CalendarConnection) {
+    setBusy(row.id)
+    setError(null)
+    setNotice(null)
+    try {
+      await api.post(`/me/calendar/connections/${row.id}/credentials`, { password: newPassword })
+      setNewPassword('')
+      setNotice(t('cal.conn.renewed'))
+      await load()
+    } catch (err) {
+      setError(failure(err, t('cal.conn.renewFailed')))
     } finally {
       setBusy(null)
     }
@@ -136,7 +154,8 @@ export function ConnectedCalendars() {
             <li key={row.id} className="space-y-2 py-3" data-testid={`cal-conn-${row.id}`}>
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-medium text-text-primary">
-                  {row.provider === 'google' ? t('cal.conn.google') : t('cal.conn.caldav')} · {row.account}
+                  {row.provider === 'google' ? t('cal.conn.google') : t('cal.conn.caldav')}
+                  {row.label ? ` · ${row.label}` : ''} · {row.account}
                 </span>
                 <span
                   className={
@@ -191,7 +210,30 @@ export function ConnectedCalendars() {
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {row.status === 'needs_reconnect' ? (
-                    row.provider === 'google' && (
+                    row.provider === 'caldav' ? (
+                      <div className="flex flex-wrap items-center gap-2" data-testid="cal-conn-renew">
+                        <input
+                          type="password"
+                          aria-label={t('cal.conn.newPassword')}
+                          placeholder={t('cal.conn.newPassword')}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          autoComplete="new-password"
+                          className="rounded-md border border-border bg-bg-tertiary px-3 py-1.5 text-sm text-text-primary"
+                        />
+                        <button
+                          type="button"
+                          disabled={busy !== null || newPassword === ''}
+                          onClick={() => void renewPassword(row)}
+                          className="rounded-md bg-accent px-3 py-1.5 text-sm text-white hover:opacity-90 disabled:opacity-50"
+                        >
+                          {t('cal.conn.saveNewPassword')}
+                        </button>
+                        {newPassword === '' && (
+                          <span className="text-xs text-text-tertiary">{t('cal.conn.needNewPassword')}</span>
+                        )}
+                      </div>
+                    ) : (
                       <button
                         type="button"
                         disabled={busy !== null || !data.google_available}
@@ -229,21 +271,29 @@ export function ConnectedCalendars() {
       )}
 
       {data && (
-        <div className="space-y-2 border-t border-border pt-3">
-          <button
-            type="button"
-            disabled={!data.google_available || busy !== null}
-            onClick={() => void connectGoogle()}
-            className="rounded-md bg-accent px-3 py-1.5 text-sm text-white hover:opacity-90 disabled:opacity-50"
-            data-testid="cal-conn-google"
-          >
-            {t('cal.conn.connectGoogle')}
-          </button>
-          {!data.google_available && (
-            <p className="text-xs text-text-tertiary" data-testid="cal-conn-google-off">
-              {t('cal.conn.googleOff', { uri: data.google_redirect_uri })}
-            </p>
-          )}
+        <div className="space-y-3 border-t border-border pt-3">
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={!data.google_available || busy !== null}
+              onClick={() => void connectGoogle()}
+              className="rounded-md bg-accent px-3 py-1.5 text-sm text-white hover:opacity-90 disabled:opacity-50"
+              data-testid="cal-conn-google"
+            >
+              {t('cal.conn.connectGoogle')}
+            </button>
+            {!data.google_available && (
+              <p className="text-xs text-text-tertiary" data-testid="cal-conn-google-off">
+                {t('cal.conn.googleOff', { uri: data.google_redirect_uri })}
+              </p>
+            )}
+          </div>
+          <AddCaldav
+            onConnected={() => {
+              setNotice(t('cal.conn.caldavConnected'))
+              void load()
+            }}
+          />
         </div>
       )}
     </section>

@@ -47,6 +47,13 @@ from .test_quotes_api import _h, gotenberg_stub, s3, world  # noqa: F401 — fix
 BASE = date.today() + timedelta(days=30)
 
 
+@pytest.fixture(autouse=True)
+def _the_calendar_server_is_on_this_machine(monkeypatch):
+    """Radicale listens on 127.0.0.1; the address guard (tests/test_caldav_connect.py) is
+    switched off for the push tests only and proven on in that file."""
+    monkeypatch.setattr(settings, "caldav_allow_private_hosts", True)
+
+
 @pytest.fixture(scope="module")
 def radicale():
     server = Radicale()
