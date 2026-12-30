@@ -551,6 +551,10 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 - [ ] 75.4 **Receipts → Still to pay back**. *Expect* only own-money receipts without the tick, open and booked alike.
 - [ ] 75.5 Tax advisor login: **Finance → Receipts**. *Expect* every receipt, no **Add receipt** button, and nothing to change on a receipt.
 
+## 76. Receipts are virus-scanned (new, 2026-12-30; RC1c)
+- [ ] 76.1 **Finance → Receipts → Add receipt** with a normal photo. *Expect* it saves as before.
+- [ ] 76.2 Stop the scanner (`docker stop filmbill-v2-clamav`) and add another. *Expect* "was not saved because the virus scanner is not answering". Start it again (`docker start filmbill-v2-clamav`).
+
 ## 80. Vault: reminders, view-only, big mails, virus scan (new, 2026-12-29; V4a)
 - [ ] 80.1 **Settings → Documents**, open the **Permit** kind. *Expect* the reminder days **60, 30, 14, 7** (unless you changed them before) and the line about the virus scan at the top saying it is on and which scanner version answers.
 - [ ] 80.2 Sign in as someone who may only **look** at a folder (view access). Open a PDF. *Expect* **Open**, no **Download**, no **Email**, and a sentence saying you can look but not change, download or email. Open a Word or Excel file the same way. *Expect* no way to open it and a sentence saying why.

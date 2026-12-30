@@ -2245,3 +2245,4 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 | PL4 | Planner: company entries with people and equipment, counted in availability (migration 0098) | [`104-filmbill-PL4-company-entries.md`](104-filmbill-PL4-company-entries.md) | _this PR_ | pending |
 | PL5 | Planner: drag tasks and company entries to another day; tray of undated tasks | [`105-filmbill-PL5-planner-drag.md`](105-filmbill-PL5-planner-drag.md) | _this PR_ | pending |
 | RC1b | Receipts: who paid is required, paid-back tick for own money, net from the picked VAT rate, tax advisor views (migration 0100) | [`111-filmbill-RC1b-receipts-paid-back-vat.md`](111-filmbill-RC1b-receipts-paid-back-vat.md) | _this PR_ | pending |
+| RC1c | Receipts: every new upload is virus-scanned (no migration) | [`112-filmbill-RC1c-receipts-virus-scan.md`](112-filmbill-RC1c-receipts-virus-scan.md) | _this PR_ | pending |
