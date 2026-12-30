@@ -705,3 +705,5 @@ export type DeliveryNoteDraft = Schemas['DeliveryNoteDraft']
 
 export type CaldavCalendar = Schemas['CaldavCalendar']
 export type CaldavDiscovered = Schemas['CaldavDiscovered']
+export type CalendarImportEntry = Schemas['CalendarImportEntry']
+export type CalendarImportList = Schemas['CalendarImportList']

@@ -18,6 +18,7 @@ import {
 } from './projects-chrome'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
 import { useT } from '@/components/shared/i18n-provider'
+import { ImportFromCalendar } from '@/components/calendar-sync/import-from-calendar'
 
 /**
  * The project list.
@@ -303,6 +304,15 @@ function NewProjectForm({
       onSubmit={submit}
       className="mt-5 grid gap-3 rounded-md border border-border bg-bg-secondary p-4 sm:grid-cols-2"
     >
+      <div className="sm:col-span-2">
+        <ImportFromCalendar
+          onPick={(entry) => {
+            setName(entry.title)
+            setStartDate(entry.start_date)
+            setEndDate(entry.end_date !== entry.start_date ? entry.end_date : '')
+          }}
+        />
+      </div>
       <label className="text-xs text-text-secondary">
         {t('projects.fName')}
         <Input aria-label={t('projects.newName')} value={name} onChange={(e) => setName(e.target.value)} />

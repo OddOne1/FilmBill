@@ -6597,5 +6597,16 @@
   "cal.busy.lastRead_one": "Busy days read {date}: 1 stretch of busy days.",
   "cal.busy.lastRead_other": "Busy days read {date}: {count} stretches of busy days.",
   "cal.busy.notReadYet": "Not read yet. FilmBill reads this calendar every 15 minutes, or when you press Update now.",
-  "cal.busy.saveFailed": "The choice could not be saved. Try again in a minute."
+  "cal.busy.saveFailed": "The choice could not be saved. Try again in a minute.",
+  "cal.import.open": "Import from calendar",
+  "cal.import.title": "Import from calendar",
+  "cal.import.close": "Close",
+  "cal.import.help": "Your upcoming calendar entries, read now. Choose one to fill in the name and dates below; nothing is saved until you press Create, and FilmBill keeps nothing of what it read.",
+  "cal.import.loading": "Reading your calendars…",
+  "cal.import.failed": "Your calendars could not be read. Try again in a minute.",
+  "cal.import.noneConnected": "No calendar is connected yet.",
+  "cal.import.connectOne": "Connect one under Settings, Calendars",
+  "cal.import.empty": "Nothing is coming up in your calendars in the next four months.",
+  "cal.import.noTitle": "(no title)",
+  "cal.import.use": "Use this"
 }
