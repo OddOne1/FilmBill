@@ -5,7 +5,7 @@
 and when it was last read. Calendars connected before this stay unread (`use_for_busy` false).
 
 Revision ID: 0103_external_busy
-Revises: 0102_calendar_labels
+Revises: 0099_year_plan
 """
 from typing import Sequence, Union
 
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0103_external_busy"
-down_revision: Union[str, Sequence[str], None] = "0102_calendar_labels"
+down_revision: Union[str, Sequence[str], None] = "0099_year_plan"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
