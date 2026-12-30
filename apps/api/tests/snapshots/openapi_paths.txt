@@ -144,6 +144,7 @@ GET /locations/{location_id}/usage
 GET /mail-log
 GET /me/calendar
 GET /me/calendar/connections
+GET /me/calendar/import
 GET /me/crew
 GET /me/notifications
 GET /me/schedule

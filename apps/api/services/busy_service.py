@@ -163,17 +163,37 @@ def _instances(component, start, all_day: bool, window: tuple[date, date], zone:
         return [start]
 
 
-def read_days(
+@dataclass(frozen=True)
+class Occurrence:
+    """One entry on one stretch of days, with what the import list needs and the busy rules ignore."""
+
+    uid: str
+    start: date
+    end: date
+    all_day: bool
+    tentative: bool
+    free: bool
+    title: str
+    location: str
+    #: Local start and end time of a timed entry, in the company's zone ("09:00"); empty for all-day.
+    starts_at: str = ""
+    ends_at: str = ""
+
+
+def occurrences(
     texts: Iterable[str],
     *,
     today: date,
     zone: ZoneInfo,
     ahead_days: int = AHEAD_DAYS,
     behind_days: int = BEHIND_DAYS,
-) -> list[Stretch]:
-    """The busy days in a list of iCalendar texts. Pure: no database, no network."""
+) -> list[Occurrence]:
+    """Every occurrence of every entry in the window, FilmBill's own and cancelled ones left out.
+
+    Pure: no database, no network. `read_days` keeps the days of it, the import list keeps the titles.
+    """
     window = (today - timedelta(days=behind_days), today + timedelta(days=ahead_days))
-    found: list[Stretch] = []
+    found: list[Occurrence] = []
     for text in texts:
         try:
             calendar = Calendar.from_ical(text)
@@ -191,14 +211,14 @@ def read_days(
                 continue
             if str(event.get("STATUS") or "").upper() == "CANCELLED":
                 continue
-            if str(event.get("TRANSP") or "").upper() == "TRANSPARENT":
-                continue
             start = _value(event, "DTSTART")
             if start is None:
                 continue
+            free = str(event.get("TRANSP") or "").upper() == "TRANSPARENT"
             all_day = not isinstance(start, datetime)
             length = _length(event, start, all_day)
             tentative = str(event.get("STATUS") or "").upper() == "TENTATIVE"
+            title, location = str(event.get("SUMMARY") or "").strip(), str(event.get("LOCATION") or "").strip()
             skip = {_key(item, zone) for item in _excluded(event)}
             if event.get("RECURRENCE-ID") is None:
                 skip |= replaced.get(uid, set())
@@ -208,7 +228,30 @@ def read_days(
                 days = _days_of(instance, length, all_day, zone)
                 if days is None or days[1] < window[0] or days[0] > window[1]:
                     continue
-                found.append(Stretch(days[0], days[1], all_day, tentative))
+                starts_at = ends_at = ""
+                if not all_day:
+                    begin = _local(instance, zone)
+                    starts_at, ends_at = begin.strftime("%H:%M"), (begin + length).strftime("%H:%M")
+                found.append(
+                    Occurrence(uid, days[0], days[1], all_day, tentative, free, title, location, starts_at, ends_at)
+                )
+    return found
+
+
+def read_days(
+    texts: Iterable[str],
+    *,
+    today: date,
+    zone: ZoneInfo,
+    ahead_days: int = AHEAD_DAYS,
+    behind_days: int = BEHIND_DAYS,
+) -> list[Stretch]:
+    """The busy days in a list of iCalendar texts. Pure: no database, no network."""
+    found = [
+        Stretch(o.start, o.end, o.all_day, o.tentative)
+        for o in occurrences(texts, today=today, zone=zone, ahead_days=ahead_days, behind_days=behind_days)
+        if not o.free
+    ]
     return found[:MAX_ROWS]
 
 

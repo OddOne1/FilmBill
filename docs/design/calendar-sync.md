@@ -202,3 +202,13 @@ No decision is recorded in SCOPE.md yet; D210 stays "recorded, not built" until 
 
 **Honest limits.** Days, not hours: a person who has a 30-minute entry at noon is busy that day. A calendar that cannot be read keeps its last days (a calendar out of reach is not a free calendar) and says so. The 15-minute delay is the polling interval; there is no read at the moment of booking. Google is read through the same CalDAV address and has not been tried against real Google. The company's time zone decides which day an entry lands on, so a person working across zones sees the company's day. The project and dashboard calendars do not show the busy days.
 
+## 14. CAL4 as built (D372): Import from calendar
+
+**What a person does.** Projects → New project → *Import from calendar*: a list of the next 120 days of their own connected calendars (title, days, time, place, calendar). *Use this* fills in the name and the dates of the form; the person still presses *Create project*.
+
+**What it is not.** Not a sync and not a stored copy: the calendars are read when the panel opens and the answer goes to that screen only. The busy-days table, the audit log and the server log carry no title. It never creates anything by itself.
+
+**Same reader as CAL3.** `busy_service.occurrences` is the one place that turns a calendar's entries into days (repeats, time zones, cancelled and FilmBill's own entries left out); CAL3 keeps the days, CAL4 keeps the titles for the one response. An all-day entry's last day is inclusive here (the calendar's exclusive end is already undone).
+
+**Honest limits.** Only the New project form (not the strips of an existing project yet). The place is shown, not turned into a FilmBill location. A calendar read takes as long as the calendar answers, so the panel shows that it is reading. Google and iCloud are read through the same CalDAV address as for busy days and are not tried against the real services.
+

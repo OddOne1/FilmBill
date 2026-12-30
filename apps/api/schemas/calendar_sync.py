@@ -120,6 +120,32 @@ class CalendarBusyIn(BaseModel):
     tentative_busy: Optional[bool] = None
 
 
+class CalendarImportEntry(BaseModel):
+    """One upcoming entry of one of the person's calendars (CAL4). Read live, never stored."""
+
+    key: str
+    connection_id: uuid.UUID
+    #: The calendar's own name, or its account.
+    calendar: str
+    title: str
+    start_date: dt.date
+    #: Last day, inclusive.
+    end_date: dt.date
+    all_day: bool
+    #: "09:00" in the company's time zone; empty for an all-day entry.
+    starts_at: str
+    ends_at: str
+    location: str
+
+
+class CalendarImportList(BaseModel):
+    entries: list[CalendarImportEntry]
+    #: A sentence for each calendar that could not be read, so the list is not taken for the whole.
+    problems: list[str]
+    #: How many calendars the person has connected (none: the screen says how to connect one).
+    calendars: int
+
+
 class SyncQueued(BaseModel):
     queued: bool
 

@@ -594,3 +594,12 @@ Before you start: a calendar connected as in section 85, a crew contact of yours
 - [ ] 86.6 Untick "Show in FilmBill when I am busy". *Expect* the warning is gone at once and the two other ticks are dead with a sentence saying why.
 - [ ] 86.7 Delete the app password at appleid.apple.com, **Update now**. *Expect* the calendar shows it needs a new password, and the busy part says it could not read (the last days stay until you reconnect).
 
+## 87. Import from calendar (new, 2026-12-30)
+Before you start: a calendar connected (section 85) with an upcoming appointment, in the Calendar app, a few weeks ahead.
+- [ ] 87.1 Projects → **New project**. *Expect* a button **Import from calendar** at the top of the form.
+- [ ] 87.2 Click it. *Expect* your upcoming entries, nearest first, each with title, days (and times for a timed entry), place and the calendar's name. FilmBill's own project phases are **not** in the list.
+- [ ] 87.3 Click **Use this** on one. *Expect* the panel closes, the name and the dates are filled in, nothing is created yet. Change the name if you like and press **Create project**: the project exists with those dates.
+- [ ] 87.4 A one-day entry: *Expect* the end date stays empty. A three-day all-day entry: *Expect* start and end are its first and last day (not the day after).
+- [ ] 87.5 Without any connected calendar: *Expect* "No calendar is connected yet." with a link to Settings, Calendars.
+- [ ] 87.6 Make one connected calendar fail (delete its app password, then open Import). *Expect* a sentence naming that calendar, and the entries of the others are still listed.
+
