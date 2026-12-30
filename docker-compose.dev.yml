@@ -161,7 +161,7 @@ services:
       - clamav_db:/var/lib/clamav
     restart: unless-stopped
 
-  # Weather for call sheets (D372): our own copy of Open-Meteo (AGPL-3.0, weather
+  # Weather for call sheets (D373): our own copy of Open-Meteo (AGPL-3.0, weather
   # data CC BY 4.0), because their free hosted API is for non-commercial use only.
   # It downloads just the parts of the forecast it is asked about from their public
   # storage and keeps at most CACHE_SIZE of them on disk. NO PUBLISHED PORT: only

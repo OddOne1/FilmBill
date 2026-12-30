@@ -7640,6 +7640,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/calendar/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Import List
+         * @description The upcoming entries of the person's own connected calendars, to bring one into a new project (CAL4).
+         *
+         *     Read live; titles are shown and nothing is stored. Needs the right to add a project.
+         */
+        get: operations["import_list_me_calendar_import_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/crew": {
         parameters: {
             query?: never;
@@ -16294,6 +16316,50 @@ export interface components {
             created_at: string;
             /** Last Fetched At */
             last_fetched_at?: string | null;
+        };
+        /**
+         * CalendarImportEntry
+         * @description One upcoming entry of one of the person's calendars (CAL4). Read live, never stored.
+         */
+        CalendarImportEntry: {
+            /** All Day */
+            all_day: boolean;
+            /** Calendar */
+            calendar: string;
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Ends At */
+            ends_at: string;
+            /** Key */
+            key: string;
+            /** Location */
+            location: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Starts At */
+            starts_at: string;
+            /** Title */
+            title: string;
+        };
+        /** CalendarImportList */
+        CalendarImportList: {
+            /** Calendars */
+            calendars: number;
+            /** Entries */
+            entries: components["schemas"]["CalendarImportEntry"][];
+            /** Problems */
+            problems: string[];
         };
         /** CalendarProjectChoice */
         CalendarProjectChoice: {
@@ -45062,6 +45128,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalendarSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_list_me_calendar_import_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarImportList"];
                 };
             };
             /** @description Validation Error */

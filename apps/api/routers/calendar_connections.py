@@ -26,10 +26,12 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..core import i18n
 from ..database import get_db
-from ..middleware.company import NOT_FOUND_DETAIL, Membership, current_membership
+from ..middleware.company import NOT_FOUND_DETAIL, Membership, current_membership, require
 from ..models.calendar_sync import CalendarConnection, CalendarEventLink, ExternalBusy
 from ..schemas.calendar_sync import (
     CalendarBusyIn,
+    CalendarImportEntry,
+    CalendarImportList,
     CalendarConnectionOut,
     CalendarConnections,
     CaldavCalendar,
@@ -40,7 +42,7 @@ from ..schemas.calendar_sync import (
     GoogleStart,
     SyncQueued,
 )
-from ..services import audit, busy_service
+from ..services import audit, busy_service, calendar_import_service
 from ..services import calendar_feed_service as feed
 from ..services import calendar_push_service  # noqa: F401 - importing it installs the commit listener (see below)
 from ..services import caldav_discovery, google_oauth, redis_service
@@ -203,6 +205,33 @@ def sync_now(
             detail="This calendar needs to be connected again before FilmBill can update it.",
         )
     return SyncQueued(queued=_queue_sync(str(row.id)))
+
+
+#: Reading somebody's calendar over the network on every request: thirty looks in ten minutes is plenty.
+_IMPORT_LIMIT = 30
+_IMPORT_WINDOW = 600
+
+
+@router.get("/me/calendar/import", response_model=CalendarImportList)
+def import_list(
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(require("projects.edit")),
+):
+    """The upcoming entries of the person's own connected calendars, to bring one into a new project (CAL4).
+
+    Read live; titles are shown and nothing is stored. Needs the right to add a project.
+    """
+    allowed, _ = redis_service.check_rate_limit(str(membership.user.id), "calendar_import", _IMPORT_LIMIT, _IMPORT_WINDOW)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many tries. Wait a few minutes and try again."
+        )
+    found = calendar_import_service.list_upcoming(db, membership.company_id, membership.user.id)
+    return CalendarImportList(
+        entries=[CalendarImportEntry(**vars(entry)) for entry in found.entries],
+        problems=found.problems,
+        calendars=found.calendars,
+    )
 
 
 @router.patch("/me/calendar/connections/{connection_id}", response_model=CalendarConnectionOut)

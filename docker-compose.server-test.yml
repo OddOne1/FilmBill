@@ -91,7 +91,7 @@ x-api-env: &api_env
   # public ones behind it. Mathias, 2026-12-10: open source or self-built.
   OVERPASS_URLS: ${OVERPASS_URLS:-http://overpass/api/interpreter,https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter}
   NOMINATIM_URL: ${NOMINATIM_URL:-https://nominatim.openstreetmap.org/reverse}
-  # D372: the weather on call sheets comes from our own Open-Meteo (service `open-meteo`).
+  # D373: the weather on call sheets comes from our own Open-Meteo (service `open-meteo`).
   # An empty WEATHER_URL= in .env.server-test switches the weather off.
   WEATHER_URL: ${WEATHER_URL-http://open-meteo:8080/v1/forecast}
   # Mail goes to Mailpit, in this stack, and leaves the server never.
@@ -287,7 +287,7 @@ services:
       - ${DATA_DIR}/clamav:/var/lib/clamav
     restart: unless-stopped
 
-  # Weather for call sheets (D372): our own copy of Open-Meteo (AGPL-3.0, weather
+  # Weather for call sheets (D373): our own copy of Open-Meteo (AGPL-3.0, weather
   # data CC BY 4.0), because their free hosted API is for non-commercial use only.
   # It downloads just the parts of the forecast it is asked about from their public
   # storage and keeps at most CACHE_SIZE of them on disk. NO PUBLISHED PORT: only
