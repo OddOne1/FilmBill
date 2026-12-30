@@ -126,6 +126,7 @@ celery_app.conf.update(
         "calendar_push.sync_connection": {"queue": "maintenance"},
         "calendar_push.run_all": {"queue": "maintenance"},
         "calendar_push.cleanup": {"queue": "maintenance"},
+        "calendar_busy.run_all": {"queue": "maintenance"},
         # CL1: an approved call sheet takes effect (delayed task) and the net under it.
         "callsheet_approvals.run": {"queue": "maintenance"},
         "callsheet_approvals.run_due": {"queue": "maintenance"},
@@ -189,6 +190,13 @@ celery_app.conf.beat_schedule = {
         "task": "calendar_push.run_all",
         "schedule": 300.0,
         "options": {"expires": 280},
+    },
+    # CAL3: every calendar that is read for busy days, every 15 minutes (Mathias: a delay in this
+    # direction is acceptable). "Update now" and a new connection read at once.
+    "calendar-busy-run-all": {
+        "task": "calendar_busy.run_all",
+        "schedule": 900.0,
+        "options": {"expires": 840},
     },
     # CL1: approved call sheets. The delayed task of each approval does the work; this run
     # is the net under it (a task lost in a restart) every five minutes.

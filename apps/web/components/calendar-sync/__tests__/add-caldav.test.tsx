@@ -41,6 +41,7 @@ import type { CalendarConnection, CalendarConnections } from '@/types'
 const made: CalendarConnection = {
   id: 'c9', provider: 'caldav', account: 'me@icloud.example', label: 'Dreh', status: 'active',
   last_error: null, last_synced_at: null, entries: 0,
+  use_for_busy: true, all_day_busy: true, tentative_busy: true, busy_synced_at: null, busy_error: null, busy_entries: 0,
 }
 
 beforeEach(() => {

@@ -291,6 +291,7 @@ PATCH /invoices/{doc_id}/adjustments/{adjustment_id}
 PATCH /invoices/{doc_id}/groups/{group_id}
 PATCH /invoices/{doc_id}/lines/{line_id}
 PATCH /locations/{location_id}
+PATCH /me/calendar/connections/{connection_id}
 PATCH /parties/{party_id}
 PATCH /parties/{party_id}/crew-roles/{role_id}
 PATCH /parties/{party_id}/tax-ids/{tax_id_id}

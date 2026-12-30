@@ -834,6 +834,7 @@ CASES: dict[str, object] = {
         "body": {"username": "me", "password": "pw", "calendar_url": "https://cal.example/dav/me/work/", "name": "Work"}
     },
     "POST /me/calendar/connections/{connection_id}/credentials": {"body": {"password": "pw"}},
+    "PATCH /me/calendar/connections/{connection_id}": {"body": {"use_for_busy": False}},
     "POST /me/calendar/connections/{connection_id}/sync": {"body": None},
     "DELETE /me/calendar/connections/{connection_id}": {"body": None},
     "GET /projects/{project_id}/calendar-sync": {"body": None},

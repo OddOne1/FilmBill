@@ -14,10 +14,15 @@ redis==5.1.0
 httpx==0.28.1
 pytest==8.4.2
 pytest-asyncio==0.26.0
-# TESTS ONLY: reads the calendar feed back with a parser that is not ours, so a
+# Reads the entries of a person's own calendar (services/busy_service.py, CAL3) and,
+# in the tests, reads the calendar feed back with a parser that is not ours, so a
 # mistake in services/ics.py is not marked right by the code that made it
 # (CLAUDE.md 17b). BSD-2-Clause; see docs/licences.md.
 icalendar==7.3.3
+# Repeats of a recurring calendar entry (RRULE) for the busy days (CAL3). Already
+# installed through celery and icalendar; declared because production code imports it.
+# Apache-2.0 / BSD dual licence; see docs/licences.md.
+python-dateutil==2.9.0.post0
 # TESTS ONLY: a real CalDAV server (run as its own process, never imported) for
 # the calendar push to write into, so the CalDAV client is checked against an
 # independent implementation of RFC 4791 and not against a double of our own.

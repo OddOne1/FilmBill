@@ -2248,3 +2248,4 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 | RC1b | Receipts: who paid is required, paid-back tick for own money, net from the picked VAT rate, tax advisor views (migration 0100) | [`111-filmbill-RC1b-receipts-paid-back-vat.md`](111-filmbill-RC1b-receipts-paid-back-vat.md) | _this PR_ | pending |
 | CAL2b | CalDAV connect screen: iCloud, Nextcloud, other (discovery, address guard, new password; migration 0102) | [`121-filmbill-CAL2b-caldav-connect.md`](121-filmbill-CAL2b-caldav-connect.md) | _this PR_ | pending |
 | RC1c | Receipts: every new upload is virus-scanned (no migration) | [`112-filmbill-RC1c-receipts-virus-scan.md`](112-filmbill-RC1c-receipts-virus-scan.md) | _this PR_ | pending |
+| CAL3 | Busy times from a person's own calendar, shown as a warning when booking them (migration 0103) | [`122-filmbill-CAL3-busy-times.md`](122-filmbill-CAL3-busy-times.md) | _this PR_ | pending |

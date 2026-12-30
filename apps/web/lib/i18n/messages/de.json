@@ -6847,5 +6847,14 @@
   "cal.caldav.chooseOne": "Wählen Sie einen Kalender, um fortzufahren.",
   "cal.caldav.connect": "Diesen Kalender verbinden",
   "cal.caldav.back": "Zurück",
-  "cal.caldav.connectFailed": "Der Kalender konnte nicht verbunden werden. Versuchen Sie es in einer Minute noch einmal."
+  "cal.caldav.connectFailed": "Der Kalender konnte nicht verbunden werden. Versuchen Sie es in einer Minute noch einmal.",
+  "cal.busy.use": "In FilmBill anzeigen, wann ich in diesem Kalender beschäftigt bin",
+  "cal.busy.help": "FilmBill liest nur die Tage, nie Titel, Orte oder Gäste. Wer Sie an einem Tag bucht, an dem Sie hier beschäftigt sind, sieht eine Warnung. Die Buchung bleibt trotzdem möglich.",
+  "cal.busy.allDay": "Ganztägige Einträge (Feiertage, Geburtstage) zählen als beschäftigt",
+  "cal.busy.tentative": "Vorläufige Einträge zählen als beschäftigt",
+  "cal.busy.needsOn": "Schalten Sie die erste Option ein, um zu wählen, was zählt.",
+  "cal.busy.lastRead_one": "Belegte Tage gelesen am {date}: 1 Zeitraum belegter Tage.",
+  "cal.busy.lastRead_other": "Belegte Tage gelesen am {date}: {count} Zeiträume belegter Tage.",
+  "cal.busy.notReadYet": "Noch nicht gelesen. FilmBill liest diesen Kalender alle 15 Minuten oder wenn Sie auf Jetzt aktualisieren drücken.",
+  "cal.busy.saveFailed": "Die Auswahl konnte nicht gespeichert werden. Versuchen Sie es in einer Minute noch einmal."
 }

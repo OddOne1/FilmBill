@@ -584,3 +584,13 @@ Before you start for iCloud: make an **app-specific password**: https://appleid.
 - [ ] 85.7 In appleid.apple.com delete the app password, **Update now**. *Expect* **Needs to be connected again** with a **New password** field; make a new app password, enter it, **Save new password**. *Expect* the same calendar is active again, no second one in the list.
 - [ ] 85.8 Nextcloud (later): kind Nextcloud, address like https://cloud.example.com, user name, app password (Settings → Security → Devices & sessions). A Nextcloud inside the LAN needs `CALDAV_ALLOW_PRIVATE_HOSTS=true` in `.env.server-test`; without it the screen says the address is inside a private network.
 
+## 86. Busy days from my own calendar (new, 2026-12-30)
+Before you start: a calendar connected as in section 85, a crew contact of yours that is linked to your login (Contacts, your own contact, "linked to a login"), and a strip in a project.
+- [ ] 86.1 Settings → Calendars → Connected calendars. *Expect* under each calendar a box "Show in FilmBill when I am busy in this calendar" (ticked for a calendar you connected just now), the sentence that FilmBill reads only the days, and two more ticks (all-day, tentative), both ticked.
+- [ ] 86.2 Put an appointment into that calendar on a day the strip covers (in the Calendar app on the phone). Click **Update now**, wait a minute, reload. *Expect* "Busy days read … 1 stretch of busy days".
+- [ ] 86.3 Open the strip's crew list and book your own contact. *Expect* the booking goes through and a warning reads "<you> has another entry in their calendar on <date>. Check with them before booking, or untick those days." The title of your appointment is nowhere.
+- [ ] 86.4 Untick "Tentative entries count as busy", make the appointment tentative in the calendar app. *Expect* after the next read no warning. Same for an all-day entry and "All-day entries".
+- [ ] 86.5 Look at your calendar: FilmBill's own entries (project phases) are **not** counted as busy (booking a day inside a project phase gives no calendar warning by itself).
+- [ ] 86.6 Untick "Show in FilmBill when I am busy". *Expect* the warning is gone at once and the two other ticks are dead with a sentence saying why.
+- [ ] 86.7 Delete the app password at appleid.apple.com, **Update now**. *Expect* the calendar shows it needs a new password, and the busy part says it could not read (the last days stay until you reconnect).
+

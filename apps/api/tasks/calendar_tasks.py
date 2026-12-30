@@ -18,6 +18,7 @@ SYNC_COMPANY_NAME = "calendar_push.sync_company"
 SYNC_CONNECTION_NAME = "calendar_push.sync_connection"
 RUN_ALL_NAME = "calendar_push.run_all"
 CLEANUP_NAME = "calendar_push.cleanup"
+BUSY_RUN_ALL_NAME = "calendar_busy.run_all"
 
 
 @shared_task(name=SYNC_COMPANY_NAME)
@@ -51,11 +52,35 @@ def sync_connection_task(connection_id: str) -> dict:
         if row is None:
             return {"found": False}
         result = push.sync_connection(db, row)
+        _read_busy(db, row)
     finally:
         db.close()
     if result.remaining:
         sync_connection_task.apply_async(args=[connection_id], countdown=5)
     return {"found": True, "remaining": result.remaining, "status": result.status}
+
+
+def _read_busy(db, row) -> None:
+    """After the push: read the calendar's busy days (CAL3). A failure is kept on the connection, not raised."""
+    from ..services import busy_service
+
+    try:
+        busy_service.refresh_connection(db, row)
+    except Exception:  # noqa: BLE001 - the push already succeeded or failed on its own terms
+        logger.exception("calendar_busy: reading %s failed", row.id)
+        db.rollback()
+
+
+@shared_task(name=BUSY_RUN_ALL_NAME)
+def busy_run_all() -> int:
+    from ..database import SessionLocal
+    from ..services import busy_service
+
+    db = SessionLocal()
+    try:
+        return busy_service.refresh_all(db)
+    finally:
+        db.close()
 
 
 @shared_task(name=RUN_ALL_NAME)

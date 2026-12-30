@@ -169,6 +169,7 @@ def test_the_schedule_is_exactly_what_is_meant_to_be_scheduled(celery_app):
     """
     assert set(celery_app.conf.beat_schedule) == {
         "tax-id-checks-run-due", "mail-log-prune", "recurring-invoices-run-due", "calendar-push-run-all",
+        "calendar-busy-run-all",
         "callsheet-approvals-run-due",
         "task-digest-run-due", "vault-expiry-run",
     }

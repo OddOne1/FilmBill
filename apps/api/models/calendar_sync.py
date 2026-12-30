@@ -20,7 +20,7 @@ import uuid
 from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -130,6 +130,38 @@ class CalendarConnection(CompanyScoped, Base):
     last_error: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     last_synced_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    #: CAL3: FilmBill also reads when the person is busy in this calendar (days only, never titles).
+    #: Off for calendars connected before this existed: nobody's calendar is read without their say.
+    use_for_busy: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    #: All-day entries (birthdays, holidays) count as busy. Both switches default on (Mathias, 2026-12-12).
+    all_day_busy: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    #: Tentative entries count as busy.
+    tentative_busy: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    busy_synced_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    #: A short sentence when the last read failed; empty when it worked.
+    busy_error: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+
+
+class ExternalBusy(CompanyScoped, Base):
+    """One stretch of days a person is busy in their own calendar (CAL3).
+
+    Days only: no title, no place, no guests. Replaced wholesale for a connection
+    each time its calendar is read, and gone with the connection. The two flags
+    are kept so the person's switches (all-day counts, tentative counts) apply
+    when the rows are read, without another trip to the calendar.
+    """
+
+    __tablename__ = "external_busy"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("calendar_connections.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: First and last busy day (both inclusive), in the company's time zone.
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    all_day: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    tentative: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
 
 
 class CalendarEventLink(Base):

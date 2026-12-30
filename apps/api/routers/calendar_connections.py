@@ -27,8 +27,9 @@ from ..config import settings
 from ..core import i18n
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL, Membership, current_membership
-from ..models.calendar_sync import CalendarConnection, CalendarEventLink
+from ..models.calendar_sync import CalendarConnection, CalendarEventLink, ExternalBusy
 from ..schemas.calendar_sync import (
+    CalendarBusyIn,
     CalendarConnectionOut,
     CalendarConnections,
     CaldavCalendar,
@@ -39,7 +40,7 @@ from ..schemas.calendar_sync import (
     GoogleStart,
     SyncQueued,
 )
-from ..services import audit
+from ..services import audit, busy_service
 from ..services import calendar_feed_service as feed
 from ..services import calendar_push_service  # noqa: F401 - importing it installs the commit listener (see below)
 from ..services import caldav_discovery, google_oauth, redis_service
@@ -77,10 +78,18 @@ def _out(db: Session, rows: list[CalendarConnection]) -> list[CalendarConnection
         .group_by(CalendarEventLink.connection_id)
         .all()
     ) if rows else {}
+    stretches = dict(
+        db.query(ExternalBusy.connection_id, func.count(ExternalBusy.id))
+        .filter(ExternalBusy.connection_id.in_([r.id for r in rows]))
+        .group_by(ExternalBusy.connection_id)
+        .all()
+    ) if rows else {}
     return [
         CalendarConnectionOut(
             id=r.id, provider=r.provider, account=r.account, label=r.label, status=r.status, last_error=r.last_error,
             last_synced_at=r.last_synced_at, entries=int(counts.get(r.id, 0)),
+            use_for_busy=r.use_for_busy, all_day_busy=r.all_day_busy, tentative_busy=r.tentative_busy,
+            busy_synced_at=r.busy_synced_at, busy_error=r.busy_error, busy_entries=int(stretches.get(r.id, 0)),
         )
         for r in rows
     ]
@@ -153,7 +162,7 @@ def google_callback(
         row = CalendarConnection(
             company_id=membership.company_id, user_id=membership.user.id, provider="google",
             account=got.email, calendar_url=url, secret_enc=encrypt_secret(got.refresh_token),
-            language=started.language,
+            language=started.language, use_for_busy=True,
         )
         db.add(row)
         db.flush()
@@ -194,6 +203,36 @@ def sync_now(
             detail="This calendar needs to be connected again before FilmBill can update it.",
         )
     return SyncQueued(queued=_queue_sync(str(row.id)))
+
+
+@router.patch("/me/calendar/connections/{connection_id}", response_model=CalendarConnectionOut)
+def choose_busy(
+    connection_id: str,
+    body: CalendarBusyIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(current_membership),
+):
+    """Whether FilmBill reads when this person is busy in this calendar, and what counts as busy (CAL3)."""
+    row = _own(db, membership, connection_id)
+    before = {"use_for_busy": row.use_for_busy, "all_day_busy": row.all_day_busy, "tentative_busy": row.tentative_busy}
+    for name in before:
+        value = getattr(body, name)
+        if value is not None:
+            setattr(row, name, value)
+    after = {"use_for_busy": row.use_for_busy, "all_day_busy": row.all_day_busy, "tentative_busy": row.tentative_busy}
+    if after != before:
+        audit.record(
+            db, audit.actor_from(request, membership=membership), row, "calendar.busy_changed",
+            before=before, after=after,
+        )
+    switched_on = after["use_for_busy"] and not before["use_for_busy"]
+    if before["use_for_busy"] and not after["use_for_busy"]:
+        busy_service.forget(db, row)
+    db.commit()
+    if switched_on:
+        _queue_sync(str(row.id))
+    return _out(db, [row])[0]
 
 
 @router.delete("/me/calendar/connections/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -286,7 +325,7 @@ def connect_caldav(
         row = CalendarConnection(
             company_id=membership.company_id, user_id=membership.user.id, provider="caldav", account=username,
             calendar_url=url, secret_enc=encrypt_secret(body.password), label=(body.name or "").strip() or None,
-            language=feed.normal_language(i18n.current_language()),
+            language=feed.normal_language(i18n.current_language()), use_for_busy=True,
         )
         db.add(row)
         db.flush()

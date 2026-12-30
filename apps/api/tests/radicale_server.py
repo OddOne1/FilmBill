@@ -110,3 +110,13 @@ class Radicale:
         with self._client() as client:
             response = client.put(f"{url}{uid}.ics", content=ics.encode(), headers={"Content-Type": "text/calendar"})
         assert response.status_code in (201, 204), response.text
+
+    def put_event(self, url: str, uid: str, lines: list[str]) -> None:
+        """An entry somebody else wrote, with exactly the properties given (one line each)."""
+        body = "\r\n".join(
+            ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//someone else//EN", "BEGIN:VEVENT", f"UID:{uid}",
+             "DTSTAMP:20260101T000000Z", *lines, "END:VEVENT", "END:VCALENDAR", ""]
+        )
+        with self._client() as client:
+            response = client.put(f"{url}{uid}.ics", content=body.encode(), headers={"Content-Type": "text/calendar"})
+        assert response.status_code in (201, 204), response.text

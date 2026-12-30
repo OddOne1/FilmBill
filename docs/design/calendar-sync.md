@@ -190,3 +190,15 @@ No decision is recorded in SCOPE.md yet; D210 stays "recorded, not built" until 
 
 **Not checked against real iCloud** in the build: its answers are played from the known shape, the engine and discovery run against a real Radicale server. The first real iCloud connection is checklist section 85.
 
+## 13. CAL3 as built (D371): busy days from a connected calendar
+
+**What happens.** Every connected calendar whose person switched *show when I am busy* on is read: after each push, on "Update now", and every 15 minutes (beat `calendar_busy.run_all`, queue `maintenance`). One CalDAV `calendar-query` with a time range of today minus 3 days to plus 180 days; the server's answer is parsed with `icalendar`; repeats (`RRULE`, with `EXDATE` and edited copies that name the repeat they replace) are worked out by FilmBill with `dateutil` in the entry's own zone; each entry becomes first and last day in the **company's time zone**. Only days are kept (`external_busy`), replaced as a whole per connection on every successful read.
+
+**What does not count.** *Free* entries (`TRANSP:TRANSPARENT`), cancelled ones, and everything FilmBill wrote itself (UID ends `@filmbill`). The last one matters: a calendar that FilmBill pushes into is a calendar FilmBill reads, and without it every booking would clash with itself; a test pushes into a real server and reads the same server back.
+
+**Switches.** Per connection: read at all (on for calendars connected after this, off for older ones), all-day counts, tentative counts. The last two are applied when the days are asked for, not when they are read, so a change acts at once.
+
+**Where the warning shows.** `crew_assignment_service.occupations` adds the days as "not available, reason busy in their own calendar"; the booking route, the clash list on a strip and the availability view all read it, so they agree. The text names the person and the day, never the entry. Warn, never block.
+
+**Honest limits.** Days, not hours: a person who has a 30-minute entry at noon is busy that day. A calendar that cannot be read keeps its last days (a calendar out of reach is not a free calendar) and says so. The 15-minute delay is the polling interval; there is no read at the moment of booking. Google is read through the same CalDAV address and has not been tried against real Google. The company's time zone decides which day an entry lands on, so a person working across zones sees the company's day. The project and dashboard calendars do not show the busy days.
+
