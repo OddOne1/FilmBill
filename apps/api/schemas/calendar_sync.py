@@ -87,15 +87,15 @@ class CalendarConnectionOut(BaseModel):
     #: Entries FilmBill has written to this calendar.
     entries: int
     #: CAL3: FilmBill also reads when the person is busy here (days only, never titles).
-    use_for_busy: bool = False
+    use_for_busy: bool
     #: All-day entries count as busy; tentative entries count as busy.
-    all_day_busy: bool = True
-    tentative_busy: bool = True
+    all_day_busy: bool
+    tentative_busy: bool
     busy_synced_at: Optional[dt.datetime] = None
     #: A sentence when the last read failed.
     busy_error: Optional[str] = None
     #: How many stretches of busy days FilmBill is holding for this calendar.
-    busy_entries: int = 0
+    busy_entries: int
 
     model_config = ConfigDict(from_attributes=True)
 

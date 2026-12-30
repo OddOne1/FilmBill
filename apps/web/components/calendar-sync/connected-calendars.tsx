@@ -103,6 +103,23 @@ export function ConnectedCalendars() {
     }
   }
 
+  async function chooseBusy(
+    row: CalendarConnection,
+    change: { use_for_busy?: boolean; all_day_busy?: boolean; tentative_busy?: boolean },
+  ) {
+    setBusy(row.id)
+    setError(null)
+    setNotice(null)
+    try {
+      await api.patch(`/me/calendar/connections/${row.id}`, change)
+      await load()
+    } catch (err) {
+      setError(failure(err, t('cal.busy.saveFailed')))
+    } finally {
+      setBusy(null)
+    }
+  }
+
   async function disconnect(row: CalendarConnection) {
     setBusy(row.id)
     setError(null)
@@ -178,6 +195,59 @@ export function ConnectedCalendars() {
                   {row.last_error}
                 </p>
               )}
+
+              <div className="space-y-1 rounded-md bg-bg-tertiary p-2" data-testid="cal-busy">
+                <label className="flex items-center gap-2 text-sm text-text-primary">
+                  <input
+                    type="checkbox"
+                    checked={row.use_for_busy}
+                    disabled={busy === row.id}
+                    onChange={(e) => void chooseBusy(row, { use_for_busy: e.target.checked })}
+                    data-testid="cal-busy-use"
+                  />
+                  {t('cal.busy.use')}
+                </label>
+                <p className="text-xs text-text-tertiary">{t('cal.busy.help')}</p>
+                <div className="ml-6 space-y-1">
+                  <label className="flex items-center gap-2 text-sm text-text-primary">
+                    <input
+                      type="checkbox"
+                      checked={row.all_day_busy}
+                      disabled={!row.use_for_busy || busy === row.id}
+                      onChange={(e) => void chooseBusy(row, { all_day_busy: e.target.checked })}
+                      data-testid="cal-busy-allday"
+                    />
+                    {t('cal.busy.allDay')}
+                  </label>
+                  <label className="flex items-center gap-2 text-sm text-text-primary">
+                    <input
+                      type="checkbox"
+                      checked={row.tentative_busy}
+                      disabled={!row.use_for_busy || busy === row.id}
+                      onChange={(e) => void chooseBusy(row, { tentative_busy: e.target.checked })}
+                      data-testid="cal-busy-tentative"
+                    />
+                    {t('cal.busy.tentative')}
+                  </label>
+                  {!row.use_for_busy && (
+                    <p className="text-xs text-text-tertiary" data-testid="cal-busy-needs-on">
+                      {t('cal.busy.needsOn')}
+                    </p>
+                  )}
+                </div>
+                {row.use_for_busy && row.busy_error && (
+                  <p className="text-xs text-status-warning" data-testid="cal-busy-error">
+                    {row.busy_error}
+                  </p>
+                )}
+                {row.use_for_busy && !row.busy_error && (
+                  <p className="text-xs text-text-tertiary" data-testid="cal-busy-state">
+                    {row.busy_synced_at
+                      ? t('cal.busy.lastRead', { date: new Date(row.busy_synced_at).toLocaleString(), count: row.busy_entries })
+                      : t('cal.busy.notReadYet')}
+                  </p>
+                )}
+              </div>
 
               {leaving === row.id ? (
                 <div className="space-y-2 rounded-md border border-border p-3" data-testid="cal-conn-leave">

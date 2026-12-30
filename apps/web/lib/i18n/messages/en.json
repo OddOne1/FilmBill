@@ -6513,5 +6513,14 @@
   "cal.caldav.chooseOne": "Choose one calendar to continue.",
   "cal.caldav.connect": "Connect this calendar",
   "cal.caldav.back": "Back",
-  "cal.caldav.connectFailed": "The calendar could not be connected. Try again in a minute."
+  "cal.caldav.connectFailed": "The calendar could not be connected. Try again in a minute.",
+  "cal.busy.use": "Show in FilmBill when I am busy in this calendar",
+  "cal.busy.help": "FilmBill reads only the days, never the titles, places or guests. When someone books you on a day that is busy here, they see a warning. They can still book you.",
+  "cal.busy.allDay": "All-day entries (holidays, birthdays) count as busy",
+  "cal.busy.tentative": "Tentative entries count as busy",
+  "cal.busy.needsOn": "Switch on the first option to choose what counts.",
+  "cal.busy.lastRead_one": "Busy days read {date}: 1 stretch of busy days.",
+  "cal.busy.lastRead_other": "Busy days read {date}: {count} stretches of busy days.",
+  "cal.busy.notReadYet": "Not read yet. FilmBill reads this calendar every 15 minutes, or when you press Update now.",
+  "cal.busy.saveFailed": "The choice could not be saved. Try again in a minute."
 }

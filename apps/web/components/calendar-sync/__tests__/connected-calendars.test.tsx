@@ -46,6 +46,12 @@ function row(overrides: Partial<CalendarConnection> = {}): CalendarConnection {
     last_error: null,
     last_synced_at: '2026-12-13T10:00:00Z',
     entries: 12,
+    use_for_busy: true,
+    all_day_busy: true,
+    tentative_busy: true,
+    busy_synced_at: '2026-12-13T10:05:00Z',
+    busy_error: null,
+    busy_entries: 3,
     ...overrides,
   }
 }
@@ -159,5 +165,62 @@ describe('Connected calendars', () => {
     )
     expect(await screen.findByText('Verbundene Kalender')).toBeInTheDocument()
     expect(await screen.findByTestId('cal-conn-status')).toHaveTextContent('Verbunden')
+  })
+})
+
+describe('Reading when I am busy (CAL3)', () => {
+  const listOf = (overrides: Partial<CalendarConnection>): CalendarConnections => ({
+    connections: [row({ provider: 'caldav', ...overrides })],
+    google_available: true,
+    google_redirect_uri: 'https://x/cb',
+  })
+
+  it('says what is read, what it never reads, and when it last looked', async () => {
+    vi.mocked(api.get).mockResolvedValue(listOf({}) as never)
+    render(<ConnectedCalendars />)
+    const box = await screen.findByTestId('cal-busy')
+    expect(within(box).getByTestId('cal-busy-use')).toBeChecked()
+    expect(box).toHaveTextContent('never the titles, places or guests')
+    expect(within(box).getByTestId('cal-busy-state')).toHaveTextContent('3 stretches of busy days')
+    expect(within(box).getByTestId('cal-busy-allday')).toBeChecked()
+    expect(within(box).getByTestId('cal-busy-tentative')).toBeChecked()
+  })
+
+  it('a choice is sent as one change and the list is read again', async () => {
+    vi.mocked(api.get).mockResolvedValue(listOf({}) as never)
+    vi.mocked(api.patch).mockResolvedValue({} as never)
+    render(<ConnectedCalendars />)
+    const box = await screen.findByTestId('cal-busy')
+    fireEvent.click(within(box).getByTestId('cal-busy-allday'))
+    await waitFor(() =>
+      expect(api.patch).toHaveBeenCalledWith('/me/calendar/connections/c1', { all_day_busy: false }),
+    )
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.length).toBeGreaterThan(1))
+  })
+
+  it('with reading switched off the two choices are dead and the sentence beside them says why', async () => {
+    vi.mocked(api.get).mockResolvedValue(listOf({ use_for_busy: false, busy_synced_at: null, busy_entries: 0 }) as never)
+    render(<ConnectedCalendars />)
+    const box = await screen.findByTestId('cal-busy')
+    expect(within(box).getByTestId('cal-busy-allday')).toBeDisabled()
+    expect(within(box).getByTestId('cal-busy-tentative')).toBeDisabled()
+    expect(within(box).getByTestId('cal-busy-needs-on')).toHaveTextContent('Switch on the first option')
+    expect(within(box).queryByTestId('cal-busy-state')).toBeNull()
+  })
+
+  it('a calendar that could not be read says so instead of "nothing busy"', async () => {
+    vi.mocked(api.get).mockResolvedValue(
+      listOf({ busy_error: 'The calendar could not be read just now. FilmBill keeps what it saw last and tries again soon.' }) as never,
+    )
+    render(<ConnectedCalendars />)
+    const box = await screen.findByTestId('cal-busy')
+    expect(within(box).getByTestId('cal-busy-error')).toHaveTextContent('could not be read just now')
+    expect(within(box).queryByTestId('cal-busy-state')).toBeNull()
+  })
+
+  it('a calendar not read yet says it will be', async () => {
+    vi.mocked(api.get).mockResolvedValue(listOf({ busy_synced_at: null, busy_entries: 0 }) as never)
+    render(<ConnectedCalendars />)
+    expect(await screen.findByTestId('cal-busy-state')).toHaveTextContent('Not read yet')
   })
 })

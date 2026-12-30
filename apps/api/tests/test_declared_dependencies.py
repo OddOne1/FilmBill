@@ -111,6 +111,7 @@ LOCAL |= _repo_scripts()
 # import name -> distribution name, where pip's name differs.
 ALIAS = {
     "PIL": "pillow",
+    "dateutil": "python-dateutil",
     "dotenv": "python-dotenv",
     "email_validator": "email-validator",
     "jose": "python-jose",

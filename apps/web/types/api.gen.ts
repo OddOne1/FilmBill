@@ -7537,7 +7537,11 @@ export interface paths {
         delete: operations["disconnect_me_calendar_connections__connection_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Choose Busy
+         * @description Whether FilmBill reads when this person is busy in this calendar, and what counts as busy (CAL3).
+         */
+        patch: operations["choose_busy_me_calendar_connections__connection_id__patch"];
         trace?: never;
     };
     "/me/calendar/connections/{connection_id}/credentials": {
@@ -15946,6 +15950,18 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * CalendarBusyIn
+         * @description What a person chooses about reading their busy days; a field left out stays as it is.
+         */
+        CalendarBusyIn: {
+            /** All Day Busy */
+            all_day_busy?: boolean | null;
+            /** Tentative Busy */
+            tentative_busy?: boolean | null;
+            /** Use For Busy */
+            use_for_busy?: boolean | null;
+        };
         /** CalendarCategoriesWrite */
         CalendarCategoriesWrite: {
             /** Categories */
@@ -15955,6 +15971,14 @@ export interface components {
         CalendarConnectionOut: {
             /** Account */
             account: string;
+            /** All Day Busy */
+            all_day_busy: boolean;
+            /** Busy Entries */
+            busy_entries: number;
+            /** Busy Error */
+            busy_error?: string | null;
+            /** Busy Synced At */
+            busy_synced_at?: string | null;
             /** Entries */
             entries: number;
             /**
@@ -15978,6 +16002,10 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "needs_reconnect" | "error";
+            /** Tentative Busy */
+            tentative_busy: boolean;
+            /** Use For Busy */
+            use_for_busy: boolean;
         };
         /** CalendarConnections */
         CalendarConnections: {
@@ -44359,6 +44387,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_busy_me_calendar_connections__connection_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarBusyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionOut"];
+                };
             };
             /** @description Validation Error */
             422: {
