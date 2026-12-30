@@ -81,6 +81,7 @@ describe('message catalogues', () => {
     // word) are listed; anything else equal to its English original is a
     // translation somebody forgot.
     const sameOnPurpose = new Set([
+      'cal.caldav.kind.icloud', 'cal.caldav.kind.nextcloud', // Brand names
       'pn.layerGear', 'pn.entry.ok', // Equipment
       
       'bp.stopIn', 

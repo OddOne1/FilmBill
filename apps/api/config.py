@@ -59,6 +59,17 @@ class Settings(BaseSettings):
     #: https://filmbill.example. Empty = `frontend_url`.
     public_url: str = ""
 
+    # ── Connecting a CalDAV calendar (CAL2b) ──────────────────────────────
+    #
+    # The person types the address of their calendar server and FilmBill's
+    # server then calls it: that is a request the person steers. By default
+    # only https addresses that resolve to public internet addresses are
+    # allowed, so nobody can point it at this installation's own network
+    # (database, storage, the PDF service...). Set true when the calendar
+    # server is on the same private network, e.g. a Nextcloud in the office;
+    # then http and private addresses are allowed too.
+    caldav_allow_private_hosts: bool = False
+
     # Worker concurrency settings
     email_concurrency: int = 2  # Number of concurrent email sending jobs
 

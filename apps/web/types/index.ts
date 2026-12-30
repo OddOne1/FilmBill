@@ -691,3 +691,8 @@ export type DeliveryNoteList = Schemas['DeliveryNoteList']
 export type OrderConfirmation = Schemas['OrderConfirmationOut']
 export type OrderConfirmationList = Schemas['OrderConfirmationList']
 export type DeliveryNoteDraft = Schemas['DeliveryNoteDraft']
+
+// ─── Calendar sync, connect a CalDAV calendar (CAL2b) ───────────────────────
+
+export type CaldavCalendar = Schemas['CaldavCalendar']
+export type CaldavDiscovered = Schemas['CaldavDiscovered']

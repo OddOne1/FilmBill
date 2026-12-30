@@ -76,6 +76,9 @@ PUBLIC_URL=
 # "Setting up Google". Both empty = the button is off. Never share these.
 GOOGLE_OAUTH_CLIENT_ID=
 GOOGLE_OAUTH_CLIENT_SECRET=
+# Optional: true lets a calendar server inside your own network be connected
+# (a LAN Nextcloud). false = public https addresses only.
+CALDAV_ALLOW_PRIVATE_HOSTS=false
 
 DATA_DIR=${DATA_DIR}
 

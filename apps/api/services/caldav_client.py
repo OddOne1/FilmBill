@@ -14,6 +14,9 @@ the kind and not to the status code:
   again on the next run; nothing is lost.
 * `permanent`: this one entry was refused (4xx other than the above). The
   rest of the run goes on.
+* `blocked`: the address is not one FilmBill may call (`services/url_guard`).
+  Applied only to real network traffic; a test that hands in its own
+  transport talks to no network and is not guarded.
 """
 
 from __future__ import annotations
@@ -23,6 +26,8 @@ from typing import Callable, Optional
 from urllib.parse import quote
 
 import httpx
+
+from . import url_guard
 
 TIMEOUT = httpx.Timeout(20.0, connect=10.0)
 USER_AGENT = "FilmBill-CalDAV/1"
@@ -70,6 +75,7 @@ def _classify(response: httpx.Response) -> CalDavError:
 class CalDavClient:
     def __init__(self, auth: Auth, *, transport: Optional[httpx.BaseTransport] = None):
         self._auth = auth
+        self._guarded = transport is None
         self._client = httpx.Client(timeout=TIMEOUT, transport=transport, follow_redirects=False)
 
     def close(self) -> None:
@@ -84,6 +90,11 @@ class CalDavClient:
     def _send(self, method: str, url: str, *, body: Optional[bytes] = None, headers: Optional[dict] = None):
         sent = {"User-Agent": USER_AGENT, **(headers or {})}
         basic = self._auth.apply(sent)
+        if self._guarded:
+            try:
+                url_guard.check(url)
+            except url_guard.BlockedAddress as exc:
+                raise CalDavError("blocked", str(exc)) from exc
         try:
             return self._client.request(method, url, content=body, headers=sent, auth=basic)
         except httpx.HTTPError as exc:
@@ -104,6 +115,23 @@ class CalDavClient:
         # Already gone is the goal.
         if response.status_code not in (200, 202, 204, 404, 410):
             raise _classify(response)
+
+    def propfind(self, url: str, body: bytes, *, depth: str = "0", hops: int = 5) -> tuple[str, str]:
+        """PROPFIND, following redirects by hand (each hop is guarded again).
+
+        Returns (the address that answered, the XML). A refusal of the sign-in
+        is `auth`; a missing resource is `permanent` with status 404 so the
+        caller can try another address.
+        """
+        for _ in range(hops):
+            response = self._send("PROPFIND", url, body=body, headers={"Depth": depth, "Content-Type": "application/xml"})
+            if response.status_code in (301, 302, 303, 307, 308) and response.headers.get("location"):
+                url = str(httpx.URL(url).join(response.headers["location"]))
+                continue
+            if response.status_code not in (200, 207):
+                raise _classify(response)
+            return url, response.text
+        raise CalDavError("permanent", "The calendar server sent us in a circle.", 310)
 
     def check(self, calendar_url: str) -> None:
         """The calendar collection answers and accepts our sign-in."""
