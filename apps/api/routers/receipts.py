@@ -6,18 +6,24 @@ advisor). `costs.capture` (everybody but the tax advisor) uploads and changes
 your own while open. `budgets.edit` books and ticks "paid back". A receipt the
 caller may not see is 404, as is another company's (rule 6).
 
+**Virus scan (D361).** With the scan on, an uploaded receipt is checked by
+ClamAV before anything is stored, the same scanner and the same refusals as the
+document vault (D369). Receipts stored before are not rescanned.
+
 **No DELETE of the stored file.** `DELETE /receipts/{id}` hides the receipt;
 the bytes stay.
 """
 
 from __future__ import annotations
 
+import logging
 import uuid
 from decimal import Decimal
 from typing import Optional
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from ..billing.calc import net_from_gross
@@ -40,12 +46,13 @@ from ..schemas.receipt import (
     ReceiptVatOption,
 )
 from ..services import audit
-from ..services import budget_service, vault_service
+from ..services import budget_service, vault_service, virus_scan_service
 from ..services import receipt_service as service
 from ..services.permissions import scoped
 from .files import proxy_url_for
 
 router = APIRouter(tags=["receipts"])
+log = logging.getLogger(__name__)
 
 can_read = require("receipts.view")
 can_capture = require("costs.capture")
@@ -129,6 +136,33 @@ def _get(db: Session, membership: Membership, receipt_id: uuid.UUID, *, lock: bo
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from None
 
 
+async def _scan(db: Session, membership: Membership, request: Request, filename: str, body: bytes) -> None:
+    """Refuse the upload unless the scanner said the file is clean. A scanner that does not answer refuses it too: a
+    file that was not checked must not look as if it was."""
+    if not virus_scan_service.enabled():
+        return
+    try:
+        result = await run_in_threadpool(virus_scan_service.scan, body)
+    except virus_scan_service.ScanUnavailable as error:
+        log.error("virus scan unavailable, receipt upload of %r refused: %s", filename, error)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"“{filename}” was not saved because the virus scanner is not answering. Nothing was stored. "
+            "Try again in a minute; if it keeps happening, ask an admin to check the scanner.",
+        ) from None
+    if not result.clean:
+        audit.record(
+            db, _actor(request, membership), membership.company, "receipt.upload_blocked",
+            after={"name": filename, "signature": result.signature, "size_bytes": len(body)},
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"“{filename}” was not saved: the virus scanner found {result.signature} in it. Nothing was stored. "
+            "Check the file on the computer it came from, and ask an admin if you are unsure.",
+        )
+
+
 @router.get("/receipts", response_model=ReceiptList)
 def list_receipts(
     state: Optional[str] = Query(default=None, alias="status", pattern="^(open|closed)$", description="open, or closed (booked and done)."),
@@ -184,10 +218,14 @@ async def upload_receipt(
                 detail=f"That file is larger than {service.MAX_FILE_BYTES // (1024 * 1024)} MB. Send a smaller file.",
             )
         chunks.append(chunk)
+    body = b"".join(chunks)
+    filename = file.filename or "receipt"
+    if body:
+        await _scan(db, membership, request, filename, body)
     row = _run(
         db,
         lambda: service.add(
-            db, membership, filename=file.filename or "receipt", body=b"".join(chunks), project_id=project, amount=amount,
+            db, membership, filename=filename, body=body, project_id=project, amount=amount,
             note=note, paid_by=paid_by, actor=_actor(request, membership),
         ),
     )
