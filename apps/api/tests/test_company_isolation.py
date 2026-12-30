@@ -169,6 +169,7 @@ _SCOPED_PREFIXES = (
     "/vault",
     # PL1, PL2. The planner, and tasks over every project or none: two more.
     "/planner",
+    "/year-plan",
     "/tasks",
     # RC1. Receipts: another top-level path.
     "/receipts",
@@ -508,6 +509,14 @@ CASES: dict[str, object] = {
     # checked only the path would still write B's hours.
     "GET /projects/{project_id}/time/day": {"body": None, "query": {"date": "2026-07-06"}},
     "GET /projects/{project_id}/time/summary": {"body": None},
+    # YP1, the company year plan. A cell names a typed row inside `row_key`,
+    # which test_year_plan.py covers; the case here types over an automatic one.
+    "GET /year-plan": {"body": None, "query": {"year": "2027"}},
+    "PUT /year-plan/settings": {"body": {"year": 2027, "currency": "EUR", "starting_balance": "1.00", "include_sent_quotes": False}},
+    "POST /year-plan/entries": {"body": {"direction": "out", "label": "x", "currency": "EUR", "amount": "1.00", "frequency": "monthly", "first_month": "2027-01-01"}},
+    "PUT /year-plan/entries/{year_plan_entry_id}": {"body": {"direction": "out", "label": "x", "currency": "EUR", "amount": "1.00", "frequency": "monthly", "first_month": "2027-01-01"}},
+    "DELETE /year-plan/entries/{year_plan_entry_id}": {"body": None},
+    "PUT /year-plan/cells": {"body": {"year": 2027, "currency": "EUR", "row_key": "invoices", "month": 1, "net": "1.00"}},
     "GET /projects/{project_id}/finance-access": {"body": None},
     "PUT /projects/{project_id}/finance-access": {"body": {"user_ids": []}},
     "GET /projects/{project_id}/time/overtime": {"body": None},
@@ -1329,6 +1338,7 @@ OTHER_COMPANY_ROWS = {
     "{version_no}": "vault_version_number_in_b",
     "{task_id}": "task_in_b",
     "{company_entry_id}": "company_entry_in_b",
+    "{year_plan_entry_id}": "year_plan_entry_in_b",
     "{entry_id}": "time_entry_in_b",
     "{overtime_sheet_id}": "overtime_sheet_in_b",
     "{sheet_line_id}": "overtime_sheet_line_in_b",
@@ -1719,6 +1729,14 @@ def two_companies(pg_db):
         company_id=company_b.id, title="Their closed week", start_date=date(2026, 6, 1), end_date=date(2026, 6, 5)
     )
     pg_db.add(company_entry_in_b)
+    # YP1: B types a rent into its year plan.
+    from apps.api.models.year_plan import YearPlanEntry
+
+    year_plan_entry_in_b = YearPlanEntry(
+        company_id=company_b.id, direction="out", label="Their rent", currency="EUR", amount=Decimal("1.00"),
+        frequency="monthly", first_month=date(2027, 1, 1),
+    )
+    pg_db.add(year_plan_entry_in_b)
     # TT1: B's person worked a day on B's strip.
     from datetime import time as _time
 
@@ -1770,6 +1788,7 @@ def two_companies(pg_db):
         "vault_kind_in_b": vault_kind_in_b,
         "task_in_b": task_in_b,
         "company_entry_in_b": company_entry_in_b,
+        "year_plan_entry_in_b": year_plan_entry_in_b,
         "recurring_in_b": recurring_in_b,
         "quote_in_b": quote_in_b,
         "invoice_in_b": invoice_in_b,

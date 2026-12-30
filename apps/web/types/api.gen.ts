@@ -12694,6 +12694,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/year-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Year Plan
+         * @description Twelve months of money in and out with the balance, net and gross.
+         */
+        get: operations["get_year_plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/year-plan/cells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Cell
+         * @description Overwrite one month of one row, or with no amount bring the automatic
+         *     figure back.
+         */
+        put: operations["set_year_plan_cell"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/year-plan/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Entry
+         * @description A fixed cost or an income typed by hand.
+         */
+        post: operations["create_year_plan_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/year-plan/entries/{year_plan_entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Entry
+         * @description Replace a typed row. It changes every month the row stands in, also past
+         *     ones; to raise a rent from March, end the old row and add a new one.
+         */
+        put: operations["update_year_plan_entry"];
+        post?: never;
+        /**
+         * Remove Entry
+         * @description Take a typed row out of every year. The record is kept.
+         */
+        delete: operations["remove_year_plan_entry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/year-plan/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Settings
+         * @description Starting balance and switches of one year.
+         */
+        put: operations["set_year_plan_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -30646,6 +30752,286 @@ export interface components {
         VoidRequest: {
             /** Reason */
             reason: string;
+        };
+        /**
+         * YearPlanBalance
+         * @description What is in the account at the end of each month.
+         */
+        YearPlanBalance: {
+            /** Gross */
+            gross: string[];
+            /** Net */
+            net: string[];
+        };
+        /** YearPlanCell */
+        YearPlanCell: {
+            /**
+             * Auto Gross
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            auto_gross: string;
+            /**
+             * Auto Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            auto_net: string;
+            /** Edited */
+            edited: boolean;
+            /**
+             * Gross
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            gross: string;
+            /** Items */
+            items: components["schemas"]["YearPlanItem"][];
+            /** Month */
+            month: number;
+            /**
+             * Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            net: string;
+        };
+        /** YearPlanCellWrite */
+        YearPlanCellWrite: {
+            /** Currency */
+            currency: string;
+            /** Gross */
+            gross?: string | null;
+            /** Month */
+            month: number;
+            /** Net */
+            net?: string | null;
+            /** Row Key */
+            row_key: string;
+            /** Year */
+            year: number;
+        };
+        /** YearPlanEntry */
+        YearPlanEntry: {
+            /**
+             * Amount
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            amount: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "in" | "out";
+            /** Extra Month 1 */
+            extra_month_1?: number | null;
+            /** Extra Month 2 */
+            extra_month_2?: number | null;
+            /**
+             * First Month
+             * Format: date
+             */
+            first_month: string;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "once" | "monthly" | "quarterly" | "yearly" | "salary14";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Last Month */
+            last_month?: string | null;
+            /**
+             * Tax Rate
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            tax_rate: string;
+        };
+        /**
+         * YearPlanEntryData
+         * @description A fixed cost or income typed by hand.
+         */
+        YearPlanEntryData: {
+            /**
+             * Amount
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            amount: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "in" | "out";
+            /** Extra Month 1 */
+            extra_month_1?: number | null;
+            /** Extra Month 2 */
+            extra_month_2?: number | null;
+            /**
+             * First Month
+             * Format: date
+             */
+            first_month: string;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "once" | "monthly" | "quarterly" | "yearly" | "salary14";
+            /** Label */
+            label: string;
+            /** Last Month */
+            last_month?: string | null;
+            /**
+             * Tax Rate
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @default 0
+             * @example 1250.00
+             */
+            tax_rate: string;
+        };
+        /**
+         * YearPlanItem
+         * @description One thing behind an automatic figure.
+         */
+        YearPlanItem: {
+            /**
+             * Gross
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            gross: string;
+            /** Label */
+            label: string;
+            /**
+             * Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            net: string;
+        };
+        /** YearPlanResponse */
+        YearPlanResponse: {
+            balance: components["schemas"]["YearPlanBalance"];
+            /** Currencies */
+            currencies: string[];
+            /** Currency */
+            currency: string;
+            /** Current Month */
+            current_month: number;
+            /** Entries */
+            entries: components["schemas"]["YearPlanEntry"][];
+            /** Include Sent Quotes */
+            include_sent_quotes: boolean;
+            /** Project Tax Rate */
+            project_tax_rate?: string | null;
+            result: components["schemas"]["YearPlanTotals"];
+            /** Rows */
+            rows: components["schemas"]["YearPlanRow"][];
+            /**
+             * Sent Gross
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            sent_gross: string;
+            /**
+             * Sent Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            sent_net: string;
+            /**
+             * Starting Balance
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            starting_balance: string;
+            total_in: components["schemas"]["YearPlanTotals"];
+            total_out: components["schemas"]["YearPlanTotals"];
+            /** Year */
+            year: number;
+        };
+        /** YearPlanRow */
+        YearPlanRow: {
+            /** Cells */
+            cells: components["schemas"]["YearPlanCell"][];
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "in" | "out";
+            /** Entry Id */
+            entry_id?: string | null;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "invoices" | "accepted_quotes" | "billing" | "sent_quotes" | "project_costs" | "entry";
+            /** Label */
+            label: string;
+            /**
+             * Total Gross
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            total_gross: string;
+            /**
+             * Total Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            total_net: string;
+        };
+        /** YearPlanSettingsWrite */
+        YearPlanSettingsWrite: {
+            /** Currency */
+            currency: string;
+            /** Include Sent Quotes */
+            include_sent_quotes: boolean;
+            /** Project Tax Rate */
+            project_tax_rate?: string | null;
+            /**
+             * Starting Balance
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            starting_balance: string;
+            /** Year */
+            year: number;
+        };
+        /**
+         * YearPlanTotals
+         * @description Twelve months, January first, and the year.
+         */
+        YearPlanTotals: {
+            /** Gross */
+            gross: string[];
+            /** Net */
+            net: string[];
+            /**
+             * Total Gross
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            total_gross: string;
+            /**
+             * Total Net
+             * @description A decimal number as a string. Sent and received as a string so no value passes through a binary float.
+             * @example 1250.00
+             */
+            total_net: string;
         };
     };
     responses: never;
@@ -54836,6 +55222,209 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TrashOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_year_plan: {
+        parameters: {
+            query: {
+                year: number;
+                currency?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearPlanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_year_plan_cell: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearPlanCellWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_year_plan_entry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearPlanEntryData"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearPlanEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_year_plan_entry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                year_plan_entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearPlanEntryData"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearPlanEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_year_plan_entry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                year_plan_entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_year_plan_settings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearPlanSettingsWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
