@@ -605,7 +605,7 @@ def test_there_is_no_route_to_change_or_delete_a_revision_and_no_http_delete():
     from apps.api.main import app
 
     routes = [(m, r.path) for r in app.routes for m in getattr(r, "methods", ()) if "call-sheet" in getattr(r, "path", "")]
-    assert len(routes) == 29  # every call sheet route is counted, so a new one is a decision (the 24th: discard an unreleased sheet; 25–27: approve preview, approve, stop; 28–29: the crew page's PDF and Got it)
+    assert len(routes) == 30  # every call sheet route is counted, so a new one is a decision (the 24th: discard an unreleased sheet; 25–27: approve preview, approve, stop; 28–29: the crew page's PDF and Got it; 30: refresh the weather)
     assert not [r for r in routes if r[0] == "DELETE"]
     assert not [r for r in routes if "/revisions/{number}" in r[1] and r[0] in ("PUT", "PATCH")]
     revision_writes = sorted(p for m, p in routes if "/revisions" in p and m != "GET")

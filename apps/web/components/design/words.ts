@@ -13,7 +13,7 @@ const PALETTE = new Set([
 const STYLES = new Set(['caption'])
 const BLOCKS = new Set([
   'header', 'free_text', 'contacts_table', 'container', 'crew_table', 'key_times', 'schedule',
-  'locations', 'hotels', 'emergency', 'custom_table',
+  'locations', 'hotels', 'emergency', 'custom_table', 'weather',
 ])
 
 export function paletteLabel(name: string, label: string, t: TranslateFn): string {

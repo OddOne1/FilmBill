@@ -594,3 +594,12 @@ Before you start: a calendar connected as in section 85, a crew contact of yours
 - [ ] 86.6 Untick "Show in FilmBill when I am busy". *Expect* the warning is gone at once and the two other ticks are dead with a sentence saying why.
 - [ ] 86.7 Delete the app password at appleid.apple.com, **Update now**. *Expect* the calendar shows it needs a new password, and the busy part says it could not read (the last days stay until you reconnect).
 
+
+## 90. Weather on call sheets (new, 2026-12-30; C2)
+Before you start: the server update done, a project with a strip in the next two weeks and a shooting location that has coordinates (a pasted map link gives them).
+- [ ] 90.1 Make a **new** call sheet (from the standard layout) for one of those days and open it. *Expect* a **Weather** block under the key times. Within a minute it shows sky, temperatures, rain chance, gusts, sunrise, sunset and rows every 3 hours from call to wrap, with "Forecast as of" and the credit to Open-Meteo.
+- [ ] 90.2 On the call sheet list, open **Weather for this project's call sheets**, choose every hour and 3 days after. Go back to the sheet. *Expect* hourly rows and the three following days.
+- [ ] 90.3 On the sheet open **Weather**, untick **Same as the project**, hide wind. *Expect* only this sheet changes.
+- [ ] 90.4 **Release** the sheet and open the PDF. *Expect* the weather as on screen, readable and not cut off.
+- [ ] 90.5 A call sheet made before this update: add **Weather** from the block list in its layout. *Expect* the same block.
+- [ ] 90.6 A day more than 16 days ahead. *Expect* "No forecast yet". A day without a location with coordinates. *Expect* a sentence saying so.

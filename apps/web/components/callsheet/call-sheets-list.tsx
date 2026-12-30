@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { Field, fieldClass } from '@/components/design/fields'
 import { designApi, errorText, type LayoutSummary } from '@/components/design/design-api'
 import { callSheetApi, shortDay, type CallSheetSummary, type Language } from './callsheet-api'
+import { ProjectWeatherDefault } from './weather-settings'
 import type { components } from '@/types/api.gen'
 import type { Project } from '@/types'
 import { ROW, ROW_LINK } from '@/components/shared/row-link'
@@ -150,6 +151,7 @@ export function CallSheetsList({
           </tbody>
         </table>
       )}
+      <ProjectWeatherDefault projectId={projectId} canEdit={canEdit} />
       <NewCallSheetDialog
         open={creating}
         onOpenChange={setCreating}

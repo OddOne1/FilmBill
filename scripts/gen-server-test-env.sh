@@ -100,6 +100,7 @@ OVERPASS_URLS=http://overpass/api/interpreter,https://overpass-api.de/api/interp
 NOMINATIM_URL=https://nominatim.openstreetmap.org/reverse
 OVERPASS_PLANET_URL=https://download.geofabrik.de/europe/austria-latest.osm.pbf
 OVERPASS_DIFF_URL=https://download.geofabrik.de/europe/austria-updates/
+WEATHER_URL=http://open-meteo:8080/v1/forecast
 
 DOCUMENT_CONCURRENCY=2
 EMAIL_CONCURRENCY=2

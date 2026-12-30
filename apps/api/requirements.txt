@@ -23,6 +23,10 @@ icalendar==7.3.3
 # installed through celery and icalendar; declared because production code imports it.
 # Apache-2.0 / BSD dual licence; see docs/licences.md.
 python-dateutil==2.9.0.post0
+# Sunrise and sunset on call sheets (C2, billing/documents/callsheet/weather.py),
+# computed here, so they print even beyond the forecast. Apache-2.0; see
+# docs/licences.md.
+astral==3.2
 # TESTS ONLY: a real CalDAV server (run as its own process, never imported) for
 # the calendar push to write into, so the CalDAV client is checked against an
 # independent implementation of RFC 4791 and not against a double of our own.

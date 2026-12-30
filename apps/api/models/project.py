@@ -204,6 +204,11 @@ class Project(CompanyScoped, Base):
     #: The project's main language: its documents, call sheets and crew emails
     #: start in it. None = follow the contact, then the company.
     language: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
+    #: C2. What the weather on this project's call sheets shows; NULL = the
+    #: app's defaults (`billing/documents/callsheet/weather.py`).
+    weather_settings: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSONB(none_as_null=True).with_variant(JSON(none_as_null=True), "sqlite"), nullable=True
+    )
     #: Time tracker (TT1). The hours of a normal working day on this project;
     #: what is worked beyond it is overtime. `overtime_all_in` = the contracts
     #: are all-in: hours are still counted, nothing is ever overtime.

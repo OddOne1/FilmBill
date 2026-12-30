@@ -35,6 +35,38 @@ class CallSheetCreate(BaseModel):
     name: Optional[str] = Field(default=None, max_length=120)
 
 
+class WeatherSettings(BaseModel):
+    """C2. How much weather a call sheet prints."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: One line per day, or also every 3 hours / every hour from call to wrap.
+    detail: Literal["day", "3h", "1h"]
+    show: list[Literal["sky", "temp", "rain", "wind", "sun"]] = Field(min_length=1, max_length=5)
+    #: Days after a block's day that get their own line.
+    outlook_days: int = Field(ge=0, le=15)
+
+
+class ProjectWeatherUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: Null goes back to the app's defaults.
+    settings: Optional[WeatherSettings] = None
+
+
+class ProjectWeatherResponse(BaseModel):
+    own: Optional[WeatherSettings] = None
+    effective: WeatherSettings
+    #: False: this server has no weather server set up.
+    configured: bool
+
+
+class WeatherRefresh(BaseModel):
+    configured: bool
+    updated: bool
+    failed: bool
+
+
 class CallSheetUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -43,6 +75,8 @@ class CallSheetUpdate(BaseModel):
     language: Optional[Language] = None
     include_scheduled: Optional[bool] = None
     theme_id: Optional[uuid.UUID] = None
+    #: C2. Sent as null: follow the project again. Left out: unchanged.
+    weather_settings: Optional[WeatherSettings] = None
     expected_version: Optional[int] = None
 
 
@@ -193,6 +227,9 @@ class CallSheetResponse(CallSheetSummary):
     source_layout_id: Optional[uuid.UUID] = None
     schema_version: int
     strip_days: list[StripDay]
+    #: C2. The sheet's own weather settings (null: the project's) and what applies.
+    weather_settings: Optional[WeatherSettings] = None
+    weather_effective: WeatherSettings
 
 
 class ResolvedWarning(BaseModel):

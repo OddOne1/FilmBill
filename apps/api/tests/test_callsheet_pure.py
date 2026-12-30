@@ -139,8 +139,8 @@ THREE_DAYS = [date(2026, 7, 14), date(2026, 7, 15), date(2026, 7, 16)]
 
 def test_the_standard_layout_for_a_three_day_strip():
     """9 rows: header, remarks, three day sections, locations, hotels,
-    emergency, notes. 18 blocks: those 9 plus key times, crew table and
-    schedule inside each of the three sections."""
+    emergency, notes. 21 blocks: those 9 plus key times, weather, crew table
+    and schedule inside each of the three sections."""
     rows = standard_layout(THREE_DAYS, {"language": "en"})
     assert [r["id"] for r in rows] == [
         "r-header",
@@ -155,12 +155,13 @@ def test_the_standard_layout_for_a_three_day_strip():
     ]
     blocks = [b for b, _level, _parent in walk(rows)]
     assert len(rows) == 9
-    assert len(blocks) == 18
+    assert len(blocks) == 21
     assert Counter(b["type"] for b in blocks) == {
         "header": 1,
         "free_text": 2,
         "container": 3,
         "key_times": 3,
+        "weather": 3,
         "crew_table": 3,
         "schedule": 3,
         "locations": 1,
@@ -173,13 +174,13 @@ def test_the_standard_layout_for_a_three_day_strip():
         section = next(b for b in blocks if b["id"] == f"day-{iso}")
         assert section["settings"]["day"] == iso and section["settings"]["mode"] == "flow"
         inside = [b for row in section["rows"] for b in row["blocks"]]
-        assert [b["type"] for b in inside] == ["key_times", "crew_table", "schedule"]
+        assert [b["type"] for b in inside] == ["key_times", "weather", "crew_table", "schedule"]
         assert all(b["settings"]["day"] == iso for b in inside)
-        assert inside[1]["settings"]["bind"] == "day"
+        assert inside[2]["settings"]["bind"] == "day"
         # R1: every flowing block alone in its row.
         assert all(len(row["blocks"]) == 1 for row in section["rows"])
     # Every id unique, every title automatic.
-    assert len({b["id"] for b in blocks}) == 18
+    assert len({b["id"] for b in blocks}) == 21
     assert all(b["title"] == {"text": "", "source": "auto"} for b in blocks)
 
 

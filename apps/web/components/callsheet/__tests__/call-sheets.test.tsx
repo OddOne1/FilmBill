@@ -444,3 +444,89 @@ describe('deleting and archiving a call sheet', () => {
     expect(button.title).toContain('call sheet editing permission')
   })
 })
+
+describe('weather (C2)', () => {
+  const REFRESH = `/call-sheets/${SHEET_ID}/weather/refresh`
+  const asked = () => stub.calls.posts.filter((p) => p.path === REFRESH).length
+  const resolvedReads = () => stub.calls.gets.filter((p) => p === `/call-sheets/${SHEET_ID}/resolved`).length
+
+  it('asks for a newer forecast when the editor opens, and redraws when there is one', async () => {
+    use({ weather: { configured: true, updated: true, failed: false } })
+    await openEditor()
+    await waitFor(() => expect(asked()).toBe(1), WAIT)
+    await waitFor(() => expect(resolvedReads()).toBe(2), WAIT)
+  })
+
+  it('asks again while open, and stops when the editor is closed', async () => {
+    const timers: { run: () => void; every: number; id: number }[] = []
+    const cleared: number[] = []
+    const real = { set: window.setInterval.bind(window), clear: window.clearInterval.bind(window) }
+    vi.spyOn(window, 'setInterval').mockImplementation(((run: () => void, every: number) => {
+      if (every !== 5 * 60 * 1000) return real.set(run, every)
+      timers.push({ run, every, id: 9000 + timers.length })
+      return 9000 + timers.length - 1
+    }) as never)
+    vi.spyOn(window, 'clearInterval').mockImplementation(((id: number) => {
+      cleared.push(id)
+      real.clear(id)
+    }) as never)
+    const view = render(<CallSheetEditor sheetId={SHEET_ID} />)
+    await waitFor(() => expect(asked()).toBe(1), WAIT)
+    await act(async () => timers.at(-1)!.run())
+    expect(asked()).toBe(2)
+    view.unmount()
+    expect(cleared).toContain(timers.at(-1)!.id)
+  })
+
+  it('does not ask for someone who may not edit', async () => {
+    seed(['projects.view', 'callsheets.view', 'design.view'])
+    await openEditor()
+    expect(asked()).toBe(0)
+  })
+
+  it('says when the weather server did not answer', async () => {
+    use({ weather: { configured: true, updated: false, failed: true } })
+    await openEditor()
+    await waitFor(() => expect(screen.getByTestId('weather-note').textContent).toContain('did not answer'), WAIT)
+  })
+
+  it('a sheet follows the project until its own settings are chosen, and can give them to the project', async () => {
+    await openEditor()
+    const panel = screen.getByTestId('sheet-weather')
+    const detail = () => within(panel).getByLabelText('Forecast detail') as HTMLSelectElement
+    expect(detail().disabled).toBe(true)
+    fireEvent.click(within(panel).getByLabelText('Same as the project'))
+    await waitFor(() => expect(detail().disabled).toBe(false), WAIT)
+    fireEvent.change(detail(), { target: { value: '1h' } })
+    await waitFor(() => expect(stub.calls.patches.at(-1)!.body.weather_settings.detail).toBe('1h'), WAIT)
+    await waitFor(() => expect(detail().value).toBe('1h'), WAIT)
+    fireEvent.click(within(panel).getByRole('button', { name: 'Use these for the whole project' }))
+    await waitFor(() => expect(stub.calls.puts.at(-1)!.path).toBe(`/projects/${PROJECT_ID}/weather-settings`), WAIT)
+    expect(stub.calls.puts.at(-1)!.body.settings.detail).toBe('1h')
+    await waitFor(() => expect(stub.calls.patches.at(-1)!.body.weather_settings).toBeNull(), WAIT)
+  })
+
+  it('a value typed over the forecast goes to the weather block', async () => {
+    await openEditor()
+    selectBlock('weather-2026-07-14')
+    const data = await screen.findByTestId('weather-data', {}, WAIT)
+    const sky = within(data).getByLabelText(/^Sky on /) as HTMLInputElement
+    fireEvent.change(sky, { target: { value: 'Hail expected' } })
+    fireEvent.blur(sky)
+    await waitFor(() => expect(lastPost(`/call-sheets/${SHEET_ID}/overrides`)).toBeTruthy(), WAIT)
+    expect(lastPost(`/call-sheets/${SHEET_ID}/overrides`)!.body).toEqual({
+      block_id: 'weather-2026-07-14', key: '2026-07-14', field: 'sky', value: 'Hail expected',
+    })
+  })
+
+  it('the project default is chosen on the call sheets list', async () => {
+    render(<CallSheetsList projectId={PROJECT_ID} canEdit />)
+    const panel = await screen.findByTestId('project-weather', {}, WAIT)
+    ;(panel as HTMLDetailsElement).open = true
+    fireEvent(panel, new Event('toggle'))
+    const outlook = (await within(panel).findByLabelText('Days ahead', {}, WAIT)) as HTMLSelectElement
+    fireEvent.change(outlook, { target: { value: '2' } })
+    await waitFor(() => expect(stub.calls.puts.at(-1)!.body.settings.outlook_days).toBe(2), WAIT)
+    await waitFor(() => expect(outlook.value).toBe('2'), WAIT)
+  })
+})

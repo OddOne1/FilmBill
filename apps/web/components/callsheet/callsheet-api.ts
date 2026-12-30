@@ -37,7 +37,15 @@ export interface BoundLine {
   [field: string]: unknown
 }
 
+export type WeatherSettings = components['schemas']['WeatherSettings']
+export type ProjectWeather = components['schemas']['ProjectWeatherResponse']
+export type WeatherRefresh = components['schemas']['WeatherRefresh']
+
 export const callSheetApi = {
+  refreshWeather: (sheetId: string) => api.post<WeatherRefresh>(`/call-sheets/${sheetId}/weather/refresh`),
+  projectWeather: (projectId: string) => api.get<ProjectWeather>(`/projects/${projectId}/weather-settings`),
+  setProjectWeather: (projectId: string, settings: WeatherSettings | null) =>
+    api.put<ProjectWeather>(`/projects/${projectId}/weather-settings`, { settings }),
   list: (projectId: string) => api.get<S['CallSheetList']>(`/projects/${projectId}/call-sheets`),
   create: (projectId: string, body: S['CallSheetCreate']) => api.post<CallSheet>(`/projects/${projectId}/call-sheets`, body),
   get: (id: string) => api.get<CallSheet>(`/call-sheets/${id}`),

@@ -37,7 +37,7 @@ import hashlib
 import io
 import uuid
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable, Optional
 
 from sqlalchemy import func
@@ -46,6 +46,7 @@ from sqlalchemy.orm import Session
 from ..core.i18n import localised
 from ..billing import documents as engine
 from ..billing.documents import callsheet as cs
+from ..billing.documents.callsheet import weather as wx
 from ..billing.documents.callsheet.labels import fmt_date, fmt_date_range, fmt_time, label, language_of
 from ..billing.documents.model import MAX_TEXT
 from ..billing.documents.sheet_blocks import TIME_TEXT
@@ -59,13 +60,16 @@ from ..models.location import USE_HOSPITAL, HotelStay, Location, ProjectLocation
 from ..models.party import Party, PartyContactPoint
 from ..models.project import Project, ProjectBlock, ProjectDay
 from ..models.user import User
-from . import audit, document_design_service as design, item_names, s3_service
+from . import audit, document_design_service as design, item_names, s3_service, weather_client, weather_service
 from .document_fonts import bundled_fonts
 from .document_pdf import pdf_from_rendered
 from .permissions import scoped
 from .schedule_window import resolve_zone
 
-SHEET_FIELDS = ("name", "language", "days", "include_scheduled", "theme_id", "draft_version", "is_active", "block_count")
+SHEET_FIELDS = (
+    "name", "language", "days", "include_scheduled", "theme_id", "draft_version", "is_active", "block_count",
+    "weather_settings",
+)
 MAX_NAME = 120
 MAX_NOTE = 2000
 
@@ -291,6 +295,24 @@ def _editable(row: CallSheet) -> None:
         raise CallSheetError("This call sheet is archived. Restore it before changing it.")
 
 
+def _weather_settings(value) -> Optional[dict]:
+    try:
+        return wx.check_settings(value)
+    except ValueError as error:
+        raise CallSheetError(str(error)) from None
+
+
+def set_project_weather(db: Session, project_row: Project, value, *, actor: audit.Actor) -> Project:
+    """The project's default for the weather on its call sheets; None goes
+    back to the app's defaults."""
+    before = {"weather_settings": project_row.weather_settings}
+    project_row.weather_settings = _weather_settings(value)
+    db.flush()
+    after = {"weather_settings": project_row.weather_settings}
+    audit.record(db, actor, project_row, "project.weather_settings_changed", before, after, fields=("weather_settings",))
+    return project_row
+
+
 def create_sheet(db: Session, membership, project_row: Project, body: dict, *, actor: audit.Actor) -> CallSheet:
     block_id = body.get("block_id")
     block = strip(db, membership, project_row, block_id) if block_id else None
@@ -353,6 +375,8 @@ def update_sheet(db: Session, membership, row: CallSheet, changes: dict, *, acto
         row.include_scheduled = bool(changes["include_scheduled"])
     if "theme_id" in changes:
         row.theme_id = _theme_ref(db, membership, changes["theme_id"])
+    if "weather_settings" in changes:
+        row.weather_settings = _weather_settings(changes["weather_settings"])
     _touch(db, row, actor)
     db.flush()
     audit.record(db, actor, row, "call_sheet.updated", before, _snapshot_fields(row), fields=SHEET_FIELDS)
@@ -384,6 +408,8 @@ def duplicate_sheet(db: Session, membership, row: CallSheet, name: Optional[str]
         rows=copy.deepcopy(row.rows),
         source_layout_id=row.source_layout_id,
         include_scheduled=row.include_scheduled,
+        weather_settings=copy.deepcopy(row.weather_settings),
+        weather=copy.deepcopy(row.weather),
         overrides=copy.deepcopy(row.overrides or {}),
         schema_version=row.schema_version,
         draft_version=1,
@@ -459,6 +485,7 @@ OVERRIDABLE: dict[str, tuple[str, ...]] = {
     "locations": ("name", "address", "access_notes", "contact", "hidden"),
     "hotels": ("name", "address", "phone", "hidden"),
     "emergency": ("police", "fire", "ambulance", "general", "on_site", "hidden"),
+    "weather": ("sky", "temp", "rain", "wind", "sunrise", "sunset", "note"),
 }
 HIDE_FIELDS = {"row": "hidden", "phone": "hide_phone", "email": "hide_email"}
 
@@ -990,6 +1017,101 @@ def _key_times(ctx: _Context, block: dict, resolved: Resolved) -> dict:
     return {"title": label("block_key_times", lang), "language": lang, "day": day.isoformat() if day else None, "rows": rows}
 
 
+def _weather(ctx: _Context, block: dict, resolved: Resolved) -> dict:
+    """The block's day (and the outlook days after it) at that day's shooting
+    location, from the forecast stored on the sheet. Nothing is fetched here."""
+    lang = ctx.language
+    mine = ctx.overrides.get(block["id"]) or {}
+    wanted = wx.effective_settings(ctx.sheet.weather_settings, ctx.project.weather_settings)
+    day = _bound_day(ctx, block, resolved, "A weather block")
+    data = {
+        "title": label("block_weather", lang), "language": lang, "day": day.isoformat() if day else None,
+        "show": wanted["show"], "detail": wanted["detail"], "location": None,
+        "lines": [], "hours": [], "as_of": None, "source": None,
+    }
+    if day is None:
+        return data
+    location = _shooting_location(ctx, day)
+    has_position = location is not None and _coordinates(location) is not None
+    if not has_position:
+        resolved.warn(
+            f"{fmt_date(day, 'en')} has no shooting location with a position, so there is no weather for it. "
+            f"Add the location or its coordinates in the project's Locations tab.",
+            block["id"],
+        )
+    elif not weather_client.configured():
+        resolved.warn("Weather is not set up on this server. Ask your administrator.", block["id"])
+    place = None
+    if has_position:
+        data["location"] = location.name
+        place = ((ctx.sheet.weather or {}).get("places") or {}).get(wx.place_key(location.latitude, location.longitude))
+    known = (place or {}).get("timezone")
+    # Before a forecast has told us the location's time zone, the company's
+    # stands in only for a location in its own country: a sunrise in the wrong
+    # zone looks right and is not.
+    company_zone_fits = (
+        has_position
+        and ctx.company.timezone != "UTC"
+        and (location.country or ctx.company.address_country) == ctx.company.address_country
+    )
+    zone = resolve_zone(known or ctx.company.timezone)
+    today = datetime.now(zone).date()
+    used: list[str] = []
+    for extra in range(wanted["outlook_days"] + 1):
+        d = day + timedelta(days=extra)
+        entry = ((place or {}).get("days") or {}).get(d.isoformat())
+        note = ""
+        if entry:
+            used.append(entry["at"])
+        elif not has_position:
+            note = label("wx_no_place", lang)
+        else:
+            note = label("wx_not_yet" if d >= today else "wx_none", lang)
+        rise, set_ = (
+            wx.sun_times(location.latitude, location.longitude, d, zone)
+            if has_position and (known or company_zone_fits)
+            else (None, None)
+        )
+        line = {
+            "key": d.isoformat(), "date": _short(d, lang), "forecast": bool(entry), **wx.day_line(entry, lang),
+            "sunrise": rise or wx.NONE, "sunset": set_ or wx.NONE, "note": note,
+        }
+        _apply(line, mine.get(d.isoformat()) or {}, ("sky", "temp", "rain", "wind", "sunrise", "sunset", "note"))
+        data["lines"].append(line)
+    if place and wanted["detail"] != "day":
+        day_row = ctx.day_rows.get(day)
+        data["hours"] = wx.hour_rows(
+            place.get("days") or {}, day,
+            call=cs.day_call(day_row, ctx.strip), wrap=cs.day_wrap(day_row, ctx.strip),
+            step=1 if wanted["detail"] == "1h" else 3, language=lang,
+        )
+    if used:
+        # In the location's own time, like every other time on the sheet.
+        data["as_of"] = _local_words(datetime.fromisoformat(min(used)), zone, lang)
+        data["source"] = wx.SOURCE
+    return data
+
+
+def weather_wanted(db: Session, sheet_row: CallSheet) -> tuple[dict[str, tuple], set[str]]:
+    """The positions the sheet's weather blocks print, and the dates: what a
+    refresh has to fetch and keep."""
+    blocks = [b for b, _level, _parent in engine.walk(sheet_row.rows or []) if b.get("type") == "weather"]
+    if not blocks:
+        return {}, set()
+    ctx = _context(db, sheet_row)
+    wanted = wx.effective_settings(sheet_row.weather_settings, ctx.project.weather_settings)
+    places: dict[str, tuple] = {}
+    days: list[date] = []
+    for block in blocks:
+        day = _bound_day(ctx, block, Resolved(language=ctx.language, days=ctx.days, data={}), "A weather block")
+        location = _shooting_location(ctx, day) if day else None
+        if location is None or _coordinates(location) is None:
+            continue
+        days.append(day)
+        places[wx.place_key(location.latitude, location.longitude)] = (location.latitude, location.longitude)
+    return places, weather_service.date_keys(days, wanted["outlook_days"])
+
+
 def _bound_day(ctx: _Context, block: dict, resolved: Resolved, what: str) -> Optional[date]:
     value = (block.get("settings") or {}).get("day")
     if not value:
@@ -1294,6 +1416,8 @@ def resolve_call_sheet(db: Session, sheet_row: CallSheet, *, rows: Optional[list
             data = _hotels(ctx, block, resolved)
         elif kind == "emergency":
             data = _emergency(ctx, block, resolved)
+        elif kind == "weather":
+            data = _weather(ctx, block, resolved)
         elif kind == "free_text":
             data = {"title": label((block.get("settings") or {}).get("title_key") or "block_notes", lang)}
         elif kind == "custom_table":
@@ -1463,7 +1587,11 @@ def changes(db: Session, membership, row: CallSheet) -> tuple[Optional[int], lis
 
 
 def _released_words(company: Company, at: datetime, language: str) -> str:
-    local = at.astimezone(resolve_zone(company.timezone))
+    return _local_words(at, resolve_zone(company.timezone), language)
+
+
+def _local_words(at: datetime, zone, language: str) -> str:
+    local = at.astimezone(zone)
     return f"{fmt_date(local.date(), language, weekday=False)}, {local.hour:02d}:{local.minute:02d}"
 
 

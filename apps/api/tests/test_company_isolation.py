@@ -1017,6 +1017,10 @@ CASES: dict[str, object] = {
     "GET /call-sheets/{sheet_id}/revisions/{number}/email-draft": {"body": None},
     "POST /call-sheets/{sheet_id}/revisions/{number}/send-email": {"body": {"to": ["stolen@example.com"], "subject": "s", "body": "b"}},
     "GET /call-sheets/{sheet_id}/events": {"body": None},
+    # C2: weather on call sheets.
+    "POST /call-sheets/{sheet_id}/weather/refresh": {"body": None},
+    "GET /projects/{project_id}/weather-settings": {"body": None},
+    "PUT /projects/{project_id}/weather-settings": {"body": {"settings": {"detail": "day", "show": ["sky"], "outlook_days": 0}}},
     # CL1: approving a revision lets it mail itself to the crew; B's sheet must not be approvable, previewed or stopped by A.
     "GET /call-sheets/{sheet_id}/revisions/{number}/approve/preview": {"body": None},
     "POST /call-sheets/{sheet_id}/revisions/{number}/approve": {"body": {"send": "none"}},
