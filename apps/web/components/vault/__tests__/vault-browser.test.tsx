@@ -101,7 +101,7 @@ function file(over: Record<string, unknown>) {
     id: 'file1', folder_id: 'permits', name: 'Drone permit.pdf', kind: 'permit', party_id: null, party_name: null, tags: [], notes: null,
     version_no: 1, size_bytes: 120_000, content_type: 'application/pdf', valid_from: null, expires_on: null, expiry_state: 'none',
     thumb_url: null, previewable: true, uploaded_by: 'Anna', created_at: NOW, updated_at: NOW, deleted_at: null, folder_name: null,
-    project_id: 'p1', can_edit: true, ...over,
+    project_id: 'p1', can_edit: true, can_download: true, ...over,
   }
 }
 
@@ -250,15 +250,49 @@ describe('a document', () => {
 
   it('shows a read-only document with its controls off and the reason on screen', async () => {
     const user = userEvent.setup()
-    server.fileDetails.file1 = { ...(server.fileDetails.file1 as object), can_edit: false } as never
+    server.fileDetails.file1 = { ...(server.fileDetails.file1 as object), can_edit: false, can_download: false } as never
     view()
     await user.click(await screen.findByRole('button', { name: /Permits/ }))
     await user.click(await screen.findByText('Drone permit.pdf'))
     const sheet = await screen.findByRole('dialog')
-    expect(await within(sheet).findByText(/look at this document but not change it/)).toBeInTheDocument()
+    expect(await within(sheet).findByText(/look at this document here, but not change, download or email it/)).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Delete' })).toBeDisabled()
     expect(within(sheet).getByRole('button', { name: 'Upload new version' })).toBeDisabled()
   })
+
+  it('offers a view-only person no download and no email, only Open for what the app can show', async () => {
+    const user = userEvent.setup()
+    server.fileDetails.file1 = {
+      ...(server.fileDetails.file1 as object), can_edit: false, can_download: false,
+      versions: [
+        { version_no: 2, size_bytes: 5, content_type: 'text/csv', original_name: 'a.csv', uploaded_at: NOW, uploaded_by: 'Anna', previewable: false },
+        { version_no: 1, size_bytes: 120_000, content_type: 'application/pdf', original_name: 'p.pdf', uploaded_at: NOW, uploaded_by: 'Anna', previewable: true },
+      ],
+    } as never
+    view()
+    await user.click(await screen.findByRole('button', { name: /Permits/ }))
+    await user.click(await screen.findByText('Drone permit.pdf'))
+    const sheet = await screen.findByRole('dialog')
+    await within(sheet).findByText(/look at this document here/)
+    expect(within(sheet).getByRole('button', { name: 'Open' })).toBeInTheDocument()
+    expect(within(sheet).queryByRole('button', { name: 'Download' })).toBeNull()
+    expect(within(sheet).queryByRole('button', { name: /Download version/ })).toBeNull()
+    expect(within(sheet).queryByRole('button', { name: /^Email/ })).toBeNull()
+    expect(within(sheet).getByRole('button', { name: 'Open version 1' })).toBeInTheDocument()
+    expect(within(sheet).queryByRole('button', { name: 'Open version 2' })).toBeNull()
+    expect(within(sheet).getByText('Cannot be shown here')).toBeInTheDocument()
+  })
+
+  it('a person who may download still gets Download and a download for every version', async () => {
+    const user = userEvent.setup()
+    view()
+    await user.click(await screen.findByRole('button', { name: /Permits/ }))
+    await user.click(await screen.findByText('Drone permit.pdf'))
+    const sheet = await screen.findByRole('dialog')
+    expect(await within(sheet).findByRole('button', { name: 'Download' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Download version 1' })).toBeInTheDocument()
+  })
+
 })
 
 

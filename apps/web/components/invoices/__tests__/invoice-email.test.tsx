@@ -28,6 +28,7 @@ import { ACCOUNTANT, BILLER, READER, finalizedInvoice, makeCreditNote, makeInvoi
  */
 
 const DRAFT: EmailDraft = {
+  needs_approval: false,
   to: ['einkauf@orf.example'],
   suggestions: [{ address: 'einkauf@orf.example', label: 'ORF Enterprise' }],
   subject: 'Rechnung AR-2026-0001 – Spot Sommer 2026',
@@ -71,6 +72,7 @@ describe('emailing an invoice', () => {
       body: DRAFT.body.trim(),
       copy_to_me: false,
       send_again: false,
+      confirm_large: false,
     })
     expect(vi.mocked(api.post).mock.calls.some(([path]) => String(path).startsWith('/quotes'))).toBe(false)
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Email subject' })).toBeNull())

@@ -615,7 +615,7 @@ def test_the_company_folder_is_set_up_by_those_who_run_documents(pg_client, worl
     assert [f["name"] for f in opened["folders"]] == ["Company documents"]
     assert len(pg_client.post("/vault/open", headers=_h(world)).json()["folders"]) == 1
     first_kind = pg_client.get("/vault/kinds", headers=_h(world, "staff")).json()["kinds"][0]
-    assert (first_kind["key"], first_kind["has_expiry"], first_kind["is_system"], first_kind["reminder_days"]) == ("permit", True, True, [60, 30, 7, 0])
+    assert (first_kind["key"], first_kind["has_expiry"], first_kind["is_system"], first_kind["reminder_days"]) == ("permit", True, True, [60, 30, 14, 7])
 
 
 # ─── The real object store ──────────────────────────────────────────────────

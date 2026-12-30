@@ -10,7 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..models.note import NOTE_BODY_MAX
 
-ATTACHMENTS_MAX = 10
+#: Mathias, 2026-12-29: "Don't see the point of a limit, but if there is one it should be 30 or higher" (D368).
+#: It stays only as a bound on the size of one request, well above any note a person writes by hand.
+ATTACHMENTS_MAX = 50
 
 
 class NoteCreate(BaseModel):

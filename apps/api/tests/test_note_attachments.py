@@ -53,6 +53,25 @@ def test_a_note_with_only_a_photo_is_fine_and_one_with_nothing_is_still_refused(
     assert "attach a document" in refused["detail"]
 
 
+def test_a_note_may_carry_far_more_than_ten_documents(pg_client, world):
+    """D368: the limit of ten is gone. Thirty-five real documents on one note, in the order they were given."""
+    folders = _setup(pg_client, world)
+    ids = [
+        _upload(pg_client, world, folders["Images"]["id"], data=png(color=(i, 30, 30)), filename=f"shot-{i:02d}.png", kind="photo")["file"]["id"]
+        for i in range(35)
+    ]
+    note = _post(pg_client, world, "The whole recce.", attachment_ids=ids)
+    assert [a["file_id"] for a in note["attachments"]] == ids and {a["status"] for a in note["attachments"]} == {"ok"}
+    assert world["db"].query(NoteAttachment).count() == 35
+    assert [a["file_id"] for a in _only(_list(pg_client, world), note["id"])["attachments"]] == ids
+
+
+def test_one_request_cannot_carry_an_unbounded_list(pg_client, world):
+    _, file = _doc(pg_client, world)
+    refused = _post(pg_client, world, "Too many.", attachment_ids=[file["id"]] * 51, expect=422)
+    assert refused["detail"]
+
+
 def test_a_reader_who_cannot_open_the_folder_gets_no_name_and_no_id(pg_client, world):
     folders, file = _doc(pg_client, world, folder="Permits", name="secret-permit.pdf", data=PDF)
     note = _post(pg_client, world, "Permit is in.", attachment_ids=[file["id"]])

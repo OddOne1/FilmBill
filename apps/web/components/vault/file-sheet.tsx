@@ -238,9 +238,11 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
                     <Eye className="h-4 w-4" aria-hidden /> {t('vault.open')}
                   </Button>
                 )}
-                <Button variant="secondary" disabled={busy} onClick={() => void run(() => openLink(() => vaultApi.link(file.id, { download: true })))}>
-                  <Download className="h-4 w-4" aria-hidden /> {t('vault.download')}
-                </Button>
+                {file.can_download && (
+                  <Button variant="secondary" disabled={busy} onClick={() => void run(() => openLink(() => vaultApi.link(file.id, { download: true })))}>
+                    <Download className="h-4 w-4" aria-hidden /> {t('vault.download')}
+                  </Button>
+                )}
                 {canEdit && (
                   <PageEmail
                     id={file.id}
@@ -256,10 +258,16 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
                     }}
                   />
                 )}
-                {!file.previewable && <span className="self-center text-xs text-text-tertiary">{t('vault.noPreview')}</span>}
+                {!file.previewable && (
+                  <span className="self-center text-xs text-text-tertiary">{file.can_download ? t('vault.noPreview') : t('vault.noPreviewNoDownload')}</span>
+                )}
               </div>
 
-              {!canEdit && <p className="rounded-lg bg-bg-tertiary p-3 text-sm text-text-secondary">{t('vault.fileViewOnly')}</p>}
+              {!canEdit && (
+                <p className="rounded-lg bg-bg-tertiary p-3 text-sm text-text-secondary">
+                  {file.can_download ? t('vault.fileViewOnly') : t('vault.fileViewOnlyNoDownload')}
+                </p>
+              )}
 
               <fieldset disabled={!canEdit || busy} className="space-y-3 disabled:opacity-80">
                 <label className="block text-sm text-text-secondary">
@@ -402,14 +410,27 @@ export function FileSheet({ fileId, onClose, folders, onChanged }: Props) {
                           {v.note ? ` · ${v.note}` : ''}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        className="rounded p-2 text-text-secondary hover:bg-bg-hover"
-                        aria-label={t('vault.downloadVersion', { n: v.version_no })}
-                        onClick={() => void run(() => openLink(() => vaultApi.link(file.id, { version: v.version_no, download: true })))}
-                      >
-                        <Download className="h-4 w-4" />
-                      </button>
+                      {file.can_download ? (
+                        <button
+                          type="button"
+                          className="rounded p-2 text-text-secondary hover:bg-bg-hover"
+                          aria-label={t('vault.downloadVersion', { n: v.version_no })}
+                          onClick={() => void run(() => openLink(() => vaultApi.link(file.id, { version: v.version_no, download: true })))}
+                        >
+                          <Download className="h-4 w-4" />
+                        </button>
+                      ) : v.previewable ? (
+                        <button
+                          type="button"
+                          className="rounded p-2 text-text-secondary hover:bg-bg-hover"
+                          aria-label={t('vault.openVersion', { n: v.version_no })}
+                          onClick={() => void run(() => openLink(() => vaultApi.link(file.id, { version: v.version_no })))}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                      ) : (
+                        <span className="text-xs text-text-tertiary">{t('vault.versionNoPreview')}</span>
+                      )}
                     </li>
                   ))}
                 </ul>

@@ -193,6 +193,17 @@ jobs:
           echo "::error::MinIO did not become healthy."
           exit 1
 
+      # V4a (D369): a real ClamAV daemon, so the virus scan of uploads is
+      # checked against the scanner itself (tests/test_vault_virus_scan.py
+      # starts its own clamd with a tiny local signature set and FAILS rather
+      # than skips when CI is set and the binary is missing). Only the binary
+      # is installed: no signature download, no system service.
+      - name: Install ClamAV daemon
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clamav-daemon
+          clamd --version
+
       # `-rs` so every skip and its reason is IN THE LOG. A skip nobody can
       # see is the shape that has cost this project three green runs that had
       # not run — see the real-database guard two steps down, and

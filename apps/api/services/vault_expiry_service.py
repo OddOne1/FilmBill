@@ -3,12 +3,12 @@
 **The job.** `run_expiry` looks at the current version of every document that
 has a "valid until" date, in each company's own day, and writes **in-app
 notifications only** (Mathias, 2026-12-18; mail may follow). A reminder is due
-when the days left have fallen to one of the kind's reminder days (60, 30, 7, 0
+when the days left have fallen to one of the kind's reminder days (60, 30, 14, 7
 by default) or, once, after the date has passed. Each reminder is decided once
 per person, version and date (`vault_expiry_notices`), so the job may run every
 hour or twice at once and still tells a person a thing once.
 
-*Catching up.* A document uploaded with 5 days left is past its 60, 30 and 7 day
+*Catching up.* A document uploaded with 5 days left is past its 60, 30, 14 and 7 day
 reminders. The tightest one is sent, the looser ones are recorded as not sent,
 so nobody gets three notices in a row.
 

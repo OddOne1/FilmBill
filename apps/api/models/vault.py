@@ -85,8 +85,11 @@ KIND_KEYS = tuple(k for k, _ in KINDS)
 KINDS_WITH_EXPIRY = frozenset(k for k, e in KINDS if e)
 
 #: Days before the end that a reminder is due, 0 meaning the day itself
-#: (SCOPE D338; Mathias asked for 60, 30, 7, the day and once after).
-DEFAULT_REMINDER_DAYS = (60, 30, 7, 0)
+#: (SCOPE D365: Mathias, 2026-12-29, "60, 30, 14 and 7 days and once after";
+#: D338 had guessed 60, 30, 7 and the day itself).
+DEFAULT_REMINDER_DAYS = (60, 30, 14, 7)
+#: What D338 seeded; a kind still holding exactly this was never changed by a person.
+OLD_DEFAULT_REMINDER_DAYS = (60, 30, 7, 0)
 #: Kinds whose reminders also go to every admin (the design: insurance).
 KINDS_NOTIFYING_ADMINS = frozenset({"insurance"})
 
