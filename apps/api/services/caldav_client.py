@@ -3,7 +3,7 @@
 Only what pushing needs, over plain HTTPS with httpx (RFC 4791 resources are
 just `PUT` and `DELETE` of one `.ics` file each). Deliberately not a general
 CalDAV library: discovery of a person's calendars comes with the CalDAV
-connect screen, and reading busy times with CAL3.
+connect screen; `events_between` reads the entries of a window for CAL3 (busy times).
 
 Every failure is sorted into one of three kinds, because the caller reacts to
 the kind and not to the status code:
@@ -22,6 +22,7 @@ the kind and not to the status code:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Callable, Optional
 from urllib.parse import quote
 
@@ -132,6 +133,39 @@ class CalDavClient:
                 raise _classify(response)
             return url, response.text
         raise CalDavError("permanent", "The calendar server sent us in a circle.", 310)
+
+    def events_between(self, calendar_url: str, start: datetime, end: datetime) -> list[str]:
+        """The calendar entries (as iCalendar text) that touch `start` .. `end`.
+
+        One CalDAV `calendar-query` with a time range (RFC 4791 section 7.8). A
+        recurring entry comes back once, as the server stores it (its RRULE is
+        not expanded here). Entries the server cannot give are left out.
+        """
+        from defusedxml import ElementTree as SafeET
+
+        stamp = lambda moment: moment.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: E731
+        body = (
+            '<?xml version="1.0" encoding="utf-8"?>'
+            '<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
+            "<d:prop><c:calendar-data/></d:prop>"
+            '<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">'
+            f'<c:time-range start="{stamp(start)}" end="{stamp(end)}"/>'
+            "</c:comp-filter></c:comp-filter></c:filter></c:calendar-query>"
+        ).encode()
+        response = self._send(
+            "REPORT", calendar_url, body=body, headers={"Depth": "1", "Content-Type": "application/xml; charset=utf-8"}
+        )
+        if response.status_code not in (200, 207):
+            raise _classify(response)
+        try:
+            root = SafeET.fromstring(response.content)
+        except Exception as exc:  # noqa: BLE001 - a body that is not XML is the server's problem, not a crash
+            raise CalDavError("transient", "The calendar server sent an answer FilmBill cannot read.") from exc
+        found = []
+        for node in root.iter("{urn:ietf:params:xml:ns:caldav}calendar-data"):
+            if node.text and node.text.strip():
+                found.append(node.text)
+        return found
 
     def check(self, calendar_url: str) -> None:
         """The calendar collection answers and accepts our sign-in."""

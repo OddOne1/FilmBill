@@ -9,6 +9,7 @@ from .calendar_sync import (
     CalendarFeedToken,
     CalendarProjectOverride,
     CalendarSyncPrefs,
+    ExternalBusy,
 )
 from .dashboard import DashboardSnooze, UserDashboard
 # Imported here and not only where they are used: alembic/env.py does

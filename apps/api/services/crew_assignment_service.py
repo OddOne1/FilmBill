@@ -50,7 +50,7 @@ from ..models.crew import (
 from ..models.party import Party
 from ..models.project import Project, ProjectBlock, ProjectDay
 from ..billing.documents.callsheet import times
-from . import audit, crew_roles_service
+from . import audit, busy_service, crew_roles_service
 from .calendar_service import say
 
 #: The status changes a person may ask for. Remove is its own action.
@@ -149,11 +149,18 @@ class Clash:
     end_date: Optional[date] = None
     #: PL4: the company entry, when that is what makes them unavailable.
     entry_id: Optional[uuid.UUID] = None
+    #: CAL3: the person is busy in their own calendar (days only, no title).
+    from_calendar: bool = False
 
     @property
     def message(self) -> str:
         """B1.2: names the subject, says what is wrong and what to do."""
         when = say_dates(self.dates)
+        if self.from_calendar:
+            return (
+                f"{self.party_name} has another entry in their calendar on {when}. Check with "
+                "them before booking, or untick those days."
+            )
         if self.kind == "unavailable":
             why = f" ({self.reason})" if self.reason else ""
             return (
@@ -193,6 +200,12 @@ class Occupation:
     #: PL4: a company entry. It is `unavailable` like a period, with the
     #: entry's title as the reason.
     entry_id: Optional[uuid.UUID] = None
+    #: CAL3: busy in the person's own calendar; the reason says so and never names the entry.
+    from_calendar: bool = False
+
+
+#: What a day busy in a person's own calendar is called wherever a reason is shown.
+CALENDAR_REASON = "busy in their own calendar"
 
 
 def occupations(
@@ -311,6 +324,18 @@ def occupations(
                     end_date=entry.end_date,
                 )
             )
+    # CAL3: days a person is busy in their own calendar. A warning like the rest, never a block.
+    for party_id, days in busy_service.busy_days(db, company_id, ids, start, end).items():
+        for day in sorted(days):
+            out[party_id].append(
+                Occupation(
+                    kind="unavailable",
+                    party_id=party_id,
+                    date=day,
+                    reason=CALENDAR_REASON,
+                    from_calendar=True,
+                )
+            )
     return out
 
 
@@ -352,7 +377,7 @@ def clashes_for(
                     status=occ.status,
                 )
             else:
-                group = ("u", occ.unavailability_id, occ.entry_id)
+                group = ("u", occ.unavailability_id, occ.entry_id, occ.from_calendar)
                 clash = grouped.get(group) or Clash(
                     kind="unavailable",
                     party_id=party_id,
@@ -362,6 +387,7 @@ def clashes_for(
                     start_date=occ.start_date,
                     end_date=occ.end_date,
                     entry_id=occ.entry_id,
+                    from_calendar=occ.from_calendar,
                 )
             clash.dates.append(occ.date)
             grouped[group] = clash
