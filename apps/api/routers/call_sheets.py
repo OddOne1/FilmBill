@@ -61,10 +61,15 @@ from ..schemas.call_sheet import (
     RevisionList,
     RevisionSummary,
     StripDay,
+    WeatherRefresh,
+    WeatherSettings,
+    ProjectWeatherResponse,
+    ProjectWeatherUpdate,
 )
 from ..schemas.quote import EarlierSend, EmailDraft, EmailSuggestion
 from ..models.call_sheet_approval import CallSheetApproval, CallSheetDelivery
-from ..services import audit, callsheet_approval_service as approvals, callsheet_email_service as email_service, callsheet_service as service
+from ..billing.documents.callsheet import weather as wx
+from ..services import audit, callsheet_approval_service as approvals, callsheet_email_service as email_service, callsheet_service as service, weather_client, weather_service
 from ..services.document_pdf import pdf_from_rendered
 from ..services.pdf_service import PdfRenderError
 from .files import proxy_url_for
@@ -222,6 +227,10 @@ def _response(db: Session, membership: Membership, row: CallSheet) -> CallSheetR
         source_layout_id=row.source_layout_id,
         schema_version=row.schema_version,
         strip_days=[StripDay(date=d.date, type=d.type) for d in days],
+        weather_settings=row.weather_settings,
+        weather_effective=wx.effective_settings(
+            row.weather_settings, service.project(db, membership, row.project_id).weather_settings
+        ),
     )
 
 
@@ -258,6 +267,51 @@ def create_call_sheet(
     payload = body.model_dump()
     row = _run(db, lambda: service.create_sheet(db, membership, project, payload, actor=_actor(request, membership)))
     return _response(db, membership, row)
+
+
+def _project_weather(row) -> ProjectWeatherResponse:
+    return ProjectWeatherResponse(
+        own=row.weather_settings,
+        effective=wx.effective_settings(None, row.weather_settings),
+        configured=weather_client.configured(),
+    )
+
+
+@router.get("/projects/{project_id}/weather-settings", response_model=ProjectWeatherResponse)
+def read_project_weather(project_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_view)):
+    """What the weather on this project's call sheets shows."""
+    project = service.project(db, membership, project_id)
+    if project is None:
+        _not_found()
+    return _project_weather(project)
+
+
+@router.put("/projects/{project_id}/weather-settings", response_model=ProjectWeatherResponse)
+def set_project_weather(
+    project_id: uuid.UUID,
+    body: ProjectWeatherUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_edit),
+):
+    """The project's default; a call sheet with its own settings keeps them."""
+    project = service.project(db, membership, project_id)
+    if project is None:
+        _not_found()
+    value = body.settings.model_dump() if body.settings is not None else None
+    _run(db, lambda: service.set_project_weather(db, project, value, actor=_actor(request, membership)))
+    return _project_weather(project)
+
+
+@router.post("/call-sheets/{sheet_id}/weather/refresh", response_model=WeatherRefresh)
+def refresh_weather(sheet_id: uuid.UUID, db: Session = Depends(get_db), membership: Membership = Depends(can_edit)):
+    """Fetch a newer forecast for the sheet if the stored one is old. The
+    editor calls this while it is open; nothing else fetches weather."""
+    row = _sheet(db, membership, sheet_id)
+    if not row.is_active:
+        return WeatherRefresh(configured=weather_client.configured(), updated=False, failed=False)
+    result = weather_service.refresh(db, row, wanted=service.weather_wanted)
+    return WeatherRefresh(configured=result.configured, updated=result.updated, failed=result.failed)
 
 
 # ─── one sheet ──────────────────────────────────────────────────────────────

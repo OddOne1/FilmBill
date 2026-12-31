@@ -31,7 +31,7 @@ def _render(rows, data=None):
 
 
 def test_the_registry_has_the_call_sheet_blocks():
-    assert NEW_TYPES == ["crew_table", "custom_table", "emergency", "hotels", "key_times", "locations", "schedule"]
+    assert NEW_TYPES == ["crew_table", "custom_table", "emergency", "hotels", "key_times", "locations", "schedule", "weather"]
     assert all(t in BLOCK_TYPES for t in NEW_TYPES)
     assert {t: BLOCK_TYPES[t].flowing for t in NEW_TYPES} == {
         "crew_table": True,
@@ -41,6 +41,7 @@ def test_the_registry_has_the_call_sheet_blocks():
         "key_times": False,
         "locations": True,
         "schedule": True,
+        "weather": False,
     }
 
 
@@ -78,6 +79,11 @@ def _hostile_data(text: str) -> dict:
             "hospitals": [{"key": "x", "name": text, "address": text, "phone": text, "verified": True, "verified_text": text}],
         },
         "custom_table": {"title": text},
+        "weather": {
+            "title": text, "show": ["sky", "temp", "rain", "wind", "sun"], "location": text, "as_of": text, "source": text,
+            "lines": [{"key": "d", "date": text, "sky": text, "temp": text, "rain": text, "wind": text, "sunrise": text, "sunset": text, "note": text}],
+            "hours": [{"time": text, "sky": text, "temp": text, "rain": text, "wind": text}],
+        },
     }
 
 

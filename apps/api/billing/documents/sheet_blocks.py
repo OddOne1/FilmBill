@@ -264,6 +264,74 @@ def _key_times_render(ctx, block: dict, data: dict, title: str) -> str:
     return f'<table class="kt"><tbody>{"".join(lines)}</tbody></table>'
 
 
+# ── weather (fixed) ─────────────────────────────────────────────────────────
+
+WEATHER_COLUMNS = (("sky", "wx_sky"), ("temp", "wx_temp"), ("rain", "wx_rain"), ("wind", "wx_wind"))
+WEATHER_SUN = (("sunrise", "wx_sunrise"), ("sunset", "wx_sunset"))
+
+
+def _weather_defaults() -> dict:
+    return {"day": None, "head_style": "p3", "body_style": "p2", "title_style": "h3"}
+
+
+def _weather_check(settings: dict, label_text: str) -> list[str]:
+    return _day_check(settings, label_text) + _style_check(settings, ("head_style", "body_style", "title_style"), label_text)
+
+
+def _weather_sample(settings: dict, size: int) -> dict:
+    return {
+        "title": label("block_weather", "en"), "language": "en", "show": ["sky", "temp", "rain", "wind", "sun"],
+        "location": "Studio Wien", "as_of": "14 July 2026, 09:00", "source": "Open-Meteo.com (CC BY 4.0)",
+        "lines": [
+            {"key": "2026-07-14", "date": "Tue 14 Jul", "sky": "Partly cloudy", "temp": "17 to 27 °C",
+             "rain": "20 % · 0.4 mm", "wind": "14 km/h, gusts 32 km/h", "sunrise": "05:08", "sunset": "20:54", "note": ""},
+        ],
+        "hours": [
+            {"time": "07:00", "sky": "Clear", "temp": "18 °C", "rain": "0 %", "wind": "6 km/h"},
+            {"time": "10:00", "sky": "Partly cloudy", "temp": "23 °C", "rain": "10 %", "wind": "11 km/h"},
+        ],
+    }
+
+
+def _weather_render(ctx, block: dict, data: dict, title: str) -> str:
+    settings = block["settings"]
+    lang = _lang(data)
+    head, _ = ctx.theme.style(settings.get("head_style"), what="A weather block's header row")
+    body, _ = ctx.theme.style(settings.get("body_style"), what="A weather block")
+    show = data.get("show") or []
+    columns = [(key, name) for key, name in WEATHER_COLUMNS if key in show]
+    day_columns = columns + (list(WEATHER_SUN) if "sun" in show else [])
+
+    def table(first_head: str, first_key: str, wanted: list, rows: list, css: str) -> str:
+        heads = "".join(f'<th class="ts-{head}">{escape(label(name, lang))}</th>' for _key, name in wanted)
+        lines = []
+        for row in rows:
+            cells = "".join(f"<td>{_cell(row.get(key))}</td>" for key, _name in wanted)
+            lines.append(f'<tr><td class="wx-first">{_cell(row.get(first_key))}</td>{cells}</tr>')
+            if row.get("note"):
+                lines.append(f'<tr><td class="wx-note" colspan="{len(wanted) + 1}">{_cell(row.get("note"))}</td></tr>')
+        return (
+            f'<table class="wx {css}"><thead><tr><th class="ts-{head}">{escape(first_head)}</th>{heads}</tr></thead>'
+            f'<tbody>{"".join(lines)}</tbody></table>'
+        )
+
+    parts = []
+    if data.get("location"):
+        parts.append(f'<div class="wx-place">{_cell(data.get("location"))}</div>')
+    if data.get("lines"):
+        parts.append(table("", "date", day_columns, data["lines"], "wx-days"))
+    if data.get("hours") and columns:
+        parts.append(table(label("col_time", lang), "time", columns, data["hours"], "wx-hours"))
+    foot = []
+    if data.get("as_of"):
+        foot.append(label("wx_as_of", lang, when=_text(data.get("as_of"))))
+    if data.get("source"):
+        foot.append(label("wx_source", lang, source=_text(data.get("source"))))
+    if foot:
+        parts.append(f'<div class="wx-foot">{escape(" · ".join(foot))}</div>')
+    return f'<div class="ts-{body}">{"".join(parts)}</div>'
+
+
 # ── schedule (flowing) ──────────────────────────────────────────────────────
 
 SCHEDULE_COLUMNS = ("time", "activity", "place", "notes")
@@ -639,6 +707,18 @@ SHEET_BLOCK_TYPES: dict[str, BlockType] = {
         auto_title=lambda data: data.get("title") or "",
         render=_key_times_render,
         default_width={"unit": "cols", "value": 6},
+    ),
+    "weather": BlockType(
+        type="weather",
+        label="Weather",
+        description="The forecast and sunrise and sunset at one day's shooting location. Never splits.",
+        flowing=False,
+        defaults=_weather_defaults,
+        check=_weather_check,
+        sample=_weather_sample,
+        auto_title=lambda data: data.get("title") or "",
+        render=_weather_render,
+        default_width={"unit": "cols", "value": 12},
     ),
     "schedule": BlockType(
         type="schedule",

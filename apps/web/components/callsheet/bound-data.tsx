@@ -5,6 +5,7 @@ import { Eye, EyeOff, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useT } from '@/components/shared/i18n-provider'
+import type { MessageKey } from '@/lib/i18n/keys'
 import { fieldClass } from '@/components/design/fields'
 import { TimeField } from '@/components/design/sheet-block-settings'
 import type { Block } from '@/components/design/layout-ops'
@@ -215,6 +216,31 @@ function KeyTimesData({ data, act, readOnly }: { data: any; act: BoundActions; r
   )
 }
 
+const WEATHER_FIELDS = ['sky', 'temp', 'rain', 'wind', 'sunrise', 'sunset', 'note'] as const
+
+/** One line per forecast day; a typed value replaces the forecast's. */
+function WeatherData({ data, act, readOnly }: { data: any; act: BoundActions; readOnly: boolean }) {
+  const t = useT()
+  const show: string[] = data?.show ?? []
+  const shown = (field: string) => (field === 'note' ? true : field === 'sunrise' || field === 'sunset' ? show.includes('sun') : show.includes(field))
+  return (
+    <div className="space-y-2" data-testid="weather-data">
+      {(data?.lines ?? []).map((line: BoundLine & { date: string }) => (
+        <div key={line.key} className="space-y-1 rounded bg-bg-secondary p-1 text-xs" data-testid="weather-day">
+          <span className="font-medium text-text-primary">{line.date}</span>
+          {WEATHER_FIELDS.filter(shown).map((field) => (
+            <div key={field} className="flex items-center gap-1">
+              <span className="w-24 shrink-0 text-text-tertiary">{t(`cb.wx.${field}` as MessageKey)}</span>
+              <OverridableText label={t('cb.wx.of', { what: t(`cb.wx.${field}` as MessageKey), day: line.date })} line={line} field={field} act={act} readOnly={readOnly} className="min-w-0 flex-1" />
+            </div>
+          ))}
+        </div>
+      ))}
+      <p className="text-[11px] text-text-tertiary">{data?.as_of ? t('cb.wx.asOf', { when: data.as_of }) : t('cb.wx.none')}</p>
+    </div>
+  )
+}
+
 function PlacesData({ data, act, readOnly, what }: { data: any; act: BoundActions; readOnly: boolean; what: 'locations' | 'hotels' }) {
   const t = useT()
   const entries: any[] = data?.entries ?? []
@@ -340,6 +366,7 @@ export function BoundData({
   let body: React.ReactNode = null
   if (block.type === 'crew_table') body = <CrewData data={data} act={act} readOnly={readOnly} />
   else if (block.type === 'key_times') body = <KeyTimesData data={data} act={act} readOnly={readOnly} />
+  else if (block.type === 'weather') body = <WeatherData data={data} act={act} readOnly={readOnly} />
   else if (block.type === 'locations') body = <PlacesData data={data} act={act} readOnly={readOnly} what="locations" />
   else if (block.type === 'hotels') body = <PlacesData data={data} act={act} readOnly={readOnly} what="hotels" />
   else if (block.type === 'emergency') body = <EmergencyData data={data} act={act} readOnly={readOnly} />

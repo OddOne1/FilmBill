@@ -603,3 +603,11 @@ Before you start: a calendar connected (section 85) with an upcoming appointment
 - [ ] 87.5 Without any connected calendar: *Expect* "No calendar is connected yet." with a link to Settings, Calendars.
 - [ ] 87.6 Make one connected calendar fail (delete its app password, then open Import). *Expect* a sentence naming that calendar, and the entries of the others are still listed.
 
+## 90. Weather on call sheets (new, 2026-12-30; C2)
+Before you start: the server update done, a project with a strip in the next two weeks and a shooting location that has coordinates (a pasted map link gives them).
+- [ ] 90.1 Make a **new** call sheet (from the standard layout) for one of those days and open it. *Expect* a **Weather** block under the key times. Within a minute it shows sky, temperatures, rain chance, gusts, sunrise, sunset and rows every 3 hours from call to wrap, with "Forecast as of" and the credit to Open-Meteo.
+- [ ] 90.2 On the call sheet list, open **Weather for this project's call sheets**, choose every hour and 3 days after. Go back to the sheet. *Expect* hourly rows and the three following days.
+- [ ] 90.3 On the sheet open **Weather**, untick **Same as the project**, hide wind. *Expect* only this sheet changes.
+- [ ] 90.4 **Release** the sheet and open the PDF. *Expect* the weather as on screen, readable and not cut off.
+- [ ] 90.5 A call sheet made before this update: add **Weather** from the block list in its layout. *Expect* the same block.
+- [ ] 90.6 A day more than 16 days ahead. *Expect* "No forecast yet". A day without a location with coordinates. *Expect* a sentence saying so.

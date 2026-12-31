@@ -91,6 +91,9 @@ x-api-env: &api_env
   # public ones behind it. Mathias, 2026-12-10: open source or self-built.
   OVERPASS_URLS: ${OVERPASS_URLS:-http://overpass/api/interpreter,https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter}
   NOMINATIM_URL: ${NOMINATIM_URL:-https://nominatim.openstreetmap.org/reverse}
+  # D373: the weather on call sheets comes from our own Open-Meteo (service `open-meteo`).
+  # An empty WEATHER_URL= in .env.server-test switches the weather off.
+  WEATHER_URL: ${WEATHER_URL-http://open-meteo:8080/v1/forecast}
   # Mail goes to Mailpit, in this stack, and leaves the server never.
   #
   # SMTP_SECURITY is load-bearing and must stay. Mailpit's 1025 is PLAINTEXT,
@@ -282,6 +285,28 @@ services:
       # The signature set survives a rebuild; without it every `up` would download it again. The image's entrypoint
       # makes this directory its own on the first start (the official guide says so for bind mounts).
       - ${DATA_DIR}/clamav:/var/lib/clamav
+    restart: unless-stopped
+
+  # Weather for call sheets (D373): our own copy of Open-Meteo (AGPL-3.0, weather
+  # data CC BY 4.0), because their free hosted API is for non-commercial use only.
+  # It downloads just the parts of the forecast it is asked about from their public
+  # storage and keeps at most CACHE_SIZE of them on disk. NO PUBLISHED PORT: only
+  # `api` asks it. Memory is used as needed (about 60 MB when tried with a dozen
+  # places), and `mem_limit` is the ceiling. The first question about a new place
+  # can take up to a minute. The image is pulled, never pushed (CLAUDE.md rule 18).
+  open-meteo:
+    image: ghcr.io/open-meteo/open-meteo:1.10.1
+    container_name: filmbill-v2-open-meteo
+    labels: *labels
+    # As in the project's own compose file: the image's user cannot write into a
+    # bind mount that Docker or `mkdir` made for root.
+    user: "0"
+    environment:
+      REMOTE_DATA_DIRECTORY: https://openmeteo.s3.amazonaws.com/data/
+      CACHE_SIZE: 2GB
+    volumes:
+      - ${DATA_DIR}/open-meteo:/app/data
+    mem_limit: 1g
     restart: unless-stopped
 
   mailpit:

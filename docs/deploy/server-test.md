@@ -107,7 +107,7 @@ This is the one thing that must survive everything else. It lives **outside**
 the clone, so deleting and re-cloning the source never touches it.
 
 ```
-sudo mkdir -p /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-data/{postgres,redis,minio,mailpit,backups}
+sudo mkdir -p /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-data/{postgres,redis,minio,mailpit,open-meteo,backups}
 ```
 
 Postgres inside its container runs as uid 999 and refuses to start on a
@@ -345,6 +345,31 @@ The same applies to any other stack that ran the old Redis image with
 > **If you change `LAN_IP` or `WEB_PORT`,** `down` and `up -d` are enough:
 > the browser calls the API at `/api` on whatever address the page came from,
 > so no address is compiled into the bundle any more.
+
+---
+
+### Weather on call sheets (2026-12-30)
+
+The stack runs its own Open-Meteo (service `open-meteo`, AGPL-3.0). Nothing has
+to be added to `.env.server-test`. Its published image is built for Intel
+Skylake level processors (about 2015 on; AMD Ryzen and EPYC are fine). A
+processor without AVX2 cannot run it, and one that is too old shows `Illegal
+instruction` in the container's log. Check once, on the server shell; it should
+print `avx2`:
+
+```
+grep -m1 -o avx2 /proc/cpuinfo
+```
+
+Then the three update lines above. After them, ask it for a forecast (the first
+answer can take a minute):
+
+```
+cd /mnt/HDDs/Applications/Dockers/stacks/filmbill-v2-src && sudo /usr/libexec/docker/cli-plugins/docker-compose -f docker-compose.server-test.yml --env-file .env.server-test -p filmbill-v2 exec api python -c "from apps.api.services import weather_client as w; r = w.forecast(48.2082, 16.3738); print(r['timezone'], len(r['days']), 'days')"
+```
+
+Expected: `Europe/Vienna 16 days`. Otherwise paste back the output and the last
+lines of `sudo docker logs --tail 30 filmbill-v2-open-meteo`.
 
 ---
 

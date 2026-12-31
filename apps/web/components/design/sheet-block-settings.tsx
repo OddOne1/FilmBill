@@ -20,7 +20,7 @@ import { newId, type Block } from './layout-ops'
  * the call sheet editor (`components/callsheet/bound-data.tsx`).
  */
 
-export const SHEET_BLOCK_TYPES = ['crew_table', 'key_times', 'schedule', 'locations', 'hotels', 'emergency', 'custom_table']
+export const SHEET_BLOCK_TYPES = ['crew_table', 'key_times', 'schedule', 'locations', 'hotels', 'emergency', 'custom_table', 'weather']
 
 export type DayOption = { value: string; label: string }
 
@@ -203,6 +203,13 @@ export function SheetBlockSettings({
       return <KeyTimesSettings s={s} set={set} readOnly={readOnly} days={dayOptions} />
     case 'schedule':
       return <ScheduleSettings s={s} set={set} readOnly={readOnly} days={dayOptions} />
+    case 'weather':
+      return (
+        <section className="space-y-1.5" aria-label={t('dz.block.weather')}>
+          <DayField value={s.day} onChange={(v) => set('day', v)} days={dayOptions} readOnly={readOnly} emptyLabel={t('dz.s.firstDay')} />
+          <p className="text-[11px] text-text-tertiary">{t('dz.s.weatherNote')}</p>
+        </section>
+      )
     case 'custom_table':
       return <CustomTableSettings s={s} set={set} readOnly={readOnly} />
     case 'locations':

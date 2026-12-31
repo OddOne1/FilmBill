@@ -3,7 +3,7 @@
 What a new call sheet starts from when the company has no sheet layout of
 its own: a **header**, **general remarks**, then **one section per selected
 day** — a flow container titled with the date, holding the day's key times,
-its crew table and its schedule — then **locations**, **hotels**,
+its weather, its crew table and its schedule — then **locations**, **hotels**,
 **emergency** and **notes**.
 
 Deterministic: the same days and options give the same rows, ids included,
@@ -58,7 +58,7 @@ def key_time_rows() -> list[dict]:
 
 def day_section(day: date) -> dict:
     """One day: a flow container (title = the date, automatic) holding the
-    key times, the crew table bound to that day and the schedule."""
+    key times, the weather, the crew table bound to that day and the schedule."""
     iso = day.isoformat()
     container = _block(
         "container",
@@ -68,6 +68,7 @@ def day_section(day: date) -> dict:
     )
     container["rows"] = [
         _row(f"r-kt-{iso}", _block("key_times", f"kt-{iso}", {"day": iso, "rows": key_time_rows()})),
+        _row(f"r-weather-{iso}", _block("weather", f"weather-{iso}", {"day": iso})),
         _row(f"r-crew-{iso}", _block("crew_table", f"crew-{iso}", {"bind": "day", "day": iso})),
         _row(f"r-sched-{iso}", _block("schedule", f"sched-{iso}", {"day": iso, "rows": []})),
     ]

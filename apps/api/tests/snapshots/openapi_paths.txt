@@ -204,6 +204,7 @@ GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoices
 GET /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/pdf
 GET /projects/{project_id}/time/summary
 GET /projects/{project_id}/vault
+GET /projects/{project_id}/weather-settings
 GET /purchase-orders/{order_id}
 GET /purchase-orders/{order_id}/email-draft
 GET /purchase-orders/{order_id}/pdf
@@ -391,6 +392,7 @@ POST /call-sheets/{sheet_id}/revisions/{number}/approve
 POST /call-sheets/{sheet_id}/revisions/{number}/approve/stop
 POST /call-sheets/{sheet_id}/revisions/{number}/mark-sent
 POST /call-sheets/{sheet_id}/revisions/{number}/send-email
+POST /call-sheets/{sheet_id}/weather/refresh
 POST /catalog/categories
 POST /catalog/categories/{category_id}/deactivate
 POST /catalog/categories/{category_id}/reactivate
@@ -697,6 +699,7 @@ PUT /projects/{project_id}/task-reminders
 PUT /projects/{project_id}/time/entries
 PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/lines/{sheet_line_id}
 PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/rate
+PUT /projects/{project_id}/weather-settings
 PUT /purchase-orders/{order_id}
 PUT /quotes/{quote_id}/billing-plan
 PUT /vault/folders/{folder_id}/access

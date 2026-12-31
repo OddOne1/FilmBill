@@ -152,7 +152,12 @@ def diff_blocks(old: Optional[dict], new: Optional[dict]) -> list[tuple[str, str
             parts = _schedule_changes(was, data)
         else:
             settings_same = _same((old_blocks[block_id] or {}).get("settings"), block.get("settings"))
-            parts = [] if (_same(was, data) and settings_same) else ["changed"]
+            if block.get("type") == "weather":
+                # A newer forecast that says the same is not a change.
+                was, now = ({k: v for k, v in d.items() if k != "as_of"} for d in (was, data))
+            else:
+                now = data
+            parts = [] if (_same(was, now) and settings_same) else ["changed"]
         if parts == ["changed"]:
             sentences.append((block_id, f"{label} changed."))
         elif parts:

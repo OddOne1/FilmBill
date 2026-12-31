@@ -2395,6 +2395,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/call-sheets/{sheet_id}/weather/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Weather
+         * @description Fetch a newer forecast for the sheet if the stored one is old. The
+         *     editor calls this while it is open; nothing else fetches weather.
+         */
+        post: operations["refresh_weather_call_sheets__sheet_id__weather_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalog/categories": {
         parameters: {
             query?: never;
@@ -10742,6 +10763,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/weather-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Project Weather
+         * @description What the weather on this project's call sheets shows.
+         */
+        get: operations["read_project_weather_projects__project_id__weather_settings_get"];
+        /**
+         * Set Project Weather
+         * @description The project's default; a call sheet with its own settings keeps them.
+         */
+        put: operations["set_project_weather_projects__project_id__weather_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/purchase-orders/{order_id}": {
         parameters: {
             query?: never;
@@ -16595,6 +16640,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            weather_effective: components["schemas"]["WeatherSettings"];
+            weather_settings?: components["schemas"]["WeatherSettings"] | null;
         };
         /** CallSheetRows */
         CallSheetRows: {
@@ -16668,6 +16715,7 @@ export interface components {
             name?: string | null;
             /** Theme Id */
             theme_id?: string | null;
+            weather_settings?: components["schemas"]["WeatherSettings"] | null;
         };
         /**
          * CatalogDifference
@@ -26934,6 +26982,17 @@ export interface components {
             /** Time Tracking */
             time_tracking?: boolean | null;
         };
+        /** ProjectWeatherResponse */
+        ProjectWeatherResponse: {
+            /** Configured */
+            configured: boolean;
+            effective: components["schemas"]["WeatherSettings"];
+            own?: components["schemas"]["WeatherSettings"] | null;
+        };
+        /** ProjectWeatherUpdate */
+        ProjectWeatherUpdate: {
+            settings?: components["schemas"]["WeatherSettings"] | null;
+        };
         /** PurchaseOrderCancel */
         PurchaseOrderCancel: {
             /** Reason */
@@ -30818,6 +30877,30 @@ export interface components {
         VoidRequest: {
             /** Reason */
             reason: string;
+        };
+        /** WeatherRefresh */
+        WeatherRefresh: {
+            /** Configured */
+            configured: boolean;
+            /** Failed */
+            failed: boolean;
+            /** Updated */
+            updated: boolean;
+        };
+        /**
+         * WeatherSettings
+         * @description C2. How much weather a call sheet prints.
+         */
+        WeatherSettings: {
+            /**
+             * Detail
+             * @enum {string}
+             */
+            detail: "day" | "3h" | "1h";
+            /** Outlook Days */
+            outlook_days: number;
+            /** Show */
+            show: ("sky" | "temp" | "rain" | "wind" | "sun")[];
         };
         /**
          * YearPlanBalance
@@ -34865,6 +34948,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CallSheetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_weather_call_sheets__sheet_id__weather_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherRefresh"];
                 };
             };
             /** @description Validation Error */
@@ -51261,6 +51377,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FolderList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_project_weather_projects__project_id__weather_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectWeatherResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_project_weather_projects__project_id__weather_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectWeatherUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectWeatherResponse"];
                 };
             };
             /** @description Validation Error */

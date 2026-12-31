@@ -403,6 +403,39 @@
         "blocks": [
          {
           "frame": null,
+          "id": "weather-2026-07-14",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "body_style": "p2",
+           "day": "2026-07-14",
+           "head_style": "p3",
+           "title_style": "h3"
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "weather",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-weather-2026-07-14"
+       },
+       {
+        "blocks": [
+         {
+          "frame": null,
           "id": "crew-2026-07-14",
           "items": null,
           "rows": null,
@@ -627,6 +660,39 @@
          }
         ],
         "id": "r-kt-2026-07-15"
+       },
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "weather-2026-07-15",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "body_style": "p2",
+           "day": "2026-07-15",
+           "head_style": "p3",
+           "title_style": "h3"
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "weather",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-weather-2026-07-15"
        },
        {
         "blocks": [
@@ -941,7 +1007,19 @@
   ],
   "strip_name": "Shoot",
   "theme_id": null,
-  "updated_at": "2026-07-01T10:00:00Z"
+  "updated_at": "2026-07-01T10:00:00Z",
+  "weather_effective": {
+   "detail": "3h",
+   "outlook_days": 0,
+   "show": [
+    "sky",
+    "temp",
+    "rain",
+    "wind",
+    "sun"
+   ]
+  },
+  "weather_settings": null
  },
  "events": {
   "events": [
@@ -1325,6 +1403,72 @@
     "language": "en",
     "rows": [],
     "title": "Schedule"
+   },
+   "weather-2026-07-14": {
+    "as_of": null,
+    "day": "2026-07-14",
+    "detail": "3h",
+    "hours": [],
+    "language": "en",
+    "lines": [
+     {
+      "bound": {},
+      "date": "Tue 14 Jul",
+      "forecast": false,
+      "key": "2026-07-14",
+      "note": "No forecast",
+      "overridden": {},
+      "rain": "—",
+      "sky": "—",
+      "sunrise": "—",
+      "sunset": "—",
+      "temp": "—",
+      "wind": "—"
+     }
+    ],
+    "location": "Studio Wien",
+    "show": [
+     "sky",
+     "temp",
+     "rain",
+     "wind",
+     "sun"
+    ],
+    "source": null,
+    "title": "Weather"
+   },
+   "weather-2026-07-15": {
+    "as_of": null,
+    "day": "2026-07-15",
+    "detail": "3h",
+    "hours": [],
+    "language": "en",
+    "lines": [
+     {
+      "bound": {},
+      "date": "Wed 15 Jul",
+      "forecast": false,
+      "key": "2026-07-15",
+      "note": "No forecast",
+      "overridden": {},
+      "rain": "—",
+      "sky": "—",
+      "sunrise": "—",
+      "sunset": "—",
+      "temp": "—",
+      "wind": "—"
+     }
+    ],
+    "location": "Studio Wien",
+    "show": [
+     "sky",
+     "temp",
+     "rain",
+     "wind",
+     "sun"
+    ],
+    "source": null,
+    "title": "Weather"
    }
   },
   "days": [
@@ -1333,6 +1477,10 @@
   ],
   "language": "en",
   "warnings": [
+   {
+    "block_id": "weather-2026-07-14",
+    "message": "Weather is not set up on this server. Ask your administrator."
+   },
    {
     "block_id": "crew-2026-07-15",
     "message": "Ben Huber has no call time on Wed 15 Jul; the sheet prints TBD. Set a call time on the strip, the day or the person."
@@ -1659,6 +1807,72 @@
     "language": "en",
     "rows": [],
     "title": "Schedule"
+   },
+   "weather-2026-07-14": {
+    "as_of": null,
+    "day": "2026-07-14",
+    "detail": "3h",
+    "hours": [],
+    "language": "en",
+    "lines": [
+     {
+      "bound": {},
+      "date": "Tue 14 Jul",
+      "forecast": false,
+      "key": "2026-07-14",
+      "note": "No forecast",
+      "overridden": {},
+      "rain": "—",
+      "sky": "—",
+      "sunrise": "—",
+      "sunset": "—",
+      "temp": "—",
+      "wind": "—"
+     }
+    ],
+    "location": "Studio Wien",
+    "show": [
+     "sky",
+     "temp",
+     "rain",
+     "wind",
+     "sun"
+    ],
+    "source": null,
+    "title": "Weather"
+   },
+   "weather-2026-07-15": {
+    "as_of": null,
+    "day": "2026-07-15",
+    "detail": "3h",
+    "hours": [],
+    "language": "en",
+    "lines": [
+     {
+      "bound": {},
+      "date": "Wed 15 Jul",
+      "forecast": false,
+      "key": "2026-07-15",
+      "note": "No forecast",
+      "overridden": {},
+      "rain": "—",
+      "sky": "—",
+      "sunrise": "—",
+      "sunset": "—",
+      "temp": "—",
+      "wind": "—"
+     }
+    ],
+    "location": "Studio Wien",
+    "show": [
+     "sky",
+     "temp",
+     "rain",
+     "wind",
+     "sun"
+    ],
+    "source": null,
+    "title": "Weather"
    }
   },
   "days": [
@@ -1667,6 +1881,10 @@
   ],
   "language": "en",
   "warnings": [
+   {
+    "block_id": "weather-2026-07-14",
+    "message": "Weather is not set up on this server. Ask your administrator."
+   },
    {
     "block_id": "crew-2026-07-15",
     "message": "Ben Huber has no call time on Wed 15 Jul; the sheet prints TBD. Set a call time on the strip, the day or the person."
@@ -1902,6 +2120,39 @@
         "blocks": [
          {
           "frame": null,
+          "id": "weather-2026-07-14",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "body_style": "p2",
+           "day": "2026-07-14",
+           "head_style": "p3",
+           "title_style": "h3"
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "weather",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-weather-2026-07-14"
+       },
+       {
+        "blocks": [
+         {
+          "frame": null,
           "id": "crew-2026-07-14",
           "items": null,
           "rows": null,
@@ -2126,6 +2377,39 @@
          }
         ],
         "id": "r-kt-2026-07-15"
+       },
+       {
+        "blocks": [
+         {
+          "frame": null,
+          "id": "weather-2026-07-15",
+          "items": null,
+          "rows": null,
+          "settings": {
+           "body_style": "p2",
+           "day": "2026-07-15",
+           "head_style": "p3",
+           "title_style": "h3"
+          },
+          "style": {
+           "background": null,
+           "font_color": null,
+           "header_background": null,
+           "outline": true,
+           "outline_color": null
+          },
+          "title": {
+           "source": "auto",
+           "text": ""
+          },
+          "type": "weather",
+          "width": {
+           "unit": "cols",
+           "value": 12.0
+          }
+         }
+        ],
+        "id": "r-weather-2026-07-15"
        },
        {
         "blocks": [
@@ -2440,6 +2724,18 @@
   ],
   "strip_name": "Shoot",
   "theme_id": null,
-  "updated_at": "2026-07-01T10:00:00Z"
+  "updated_at": "2026-07-01T10:00:00Z",
+  "weather_effective": {
+   "detail": "3h",
+   "outlook_days": 0,
+   "show": [
+    "sky",
+    "temp",
+    "rain",
+    "wind",
+    "sun"
+   ]
+  },
+  "weather_settings": null
  }
 }

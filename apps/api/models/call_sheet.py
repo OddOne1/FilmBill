@@ -83,6 +83,13 @@ class CallSheet(CompanyScoped, Base):
     )
     include_scheduled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     overrides: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    #: C2. This sheet's own weather settings; NULL follows the project's.
+    weather_settings: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    #: C2. The forecast last fetched for this sheet, per position
+    #: (`services/weather_service.py`). A cache, not content: writing it moves
+    #: neither `draft_version` nor `updated_at`. A released revision has its
+    #: own copy in `snapshot`.
+    weather: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     schema_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     draft_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     created_by: Mapped[Optional[uuid.UUID]] = mapped_column(

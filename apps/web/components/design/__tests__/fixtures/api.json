@@ -357,6 +357,40 @@
         "type": "key_times"
       },
       {
+        "behaviour": "fixed",
+        "default_block": {
+          "frame": null,
+          "id": "new",
+          "items": null,
+          "rows": null,
+          "settings": {
+            "body_style": "p2",
+            "day": null,
+            "head_style": "p3",
+            "title_style": "h3"
+          },
+          "style": {
+            "background": null,
+            "font_color": null,
+            "header_background": null,
+            "outline": true,
+            "outline_color": null
+          },
+          "title": {
+            "source": "auto",
+            "text": "Weather"
+          },
+          "type": "weather",
+          "width": {
+            "unit": "cols",
+            "value": 12.0
+          }
+        },
+        "description": "The forecast and sunrise and sunset at one day's shooting location. Never splits.",
+        "label": "Weather",
+        "type": "weather"
+      },
+      {
         "behaviour": "flowing",
         "default_block": {
           "frame": null,

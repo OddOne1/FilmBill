@@ -2250,3 +2250,4 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 | RC1c | Receipts: every new upload is virus-scanned (no migration) | [`112-filmbill-RC1c-receipts-virus-scan.md`](112-filmbill-RC1c-receipts-virus-scan.md) | _this PR_ | pending |
 | CAL3 | Busy times from a person's own calendar, shown as a warning when booking them (migration 0103) | [`122-filmbill-CAL3-busy-times.md`](122-filmbill-CAL3-busy-times.md) | _this PR_ | pending |
 | CAL4 | Import from calendar: pick an upcoming entry to start a new project from (no migration) | [`123-filmbill-CAL4-import-from-calendar.md`](123-filmbill-CAL4-import-from-calendar.md) | _this PR_ | pending |
+| C2 | Weather on call sheets from our own Open-Meteo, sunrise and sunset computed locally (D373, migration 0104) | [`131-filmbill-C2-weather.md`](131-filmbill-C2-weather.md) | _this PR_ | pending |

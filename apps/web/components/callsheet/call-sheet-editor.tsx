@@ -17,6 +17,7 @@ import { designApi, errorText, type Catalog, type ThemeResponse } from '@/compon
 import type { Layout } from '@/components/design/layout-ops'
 import { BoundData, type BoundActions } from './bound-data'
 import { ApproveDialog } from './approve-dialog'
+import { SheetWeatherSettings } from './weather-settings'
 import {
   SENT_VIA,
   asLayout,
@@ -31,7 +32,18 @@ import {
   type Resolved,
   type Revision,
   type SentVia,
+  type WeatherSettings,
 } from './callsheet-api'
+
+/** How often the open editor asks for a newer forecast. The server only goes
+ *  to the weather server when what it has is older than half an hour. */
+const WEATHER_EVERY_MS = 5 * 60 * 1000
+
+function hasWeatherBlock(rows: unknown): boolean {
+  return ((rows as { blocks?: { type?: string; rows?: unknown }[] }[] | undefined) ?? []).some((row) =>
+    (row.blocks ?? []).some((b) => b.type === 'weather' || hasWeatherBlock(b.rows)),
+  )
+}
 
 const EVENT_KINDS = ['created', 'released', 'downloaded', 'marked_sent', 'reopened_draft', 'duplicated', 'approved', 'approval_stopped']
 
@@ -119,6 +131,35 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
     }
   }, [sheetId, refreshData, t])
 
+  // C2: the forecast is fetched only while this editor is open and on screen.
+  const [weatherNote, setWeatherNote] = React.useState<string | null>(null)
+  const weatherShown = !!sheet && hasWeatherBlock(sheet.rows)
+  // Asks again at once when what the weather depends on changes.
+  const weatherKey = sheet ? JSON.stringify([sheet.days, sheet.weather_effective, sheet.draft_version]) : ''
+  React.useEffect(() => {
+    if (!canEdit || !weatherShown) return
+    let live = true
+    const ask = async () => {
+      if (document.visibilityState === 'hidden') return
+      try {
+        const answer = await callSheetApi.refreshWeather(sheetId)
+        if (!live) return
+        setWeatherNote(answer.failed ? t('cs.wx.failed') : null)
+        if (answer.updated) await refreshData()
+      } catch {
+        if (live) setWeatherNote(t('cs.wx.failed'))
+      }
+    }
+    void ask()
+    const timer = window.setInterval(() => void ask(), WEATHER_EVERY_MS)
+    document.addEventListener('visibilitychange', ask)
+    return () => {
+      live = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', ask)
+    }
+  }, [sheetId, canEdit, weatherShown, weatherKey, refreshData, t])
+
   const run = async (what: () => Promise<CallSheet>, fallback: string) => {
     setMessage(null)
     try {
@@ -177,6 +218,22 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
         onLanguage={(language) => patch({ language })}
         onIncludeScheduled={(include_scheduled) => patch({ include_scheduled })}
         onDays={(days) => patch({ days })}
+        weather={
+          weatherShown ? (
+            <SheetWeatherSettings
+              own={sheet.weather_settings ?? null}
+              effective={sheet.weather_effective}
+              readOnly={!canEdit}
+              onChange={(weather_settings: WeatherSettings | null) => void patch({ weather_settings })}
+              onUseForProject={(settings) =>
+                void run(async () => {
+                  await callSheetApi.setProjectWeather(sheet.project_id, settings)
+                  return callSheetApi.update(sheetId, { weather_settings: null, expected_version: version.current })
+                }, t('cs.wx.saveFailed'))
+              }
+            />
+          ) : null
+        }
       />
     ),
     save: async (layout: Layout) => {
@@ -252,6 +309,11 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
         </p>
       )}
 
+      {weatherNote && (
+        <p role="status" className="text-xs text-status-warning" data-testid="weather-note">
+          {weatherNote}
+        </p>
+      )}
       <Warnings resolved={resolved} onJump={jump} />
       {changes?.base_revision && changes.sentences.length > 0 && (
         <section className="rounded border border-status-warning/40 bg-status-warning/5 p-2 text-xs" aria-label={t('cs.e.changesAria')} data-testid="changes-panel">
@@ -395,6 +457,7 @@ function SheetToolbar({
   onLanguage,
   onIncludeScheduled,
   onDays,
+  weather,
 }: {
   sheet: CallSheet
   readOnly: boolean
@@ -402,6 +465,7 @@ function SheetToolbar({
   onLanguage: (language: Language) => void
   onIncludeScheduled: (value: boolean) => void
   onDays: (days: string[]) => void
+  weather: React.ReactNode
 }) {
   const t = useT()
   const intl = useIntlLocale()
@@ -464,6 +528,7 @@ function SheetToolbar({
         )}
         <p className="mt-1 text-[11px] text-text-tertiary">{t('cs.t.newDay')}</p>
       </details>
+      {weather}
     </div>
   )
 }

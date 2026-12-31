@@ -37,7 +37,9 @@ export interface Calls {
   previews: Json[]
 }
 
-export function makeStub(options: { released?: boolean; previewExtra?: (n: number) => string } = {}) {
+const WEATHER_DEFAULT = { detail: '3h', show: ['sky', 'temp', 'rain', 'wind', 'sun'], outlook_days: 0 }
+
+export function makeStub(options: { released?: boolean; previewExtra?: (n: number) => string; weather?: Json } = {}) {
   const calls: Calls = { gets: [], posts: [], patches: [], puts: [], previews: [] }
   const state = {
     released: !!options.released,
@@ -50,6 +52,7 @@ export function makeStub(options: { released?: boolean; previewExtra?: (n: numbe
 
   const get = vi.fn(async (path: string) => {
     calls.gets.push(path)
+    if (path === `/projects/${PROJECT_ID}/weather-settings`) return { own: null, effective: clone(WEATHER_DEFAULT), configured: true }
     if (path === '/documents/catalog') return clone(design.catalog)
     if (path.startsWith('/documents/themes')) return { themes: [] }
     if (path.startsWith('/documents/layouts')) return { layouts: [] }
@@ -114,6 +117,7 @@ export function makeStub(options: { released?: boolean; previewExtra?: (n: numbe
       overrides[body.block_id][body.key] = { ...(overrides[body.block_id][body.key] ?? {}), [flag]: body.hidden }
       return bump({ overrides })
     }
+    if (path === `/call-sheets/${SHEET_ID}/weather/refresh`) return options.weather ?? { configured: true, updated: false, failed: false }
     if (path === `/call-sheets/${SHEET_ID}/discard`) return { id: SHEET_ID, project_id: PROJECT_ID }
     if (path === `/call-sheets/${SHEET_ID}/archive`) return bump({ is_active: false })
     if (path === `/call-sheets/${SHEET_ID}/restore`) return bump({ is_active: true })
@@ -130,10 +134,15 @@ export function makeStub(options: { released?: boolean; previewExtra?: (n: numbe
   const patch = vi.fn(async (path: string, body?: Json) => {
     calls.patches.push({ path, body: clone(body) })
     const { expected_version: _v, ...change } = body ?? {}
+    // As the API does: what applies is the sheet's own, else the project's.
+    if ('weather_settings' in change) change.weather_effective = change.weather_settings ?? clone(WEATHER_DEFAULT)
     return bump(change)
   })
   const put = vi.fn(async (path: string, body?: Json) => {
     calls.puts.push({ path, body: clone(body) })
+    if (path === `/projects/${PROJECT_ID}/weather-settings`) {
+      return { own: body.settings, effective: body.settings ?? clone(WEATHER_DEFAULT), configured: true }
+    }
     return bump({ page: body.page, rows: body.rows })
   })
   const postForBlob = vi.fn(async () => new Blob(['%PDF-1.7'], { type: 'application/pdf' }))

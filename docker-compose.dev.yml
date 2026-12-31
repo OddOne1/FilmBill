@@ -161,6 +161,26 @@ services:
       - clamav_db:/var/lib/clamav
     restart: unless-stopped
 
+  # Weather for call sheets (D373): our own copy of Open-Meteo (AGPL-3.0, weather
+  # data CC BY 4.0), because their free hosted API is for non-commercial use only.
+  # It downloads just the parts of the forecast it is asked about from their public
+  # storage and keeps at most CACHE_SIZE of them on disk. NO PUBLISHED PORT: only
+  # `api` asks it. Memory is used as needed (about 60 MB when tried with a dozen
+  # places), and `mem_limit` is the ceiling. The first question about a new place
+  # can take up to a minute. The image is pulled, never pushed (CLAUDE.md rule 18).
+  # Off by default: start it with `--profile weather` and set WEATHER_URL=http://open-meteo:8080/v1/forecast in .env.
+  open-meteo:
+    image: ghcr.io/open-meteo/open-meteo:1.10.1
+    container_name: filmbill_open_meteo
+    profiles: ["weather"]
+    environment:
+      REMOTE_DATA_DIRECTORY: https://openmeteo.s3.amazonaws.com/data/
+      CACHE_SIZE: 2GB
+    volumes:
+      - weather_cache:/app/data
+    mem_limit: 1g
+    restart: unless-stopped
+
   # Catches every outgoing mail in dev. SMTP on 1025 inside the network,
   # web UI on http://localhost:8125.
   mailpit:
@@ -404,6 +424,7 @@ services:
 
 volumes:
   clamav_db:
+  weather_cache:
   pgdata:
   miniodata:
   redisdata:

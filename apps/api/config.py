@@ -110,6 +110,14 @@ class Settings(BaseSettings):
     #: How far around each shooting location to look, in km.
     hospital_search_radius_km: int = 30
 
+    # ── Weather on call sheets (C2) ────────────────────────────────────────
+    #
+    # The forecast endpoint of an Open-Meteo server, our own: the compose
+    # files run one as `open-meteo`. Only coordinates are sent. Empty =
+    # weather is off. Open-Meteo's free hosted API is for non-commercial use
+    # only, so it is not the default.
+    weather_url: str = ""
+
     # Email settings - supports AWS SES or any SMTP server
     # If mail_provider is "ses", uses AWS SES with aws_mail_* credentials
     # If mail_provider is "smtp", uses standard SMTP with smtp_* settings
