@@ -332,11 +332,20 @@ def move_block(
     block.start_date = block.start_date + timedelta(days=offset)
     block.end_date = block.end_date + timedelta(days=offset)
     db.flush()
+    # Booked days travel with the strip (D377). Imported here: that module
+    # builds on the booking services, which import this one.
+    from . import strip_bookings
+
+    reopened = strip_bookings.move_days(db, block, offset, actor=actor)
     direction = "later" if offset > 0 else "earlier"
     detail = (
         f"Moved {_plural(abs(offset), 'day')} {direction}, to "
         f"{say(block.start_date)} – {say(block.end_date)}."
     )
+    if reopened:
+        detail += (
+            " Booked crew and equipment went back to scheduled: confirm the new dates."
+        )
     audit.record(
         db,
         actor,
@@ -401,6 +410,9 @@ def resize_block(
     block.start_date = start
     block.end_date = end
     db.flush()
+    from . import strip_bookings
+
+    unticked = strip_bookings.trim_to_strip(db, block, actor=actor)
     parts = []
     if added:
         parts.append(f"{_plural(added, 'day')} added")
@@ -409,6 +421,8 @@ def resize_block(
     detail = (", ".join(parts) or "No days changed") + (
         f"; the strip now runs {say(start)} – {say(end)}."
     )
+    if unticked:
+        detail += " Crew and equipment were taken off the days that left."
     audit.record(
         db,
         actor,
@@ -553,7 +567,12 @@ def remove_block(
         day.is_active = False
     block.is_active = False
     db.flush()
+    from . import strip_bookings
+
+    people, bookings = strip_bookings.cancel_all(db, block, actor=actor)
     detail = f"Strip removed with its {_plural(len(days), 'day')}."
+    if people or bookings:
+        detail += " Its crew and equipment bookings were cancelled."
     audit.record(
         db,
         actor,

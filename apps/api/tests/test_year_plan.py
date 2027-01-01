@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from dateutil.relativedelta import relativedelta
 
 from apps.api.models.audit import AuditEvent
 from apps.api.models.company import CompanyMembership
@@ -180,7 +181,8 @@ def test_an_open_invoice_is_expected_and_a_payment_moves_it_to_what_was_paid(pg_
     totals = _inv_get(pg_client, world, invoice["id"])["totals"]
     net, gross = D(totals["net"]), D(totals["gross"])
     due = _inv_get(pg_client, world, invoice["id"]).get("due_date")
-    expected = max(date.fromisoformat(due) if due else TODAY + timedelta(days=30), TODAY)
+    # With no term printed, thirty days counts as one month (1 January: 1 February, not the 31st).
+    expected = max(date.fromisoformat(due) if due else TODAY + relativedelta(months=1), TODAY)
 
     row = _row(_plan(pg_client, world, year=expected.year), "invoices")
     assert _months(row) == {expected.month: net}
