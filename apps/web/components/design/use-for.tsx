@@ -1,11 +1,13 @@
 'use client'
 
 import * as React from 'react'
-import { Plus, X } from 'lucide-react'
+import { Eye, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
 import { errorText, type LetterLanguage } from './design-api'
+import { Field, fieldClass } from './fields'
 
 export const docTypeKey = (type: string) => `dz.doc.type.${type}` as MessageKey
 const languageKey = (language: LetterLanguage) => `dz.doc.lang.${language}` as MessageKey
@@ -26,6 +28,52 @@ interface Draft<T> {
 }
 
 /**
+ * What a layout's editor previews. There is no choice of its own for the
+ * document: it follows what the layout is used for (the line picked in "used
+ * for" when there are several). The language is only a choice when the layout
+ * is not used for exactly one.
+ */
+export function usePreviewChoice<T extends string>(
+  types: readonly T[],
+  layoutId: string,
+  assignments: Assignment<T>[],
+  fallback: T,
+) {
+  const [shown, show] = React.useState<T | null>(null)
+  const [picked, setLanguage] = React.useState<LetterLanguage>('de')
+  const covered = (type: T) =>
+    LANGUAGES.filter((language) => {
+      const at = (l: LetterLanguage | null) => assignments.find((a) => a.doc_type === type && a.language === l)
+      return (at(language) ?? at(null))?.layout_id === layoutId
+    })
+  const docType = shown ?? types.find((type) => covered(type).length > 0) ?? fallback
+  const languages = covered(docType)
+  const oneLanguage = languages.length === 1
+  return { docType, language: oneLanguage ? languages[0] : picked, oneLanguage, setLanguage, show }
+}
+
+/** The preview's language, directly above the preview. */
+export function PreviewLanguage({ value, onChange }: { value: LetterLanguage; onChange: (language: LetterLanguage) => void }) {
+  const t = useT()
+  return (
+    <Field label={t('dz.doc.previewLanguage')}>
+      <select
+        aria-label={t('dz.doc.previewLanguage')}
+        className={cn(fieldClass, 'w-40')}
+        value={value}
+        onChange={(e) => onChange(e.target.value as LetterLanguage)}
+      >
+        {LANGUAGES.map((language) => (
+          <option key={language} value={language}>
+            {t(languageKey(language))}
+          </option>
+        ))}
+      </select>
+    </Field>
+  )
+}
+
+/**
  * Which documents are printed (or, for emails, sent) with this layout: one
  * line per document type, with its languages. A layout chosen for one
  * language wins over one chosen for both; storing "both" is one assignment
@@ -38,6 +86,9 @@ export function UseFor<T extends string>({
   assignments,
   blocked,
   note,
+  warning = null,
+  preview,
+  onPreview,
   standard,
   assign,
   unassign,
@@ -49,6 +100,11 @@ export function UseFor<T extends string>({
   assignments: Assignment<T>[]
   blocked: string | null
   note: string
+  /** Something to know while choosing; it does not stop the choosing. */
+  warning?: string | null
+  /** The type the editor previews, and how a line asks to be it. */
+  preview?: T
+  onPreview?: (type: T | null) => void
   /** What a document gets when no layout is chosen for it. */
   standard: string
   assign: (id: string, type: T, language: LetterLanguage | null) => Promise<unknown>
@@ -118,12 +174,14 @@ export function UseFor<T extends string>({
   const keepOne = (type: T) => setHint(t('dz.use.keepOne', { type: t(docTypeKey(type)) }))
 
   const toggle = (type: T, language: LetterLanguage) => {
+    onPreview?.(type)
     const languages = LANGUAGES.filter((l) => (l === language ? !uses(type, l) : uses(type, l)))
     if (!languages.length) keepOne(type)
     else void run(() => write(type, languages))
   }
 
   const choose = (type: T, replaces: T | null, languages: LetterLanguage[]) => {
+    onPreview?.(type)
     const next = { type, replaces, languages }
     // Nobody else has it: nothing to lose, so it is saved straight away.
     if (!taken(type)) void commit(next)
@@ -133,6 +191,8 @@ export function UseFor<T extends string>({
   const open: Draft<T> | null = draft ?? (used.length === 0 ? { type: null, replaces: null, languages: [...LANGUAGES] } : null)
   const rows = used.filter((type) => type !== open?.replaces && type !== open?.type)
   const disabled = busy || !!blocked
+  // With one line there is nothing to pick between.
+  const pickable = !!onPreview && rows.length + (open?.type ? 1 : 0) > 1
 
   const typeSelect = (value: T | null, onPick: (type: T) => void) => (
     <select
@@ -190,10 +250,11 @@ export function UseFor<T extends string>({
     )
 
   return (
-    <section className="space-y-2 border-t border-border pt-3" data-testid="use-for">
+    <section className="space-y-2 border-b border-border pb-3" data-testid="use-for">
       <h3 className="text-sm font-semibold text-text-primary">{t('dz.doc.useFor')}</h3>
       <p className="text-[11px] text-text-tertiary">{note}</p>
       {blocked && <p className="text-xs text-text-secondary">{blocked}</p>}
+      {!blocked && warning && <p className="text-xs text-status-warning">{warning}</p>}
       {error && (
         <p role="alert" className="text-xs text-status-error">
           {error}
@@ -208,7 +269,25 @@ export function UseFor<T extends string>({
                 {languageButton(type, language, uses(type, language), () => toggle(type, language))}
               </React.Fragment>
             ))}
-            {removeButton(t('dz.use.remove', { type: t(docTypeKey(type)) }), () => void run(() => clear(type)))}
+            {pickable && (
+              <button
+                type="button"
+                aria-label={t('dz.use.show', { type: t(docTypeKey(type)) })}
+                title={t('dz.use.show', { type: t(docTypeKey(type)) })}
+                aria-pressed={preview === type}
+                onClick={() => onPreview?.(type)}
+                className={cn(
+                  'rounded p-1 hover:bg-bg-hover hover:text-text-primary',
+                  preview === type ? 'bg-bg-tertiary text-accent' : 'text-text-tertiary',
+                )}
+              >
+                <Eye className="h-4 w-4" />
+              </button>
+            )}
+            {removeButton(t('dz.use.remove', { type: t(docTypeKey(type)) }), () => {
+              onPreview?.(null)
+              void run(() => clear(type))
+            })}
             {others(
               type,
               LANGUAGES.filter((l) => !uses(type, l)),
@@ -237,6 +316,7 @@ export function UseFor<T extends string>({
             ))}
             {draft &&
               removeButton(t('dz.use.cancel'), () => {
+                onPreview?.(null)
                 setDraft(null)
                 setHint(null)
               })}
