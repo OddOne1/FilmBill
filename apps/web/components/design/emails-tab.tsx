@@ -5,11 +5,11 @@ import { Archive, Copy, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useT } from '@/components/shared/i18n-provider'
-import { docTypeKey, UseFor } from './documents-tab'
 import { Field, fieldClass } from './fields'
 import { MailBlocks, tidy } from './mail-blocks'
 import { MailPreview } from './mail-preview'
 import { RestoreButton, useUnsavedGuard } from './themes-tab'
+import { docTypeKey, UseFor } from './use-for'
 import {
   designApi,
   errorText,
@@ -155,7 +155,7 @@ export function EmailsTab({ canEdit, onDirtyChange }: { canEdit: boolean; onDirt
             setDirty(false)
             void load(id)
           }}
-          onUsed={() => void load(current.id)}
+          onUsed={() => load(current.id)}
         />
       )}
     </div>
@@ -181,7 +181,7 @@ function MailEditor({
   canEdit: boolean
   onDirtyChange: (dirty: boolean) => void
   onChanged: (id: string) => void
-  onUsed: () => void
+  onUsed: () => void | Promise<unknown>
 }) {
   const t = useT()
   const savedBlocks = React.useMemo(() => tidy(saved.blocks), [saved])
@@ -347,6 +347,7 @@ function MailEditor({
         assignments={assignments}
         blocked={!canEdit ? t('dz.readOnly') : !saved.is_active ? t('dz.doc.archivedNote') : dirty ? t('dz.doc.saveFirst') : null}
         note={t('dz.m.useForNote')}
+        standard={t('dz.use.plainMail')}
         assign={designApi.useMailLayout}
         unassign={designApi.usePlainMail}
         onUsed={onUsed}

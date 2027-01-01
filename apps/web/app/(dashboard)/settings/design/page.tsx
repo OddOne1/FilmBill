@@ -7,18 +7,17 @@ import { cn } from '@/lib/utils'
 import { usePermissions } from '@/hooks/use-permissions'
 import { designApi, errorText, type Catalog } from '@/components/design/design-api'
 import { ThemesTab } from '@/components/design/themes-tab'
-import { LayoutsTab } from '@/components/design/layouts-tab'
 import { DocumentsTab } from '@/components/design/documents-tab'
 import { EmailsTab } from '@/components/design/emails-tab'
 import { useT } from '@/components/shared/i18n-provider'
 import { PhoneHint } from '@/components/shared/phone-hint'
 
-type Tab = 'themes' | 'layouts' | 'documents' | 'emails'
+type Tab = 'themes' | 'documents' | 'emails'
 
 /**
- * Settings → Branding → Design (D1): the company's document themes, sheet
- * layouts (call sheets, C1), document layouts (quotes, invoices and credit
- * notes, DD2) and the layouts of the emails they are sent with (DD4).
+ * Settings → Branding → Design (D1): the company's document themes, the
+ * layouts of its documents and call sheets (one list, C1 and DD2) and the
+ * layouts of the emails they are sent with (DD4).
  *
  * `design.view` (everybody but the tax advisor) shows it; `design.edit`
  * (owner, admin, producer) changes it. Without edit everything is there to
@@ -29,8 +28,10 @@ export default function DesignPage() {
   const { can, loaded } = usePermissions()
   const canView = loaded && can('design.view')
   const canEdit = loaded && can('design.edit')
-  // UI-3 part 5: the tab is held in the address.
-  const [tab, setTab] = useUrlParam<Tab>('tab', 'themes', { allowed: ['themes', 'layouts', 'documents', 'emails'] })
+  // UI-3 part 5: the tab is held in the address. `layouts` was the call sheet
+  // layouts' own tab; its address opens Documents on a call sheet layout.
+  const [address, setTab] = useUrlParam<Tab | 'layouts'>('tab', 'themes', { allowed: ['themes', 'layouts', 'documents', 'emails'] })
+  const tab: Tab = address === 'layouts' ? 'documents' : address
   const [catalog, setCatalog] = React.useState<Catalog | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const dirty = React.useRef(false)
@@ -87,7 +88,6 @@ export default function DesignPage() {
             {(
               [
                 ['themes', t('dz.tab.themes')],
-                ['layouts', t('dz.tab.layouts')],
                 ['documents', t('dz.tab.documents')],
                 ['emails', t('dz.tab.emails')],
               ] as const
@@ -108,15 +108,17 @@ export default function DesignPage() {
             ))}
           </div>
           {tab === 'documents' ? (
-            <DocumentsTab canEdit={canEdit} canEditTexts={loaded && can('quotes.edit')} onDirtyChange={(d) => (dirty.current = d)} />
+            <DocumentsTab
+              canEdit={canEdit}
+              canEditTexts={loaded && can('quotes.edit')}
+              sheetCatalog={catalog}
+              openCallSheets={address === 'layouts'}
+              onDirtyChange={(d) => (dirty.current = d)}
+            />
           ) : tab === 'emails' ? (
             <EmailsTab canEdit={canEdit} onDirtyChange={(d) => (dirty.current = d)} />
           ) : catalog ? (
-            tab === 'themes' ? (
-              <ThemesTab catalog={catalog} canEdit={canEdit} />
-            ) : (
-              <LayoutsTab catalog={catalog} canEdit={canEdit} onDirtyChange={(d) => (dirty.current = d)} />
-            )
+            <ThemesTab catalog={catalog} canEdit={canEdit} />
           ) : (
             !error && <p className="text-sm text-text-tertiary">{t('common.loading')}</p>
           )}

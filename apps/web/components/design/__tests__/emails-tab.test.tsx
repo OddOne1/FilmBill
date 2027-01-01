@@ -58,7 +58,7 @@ beforeEach(() => {
         return { subject: 'Quote Q-1', html: '<p>the mail</p>', text: 'the mail', warnings: ['A warning from the server.'] }
       }
       if (path === '/documents/mail/layouts/m1/use') {
-        assignments = [{ doc_type: body.doc_type, language: body.language, layout_id: 'm1' }]
+        assignments = [...assignments, { doc_type: body.doc_type, language: body.language, layout_id: 'm1' }]
         return layout
       }
       throw new Error(`unexpected POST ${path}`)
@@ -129,17 +129,19 @@ describe('the email designer', () => {
 
   it('chooses which emails are sent with the layout', async () => {
     await ready()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Invoices, German' }))
-    await waitFor(() => expect(sent('post', '/documents/mail/layouts/m1/use')).toHaveLength(1), WAIT)
-    expect(sent('post', '/documents/mail/layouts/m1/use')[0].body).toEqual({ doc_type: 'invoice', language: 'de' })
-    // Payment reminders have their own choice.
-    await waitFor(() => expect((screen.getByRole('checkbox', { name: 'Payment reminders, Both languages' }) as HTMLInputElement).disabled).toBe(false), WAIT)
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Payment reminders, Both languages' }))
-    await waitFor(() => expect(sent('post', '/documents/mail/layouts/m1/use')).toHaveLength(2), WAIT)
+    const add = (type: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name: 'New document type' }), { target: { value: type } })
+    add('invoice')
+    await screen.findByTestId('use-invoice', undefined, WAIT)
+    expect(sent('post', '/documents/mail/layouts/m1/use')[0].body).toEqual({ doc_type: 'invoice', language: null })
+    // Payment reminders, call sheets and crew mails have their own line.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Another document type' })).toBeEnabled(), WAIT)
+    fireEvent.click(screen.getByRole('button', { name: 'Another document type' }))
+    const offered = Array.from(screen.getByRole('combobox', { name: 'New document type' }).querySelectorAll('option')).map((o) => o.textContent)
+    expect(offered).toEqual(expect.arrayContaining(['Payment reminders', 'Call sheets', 'Crew emails']))
+    add('reminder')
+    await screen.findByTestId('use-reminder', undefined, WAIT)
     expect(sent('post', '/documents/mail/layouts/m1/use')[1].body).toEqual({ doc_type: 'reminder', language: null })
-    // So do call sheets and crew mails.
-    expect(screen.getByRole('checkbox', { name: 'Call sheets, Both languages' })).toBeTruthy()
-    expect(screen.getByRole('checkbox', { name: 'Crew emails, Both languages' })).toBeTruthy()
   })
 
   it('offers nothing to change without the right to edit', async () => {

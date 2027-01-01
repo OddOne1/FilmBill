@@ -4,7 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { GridLayout, getCompactor, type Layout } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
-import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Plus, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { useT } from '@/components/shared/i18n-provider'
@@ -301,31 +301,36 @@ export function LetterCanvas({
   const arrow = (column: ItemColumn, step: -1 | 1, atEnd: boolean) => (
     <button
       type="button"
-      // At the end of the list there is nowhere to go, so no button is shown.
+      // At the end of the row there is nowhere to go, so no button is shown.
       className={cn('rounded p-0.5 text-text-tertiary hover:bg-bg-hover hover:text-text-primary', atEnd && 'invisible')}
-      aria-label={t(step < 0 ? 'dz.doc.columnUp' : 'dz.doc.columnDown', { column: columnName(column) })}
+      aria-label={t(step < 0 ? 'dz.doc.columnLeft' : 'dz.doc.columnRight', { column: columnName(column) })}
       onClick={() => setColumns(moveColumn(columnSettings, catalog.item_columns, column, step, absentColumns))}
     >
-      {step < 0 ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
+      {step < 0 ? <ArrowLeft className="h-3 w-3" /> : <ArrowRight className="h-3 w-3" />}
     </button>
+  )
+  // The name and the line total are printed first and last and cannot move.
+  const fixedColumn = (label: string) => (
+    <li className="flex items-start rounded border border-dashed border-border px-1.5 py-1.5 text-text-tertiary">{label}</li>
   )
   // A column this document does not have keeps its saved place for the other types.
   const order = columnOrder(columnSettings, catalog.item_columns).filter((c) => !absentColumns.includes(c))
   const columnControls = table && (
     <fieldset className="text-xs text-text-secondary">
       <legend className="mb-1">{t('dz.doc.columns')}</legend>
-      <ol className="space-y-0.5">
+      {/* Left to right as they are printed. */}
+      <ol className="flex items-stretch gap-1 overflow-x-auto" data-testid="column-order">
+        {fixedColumn(t('dz.col.fixedName'))}
         {order.map((column, index) => {
           const locked = lockedColumns.includes(column)
           return (
-            <li key={column} className="flex items-center gap-2" data-testid={`column-${column}`}>
-              {canEdit && (
-                <span className="flex">
-                  {arrow(column, -1, index === 0)}
-                  {arrow(column, 1, index === order.length - 1)}
-                </span>
-              )}
-              <label className="flex items-center gap-2">
+            <li
+              key={column}
+              className="flex flex-col items-center justify-between gap-1 rounded border border-border bg-bg-secondary px-1.5 py-1.5"
+              data-testid={`column-${column}`}
+            >
+              {/* A long name breaks onto two lines, so the row stays one row. */}
+              <label className="flex max-w-[7.5rem] items-center gap-1">
                 <input
                   type="checkbox"
                   checked={locked || !columnSettings.hidden_columns?.includes(column)}
@@ -335,11 +340,17 @@ export function LetterCanvas({
                 {columnName(column)}
               </label>
               {locked && <span className="text-text-tertiary">{t('dz.doc.columnLocked')}</span>}
+              {canEdit && (
+                <span className="flex">
+                  {arrow(column, -1, index === 0)}
+                  {arrow(column, 1, index === order.length - 1)}
+                </span>
+              )}
             </li>
           )
         })}
+        {!absentColumns.includes('price') && fixedColumn(t('dz.col.fixedSum'))}
       </ol>
-      <p className="mt-1 text-[11px] text-text-tertiary">{t('dz.doc.columnsFixed')}</p>
       {!lockedColumns.length && <p className="text-[11px] text-text-tertiary">{t('dz.doc.columnsInvoiceNote')}</p>}
     </fieldset>
   )

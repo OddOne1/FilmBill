@@ -9,7 +9,11 @@ vi.mock('@/components/design/design-api', () => ({
   errorText: (_: unknown, fallback: string) => fallback,
 }))
 vi.mock('@/components/design/themes-tab', () => ({ ThemesTab: () => <div data-testid="themes-body" /> }))
-vi.mock('@/components/design/layouts-tab', () => ({ LayoutsTab: () => <div data-testid="layouts-body" /> }))
+vi.mock('@/components/design/documents-tab', () => ({
+  DocumentsTab: ({ openCallSheets }: { openCallSheets?: boolean }) => (
+    <div data-testid="documents-body" data-call-sheets={openCallSheets ? 'yes' : 'no'} />
+  ),
+}))
 
 import DesignPage from '../design/page'
 import { useCompanyStore } from '@/stores/company-store'
@@ -37,20 +41,21 @@ beforeEach(() => {
 })
 
 describe('Settings → Design after a reload', () => {
-  it('?tab=layouts reopens Sheet layouts', async () => {
+  it('the old call sheet tab address opens Documents on a call sheet layout', async () => {
     window.history.replaceState(null, '', '/settings/design?tab=layouts')
     render(<DesignPage />)
-    expect(await screen.findByTestId('layouts-body')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Sheet layouts' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByTestId('documents-body')).toHaveAttribute('data-call-sheets', 'yes')
+    expect(screen.getByRole('tab', { name: 'Documents' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('tab', { name: 'Sheet layouts' })).toBeNull()
   })
 
   it('without a tab it is Themes, and a click writes the tab', async () => {
     window.history.replaceState(null, '', '/settings/design')
     render(<DesignPage />)
     expect(await screen.findByTestId('themes-body')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Sheet layouts' }))
-    expect(await screen.findByTestId('layouts-body')).toBeInTheDocument()
-    expect(window.location.search).toBe('?tab=layouts')
+    fireEvent.click(screen.getByRole('tab', { name: 'Documents' }))
+    expect(await screen.findByTestId('documents-body')).toHaveAttribute('data-call-sheets', 'no')
+    expect(window.location.search).toBe('?tab=documents')
   })
 
   it('says on a phone that the designer is made for a larger screen, and hides that line from 768 px up', async () => {

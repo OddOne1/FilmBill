@@ -212,6 +212,15 @@ export function LayoutEditor({
       setLibrary({ open: true, resolve })
     })
 
+  const discard = () => {
+    setName(saved.name)
+    setThemeId(saved.theme_id)
+    setLayout(layoutOf(saved))
+    setSelectedId(null)
+    setRefusal(null)
+    setMessage(null)
+  }
+
   const save = async () => {
     setSaving(true)
     setMessage(null)
@@ -282,8 +291,9 @@ export function LayoutEditor({
           {saved.is_active ? t('dz.e.readOnly') : t('dz.e.archivedNote')}
         </p>
       )}
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label={t('dz.name')} className="min-w-[14rem] flex-1">
+      {/* The same two rows as the document editor: what it is, then what to do with it. */}
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label={t('dz.name')} className="min-w-[14rem]">
           <input className={fieldClass} value={name} disabled={readOnly} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label={t('dz.e.theme')}>
@@ -296,10 +306,15 @@ export function LayoutEditor({
             ))}
           </select>
         </Field>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
         {!readOnly && (
           <>
             <Button size="sm" onClick={save} disabled={saving || !dirty || !name.trim()}>
               {saving ? t('settings.saving') : t('dz.e.save')}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={discard} disabled={saving || !dirty}>
+              {t('dz.discard')}
             </Button>
             <span className={cn('text-xs', dirty ? 'text-status-warning' : 'text-text-tertiary')} data-testid="dirty-mark">
               {dirty ? t('dz.unsavedTag') : t('dz.e.allSaved')}

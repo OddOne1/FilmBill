@@ -620,4 +620,13 @@ Before you start: the server update done, a project with a strip and an existing
 - [ ] 93.4 In Safari on the Mac do 93.3 again. *Expect* the handle sits on the added section.
 - [ ] 93.5 Tick one more day at the top and press **Use these days**. *Expect* a new blank section for that day.
 - [ ] 93.6 Open the PDF preview. *Expect* the same order as on screen.
-- [ ] 93.7 Settings → Design → call sheet layouts: open a layout with a free container. *Expect* nothing sticks out of its frame.
+- [ ] 93.7 Settings → Design → Documents: pick a call sheet layout with a free container. *Expect* nothing sticks out of its frame.
+
+## 95. Design page: one place for all layouts (new, 2027-01-01; DD8)
+Before you start: the server update done, signed in as owner or admin.
+- [ ] 95.1 Settings → Design → Documents. Open the **Layout** list. *Expect* your document layouts under "Documents" and your call sheet layouts under "Call sheets", and no separate tab for call sheet layouts.
+- [ ] 95.2 At the bottom of a document layout: *Expect* the document types you had ticked before, each on its own line with the right languages on.
+- [ ] 95.3 Switch one language off, then try to switch the other off too. *Expect* the first to work and the second to be refused with a sentence.
+- [ ] 95.4 Press **Another document type** and choose one that another layout has. *Expect* a sentence naming that layout, and nothing changed until you press **Use this layout**.
+- [ ] 95.5 **Line columns**: move one with the arrows and untick one. *Expect* the preview to follow, left to right.
+- [ ] 95.6 **New layout** → start from a copy of one of yours. *Expect* the copy to open, used for nothing yet.
