@@ -1,9 +1,10 @@
 'use client'
 
 import * as React from 'react'
-import { ExternalLink, Plus, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { Input } from '@/components/ui/input'
+import { MapLinks } from './map-links'
 import { useT } from '@/components/shared/i18n-provider'
 import type { Location, LocationList, LocationRef, PlaceUse } from '@/types'
 import { LocationForm, usesText } from './location-form'
@@ -13,7 +14,7 @@ import { LocationForm, usesText } from './location-form'
  * that fit here, and **New location…**, which opens the same form as the
  * Locations page inline and selects what it created.
  *
- * The chosen location shows with the API's own map link and an "archived"
+ * The chosen location shows with the API's own map links and an "archived"
  * mark when it has been archived — it keeps showing, it just cannot be
  * picked anew (the API refuses that with a sentence).
  */
@@ -84,17 +85,7 @@ export function LocationPicker({
               {t('lp.archived')}
             </span>
           )}
-          {value.map_link && (
-            <a
-              data-testid={`${testId}-map`}
-              href={value.map_link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-0.5 text-accent hover:underline"
-            >
-              {t('lp.openMaps')} <ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
-          )}
+          <MapLinks osm={value.map_link} google={value.google_map_link} testId={`${testId}-map`} />
           {canEdit && (
             <button
               type="button"

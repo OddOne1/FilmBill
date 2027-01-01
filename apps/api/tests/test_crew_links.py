@@ -178,7 +178,8 @@ def test_the_page_shows_the_job_and_nothing_that_is_worth_stealing(pg_client, wo
     assert [d["date"] for d in page["days"]] == [d.isoformat() for d in DAYS]
     assert page["days"][0]["call_time"] == "07:00:00" and page["days"][0]["wrap_time"] == "19:00:00"
     assert page["location"] == "Studio 3, Grazer Straße 5, Graz"
-    assert page["map_url"].startswith("https://www.openstreetmap.org/search?query=Studio")
+    assert page["map_url"].startswith("https://osm.org/search?query=Studio")
+    assert page["google_map_url"].startswith("https://maps.google.com/?q=Studio")
     assert page["company_name"] == "YON Studio OG" and page["company_phone"] == "+43 1 2345678"
     assert page["contact_name"] == "Owner Tester"
     # Without the SHA-256 of the terms: its random hex contains "450" now and then.

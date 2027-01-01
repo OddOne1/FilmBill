@@ -50,7 +50,8 @@ import type {
  * the API's — the links below are deliberately ones no page could build.
  */
 
-const API_MAP_LINK = 'https://www.google.com/maps/search/?api=1&query=from-the-api-studio'
+const API_MAP_LINK = 'https://osm.org/go/from-the-api-studio?m'
+const API_GOOGLE_LINK = 'https://maps.google.com/?q=from-the-api-studio'
 const API_EMBED = 'https://www.openstreetmap.org/export/embed.html?from-the-api-studio'
 const API_ROUTE_LINK = 'https://www.google.com/maps/dir/?api=1&origin=from-the-api&destination=studio'
 const API_ROUTE_BACK = 'https://www.google.com/maps/dir/?api=1&origin=studio&destination=from-the-api'
@@ -96,6 +97,7 @@ function location(overrides: Partial<Location> = {}): Location {
     verification_note: null,
     is_active: true,
     map_link: API_MAP_LINK,
+    google_map_link: API_GOOGLE_LINK,
     embed_link: API_EMBED,
     in_use: 2,
     created_at: '2026-11-28T10:00:00Z',
@@ -105,7 +107,7 @@ function location(overrides: Partial<Location> = {}): Location {
 }
 
 function ref(l: Location): LocationRef {
-  return { id: l.id, name: l.name, uses: l.uses, city: l.city, latitude: l.latitude, longitude: l.longitude, is_active: l.is_active, map_link: l.map_link, embed_link: l.embed_link }
+  return { id: l.id, name: l.name, uses: l.uses, city: l.city, latitude: l.latitude, longitude: l.longitude, is_active: l.is_active, map_link: l.map_link, google_map_link: l.google_map_link, embed_link: l.embed_link }
 }
 
 const STUDIO = location()
@@ -385,6 +387,7 @@ describe('Project → Locations', () => {
     expect(within(screen.getByTestId('project-locations-restaurant')).getByText('Gasthaus Krone')).toBeInTheDocument()
     const studio = within(shoot).getAllByTestId('project-location')[0]
     expect(within(studio).getByTestId('project-location-map-link')).toHaveAttribute('href', API_MAP_LINK)
+    expect(within(studio).getByTestId('project-location-map-link-google')).toHaveAttribute('href', API_GOOGLE_LINK)
     expect(within(studio).getByText('Strip Shoot')).toBeInTheDocument()
     fireEvent.click(within(studio).getByRole('button', { name: 'Map' }))
     expect(within(studio).getByTestId('project-location-map-view')).toHaveAttribute('src', API_EMBED)
@@ -653,6 +656,7 @@ describe('the strip panel: Location', () => {
     render(<StripLocationSection strip={strip()} base="/projects/p1/blocks/b1" canEdit actions={makeActions()} selected={new Set()} />)
     expect(screen.getByTestId('strip-location-picker-value')).toHaveTextContent('Studio Wien')
     expect(screen.getByTestId('strip-location-picker-map')).toHaveAttribute('href', API_MAP_LINK)
+    expect(screen.getByTestId('strip-location-picker-map-google')).toHaveAttribute('href', API_GOOGLE_LINK)
     const days = screen.getAllByTestId('strip-day-location')
     expect(days.map((d) => d.textContent?.includes('Barn Tulln'))).toEqual([false, true, false])
     expect(within(days[1]).getByTestId('strip-day-location-own')).toHaveTextContent('this day only')

@@ -22,6 +22,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
+from ..billing.planning import PlaceData, map_links
 from ..database import get_db
 from ..middleware.company import NOT_FOUND_DETAIL
 from ..models.crew_link import CrewLink
@@ -76,7 +77,12 @@ def _limit_answers(link: CrewLink) -> None:
 
 
 def _map_url(place: str | None) -> str | None:
-    return f"https://www.openstreetmap.org/search?query={quote(place)}" if place else None
+    """The terms carry the place as text only, so both maps search for it."""
+    return map_links.map_link(PlaceData(street=place))
+
+
+def _google_map_url(place: str | None) -> str | None:
+    return map_links.google_map_link(PlaceData(street=place))
 
 
 def page(view: service.View, db: Session | None = None) -> CrewLinkPage:
@@ -99,6 +105,7 @@ def page(view: service.View, db: Session | None = None) -> CrewLinkPage:
         role_name=terms.role_name,
         location=terms.location,
         map_url=_map_url(terms.location),
+        google_map_url=_google_map_url(terms.location),
         days=[
             CrewLinkDay(date=d.date, call_time=d.call_time, wrap_time=d.wrap_time, location=d.location, day_type=d.day_type)
             for d in terms.days

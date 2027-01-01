@@ -1,9 +1,10 @@
 'use client'
 
 import * as React from 'react'
-import { ExternalLink, MapPin } from 'lucide-react'
+import { MapPin } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
+import { MapLinks } from './map-links'
 import { CountrySelect } from '@/components/ui/country-select'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { cn } from '@/lib/utils'
@@ -30,7 +31,7 @@ import type {
  * **Nothing about a place is worked out here.** The Coordinates field sends
  * what was pasted to `/locations/coordinates` and shows the API's answer
  * ("Latitude 48.2082, Longitude 16.3738") or its sentence; the map link is
- * the API's `map_link`, rendered and never built; "in use" comes from
+ * the API's map links, rendered and never built; "in use" comes from
  * `/locations/{id}/usage`.
  */
 
@@ -294,17 +295,9 @@ export function LocationForm({
             {t('lf.archived')}
           </span>
         )}
-        {current?.map_link && (
-          <a
-            data-testid="location-open-map"
-            href={current.map_link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
-          >
-            {t('lf.openMaps')} <ExternalLink className="h-3 w-3" aria-hidden="true" />
-          </a>
-        )}
+        <span className="flex items-center gap-2 text-xs">
+          <MapLinks osm={current?.map_link} google={current?.google_map_link} testId="location-open-map" />
+        </span>
         <button
           type="button"
           onClick={onClose}

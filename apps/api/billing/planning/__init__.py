@@ -31,6 +31,7 @@ from .map_links import (
     coordinates_text,
     directions_link,
     embed_link,
+    google_map_link,
     map_link,
     parse_coordinates,
     parse_map_url,
@@ -62,6 +63,7 @@ __all__ = [
     "address_text",
     "coordinates_text",
     "directions_link",
+    "google_map_link",
     "map_link",
     "parse_coordinates",
 ]
