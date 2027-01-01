@@ -23,7 +23,7 @@ import {
   type VaultFolder,
   useVaultGet,
 } from './vault-api'
-import { ExpiryChip, FileGlyph, FolderGlyph, ShootChip, folderName, kindForFolder, useKinds } from './vault-bits'
+import { ExpiryChip, FileGlyph, FolderGlyph, ShootChip, folderName, kindForFolder, NO_KIND, useKinds } from './vault-bits'
 
 interface Props {
   /** Set for a project's Files tab; left out for the company-wide Documents page. */
@@ -195,6 +195,7 @@ export function VaultBrowser({ projectId }: Props) {
               {kindOf(k.key)}
             </option>
           ))}
+          <option value={NO_KIND}>{t('vault.kind.untagged')}</option>
         </select>
         <button
           type="button"

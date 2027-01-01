@@ -33,7 +33,7 @@ from ..models.company import CompanyMembership, CompanyRole
 from ..models.party import Party
 from ..models.project import Project, ProjectStop
 from ..models.user import User
-from ..models.vault import VaultFile, VaultFileVersion, VaultFolder, VaultKind
+from ..models.vault import DEFAULT_REMINDER_DAYS, VaultFile, VaultFileVersion, VaultFolder, VaultKind
 from ..schemas.vault import (
     AccessEntryOut,
     AccessPut,
@@ -384,10 +384,10 @@ def people(db: Session = Depends(get_db), membership: Membership = Depends(can_m
     )
 
 
-def _kind_out(row: VaultKind, in_use: int) -> KindOut:
+def _kind_out(row: VaultKind, in_use: int, in_use_dated: int = 0) -> KindOut:
     return KindOut(
         id=row.id, key=row.key, name=row.name, is_system=row.is_system, has_expiry=row.has_expiry, reminder_days=list(row.reminder_days),
-        remind_after=row.remind_after, notify_admins=row.notify_admins, is_active=row.is_active, in_use=in_use,
+        remind_after=row.remind_after, notify_admins=row.notify_admins, is_active=row.is_active, in_use=in_use, in_use_dated=in_use_dated,
     )
 
 
@@ -396,7 +396,11 @@ def _kind_list(db: Session, membership: Membership, *, include_inactive: bool) -
     counts = dict(
         scoped(db.query(VaultFile.kind, func.count(VaultFile.id)), membership).filter(VaultFile.deleted_at.is_(None)).group_by(VaultFile.kind).all()
     )
-    return KindList(kinds=[_kind_out(r, counts.get(r.key, 0)) for r in rows])
+    dated = vault_kind_service.dated_counts(db, membership)
+    return KindList(
+        kinds=[_kind_out(r, counts.get(r.key, 0), dated.get(r.key, 0)) for r in rows],
+        default_reminder_days=list(DEFAULT_REMINDER_DAYS),
+    )
 
 
 @router.get("/vault/kinds", response_model=KindList)
@@ -437,7 +441,22 @@ def update_kind(kind_id: uuid.UUID, body: KindUpdate, request: Request, db: Sess
             actor=base._actor(request, membership),
         ),
     )
-    return _kind_out(row, vault_kind_service.files_using(db, membership, row.key))
+    return _kind_out(row, vault_kind_service.files_using(db, membership, row.key), vault_kind_service.dated_counts(db, membership).get(row.key, 0))
+
+
+@router.delete("/vault/kinds/{kind_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_kind(
+    kind_id: uuid.UUID,
+    request: Request,
+    confirm_in_use: bool = Query(default=False, description="Yes, delete it although documents use it; they stay without a kind."),
+    db: Session = Depends(get_db),
+    membership: Membership = Depends(can_manage),
+):
+    """Delete a kind of document the company made (D382). Documents are never deleted: they lose only the kind."""
+    row = vault_kind_service.get_kind(db, membership, kind_id)
+    if row is None:
+        _404()
+    _run(db, lambda: vault_kind_service.delete_kind(db, membership, row, confirm_in_use=confirm_in_use, actor=base._actor(request, membership)))
 
 
 # ─── Documents ──────────────────────────────────────────────────────────────

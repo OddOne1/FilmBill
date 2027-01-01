@@ -27,6 +27,7 @@ const server = vi.hoisted(() => {
     patches: [] as { path: string; body: Record<string, unknown> }[],
     kinds: { kinds: [] } as Record<string, unknown>,
     deletes: [] as string[],
+    found: [] as Record<string, unknown>[],
     uploads: [] as { path: string; name: string; kind: string | null }[],
     FakeApiError,
   }
@@ -41,6 +42,7 @@ vi.mock('@/lib/api', () => ({
       server.gets.push(path)
       if (path === '/vault/people') return server.people
       if (path.startsWith('/vault/kinds')) return server.kinds
+      if (path.startsWith('/vault/search')) return { files: server.found }
       if (path.startsWith('/vault/folders/')) return server.details[path.split('/').pop() as string]
       if (path.startsWith('/vault/files/') && path.includes('/link')) return { url: '/files/object/file.pdf?token=t', expires_in_seconds: 300, inline: true }
       if (path.startsWith('/vault/files/')) return server.fileDetails[path.split('/').pop() as string]
@@ -143,7 +145,21 @@ beforeEach(() => {
   server.uploads = []
   server.patches = []
   server.kinds = { kinds: [] }
+  server.found = []
   window.history.replaceState(null, '', '/')
+})
+
+describe('documents without a kind', () => {
+  it('can be found with the "No kind" filter, and are named "No kind", not by their raw key', async () => {
+    const user = userEvent.setup()
+    server.found = [file({ id: 'orphan', name: 'visa-scan.pdf', kind: 'untagged' })]
+    view()
+    await user.selectOptions(await screen.findByLabelText('Kind'), 'untagged')
+    await waitFor(() => expect(server.gets.some((g) => g.startsWith('/vault/search') && g.includes('kind=untagged'))).toBe(true))
+    expect(await screen.findByText('visa-scan.pdf')).toBeInTheDocument()
+    expect(screen.getByText(/No kind · /)).toBeInTheDocument()
+    expect(screen.queryByText(/untagged/)).toBeNull()
+  })
 })
 
 describe('a project\'s Files tab', () => {

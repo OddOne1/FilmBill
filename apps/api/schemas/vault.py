@@ -218,10 +218,14 @@ class KindOut(BaseModel):
     is_active: bool
     #: Documents (not in the trash) of this kind.
     in_use: int = 0
+    #: Of those, the ones whose current version has a valid-until date: the ones its reminders are about.
+    in_use_dated: int = 0
 
 
 class KindList(BaseModel):
     kinds: list[KindOut]
+    #: The reminder days a document falls back to when it has no kind (after its kind was deleted).
+    default_reminder_days: list[int] = []
 
 
 class KindCreate(BaseModel):

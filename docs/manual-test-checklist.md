@@ -573,6 +573,13 @@ Do the upload on the iPhone, the booking on the computer. You need a second pers
 - [ ] 80.6 **Virus test.** On your own computer make a text file containing the standard EICAR test line (search "EICAR test file"; it is harmless) and upload it to **Documents**. *Expect* a red sentence "… was not saved: the virus scanner found … in it. Nothing was stored." and the file nowhere in the list. A normal PDF still uploads.
 - [ ] 80.7 Stop the scanner (`docker stop filmbill-v2-clamav`) and try to upload a normal PDF. *Expect* "was not saved because the virus scanner is not answering", and Settings → Documents saying it is not answering. Start it again (`docker start filmbill-v2-clamav`); the first start after a fresh install needs a few minutes to download the signatures.
 
+## 81. Delete a kind of document (new, 2027-01-01; V4c)
+- [ ] 81.1 **Settings → Documents**. *Expect* **Delete this kind** on a kind you made yourself and **not** on the standard ones (Permit, Contract …).
+- [ ] 81.2 Make a new kind "Test kind", no document uses it, press **Delete this kind**. *Expect* a question saying no document uses it; **Delete kind** removes it at once.
+- [ ] 81.3 Make another kind, give it to two documents (open a document, change its kind), give one a valid-until date. Press **Delete this kind**. *Expect* a warning that **2 documents** use it, that none is deleted, that they stay without a kind, and that the one with a date is still reminded but on the standard days (60, 30, 14, 7 and once after). Press **Cancel**: *expect* nothing changed.
+- [ ] 81.4 Press **Delete kind** in that warning. *Expect* the kind gone from the list. Go to **Documents**, kind filter **No kind**. *Expect* both documents, named "No kind", still openable.
+- [ ] 81.5 Open one of them and choose a kind. *Expect* it leaves the **No kind** list.
+
 ## 85. Connect an iCloud or Nextcloud calendar (new, 2026-12-29)
 Before you start for iCloud: make an **app-specific password**: https://appleid.apple.com → Sign-In and Security → App-Specific Passwords → the plus button → name it FilmBill → copy the code (looks like abcd-efgh-ijkl-mnop). Your normal Apple ID password does not work.
 - [ ] 85.1 Settings → **Calendars** → **Connected calendars** → **Add an iCloud or Nextcloud calendar**. *Expect* a form with the kinds iCloud, Nextcloud, Other, and a help text for the chosen kind.

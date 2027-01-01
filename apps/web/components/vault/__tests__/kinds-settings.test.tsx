@@ -19,6 +19,7 @@ const server = vi.hoisted(() => {
     kinds: [] as Record<string, unknown>[],
     patches: [] as { path: string; body: Record<string, unknown> }[],
     posts: [] as { path: string; body: Record<string, unknown> }[],
+    deletes: [] as string[],
     refuse: null as string | null,
     FakeApiError,
   }
@@ -29,7 +30,14 @@ vi.mock('@/lib/api', () => ({
   setActiveCompanyId: vi.fn(),
   setActiveLanguage: vi.fn(),
   api: {
-    get: vi.fn(async () => ({ kinds: server.kinds })),
+    get: vi.fn(async () => ({ kinds: server.kinds, default_reminder_days: [60, 30, 14, 7] })),
+    delete: vi.fn(async (path: string) => {
+      server.deletes.push(path)
+      if (server.refuse) throw new server.FakeApiError(server.refuse)
+      const id = path.split('?')[0].split('/').pop()
+      server.kinds = server.kinds.filter((k) => k.id !== id)
+      return undefined
+    }),
     patch: vi.fn(async (path: string, body: Record<string, unknown>) => {
       server.patches.push({ path, body })
       if (server.refuse) throw new server.FakeApiError(server.refuse)
@@ -66,6 +74,7 @@ beforeEach(() => {
   server.kinds = [kind({}), kind({ id: 'k2', key: 'custom_ab12cd34', name: 'Crew visa', is_system: false, in_use: 0 })]
   server.patches = []
   server.posts = []
+  server.deletes = []
   server.refuse = null
 })
 
@@ -141,5 +150,72 @@ describe('Settings → Documents', () => {
     expect(create).toBeEnabled()
     await user.click(create)
     await waitFor(() => expect(server.posts).toEqual([{ path: '/vault/kinds', body: { name: 'Drone licence', has_expiry: true, reminder_days: [60, 30, 14, 7], remind_after: true, notify_admins: false } }]))
+  })
+})
+
+
+describe('deleting a kind of document', () => {
+  it('offers no Delete on a standard kind', async () => {
+    view()
+    const cards = await screen.findAllByTestId('kind-card')
+    expect(within(cards[0]).queryByTestId('kind-delete')).toBeNull()
+    expect(within(cards[1]).getByTestId('kind-delete')).toBeInTheDocument()
+  })
+
+  it('deletes a kind nobody uses after one plain question, without asking the server for a confirmation flag', async () => {
+    const user = userEvent.setup()
+    view()
+    const cards = await screen.findAllByTestId('kind-card')
+    await user.click(within(cards[1]).getByTestId('kind-delete'))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Delete the kind “Crew visa”?')).toBeInTheDocument()
+    expect(within(dialog).getByText('No document uses this kind, so nothing else changes.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Delete kind' }))
+    await waitFor(() => expect(server.deletes).toEqual(['/vault/kinds/k2']))
+    await waitFor(() => expect(screen.queryByText('Crew visa')).toBeNull())
+  })
+
+  it('says how many documents lose the kind, that none is deleted, and what becomes of the reminders', async () => {
+    const user = userEvent.setup()
+    server.kinds = [
+      kind({}),
+      kind({ id: 'k2', key: 'custom_ab12cd34', name: 'Crew visa', is_system: false, in_use: 3, in_use_dated: 2, notify_admins: true }),
+    ]
+    view()
+    const cards = await screen.findAllByTestId('kind-card')
+    await user.click(within(cards[1]).getByTestId('kind-delete'))
+    const dialog = await screen.findByRole('dialog')
+    const text = dialog.textContent ?? ''
+    expect(text).toContain('3 documents use this kind. No document is deleted')
+    expect(text).toContain('“No kind” in the kind filter')
+    expect(text).toContain('2 of them have a valid-until date')
+    expect(text).toContain('60, 30, 14, 7 before, and once after')
+    expect(text).toContain('Owners and admins are no longer told as well')
+    expect(server.deletes).toEqual([])  // nothing was sent by reading the warning
+    await user.click(within(dialog).getByRole('button', { name: 'Delete kind' }))
+    await waitFor(() => expect(server.deletes).toEqual(['/vault/kinds/k2?confirm_in_use=true']))
+  })
+
+  it('says nothing about reminders or admins when no document of the kind carries a date', async () => {
+    const user = userEvent.setup()
+    server.kinds = [kind({}), kind({ id: 'k2', key: 'custom_ab12cd34', name: 'Crew visa', is_system: false, in_use: 1, in_use_dated: 0, notify_admins: true })]
+    view()
+    const cards = await screen.findAllByTestId('kind-card')
+    await user.click(within(cards[1]).getByTestId('kind-delete'))
+    const text = (await screen.findByRole('dialog')).textContent ?? ''
+    expect(text).toContain('1 document uses this kind')
+    expect(text).not.toContain('valid-until')
+    expect(text).not.toContain('Owners and admins')
+  })
+
+  it('keeps the dialog open and says why when the server refuses', async () => {
+    const user = userEvent.setup()
+    view()
+    const cards = await screen.findAllByTestId('kind-card')
+    await user.click(within(cards[1]).getByTestId('kind-delete'))
+    server.refuse = '2 documents use this kind. Confirm to delete the kind.'
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete kind' }))
+    expect(await screen.findByText('2 documents use this kind. Confirm to delete the kind.')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

@@ -12,6 +12,7 @@ from __future__ import annotations
 import uuid
 from typing import Optional
 
+from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -20,15 +21,19 @@ from ..models.vault import (
     KINDS,
     KINDS_NOTIFYING_ADMINS,
     VaultFile,
+    VaultFileVersion,
     VaultKind,
 )
 from . import audit
 from .permissions import scoped
-from .quote_service import QuoteError
+from .quote_service import QuoteConflict, QuoteError
 
 MAX_REMINDERS = 8
 MAX_REMINDER_DAYS = 365
 MAX_CUSTOM_KINDS = 50
+#: What a document holds when its kind was deleted (SCOPE D382): it keeps everything else and waits for a new kind.
+#: Not a row of `vault_kinds`: nobody can choose it, and the screen says "No kind".
+UNTAGGED = "untagged"
 
 
 def ensure_kinds(db: Session, company_id: uuid.UUID) -> None:
@@ -143,3 +148,52 @@ def update_kind(
 
 def files_using(db: Session, membership, key: str) -> int:
     return scoped(db.query(VaultFile.id), membership).filter(VaultFile.kind == key, VaultFile.deleted_at.is_(None)).count()
+
+
+def dated_counts(db: Session, membership) -> dict[str, int]:
+    """Per kind: documents (not in the trash, not marked no longer needed) whose current version has a valid-until date.
+    These are the ones the expiry reminders are about; the same rule the hourly job uses."""
+    latest = (
+        db.query(VaultFileVersion.file_id, func.max(VaultFileVersion.version_no).label("n"))
+        .filter(VaultFileVersion.company_id == membership.company_id)
+        .group_by(VaultFileVersion.file_id)
+        .subquery()
+    )
+    rows = (
+        scoped(db.query(VaultFile.kind, func.count(VaultFile.id)), membership)
+        .join(latest, latest.c.file_id == VaultFile.id)
+        .join(VaultFileVersion, (VaultFileVersion.file_id == VaultFile.id) & (VaultFileVersion.version_no == latest.c.n))
+        .filter(VaultFile.deleted_at.is_(None), VaultFile.no_longer_needed.is_(False), VaultFileVersion.expires_on.isnot(None))
+        .group_by(VaultFile.kind)
+        .all()
+    )
+    return dict(rows)
+
+
+def delete_kind(db: Session, membership, kind: VaultKind, *, confirm_in_use: bool, actor: audit.Actor) -> int:
+    """Delete a kind a company made. Its documents are never deleted: they keep everything and lose only the kind
+    (`UNTAGGED`), also the ones in the trash, so restoring one does not bring back a kind that is gone. Returns how
+    many documents lost the kind. With documents in it, nothing happens until the caller confirmed."""
+    if kind.is_system:
+        raise QuoteError(
+            "A standard kind of document cannot be deleted. Switch off its date instead, or make a kind of your own."
+        )
+    using = files_using(db, membership, kind.key)
+    if using and not confirm_in_use:
+        raise QuoteConflict(
+            f"{using} {'document uses' if using == 1 else 'documents use'} this kind. They are not deleted: they stay without a kind, "
+            "and someone can give them a new one. Confirm to delete the kind."
+        )
+    dated = dated_counts(db, membership).get(kind.key, 0)
+    affected = (
+        scoped(db.query(VaultFile), membership)
+        .filter(VaultFile.kind == kind.key)
+        .update({VaultFile.kind: UNTAGGED}, synchronize_session=False)
+    )
+    audit.record(
+        db, actor, kind, "vault.kind_deleted", before=_snapshot(kind),
+        after={"documents_left_without_kind": affected, "with_valid_until_date": dated},
+    )
+    db.delete(kind)
+    db.flush()
+    return affected
