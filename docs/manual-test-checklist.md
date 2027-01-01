@@ -617,3 +617,9 @@ Before you start: the server update done, company country Austria, a project wit
 - [ ] 91.1 Project → Time, book 08:00 to 21:00 with no break for one person, create the overtime sheet. *Expect* two lines for that day: 2:00 at +50 % and 1:00 at +100 %, the worked hours 13:00 written once.
 - [ ] 91.2 Book 13:00 to 00:30 on another day and create a sheet. *Expect* 10 h normal, then 23:00 to 00:30 all at +100 % (night).
 - [ ] 91.3 A draft sheet made before this update: **Discard** it and create it again. *Expect* the new steps. An approved sheet keeps its old figures.
+
+## 94. Bookings follow the shoot (new, 2027-01-01; D377)
+Before you start: the server update done, and the leftover cleanup run (see the update steps).
+- [ ] 94.1 Book yourself on a shoot, then **Remove** the strip. Make a new shoot on the same date and book yourself again. *Expect* no clash warning and one booking in your calendar.
+- [ ] 94.2 Book yourself, mark it **booked**, then drag the shoot to another week. *Expect* your day moved with it and the status is **scheduled** again.
+- [ ] 94.3 On a shoot of three days with you booked, shorten it by one day. *Expect* that day is gone from your calendar and from the equipment calendar.
