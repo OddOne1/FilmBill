@@ -5,6 +5,7 @@ import { Bell, ListChecks, Loader2, MessageSquare } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
 import { useT } from "@/components/shared/i18n-provider";
+import { SettingsPage } from "@/components/settings/settings-page";
 
 /**
  * P0a offers the email-frequency control and nothing else.
@@ -60,24 +61,12 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="p-6 max-w-3xl space-y-8">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-muted">
-          <Bell className="h-5 w-5 text-accent" />
-        </div>
-        <div className="flex-1">
-          <h1 className="text-lg font-semibold text-text-primary">
-            {t("notifications.title")}
-          </h1>
-          <p className="text-sm text-text-secondary">
-            {t("notifs.subtitle")}
-          </p>
-        </div>
-        {saving && (
-          <Loader2 className="h-4 w-4 animate-spin text-text-tertiary" />
-        )}
-      </div>
-
+    <SettingsPage
+      title={t("notifications.title")}
+      intro={t("notifs.subtitle")}
+      aside={saving && <Loader2 className="h-4 w-4 animate-spin text-text-tertiary" />}
+    >
+      <div className="space-y-8">
       {/* Email Frequency */}
       <section className="space-y-4">
         <div className="flex items-start gap-3 p-4 rounded-lg border border-border bg-bg-secondary">
@@ -176,6 +165,7 @@ export default function NotificationsPage() {
           {t("notifs.always")}
         </p>
       </div>
-    </div>
+      </div>
+    </SettingsPage>
   );
 }

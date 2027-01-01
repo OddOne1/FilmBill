@@ -95,6 +95,16 @@ describe('settings nav order', () => {
     expect(dividerCount()).toBe(3)
   })
 
+  it('lists Document texts right under Design, in the same group', () => {
+    seedCompany(['company.view', 'design.view', 'quotes.edit', 'company.settings.edit'])
+    renderNav()
+    const group = groups().find((g) => g.textContent?.includes('Design'))!
+    expect(Array.from(group.querySelectorAll('a')).map((a) => a.textContent?.trim())).toEqual([
+      'Design',
+      'Document texts',
+    ])
+  })
+
   it('links Design to the designer', () => {
     seedCompany(['company.view', 'design.view'])
     renderNav()

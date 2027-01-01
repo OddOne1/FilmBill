@@ -41,6 +41,8 @@ const LABEL_KEYS: Record<string, MessageKey> = {
   appearance: 'crumb.appearance',
   branding: 'crumb.branding',
   design: 'crumb.design',
+  calendars: 'settings.nav.calendars',
+  documents: 'settings.nav.documents',
   admin: 'crumb.admin',
   company: 'crumb.company',
   accounting: 'crumb.accounting',

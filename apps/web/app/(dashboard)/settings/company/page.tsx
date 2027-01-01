@@ -16,6 +16,7 @@ import { ReminderForm } from '@/components/tasks/reminder-form'
 import { useCompanyStore } from '@/stores/company-store'
 import { ITEM_KINDS, kindLabel } from '@/lib/item-kinds'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
+import { SETTINGS_SECTION_TITLE } from '@/components/settings/settings-page'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { Company, CompanyProductionFee, CompanyUpdate, CountryChangePlan, ItemKind } from '@/types'
 
@@ -314,7 +315,7 @@ export default function CompanyGeneralPage() {
 
       {allowed && (
         <section data-testid="task-reminder-settings" className="mt-8 space-y-3 border-t border-border pt-6">
-          <h2 className="text-sm font-medium text-text-primary">{t('tk.rem.companyTitle')}</h2>
+          <h2 className={SETTINGS_SECTION_TITLE}>{t('tk.rem.companyTitle')}</h2>
           <ReminderForm scope="company" />
         </section>
       )}
@@ -609,7 +610,7 @@ function DefaultProductionFee({ companyId }: { companyId: string | null }) {
 
   return (
     <form onSubmit={save} data-testid="default-production-fee" className="mt-8 space-y-3 border-t border-border pt-6">
-      <h2 className="text-sm font-medium text-text-primary">{t('cg.fee.title')}</h2>
+      <h2 className={SETTINGS_SECTION_TITLE}>{t('cg.fee.title')}</h2>
       <p className="text-xs text-text-tertiary">
         {t('cg.fee.intro')}
       </p>

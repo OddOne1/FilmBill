@@ -63,7 +63,7 @@ export default function ImportExportPage() {
 
   return (
     <div className="max-w-5xl py-6">
-      <h2 className="text-base font-semibold text-text-primary">{t('cim.title')}</h2>
+      <h2 className="text-sm font-semibold text-text-primary">{t('cim.title')}</h2>
       {loaded && !canEdit && <CatalogReadOnlyNotice />}
       {error && (
         <p role="alert" data-testid="export-error" className="mt-3 text-sm text-danger">

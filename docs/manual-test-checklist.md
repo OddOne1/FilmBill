@@ -674,3 +674,9 @@ Before you start: the server update done, company country Austria, a project wit
 - [ ] 98.2 Choose 10 hours again and save. Book a Saturday 09:00 to 18:00 and a Sunday 09:00 to 18:00, create the overtime sheet. *Expect* a Saturday surcharge line (from the 5th hour) and one Sunday line for 1 day at +100 %.
 - [ ] 98.3 On the sheet, type another price per day for the Sunday line, then tick **Short engagement** for that person. *Expect* their night and weekend lines to be left out, overtime stays.
 - [ ] 98.4 Untick it, approve, download the PDF and add the sheet to a draft invoice. *Expect* every surcharge named, the Sunday one counted in days.
+
+## 100. Settings pages look the same (new, 2027-01-01; UI-S1)
+Before you start: the server update done, signed in as owner or admin, on the Mac in Safari.
+- [ ] 100.1 Open Settings and click through every entry and every tab in Admin. *Expect* the headline in the same place and size on each page, with no icon beside it.
+- [ ] 100.2 Look at the menu. *Expect* **Document texts** directly under **Design**, in the same group.
+- [ ] 100.3 Settings → Calendars, then reload the page (Cmd+R). *Expect* your calendar settings, not an error sentence.

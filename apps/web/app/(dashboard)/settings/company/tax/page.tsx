@@ -14,6 +14,7 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { useCompanyStore } from '@/stores/company-store'
 import { CodeText } from '@/components/shared/code-text'
 import { useLocale, useT } from '@/components/shared/i18n-provider'
+import { SETTINGS_TAB_BAR, settingsTab } from '@/components/settings/settings-page'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type {
   NoTaxCategoryOption,
@@ -88,7 +89,7 @@ export default function TaxPage() {
       <div
         role="tablist"
         aria-label={t('tx.title')}
-        className="mt-5 flex gap-1 border-b border-border"
+        className={SETTINGS_TAB_BAR}
       >
         {(
           [
@@ -103,11 +104,7 @@ export default function TaxPage() {
             type="button"
             aria-selected={tab === value}
             onClick={() => setTab(value)}
-            className={
-              tab === value
-                ? 'border-b-2 border-accent px-3 py-2 text-sm font-medium text-text-primary'
-                : 'border-b-2 border-transparent px-3 py-2 text-sm text-text-secondary hover:text-text-primary'
-            }
+            className={settingsTab(tab === value)}
           >
             {label}
           </button>

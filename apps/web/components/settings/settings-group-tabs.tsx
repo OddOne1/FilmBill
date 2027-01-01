@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { cn } from '@/lib/utils'
+import { SETTINGS_TAB_BAR, settingsTab } from '@/components/settings/settings-page'
 import { usePermissions } from '@/hooks/use-permissions'
 import { SETTINGS_GROUPS, type SettingsGroupId } from '@/lib/settings-groups'
 import { useT } from '@/components/shared/i18n-provider'
@@ -30,7 +30,7 @@ export function SettingsGroupTabs({
     <nav
       aria-label={t(SETTINGS_GROUPS[group].title)}
       data-testid="settings-group-tabs"
-      className="mt-5 flex gap-1 border-b border-border"
+      className={SETTINGS_TAB_BAR}
     >
       {tabs.map((tab) => {
         const active = tab.href === current
@@ -39,12 +39,7 @@ export function SettingsGroupTabs({
             key={tab.href}
             href={tab.href}
             aria-current={active ? 'page' : undefined}
-            className={cn(
-              'border-b-2 px-3 py-2 text-sm',
-              active
-                ? 'border-accent font-medium text-text-primary'
-                : 'border-transparent text-text-secondary hover:text-text-primary',
-            )}
+            className={settingsTab(active)}
           >
             {t(tab.label)}
           </Link>

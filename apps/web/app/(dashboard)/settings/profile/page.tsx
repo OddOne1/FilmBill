@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { User, Camera, LogOut } from 'lucide-react'
+import { Camera, LogOut } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,7 @@ import { BackupEmailForm } from '@/components/auth/backup-email-form'
 import { PasswordSubmitNote } from '@/components/auth/password-submit-note'
 import { passwordSubmitBlock, usePasswordPolicy } from '@/lib/password-policy'
 import { useT } from '@/components/shared/i18n-provider'
+import { SettingsPage } from '@/components/settings/settings-page'
 import { AppearanceSection } from '@/components/settings/appearance-section'
 import { Mail } from 'lucide-react'
 import type {
@@ -296,19 +297,7 @@ async function handleAvatarCropped(blob: Blob) {
   )
 
   return (
-    <div className="p-6 space-y-8">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-muted">
-          <User className="h-5 w-5 text-accent" />
-        </div>
-        <div>
-          <h1 className="text-lg font-semibold text-text-primary">{t('profile.title')}</h1>
-          <p className="text-sm text-text-secondary">
-            {t('profile.subtitle')}
-          </p>
-        </div>
-      </div>
-
+    <SettingsPage width="wide" title={t('profile.title')} intro={t('profile.subtitle')}>
       {/* Side by side on a wide window, one under the other on a narrow one:
           the person's own details first, then how the app looks for them. */}
       <div className="grid items-start gap-10 xl:grid-cols-2">
@@ -574,6 +563,6 @@ async function handleAvatarCropped(blob: Blob) {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-    </div>
+    </SettingsPage>
   )
 }

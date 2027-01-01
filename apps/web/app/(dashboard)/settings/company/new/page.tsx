@@ -10,6 +10,7 @@ import { Field } from '@/components/settings/company-section'
 import { useAuthStore } from '@/stores/auth-store'
 import { useCompanyStore } from '@/stores/company-store'
 import { useT } from '@/components/shared/i18n-provider'
+import { SettingsPage } from '@/components/settings/settings-page'
 import type { Company } from '@/types'
 
 /**
@@ -59,12 +60,11 @@ export default function NewCompanyPage() {
     // reason: there is no company to be coy about, and the refusal is about
     // the caller's own installation role, which /auth/me already told them.
     return (
-      <div className="p-4 md:p-8">
-        <h1 className="text-lg font-semibold text-text-primary">{t('nc.title')}</h1>
-        <p className="mt-2 text-sm text-text-secondary">
+      <SettingsPage title={t('nc.title')}>
+        <p className="text-sm text-text-secondary">
           {t('nc.adminOnly')}
         </p>
-      </div>
+      </SettingsPage>
     )
   }
 
@@ -94,13 +94,8 @@ export default function NewCompanyPage() {
   }
 
   return (
-    <div className="max-w-xl p-4 md:p-8">
-      <h1 className="text-lg font-semibold text-text-primary">{t('nc.title')}</h1>
-      <p className="mt-1 text-sm text-text-secondary">
-        {t('nc.intro')}
-      </p>
-
-      <form onSubmit={create} className="mt-6 space-y-4">
+    <SettingsPage title={t('nc.title')} intro={t('nc.intro')}>
+      <form onSubmit={create} className="max-w-xl space-y-4">
         <Field label={t('nc.legalName')} hint={t('nc.legalHint')}>
           <Input
             required
@@ -150,6 +145,6 @@ export default function NewCompanyPage() {
           )}
         </div>
       </form>
-    </div>
+    </SettingsPage>
   )
 }
