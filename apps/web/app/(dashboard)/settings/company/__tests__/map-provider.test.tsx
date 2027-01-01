@@ -19,9 +19,9 @@ import { api } from '@/lib/api'
 import CompanyGeneralPage from '../page'
 import { useCompanyStore } from '@/stores/company-store'
 
-/** D375 — Settings → Company → "Map on call sheets". */
+/** D382 — Settings → Company → "Maps on call sheets". */
 
-function serve(provider: 'google' | 'osm') {
+function serve(provider: 'both' | 'google' | 'osm') {
   const company = {
     id: 'c1',
     legal_name: 'YON Studio OG',
@@ -61,7 +61,14 @@ beforeEach(() => {
   })
 })
 
-describe('Map on call sheets', () => {
+describe('Maps on call sheets', () => {
+  it('shows Both when the company has both', async () => {
+    serve('both')
+    render(<CompanyGeneralPage />)
+    await waitFor(() => expect(screen.getByDisplayValue('YON Studio OG')).toBeInTheDocument())
+    expect(screen.getByTestId('company-map-provider')).toHaveValue('both')
+  })
+
   it('shows the fetched choice and saves the other one', async () => {
     serve('osm')
     render(<CompanyGeneralPage />)

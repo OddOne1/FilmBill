@@ -1,18 +1,18 @@
-"""Overtime sheet: drop the per-person short engagement exception (D382).
+"""Overtime sheet: drop the per-person short engagement exception (D383).
 
 What a sheet charges is decided by the project's switches only. A draft sheet
 made while the exception existed keeps its left-out lines; discarding it and
 creating it again charges them.
 
-Revision ID: 0108_drop_short_engagement
-Revises: 0107_surcharge_switches
+Revision ID: 0109_drop_short_engagement
+Revises: 0108_map_provider_both
 """
 
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0108_drop_short_engagement"
-down_revision = "0107_surcharge_switches"
+revision = "0109_drop_short_engagement"
+down_revision = "0108_map_provider_both"
 branch_labels = None
 depends_on = None
 

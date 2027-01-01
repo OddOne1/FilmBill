@@ -46,9 +46,11 @@ GOOGLE_PLACE_URL = "https://maps.google.com/?q="
 GOOGLE_DIRECTIONS_URL = "https://maps.google.com/?saddr="
 MAP_ZOOM = 17
 
-#: Which map a printed sheet or a route link goes to (`companies.map_provider`).
-MAP_PROVIDERS: tuple[str, ...] = ("google", "osm")
-DEFAULT_MAP_PROVIDER = "google"
+#: Which maps a printed sheet links to (`companies.map_provider`).
+MAP_PROVIDERS: tuple[str, ...] = ("both", "google", "osm")
+DEFAULT_MAP_PROVIDER = "both"
+#: The names the links are printed with; Google first, crews navigate with it.
+MAP_NAMES: dict[str, str] = {"google": "Google Maps", "osm": "OpenStreetMap"}
 
 #: Six decimals, the database column's scale.
 COORDINATE_PLACES = Decimal("0.000001")
@@ -234,8 +236,25 @@ def google_map_link(place: Optional[Place]) -> Optional[str]:
     return GOOGLE_PLACE_URL + quote(target, safe=",")
 
 
-def place_link(place: Optional[Place], provider: str) -> Optional[str]:
-    return map_link(place) if provider == "osm" else google_map_link(place)
+def _chosen(provider: str) -> tuple[str, ...]:
+    return (provider,) if provider in MAP_NAMES else tuple(MAP_NAMES)
+
+
+def _named(links: list[tuple[str, Optional[str]]]) -> list[dict[str, str]]:
+    return [{"provider": key, "label": MAP_NAMES[key], "url": url} for key, url in links if url]
+
+
+def place_links(place: Optional[Place], provider: str) -> list[dict[str, str]]:
+    """The links a sheet prints for a place: one per chosen map."""
+    build = {"google": google_map_link, "osm": map_link}
+    return _named([(key, build[key](place)) for key in _chosen(provider)])
+
+
+def route_links(
+    origin: Optional[Place], destination: Optional[Place], provider: str
+) -> list[dict[str, str]]:
+    """The same for directions."""
+    return _named([(key, directions_link(origin, destination, key)) for key in _chosen(provider)])
 
 
 def directions_link(

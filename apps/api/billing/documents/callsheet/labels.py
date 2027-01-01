@@ -84,7 +84,6 @@ LABELS: dict[str, dict[str, str]] = {
     "coordinates": {"en": "Coordinates", "de": "Koordinaten"},
     "access": {"en": "Access", "de": "Zufahrt"},
     "contact": {"en": "Contact", "de": "Kontakt"},
-    "source": {"en": "Link", "de": "Link"},
     "check_in_out": {"en": "{check_in} – {check_out}", "de": "{check_in} – {check_out}"},
     "police": {"en": "Police", "de": "Polizei"},
     "fire": {"en": "Fire brigade", "de": "Feuerwehr"},

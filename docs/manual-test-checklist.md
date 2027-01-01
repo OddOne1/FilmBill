@@ -622,8 +622,9 @@ Before you start: the server update done, company country Austria, a project wit
 Before you start: the server update done, a project with a shooting location that has coordinates, and a hotel stay.
 - [ ] 92.1 Open the project's **Locations** tab. *Expect* **OpenStreetMap** and **Google Maps** next to the location. Open both on your phone. *Expect* a pin on the same spot.
 - [ ] 92.2 Open a hotel route. *Expect* Google Maps directions from the hotel to the shoot.
-- [ ] 92.3 Open a call sheet PDF. *Expect* a short Google Maps link and its QR code. Scan the code with your iPhone camera.
-- [ ] 92.4 **Settings → Company → General → Map on call sheets**: choose OpenStreetMap, save, open the sheet again. *Expect* a short `osm.org/go/…` link, its QR code, and OpenStreetMap hotel routes. Released sheets keep their old links.
+- [ ] 92.3 Open a call sheet PDF. *Expect* two short links per location, **Google Maps** and **OpenStreetMap**, both clickable, no long pasted link, and one QR code. Scan the code with your iPhone camera. *Expect* Google Maps.
+- [ ] 92.4 On the same PDF, a hotel's **Route** line. *Expect* the words "Google Maps · OpenStreetMap", each opening directions.
+- [ ] 92.5 **Settings → Company → General → Maps on call sheets**. *Expect* **Both** chosen. Choose OpenStreetMap, save, open the sheet again. *Expect* only the `osm.org/go/…` link and its QR code. Released sheets keep their old links.
 
 ## 93. Call sheets as fill-in forms (new, 2027-01-01; CS2)
 Before you start: the server update done, a project with a strip and an existing call sheet.

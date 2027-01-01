@@ -317,7 +317,14 @@ def test_qr_code_and_map_link_only_with_coordinates(pg_client, pg_db, world):
     assert entry["name"] == "Studio Wien" and entry["coordinates"] == "48.2082, 16.3738"
     assert entry["map_link"] == "https://maps.google.com/?q=48.2082,16.3738"
     assert entry["qr"] == callsheet_service.qr_png(entry["map_link"])
+    assert [(l["label"], l["url"]) for l in entry["map_links"]] == [
+        ("Google Maps", "https://maps.google.com/?q=48.2082,16.3738"),
+        ("OpenStreetMap", "https://osm.org/go/0JrJIKEJf-?m"),
+    ]
     html = _preview(pg_client, world, sheet["id"])["html"]
+    # Both short links, clickable, and readable on paper without the scheme.
+    for url in ("maps.google.com/?q=48.2082,16.3738", "osm.org/go/0JrJIKEJf-?m"):
+        assert f'<a href="https://{url}" rel="noopener noreferrer">{url}</a>' in html
     assert '<img class="lc-qr" src="data:image/png;base64,' in html
     assert remote_references(html) == []
 
@@ -330,16 +337,28 @@ def test_qr_code_and_map_link_only_with_coordinates(pg_client, pg_db, world):
     assert '<img class="lc-qr"' not in _preview(pg_client, world, sheet["id"])["html"]
 
 
-def test_the_company_chooses_the_map_printed_on_the_sheet(pg_client, world):
+@pytest.mark.parametrize("provider,printed,absent", [
+    ("google", "maps.google.com/?q=48.2082,16.3738", "osm.org/"),
+    ("osm", "osm.org/go/0JrJIKEJf-?m", "maps.google.com"),
+])
+def test_a_company_can_print_only_one_map(pg_client, world, provider, printed, absent):
     sheet = _create(pg_client, world, days=["2026-07-14"])
-    changed = pg_client.patch("/company", headers=_h(world, "owner"), json={"map_provider": "osm"})
+    changed = pg_client.patch("/company", headers=_h(world, "owner"), json={"map_provider": provider})
     assert changed.status_code == 200, changed.text
     data = _resolved(pg_client, world, sheet["id"])["data"]
     entry = data["locations"]["entries"][0]
-    assert entry["map_link"] == "https://osm.org/go/0JrJIKEJf-?m"
-    assert entry["qr"] == callsheet_service.qr_png(entry["map_link"])
-    assert data["hotels"]["entries"][0]["route_link"].startswith("https://osm.org/directions?engine=fossgis_osrm_car&")
-    assert "https://osm.org/go/0JrJIKEJf-?m" in _preview(pg_client, world, sheet["id"])["html"]
+    assert [l["provider"] for l in entry["map_links"]] == [provider]
+    assert entry["qr"] == callsheet_service.qr_png(f"https://{printed}")
+    assert [l["provider"] for l in data["hotels"]["entries"][0]["route_links"]] == [provider]
+    html = _preview(pg_client, world, sheet["id"])["html"]
+    assert printed in html and absent not in html
+
+
+def test_a_pasted_long_link_is_not_printed(pg_client, pg_db, world):
+    world["studio"].source_link = "https://www.google.com/maps/place/Studio+Wien/@48.2082,16.3738,17z/data=!3m1"
+    pg_db.commit()
+    sheet = _create(pg_client, world, days=["2026-07-14"])
+    assert "google.com/maps/place" not in _preview(pg_client, world, sheet["id"])["html"]
     refused = pg_client.patch("/company", headers=_h(world, "owner"), json={"map_provider": "bing"})
     assert refused.status_code == 422, refused.text
 
@@ -378,7 +397,9 @@ def test_hotels_list_guests_of_this_strip_with_a_route(pg_client, world):
     hotels = _resolved(pg_client, world, sheet["id"])["data"]["hotels"]["entries"]
     assert [(h["name"], [g["name"] for g in h["guests"]]) for h in hotels] == [("Hotel Post", ["Anna Berger"])]
     assert hotels[0]["guests"][0]["check_in"] == "Mon 13 Jul" and hotels[0]["guests"][0]["check_out"] == "Thu 16 Jul"
-    assert hotels[0]["route_link"].startswith("https://maps.google.com/?saddr=")
+    assert [l["label"] for l in hotels[0]["route_links"]] == ["Google Maps", "OpenStreetMap"]
+    assert hotels[0]["route_links"][0]["url"].startswith("https://maps.google.com/?saddr=")
+    assert ">Google Maps</a> · <a " in _preview(pg_client, world, sheet["id"])["html"]
 
 
 # ─── overrides and hiding ───────────────────────────────────────────────────

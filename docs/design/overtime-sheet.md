@@ -30,7 +30,7 @@ So every number lives in a **rules file** (`apps/api/overtime_rules/at.yaml`, `d
 
 ## Night and weekend surcharges (OT4, D381)
 
-Besides overtime the sheet charges night hours inside the normal day, Saturday hours and the Sunday/holiday surcharge on the day price. The numbers are in `region_packs/overtime/at.yaml` (KV Filmschaffende §10-§11). Each project switches overtime, night and weekend/holidays on or off by itself; all-in switches all three off. The three switches work in every combination and are the only way to leave a group out: there is no rule per shoot, day or person (D382).
+Besides overtime the sheet charges night hours inside the normal day, Saturday hours and the Sunday/holiday surcharge on the day price. The numbers are in `region_packs/overtime/at.yaml` (KV Filmschaffende §10-§11). Each project switches overtime, night and weekend/holidays on or off by itself; all-in switches all three off. The three switches work in every combination and are the only way to leave a group out: there is no rule per shoot, day or person (D383).
 
 ## Known limits (not built)
 
