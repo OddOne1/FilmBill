@@ -39,8 +39,6 @@ interface CanvasProps {
   dragging: React.MutableRefObject<DragPayload | null>
   /** Free-container positions snap to this many mm (an editor setting, not stored). */
   snapMm: number
-  /** C1: a short word on a block ("Changed"), by block id. */
-  marks?: Record<string, string>
 }
 
 /** Inside the canvas: the props plus the pixels per mm it settled on. */
@@ -257,7 +255,9 @@ function BlockCard({
           props.onSelect(block.id)
         }
       }}
-      style={flowing ? undefined : { width, flex: `0 0 ${width}px` }}
+      // Its true width when the row has room; squeezed, never sticking out, when
+      // the container's padding and the drop strips leave less.
+      style={flowing ? undefined : { width, flex: `0 1 ${width}px` }}
       className={cn(
         'min-w-0 rounded border bg-bg-primary p-1.5 text-left text-xs outline-none',
         flowing && 'flex-1',
@@ -271,11 +271,6 @@ function BlockCard({
     >
       <div className="flex items-center gap-1">
         <span className="truncate font-medium text-text-primary">{label}</span>
-        {props.marks?.[block.id] && (
-          <span data-testid="block-mark" className="shrink-0 rounded bg-status-warning/15 px-1 text-[10px] font-medium text-status-warning">
-            {props.marks[block.id]}
-          </span>
-        )}
         <span className="ml-auto shrink-0 rounded bg-bg-tertiary px-1 text-[10px] text-text-tertiary">
           {flowing ? t('dz.c.grows') : t('dz.c.fixed')} · {free ? `${block.width.value} × ${block.settings.height_mm} mm` : widthLabel(block.width, t)}
         </span>
@@ -303,6 +298,20 @@ function FreeFrame({ block, props }: { block: Block; props: Inner }) {
   const inner = freeInner(block, widthMm)
   const ref = React.useRef<HTMLDivElement>(null)
   const [live, setLive] = React.useState<{ id: string; frame: BlockFrame } | null>(null)
+  // The card's padding and border leave a frame a little less than its true
+  // width: it draws at the scale that fits, so it never sticks out.
+  const room = React.useRef<HTMLDivElement>(null)
+  const [available, setAvailable] = React.useState(0)
+  React.useEffect(() => {
+    const element = room.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setAvailable(entry.contentRect.width)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  const scale = available > 0 ? Math.min(props.scale, available / inner.w) : props.scale
   const snap = props.snapMm || 1
   const snapTo = (v: number) => Math.round(v / snap) * snap
 
@@ -315,8 +324,8 @@ function FreeFrame({ block, props }: { block: Block; props: Inner }) {
     const origin = child.frame ?? { x: 0, y: 0, w: 20, h: 10 }
     let current = origin
     const moveHandler = (e: PointerEvent) => {
-      const dx = (e.clientX - start.x) / props.scale
-      const dy = (e.clientY - start.y) / props.scale
+      const dx = (e.clientX - start.x) / scale
+      const dy = (e.clientY - start.y) / scale
       current =
         mode === 'move'
           ? { ...origin, x: snapTo(origin.x + dx), y: snapTo(origin.y + dy) }
@@ -338,7 +347,7 @@ function FreeFrame({ block, props }: { block: Block; props: Inner }) {
       ref={ref}
       data-testid="free-frame"
       className="relative mt-1 border border-dashed border-accent/60 bg-[repeating-linear-gradient(0deg,transparent,transparent_14px,rgba(0,0,0,0.04)_15px)]"
-      style={{ width: inner.w * props.scale, height: inner.h * props.scale }}
+      style={{ width: inner.w * scale, height: inner.h * scale }}
       onClick={(e) => e.stopPropagation()}
     >
       {(block.items ?? []).map((child) => {
@@ -362,7 +371,7 @@ function FreeFrame({ block, props }: { block: Block; props: Inner }) {
               selected ? 'border-accent ring-2 ring-accent/40' : 'border-border',
               !props.readOnly && 'cursor-move',
             )}
-            style={{ left: frame.x * props.scale, top: frame.y * props.scale, width: frame.w * props.scale, height: frame.h * props.scale }}
+            style={{ left: frame.x * scale, top: frame.y * scale, width: frame.w * scale, height: frame.h * scale }}
           >
             <span className="truncate">{child.title?.text || blockLabel(child.type, props.catalog.blocks.find((b) => b.type === child.type)?.label ?? child.type, t)}</span>
             {!props.readOnly && (
@@ -377,9 +386,10 @@ function FreeFrame({ block, props }: { block: Block; props: Inner }) {
       })}
     </div>
   )
-  if (props.readOnly) return body
+  if (props.readOnly) return <div ref={room}>{body}</div>
   return (
     <div
+      ref={room}
       onDragOver={(e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -391,8 +401,8 @@ function FreeFrame({ block, props }: { block: Block; props: Inner }) {
         props.dragging.current = null
         if (!payload) return
         const rect = ref.current?.getBoundingClientRect()
-        const x = rect ? Math.max(snapTo((e.clientX - rect.left) / props.scale), 0) : 0
-        const y = rect ? Math.max(snapTo((e.clientY - rect.top) / props.scale), 0) : 0
+        const x = rect ? Math.max(snapTo((e.clientX - rect.left) / scale), 0) : 0
+        const y = rect ? Math.max(snapTo((e.clientY - rect.top) / scale), 0) : 0
         props.onDrop(payload, { kind: 'free', parentId: block.id, x, y })
       }}
       data-testid="free-drop"

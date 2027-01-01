@@ -227,6 +227,24 @@ def _actions(db, entity_id):
 # ─── creating, and the resolver ─────────────────────────────────────────────
 
 
+def test_ticking_another_day_gives_it_a_section_of_its_own(pg_client, world):
+    sheet = _create(pg_client, world, days=["2026-07-14"])
+    response = pg_client.patch(
+        f"/call-sheets/{sheet['id']}", headers=_h(world), json={"days": ["2026-07-14", "2026-07-15"]}
+    )
+    assert response.status_code == 200, response.text
+    sections = [b for r in response.json()["rows"] for b in r["blocks"] if b["type"] == "container"]
+    assert [b["settings"]["day"] for b in sections] == ["2026-07-14", "2026-07-15"]
+    # It shows that day's data: the crew of the 15th, with no warning about a stray block.
+    resolved = _resolved(pg_client, world, sheet["id"])
+    assert [row[1] for row in _crew_rows(resolved, "crew-2026-07-15")] == ["Ben Huber", "Anna Berger"]
+    assert not [w for w in resolved["warnings"] if "not one of this sheet's days" in w["message"]]
+    # Taking the day off again keeps the section (the form offers to remove it).
+    response = pg_client.patch(f"/call-sheets/{sheet['id']}", headers=_h(world), json={"days": ["2026-07-14"]})
+    assert len([b for r in response.json()["rows"] for b in r["blocks"] if b["type"] == "container"]) == 2
+
+
+
 def test_a_new_sheet_starts_from_the_standard_layout_for_all_working_days(pg_client, pg_db, world):
     sheet = _create(pg_client, world)
     assert sheet["days"] == ["2026-07-14", "2026-07-15", "2026-07-16"]

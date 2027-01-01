@@ -609,8 +609,18 @@ Before you start: the server update done, a project with a strip in the next two
 - [ ] 90.2 On the call sheet list, open **Weather for this project's call sheets**, choose every hour and 3 days after. Go back to the sheet. *Expect* hourly rows and the three following days.
 - [ ] 90.3 On the sheet open **Weather**, untick **Same as the project**, hide wind. *Expect* only this sheet changes.
 - [ ] 90.4 **Release** the sheet and open the PDF. *Expect* the weather as on screen, readable and not cut off.
-- [ ] 90.5 A call sheet made before this update: add **Weather** from the block list in its layout. *Expect* the same block.
+- [ ] 90.5 A call sheet made before this update: press **Add weather** under its sections. *Expect* the same block.
 - [ ] 90.6 A day more than 16 days ahead. *Expect* "No forecast yet". A day without a location with coordinates. *Expect* a sentence saying so.
+
+## 93. Call sheets as fill-in forms (new, 2027-01-01; CS2)
+Before you start: the server update done, a project with a strip and an existing call sheet.
+- [ ] 93.1 Open the existing call sheet. *Expect* a list of sections beside the preview, no block palette, no dragging of blocks, no page settings. The preview looks as it did before.
+- [ ] 93.2 Open a section, change a time or a note, press **Save**. *Expect* "Everything is saved" and the change in the preview. Change something and click to another page without saving. *Expect* a question before it is lost.
+- [ ] 93.3 **Add a table**, give it a heading and a row. In the preview, drag **Move** to another place, then use the arrows. Save and reload. *Expect* it stays where you put it; the other sections did not move.
+- [ ] 93.4 In Safari on the Mac do 93.3 again. *Expect* the handle sits on the added section.
+- [ ] 93.5 Tick one more day at the top and press **Use these days**. *Expect* a new blank section for that day.
+- [ ] 93.6 Open the PDF preview. *Expect* the same order as on screen.
+- [ ] 93.7 Settings → Design → call sheet layouts: open a layout with a free container. *Expect* nothing sticks out of its frame.
 
 ## 94. Bookings follow the shoot (new, 2027-01-01; D377)
 Before you start: the server update done, and the leftover cleanup run (see the update steps).

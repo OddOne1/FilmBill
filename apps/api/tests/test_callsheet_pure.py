@@ -17,6 +17,7 @@ import pytest
 
 from apps.api.billing.documents import walk
 from apps.api.billing.documents.callsheet import (
+    add_day_sections,
     LANGUAGES,
     diff_snapshots,
     emergency_numbers,
@@ -252,3 +253,34 @@ def test_blocks_added_and_removed_say_so():
 
 def test_the_first_release_has_no_changes():
     assert diff_snapshots(None, _snapshot([], [])) == []
+
+
+def test_a_new_day_gets_a_blank_copy_of_the_section_before_it():
+    rows = standard_layout([date(2026, 7, 14), date(2026, 7, 16)], {"language": "en"})
+    section = rows[2]["blocks"][0]  # 14 July
+    section["rows"][3]["blocks"][0]["settings"]["rows"] = [{"id": "s1", "time": "08:00", "activity": "Set up"}]
+    section["rows"][0]["blocks"][0]["settings"]["rows"][2]["time"] = "12:30"
+    before = json.dumps(rows, sort_keys=True)
+
+    out = add_day_sections(rows, ["2026-07-15"])
+
+    assert json.dumps(rows, sort_keys=True) == before  # the input is not changed
+    assert [r["id"] for r in out][2:5] == ["r-day-2026-07-14", "r-day-2026-07-15", "r-day-2026-07-16"]
+    new = out[3]["blocks"][0]
+    assert new["id"] == "day-2026-07-15" and new["settings"]["day"] == "2026-07-15"
+    assert [r["blocks"][0]["id"] for r in new["rows"]] == [
+        "kt-2026-07-15", "weather-2026-07-15", "crew-2026-07-15", "sched-2026-07-15",
+    ]
+    assert {r["blocks"][0]["settings"]["day"] for r in new["rows"]} == {"2026-07-15"}
+    assert new["rows"][3]["blocks"][0]["settings"]["rows"] == []  # nothing typed for the 14th comes along
+    assert new["rows"][0]["blocks"][0]["settings"]["rows"][2]["time"] is None
+    assert [r for r in out if r["id"] != "r-day-2026-07-15"] == rows  # nothing else moved
+    ids = [b["id"] for b, _l, _p in walk(out)]
+    assert len(ids) == len(set(ids))
+
+
+def test_a_day_that_has_a_section_or_a_layout_without_sections_is_left_alone():
+    rows = standard_layout(THREE_DAYS, {"language": "en"})
+    assert add_day_sections(rows, ["2026-07-15"]) == rows
+    flat = [r for r in rows if r["blocks"][0]["type"] != "container"]
+    assert add_day_sections(flat, ["2026-07-17"]) == flat
