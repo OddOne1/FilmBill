@@ -1,4 +1,4 @@
-"""What happens to the crew and gear bookings when their strip changes (D374).
+"""What happens to the crew and gear bookings when their strip changes (D377).
 
 A booking belongs to a strip and carries its own days (D132, D136). So when
 the strip moves, shrinks or is removed, the bookings have to follow in the

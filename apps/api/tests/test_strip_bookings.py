@@ -1,4 +1,4 @@
-"""Crew and gear bookings follow their strip (D374). Real PostgreSQL.
+"""Crew and gear bookings follow their strip (D377). Real PostgreSQL.
 
 Reported by Mathias: after deleting a shoot and booking the same date again,
 "my calendar" showed two bookings and warned about a clash, while the project

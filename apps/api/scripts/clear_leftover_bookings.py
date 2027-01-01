@@ -1,6 +1,6 @@
-"""Clear the crew and gear bookings that strip changes left behind (D374).
+"""Clear the crew and gear bookings that strip changes left behind (D377).
 
-Before D374, removing, moving or shortening a strip left its bookings where
+Before D377, removing, moving or shortening a strip left its bookings where
 they were. This finds two things and nothing else:
 
 * open bookings (crew or gear) on a strip that **was removed** — they are

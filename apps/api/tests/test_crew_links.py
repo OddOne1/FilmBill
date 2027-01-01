@@ -23,6 +23,7 @@ What this file is ABOUT, and what it deliberately does not replace:
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -180,7 +181,8 @@ def test_the_page_shows_the_job_and_nothing_that_is_worth_stealing(pg_client, wo
     assert page["map_url"].startswith("https://www.openstreetmap.org/search?query=Studio")
     assert page["company_name"] == "YON Studio OG" and page["company_phone"] == "+43 1 2345678"
     assert page["contact_name"] == "Owner Tester"
-    raw = str(page)
+    # Without the SHA-256 of the terms: its random hex contains "450" now and then.
+    raw = re.sub(r"[0-9a-f]{64}", "", str(page))
     for secret in ("450", "day_rate", "rate", "Ben", "Huber", "ben@example.com", "budget"):
         assert secret not in raw, f"{secret!r} must not be on the public page"
 

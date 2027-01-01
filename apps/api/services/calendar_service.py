@@ -332,7 +332,7 @@ def move_block(
     block.start_date = block.start_date + timedelta(days=offset)
     block.end_date = block.end_date + timedelta(days=offset)
     db.flush()
-    # Booked days travel with the strip (D374). Imported here: that module
+    # Booked days travel with the strip (D377). Imported here: that module
     # builds on the booking services, which import this one.
     from . import strip_bookings
 
