@@ -214,6 +214,10 @@ class Project(CompanyScoped, Base):
     #: are all-in: hours are still counted, nothing is ever overtime.
     base_hours: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, server_default="10")
     overtime_all_in: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    #: OT4: the two add-on surcharges an overtime sheet charges beside overtime,
+    #: each switched per project. Overtime itself is `overtime_all_in`.
+    charge_night: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    charge_weekend: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     #: Unpaid break taken off a new time entry unless it says otherwise.
     default_break_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     #: Overtime hour = normal hour x this, when the role has no hourly rate

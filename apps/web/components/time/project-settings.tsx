@@ -49,6 +49,8 @@ export function ProjectSettings({
   const [pause, setPause] = React.useState(String(project.default_break_minutes))
   const [factor, setFactor] = React.useState(plain(project.overtime_factor))
   const [tracking, setTracking] = React.useState(project.time_tracking)
+  const [night, setNight] = React.useState(project.charge_night)
+  const [weekend, setWeekend] = React.useState(project.charge_weekend)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [saved, setSaved] = React.useState(false)
@@ -59,6 +61,8 @@ export function ProjectSettings({
     setPause(String(project.default_break_minutes))
     setFactor(plain(project.overtime_factor))
     setTracking(project.time_tracking)
+    setNight(project.charge_night)
+    setWeekend(project.charge_weekend)
   }, [project.id, project.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const hours = mode === 'allin' ? Number(project.base_hours) : mode === 'other' ? toNumber(other) : Number(mode)
@@ -73,7 +77,23 @@ export function ProjectSettings({
     (mode === 'allin') === project.overtime_all_in &&
     (mode === 'allin' || hours === Number(project.base_hours)) &&
     pauseNumber === project.default_break_minutes &&
-    factorNumber === Number(project.overtime_factor)
+    factorNumber === Number(project.overtime_factor) &&
+    night === project.charge_night &&
+    weekend === project.charge_weekend
+
+  // All-in switches the three off together; leaving it switches them back on.
+  // Each can still be set on its own afterwards.
+  const chooseMode = (next: Mode) => {
+    if ((next === 'allin') !== (mode === 'allin')) {
+      setNight(next !== 'allin')
+      setWeekend(next !== 'allin')
+    }
+    setMode(next)
+  }
+
+  // Overtime is the "all-in" choice seen from the other side. Switching it back
+  // on returns to the project's hours and leaves the other two as they are.
+  const chooseOvertime = (on: boolean) => setMode(on ? startMode({ ...project, overtime_all_in: false }) : 'allin')
 
   // Why Save is not available, said in a sentence (rule 17c).
   const blocked = !canEdit
@@ -96,6 +116,8 @@ export function ProjectSettings({
       const body: Record<string, unknown> = {
         time_tracking: tracking,
         overtime_all_in: mode === 'allin',
+        charge_night: night,
+        charge_weekend: weekend,
         default_break_minutes: pauseNumber,
         overtime_factor: String(factorNumber),
       }
@@ -151,7 +173,7 @@ export function ProjectSettings({
                 name="hours-mode"
                 value={option.value}
                 checked={mode === option.value}
-                onChange={() => setMode(option.value)}
+                onChange={() => chooseMode(option.value)}
                 className="mr-2"
               />
               {option.label}
@@ -171,6 +193,23 @@ export function ProjectSettings({
             />
           </label>
         )}
+      </fieldset>
+
+      <fieldset disabled={!canEdit || !tracking} className="space-y-1.5">
+        <legend className="text-sm font-medium text-text-primary">{t('ps.charge.title')}</legend>
+        <p className="text-xs text-text-secondary">{t('ps.charge.help')}</p>
+        {(
+          [
+            ['ps-charge-overtime', 'ps.charge.overtime', mode !== 'allin', chooseOvertime],
+            ['ps-charge-night', 'ps.charge.night', night, setNight],
+            ['ps-charge-weekend', 'ps.charge.weekend', weekend, setWeekend],
+          ] as const
+        ).map(([testId, label, checked, set]) => (
+          <label key={testId} className="flex items-center gap-2 text-sm text-text-primary">
+            <input type="checkbox" data-testid={testId} checked={checked} onChange={(event) => set(event.target.checked)} />
+            {t(label)}
+          </label>
+        ))}
       </fieldset>
 
       <label className="block text-sm text-text-primary">

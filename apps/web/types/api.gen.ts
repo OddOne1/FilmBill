@@ -10595,6 +10595,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/exception": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Sheet Exception */
+        put: operations["set_sheet_exception_projects__project_id__time_overtime_sheets__overtime_sheet_id__exception_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoice": {
         parameters: {
             query?: never;
@@ -25219,6 +25236,11 @@ export interface components {
             stop_id?: string | null;
             /** Stop Name */
             stop_name?: string | null;
+            /**
+             * Surcharge Days
+             * @default 0
+             */
+            surcharge_days: number;
         };
         /**
          * OvertimeRulesInfo
@@ -25237,6 +25259,10 @@ export interface components {
             night_overtime_surcharge_percent?: string | null;
             /** Night Start */
             night_start?: string | null;
+            /** Night Surcharge Percent */
+            night_surcharge_percent?: string | null;
+            /** Night Weekend Surcharge Percent */
+            night_weekend_surcharge_percent?: string | null;
             /** Normal Daily Minutes */
             normal_daily_minutes: number;
             /** Overtime First Minutes */
@@ -25247,8 +25273,16 @@ export interface components {
             overtime_surcharge_percent: string;
             /** Pack */
             pack: string;
+            /** Rest Day Rate Surcharge Percent */
+            rest_day_rate_surcharge_percent?: string | null;
             /** Rest Day Surcharge Percent */
             rest_day_surcharge_percent: string;
+            /** Saturday After Minutes */
+            saturday_after_minutes?: number | null;
+            /** Saturday From */
+            saturday_from?: string | null;
+            /** Saturday Surcharge Percent */
+            saturday_surcharge_percent?: string | null;
             /**
              * Source
              * @default
@@ -26898,6 +26932,10 @@ export interface components {
              * @default 0
              */
             budget_count: number;
+            /** Charge Night */
+            charge_night: boolean;
+            /** Charge Weekend */
+            charge_weekend: boolean;
             /** Client Name */
             client_name?: string | null;
             /** Client Party Id */
@@ -26980,6 +27018,10 @@ export interface components {
         ProjectUpdate: {
             /** Base Hours */
             base_hours?: number | string | null;
+            /** Charge Night */
+            charge_night?: boolean | null;
+            /** Charge Weekend */
+            charge_weekend?: boolean | null;
             /** Client Party Id */
             client_party_id?: string | null;
             /** Default Break Minutes */
@@ -28801,10 +28843,14 @@ export interface components {
              * Format: uuid
              */
             assignment_id: string;
+            /** Kind */
+            kind: string;
             /** Minutes */
             minutes: number;
             /** Person Name */
             person_name: string;
+            /** Quantity */
+            quantity: string;
             /** Role Name */
             role_name?: string | null;
             /** Surcharge Percent */
@@ -28854,6 +28900,16 @@ export interface components {
             /** Total */
             total: string;
         };
+        /** SheetException */
+        SheetException: {
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /** Short Engagement */
+            short_engagement: boolean;
+        };
         /** SheetInvoiceRequest */
         SheetInvoiceRequest: {
             /**
@@ -28887,6 +28943,8 @@ export interface components {
             assignment_id: string;
             /** Day Kind */
             day_kind: string;
+            /** Exception */
+            exception: boolean;
             /** Hourly Rate */
             hourly_rate?: string | null;
             /**
@@ -28896,6 +28954,8 @@ export interface components {
             id: string;
             /** Included */
             included: boolean;
+            /** Kind */
+            kind: string;
             /** Over Limit */
             over_limit: boolean;
             /** Overtime Minutes */
@@ -28927,6 +28987,12 @@ export interface components {
             assignment_id: string;
             /** Hourly Rate */
             hourly_rate?: number | string | null;
+            /**
+             * Per
+             * @default hour
+             * @enum {string}
+             */
+            per: "hour" | "day";
         };
         /** SheetSummary */
         SheetSummary: {
@@ -51083,6 +51149,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_sheet_exception_projects__project_id__time_overtime_sheets__overtime_sheet_id__exception_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                overtime_sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetException"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetDetail"];
+                };
             };
             /** @description Validation Error */
             422: {

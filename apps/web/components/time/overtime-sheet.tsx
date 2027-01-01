@@ -119,6 +119,31 @@ export function OvertimeSection({
                 {t('tt.ot.rulesNight', { from: rules.night_start, to: rules.night_end, night: pct(rules.night_overtime_surcharge_percent) })}
               </>
             )}
+            {rules.night_surcharge_percent && (
+              <>
+                {' '}
+                {t('tt.ot.rulesNightNormal', {
+                  night: pct(rules.night_surcharge_percent),
+                  weekend: pct(rules.night_weekend_surcharge_percent ?? rules.night_surcharge_percent),
+                })}
+              </>
+            )}
+            {rules.saturday_surcharge_percent && rules.saturday_from && (
+              <>
+                {' '}
+                {t('tt.ot.rulesSaturday', {
+                  sat: pct(rules.saturday_surcharge_percent),
+                  hour: String((rules.saturday_after_minutes ?? 0) / 60 + 1),
+                  from: rules.saturday_from,
+                })}
+              </>
+            )}
+            {rules.rest_day_rate_surcharge_percent && (
+              <>
+                {' '}
+                {t('tt.ot.rulesRestDay', { rest: pct(rules.rest_day_rate_surcharge_percent) })}
+              </>
+            )}
           </p>
           {!rules.confirmed && (
             <p data-testid="time-overtime-unconfirmed" className="mt-1 text-status-warning">
@@ -143,6 +168,7 @@ export function OvertimeSection({
             <h3 className="text-sm font-medium text-text-primary">{group.stop_name ?? t('tt.ot.projectLevel')}</h3>
             <p className="text-xs text-text-secondary">
               {t('tt.ot.waiting', { people: String(group.people), days: String(group.days), hours: hm(group.minutes) })}
+              {group.surcharge_days ? ` ${t('tt.ot.waitingSurcharges', { days: String(group.surcharge_days) })}` : ''}
             </p>
           </div>
           <button
@@ -206,7 +232,18 @@ export function OvertimeSection({
   )
 }
 
-const DAY_KIND = { weekday: 'tt.sh.kind.weekday', rest_day: 'tt.sh.kind.rest_day', holiday: 'tt.sh.kind.holiday' } as const
+const DAY_KIND = {
+  weekday: 'tt.sh.kind.weekday',
+  saturday: 'tt.sh.kind.saturday',
+  rest_day: 'tt.sh.kind.rest_day',
+  holiday: 'tt.sh.kind.holiday',
+} as const
+
+/** What a line charges, when it is not overtime (then the hours column says it). */
+const WHAT = { night: 'tt.sh.what.night', saturday: 'tt.sh.what.saturday', day: 'tt.sh.what.day' } as const
+
+/** The price field a line is calculated from. */
+const perOf = (kind: string) => (kind === 'day' ? 'day' : 'hour')
 
 function SheetCard({
   project,
@@ -288,11 +325,21 @@ function SheetCard({
 
   const draft = sheet.status === 'draft'
   const editable = draft && canEdit
-  const rateOf = (assignmentId: string, current: string | null | undefined) => rates[assignmentId] ?? current ?? ''
+  const rateOf = (key: string, current: string | null | undefined) => rates[key] ?? current ?? ''
+  // One price field per person and unit: per hour, and per day for the Sunday and holiday surcharge.
+  const prices = Array.from(new Map(sheet.lines.map((l) => [`${l.assignment_id}:${perOf(l.kind)}`, l])).entries())
   const people = Array.from(new Map(sheet.lines.map((l) => [l.assignment_id, l])).values())
-  const missing = Array.from(
-    new Set(sheet.lines.filter((l) => l.included && !priceNumber(rateOf(l.assignment_id, l.hourly_rate))).map((l) => l.person_name)),
-  )
+  const missingPer = (per: 'hour' | 'day') =>
+    Array.from(
+      new Set(
+        sheet.lines
+          .filter((l) => l.included && perOf(l.kind) === per && !priceNumber(rateOf(`${l.assignment_id}:${per}`, l.hourly_rate)))
+          .map((l) => l.person_name),
+      ),
+    )
+  const missing = missingPer('hour')
+  const missingDay = missingPer('day')
+  const hasExtras = !!(sheet.rules.night_surcharge_percent || sheet.rules.saturday_surcharge_percent || sheet.rules.rest_day_rate_surcharge_percent)
   const nothingIncluded = sheet.lines.every((l) => !l.included)
   // Why Approve is dead, in a sentence (rule 17c).
   const approveBlocked = !canEdit
@@ -301,10 +348,13 @@ function SheetCard({
       ? t('tt.sh.nothingIncluded')
       : missing.length > 0
         ? t('tt.sh.priceMissing', { names: missing.join(', ') })
-        : null
+        : missingDay.length > 0
+          ? t('tt.sh.dayPriceMissing', { names: missingDay.join(', ') })
+          : null
 
-  const saveRate = (assignmentId: string) => {
-    const typed = rates[assignmentId]
+  const saveRate = (assignmentId: string, per: 'hour' | 'day') => {
+    const key = `${assignmentId}:${per}`
+    const typed = rates[key]
     if (typed === undefined) return
     const price = typed.trim() === '' ? null : priceNumber(typed)
     if (typed.trim() !== '' && price === null) {
@@ -313,10 +363,10 @@ function SheetCard({
     }
     void run(
       async () => {
-        setSheet(await api.put<SheetDetail>(`${base}/rate`, { assignment_id: assignmentId, hourly_rate: price }))
+        setSheet(await api.put<SheetDetail>(`${base}/rate`, { assignment_id: assignmentId, hourly_rate: price, per }))
         setRates((prev) => {
           const next = { ...prev }
-          delete next[assignmentId]
+          delete next[key]
           return next
         })
       },
@@ -383,9 +433,10 @@ function SheetCard({
                     </div>
                   )}
                 </td>
-                <td className="py-1.5 text-right tabular-nums">{hm(l.overtime_minutes)}</td>
+                <td className="py-1.5 text-right tabular-nums">{l.kind === 'day' ? t('tt.sh.wholeDay') : hm(l.overtime_minutes)}</td>
                 <td className="py-1.5 pl-3 text-xs">
                   +{pct(l.surcharge_percent)} %
+                  {l.kind !== 'overtime' && <div className="text-text-primary">{t(WHAT[l.kind as keyof typeof WHAT] ?? WHAT.night)}</div>}
                   <div className="text-text-secondary">{t(DAY_KIND[l.day_kind as keyof typeof DAY_KIND] ?? DAY_KIND.weekday)}</div>
                 </td>
               </tr>
@@ -397,25 +448,68 @@ function SheetCard({
       <div>
         <h4 className="text-xs font-semibold text-text-primary">{t('tt.sh.prices')}</h4>
         <ul className="mt-1 space-y-2">
-          {people.map((p) => (
-            <li key={p.assignment_id} className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="w-44 truncate text-text-primary">{p.person_name}</span>
-              <input
-                aria-label={`${t('tt.ot.rate')} ${p.person_name}`}
-                data-testid="time-sheet-rate"
-                inputMode="decimal"
-                disabled={!editable || busy}
-                value={rateOf(p.assignment_id, p.hourly_rate)}
-                onChange={(event) => setRates((prev) => ({ ...prev, [p.assignment_id]: event.target.value }))}
-                onBlur={() => saveRate(p.assignment_id)}
-                className={`${BOX} w-24 text-right`}
-              />
-              <span className="text-xs text-text-tertiary">
-                {p.rate_source === 'hour' ? t('tt.ot.rateHour') : p.rate_source === 'day' ? t('tt.sh.rateDay', { hours: String(Number(sheet.base_hours)) }) : t('tt.ot.rateNone')}
-              </span>
-            </li>
-          ))}
+          {prices.map(([key, p]) => {
+            const per = perOf(p.kind)
+            const label = t(per === 'day' ? 'tt.sh.dayPrice' : 'tt.ot.rate')
+            return (
+              <li key={key} className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="w-44 truncate text-text-primary">{p.person_name}</span>
+                <input
+                  aria-label={`${label} ${p.person_name}`}
+                  data-testid={per === 'day' ? 'time-sheet-day-rate' : 'time-sheet-rate'}
+                  inputMode="decimal"
+                  disabled={!editable || busy}
+                  value={rateOf(key, p.hourly_rate)}
+                  onChange={(event) => setRates((prev) => ({ ...prev, [key]: event.target.value }))}
+                  onBlur={() => saveRate(p.assignment_id, per)}
+                  className={`${BOX} w-24 text-right`}
+                />
+                <span className="text-xs text-text-tertiary">
+                  {per === 'day'
+                    ? p.rate_source === 'day'
+                      ? t('tt.sh.dayFromDay')
+                      : p.rate_source === 'hour'
+                        ? t('tt.sh.dayFromHour', { hours: String(Number(sheet.base_hours)) })
+                        : t('tt.sh.dayTyped')
+                    : p.rate_source === 'hour'
+                      ? t('tt.ot.rateHour')
+                      : p.rate_source === 'day'
+                        ? t('tt.sh.rateDay', { hours: String(Number(sheet.base_hours)) })
+                        : t('tt.ot.rateNone')}
+                </span>
+              </li>
+            )
+          })}
         </ul>
+        {hasExtras && (
+          <fieldset disabled={!editable || busy} className="mt-3 space-y-1">
+            <legend className="text-xs font-semibold text-text-primary">{t('tt.sh.short')}</legend>
+            <p className="text-xs text-text-secondary">{t('tt.sh.shortHelp')}</p>
+            {people.map((p) => (
+              <label key={p.assignment_id} className="flex items-center gap-2 text-sm text-text-primary">
+                <input
+                  type="checkbox"
+                  data-testid="time-sheet-short"
+                  checked={p.exception}
+                  onChange={(event) =>
+                    void run(
+                      async () =>
+                        setSheet(
+                          await api.put<SheetDetail>(`${base}/exception`, {
+                            assignment_id: p.assignment_id,
+                            short_engagement: event.target.checked,
+                          }),
+                        ),
+                      t('tt.sh.failed'),
+                      onChanged,
+                    )
+                  }
+                />
+                {p.person_name}
+              </label>
+            ))}
+          </fieldset>
+        )}
       </div>
 
       <div>
@@ -423,9 +517,14 @@ function SheetCard({
         <table className="mt-1 w-full text-sm">
           <tbody>
             {sheet.charges.map((c) => (
-              <tr key={`${c.assignment_id}-${c.surcharge_percent}`} data-testid="time-sheet-charge">
-                <td className="py-1">{c.person_name}</td>
-                <td className="py-1 text-right tabular-nums">{hm(c.minutes)}</td>
+              <tr key={`${c.assignment_id}-${c.kind}-${c.surcharge_percent}`} data-testid="time-sheet-charge">
+                <td className="py-1">
+                  {c.person_name}
+                  {c.kind !== 'overtime' && <span className="text-text-secondary"> · {t(WHAT[c.kind as keyof typeof WHAT] ?? WHAT.night)}</span>}
+                </td>
+                <td className="py-1 text-right tabular-nums">
+                  {c.kind === 'day' ? t('tt.sh.days', { count: Number(c.quantity) }) : hm(c.minutes)}
+                </td>
                 <td className="py-1 text-right tabular-nums">
                   × {maskAmount(c.unit_price)} (+{pct(c.surcharge_percent)} %)
                 </td>

@@ -5,7 +5,7 @@ Asked where the 2 hours start, he chose **the project's daily hours** (not the 8
 
 **Built (D374):** rules-file fields `overtime_first_minutes`, `overtime_later_surcharge_percent`, `night_start`, `night_end`, `night_overtime_surcharge_percent` (set in `at.yaml`, absent in `de.yaml`); `overtime_rules.overtime_portions`; one sheet line per day **and surcharge** (migration 0105); the rules sentence on the sheet screen says the steps and the night window; the worked hours of a split day show once.
 
-**Assumed:** night is 22:00–06:00 (search excerpts of the KV Filmschaffende; wko.at could not be opened); overtime is the last part of the shift, so the break counts as taken before it; +100 % on Sundays and holidays is still a guess, so `confirmed` stays false.
+**Assumed:** night is 22:00–06:00 (later confirmed in §11 of the agreement); overtime is the last part of the shift, so the break counts as taken before it; +100 % on Sundays and holidays is still a guess, so `confirmed` stays false.
 
 **Unchanged:** sheets made before this update keep their figures. A draft one is recalculated by discarding it and creating it again.
 

@@ -1,13 +1,17 @@
 # Overtime rules, Austria (TT2, SCOPE D299). Data, not code: change a number here
 # and the next sheet uses it; a sheet keeps a copy of the rules it was made with.
 #
-# CONFIRMED: false. The surcharge steps are the film collective agreement's
-# (KV Filmschaffende §9 Z 4, quoted by Mathias 2027-01-01): the first 2 hours
-# after the daily normal working time +50 %, then +100 %, overtime at night
-# +100 %. Mathias: the "daily normal working time" is the project's daily hours,
-# so the 2 hours count from there. [Likely] night = 22:00-06:00, normal day = 8 h (seen in search
-# excerpts of the agreement; the text itself was not opened). [Likely] AZG:
-# absolute limit 12 h/day. [Guessing] +100 % on Sundays and public holidays.
+# CONFIRMED: false. Read 2027-01-01 in the film collective agreement (KV
+# Filmschaffende, valid from 1.7.2026, wko.at):
+#   §9 Z 4  the first 2 hours after the daily normal working time +50 %, then
+#           +100 %; overtime at night +100 %
+#   §10 Z 1 Saturday +100 % on the hourly wage from the 5th hour, from 15:00 at the latest
+#   §10 Z 2 Sunday and holiday +100 % on the day rate (plus a substitute rest day, not billed here)
+#   §11     night = 22:00-06:00; normal hours at night +50 %, +100 % in a night from
+#           Saturday, Sunday or a holiday
+# Mathias: the "daily normal working time" of §9 is the project's daily hours.
+# Not in the agreement: +100 % on Sunday and holiday OVERTIME (our reading).
+# [Likely] AZG: absolute limit 12 h/day.
 overtime_rules: 1
 name: Österreich
 countries: [AT]
@@ -20,9 +24,16 @@ overtime_later_surcharge_percent: 100  # every overtime minute after that
 night_start: "22:00"
 night_end: "06:00"
 night_overtime_surcharge_percent: 100
+night_surcharge_percent: 50            # night hours inside the normal day
+night_weekend_surcharge_percent: 100   # ... of a night from Saturday, Sunday or a holiday
+saturday_weekday: 5
+saturday_after_minutes: 240            # from the 5th hour ...
+saturday_from: "15:00"                 # ... and from this time at the latest
+saturday_surcharge_percent: 100
+rest_day_rate_surcharge_percent: 100   # Sunday and holiday: on the whole day rate
 rest_day_surcharge_percent: 100
 rest_weekday: 6            # Monday = 0 … Sunday = 6
 holidays:
   fixed: ["01-01", "01-06", "05-01", "08-15", "10-26", "11-01", "12-08", "12-25", "12-26"]
   easter_offsets: [1, 39, 50, 60]   # Easter Monday, Ascension, Whit Monday, Corpus Christi
-source: "KV Filmschaffende §9 Z 4; AZG §3, §6, §9, §10; ARG §6-§7"
+source: "KV Filmschaffende §9-§11; AZG §3, §6, §9, §10; ARG §6-§7"

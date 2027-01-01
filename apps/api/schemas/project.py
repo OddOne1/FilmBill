@@ -162,6 +162,9 @@ class ProjectResponse(BaseModel):
     #: beyond it is overtime unless the contracts are all-in.
     base_hours: Decimal
     overtime_all_in: bool
+    #: OT4: whether an overtime sheet adds night, and Saturday/Sunday/holiday, surcharges.
+    charge_night: bool
+    charge_weekend: bool
     default_break_minutes: int
     overtime_factor: Decimal
     #: TT2: whether hours are recorded on this project at all.
@@ -218,6 +221,8 @@ class ProjectUpdate(BaseModel):
     language: Optional[Literal["de", "en"]] = None
     base_hours: Optional[Decimal] = Field(default=None, gt=0, le=24, max_digits=5, decimal_places=2)
     overtime_all_in: Optional[bool] = None
+    charge_night: Optional[bool] = None
+    charge_weekend: Optional[bool] = None
     default_break_minutes: Optional[int] = Field(default=None, ge=0, le=480)
     overtime_factor: Optional[Decimal] = Field(default=None, ge=1, le=5, max_digits=5, decimal_places=2)
     time_tracking: Optional[bool] = None
