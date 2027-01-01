@@ -15,8 +15,6 @@
   (1 + surcharge); a night or Saturday surcharge costs hours x price x
   surcharge; a Sunday or holiday surcharge is a share of the day price. Days
   over the legal daily limit are flagged, never blocked.
-* A person engaged only for a short time gets no night or weekend surcharge
-  (KV §10 Z 4): a switch per person on a draft sheet (`set_exception`).
 * Statuses: `draft` (prices and lines editable, may be discarded) → `approved`
   (locked; may be reopened until it is on an invoice) → on an invoice.
 * Only an approved sheet can be added to a **draft invoice** of the project,
@@ -56,7 +54,6 @@ SHEET_REOPENED = "overtime_sheet.reopened"
 SHEET_DISCARDED = "overtime_sheet.discarded"
 SHEET_INVOICED = "overtime_sheet.invoiced"
 SHEET_EDITED = "overtime_sheet.line_edited"
-SHEET_EXCEPTION = "overtime_sheet.exception_changed"
 
 SHEET_AUDITED = ("status", "title", "invoice_id", "stop_id")
 LINE_AUDITED = ("hourly_rate", "included")
@@ -193,11 +190,11 @@ def switches(project: Project) -> dict[str, bool]:
     return {"overtime": not project.overtime_all_in, "night": project.charge_night, "weekend": project.charge_weekend}
 
 
-def _portions(rules, entry: TimeEntry, overtime_minutes: int, *, base_minutes: int, factor, charged: dict, exception: bool = False):
+def _portions(rules, entry: TimeEntry, overtime_minutes: int, *, base_minutes: int, factor, charged: dict):
     return rules_mod.charge_portions(
         rules, entry.work_date, start=entry.start_time, end=entry.end_time, worked_minutes=entry.worked_minutes,
         base_minutes=base_minutes, overtime_minutes=overtime_minutes, agreed_factor=Decimal(factor),
-        overtime=charged["overtime"], night=charged["night"] and not exception, weekend=charged["weekend"] and not exception,
+        overtime=charged["overtime"], night=charged["night"], weekend=charged["weekend"],
     )
 
 
@@ -371,60 +368,6 @@ def set_rate(
         row.rate_source = None
         db.flush()
         audit.record(db, actor, row, SHEET_EDITED, before, audit.snapshot(row, LINE_AUDITED), fields=LINE_AUDITED, company_id=row.company_id)
-
-
-def set_exception(db: Session, sheet: OvertimeSheet, assignment_id: uuid.UUID, on: bool, *, actor: audit.Actor) -> None:
-    """A short engagement (KV §10 Z 4): no night or weekend surcharge for this person on this sheet.
-
-    Surcharge-only lines are left out (kept, so the day stays on this sheet);
-    overtime lines are worked out again without the night and weekend rules.
-    """
-    _draft(sheet)
-    rows = [l for l in lines_of(db, sheet) if l.assignment_id == assignment_id]
-    if not rows:
-        raise LookupError("line")
-    if all(l.exception == on for l in rows):
-        return
-    rules = _rules_of(sheet)
-    charged = (sheet.rules or {}).get("charged") or {"overtime": True, "night": False, "weekend": False}
-    entries = {
-        e.id: e for e in db.query(TimeEntry).filter(
-            TimeEntry.company_id == sheet.company_id, TimeEntry.id.in_({l.time_entry_id for l in rows})
-        )
-    }
-    by_entry: dict[uuid.UUID, list[OvertimeSheetLine]] = {}
-    for row in rows:
-        by_entry.setdefault(row.time_entry_id, []).append(row)
-    for entry_id, held in by_entry.items():
-        overtime = [l for l in held if l.kind == rules_mod.OVERTIME]
-        for row in held:
-            if row.kind != rules_mod.OVERTIME:
-                row.included, row.exception = not on, on
-        if not overtime:
-            continue
-        model = overtime[0]
-        kept = {
-            column.name: getattr(model, column.name)
-            for column in OvertimeSheetLine.__table__.columns if column.name not in ("id", "surcharge_percent", "overtime_minutes")
-        }
-        kept["included"], kept["exception"] = any(l.included for l in overtime), on
-        total_minutes = sum(l.overtime_minutes for l in overtime)
-        _, portions = _portions(
-            rules, entries[entry_id], total_minutes, base_minutes=sheet.base_minutes, factor=sheet.agreed_factor,
-            charged=charged, exception=on,
-        )
-        for row in overtime:
-            db.delete(row)
-        db.flush()  # the new lines may carry the same percentages
-        for what, percent, minutes in portions:
-            if what == rules_mod.OVERTIME:
-                db.add(OvertimeSheetLine(**kept, surcharge_percent=percent.quantize(Decimal("0.01")), overtime_minutes=minutes))
-    db.flush()
-    audit.record(
-        db, actor, sheet, SHEET_EXCEPTION, {"assignment_id": str(assignment_id), "short_engagement": not on},
-        {"assignment_id": str(assignment_id), "short_engagement": on, "total": str(total(lines_of(db, sheet)))},
-        company_id=sheet.company_id,
-    )
 
 
 def set_included(db: Session, sheet: OvertimeSheet, line_id: uuid.UUID, included: bool, *, actor: audit.Actor) -> None:

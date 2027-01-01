@@ -10,7 +10,7 @@ yet is seeded, and marked, on its first look as before.
 **Down** drops the table. Nothing else changes.
 
 Revision ID: 0110_vault_kind_seeds
-Revises: 0108_map_provider_both
+Revises: 0109_drop_short_engagement
 """
 from typing import Sequence, Union
 
@@ -19,7 +19,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0110_vault_kind_seeds"
-down_revision: Union[str, Sequence[str], None] = "0108_map_provider_both"
+down_revision: Union[str, Sequence[str], None] = "0109_drop_short_engagement"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

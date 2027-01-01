@@ -698,7 +698,6 @@ PUT /projects/{project_id}/calendar-sync
 PUT /projects/{project_id}/finance-access
 PUT /projects/{project_id}/task-reminders
 PUT /projects/{project_id}/time/entries
-PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/exception
 PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/lines/{sheet_line_id}
 PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/rate
 PUT /projects/{project_id}/weather-settings

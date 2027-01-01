@@ -683,5 +683,6 @@ Before you start: the server update done, signed in as owner or admin, on the Ma
 Before you start: the server update done, company country Austria, a project with 10 daily hours, a crew role with a day rate.
 - [ ] 98.1 Project → Settings. Choose **All-in contract**. *Expect* all three boxes under "What the overtime sheet charges" to switch off. Switch **Night surcharges** back on and save.
 - [ ] 98.2 Choose 10 hours again and save. Book a Saturday 09:00 to 18:00 and a Sunday 09:00 to 18:00, create the overtime sheet. *Expect* a Saturday surcharge line (from the 5th hour) and one Sunday line for 1 day at +100 %.
-- [ ] 98.3 On the sheet, type another price per day for the Sunday line, then tick **Short engagement** for that person. *Expect* their night and weekend lines to be left out, overtime stays.
-- [ ] 98.4 Untick it, approve, download the PDF and add the sheet to a draft invoice. *Expect* every surcharge named, the Sunday one counted in days.
+- [ ] 98.3 On the sheet, type another price per day for the Sunday line, *Expect* the Sunday amount to follow. *Expect* no per-person tick for short engagements.
+- [ ] 98.4 Approve, download the PDF and add the sheet to a draft invoice. *Expect* every surcharge named, the Sunday one counted in days.
+- [ ] 98.5 In Project → Settings untick only **Saturday, Sunday and holiday surcharges** and save. Make a new sheet for a long Sunday (discard a draft first). *Expect* overtime at +50 % and +100 % and no Sunday line.
