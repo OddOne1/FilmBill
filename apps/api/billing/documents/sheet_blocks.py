@@ -438,6 +438,10 @@ def _locations_sample(settings: dict, size: int) -> dict:
                 "address": "Spitalgasse 23, 1090 Wien, AT",
                 "coordinates": "48.2082, 16.3738",
                 "map_link": "https://maps.google.com/?q=48.2082,16.3738",
+                "map_links": [
+                    {"provider": "google", "label": "Google Maps", "url": "https://maps.google.com/?q=48.2082,16.3738"},
+                    {"provider": "osm", "label": "OpenStreetMap", "url": "https://osm.org/go/0JrJIKEJf-?m"},
+                ],
                 "qr": None,
                 "access_notes": "Gate B, parking in the courtyard.",
                 "contact": "Front desk, +43 1 234 567",
@@ -474,10 +478,13 @@ def _locations_render(ctx, block: dict, data: dict, title: str) -> str:
             lines.append(f"<div>{escape(label('access', lang))}: {_cell(entry.get('access_notes'))}</div>")
         if entry.get("contact"):
             lines.append(f"<div>{escape(label('contact', lang))}: {_cell(entry.get('contact'))}</div>")
-        if settings.get("show_map_link") and entry.get("map_link"):
-            lines.append(f'<div class="lc-link">{escape(label("map", lang))}: {_link(entry.get("map_link"))}</div>')
-        if entry.get("source_link"):
-            lines.append(f'<div class="lc-link">{escape(label("source", lang))}: {_link(entry.get("source_link"))}</div>')
+        if settings.get("show_map_link"):
+            # The short address stays readable on paper, without the scheme.
+            for item in entry.get("map_links") or []:
+                url = _text(item.get("url"))
+                lines.append(
+                    f'<div class="lc-link">{_cell(item.get("label"))}: {_link(url, url.removeprefix("https://"))}</div>'
+                )
         qr = _text(entry.get("qr"))
         qr_html = ""
         if settings.get("show_qr") and qr.startswith("data:image/png;base64,"):
@@ -512,7 +519,10 @@ def _hotels_sample(settings: dict, size: int) -> dict:
                 "name": "Hotel Post",
                 "address": "Hauptplatz 1, 8010 Graz, AT",
                 "phone": "+43 316 123 456",
-                "route_link": "https://maps.google.com/?saddr=Hotel&daddr=Set",
+                "route_links": [
+                    {"provider": "google", "label": "Google Maps", "url": "https://maps.google.com/?saddr=Hotel&daddr=Set"},
+                    {"provider": "osm", "label": "OpenStreetMap", "url": "https://osm.org/directions?from=Hotel&to=Set"},
+                ],
                 "guests": guests,
             }
         ],
@@ -530,8 +540,11 @@ def _hotels_render(ctx, block: dict, data: dict, title: str) -> str:
         for key in ("address", "phone"):
             if entry.get(key):
                 lines.append(f"<div>{_cell(entry.get(key))}</div>")
-        if settings.get("show_route") and entry.get("route_link"):
-            lines.append(f'<div class="lc-link">{escape(label("route", lang))}: {_link(entry.get("route_link"))}</div>')
+        routes = entry.get("route_links") or []
+        if settings.get("show_route") and routes:
+            # A directions address is long, so the map's name is the link.
+            links = " · ".join(_link(item.get("url"), _text(item.get("label"))) for item in routes)
+            lines.append(f'<div class="lc-link">{escape(label("route", lang))}: {links}</div>')
         guests = entry.get("guests") or []
         if settings.get("show_guests") and guests:
             items = "".join(

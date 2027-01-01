@@ -622,8 +622,9 @@ Before you start: the server update done, company country Austria, a project wit
 Before you start: the server update done, a project with a shooting location that has coordinates, and a hotel stay.
 - [ ] 92.1 Open the project's **Locations** tab. *Expect* **OpenStreetMap** and **Google Maps** next to the location. Open both on your phone. *Expect* a pin on the same spot.
 - [ ] 92.2 Open a hotel route. *Expect* Google Maps directions from the hotel to the shoot.
-- [ ] 92.3 Open a call sheet PDF. *Expect* a short Google Maps link and its QR code. Scan the code with your iPhone camera.
-- [ ] 92.4 **Settings → Company → General → Map on call sheets**: choose OpenStreetMap, save, open the sheet again. *Expect* a short `osm.org/go/…` link, its QR code, and OpenStreetMap hotel routes. Released sheets keep their old links.
+- [ ] 92.3 Open a call sheet PDF. *Expect* two short links per location, **Google Maps** and **OpenStreetMap**, both clickable, no long pasted link, and one QR code. Scan the code with your iPhone camera. *Expect* Google Maps.
+- [ ] 92.4 On the same PDF, a hotel's **Route** line. *Expect* the words "Google Maps · OpenStreetMap", each opening directions.
+- [ ] 92.5 **Settings → Company → General → Maps on call sheets**. *Expect* **Both** chosen. Choose OpenStreetMap, save, open the sheet again. *Expect* only the `osm.org/go/…` link and its QR code. Released sheets keep their old links.
 
 ## 93. Call sheets as fill-in forms (new, 2027-01-01; CS2)
 Before you start: the server update done, a project with a strip and an existing call sheet.
@@ -672,5 +673,6 @@ Before you start: the server update done, signed in as owner or admin, on the Ma
 Before you start: the server update done, company country Austria, a project with 10 daily hours, a crew role with a day rate.
 - [ ] 98.1 Project → Settings. Choose **All-in contract**. *Expect* all three boxes under "What the overtime sheet charges" to switch off. Switch **Night surcharges** back on and save.
 - [ ] 98.2 Choose 10 hours again and save. Book a Saturday 09:00 to 18:00 and a Sunday 09:00 to 18:00, create the overtime sheet. *Expect* a Saturday surcharge line (from the 5th hour) and one Sunday line for 1 day at +100 %.
-- [ ] 98.3 On the sheet, type another price per day for the Sunday line, then tick **Short engagement** for that person. *Expect* their night and weekend lines to be left out, overtime stays.
-- [ ] 98.4 Untick it, approve, download the PDF and add the sheet to a draft invoice. *Expect* every surcharge named, the Sunday one counted in days.
+- [ ] 98.3 On the sheet, type another price per day for the Sunday line, *Expect* the Sunday amount to follow. *Expect* no per-person tick for short engagements.
+- [ ] 98.4 Approve, download the PDF and add the sheet to a draft invoice. *Expect* every surcharge named, the Sunday one counted in days.
+- [ ] 98.5 In Project → Settings untick only **Saturday, Sunday and holiday surcharges** and save. Make a new sheet for a long Sunday (discard a draft first). *Expect* overtime at +50 % and +100 % and no Sunday line.

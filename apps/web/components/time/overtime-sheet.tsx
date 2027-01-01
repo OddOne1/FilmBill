@@ -328,7 +328,6 @@ function SheetCard({
   const rateOf = (key: string, current: string | null | undefined) => rates[key] ?? current ?? ''
   // One price field per person and unit: per hour, and per day for the Sunday and holiday surcharge.
   const prices = Array.from(new Map(sheet.lines.map((l) => [`${l.assignment_id}:${perOf(l.kind)}`, l])).entries())
-  const people = Array.from(new Map(sheet.lines.map((l) => [l.assignment_id, l])).values())
   const missingPer = (per: 'hour' | 'day') =>
     Array.from(
       new Set(
@@ -339,7 +338,6 @@ function SheetCard({
     )
   const missing = missingPer('hour')
   const missingDay = missingPer('day')
-  const hasExtras = !!(sheet.rules.night_surcharge_percent || sheet.rules.saturday_surcharge_percent || sheet.rules.rest_day_rate_surcharge_percent)
   const nothingIncluded = sheet.lines.every((l) => !l.included)
   // Why Approve is dead, in a sentence (rule 17c).
   const approveBlocked = !canEdit
@@ -481,35 +479,6 @@ function SheetCard({
             )
           })}
         </ul>
-        {hasExtras && (
-          <fieldset disabled={!editable || busy} className="mt-3 space-y-1">
-            <legend className="text-xs font-semibold text-text-primary">{t('tt.sh.short')}</legend>
-            <p className="text-xs text-text-secondary">{t('tt.sh.shortHelp')}</p>
-            {people.map((p) => (
-              <label key={p.assignment_id} className="flex items-center gap-2 text-sm text-text-primary">
-                <input
-                  type="checkbox"
-                  data-testid="time-sheet-short"
-                  checked={p.exception}
-                  onChange={(event) =>
-                    void run(
-                      async () =>
-                        setSheet(
-                          await api.put<SheetDetail>(`${base}/exception`, {
-                            assignment_id: p.assignment_id,
-                            short_engagement: event.target.checked,
-                          }),
-                        ),
-                      t('tt.sh.failed'),
-                      onChanged,
-                    )
-                  }
-                />
-                {p.person_name}
-              </label>
-            ))}
-          </fieldset>
-        )}
       </div>
 
       <div>

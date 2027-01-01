@@ -1282,7 +1282,18 @@
       "name": "Hotel Post",
       "overridden": {},
       "phone": "+43 316 123456",
-      "route_link": "https://maps.google.com/?saddr=Wien&daddr=48.2082,16.3738"
+      "route_links": [
+       {
+        "label": "Google Maps",
+        "provider": "google",
+        "url": "https://maps.google.com/?saddr=Wien&daddr=48.2082,16.3738"
+       },
+       {
+        "label": "OpenStreetMap",
+        "provider": "osm",
+        "url": "https://osm.org/directions?engine=fossgis_osrm_car&from=Wien&to=48.2082%2C16.3738"
+       }
+      ]
      }
     ],
     "language": "en",
@@ -1380,11 +1391,22 @@
       ],
       "key": "00000000-0000-4000-8000-000000000003",
       "map_link": "https://maps.google.com/?q=48.2082,16.3738",
+      "map_links": [
+       {
+        "label": "Google Maps",
+        "provider": "google",
+        "url": "https://maps.google.com/?q=48.2082,16.3738"
+       },
+       {
+        "label": "OpenStreetMap",
+        "provider": "osm",
+        "url": "https://osm.org/go/0JrJIKEJf-?m"
+       }
+      ],
       "name": "Studio Wien",
       "overridden": {},
       "phone": null,
-      "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUoAAAFKAQAAAABTUiuoAAACZElEQVR4nO2aQWrrMBRFz6sEHcrQBXQpzs66NXspWUBBGhZk7h9ITpOOkoJ/xP9PgxDbZ3DhIr37JJm4c6wv95LgqKOOvkCxPk77SzuxmZlF9k/xSAGOPoIGSZKAzVjNjNVeJWVglvq/MbQ6Cn32lIh95CAtqcI6QZt5p8MFOHrXiD+etb5/mSgGpPwXBDj6a7dCNYgwa4tQYj1egKMPu7XH+M0gfUYjfSLKG5AElOMEOPogurXcBwQxn1/bj50AVjMzm44V4OidI/bZA0ABQUXrFND6XrnunZ+u1VGkHLonsyrMGSTVFt73D5KWp2t1lNZqNY8yaEkSsypaAOYcJOXgbo2A0q1IFUj73FpS7TaS1Ie79Xy0z6jmB6CFoL70wcU8d2sItNetOXNdtxYuHqXqdWsYNEKqaH2vURAEJVSbW7zYIvAqKG91AK2O7vkvQ/OtVzBpDxj43BoG7W7B9frXs0VbIoO8bo2CXiX41mBdsnyfUV63BkJvnZFo20+Xfqs9er81BhppO+9lAohVlMm0TlnMAmtUqocJcPQX3TGh91ttI8rr1pBod6ud5ae9bi1XQGiro7s1ABr7MteOsQytE/R+q7xVKJMdKsDRx1MGsN+Y2fNG34PKeCYcBt1Xwkt4X/ZtXNplqO+q9nStjja033kiyD7OsZ0YM+etHRvb6XABjt41bm/RbCbKZpq1Ra1TqLS7GgcKcPTXboUKqUYjZRnpczcq5cMEOPow2jcL05fZiSDpHGn3aeAS6AfR+j+jN5kwd9928/r+rmfCUdCbO0/tilNvh79f6EgBjjr6j6J/AE0c0G34J63IAAAAAElFTkSuQmCC",
-      "source_link": null
+      "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUoAAAFKAQAAAABTUiuoAAACZElEQVR4nO2aQWrrMBRFz6sEHcrQBXQpzs66NXspWUBBGhZk7h9ITpOOkoJ/xP9PgxDbZ3DhIr37JJm4c6wv95LgqKOOvkCxPk77SzuxmZlF9k/xSAGOPoIGSZKAzVjNjNVeJWVglvq/MbQ6Cn32lIh95CAtqcI6QZt5p8MFOHrXiD+etb5/mSgGpPwXBDj6a7dCNYgwa4tQYj1egKMPu7XH+M0gfUYjfSLKG5AElOMEOPogurXcBwQxn1/bj50AVjMzm44V4OidI/bZA0ABQUXrFND6XrnunZ+u1VGkHLonsyrMGSTVFt73D5KWp2t1lNZqNY8yaEkSsypaAOYcJOXgbo2A0q1IFUj73FpS7TaS1Ie79Xy0z6jmB6CFoL70wcU8d2sItNetOXNdtxYuHqXqdWsYNEKqaH2vURAEJVSbW7zYIvAqKG91AK2O7vkvQ/OtVzBpDxj43BoG7W7B9frXs0VbIoO8bo2CXiX41mBdsnyfUV63BkJvnZFo20+Xfqs9er81BhppO+9lAohVlMm0TlnMAmtUqocJcPQX3TGh91ttI8rr1pBod6ud5ae9bi1XQGiro7s1ABr7MteOsQytE/R+q7xVKJMdKsDRx1MGsN+Y2fNG34PKeCYcBt1Xwkt4X/ZtXNplqO+q9nStjja033kiyD7OsZ0YM+etHRvb6XABjt41bm/RbCbKZpq1Ra1TqLS7GgcKcPTXboUKqUYjZRnpczcq5cMEOPow2jcL05fZiSDpHGn3aeAS6AfR+j+jN5kwd9928/r+rmfCUdCbO0/tilNvh79f6EgBjjr6j6J/AE0c0G34J63IAAAAAElFTkSuQmCC"
      }
     ],
     "language": "en",
@@ -1686,7 +1708,18 @@
       "name": "Hotel Post",
       "overridden": {},
       "phone": "+43 316 123456",
-      "route_link": "https://maps.google.com/?saddr=Wien&daddr=48.2082,16.3738"
+      "route_links": [
+       {
+        "label": "Google Maps",
+        "provider": "google",
+        "url": "https://maps.google.com/?saddr=Wien&daddr=48.2082,16.3738"
+       },
+       {
+        "label": "OpenStreetMap",
+        "provider": "osm",
+        "url": "https://osm.org/directions?engine=fossgis_osrm_car&from=Wien&to=48.2082%2C16.3738"
+       }
+      ]
      }
     ],
     "language": "en",
@@ -1784,11 +1817,22 @@
       ],
       "key": "00000000-0000-4000-8000-000000000003",
       "map_link": "https://maps.google.com/?q=48.2082,16.3738",
+      "map_links": [
+       {
+        "label": "Google Maps",
+        "provider": "google",
+        "url": "https://maps.google.com/?q=48.2082,16.3738"
+       },
+       {
+        "label": "OpenStreetMap",
+        "provider": "osm",
+        "url": "https://osm.org/go/0JrJIKEJf-?m"
+       }
+      ],
       "name": "Studio Wien",
       "overridden": {},
       "phone": null,
-      "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUoAAAFKAQAAAABTUiuoAAACZElEQVR4nO2aQWrrMBRFz6sEHcrQBXQpzs66NXspWUBBGhZk7h9ITpOOkoJ/xP9PgxDbZ3DhIr37JJm4c6wv95LgqKOOvkCxPk77SzuxmZlF9k/xSAGOPoIGSZKAzVjNjNVeJWVglvq/MbQ6Cn32lIh95CAtqcI6QZt5p8MFOHrXiD+etb5/mSgGpPwXBDj6a7dCNYgwa4tQYj1egKMPu7XH+M0gfUYjfSLKG5AElOMEOPogurXcBwQxn1/bj50AVjMzm44V4OidI/bZA0ABQUXrFND6XrnunZ+u1VGkHLonsyrMGSTVFt73D5KWp2t1lNZqNY8yaEkSsypaAOYcJOXgbo2A0q1IFUj73FpS7TaS1Ie79Xy0z6jmB6CFoL70wcU8d2sItNetOXNdtxYuHqXqdWsYNEKqaH2vURAEJVSbW7zYIvAqKG91AK2O7vkvQ/OtVzBpDxj43BoG7W7B9frXs0VbIoO8bo2CXiX41mBdsnyfUV63BkJvnZFo20+Xfqs9er81BhppO+9lAohVlMm0TlnMAmtUqocJcPQX3TGh91ttI8rr1pBod6ud5ae9bi1XQGiro7s1ABr7MteOsQytE/R+q7xVKJMdKsDRx1MGsN+Y2fNG34PKeCYcBt1Xwkt4X/ZtXNplqO+q9nStjja033kiyD7OsZ0YM+etHRvb6XABjt41bm/RbCbKZpq1Ra1TqLS7GgcKcPTXboUKqUYjZRnpczcq5cMEOPow2jcL05fZiSDpHGn3aeAS6AfR+j+jN5kwd9928/r+rmfCUdCbO0/tilNvh79f6EgBjjr6j6J/AE0c0G34J63IAAAAAElFTkSuQmCC",
-      "source_link": null
+      "qr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUoAAAFKAQAAAABTUiuoAAACZElEQVR4nO2aQWrrMBRFz6sEHcrQBXQpzs66NXspWUBBGhZk7h9ITpOOkoJ/xP9PgxDbZ3DhIr37JJm4c6wv95LgqKOOvkCxPk77SzuxmZlF9k/xSAGOPoIGSZKAzVjNjNVeJWVglvq/MbQ6Cn32lIh95CAtqcI6QZt5p8MFOHrXiD+etb5/mSgGpPwXBDj6a7dCNYgwa4tQYj1egKMPu7XH+M0gfUYjfSLKG5AElOMEOPogurXcBwQxn1/bj50AVjMzm44V4OidI/bZA0ABQUXrFND6XrnunZ+u1VGkHLonsyrMGSTVFt73D5KWp2t1lNZqNY8yaEkSsypaAOYcJOXgbo2A0q1IFUj73FpS7TaS1Ie79Xy0z6jmB6CFoL70wcU8d2sItNetOXNdtxYuHqXqdWsYNEKqaH2vURAEJVSbW7zYIvAqKG91AK2O7vkvQ/OtVzBpDxj43BoG7W7B9frXs0VbIoO8bo2CXiX41mBdsnyfUV63BkJvnZFo20+Xfqs9er81BhppO+9lAohVlMm0TlnMAmtUqocJcPQX3TGh91ttI8rr1pBod6ud5ae9bi1XQGiro7s1ABr7MteOsQytE/R+q7xVKJMdKsDRx1MGsN+Y2fNG34PKeCYcBt1Xwkt4X/ZtXNplqO+q9nStjja033kiyD7OsZ0YM+etHRvb6XABjt41bm/RbCbKZpq1Ra1TqLS7GgcKcPTXboUKqUYjZRnpczcq5cMEOPow2jcL05fZiSDpHGn3aeAS6AfR+j+jN5kwd9928/r+rmfCUdCbO0/tilNvh79f6EgBjjr6j6J/AE0c0G34J63IAAAAAElFTkSuQmCC"
      }
     ],
     "language": "en",

@@ -10595,23 +10595,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/exception": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Set Sheet Exception */
-        put: operations["set_sheet_exception_projects__project_id__time_overtime_sheets__overtime_sheet_id__exception_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/invoice": {
         parameters: {
             query?: never;
@@ -17118,7 +17101,7 @@ export interface components {
             managing_directors?: string | null;
             /**
              * Map Provider
-             * @default google
+             * @default both
              */
             map_provider: string;
             /**
@@ -17257,7 +17240,7 @@ export interface components {
             /** Managing Directors */
             managing_directors?: string | null;
             /** Map Provider */
-            map_provider?: ("google" | "osm") | null;
+            map_provider?: ("both" | "google" | "osm") | null;
             /** Month Approval Enabled */
             month_approval_enabled?: boolean | null;
             /** Phone */
@@ -28900,16 +28883,6 @@ export interface components {
             /** Total */
             total: string;
         };
-        /** SheetException */
-        SheetException: {
-            /**
-             * Assignment Id
-             * Format: uuid
-             */
-            assignment_id: string;
-            /** Short Engagement */
-            short_engagement: boolean;
-        };
         /** SheetInvoiceRequest */
         SheetInvoiceRequest: {
             /**
@@ -28943,8 +28916,6 @@ export interface components {
             assignment_id: string;
             /** Day Kind */
             day_kind: string;
-            /** Exception */
-            exception: boolean;
             /** Hourly Rate */
             hourly_rate?: string | null;
             /**
@@ -51149,44 +51120,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    set_sheet_exception_projects__project_id__time_overtime_sheets__overtime_sheet_id__exception_put: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Company-Id"?: string | null;
-            };
-            path: {
-                project_id: string;
-                overtime_sheet_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SheetException"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SheetDetail"];
-                };
             };
             /** @description Validation Error */
             422: {

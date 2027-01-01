@@ -532,9 +532,6 @@ CASES: dict[str, object] = {
     "PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/rate": {
         "body": {"hourly_rate": "50.00"}, "body_rows": {"assignment_id": "crew_assignment_in_b"},
     },
-    "PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/exception": {
-        "body": {"short_engagement": True}, "body_rows": {"assignment_id": "crew_assignment_in_b"},
-    },
     "PUT /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/lines/{sheet_line_id}": {"body": {"included": False}},
     "POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/approve": {"body": None},
     "POST /projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/reopen": {"body": None},
