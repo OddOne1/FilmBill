@@ -73,6 +73,8 @@ PROJECT_AUDITED: tuple[str, ...] = (
     "language",
     "base_hours",
     "overtime_all_in",
+    "charge_night",
+    "charge_weekend",
     "default_break_minutes",
     "overtime_factor",
     "time_tracking",

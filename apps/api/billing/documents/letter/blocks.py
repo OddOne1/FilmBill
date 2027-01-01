@@ -13,6 +13,7 @@ correction has no correction block's text, a quote without a QR has no QR.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 from html import escape
 from typing import Any, Callable, Optional
 
@@ -221,20 +222,31 @@ def _reminder_table(ctx: LetterContext) -> str:
     return f'<table class="items{closed}"><thead><tr>{columns}</tr></thead><tbody><tr class="line">{cells}</tr></tbody></table>'
 
 
+def _quantity(group: dict, lang: str) -> str:
+    number = L.fmt_number(group["hours"], lang)
+    if group.get("kind") != "day":
+        return f"{number} h"
+    return f'{number} {L.unit_label("day", Decimal(group["hours"]), lang)}'
+
+
 def _overtime_table(ctx: LetterContext) -> str:
     """An overtime sheet's table: per person and surcharge the days, then what they come to."""
     lang, currency = ctx.lang, ctx.data.get("currency") or "EUR"
     money = lambda v: L.fmt_money(v or "0", currency, lang)  # noqa: E731
+    groups = (ctx.data.get("overtime") or {}).get("groups") or []
+    # A sheet with surcharges on normal hours cannot call that column "Overtime".
+    surcharges = any(group.get("kind", "overtime") != "overtime" for group in groups)
     columns = "".join(
         f'<th class="{cls}">{escape(L.label(key, lang))}</th>'
         for key, cls in (
-            ("col_date", ""), ("col_day_kind", ""), ("col_worked", "num"), ("col_overtime", "num"),
+            ("col_date", ""), ("col_day_kind", ""), ("col_worked", "num"), ("col_hours" if surcharges else "col_overtime", "num"),
             ("col_surcharge", "num"), ("col_hourly", "num"), ("col_sum", "num"),
         )
     )
     rows = []
-    for group in (ctx.data.get("overtime") or {}).get("groups") or []:
-        who = " · ".join(part for part in (group.get("person"), group.get("role")) if part)
+    for group in groups:
+        what = L.label("ot_" + group.get("kind", "overtime"), lang) if surcharges else None
+        who = " · ".join(part for part in (group.get("person"), group.get("role"), what) if part)
         rows.append(f'<tr class="group depth-0"><td class="name" colspan="7"><span class="gtitle">{escape(who)}</span></td></tr>')
         for day in group.get("days") or []:
             rows.append(
@@ -245,7 +257,7 @@ def _overtime_table(ctx: LetterContext) -> str:
             )
         rows.append(
             f'<tr class="adjustment depth-1"><td class="name" colspan="3">{escape(L.label("subtotal", lang))}</td>'
-            f'<td class="num">{escape(L.fmt_number(group["hours"], lang))} h</td>'
+            f'<td class="num">{escape(_quantity(group, lang))}</td>'
             f'<td class="num">{escape(L.fmt_percent(group["percent"], lang))}</td>'
             f'<td class="num">{money(group["price"])}</td><td class="num">{money(group["amount"])}</td></tr>'
         )

@@ -69,6 +69,8 @@ export function makeProject(overrides: Partial<Project> = {}): Project {
     stop_count: 0,
     base_hours: '10.00',
     overtime_all_in: false,
+    charge_night: true,
+    charge_weekend: true,
     default_break_minutes: 0,
     overtime_factor: '1.50',
     time_tracking: true,

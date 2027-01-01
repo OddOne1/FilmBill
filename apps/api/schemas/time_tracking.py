@@ -4,7 +4,7 @@
 import datetime as dt
 import uuid
 from decimal import Decimal
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -96,6 +96,13 @@ class OvertimeRulesInfo(BaseModel):
     night_start: Optional[str] = None
     night_end: Optional[str] = None
     night_overtime_surcharge_percent: Optional[Decimal] = None
+    #: Surcharges on normal hours (OT4); null = the rules have none.
+    night_surcharge_percent: Optional[Decimal] = None
+    night_weekend_surcharge_percent: Optional[Decimal] = None
+    saturday_surcharge_percent: Optional[Decimal] = None
+    saturday_from: Optional[str] = None
+    saturday_after_minutes: Optional[int] = None
+    rest_day_rate_surcharge_percent: Optional[Decimal] = None
     source: str = ""
 
 
@@ -106,7 +113,10 @@ class OvertimeOpenGroup(BaseModel):
     stop_name: Optional[str] = None
     people: int
     days: int
+    #: Overtime minutes; a day that only owes a surcharge counts in `days` with none.
     minutes: int
+    #: How many of the days carry a night, Saturday, Sunday or holiday surcharge.
+    surcharge_days: int = 0
 
 
 class SheetSummary(BaseModel):
@@ -144,13 +154,17 @@ class SheetLineResponse(BaseModel):
     role_name: Optional[str] = None
     worked_minutes: int
     overtime_minutes: int
-    #: weekday | rest_day | holiday
+    #: overtime | night | saturday | day: what this line charges.
+    kind: str
+    #: weekday | saturday | rest_day | holiday
     day_kind: str
+    #: Short engagement: this person gets no night or weekend surcharge on this sheet.
+    exception: bool
     surcharge_percent: Decimal
     hourly_rate: Optional[Decimal] = None
     #: `hour` = the role's own hourly rate, `day` = its day rate / base hours, null = typed by a person.
     rate_source: Optional[str] = None
-    #: hourly price with the surcharge; null while the price is missing.
+    #: Overtime: price with the surcharge; other kinds: the surcharge alone. Per day for `day`. Null while the price is missing.
     unit_price: Optional[Decimal] = None
     included: bool
     over_limit: bool
@@ -163,7 +177,11 @@ class SheetCharge(BaseModel):
     person_name: str
     role_name: Optional[str] = None
     surcharge_percent: Decimal
+    #: overtime | night | saturday | day
+    kind: str
     minutes: int
+    #: Hours, or days for `day`.
+    quantity: Decimal
     unit_price: Decimal
     amount: Decimal
 
@@ -187,8 +205,17 @@ class SheetRate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     assignment_id: uuid.UUID
-    #: The normal hourly price (the surcharge is added on top); null clears it.
+    #: Which price: per hour, or per day (the Sunday and holiday surcharge).
+    per: Literal["hour", "day"] = "hour"
+    #: The normal price; null clears it.
     hourly_rate: Optional[Decimal] = Field(default=None, ge=0, max_digits=18, decimal_places=2)
+
+
+class SheetException(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    assignment_id: uuid.UUID
+    short_engagement: bool
 
 
 class SheetLineEdit(BaseModel):

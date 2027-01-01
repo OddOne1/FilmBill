@@ -49,18 +49,23 @@ def _groups(db: Session, sheet: OvertimeSheet) -> tuple[list[dict], list[date], 
     out = []
     for charge in sheets.charges(lines):
         days = sorted(
-            (l for l in taken if l.assignment_id == charge.assignment_id and Decimal(l.surcharge_percent) == charge.surcharge_percent),
+            (
+                l for l in taken
+                if (l.assignment_id, l.kind, Decimal(l.surcharge_percent)) == (charge.assignment_id, charge.kind, charge.surcharge_percent)
+            ),
             key=lambda l: l.work_date,
         )
         out.append(
             {
                 "person": charge.person_name, "role": charge.role_name, "percent": f"{charge.surcharge_percent.normalize():f}",
-                "hours": format(charge.quantity, "f"), "price": format(charge.unit_price, "f"),
+                "kind": charge.kind, "hours": format(charge.quantity, "f"), "price": format(charge.unit_price, "f"),
                 "amount": format(charge.amount, "f"),
                 "days": [
                     {
                         "date": l.work_date.isoformat(), "kind": l.day_kind,
-                        "worked": tt.say_hours(l.worked_minutes), "overtime": tt.say_hours(l.overtime_minutes),
+                        "worked": tt.say_hours(l.worked_minutes),
+                        # The Sunday/holiday surcharge is on the day, not on a number of hours.
+                        "overtime": "" if charge.kind == "day" else tt.say_hours(l.overtime_minutes),
                     }
                     for l in days
                 ],

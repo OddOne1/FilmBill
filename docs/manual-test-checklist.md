@@ -660,3 +660,10 @@ Before you start: the server update done, signed in as owner or admin.
 - [ ] 96.4 Press **Another document type** and choose one that another layout has. *Expect* a sentence naming that layout, and nothing changed until you press **Use this layout**.
 - [ ] 96.5 **Line columns**: move one with the arrows and untick one. *Expect* the preview to follow, left to right.
 - [ ] 96.6 **New layout** → start from a copy of one of yours. *Expect* the copy to open, used for nothing yet.
+
+## 98. Night, Saturday, Sunday and holiday surcharges (new, 2027-01-01; OT4)
+Before you start: the server update done, company country Austria, a project with 10 daily hours, a crew role with a day rate.
+- [ ] 98.1 Project → Settings. Choose **All-in contract**. *Expect* all three boxes under "What the overtime sheet charges" to switch off. Switch **Night surcharges** back on and save.
+- [ ] 98.2 Choose 10 hours again and save. Book a Saturday 09:00 to 18:00 and a Sunday 09:00 to 18:00, create the overtime sheet. *Expect* a Saturday surcharge line (from the 5th hour) and one Sunday line for 1 day at +100 %.
+- [ ] 98.3 On the sheet, type another price per day for the Sunday line, then tick **Short engagement** for that person. *Expect* their night and weekend lines to be left out, overtime stays.
+- [ ] 98.4 Untick it, approve, download the PDF and add the sheet to a draft invoice. *Expect* every surcharge named, the Sunday one counted in days.

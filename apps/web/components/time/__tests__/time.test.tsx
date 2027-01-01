@@ -139,6 +139,8 @@ describe('Project settings', () => {
         default_break_minutes: 0,
         overtime_factor: '1.5',
         base_hours: '8',
+        charge_night: true,
+        charge_weekend: true,
       }),
     )
     expect(onSaved).toHaveBeenCalled()
@@ -147,7 +149,7 @@ describe('Project settings', () => {
   it('all-in is saved as all-in and leaves the hours alone', async () => {
     vi.mocked(api.patch).mockResolvedValue(makeProject({ overtime_all_in: true }) as never)
     render(<ProjectSettings project={makeProject()} canEdit onSaved={() => {}} />)
-    fireEvent.click(screen.getByLabelText('All-in (no overtime)'))
+    fireEvent.click(screen.getByLabelText('All-in contract'))
     fireEvent.click(screen.getByTestId('ps-save'))
     await waitFor(() => expect(api.patch).toHaveBeenCalled())
     const body = vi.mocked(api.patch).mock.calls[0][1] as Record<string, unknown>
@@ -172,9 +174,23 @@ describe('Project settings', () => {
     expect(screen.getByTestId('ps-break')).toBeDisabled()
   })
 
+  it('switches all three charges off with all-in, and lets one be switched back on', async () => {
+    vi.mocked(api.patch).mockResolvedValue(makeProject({ overtime_all_in: true }) as never)
+    render(<ProjectSettings project={makeProject()} canEdit onSaved={() => {}} />)
+    fireEvent.click(screen.getByLabelText('All-in contract'))
+    expect(screen.getByTestId('ps-charge-overtime')).not.toBeChecked()
+    expect(screen.getByTestId('ps-charge-night')).not.toBeChecked()
+    expect(screen.getByTestId('ps-charge-weekend')).not.toBeChecked()
+    fireEvent.click(screen.getByTestId('ps-charge-night'))
+    fireEvent.click(screen.getByTestId('ps-save'))
+    await waitFor(() => expect(api.patch).toHaveBeenCalled())
+    const body = vi.mocked(api.patch).mock.calls[0][1] as Record<string, unknown>
+    expect([body.overtime_all_in, body.charge_night, body.charge_weekend]).toEqual([true, true, false])
+  })
+
   it('starts on the project\'s own setting', () => {
     render(<ProjectSettings project={makeProject({ overtime_all_in: true })} canEdit onSaved={() => {}} />)
-    expect(screen.getByLabelText('All-in (no overtime)')).toBeChecked()
+    expect(screen.getByLabelText('All-in contract')).toBeChecked()
     render(<ProjectSettings project={makeProject({ base_hours: '9.50' })} canEdit onSaved={() => {}} />)
     expect(screen.getAllByTestId('ps-other-hours')[0]).toHaveValue('9.5')
   })
@@ -269,14 +285,14 @@ describe('Time tab: the overtime sheet', () => {
   const group = { stop_id: 's1', stop_name: 'Hamburg', people: 2, days: 3, minutes: 270 }
   const line = (overrides: Record<string, unknown> = {}) => ({
     id: 'l1', assignment_id: 'a-Anna', work_date: '2026-07-06', person_name: 'Anna', role_name: 'DoP', worked_minutes: 750,
-    overtime_minutes: 150, day_kind: 'weekday', surcharge_percent: '50.00', hourly_rate: '90.00', rate_source: 'day',
+    overtime_minutes: 150, kind: 'overtime', exception: false, day_kind: 'weekday', surcharge_percent: '50.00', hourly_rate: '90.00', rate_source: 'day',
     unit_price: '135.00', included: true, over_limit: true, ...overrides,
   })
   const sheet = (overrides: Record<string, unknown> = {}) => ({
     id: 'sh1', title: 'Overtime – Hamburg', stop_id: 's1', stop_name: 'Hamburg', status: 'draft', line_count: 1, total: '337.50',
     currency: 'EUR', approved_at: null, invoice_id: null, invoice_title: null, base_hours: '10', agreed_factor: '1.50', rules: RULES,
     lines: [line(), line({ id: 'l2', assignment_id: 'a-Ben', person_name: 'Ben', hourly_rate: null, rate_source: null, unit_price: null, over_limit: false })],
-    charges: [{ assignment_id: 'a-Anna', person_name: 'Anna', role_name: 'DoP', surcharge_percent: '50.00', minutes: 150, unit_price: '135.00', amount: '337.50' }],
+    charges: [{ assignment_id: 'a-Anna', person_name: 'Anna', role_name: 'DoP', surcharge_percent: '50.00', kind: 'overtime', quantity: '2.5000', minutes: 150, unit_price: '135.00', amount: '337.50' }],
     ...overrides,
   })
   const summary = (overrides: Record<string, unknown> = {}) => {
@@ -334,6 +350,30 @@ describe('Time tab: the overtime sheet', () => {
     expect(screen.getAllByTestId('time-sheet-limit')).toHaveLength(1)
   })
 
+  it('prices a Sunday surcharge per day and switches a short engagement off for one person', async () => {
+    detail = sheet({
+      rules: { ...RULES, saturday_surcharge_percent: '100.00', saturday_from: '15:00', saturday_after_minutes: 240, rest_day_rate_surcharge_percent: '100.00' },
+      lines: [line({ id: 'd1', kind: 'day', day_kind: 'rest_day', surcharge_percent: '100.00', overtime_minutes: 600, hourly_rate: null, rate_source: null, over_limit: false })],
+      charges: [],
+    }) as never
+    overtime = { ...NO_OVERTIME, sheets: [summary()] } as never
+    vi.mocked(api.put).mockResolvedValue(detail as never)
+    render(<TimeTab project={project()} canEdit />)
+    fireEvent.click(await screen.findByTestId('time-overtime-open'))
+    const row = await screen.findByTestId('time-sheet-line')
+    expect(row).toHaveTextContent('Surcharge on the day price')
+    expect(row).toHaveTextContent('1 day')
+    expect(screen.queryByTestId('time-sheet-rate')).toBeNull()
+    expect(screen.getByTestId('time-sheet-blocked')).toHaveTextContent('price per day for Anna')
+    const price = screen.getByTestId('time-sheet-day-rate')
+    fireEvent.change(price, { target: { value: '900' } })
+    fireEvent.blur(price)
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/projects/p1/time/overtime/sheets/sh1/rate', { assignment_id: 'a-Anna', hourly_rate: '900', per: 'day' }))
+    await waitFor(() => expect(screen.getByTestId('time-sheet-short')).toBeEnabled())
+    fireEvent.click(screen.getByTestId('time-sheet-short'))
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/projects/p1/time/overtime/sheets/sh1/exception', { assignment_id: 'a-Anna', short_engagement: true }))
+  })
+
   it('says why a sheet cannot be made: the API reason, or the missing permission', async () => {
     overtime = { ...NO_OVERTIME, blocked_reason: 'Your company has no country yet, so the overtime law to apply is unknown.', rules: null } as never
     const { unmount } = render(<TimeTab project={project()} canEdit />)
@@ -369,7 +409,7 @@ describe('Time tab: the overtime sheet', () => {
     const rate = (await screen.findAllByTestId('time-sheet-rate'))[1]
     fireEvent.change(rate, { target: { value: '80,5' } })
     fireEvent.blur(rate)
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/projects/p1/time/overtime/sheets/sh1/rate', { assignment_id: 'a-Ben', hourly_rate: '80.5' }))
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/projects/p1/time/overtime/sheets/sh1/rate', { assignment_id: 'a-Ben', hourly_rate: '80.5', per: 'hour' }))
     expect(await screen.findByText(/457\.50 EUR/)).toBeInTheDocument()
   })
 
@@ -443,10 +483,10 @@ describe('in German', () => {
         <TimeTab project={project()} canEdit />
       </I18nProvider>,
     )
-    expect(screen.getByText('All-in (keine Überstunden)')).toBeInTheDocument()
+    expect(screen.getByText('All-in-Vertrag')).toBeInTheDocument()
     expect(screen.getByText('Projekteinstellungen')).toBeInTheDocument()
     expect(await screen.findByText('Pause (Min.)')).toBeInTheDocument()
     expect(screen.getByTestId('time-rule')).toHaveTextContent('Ein normaler Arbeitstag hat in diesem Projekt 10 Stunden')
-    expect(await screen.findByTestId('time-overtime-none')).toHaveTextContent('Es warten keine Überstunden auf eine Liste.')
+    expect(await screen.findByTestId('time-overtime-none')).toHaveTextContent('Nichts wartet auf eine Liste.')
   })
 })
