@@ -640,3 +640,14 @@ Before you start: the server update done, and the leftover cleanup run (see the 
 - [ ] 94.1 Book yourself on a shoot, then **Remove** the strip. Make a new shoot on the same date and book yourself again. *Expect* no clash warning and one booking in your calendar.
 - [ ] 94.2 Book yourself, mark it **booked**, then drag the shoot to another week. *Expect* your day moved with it and the status is **scheduled** again.
 - [ ] 94.3 On a shoot of three days with you booked, shorten it by one day. *Expect* that day is gone from your calendar and from the equipment calendar.
+
+## 95. Day form and time fields (new, 2027-01-01; UI time fields)
+Before you start: the server update done, a project with a strip, German screen language, light look, Safari on the Mac.
+- [ ] 95.1 Project → Calendar → click the strip → click a day. Set a start time. *Expect* "eigene · Zurücksetzen" fully readable, nothing cut off or on top of the next field.
+- [ ] 95.2 Leave one time empty. *Expect* a faint "--:--" in it, clearly weaker than an entered time.
+- [ ] 95.3 Click an empty time field and type 1435 without stopping. *Expect* 14:35. Type the hours, wait a few seconds, type the minutes: the field is still active.
+- [ ] 95.4 Click a filled time field and type 0915. *Expect* the old time is replaced. Press Tab: the time is saved (reload to check).
+- [ ] 95.5 Type only 093 and leave the field. *Expect* a red sentence saying the time is not complete, and nothing saved.
+- [ ] 95.6 The same typing in: the strip's default times, a crew member's days, Drehorte → restaurant booking time, and the daily reminder time.
+- [ ] 95.7 On the iPhone a time field still opens the wheel.
+- [ ] 95.8 Call sheet: type 0730 into a call time. *Expect* 07:30, saved when you leave the field; emptying it gives TBD. Approve → Senden am: pick the day, type the time; the button stays off until both are there.

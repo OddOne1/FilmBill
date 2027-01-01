@@ -215,7 +215,7 @@ export function MonthGrid(props: MonthGridProps) {
                   )}
                   style={{ gridColumn: col + 2, gridRow: '1 / -1' }}
                 >
-                  <div className="flex items-center gap-1 px-1.5 pt-0.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-1 px-1.5 pt-0.5 text-xs">
                     <span
                       data-testid={date === props.today ? 'calendar-today' : undefined}
                       className={cn(
@@ -227,12 +227,12 @@ export function MonthGrid(props: MonthGridProps) {
                       {Number(date.slice(8, 10))}
                     </span>
                     {date === props.projectStart && (
-                      <span data-testid="project-start-mark" className="rounded bg-bg-tertiary px-1 text-[10px] text-text-secondary">
+                      <span data-testid="project-start-mark" className="min-w-0 truncate rounded bg-bg-tertiary px-1 text-[10px] text-text-secondary">
                         {t('cal.start')}
                       </span>
                     )}
                     {props.projectEnd && date === props.projectEnd && (
-                      <span data-testid="project-end-mark" className="rounded bg-bg-tertiary px-1 text-[10px] text-text-secondary">
+                      <span data-testid="project-end-mark" className="min-w-0 truncate rounded bg-bg-tertiary px-1 text-[10px] text-text-secondary">
                         {t('cal.end')}
                       </span>
                     )}

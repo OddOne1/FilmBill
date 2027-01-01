@@ -383,7 +383,7 @@ function CrewRow({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder={booked ? t('sc.reasonPh') : t('sc.confirmedPh')}
-              className="h-7 w-44 rounded-md border border-border bg-bg-secondary px-2 text-xs"
+              className="h-7 w-56 max-w-full rounded-md border border-border bg-bg-secondary px-2 text-xs"
             />
             {booked ? (
               <span data-testid="strip-crew-booked-mark" className="inline-flex h-7 items-center px-1 text-2xs text-text-tertiary">
@@ -716,7 +716,7 @@ function AssignmentEditor({
             const day = stripDays.get(date)
             const on = days.has(date)
             return (
-              <li key={date} className="flex items-center gap-1.5">
+              <li key={date} className="flex flex-wrap items-center gap-1.5">
                 <input
                   type="checkbox"
                   aria-label={t('sc.worksOn', { date: dayLabel(date, true) })}
@@ -730,22 +730,26 @@ function AssignmentEditor({
                   {weekdayLetter(date)} {dayLabel(date)}
                 </span>
                 <span className="w-12 text-text-tertiary">{day ? typeLabel(day.type) : t('sc.noDay')}</span>
-                {on &&
-                  (['call', 'wrap'] as const).map((key) => {
-                    const from = inheritedOf(date, key)
-                    return (
-                      <InheritedTime
-                        key={key}
-                        label={t(key === 'call' ? 'sc.callOn' : 'sc.wrapOn', { date: dayLabel(date, true) })}
-                        testId={`strip-crew-${key}`}
-                        own={days.get(date)?.[key] || null}
-                        inherited={from.time}
-                        source={from.source}
-                        canEdit={editable}
-                        onChange={(value) => setTime(date, key, value ?? '')}
-                      />
-                    )
-                  })}
+                {/* Start and end wrap to the next line together, not one by one. */}
+                {on && (
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    {(['call', 'wrap'] as const).map((key) => {
+                        const from = inheritedOf(date, key)
+                        return (
+                          <InheritedTime
+                            key={key}
+                            label={t(key === 'call' ? 'sc.callOn' : 'sc.wrapOn', { date: dayLabel(date, true) })}
+                            testId={`strip-crew-${key}`}
+                            own={days.get(date)?.[key] || null}
+                            inherited={from.time}
+                            source={from.source}
+                            canEdit={editable}
+                            onChange={(value) => setTime(date, key, value ?? '')}
+                          />
+                        )
+                      })}
+                  </span>
+                )}
               </li>
             )
           })}
@@ -1012,7 +1016,7 @@ function CrewPicker({
             value={maxRate}
             onChange={(event) => setMaxRate(event.target.value)}
             placeholder={t('sc.maxRate')}
-            className="h-6 w-24 rounded-md border border-border bg-bg-primary px-2"
+            className="h-6 w-36 rounded-md border border-border bg-bg-primary px-2"
           />
         )}
         <button

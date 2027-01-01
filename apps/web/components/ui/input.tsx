@@ -10,6 +10,13 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
   icon?: React.ReactNode
 }
 
+/** The box of a text field, for a field that is not an <Input> (the time field). */
+const inputClass = cn(
+  'flex h-10 max-md:h-11 w-full rounded-md border border-border bg-bg-secondary px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary',
+  'transition-all duration-150 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20',
+  'disabled:cursor-not-allowed disabled:opacity-50',
+)
+
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, label, error, icon, id, type, ...props }, ref) => {
     const inputId = id || label?.toLowerCase().replace(/\s+/g, '-')
@@ -37,9 +44,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             type={isPassword && showPassword ? 'text' : type}
             className={cn(
-              'flex h-10 max-md:h-11 w-full rounded-md border border-border bg-bg-secondary px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary',
-              'transition-all duration-150 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20',
-              'disabled:cursor-not-allowed disabled:opacity-50',
+              inputClass,
               icon && 'pl-9',
               isPassword && 'pr-9',
               error && 'border-status-error focus:border-status-error focus:ring-status-error/20',
@@ -71,4 +76,4 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
 )
 Input.displayName = 'Input'
 
-export { Input }
+export { Input, inputClass }

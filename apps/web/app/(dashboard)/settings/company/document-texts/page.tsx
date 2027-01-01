@@ -75,7 +75,7 @@ export default function DocumentTextsPage() {
           {error}
         </p>
       )}
-      <div role="tablist" aria-label={t('dtx.typeAria')} className="mt-4 flex gap-1 border-b border-border">
+      <div role="tablist" aria-label={t('dtx.typeAria')} className="mt-4 flex flex-wrap gap-1 border-b border-border">
         {TYPE_ORDER.map((type) => (
           <button
             key={type}

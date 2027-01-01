@@ -4,6 +4,7 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { Field, fieldClass } from '@/components/design/fields'
 import { AutoGrowTextarea } from '@/components/ui/auto-grow-textarea'
+import { TimeInput } from '@/components/ui/time-input'
 import { errorText } from '@/components/design/design-api'
 import { ActionDialog } from '@/components/quotes/quote-dialogs'
 import { useT } from '@/components/shared/i18n-provider'
@@ -12,7 +13,7 @@ import { callSheetApi, type ApprovalPreview } from './callsheet-api'
 
 type Mode = 'now' | 'at' | 'none'
 
-/** A `datetime-local` value as a moment with its time zone, which the API insists on. */
+/** A local "YYYY-MM-DDTHH:MM" as a moment with its time zone, which the API insists on. */
 export function localToIso(value: string): string | null {
   if (!value) return null
   const at = new Date(value)
@@ -40,7 +41,8 @@ export function ApproveDialog({
   const t = useT()
   const [preview, setPreview] = React.useState<ApprovalPreview | null>(null)
   const [mode, setMode] = React.useState<Mode>('now')
-  const [at, setAt] = React.useState('')
+  const [atDay, setAtDay] = React.useState('')
+  const [atTime, setAtTime] = React.useState('')
   const [subject, setSubject] = React.useState('')
   const [body, setBody] = React.useState('')
   const [error, setError] = React.useState<string | null>(null)
@@ -52,7 +54,8 @@ export function ApproveDialog({
     setPreview(null)
     setError(null)
     setMode('now')
-    setAt('')
+    setAtDay('')
+    setAtTime('')
     callSheetApi
       .approvePreview(sheetId, number)
       .then((p) => {
@@ -67,7 +70,7 @@ export function ApproveDialog({
     }
   }, [open, sheetId, number, t])
 
-  const sendAt = localToIso(at)
+  const sendAt = atDay && atTime ? localToIso(`${atDay}T${atTime}`) : null
   const why = !preview
     ? error
       ? t('cs.ap.loadFailed')
@@ -167,13 +170,23 @@ export function ApproveDialog({
               <input type="radio" name="approve-mode" checked={mode === 'at'} onChange={() => setMode('at')} />
               {t('cs.ap.at')}
               <input
-                type="datetime-local"
-                aria-label={t('cs.ap.at')}
+                type="date"
+                aria-label={t('cs.ap.atDay')}
                 className={cn(fieldClass, 'w-auto')}
-                value={at}
+                value={atDay}
                 onFocus={() => setMode('at')}
                 onChange={(e) => {
-                  setAt(e.target.value)
+                  setAtDay(e.target.value)
+                  setMode('at')
+                }}
+              />
+              <TimeInput
+                aria-label={t('cs.ap.atTime')}
+                className={cn(fieldClass, 'w-20')}
+                value={atTime}
+                onFocus={() => setMode('at')}
+                onChange={(time) => {
+                  setAtTime(time)
                   setMode('at')
                 }}
               />

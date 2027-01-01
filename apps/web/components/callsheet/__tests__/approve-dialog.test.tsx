@@ -107,8 +107,11 @@ describe('Approve window', () => {
     fireEvent.click(at)
     expect(confirm().disabled).toBe(true)
     expect(screen.getByRole('dialog').textContent).toMatch(/time/i) // rule 17c: the reason is on screen
-    const input = screen.getByLabelText(/at a set time|send at/i, { selector: 'input[type="datetime-local"]' })
-    fireEvent.change(input, { target: { value: '2026-07-13T18:00' } })
+    fireEvent.change(screen.getByLabelText('Date to send it'), { target: { value: '2026-07-13' } })
+    expect(confirm().disabled).toBe(true) // a day alone is not a moment
+    const time = screen.getByLabelText('Time to send it')
+    fireEvent.change(time, { target: { value: '1800' } })
+    expect(time).toHaveValue('18:00')
     expect(confirm().disabled).toBe(false)
     fireEvent.click(confirm())
     await waitFor(() => expect(posts).toHaveLength(1))

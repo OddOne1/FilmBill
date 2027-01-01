@@ -680,16 +680,20 @@ describe('editing one day', () => {
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/projects/p1/days/b-main-2026-03-03', { call_time: null }))
   })
 
-  it('saves a time without the field being left (Tab stays inside a time field in Chrome)', async () => {
+  it('saves a typed time once, when the field is left, and not while it is being typed', async () => {
     vi.mocked(api.patch).mockResolvedValue({} as never)
     await openDays()
     fireEvent.click(stripDay('b-main', '2026-03-03'))
     const details = await screen.findByTestId('day-details')
-    fireEvent.change(within(details).getByLabelText('End time 2026-03-03'), { target: { value: '19:30' } })
-    await waitFor(
-      () => expect(api.patch).toHaveBeenCalledWith('/projects/p1/days/b-main-2026-03-03', { wrap_time: '19:30' }),
-      { timeout: 3000 },
-    )
+    const end = within(details).getByLabelText('End time 2026-03-03')
+    end.focus()
+    fireEvent.change(end, { target: { value: '1930' } })
+    // Longer than the pause-save this replaced (800 ms), which took the focus away.
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    expect(api.patch).not.toHaveBeenCalled()
+    expect(end).toHaveFocus()
+    fireEvent.blur(end)
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/projects/p1/days/b-main-2026-03-03', { wrap_time: '19:30' }))
     expect(api.patch).toHaveBeenCalledTimes(1)
   })
 
