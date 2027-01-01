@@ -3,7 +3,7 @@
 `companies.map_provider`: `google` (the default) or `osm`.
 
 Revision ID: 0106_company_map_provider
-Revises: 0104_call_sheet_weather
+Revises: 0105_overtime_line_surcharge
 """
 from typing import Sequence, Union
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0106_company_map_provider"
-down_revision: Union[str, Sequence[str], None] = "0104_call_sheet_weather"
+down_revision: Union[str, Sequence[str], None] = "0105_overtime_line_surcharge"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

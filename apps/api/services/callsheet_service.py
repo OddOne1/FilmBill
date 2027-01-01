@@ -370,7 +370,14 @@ def update_sheet(db: Session, membership, row: CallSheet, changes: dict, *, acto
     if changes.get("language") is not None:
         row.language = _language(changes["language"])
     if changes.get("days") is not None:
+        previous = set(row.days or [])
         row.days = _days(db, strip_of(db, row), changes["days"])
+        # A day that joins the sheet brings its own section (the editor has no
+        # way to build one by hand).
+        added = [d for d in row.days if d not in previous]
+        rows = cs.add_day_sections(row.rows or [], added)
+        if rows != (row.rows or []):
+            row.rows = _validated(db, membership, row.page, rows)["rows"]
     if changes.get("include_scheduled") is not None:
         row.include_scheduled = bool(changes["include_scheduled"])
     if "theme_id" in changes:

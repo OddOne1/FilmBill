@@ -9,10 +9,10 @@
   country (`overtime_rules`). A company without a country, or with a country
   that has no file, gets a sentence and no sheet. The sheet keeps a copy of
   the rules and of the project's hours.
-* Per line (person and day): surcharge = the larger of the law's surcharge for
-  that kind of day and the project's agreed factor; price = overtime hours x
-  the person's normal hourly price x (1 + surcharge). Days over the legal
-  daily limit are flagged, never blocked.
+* Per line (person, day and surcharge): a day whose overtime crosses a step or
+  the night window has one line per surcharge (`overtime_rules.overtime_portions`
+  says how); price = overtime hours x the person's normal hourly price x
+  (1 + surcharge). Days over the legal daily limit are flagged, never blocked.
 * Statuses: `draft` (prices and lines editable, may be discarded) → `approved`
   (locked; may be reopened until it is on an invoice) → on an invoice.
 * Only an approved sheet can be added to a **draft invoice** of the project,
@@ -141,7 +141,10 @@ def lines_of(db: Session, sheet: OvertimeSheet) -> list[OvertimeSheetLine]:
     return (
         db.query(OvertimeSheetLine)
         .filter(OvertimeSheetLine.company_id == sheet.company_id, OvertimeSheetLine.sheet_id == sheet.id)
-        .order_by(OvertimeSheetLine.work_date, OvertimeSheetLine.person_name)
+        .order_by(
+            OvertimeSheetLine.work_date, OvertimeSheetLine.person_name,
+            OvertimeSheetLine.assignment_id, OvertimeSheetLine.surcharge_percent,
+        )
         .all()
     )
 
@@ -245,21 +248,27 @@ def create_sheet(db: Session, membership, project: Project, *, stop_id: Optional
     role_ids = {p.assignment.role_item_id for p, _, _ in group.entries if p.assignment.role_item_id}
     items = {i.id: i for i in db.query(Item).filter(Item.id.in_(role_ids)).all()} if role_ids else {}
     rates: dict[uuid.UUID, tuple[Optional[Decimal], Optional[str]]] = {}
+    line_count = 0
     for person, entry, minutes in group.entries:
         if person.assignment.id not in rates:
             rates[person.assignment.id] = base_rate(db, project, items.get(person.assignment.role_item_id))
-        kind, percent = rules_mod.surcharge_percent(rules, entry.work_date, Decimal(project.overtime_factor))
+        kind, portions = rules_mod.overtime_portions(
+            rules, entry.work_date, end=entry.end_time, worked_minutes=entry.worked_minutes,
+            base_minutes=sheet.base_minutes, overtime_minutes=minutes, agreed_factor=Decimal(project.overtime_factor),
+        )
         rate, source = rates[person.assignment.id]
-        db.add(OvertimeSheetLine(
-            company_id=membership.company_id, sheet_id=sheet.id, time_entry_id=entry.id,
-            assignment_id=person.assignment.id, work_date=entry.work_date, person_name=person.party.name or "",
-            role_name=person.role_name, worked_minutes=entry.worked_minutes, overtime_minutes=minutes,
-            day_kind=kind, surcharge_percent=percent.quantize(Decimal("0.01")), hourly_rate=rate, rate_source=source,
-            included=True, over_limit=entry.worked_minutes > rules.max_daily_minutes,
-        ))
+        for percent, part in portions:
+            db.add(OvertimeSheetLine(
+                company_id=membership.company_id, sheet_id=sheet.id, time_entry_id=entry.id,
+                assignment_id=person.assignment.id, work_date=entry.work_date, person_name=person.party.name or "",
+                role_name=person.role_name, worked_minutes=entry.worked_minutes, overtime_minutes=part,
+                day_kind=kind, surcharge_percent=percent.quantize(Decimal("0.01")), hourly_rate=rate, rate_source=source,
+                included=True, over_limit=entry.worked_minutes > rules.max_daily_minutes,
+            ))
+            line_count += 1
     db.flush()
     audit.record(
-        db, actor, sheet, SHEET_CREATED, None, _snapshot(sheet) | {"lines": len(group.entries), "rules": rules.pack},
+        db, actor, sheet, SHEET_CREATED, None, _snapshot(sheet) | {"lines": line_count, "rules": rules.pack},
         reason="overtime sheet made from the time tracker", company_id=sheet.company_id,
     )
     return sheet

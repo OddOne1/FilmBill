@@ -12,16 +12,20 @@ import { Field, fieldClass } from '@/components/design/fields'
 import { useIntlLocale, useT, type TranslateFn } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
 import { EmailComposer } from '@/components/quotes/quote-email'
-import { LayoutEditor, type SheetMode } from '@/components/design/layout-editor'
-import { designApi, errorText, type Catalog, type ThemeResponse } from '@/components/design/design-api'
+import { PreviewPane } from '@/components/design/preview-pane'
+import { useUnsavedGuard } from '@/components/design/themes-tab'
+import { designApi, errorText, type Catalog } from '@/components/design/design-api'
 import type { Layout } from '@/components/design/layout-ops'
-import { BoundData, type BoundActions } from './bound-data'
+import type { BoundActions } from './bound-data'
+import { SheetForm } from './sheet-form'
+import { PlaceOverlay } from './place-overlay'
+import { hasAdded } from './sheet-form-ops'
 import { ApproveDialog } from './approve-dialog'
 import { SheetWeatherSettings } from './weather-settings'
 import {
   SENT_VIA,
-  asLayout,
   callSheetApi,
+  layoutOfSheet,
   previewSource,
   revisionEmailApi,
   shortDay,
@@ -58,10 +62,10 @@ function when(iso: string, locale: string): string {
 }
 
 /**
- * The call sheet editor (C1): D1's layout editor in sheet mode — the sheet's
- * own copy of a layout, previewed with the production's real data — with the
- * data-bound controls under each block, the warnings, the release and the
- * log. The preview is always the server's HTML (D165).
+ * The call sheet editor (C1): the sheet's sections as a form to fill in
+ * (`sheet-form.tsx`), next to the preview with the production's real data,
+ * with the warnings, the release and the log. The layout itself is set up in
+ * Settings → Design. The preview is always the server's HTML (D165).
  */
 export function CallSheetEditor({ sheetId }: { sheetId: string }) {
   const router = useRouter()
@@ -77,10 +81,11 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
   const [revisions, setRevisions] = React.useState<Revision[]>([])
   const [events, setEvents] = React.useState<CallSheetEvent[]>([])
   const [catalog, setCatalog] = React.useState<Catalog | null>(null)
-  const [themes, setThemes] = React.useState<ThemeResponse[]>([])
   const [error, setError] = React.useState<string | null>(null)
   const [message, setMessage] = React.useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
-  const [dirty, setDirty] = React.useState(false)
+  // What was typed into the form and not saved yet; null = nothing.
+  const [draft, setDraft] = React.useState<Layout | null>(null)
+  const [saving, setSaving] = React.useState(false)
   const [stamp, setStamp] = React.useState(0)
   const [selectRequest, setSelectRequest] = React.useState<{ id: string; n: number } | null>(null)
   const [releasing, setReleasing] = React.useState(false)
@@ -88,6 +93,7 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
   const [emailing, setEmailing] = React.useState<number | null>(null)
   const [approving, setApproving] = React.useState<number | null>(null)
   const version = React.useRef(0)
+  const placed = React.useRef<Set<string> | null>(null)
 
   const canEdit = loaded && can('callsheets.edit') && !!sheet?.is_active
   const readOnlyReason = !sheet ? undefined : !can('callsheets.edit') ? NO_EDIT : !sheet.is_active ? ARCHIVED : undefined
@@ -121,10 +127,6 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
         setCatalog(cat)
       })
       .catch((e) => live && setError(errorText(e, t('cs.e.loadFailed'))))
-    designApi
-      .themes()
-      .then((t) => live && setThemes(t.themes))
-      .catch(() => undefined)
     refreshData().catch((e) => live && setError(errorText(e, t('cs.e.dataFailed'))))
     return () => {
       live = false
@@ -170,6 +172,35 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
     }
   }
 
+  const serverLayout = React.useMemo(() => (sheet ? layoutOfSheet(sheet) : null), [sheet])
+  const dirty = !!draft && !!serverLayout && JSON.stringify(draft) !== JSON.stringify(serverLayout)
+  useUnsavedGuard(dirty && canEdit)
+  const change = React.useCallback(
+    (make: (current: Layout) => Layout) => setDraft((current) => make(current ?? (serverLayout as Layout))),
+    [serverLayout],
+  )
+
+  /** Saves the typed rows; false when the server refused them. */
+  const save = async (): Promise<boolean> => {
+    const sent = draft
+    if (!sent || !dirty) return true
+    setSaving(true)
+    setMessage(null)
+    try {
+      accept(await callSheetApi.saveRows(sheetId, { page: sent.page, rows: sent.rows, expected_version: version.current }))
+      // Anything typed while this was on its way stays a draft.
+      setDraft((current) => (current === sent ? null : current))
+      setMessage({ kind: 'ok', text: t('cs.e.saved') })
+      await refreshData()
+      return true
+    } catch (e) {
+      setMessage({ kind: 'error', text: errorText(e, t('cs.e.changeFailed')) })
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const patch = (body: Parameters<typeof callSheetApi.update>[1]) =>
     run(() => callSheetApi.update(sheetId, { ...body, expected_version: version.current }), t('cs.e.changeFailed'))
 
@@ -195,6 +226,11 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
     [changes, t],
   )
   const source = React.useMemo(() => previewSource(sheetId), [sheetId])
+  const layout = draft ?? serverLayout
+  const previewBody = React.useMemo(
+    () => (layout ? { page: layout.page, rows: layout.rows, theme_id: sheet?.theme_id ?? null } : null),
+    [layout, sheet?.theme_id],
+  )
 
   if (error) {
     return (
@@ -203,55 +239,12 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
       </p>
     )
   }
-  if (!sheet || !catalog) return <p className="mt-6 text-sm text-text-secondary">{t('cs.e.loading')}</p>
+  if (!sheet || !catalog || !layout) return <p className="mt-6 text-sm text-text-secondary">{t('cs.e.loading')}</p>
 
   const latest = revisions[0] ?? null
   const nextNumber = (latest?.number ?? 0) + 1
   const releaseBlocked = !canEdit ? readOnlyReason ?? NO_EDIT : dirty ? t('cs.e.saveFirst') : null
 
-  const mode: SheetMode = {
-    toolbar: (
-      <SheetToolbar
-        sheet={sheet}
-        readOnly={!canEdit}
-        onName={(name) => patch({ name })}
-        onLanguage={(language) => patch({ language })}
-        onIncludeScheduled={(include_scheduled) => patch({ include_scheduled })}
-        onDays={(days) => patch({ days })}
-        weather={
-          weatherShown ? (
-            <SheetWeatherSettings
-              own={sheet.weather_settings ?? null}
-              effective={sheet.weather_effective}
-              readOnly={!canEdit}
-              onChange={(weather_settings: WeatherSettings | null) => void patch({ weather_settings })}
-              onUseForProject={(settings) =>
-                void run(async () => {
-                  await callSheetApi.setProjectWeather(sheet.project_id, settings)
-                  return callSheetApi.update(sheetId, { weather_settings: null, expected_version: version.current })
-                }, t('cs.wx.saveFailed'))
-              }
-            />
-          ) : null
-        }
-      />
-    ),
-    save: async (layout: Layout) => {
-      const saved = await callSheetApi.saveRows(sheetId, { page: layout.page, rows: layout.rows, expected_version: version.current })
-      accept(saved)
-      await refreshData()
-      return asLayout(saved)
-    },
-    previewSource: source,
-    refreshToken: `${sheet.draft_version}:${stamp}`,
-    readOnlyReason,
-    dayOptions: sheet.days.map((d) => ({ value: d, label: shortDay(d, intl) })),
-    marks,
-    selectRequest,
-    blockExtras: (block, edit) => (
-      <BoundData block={block} data={resolved?.data?.[block.id]} act={actionsFor(block.id)} readOnly={!canEdit} edit={edit} crew={crew} />
-    ),
-  }
   const jump = (id: string) => setSelectRequest((r) => ({ id, n: (r?.n ?? 0) + 1 }))
 
   return (
@@ -333,16 +326,72 @@ export function CallSheetEditor({ sheetId }: { sheetId: string }) {
         </section>
       )}
 
-      <LayoutEditor
-        key={sheet.id}
-        saved={asLayout(sheet)}
-        catalog={catalog}
-        themes={themes}
-        canEdit={canEdit}
-        onSaved={() => setMessage({ kind: 'ok', text: t('cs.e.saved') })}
-        onDirtyChange={setDirty}
-        sheet={mode}
+      {readOnlyReason && <p className="rounded border border-border bg-bg-secondary px-3 py-2 text-xs text-text-secondary">{readOnlyReason}</p>}
+      <SheetToolbar
+        sheet={sheet}
+        readOnly={!canEdit}
+        onName={(name) => patch({ name })}
+        onLanguage={(language) => patch({ language })}
+        onIncludeScheduled={(include_scheduled) => patch({ include_scheduled })}
+        // New days get their sections from the server, which must have what was typed first.
+        onDays={async (days) => {
+          if (await save()) await patch({ days })
+        }}
+        weather={
+          weatherShown ? (
+            <SheetWeatherSettings
+              own={sheet.weather_settings ?? null}
+              effective={sheet.weather_effective}
+              readOnly={!canEdit}
+              onChange={(weather_settings: WeatherSettings | null) => void patch({ weather_settings })}
+              onUseForProject={(settings) =>
+                void run(async () => {
+                  await callSheetApi.setProjectWeather(sheet.project_id, settings)
+                  return callSheetApi.update(sheetId, { weather_settings: null, expected_version: version.current })
+                }, t('cs.wx.saveFailed'))
+              }
+            />
+          ) : null
+        }
       />
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-2">
+          {canEdit && (
+            <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 bg-bg-primary py-1">
+              <Button size="sm" onClick={() => void save()} disabled={saving || !dirty} title={!dirty ? t('cs.fm.allSaved') : undefined}>
+                {saving ? t('settings.saving') : t('cs.fm.save')}
+              </Button>
+              <span className={cn('text-xs', dirty ? 'text-status-warning' : 'text-text-tertiary')} data-testid="dirty-mark">
+                {dirty ? t('cs.fm.unsaved') : t('cs.fm.allSaved')}
+              </span>
+            </div>
+          )}
+          <SheetForm
+            layout={layout}
+            onChange={change}
+            catalog={catalog}
+            data={resolved?.data ?? {}}
+            days={sheet.days}
+            readOnly={!canEdit}
+            canEditAssets={canEdit}
+            actionsFor={actionsFor}
+            crew={crew}
+            marks={marks}
+            focus={selectRequest}
+          />
+        </div>
+        <div className="h-[640px] min-w-0 lg:sticky lg:top-2 lg:h-[calc(100vh-8rem)]">
+          <PreviewPane
+            body={previewBody}
+            sampleSize={10}
+            showSampleSize={false}
+            source={source}
+            saidElsewhere={resolved?.warnings.map((w) => w.message)}
+            refreshToken={`${sheet.draft_version}:${stamp}`}
+            overlay={canEdit && hasAdded(layout) ? (page) => <PlaceOverlay page={page} layout={layout} onChange={change} seen={placed} /> : undefined}
+          />
+        </div>
+      </div>
 
       <Revisions
         revisions={revisions}

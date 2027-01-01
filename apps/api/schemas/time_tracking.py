@@ -89,6 +89,13 @@ class OvertimeRulesInfo(BaseModel):
     max_daily_minutes: int
     overtime_surcharge_percent: Decimal
     rest_day_surcharge_percent: Decimal
+    #: The surcharge above lasts this long after the normal day, then the later one applies; null = flat.
+    overtime_first_minutes: Optional[int] = None
+    overtime_later_surcharge_percent: Optional[Decimal] = None
+    #: "HH:MM"; overtime inside this window takes at least the night surcharge; null = no night rule.
+    night_start: Optional[str] = None
+    night_end: Optional[str] = None
+    night_overtime_surcharge_percent: Optional[Decimal] = None
     source: str = ""
 
 

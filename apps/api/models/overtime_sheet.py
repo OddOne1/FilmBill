@@ -7,8 +7,10 @@ the sheet keeps in `rules`). Only an **approved** sheet can be added, as
 invoice lines, to a draft invoice. A draft sheet may be thrown away; an
 approved one is only reopened (audited), never deleted.
 
-`overtime_sheet_lines.time_entry_id` is unique: one day's overtime is on one
-sheet, never two, so the same hour is never charged twice.
+A day whose overtime takes two surcharges has two lines, so
+`overtime_sheet_lines` is unique per `(time_entry_id, surcharge_percent)`. A day
+that is on a sheet is not offered to another one (`time_tracking_service`), and
+the constraint catches two people making the same sheet at once.
 """
 
 import uuid
@@ -108,7 +110,7 @@ class OvertimeSheetLine(CompanyScoped, Base):
     over_limit: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
 
     __table_args__ = (
-        UniqueConstraint("time_entry_id", name="uq_overtime_sheet_lines_entry"),
+        UniqueConstraint("time_entry_id", "surcharge_percent", name="uq_overtime_sheet_lines_entry_surcharge"),
         CheckConstraint("overtime_minutes > 0", name="ck_overtime_sheet_lines_minutes"),
         Index("ix_overtime_sheet_lines_sheet", "sheet_id"),
     )

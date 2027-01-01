@@ -116,3 +116,86 @@ def standard_layout(days: Iterable[date], options: Optional[dict] = None) -> lis
         _row("r-notes", _block("free_text", "notes", {"html": "", "title_key": "block_notes"})),
     ]
     return rows
+
+
+def _day_of(block: dict) -> Optional[str]:
+    if block.get("type") != "container":
+        return None
+    return (block.get("settings") or {}).get("day") or None
+
+
+def _ids(rows: list) -> set[str]:
+    out: set[str] = set()
+    for row in rows or []:
+        out.add(str(row.get("id")))
+        for block in row.get("blocks") or []:
+            out.add(str(block.get("id")))
+            out |= _ids(block.get("rows"))
+            out |= {str(item.get("id")) for item in block.get("items") or []}
+    return out
+
+
+def _blank_copy(block: dict, old: str, new: str, taken: set[str]) -> dict:
+    """`block` for another day: the same arrangement, nothing typed for the old one."""
+
+    def renamed(value: Any) -> str:
+        base = str(value)
+        base = base.replace(old, new) if old in base else f"{base}-{new}"
+        candidate, n = base[:64], 1
+        while candidate in taken:
+            n += 1
+            candidate = f"{base[:60]}-{n}"
+        taken.add(candidate)
+        return candidate
+
+    copied = {**block, "id": renamed(block.get("id"))}
+    settings = dict(block.get("settings") or {})
+    if settings.get("day") == old:
+        settings["day"] = new
+    kind = block.get("type")
+    if kind in ("schedule", "custom_table"):
+        settings["rows"] = []
+    if kind == "crew_table":
+        settings["manual_rows"] = []
+        settings["contact_picks"] = []
+    if kind == "key_times":
+        settings["rows"] = [{**r, "time": None} for r in settings.get("rows") or []]
+    copied["settings"] = settings
+    for key in ("rows", "items"):
+        if block.get(key) is None:
+            continue
+        if key == "rows":
+            copied["rows"] = [
+                {**r, "id": renamed(r.get("id")), "blocks": [_blank_copy(b, old, new, taken) for b in r.get("blocks") or []]}
+                for r in block["rows"]
+            ]
+        else:
+            copied["items"] = [_blank_copy(b, old, new, taken) for b in block["items"]]
+    return copied
+
+
+def add_day_sections(rows: list, new_days: Iterable[str]) -> list:
+    """`rows` with a section for each of `new_days` (ISO dates) that has none.
+
+    A sheet's day sections are the page's containers bound to a day. A new one
+    is a blank copy of the section of the nearest earlier day (else the first),
+    put in date order. A layout without day sections stays as it is. Nothing
+    that is already there changes or moves.
+    """
+    out = list(rows or [])
+    taken = _ids(out)
+    for new in sorted(set(new_days)):
+        sections = [(i, _day_of(b), b) for i, row in enumerate(out) for b in row.get("blocks") or [] if _day_of(b)]
+        if not sections or any(day == new for _, day, _ in sections):
+            continue
+        earlier = [s for s in sections if s[1] < new]
+        _, old, template = max(earlier, key=lambda s: s[1]) if earlier else min(sections, key=lambda s: s[1])
+        later = [i for i, day, _ in sections if day > new]
+        index = min(later) if later else max(i for i, _, _ in sections) + 1
+        row_id, n = f"r-day-{new}", 1
+        while row_id in taken:
+            n += 1
+            row_id = f"r-day-{new}-{n}"
+        taken.add(row_id)
+        out.insert(index, {"id": row_id, "blocks": [_blank_copy(template, old, new, taken)]})
+    return out

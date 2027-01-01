@@ -87,12 +87,7 @@ describe('call sheets in German', () => {
   it('what a selected block shows on the sheet speaks German', async () => {
     render(german(<CallSheetEditor sheetId={SHEET_ID} />))
     await waitFor(() => expect(screen.getByTestId('warnings-panel')).toBeTruthy(), WAIT)
-    const card = await waitFor(() => {
-      const found = document.querySelector('[data-testid="canvas-block"][data-block-id="crew-2026-07-14"]') as HTMLElement
-      expect(found).toBeTruthy()
-      return found
-    }, WAIT)
-    fireEvent.click(card)
+    fireEvent.click(await screen.findByTestId('open-crew-2026-07-14', {}, WAIT))
     const hide = await screen.findByRole('button', { name: 'Telefon von Ben Huber ausblenden' }, WAIT)
     expect(screen.getByText('In dieser Tagesdisposition')).toBeInTheDocument()
     expect(within(screen.getByTestId('crew-data')).getAllByText('Eingeblendet').length).toBeGreaterThan(0)
