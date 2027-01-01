@@ -14,10 +14,11 @@ import { newId, type Block } from './layout-ops'
  * The settings of the call sheet's own blocks (C1): crew table, key times,
  * schedule, locations, hotels, emergency, table — and a flow container's day.
  *
- * Layout settings only: what the block shows and how. The DATA a block is
- * bound to (the people, the times the system knows, the places) and what a
- * person typed over it are the call sheet's, edited under these settings in
- * the call sheet editor (`components/callsheet/bound-data.tsx`).
+ * Used twice. The company's layout designer shows everything. A project's
+ * call sheet is a form (`components/callsheet/sheet-form.tsx`) and passes
+ * `contentOnly`: only what somebody fills in for this production (rows,
+ * times, typed people), not how the block looks. The DATA a block is bound to
+ * and what a person typed over it are in `components/callsheet/bound-data.tsx`.
  */
 
 export const SHEET_BLOCK_TYPES = ['crew_table', 'key_times', 'schedule', 'locations', 'hotels', 'emergency', 'custom_table', 'weather']
@@ -187,32 +188,40 @@ export function SheetBlockSettings({
   readOnly,
   styleSelect,
   dayOptions,
+  contentOnly,
+  hideDay,
 }: {
   block: Block
   set: (key: string, value: unknown) => void
   readOnly: boolean
   styleSelect: (key: string, label: string) => React.ReactNode
   dayOptions?: DayOption[]
+  /** A call sheet's form: fill-in fields only, nothing about the look. */
+  contentOnly?: boolean
+  /** The block sits in a day section, which already says which day it is. */
+  hideDay?: boolean
 }) {
   const t = useT()
   const s = block.settings
   switch (block.type) {
     case 'crew_table':
-      return <CrewTableSettings s={s} set={set} readOnly={readOnly} styleSelect={styleSelect} days={dayOptions} />
+      return <CrewTableSettings s={s} set={set} readOnly={readOnly} styleSelect={styleSelect} days={dayOptions} contentOnly={contentOnly} hideDay={hideDay} />
     case 'key_times':
-      return <KeyTimesSettings s={s} set={set} readOnly={readOnly} days={dayOptions} />
+      return <KeyTimesSettings s={s} set={set} readOnly={readOnly} days={dayOptions} hideDay={hideDay} />
     case 'schedule':
-      return <ScheduleSettings s={s} set={set} readOnly={readOnly} days={dayOptions} />
+      return <ScheduleSettings s={s} set={set} readOnly={readOnly} days={dayOptions} hideDay={hideDay} />
     case 'weather':
+      if (contentOnly && hideDay) return null
       return (
         <section className="space-y-1.5" aria-label={t('dz.block.weather')}>
-          <DayField value={s.day} onChange={(v) => set('day', v)} days={dayOptions} readOnly={readOnly} emptyLabel={t('dz.s.firstDay')} />
-          <p className="text-[11px] text-text-tertiary">{t('dz.s.weatherNote')}</p>
+          {!hideDay && <DayField value={s.day} onChange={(v) => set('day', v)} days={dayOptions} readOnly={readOnly} emptyLabel={t('dz.s.firstDay')} />}
+          {!contentOnly && <p className="text-[11px] text-text-tertiary">{t('dz.s.weatherNote')}</p>}
         </section>
       )
     case 'custom_table':
-      return <CustomTableSettings s={s} set={set} readOnly={readOnly} />
+      return <CustomTableSettings s={s} set={set} readOnly={readOnly} contentOnly={contentOnly} />
     case 'locations':
+      if (contentOnly) return null
       return (
         <section className="space-y-1.5" aria-label={t('dz.s.locations')}>
           <Check label={t('dz.s.qr')} checked={s.show_qr} disabled={readOnly} onChange={(v) => set('show_qr', v)} />
@@ -222,6 +231,7 @@ export function SheetBlockSettings({
         </section>
       )
     case 'hotels':
+      if (contentOnly) return null
       return (
         <section className="space-y-1.5" aria-label={t('dz.s.hotels')}>
           <Check label={t('dz.s.guests')} checked={s.show_guests} disabled={readOnly} onChange={(v) => set('show_guests', v)} />
@@ -229,6 +239,7 @@ export function SheetBlockSettings({
         </section>
       )
     case 'emergency':
+      if (contentOnly) return null
       return (
         <section className="space-y-1.5" aria-label={t('dz.s.emergency')}>
           <Check label={t('dz.s.hospitals')} checked={s.show_hospitals} disabled={readOnly} onChange={(v) => set('show_hospitals', v)} />
@@ -246,7 +257,7 @@ export function ContainerDay({ block, set, readOnly, dayOptions }: { block: Bloc
   return <DayField value={block.settings.day} onChange={(v) => set('day', v)} days={dayOptions} readOnly={readOnly} emptyLabel={t('dz.s.noDay')} />
 }
 
-function CrewTableSettings({ s, set, readOnly, styleSelect, days }: { s: any; set: (k: string, v: unknown) => void; readOnly: boolean; styleSelect: (k: string, l: string) => React.ReactNode; days?: DayOption[] }) {
+function CrewTableSettings({ s, set, readOnly, styleSelect, days, contentOnly, hideDay }: { s: any; set: (k: string, v: unknown) => void; readOnly: boolean; styleSelect: (k: string, l: string) => React.ReactNode; days?: DayOption[]; contentOnly?: boolean; hideDay?: boolean }) {
   const t = useT()
   const columnName = (key: string) => (CREW_COLUMN_KEYS.includes(key) ? t(`dz.s.col.${key}` as MessageKey) : key)
   const columns: { key: string; title: string; visible: boolean; hide: boolean }[] = s.columns ?? []
@@ -255,13 +266,16 @@ function CrewTableSettings({ s, set, readOnly, styleSelect, days }: { s: any; se
   const setManual = (i: number, change: Record<string, unknown>) => set('manual_rows', manual.map((r, j) => (j === i ? { ...r, ...change } : r)))
   return (
     <section className="space-y-2" aria-label={t('dz.s.crewTable')}>
-      <Field label={t('dz.s.people')}>
-        <select className={fieldClass} value={s.bind} disabled={readOnly} onChange={(e) => set('bind', e.target.value)}>
-          <option value="day">{t('dz.s.oneDay')}</option>
-          <option value="all">{t('dz.s.allDays')}</option>
-        </select>
-      </Field>
-      {s.bind === 'day' && <DayField value={s.day} onChange={(v) => set('day', v)} days={days} readOnly={readOnly} emptyLabel={t('dz.s.allDays')} />}
+      {!contentOnly && (
+        <Field label={t('dz.s.people')}>
+          <select className={fieldClass} value={s.bind} disabled={readOnly} onChange={(e) => set('bind', e.target.value)}>
+            <option value="day">{t('dz.s.oneDay')}</option>
+            <option value="all">{t('dz.s.allDays')}</option>
+          </select>
+        </Field>
+      )}
+      {s.bind === 'day' && !hideDay && <DayField value={s.day} onChange={(v) => set('day', v)} days={days} readOnly={readOnly} emptyLabel={t('dz.s.allDays')} />}
+      {!contentOnly && (
       <div className="space-y-1">
         <h4 className="text-xs font-semibold text-text-secondary">{t('dz.b.columns')}</h4>
         {columns.map((c, i) => (
@@ -285,7 +299,8 @@ function CrewTableSettings({ s, set, readOnly, styleSelect, days }: { s: any; se
         ))}
         <p className="text-[11px] text-text-tertiary">{t('dz.s.emptyTitle')}</p>
       </div>
-      <Check label={t('dz.s.groupHeadings')} checked={s.group_headings} disabled={readOnly} onChange={(v) => set('group_headings', v)} />
+      )}
+      {!contentOnly && <Check label={t('dz.s.groupHeadings')} checked={s.group_headings} disabled={readOnly} onChange={(v) => set('group_headings', v)} />}
       <Field label={t('dz.b.hiddenText')}>
         <input className={fieldClass} placeholder={t('dz.s.viaOffice')} value={s.hidden_text ?? ''} disabled={readOnly} onChange={(e) => set('hidden_text', e.target.value)} />
       </Field>
@@ -310,19 +325,19 @@ function CrewTableSettings({ s, set, readOnly, styleSelect, days }: { s: any; se
           </Button>
         )}
       </div>
-      {styleSelect('body_style', t('dz.b.textStyle'))}
-      {styleSelect('head_style', t('dz.b.headStyle'))}
+      {!contentOnly && styleSelect('body_style', t('dz.b.textStyle'))}
+      {!contentOnly && styleSelect('head_style', t('dz.b.headStyle'))}
     </section>
   )
 }
 
-function KeyTimesSettings({ s, set, readOnly, days }: { s: any; set: (k: string, v: unknown) => void; readOnly: boolean; days?: DayOption[] }) {
+function KeyTimesSettings({ s, set, readOnly, days, hideDay }: { s: any; set: (k: string, v: unknown) => void; readOnly: boolean; days?: DayOption[]; hideDay?: boolean }) {
   const t = useT()
   const rows: any[] = s.rows ?? []
   const setRow = (i: number, change: Record<string, unknown>) => set('rows', rows.map((r, j) => (j === i ? { ...r, ...change } : r)))
   return (
     <section className="space-y-2" aria-label={t('dz.s.keyTimes')}>
-      <DayField value={s.day} onChange={(v) => set('day', v)} days={days} readOnly={readOnly} emptyLabel={t('dz.s.firstDay')} />
+      {!hideDay && <DayField value={s.day} onChange={(v) => set('day', v)} days={days} readOnly={readOnly} emptyLabel={t('dz.s.firstDay')} />}
       {rows.map((r, i) => (
         <div key={r.id} className="space-y-1 rounded border border-border p-1.5">
           <input
@@ -358,13 +373,13 @@ function KeyTimesSettings({ s, set, readOnly, days }: { s: any; set: (k: string,
   )
 }
 
-function ScheduleSettings({ s, set, readOnly, days }: { s: any; set: (k: string, v: unknown) => void; readOnly: boolean; days?: DayOption[] }) {
+function ScheduleSettings({ s, set, readOnly, days, hideDay }: { s: any; set: (k: string, v: unknown) => void; readOnly: boolean; days?: DayOption[]; hideDay?: boolean }) {
   const t = useT()
   const rows: any[] = s.rows ?? []
   const setRow = (i: number, change: Record<string, unknown>) => set('rows', rows.map((r, j) => (j === i ? { ...r, ...change } : r)))
   return (
     <section className="space-y-2" aria-label={t('dz.s.schedule')}>
-      <DayField value={s.day} onChange={(v) => set('day', v)} days={days} readOnly={readOnly} emptyLabel={t('dz.s.firstDay')} />
+      {!hideDay && <DayField value={s.day} onChange={(v) => set('day', v)} days={days} readOnly={readOnly} emptyLabel={t('dz.s.firstDay')} />}
       {rows.map((r, i) => (
         <div key={r.id} className="space-y-1 rounded border border-border p-1.5" data-testid="schedule-row">
           <div className="flex items-center gap-1.5">
@@ -393,7 +408,7 @@ function ScheduleSettings({ s, set, readOnly, days }: { s: any; set: (k: string,
   )
 }
 
-function CustomTableSettings({ s, set, readOnly }: { s: any; set: (k: string, v: unknown) => void; readOnly: boolean }) {
+function CustomTableSettings({ s, set, readOnly, contentOnly }: { s: any; set: (k: string, v: unknown) => void; readOnly: boolean; contentOnly?: boolean }) {
   const t = useT()
   const columns: any[] = s.columns ?? []
   const rows: any[] = s.rows ?? []
@@ -413,14 +428,14 @@ function CustomTableSettings({ s, set, readOnly }: { s: any; set: (k: string, v:
       <h4 className="text-xs font-semibold text-text-secondary">{t('dz.b.columns')}</h4>
       {columns.map((c, i) => (
         <div key={c.id} className="flex flex-wrap items-center gap-1">
-          <input aria-label={t('dz.s.colNTitle', { n: i + 1 })} className={cn(fieldClass, 'h-7 w-28')} value={c.title ?? ''} disabled={readOnly} onChange={(e) => setColumn(i, { title: e.target.value })} />
-          <select aria-label={t('dz.s.colNUnit', { n: i + 1 })} className={cn(fieldClass, 'h-7 w-20')} value={c.width?.unit ?? 'fill'} disabled={readOnly} onChange={(e) => setColumn(i, { width: { unit: e.target.value, value: e.target.value === 'fill' ? null : c.width?.value ?? 3 } })}>
+          <input aria-label={t('dz.s.colNTitle', { n: i + 1 })} className={cn(fieldClass, 'h-7', contentOnly ? 'min-w-40 flex-1' : 'w-28')} value={c.title ?? ''} disabled={readOnly} onChange={(e) => setColumn(i, { title: e.target.value })} />
+          {!contentOnly && <select aria-label={t('dz.s.colNUnit', { n: i + 1 })} className={cn(fieldClass, 'h-7 w-20')} value={c.width?.unit ?? 'fill'} disabled={readOnly} onChange={(e) => setColumn(i, { width: { unit: e.target.value, value: e.target.value === 'fill' ? null : c.width?.value ?? 3 } })}>
             <option value="fill">{t('dz.s.unitFill')}</option>
             <option value="cols">{t('dz.s.unitCols')}</option>
             <option value="mm">mm</option>
             <option value="percent">%</option>
-          </select>
-          {c.width?.unit !== 'fill' && (
+          </select>}
+          {!contentOnly && c.width?.unit !== 'fill' && (
             <NumberInput label={t('dz.s.colNWidth', { n: i + 1 })} value={c.width?.value ?? 3} min={1} max={500} disabled={readOnly} className="w-16" onChange={(v) => setColumn(i, { width: { unit: c.width.unit, value: v } })} />
           )}
           <RowButtons index={i} count={columns.length} what="dz.s.what.column" readOnly={readOnly} move={(a, b) => set('columns', moved(columns, a, b))} remove={() => set('columns', columns.filter((_, j) => j !== i))} />
@@ -435,7 +450,7 @@ function CustomTableSettings({ s, set, readOnly }: { s: any; set: (k: string, v:
       {rows.map((r, i) => (
         <div key={r.id} className="flex flex-wrap items-center gap-1" data-testid="table-row">
           {columns.map((c) => (
-            <input key={c.id} aria-label={t('dz.s.cell', { n: i + 1, title: c.title })} className={cn(fieldClass, 'h-7 w-24')} value={r.cells?.[c.id] ?? ''} disabled={readOnly} onChange={(e) => setCell(i, c.id, e.target.value)} />
+            <input key={c.id} aria-label={t('dz.s.cell', { n: i + 1, title: c.title })} className={cn(fieldClass, 'h-7', contentOnly ? 'min-w-32 flex-1' : 'w-24')} value={r.cells?.[c.id] ?? ''} disabled={readOnly} onChange={(e) => setCell(i, c.id, e.target.value)} />
           ))}
           <RowButtons index={i} count={rows.length} what="dz.s.what.row" readOnly={readOnly} move={(a, b) => set('rows', moved(rows, a, b))} remove={() => set('rows', rows.filter((_, j) => j !== i))} />
         </div>

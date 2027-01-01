@@ -72,9 +72,9 @@ async function openEditor() {
 }
 
 function selectBlock(id: string) {
-  const card = document.querySelector(`[data-testid="canvas-block"][data-block-id="${id}"]`) as HTMLElement
-  expect(card).toBeTruthy()
-  fireEvent.click(card)
+  const header = document.querySelector(`[data-testid="open-${id}"]`) as HTMLElement
+  expect(header).toBeTruthy()
+  if (header.getAttribute('aria-expanded') !== 'true') fireEvent.click(header)
 }
 
 const lastPost = (path: string) => [...stub.calls.posts].reverse().find((p) => p.path === path)
@@ -177,7 +177,7 @@ describe('the editor', () => {
     await openEditor()
     const panel = screen.getByTestId('warnings-panel')
     for (const warning of fixtures.resolved.warnings) expect(panel.textContent).toContain(warning.message)
-    const jumps = within(panel).getAllByRole('button', { name: 'Show the block' })
+    const jumps = within(panel).getAllByRole('button', { name: 'Show the section' })
     fireEvent.click(jumps[jumps.length - 1]) // the hospital: the emergency block
     await waitFor(() => expect(screen.getByTestId('emergency-data')).toBeTruthy(), WAIT)
     expect(screen.getByTestId('emergency-data').textContent).toContain('not verified')
@@ -378,13 +378,19 @@ describe('the editor', () => {
     vi.unstubAllGlobals()
   })
 
-  it('a release waits for unsaved layout changes and says why', async () => {
+  it('a release waits for unsaved entries and says why; Save sends them and frees it', async () => {
     await openEditor()
-    selectBlock('notes')
-    // Any layout edit makes the editor dirty: the release button says so.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0])
-    await waitFor(() => expect(screen.getByText('Save the layout first: a release prints the saved sheet.')).toBeTruthy(), WAIT)
+    selectBlock('sched-2026-07-14')
+    fireEvent.click(screen.getByRole('button', { name: 'Add a row' }))
+    fireEvent.change(screen.getByLabelText('Schedule row 1 activity'), { target: { value: 'Set up lights' } })
+    expect(screen.getByText('Save your entries first: a release prints the saved call sheet.')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Release revision 1' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(stub.calls.puts.length).toBe(1), WAIT)
+    expect(stub.calls.puts[0].path).toBe(`/call-sheets/${SHEET_ID}/rows`)
+    expect(JSON.stringify(stub.calls.puts[0].body)).toContain('Set up lights')
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Release revision 1' }) as HTMLButtonElement).disabled).toBe(false), WAIT)
+    expect(screen.getByTestId('dirty-mark').textContent).toBe('Everything is saved')
   })
 
   it('is read-only without the edit permission, and says why', async () => {
@@ -528,5 +534,81 @@ describe('weather (C2)', () => {
     fireEvent.change(outlook, { target: { value: '2' } })
     await waitFor(() => expect(stub.calls.puts.at(-1)!.body.settings.outlook_days).toBe(2), WAIT)
     await waitFor(() => expect(outlook.value).toBe('2'), WAIT)
+  })
+})
+
+describe('the call sheet as a form (no layout editing in a project)', () => {
+  const sectionIds = () => Array.from(document.querySelectorAll('[data-testid^="section-"]')).map((e) => e.getAttribute('data-testid')!.slice('section-'.length))
+  const savedRows = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(stub.calls.puts.length).toBeGreaterThan(0), WAIT)
+    return stub.calls.puts[stub.calls.puts.length - 1].body
+  }
+  const idsOf = (rows: any[]): string[] => rows.flatMap((r) => r.blocks.flatMap((b: any) => [b.id, ...idsOf(b.rows ?? [])]))
+
+  it('lists the sections in the order they print, with no palette, canvas or page settings', async () => {
+    await openEditor()
+    const printed = idsOf(fixtures.created.rows).filter((id) => !id.startsWith('day-'))
+    expect(sectionIds()).toEqual(printed)
+    expect(screen.getByTestId('group-day-2026-07-14').querySelector('h3')!.textContent).toContain('14 Jul')
+    expect(screen.queryByTestId('canvas')).toBeNull()
+    expect(screen.queryByTestId('palette-free_text')).toBeNull()
+    expect(screen.queryByTestId('page-settings')).toBeNull()
+    selectBlock('crew-2026-07-14')
+    expect(screen.queryByRole('button', { name: /move up|narrower/i })).toBeNull()
+    expect(screen.queryByText('Text style')).toBeNull()
+    expect(screen.queryByText('Columns')).toBeNull()
+  })
+
+  it('adds a text section at the end, says it is empty, and takes it off again', async () => {
+    await openEditor()
+    fireEvent.click(screen.getByRole('button', { name: 'Add a text section' }))
+    const ids = sectionIds()
+    const added = ids[ids.length - 1]
+    expect(added).toMatch(/^extra/)
+    expect(screen.getByTestId(`section-${added}`).textContent).toContain('Empty')
+    const body = await savedRows()
+    expect(body.rows[body.rows.length - 1].blocks[0]).toMatchObject({ id: added, type: 'free_text' })
+    await waitFor(() => expect(screen.getByTestId('dirty-mark').textContent).toBe('Everything is saved'), WAIT)
+    fireEvent.click(within(screen.getByTestId(`section-${added}`)).getByRole('button', { name: 'Remove from this call sheet' }))
+    expect(sectionIds()).not.toContain(added)
+  })
+
+  it('adds weather to every day of a sheet that has none', async () => {
+    const strip = (rows: any[]): any[] =>
+      rows
+        .map((r) => ({ ...r, blocks: r.blocks.filter((b: any) => b.type !== 'weather').map((b: any) => (b.rows ? { ...b, rows: strip(b.rows) } : b)) }))
+        .filter((r) => r.blocks.length > 0)
+    stub.state.sheet = { ...stub.state.sheet, rows: strip(stub.state.sheet.rows) }
+    await openEditor()
+    expect(sectionIds().some((id) => id.startsWith('weather'))).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Add weather' }))
+    const body = await savedRows()
+    const day = body.rows.flatMap((r: any) => r.blocks).find((b: any) => b.id === 'day-2026-07-14')
+    expect(day.rows.map((r: any) => r.blocks[0].type)).toEqual(['key_times', 'weather', 'crew_table', 'schedule'])
+    expect(day.rows[1].blocks[0].settings.day).toBe('2026-07-14')
+    expect(screen.queryByRole('button', { name: 'Add weather' })).toBeNull()
+  })
+
+  it('saves what was typed before it changes the days', async () => {
+    await openEditor()
+    selectBlock('sched-2026-07-14')
+    fireEvent.click(screen.getByRole('button', { name: 'Add a row' }))
+    fireEvent.click(screen.getByLabelText('Day Wed 15 Jul'))
+    fireEvent.click(screen.getByRole('button', { name: 'Use these days' }))
+    await waitFor(() => expect(stub.calls.patches.length).toBe(1), WAIT)
+    const put = stub.api.put.mock.invocationCallOrder[0]
+    expect(put).toBeLessThan(stub.api.patch.mock.invocationCallOrder[0])
+    expect(stub.calls.patches[0].body.days).toContain('2026-07-14')
+  })
+
+  it('offers to remove the section of a day that left the sheet', async () => {
+    const day = stub.state.sheet.days[stub.state.sheet.days.length - 1]
+    stub.state.sheet = { ...stub.state.sheet, days: stub.state.sheet.days.slice(0, -1) }
+    await openEditor()
+    const group = screen.getByTestId(`group-day-${day}`)
+    expect(group.textContent).toContain('This day is no longer on the call sheet.')
+    fireEvent.click(within(group).getByRole('button', { name: 'Remove this day’s section' }))
+    expect(screen.queryByTestId(`group-day-${day}`)).toBeNull()
   })
 })

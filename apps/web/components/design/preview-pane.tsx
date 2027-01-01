@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { FileText, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { useT } from '@/components/shared/i18n-provider'
 import { designApi, errorText, SAMPLE_SIZES, type PreviewBody, type SampleSize } from './design-api'
 
@@ -26,6 +27,16 @@ function frameWidthPx(page: { size?: string; orientation?: string } | undefined)
   return Math.ceil(((mm + 14) * 96) / 25.4)
 }
 
+/** What something drawn over the page needs to know about it. */
+export interface PageOnScreen {
+  /** The rendered page's document, to measure where things are. */
+  doc: Document
+  /** Screen pixels per page pixel. */
+  scale: number
+  /** The box the page scrolls in. */
+  box: HTMLDivElement
+}
+
 /**
  * The preview: the BACKEND's HTML in a sandboxed iframe (D1, SCOPE §7.3).
  *
@@ -36,6 +47,11 @@ function frameWidthPx(page: { size?: string; orientation?: string } | undefined)
  * same-origin access: the page is something to look at, nothing else.
  *
  * While a render fails, the last good page stays and the sentence says why.
+ *
+ * With an `overlay` (the call sheet's added sections are placed on the page),
+ * the frame is as tall as the page and the box around it scrolls, so what is
+ * drawn over it stays put. The frame is then same-origin so it can be
+ * measured; it still runs no script (no `allow-scripts`).
  */
 export function PreviewPane({
   body,
@@ -44,6 +60,8 @@ export function PreviewPane({
   showSampleSize = true,
   source = DESIGN_SOURCE,
   refreshToken,
+  overlay,
+  saidElsewhere = [],
 }: {
   /** What to render, without the sample size; null = nothing to show yet. */
   body: Omit<PreviewBody, 'sample_size'> | null
@@ -54,6 +72,9 @@ export function PreviewPane({
   /** A change of the data behind the page (an override, a strip edit): the
    *  same layout renders again. Not sent; only asks. */
   refreshToken?: string | number
+  overlay?: (page: PageOnScreen) => React.ReactNode
+  /** Warnings the screen already shows above; not repeated here. */
+  saidElsewhere?: string[]
 }) {
   const t = useT()
   const [html, setHtml] = React.useState<string | null>(null)
@@ -78,6 +99,22 @@ export function PreviewPane({
     return () => observer.disconnect()
   }, [])
   const scale = Math.min(1, size.width / frameWidth)
+  const frame = React.useRef<HTMLIFrameElement>(null)
+  const [page, setPage] = React.useState<{ doc: Document; height: number; html: string | null } | null>(null)
+  // The string the frame is loading, for the load that follows.
+  const loadingHtml = React.useRef<string | null>(null)
+  loadingHtml.current = html
+  const measure = React.useCallback(() => {
+    const doc = frame.current?.contentDocument
+    const sheet = doc?.querySelector('.sheet')
+    if (!doc || !sheet) return
+    // The sheet, not the document: a document is never shorter than its frame.
+    const shown = loadingHtml.current
+    const tall = () => Math.ceil(sheet.getBoundingClientRect().bottom + 24)
+    setPage({ doc, height: tall(), html: shown })
+    // Fonts arrive after the load and move things.
+    void doc.fonts?.ready.then(() => setPage((before) => (before && before.doc === doc && before.height !== tall() ? { doc, height: tall(), html: shown } : before)))
+  }, [])
 
   const request = React.useMemo(
     () => (body ? ({ ...body, sample_size: sampleSize } as PreviewBody) : null),
@@ -110,6 +147,8 @@ export function PreviewPane({
     // `key` stands for `request`: a new object with the same content is no change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+
+  const fresh = warnings.filter((w) => !saidElsewhere.includes(w))
 
   const openPdf = async () => {
     if (!request) return
@@ -182,30 +221,48 @@ export function PreviewPane({
           {pdfError}
         </p>
       )}
-      {warnings.length > 0 && (
+      {fresh.length > 0 && (
         <ul className="space-y-0.5 text-xs text-status-warning">
-          {warnings.map((w) => (
+          {fresh.map((w) => (
             <li key={w}>{w}</li>
           ))}
         </ul>
       )}
-      <div ref={box} className="relative min-h-[480px] flex-1 overflow-hidden rounded border border-border bg-[#E5E7EB]">
+      <div
+        ref={box}
+        data-testid="preview-box"
+        className={cn(
+          'relative min-h-[480px] flex-1 rounded border border-border bg-[#E5E7EB]',
+          overlay ? 'overflow-y-auto overflow-x-hidden' : 'overflow-hidden',
+        )}
+      >
         {html !== null ? (
           // Laid out at a sheet's width and scaled down to the column, so a
           // whole A4 line is visible rather than its left two thirds.
-          <iframe
-          data-document
-            title={t('dz.p.frame')}
-            sandbox=""
-            srcDoc={html}
-            className="absolute left-0 top-0 border-0 bg-transparent"
-            style={{
-              width: frameWidth,
-              height: size.height / scale,
-              transform: `scale(${scale})`,
-              transformOrigin: 'top left',
-            }}
-          />
+          <div
+            className={overlay ? 'relative overflow-hidden' : undefined}
+            style={overlay ? { width: frameWidth * scale, height: (page?.height ?? size.height / scale) * scale } : undefined}
+          >
+            <iframe
+              // A new frame when it changes: the sandbox applies on load only.
+              key={overlay ? 'measured' : 'plain'}
+              ref={frame}
+              data-document
+              title={t('dz.p.frame')}
+              sandbox={overlay ? 'allow-same-origin' : ''}
+              srcDoc={html}
+              onLoad={overlay ? measure : undefined}
+              // Under an overlay the box scrolls, never the frame.
+              className={cn('absolute left-0 top-0 border-0 bg-transparent', overlay && 'pointer-events-none')}
+              style={{
+                width: frameWidth,
+                height: overlay ? (page?.height ?? size.height / scale) : size.height / scale,
+                transform: `scale(${scale})`,
+                transformOrigin: 'top left',
+              }}
+            />
+            {overlay && page && page.html === html && box.current && overlay({ doc: page.doc, scale, box: box.current })}
+          </div>
         ) : (
           <div className="flex h-full min-h-[240px] items-center justify-center text-xs text-text-tertiary">
             {body ? t('dz.p.loading') : t('dz.p.nothing')}

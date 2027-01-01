@@ -9,7 +9,7 @@ import type { MessageKey } from '@/lib/i18n/keys'
 import { blockLabel, styleLabel } from './words'
 import { ColourChoice, Field, NumberInput, fieldClass } from './fields'
 import { RichTextEditor } from './rich-text'
-import { ContainerDay, SHEET_BLOCK_TYPES, SheetBlockSettings, type DayOption } from './sheet-block-settings'
+import { ContainerDay, SHEET_BLOCK_TYPES, SheetBlockSettings } from './sheet-block-settings'
 import {
   containerMode,
   convertWidth,
@@ -89,7 +89,6 @@ export function BlockSettings({
   readOnly,
   automaticTitle,
   actions,
-  dayOptions,
 }: {
   block: Block
   location: Location
@@ -100,8 +99,6 @@ export function BlockSettings({
   readOnly: boolean
   automaticTitle: string
   actions: SettingsActions
-  /** C1: the call sheet's days, for blocks bound to a day. */
-  dayOptions?: DayOption[]
 }) {
   const t = useT()
   const info = catalog.blocks.find((b) => b.type === block.type)
@@ -348,9 +345,9 @@ export function BlockSettings({
       )}
       {block.type === 'contacts_table' && <ContactsSettings block={block} set={set} readOnly={readOnly} styleSelect={styleSelect} />}
       {SHEET_BLOCK_TYPES.includes(block.type) && (
-        <SheetBlockSettings block={block} set={set} readOnly={readOnly} styleSelect={styleSelect} dayOptions={dayOptions} />
+        <SheetBlockSettings block={block} set={set} readOnly={readOnly} styleSelect={styleSelect} />
       )}
-      {isContainer(block) && !free && <ContainerDay block={block} set={set} readOnly={readOnly} dayOptions={dayOptions} />}
+      {isContainer(block) && !free && <ContainerDay block={block} set={set} readOnly={readOnly} />}
       {isContainer(block) && <ContainerSettings block={block} set={set} readOnly={readOnly} actions={actions} />}
 
       {/* ── The four colours a block may change, and nothing else ── */}
@@ -456,20 +453,23 @@ function LogoChoice({
   )
 }
 
-function HeaderSettings({
+export function HeaderSettings({
   block,
   set,
   readOnly,
   assets,
   actions,
   styleSelect,
+  contentOnly,
 }: {
   block: Block
   set: (key: string, value: unknown) => void
   readOnly: boolean
   assets: AssetResponse[]
-  actions: SettingsActions
+  actions: Pick<SettingsActions, 'pickImage'>
   styleSelect: (key: string, label: string) => React.ReactNode
+  /** A call sheet's form: the logos, the subtitle and the contacts, not where they sit. */
+  contentOnly?: boolean
 }) {
   const t = useT()
   const s = block.settings
@@ -480,15 +480,17 @@ function HeaderSettings({
   return (
     <section className="space-y-2" aria-label={t('dz.b.header')}>
       <LogoChoice label={t('dz.b.logo')} logo={s.logo} allowBranding assets={assets} readOnly={readOnly} pick={actions.pickImage} onChange={(v) => set('logo', v)} />
-      <Field label={t('dz.b.logoPosition')}>
-        <select className={fieldClass} value={s.logo_position} disabled={readOnly} onChange={(e) => set('logo_position', e.target.value)}>
-          {POSITIONS.map((p) => (
-            <option key={p.value} value={p.value}>
-              {t(p.label)}
-            </option>
-          ))}
-        </select>
-      </Field>
+      {!contentOnly && (
+        <Field label={t('dz.b.logoPosition')}>
+          <select className={fieldClass} value={s.logo_position} disabled={readOnly} onChange={(e) => set('logo_position', e.target.value)}>
+            {POSITIONS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {t(p.label)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <LogoChoice
         label={t('dz.b.secondLogo')}
         logo={s.second_logo}
@@ -498,18 +500,22 @@ function HeaderSettings({
         pick={actions.pickImage}
         onChange={(v) => set('second_logo', v)}
       />
-      <Field label={t('dz.b.secondLogoPosition')}>
-        <select className={fieldClass} value={s.second_logo_position} disabled={readOnly} onChange={(e) => set('second_logo_position', e.target.value)}>
-          {POSITIONS.map((p) => (
-            <option key={p.value} value={p.value}>
-              {t(p.label)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={t('dz.b.logoHeightMm')}>
-        <NumberInput label={t('dz.b.logoHeight')} value={s.logo_height_mm} min={5} max={60} disabled={readOnly} onChange={(v) => set('logo_height_mm', v)} />
-      </Field>
+      {!contentOnly && (
+        <>
+          <Field label={t('dz.b.secondLogoPosition')}>
+            <select className={fieldClass} value={s.second_logo_position} disabled={readOnly} onChange={(e) => set('second_logo_position', e.target.value)}>
+              {POSITIONS.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {t(p.label)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t('dz.b.logoHeightMm')}>
+            <NumberInput label={t('dz.b.logoHeight')} value={s.logo_height_mm} min={5} max={60} disabled={readOnly} onChange={(v) => set('logo_height_mm', v)} />
+          </Field>
+        </>
+      )}
       <Field label={subtitle.source === 'manual' ? t('dz.b.subtitleEdited') : t('dz.b.subtitleAuto')} hint={t('dz.b.subtitleHint')}>
         <input
           className={fieldClass}
@@ -553,9 +559,9 @@ function HeaderSettings({
             <p className="text-[11px] text-text-tertiary">{t('dz.b.maxContacts')}</p>
           ))}
       </div>
-      {styleSelect('title_style', t('dz.b.titleStyle'))}
-      {styleSelect('subtitle_style', t('dz.b.subtitleStyle'))}
-      {styleSelect('contact_style', t('dz.b.contactsStyle'))}
+      {!contentOnly && styleSelect('title_style', t('dz.b.titleStyle'))}
+      {!contentOnly && styleSelect('subtitle_style', t('dz.b.subtitleStyle'))}
+      {!contentOnly && styleSelect('contact_style', t('dz.b.contactsStyle'))}
     </section>
   )
 }
