@@ -551,8 +551,9 @@ def test_overtime_night_and_weekend_switch_on_their_own_in_every_combination(ove
 
 def test_a_sunday_on_a_project_without_weekend_rates_is_charged_as_ordinary_overtime(pg_client, pg_db, world, crew):
     _settings(pg_client, world, crew, charge_weekend=False)
-    _put(pg_client, world, crew, "anna", JUL(5), "08:00:00", "21:00:00", brk=0)  # Sunday, 13 h on a 10 h day
-    sheet = _make_sheet(pg_client, world, crew)
+    _strip(pg_db, world, crew, "dora", "Dora Sonntag", JUL(12))
+    _put(pg_client, world, crew, "dora", JUL(12), "08:00:00", "21:00:00", brk=0)  # Sunday, 13 h on a 10 h day
+    sheet = _make_sheet(pg_client, world, crew, stop=None)
     assert [(c["kind"], c["surcharge_percent"], c["amount"]) for c in sheet["charges"]] == [
         ("overtime", "50.00", "270.00"), ("overtime", "100.00", "180.00"),
     ]
