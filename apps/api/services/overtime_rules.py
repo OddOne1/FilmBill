@@ -3,7 +3,8 @@
 `region_packs/overtime/<country>.yaml` holds the numbers the law (or a
 collective agreement) sets: daily limit, surcharges, rest day, public
 holidays. A file may also say that the surcharge rises after the first hours of
-overtime, and that overtime worked at night costs more.
+overtime, and add surcharges for night, Saturday, Sunday and holiday work that
+apply to the normal hours too.
 **No `if country == "AT"` anywhere**: a company's country picks the
 file whose `countries:` lists it. A sheet keeps `RuleSet.as_dict()` as it was
 when the sheet was made, so editing a file never changes an approved sheet.
@@ -22,7 +23,19 @@ import yaml
 
 DIRECTORY = Path(__file__).resolve().parents[1] / "region_packs" / "overtime"
 
-NORMAL, REST_DAY, HOLIDAY = "weekday", "rest_day", "holiday"
+NORMAL, SATURDAY, REST_DAY, HOLIDAY = "weekday", "saturday", "rest_day", "holiday"
+
+#: What a portion (a sheet line) charges. OVERTIME is the hour **and** its
+#: surcharge; the other three are a surcharge on top of hours the day rate
+#: already pays.
+OVERTIME, NIGHT_HOURS, SATURDAY_HOURS, REST_DAY_PAY = "overtime", "night", "saturday", "day"
+
+#: Fields of a rules file that only mean something together.
+_GROUPS = (
+    ("overtime_first_minutes", "overtime_later_surcharge_percent"),
+    ("night_start", "night_end", "night_overtime_surcharge_percent"),
+    ("saturday_weekday", "saturday_after_minutes", "saturday_from", "saturday_surcharge_percent"),
+)
 
 
 class RulesError(ValueError):
@@ -50,6 +63,17 @@ class RuleSet:
     night_start: Optional[str] = None
     night_end: Optional[str] = None
     night_overtime_surcharge_percent: Optional[Decimal] = None
+    #: Night hours inside the normal day; and those of a night that begins on a
+    #: Saturday, Sunday or holiday. None = only overtime has a night rule.
+    night_surcharge_percent: Optional[Decimal] = None
+    night_weekend_surcharge_percent: Optional[Decimal] = None
+    #: Saturday: the surcharge applies from this many worked minutes, and from this time at the latest.
+    saturday_weekday: Optional[int] = None
+    saturday_after_minutes: Optional[int] = None
+    saturday_from: Optional[str] = None
+    saturday_surcharge_percent: Optional[Decimal] = None
+    #: Sunday and holiday: a surcharge on the whole day rate; None = none.
+    rest_day_rate_surcharge_percent: Optional[Decimal] = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -62,6 +86,11 @@ class RuleSet:
             "overtime_later_surcharge_percent": _text(self.overtime_later_surcharge_percent),
             "night_start": self.night_start, "night_end": self.night_end,
             "night_overtime_surcharge_percent": _text(self.night_overtime_surcharge_percent),
+            "night_surcharge_percent": _text(self.night_surcharge_percent),
+            "night_weekend_surcharge_percent": _text(self.night_weekend_surcharge_percent),
+            "saturday_weekday": self.saturday_weekday, "saturday_after_minutes": self.saturday_after_minutes,
+            "saturday_from": self.saturday_from, "saturday_surcharge_percent": _text(self.saturday_surcharge_percent),
+            "rest_day_rate_surcharge_percent": _text(self.rest_day_rate_surcharge_percent),
         }
 
 
@@ -99,10 +128,11 @@ def _load(path: Path) -> RuleSet:
     try:
         raw = yaml.safe_load(path.read_text()) or {}
         # Half a rule is a mistake in the file, not "no rule".
-        for group in (("overtime_first_minutes", "overtime_later_surcharge_percent"),
-                      ("night_start", "night_end", "night_overtime_surcharge_percent")):
+        for group in _GROUPS:
             if len({raw.get(key) is None for key in group}) > 1:
                 raise ValueError(f"{', '.join(group)} belong together")
+        if raw.get("night_start") is None and any(raw.get(k) is not None for k in ("night_surcharge_percent", "night_weekend_surcharge_percent")):
+            raise ValueError("a night surcharge needs night_start and night_end")
         return RuleSet(
             pack=path.stem,
             name=str(raw["name"]),
@@ -121,6 +151,13 @@ def _load(path: Path) -> RuleSet:
             night_start=_clock(raw.get("night_start")),
             night_end=_clock(raw.get("night_end")),
             night_overtime_surcharge_percent=_percent(raw.get("night_overtime_surcharge_percent")),
+            night_surcharge_percent=_percent(raw.get("night_surcharge_percent")),
+            night_weekend_surcharge_percent=_percent(raw.get("night_weekend_surcharge_percent")),
+            saturday_weekday=None if raw.get("saturday_weekday") is None else int(raw["saturday_weekday"]),
+            saturday_after_minutes=None if raw.get("saturday_after_minutes") is None else int(raw["saturday_after_minutes"]),
+            saturday_from=_clock(raw.get("saturday_from")),
+            saturday_surcharge_percent=_percent(raw.get("saturday_surcharge_percent")),
+            rest_day_rate_surcharge_percent=_percent(raw.get("rest_day_rate_surcharge_percent")),
         )
     except (KeyError, TypeError, ValueError, yaml.YAMLError) as error:
         raise RulesError(f"{path.name}: the overtime rules cannot be read ({error}).") from None
@@ -149,45 +186,106 @@ def is_holiday(rules: RuleSet, day: date) -> bool:
 def day_kind(rules: RuleSet, day: date) -> str:
     if is_holiday(rules, day):
         return HOLIDAY
-    return REST_DAY if day.weekday() == rules.rest_weekday else NORMAL
+    if day.weekday() == rules.rest_weekday:
+        return REST_DAY
+    return SATURDAY if day.weekday() == rules.saturday_weekday else NORMAL
+
+
+def _minute(clock: str) -> int:
+    return int(clock[:2]) * 60 + int(clock[3:])
 
 
 def is_night(rules: RuleSet, clock_minute: int) -> bool:
     """Does the minute that starts `clock_minute` minutes after a midnight fall in the night window?"""
     if rules.night_start is None:
         return False
-    start, end = (int(t[:2]) * 60 + int(t[3:]) for t in (rules.night_start, rules.night_end))
+    start, end = _minute(rules.night_start), _minute(rules.night_end)
     minute = clock_minute % (24 * 60)
     return start <= minute < end if start < end else minute >= start or minute < end
 
 
-def overtime_portions(
-    rules: RuleSet, day: date, *, end: time, worked_minutes: int, base_minutes: int, overtime_minutes: int,
-    agreed_factor: Decimal,
-) -> tuple[str, list[tuple[Decimal, int]]]:
-    """(day kind, [(surcharge in percent, minutes)]) for one person's overtime on one day.
+def _weekend_night(rules: RuleSet, day: date, minute: int) -> bool:
+    """Is this night minute (counted from `day`'s midnight) part of a night that began on a weekend or holiday?
 
-    * The overtime is the **last** `overtime_minutes` of the shift, counted back
-      from `end`. The break has no time of its own, so it counts as taken before.
-    * The first step counts from the **project's** daily hours (`base_minutes`),
-      not from the rules' normal day (Mathias, 2027-01-01): with a 10 h project
-      day, the 11th and 12th hour take the first step.
-    * Each minute takes the largest of: its step, the night surcharge, the rest
-      day's on a Sunday or holiday, and the project's agreed factor.
+    A night belongs to the evening it starts on: Sunday 02:00 is Saturday's
+    night, Monday 05:00 is Sunday's.
+    """
+    evening = day + timedelta(days=minute // (24 * 60))
+    if minute % (24 * 60) < _minute(rules.night_end):
+        evening -= timedelta(days=1)
+    return day_kind(rules, evening) != NORMAL
+
+
+def charge_portions(
+    rules: RuleSet, day: date, *, start: time, end: time, worked_minutes: int, base_minutes: int,
+    overtime_minutes: int, agreed_factor: Decimal, overtime: bool = True, night: bool = True, weekend: bool = True,
+) -> tuple[str, list[tuple[str, Decimal, int]]]:
+    """(day kind, [(what, surcharge in percent, minutes)]) for one person's day.
+
+    `overtime_minutes` is what is still to be charged as overtime; `overtime`,
+    `night` and `weekend` are the project's three switches.
+
+    * Overtime is the **last** part of the shift, counted back from `end`, and
+      the normal hours run forward from `start`: the break has no time of its
+      own, so it counts as taken between the two.
+    * The first overtime step counts from the **project's** daily hours
+      (`base_minutes`), not from the rules' normal day (Mathias, 2027-01-01):
+      with a 10 h project day, the 11th and 12th hour take the first step.
+    * An overtime minute takes the largest of: its step, the night surcharge,
+      the Saturday or rest day's, and the project's agreed factor.
+    * A normal minute takes at most one surcharge, the larger of night and
+      Saturday. A Sunday or holiday adds a surcharge on the whole day rate
+      (`day`, minutes = the project's daily hours), beside any night hours.
+    * Hours beyond the daily hours that are not charged as overtime (all-in)
+      are surcharged like normal hours.
+    * `day`, the date the shift started on, decides Saturday, Sunday and holiday.
     """
     kind = day_kind(rules, day)
+    found: dict[tuple[str, Decimal], int] = {}
+
+    def add(what: str, percent: Decimal, minutes: int = 1) -> None:
+        found[(what, percent)] = found.get((what, percent), 0) + minutes
+
+    rest_day = kind in (REST_DAY, HOLIDAY)
+    first = start.hour * 60 + start.minute
+    last = end.hour * 60 + end.minute
+    if last <= first:
+        last += 24 * 60
+    saturday = weekend and kind == SATURDAY
+
+    def on_saturday(index: int, minute: int) -> bool:
+        """`index` = which worked minute of the day, `minute` = its time from `day`'s midnight."""
+        return saturday and (index >= rules.saturday_after_minutes or _minute(rules.saturday_from) <= minute < 24 * 60)
+
+    charged = max(overtime_minutes, 0) if overtime else 0
     floor = max((Decimal(agreed_factor) - 1) * 100, Decimal(0))
-    if kind != NORMAL:
+    if weekend and rest_day:
         floor = max(floor, rules.rest_day_surcharge_percent)
-    end_minute = end.hour * 60 + end.minute
-    found: dict[Decimal, int] = {}
-    for i in range(overtime_minutes):
+    for i in range(charged):
+        index, minute = worked_minutes - charged + i, last - charged + i
         # Which overtime minute of the day this is: earlier ones may already be on a TT1 quote.
-        nth = worked_minutes - base_minutes - overtime_minutes + i
+        nth = index - base_minutes
         later = rules.overtime_first_minutes is not None and nth >= rules.overtime_first_minutes
         percent = rules.overtime_later_surcharge_percent if later else rules.overtime_surcharge_percent
-        if is_night(rules, end_minute - overtime_minutes + i):
+        if night and is_night(rules, minute):
             percent = max(percent, rules.night_overtime_surcharge_percent)
-        percent = max(percent, floor)
-        found[percent] = found.get(percent, 0) + 1
-    return kind, sorted(found.items())
+        if on_saturday(index, minute):
+            percent = max(percent, rules.saturday_surcharge_percent)
+        add(OVERTIME, max(percent, floor))
+
+    normal = min(worked_minutes, base_minutes) if overtime else worked_minutes
+    for i in range(normal):
+        minute = first + i
+        what, percent = None, Decimal(0)
+        if night and rules.night_surcharge_percent is not None and is_night(rules, minute):
+            what, percent = NIGHT_HOURS, rules.night_surcharge_percent
+            if weekend and rules.night_weekend_surcharge_percent is not None and _weekend_night(rules, day, minute):
+                percent = rules.night_weekend_surcharge_percent
+        if on_saturday(i, minute) and rules.saturday_surcharge_percent > percent:
+            what, percent = SATURDAY_HOURS, rules.saturday_surcharge_percent
+        if what is not None and percent > 0:
+            add(what, percent)
+
+    if weekend and rest_day and rules.rest_day_rate_surcharge_percent:
+        add(REST_DAY_PAY, rules.rest_day_rate_surcharge_percent, base_minutes)
+    return kind, [(what, percent, minutes) for (what, percent), minutes in sorted(found.items())]

@@ -30,7 +30,7 @@ from apps.api.models.audit import AuditEvent
 from apps.api.models.catalog import Item, ItemRate
 from apps.api.models.document import Document, DocumentLine
 from apps.api.models.overtime_sheet import OvertimeSheet, OvertimeSheetLine
-from apps.api.models.project import ProjectBlock
+from apps.api.models.project import Project, ProjectBlock
 from apps.api.models.time_entry import TimeEntry
 from apps.api.services import time_tracking_service as service
 
@@ -279,17 +279,23 @@ def test_the_rules_come_from_the_file_of_the_companys_country_and_easter_moves_t
     assert rules.day_kind(at, date(2026, 7, 12)) == "rest_day" and rules.day_kind(at, date(2026, 7, 13)) == "weekday"
 
 
-def _portions(pack, start, end, *, day=date(2026, 7, 13), base=8, brk=0, factor="1"):
-    """What a shift of `base` normal project hours costs; 2026-07-13 is a Monday."""
+def _charged(pack, start, end, *, day=date(2026, 7, 13), base=8, brk=0, factor="1", **switch):
+    """(day kind, [(what, percent, minutes)]) for one shift; 2026-07-13 is a Monday."""
     from apps.api.services import overtime_rules as rules
 
     first, last = time.fromisoformat(start), time.fromisoformat(end)
     worked = service.worked_minutes(first, last, brk)
-    kind, found = rules.overtime_portions(
-        rules.rules_for_country(pack), day, end=last, worked_minutes=worked, base_minutes=base * 60,
-        overtime_minutes=worked - base * 60, agreed_factor=Decimal(factor),
+    kind, found = rules.charge_portions(
+        rules.rules_for_country(pack), day, start=first, end=last, worked_minutes=worked, base_minutes=base * 60,
+        overtime_minutes=max(0, worked - base * 60), agreed_factor=Decimal(factor), **switch,
     )
-    return kind, [(int(percent), minutes) for percent, minutes in found]
+    return kind, [(what, int(percent), minutes) for what, percent, minutes in found]
+
+
+def _portions(pack, start, end, **more):
+    """Only the overtime part."""
+    kind, found = _charged(pack, start, end, **more)
+    return kind, [(percent, minutes) for what, percent, minutes in found if what == "overtime"]
 
 
 def test_the_first_two_overtime_hours_are_50_percent_and_the_rest_100():
@@ -309,10 +315,10 @@ def test_overtime_already_offered_on_an_old_quote_has_used_up_the_first_step():
     from apps.api.services import overtime_rules as rules
 
     # 11 h on an 8 h day, the first 2.5 h already quoted: the open half hour is the third hour.
-    assert rules.overtime_portions(
-        rules.rules_for_country("AT"), date(2026, 7, 13), end=time(19), worked_minutes=660, base_minutes=480,
-        overtime_minutes=30, agreed_factor=Decimal(1),
-    ) == ("weekday", [(Decimal(100), 30)])
+    assert rules.charge_portions(
+        rules.rules_for_country("AT"), date(2026, 7, 13), start=time(8), end=time(19), worked_minutes=660,
+        base_minutes=480, overtime_minutes=30, agreed_factor=Decimal(1),
+    ) == ("weekday", [("overtime", Decimal(100), 30)])
 
 
 @pytest.mark.parametrize("start,end,expected", [
@@ -332,6 +338,39 @@ def test_the_surcharge_is_the_larger_of_the_law_and_the_agreed_factor():
     assert _portions("AT", "08:00", "18:00", day=sunday) == ("rest_day", [(100, 120)])           # the rest day pays more
     assert _portions("DE", "14:00", "00:00") == ("weekday", [(0, 120)])                          # no statutory surcharge, no night rule
     assert _portions("DE", "08:00", "19:00", factor="1.5") == ("weekday", [(50, 180)])
+
+
+SAT, SUN, TUE = date(2026, 7, 11), date(2026, 7, 12), date(2026, 7, 14)
+
+
+def test_saturday_is_100_percent_from_the_5th_hour_and_from_15_at_the_latest():
+    # 08:00-19:00 on an 8 h day: normal hours from the 5th one (12:00-16:00), all overtime.
+    assert _charged("AT", "08:00", "19:00", day=SAT) == ("saturday", [("overtime", 100, 180), ("saturday", 100, 240)])
+    # 14:00-19:00 is only 5 hours, but everything from 15:00 counts.
+    assert _charged("AT", "14:00", "19:00", day=SAT) == ("saturday", [("saturday", 100, 240)])
+    assert _charged("AT", "08:00", "19:00", day=SAT, weekend=False) == ("saturday", [("overtime", 50, 120), ("overtime", 100, 60)])
+
+
+def test_sunday_and_holiday_add_a_surcharge_on_the_whole_day_beside_the_overtime():
+    assert _charged("AT", "08:00", "18:00", day=SUN) == ("rest_day", [("day", 100, 480), ("overtime", 100, 120)])
+    assert _charged("AT", "09:00", "12:00", day=date(2026, 10, 26)) == ("holiday", [("day", 100, 480)])  # three hours, the whole day
+    assert _charged("AT", "08:00", "18:00", day=SUN, weekend=False) == ("rest_day", [("overtime", 50, 120)])
+    assert _charged("DE", "08:00", "16:00", day=SUN) == ("rest_day", [])
+
+
+def test_night_hours_inside_the_normal_day_are_50_percent_and_100_in_a_weekend_night():
+    assert _charged("AT", "18:00", "02:00", day=TUE) == ("weekday", [("night", 50, 240)])
+    assert _charged("AT", "18:00", "02:00", day=TUE, night=False) == ("weekday", [])
+    # Monday 04:00 still belongs to Sunday's night; Tuesday 04:00 after the holiday to the holiday's.
+    assert _charged("AT", "04:00", "10:00", day=date(2026, 7, 13)) == ("weekday", [("night", 100, 120)])
+    assert _charged("AT", "04:00", "10:00", day=date(2026, 10, 27)) == ("weekday", [("night", 100, 120)])
+    assert _charged("AT", "04:00", "10:00", day=TUE) == ("weekday", [("night", 50, 120)])
+    # Saturday into Sunday: 20:00-22:00 is Saturday, 22:00-04:00 a weekend night.
+    assert _charged("AT", "20:00", "04:00", day=SAT) == ("saturday", [("night", 100, 360), ("saturday", 100, 120)])
+
+
+def test_an_all_in_project_still_surcharges_every_night_hour_when_night_is_switched_on():
+    assert _charged("AT", "18:00", "06:00", day=TUE, overtime=False) == ("weekday", [("night", 50, 480)])
 
 
 def test_a_rules_file_with_half_a_night_rule_is_refused(tmp_path):
@@ -389,7 +428,7 @@ def test_a_sheet_has_one_line_per_person_and_day_with_the_law_the_suggested_pric
     ben = rows[("Ben Ohr", "2026-07-07", "100.00")]
     assert (ben["hourly_rate"], ben["rate_source"], ben["over_limit"], ben["unit_price"]) == ("80.00", "hour", True, "160.00")
     # Köln is another sheet; the same days cannot be on a second Hamburg sheet.
-    assert _make_sheet(pg_client, world, crew, expect=422)["detail"].startswith("There are no days with overtime left")
+    assert _make_sheet(pg_client, world, crew, expect=422)["detail"].startswith("There is nothing left to charge")
     assert len(_make_sheet(pg_client, world, crew, stop="Köln")["lines"]) == 2  # Cleo: 2 h + 1 h
     assert len(_overtime(pg_client, world, crew)["sheets"]) == 2 and _overtime(pg_client, world, crew)["groups"] == []
 
@@ -400,7 +439,7 @@ def test_the_database_refuses_a_second_line_for_the_same_day_and_surcharge(pg_cl
     taken = pg_db.query(OvertimeSheetLine).filter(OvertimeSheetLine.surcharge_percent == Decimal("100")).one()
     copy = {c.name: getattr(taken, c.name) for c in OvertimeSheetLine.__table__.columns if c.name != "id"}
     pg_db.add(OvertimeSheetLine(**copy))
-    with pytest.raises(IntegrityError, match="uq_overtime_sheet_lines_entry_surcharge"):
+    with pytest.raises(IntegrityError, match="uq_overtime_sheet_lines_entry_kind"):
         pg_db.flush()
     pg_db.rollback()
 
@@ -428,6 +467,95 @@ def test_a_sunday_and_a_holiday_carry_the_rest_day_surcharge_and_the_agreed_fact
     line = sheet["lines"][0]
     assert (line["day_kind"], line["surcharge_percent"]) == ("rest_day", "100.00")
     assert _rate(pg_client, world, crew, sheet, "dora", "90.00")["charges"][0]["unit_price"] == "180.00"  # 90.00 x 2.0
+
+
+def _strip(pg_db, world, crew, who, name, day):
+    """One more person, booked for one day on a strip without a stop."""
+    project = pg_db.get(Project, uuid.UUID(crew["project_id"]))
+    block = make_project_block(pg_db, world["company"], project, start_date=day, end_date=day, label=f"{who} {day.isoformat()}")
+    party = make_party(pg_db, world["company"], type="person", name=name, is_crew=True)
+    crew["people"][who] = make_crew_assignment(pg_db, world["company"], project, block, party, role=crew["dop"], dates=[day])
+
+
+def _sunday_and_saturday(pg_client, pg_db, world, crew):
+    _strip(pg_db, world, crew, "sam", "Sam Tag", JUL(11))
+    _strip(pg_db, world, crew, "dora", "Dora Sonntag", JUL(12))
+    _put(pg_client, world, crew, "sam", JUL(11), "08:00:00", "19:00:00", brk=0)   # Saturday, 10 h day: 1 h over
+    _put(pg_client, world, crew, "dora", JUL(12), "08:00:00", "14:00:00", brk=0)  # Sunday, 6 h, nothing over
+    return _make_sheet(pg_client, world, crew, stop=None)
+
+
+def test_a_weekend_sheet_charges_surcharges_beside_overtime_and_carries_them_onto_the_invoice(pg_client, pg_db, world, crew):
+    sheet = _sunday_and_saturday(pg_client, pg_db, world, crew)
+    # The DoP: 900.00 a day, 90.00 an hour on a 10 h project day.
+    assert [(c["person_name"], c["kind"], c["quantity"], c["unit_price"], c["amount"]) for c in sheet["charges"]] == [
+        ("Dora Sonntag", "day", "1", "900.00", "900.00"),       # +100 % on the day rate
+        ("Sam Tag", "overtime", "1.0000", "180.00", "180.00"),  # Saturday overtime +100 %
+        ("Sam Tag", "saturday", "6.0000", "90.00", "540.00"),   # the surcharge alone, 5th to 10th hour
+    ]
+    assert sheet["total"] == "1620.00"
+    _act(pg_client, world, crew, sheet, "approve")
+    invoice = _draft_invoice(pg_client, world)
+    done = _to_invoice(pg_client, world, crew, sheet, invoice)
+    assert done["lines"] == 3
+    pg_db.expire_all()
+    lines = pg_db.query(DocumentLine).filter(DocumentLine.document_id == uuid.UUID(invoice["id"]), DocumentLine.is_active.is_(True)).all()
+    by_name = {l.name: (l.quantity, l.period_unit, l.unit_price) for l in lines}
+    assert by_name["Sunday/holiday surcharge Dora Sonntag"] == (Decimal("1.0000"), "day", Decimal("900.0000"))
+    assert by_name["Saturday surcharge Sam Tag"] == (Decimal("6.0000"), "hour", Decimal("90.0000"))
+    assert "Overtime Sam Tag" in by_name
+    assert Decimal(pg_client.get(f"/invoices/{invoice['id']}", headers=_h(world)).json()["totals"]["net"]) == Decimal("1620.00")
+
+
+def test_the_day_price_is_typed_apart_from_the_hourly_price(pg_client, pg_db, world, crew):
+    sheet = _sunday_and_saturday(pg_client, pg_db, world, crew)
+    url = _sheet_url(crew, sheet["id"], "/rate")
+    body = {"assignment_id": str(crew["people"]["dora"].id), "hourly_rate": "1000.00", "per": "day"}
+    changed = pg_client.put(url, headers=_h(world), json=body).json()
+    assert [c["amount"] for c in changed["charges"] if c["kind"] == "day"] == ["1000.00"]
+    assert pg_client.put(url, headers=_h(world), json={**body, "per": "hour"}).status_code == 404  # no hourly line
+    assert _rate(pg_client, world, crew, changed, "sam", "100.00")["total"] == "1800.00"  # 1000 + 200 + 600
+
+
+def test_a_short_engagement_takes_the_weekend_surcharges_off_and_can_be_put_back(pg_client, pg_db, world, crew):
+    sheet = _sunday_and_saturday(pg_client, pg_db, world, crew)
+    url = _sheet_url(crew, sheet["id"], "/exception")
+
+    def switch(who, on):
+        response = pg_client.put(url, headers=_h(world), json={"assignment_id": str(crew["people"][who].id), "short_engagement": on})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    off = switch("sam", True)
+    # The overtime stays, at the ordinary first step; the Saturday surcharge is left out.
+    assert [(c["kind"], c["surcharge_percent"], c["amount"]) for c in off["charges"] if c["person_name"] == "Sam Tag"] == [
+        ("overtime", "50.00", "135.00")
+    ]
+    off = switch("dora", True)
+    assert off["total"] == "135.00" and all(l["exception"] for l in off["lines"])
+    # Nothing of these days is offered to a second sheet while they are switched off.
+    assert _make_sheet(pg_client, world, crew, stop=None, expect=422)
+    back = (switch("sam", False), switch("dora", False))[1]
+    assert back["total"] == "1620.00" and not any(l["exception"] for l in back["lines"])
+    assert pg_db.query(AuditEvent).filter(AuditEvent.action == "overtime_sheet.exception_changed").count() == 4
+    _act(pg_client, world, crew, back, "approve")
+    locked = pg_client.put(url, headers=_h(world), json={"assignment_id": str(crew["people"]["sam"].id), "short_engagement": True})
+    assert locked.status_code == 409
+
+
+def test_each_surcharge_is_switched_per_project_and_all_in_switches_all_three_off(pg_client, pg_db, world, crew):
+    _put(pg_client, world, crew, "anna", JUL(6), "16:00:00", "23:00:00", brk=0)  # Monday, 7 h, one of them at night
+    assert _overtime(pg_client, world, crew)["groups"][0]["surcharge_days"] == 1
+    assert _settings(pg_client, world, crew, charge_night=False)["charge_weekend"] is True
+    assert _overtime(pg_client, world, crew)["groups"] == []
+    allin = _settings(pg_client, world, crew, overtime_all_in=True)
+    assert (allin["charge_night"], allin["charge_weekend"]) == (False, False)
+    # Night alone can be switched back on while the project stays all-in.
+    assert _settings(pg_client, world, crew, charge_night=True)["overtime_all_in"] is True
+    sheet = _make_sheet(pg_client, world, crew)
+    assert [(c["kind"], c["amount"]) for c in sheet["charges"]] == [("night", "45.00")]  # 1 h x 90.00 x 50 %
+    left = _settings(pg_client, world, crew, overtime_all_in=False)
+    assert (left["charge_night"], left["charge_weekend"]) == (True, True)
 
 
 def test_in_germany_the_law_adds_no_surcharge_so_only_the_agreed_factor_counts(pg_client, pg_db, world, crew):

@@ -187,6 +187,8 @@ def _project_response(
         language=project.language,
         base_hours=project.base_hours,
         overtime_all_in=project.overtime_all_in,
+        charge_night=project.charge_night,
+        charge_weekend=project.charge_weekend,
         time_tracking=project.time_tracking,
         default_break_minutes=project.default_break_minutes,
         overtime_factor=project.overtime_factor,
@@ -341,7 +343,7 @@ def update_project(
     if "client_party_id" in changes:
         _check_client(db, membership, changes["client_party_id"])
 
-    for required in ("base_hours", "overtime_all_in", "default_break_minutes", "overtime_factor", "time_tracking"):
+    for required in ("base_hours", "overtime_all_in", "charge_night", "charge_weekend", "default_break_minutes", "overtime_factor", "time_tracking"):
         # These columns cannot be empty; a null from the screen means "leave as it is".
         if required in changes and changes[required] is None:
             del changes[required]
@@ -350,6 +352,13 @@ def update_project(
         # An emptied field goes back to the app's default word.
         if label_field in changes and changes[label_field] is not None:
             changes[label_field] = changes[label_field].strip() or None
+
+    # Going all-in switches the night and weekend surcharges off with the overtime, and leaving
+    # all-in switches them back on; either can still be set on its own (Mathias, 2027-01-01).
+    all_in = changes.get("overtime_all_in")
+    if all_in is not None and all_in != project.overtime_all_in:
+        changes.setdefault("charge_night", not all_in)
+        changes.setdefault("charge_weekend", not all_in)
 
     before = audit.snapshot(project, project_service.PROJECT_AUDITED)
     for field_name, value in changes.items():

@@ -37,6 +37,7 @@ from ..schemas.time_tracking import (
     SheetCharge,
     SheetCreate,
     SheetDetail,
+    SheetException,
     SheetInvoiced,
     SheetInvoiceRequest,
     SheetLineEdit,
@@ -54,7 +55,7 @@ from ..schemas.time_tracking import (
 from ..services import quote_service
 from ..services import overtime_pdf_service as overtime_pdf
 from ..services.document_pdf import pdf_from_rendered
-from ..services import audit, billing_plan_service as plans, overtime_sheet_service as sheets, time_tracking_service as service
+from ..services import audit, billing_plan_service as plans, overtime_rules, overtime_sheet_service as sheets, time_tracking_service as service
 from ..services.permissions import scoped
 from . import quotes as documents_base
 from .projects import _project_or_404
@@ -264,6 +265,12 @@ def _rules_info(rules) -> OvertimeRulesInfo:
         overtime_later_surcharge_percent=_two_places(rules.overtime_later_surcharge_percent),
         night_start=rules.night_start, night_end=rules.night_end,
         night_overtime_surcharge_percent=_two_places(rules.night_overtime_surcharge_percent),
+        night_surcharge_percent=_two_places(rules.night_surcharge_percent),
+        night_weekend_surcharge_percent=_two_places(rules.night_weekend_surcharge_percent),
+        saturday_surcharge_percent=_two_places(rules.saturday_surcharge_percent),
+        saturday_from=rules.saturday_from,
+        saturday_after_minutes=rules.saturday_after_minutes,
+        rest_day_rate_surcharge_percent=_two_places(rules.rest_day_rate_surcharge_percent),
     )
 
 
@@ -305,9 +312,10 @@ def _detail(db: Session, membership: Membership, project: Project, sheet: Overti
         lines=[
             SheetLineResponse(
                 id=l.id, assignment_id=l.assignment_id, work_date=l.work_date, person_name=l.person_name, role_name=l.role_name,
-                worked_minutes=l.worked_minutes, overtime_minutes=l.overtime_minutes, day_kind=l.day_kind,
+                worked_minutes=l.worked_minutes, overtime_minutes=l.overtime_minutes, kind=l.kind, day_kind=l.day_kind,
+                exception=l.exception,
                 surcharge_percent=l.surcharge_percent, hourly_rate=l.hourly_rate, rate_source=l.rate_source,
-                unit_price=sheets.unit_price(l.hourly_rate, l.surcharge_percent) if l.hourly_rate is not None else None,
+                unit_price=sheets.unit_price(l.hourly_rate, l.surcharge_percent, l.kind) if l.hourly_rate is not None else None,
                 included=l.included, over_limit=l.over_limit,
             )
             for l in lines
@@ -315,7 +323,8 @@ def _detail(db: Session, membership: Membership, project: Project, sheet: Overti
         charges=[
             SheetCharge(
                 assignment_id=c.assignment_id, person_name=c.person_name, role_name=c.role_name,
-                surcharge_percent=c.surcharge_percent, minutes=c.minutes, unit_price=c.unit_price, amount=c.amount,
+                surcharge_percent=c.surcharge_percent, kind=c.kind, minutes=c.minutes, quantity=c.quantity,
+                unit_price=c.unit_price, amount=c.amount,
             )
             for c in sheets.charges(lines)
         ],
@@ -341,9 +350,11 @@ def read_overtime(
     groups = [] if blocked else [
         OvertimeOpenGroup(
             stop_id=g.stop.id if g.stop else None, stop_name=g.stop.name if g.stop else None,
-            people=len({p.assignment.id for p, _, _ in g.entries}), days=len(g.entries), minutes=sum(m for _, _, m in g.entries),
+            people=len({d.person.assignment.id for d in g.entries}), days=len(g.entries),
+            minutes=sum(d.overtime for d in g.entries) if not project.overtime_all_in else 0,
+            surcharge_days=sum(1 for d in g.entries if any(what != overtime_rules.OVERTIME for what, _, _ in d.portions)),
         )
-        for g in sheets.open_days(db, membership, project)
+        for g in sheets.open_days(db, membership, project, rules)
     ]
     return OvertimeOpen(
         blocked_reason=blocked, tracking=project.time_tracking, all_in=project.overtime_all_in,
@@ -430,7 +441,15 @@ def set_sheet_rate(
     project_id: uuid.UUID, overtime_sheet_id: uuid.UUID, body: SheetRate, request: Request,
     db: Session = Depends(get_db), membership: Membership = Depends(can_sheet),
 ):
-    return _write(db, membership, project_id, overtime_sheet_id, request, lambda sheet, actor: sheets.set_rate(db, sheet, body.assignment_id, body.hourly_rate, actor=actor))
+    return _write(db, membership, project_id, overtime_sheet_id, request, lambda sheet, actor: sheets.set_rate(db, sheet, body.assignment_id, body.hourly_rate, actor=actor, per=body.per))
+
+
+@router.put("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/exception", response_model=SheetDetail)
+def set_sheet_exception(
+    project_id: uuid.UUID, overtime_sheet_id: uuid.UUID, body: SheetException, request: Request,
+    db: Session = Depends(get_db), membership: Membership = Depends(can_sheet),
+):
+    return _write(db, membership, project_id, overtime_sheet_id, request, lambda sheet, actor: sheets.set_exception(db, sheet, body.assignment_id, body.short_engagement, actor=actor))
 
 
 @router.put("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/lines/{sheet_line_id}", response_model=SheetDetail)

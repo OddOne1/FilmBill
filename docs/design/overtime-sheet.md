@@ -28,9 +28,13 @@ So every number lives in a **rules file** (`apps/api/overtime_rules/at.yaml`, `d
 - Rounding only through the money module; the sheet total is the sum of the invoice lines.
 - Without a company country, or with one that has no rules file, no sheet can be made, and the message says so.
 
+## Night and weekend surcharges (OT4, D380)
+
+Besides overtime the sheet charges night hours inside the normal day, Saturday hours and the Sunday/holiday surcharge on the day price. The numbers are in `region_packs/overtime/at.yaml` (KV Filmschaffende §10-§11). Each project switches overtime, night and weekend/holidays on or off by itself; all-in switches all three off. A person can be excepted from night and weekend surcharges on a sheet (§10 Z 4).
+
 ## Known limits (not built)
 
-Weekly limits (40 h) and averaging periods; the night surcharge inside the normal day; rest between shifts; "over-payment covers the overtime" (Überzahlung); a separate approver (anyone who may edit quotes may approve); company-level rule editing in the UI.
+Weekly limits (40 h) and averaging periods; weekly-pay rules; the substitute rest day for Sunday work; the short day on 24/31 December; rest between shifts; "over-payment covers the overtime" (Überzahlung); a separate approver (anyone who may edit quotes may approve); company-level rule editing in the UI.
 
 ## Removed
 
@@ -45,4 +49,4 @@ Weekly limits (40 h) and averaging periods; the night surcharge inside the norma
 ## Questions for Mathias (still open)
 
 1. Does the film KV set different numbers than AZG? Usually by law, so only if a production agrees otherwise; then set the agreed factor on that project.
-2. Should hours on a Sunday or holiday that are inside the base hours also carry a surcharge on the sheet? (Not built: only overtime hours are charged.)
+2. Answered 2027-01-01 (OT4, D380): night, Saturday, Sunday and holiday surcharges are on the sheet, each group switched per project.
