@@ -307,22 +307,6 @@ export function LayoutEditor({
             ))}
           </select>
         </Field>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {!readOnly && (
-          <>
-            <Button size="sm" onClick={save} disabled={saving || !dirty || !name.trim()}>
-              {saving ? t('settings.saving') : t('dz.e.save')}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={discard} disabled={saving || !dirty}>
-              {t('dz.discard')}
-            </Button>
-            <span className={cn('text-xs', dirty ? 'text-status-warning' : 'text-text-tertiary')} data-testid="dirty-mark">
-              {dirty ? t('dz.unsavedTag') : t('dz.e.allSaved')}
-            </span>
-            {!name.trim() && <span className="text-xs text-status-error">{t('dz.e.needsName')}</span>}
-          </>
-        )}
         <div className="ml-auto flex gap-2">
           <Button size="sm" variant="secondary" onClick={() => setLibrary({ open: true })}>
             <ImageIcon className="h-3.5 w-3.5" /> {t('dz.e.images')}
@@ -339,6 +323,22 @@ export function LayoutEditor({
           )}
           {canEdit && !saved.is_active && <RestoreButton id={saved.id} kind="layout" onDone={() => designApi.layout(saved.id).then(onSaved)} />}
         </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {!readOnly && (
+          <>
+            <Button size="sm" onClick={save} disabled={saving || !dirty || !name.trim()}>
+              {saving ? t('settings.saving') : t('dz.e.save')}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={discard} disabled={saving || !dirty}>
+              {t('dz.discard')}
+            </Button>
+            <span className={cn('text-xs', dirty ? 'text-status-warning' : 'text-text-tertiary')} data-testid="dirty-mark">
+              {dirty ? t('dz.unsavedTag') : t('dz.e.allSaved')}
+            </span>
+            {!name.trim() && <span className="text-xs text-status-error">{t('dz.e.needsName')}</span>}
+          </>
+        )}
       </div>
       {message && (
         <p role={message.kind === 'error' ? 'alert' : 'status'} className={cn('text-xs', message.kind === 'error' ? 'text-status-error' : 'text-status-success')}>

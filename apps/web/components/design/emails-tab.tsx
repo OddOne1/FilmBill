@@ -9,7 +9,7 @@ import { Field, fieldClass } from './fields'
 import { MailBlocks, tidy } from './mail-blocks'
 import { MailPreview } from './mail-preview'
 import { RestoreButton, useUnsavedGuard } from './themes-tab'
-import { docTypeKey, UseFor } from './use-for'
+import { PreviewLanguage, UseFor, usePreviewChoice } from './use-for'
 import {
   designApi,
   errorText,
@@ -103,6 +103,16 @@ export function EmailsTab({ canEdit, onDirtyChange }: { canEdit: boolean; onDirt
     setSelectedId(id)
   }
 
+  /** Only what uses which: reading the layouts again could replace an editor
+   *  with unsaved work in it. */
+  const reloadUsed = React.useCallback(async () => {
+    try {
+      setAssignments((await designApi.mailAssignments()).assignments)
+    } catch (err) {
+      setError(errorText(err, t('dz.l.loadFailed')))
+    }
+  }, [t])
+
   const current = layouts?.find((l) => l.id === selectedId) ?? null
 
   return (
@@ -155,7 +165,7 @@ export function EmailsTab({ canEdit, onDirtyChange }: { canEdit: boolean; onDirt
             setDirty(false)
             void load(id)
           }}
-          onUsed={() => load(current.id)}
+          onUsed={reloadUsed}
         />
       )}
     </div>
@@ -188,8 +198,7 @@ function MailEditor({
   const [name, setName] = React.useState(saved.name)
   const [themeId, setThemeId] = React.useState(saved.theme_id)
   const [blocks, setBlocks] = React.useState<MailBlock[]>(savedBlocks)
-  const [docType, setDocType] = React.useState<MailDocType>(saved.used_for[0]?.doc_type ?? 'quote')
-  const [language, setLanguage] = React.useState<LetterLanguage>(saved.used_for[0]?.language ?? 'de')
+  const { docType, language, oneLanguage, setLanguage, show } = usePreviewChoice(DOC_TYPES, saved.id, assignments, 'quote')
   const [busy, setBusy] = React.useState(false)
   const [message, setMessage] = React.useState<string | null>(null)
   const editable = canEdit && saved.is_active
@@ -217,6 +226,22 @@ function MailEditor({
           {saved.is_active ? t('dz.readOnly') : t('dz.doc.archivedNote')}
         </p>
       )}
+      <UseFor
+        types={DOC_TYPES}
+        saved={saved}
+        layouts={layouts}
+        assignments={assignments}
+        blocked={!canEdit ? t('dz.readOnly') : !saved.is_active ? t('dz.doc.archivedNote') : null}
+        note={t('dz.m.useForNote')}
+        warning={dirty ? t('dz.use.unsaved') : null}
+        preview={docType}
+        onPreview={show}
+        standard={t('dz.use.plainMail')}
+        assign={designApi.useMailLayout}
+        unassign={designApi.usePlainMail}
+        onUsed={onUsed}
+      />
+
       <div className="flex flex-wrap items-end gap-3">
         <Field label={t('dz.name')} className="min-w-[14rem]">
           <input className={fieldClass} value={name} disabled={!editable} onChange={(e) => setName(e.target.value)} />
@@ -224,7 +249,7 @@ function MailEditor({
         <Field label={t('dz.doc.theme')}>
           <select
             aria-label={t('dz.doc.theme')}
-            className={cn(fieldClass, 'w-56')}
+            className={cn(fieldClass, 'w-64')}
             value={themeId ?? ''}
             disabled={!editable}
             onChange={(e) => setThemeId(e.target.value || null)}
@@ -237,31 +262,30 @@ function MailEditor({
             ))}
           </select>
         </Field>
-        <Field label={t('dz.doc.previewAs')}>
-          <select
-            aria-label={t('dz.doc.previewAs')}
-            className={cn(fieldClass, 'w-40')}
-            value={docType}
-            onChange={(e) => setDocType(e.target.value as MailDocType)}
-          >
-            {DOC_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {t(docTypeKey(type))}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t('dz.doc.previewLanguage')}>
-          <select
-            aria-label={t('dz.doc.previewLanguage')}
-            className={cn(fieldClass, 'w-32')}
-            value={language}
-            onChange={(e) => setLanguage(e.target.value as LetterLanguage)}
-          >
-            <option value="de">{t('dz.doc.lang.de')}</option>
-            <option value="en">{t('dz.doc.lang.en')}</option>
-          </select>
-        </Field>
+        {canEdit && (
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => act(() => designApi.duplicateMailLayout(saved.id), t('dz.t.duplicateFailed'))}
+            >
+              <Copy className="h-3.5 w-3.5" /> {t('dz.duplicate')}
+            </Button>
+            {saved.is_active ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => act(() => designApi.archiveMailLayout(saved.id), t('dz.t.archiveFailed'))}
+              >
+                <Archive className="h-3.5 w-3.5" /> {t('dz.archive')}
+              </Button>
+            ) : (
+              <RestoreButton id={saved.id} kind="mail" onDone={() => onChanged(saved.id)} />
+            )}
+          </div>
+        )}
       </div>
 
       {message && (
@@ -309,49 +333,15 @@ function MailEditor({
             {!name.trim() && <span className="text-xs text-status-error">{t('dz.doc.needsName')}</span>}
           </>
         )}
-        {canEdit && (
-          <div className="ml-auto flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => act(() => designApi.duplicateMailLayout(saved.id), t('dz.t.duplicateFailed'))}
-            >
-              <Copy className="h-3.5 w-3.5" /> {t('dz.duplicate')}
-            </Button>
-            {saved.is_active ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => act(() => designApi.archiveMailLayout(saved.id), t('dz.t.archiveFailed'))}
-              >
-                <Archive className="h-3.5 w-3.5" /> {t('dz.archive')}
-              </Button>
-            ) : (
-              <RestoreButton id={saved.id} kind="mail" onDone={() => onChanged(saved.id)} />
-            )}
-          </div>
-        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,44rem)]">
         <MailBlocks blocks={blocks} catalog={catalog} canEdit={editable} onChange={setBlocks} />
-        <MailPreview body={{ doc_type: docType, language, theme_id: themeId, blocks: tidy(blocks) }} />
+        <MailPreview
+          body={{ doc_type: docType, language, theme_id: themeId, blocks: tidy(blocks) }}
+          controls={oneLanguage ? null : <PreviewLanguage value={language} onChange={setLanguage} />}
+        />
       </div>
-
-      <UseFor
-        types={DOC_TYPES}
-        saved={saved}
-        layouts={layouts}
-        assignments={assignments}
-        blocked={!canEdit ? t('dz.readOnly') : !saved.is_active ? t('dz.doc.archivedNote') : dirty ? t('dz.doc.saveFirst') : null}
-        note={t('dz.m.useForNote')}
-        standard={t('dz.use.plainMail')}
-        assign={designApi.useMailLayout}
-        unassign={designApi.usePlainMail}
-        onUsed={onUsed}
-      />
     </div>
   )
 }

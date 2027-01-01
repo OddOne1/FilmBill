@@ -62,6 +62,7 @@ export function PreviewPane({
   refreshToken,
   overlay,
   saidElsewhere = [],
+  controls,
 }: {
   /** What to render, without the sample size; null = nothing to show yet. */
   body: Omit<PreviewBody, 'sample_size'> | null
@@ -75,6 +76,8 @@ export function PreviewPane({
   overlay?: (page: PageOnScreen) => React.ReactNode
   /** Warnings the screen already shows above; not repeated here. */
   saidElsewhere?: string[]
+  /** What changes only the preview, shown directly above it. */
+  controls?: React.ReactNode
 }) {
   const t = useT()
   const [html, setHtml] = React.useState<string | null>(null)
@@ -228,6 +231,7 @@ export function PreviewPane({
           ))}
         </ul>
       )}
+      {controls}
       <div
         ref={box}
         data-testid="preview-box"

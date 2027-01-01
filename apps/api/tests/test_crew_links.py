@@ -452,7 +452,10 @@ def test_the_calendar_entry_is_read_back_by_a_parser_that_is_not_ours(pg_client,
     assert "Spot Sommer 2026" in str(first["SUMMARY"]) and "Graz" in str(first["LOCATION"])
     assert str(first["STATUS"]) == "TENTATIVE"
     assert all(str(e["UID"]).endswith("@filmbill") for e in events)
-    assert "450" not in response.text
+    # No day rate in the entry. The UID carries a random id, which holds "450"
+    # now and then, so those lines are not searched.
+    lines = response.text.replace("\r\n ", "").splitlines()
+    assert not [line for line in lines if "450" in line and not line.startswith("UID:")]
 
 
 # ─── The producer's overview ────────────────────────────────────────────────
