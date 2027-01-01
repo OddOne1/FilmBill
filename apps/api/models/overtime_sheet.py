@@ -104,8 +104,6 @@ class OvertimeSheetLine(CompanyScoped, Base):
     overtime_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     #: overtime | night | saturday | day
     kind: Mapped[str] = mapped_column(String(10), nullable=False, server_default="overtime")
-    #: This person is a short engagement on this sheet: no night or weekend surcharge (KV §10 Z 4).
-    exception: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     #: weekday | saturday | rest_day | holiday (by the rules of the sheet).
     day_kind: Mapped[str] = mapped_column(String(10), nullable=False)
     surcharge_percent: Mapped[Any] = mapped_column(Numeric(7, 2), nullable=False)

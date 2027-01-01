@@ -158,8 +158,6 @@ class SheetLineResponse(BaseModel):
     kind: str
     #: weekday | saturday | rest_day | holiday
     day_kind: str
-    #: Short engagement: this person gets no night or weekend surcharge on this sheet.
-    exception: bool
     surcharge_percent: Decimal
     hourly_rate: Optional[Decimal] = None
     #: `hour` = the role's own hourly rate, `day` = its day rate / base hours, null = typed by a person.
@@ -209,13 +207,6 @@ class SheetRate(BaseModel):
     per: Literal["hour", "day"] = "hour"
     #: The normal price; null clears it.
     hourly_rate: Optional[Decimal] = Field(default=None, ge=0, max_digits=18, decimal_places=2)
-
-
-class SheetException(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    assignment_id: uuid.UUID
-    short_engagement: bool
 
 
 class SheetLineEdit(BaseModel):
