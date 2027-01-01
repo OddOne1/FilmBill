@@ -618,3 +618,9 @@ Before you start: the server update done, a project with a shooting location tha
 - [ ] 92.2 Open a hotel route. *Expect* Google Maps directions from the hotel to the shoot.
 - [ ] 92.3 Open a call sheet PDF. *Expect* a short Google Maps link and its QR code. Scan the code with your iPhone camera.
 - [ ] 92.4 **Settings → Company → General → Map on call sheets**: choose OpenStreetMap, save, open the sheet again. *Expect* a short `osm.org/go/…` link, its QR code, and OpenStreetMap hotel routes. Released sheets keep their old links.
+
+## 94. Bookings follow the shoot (new, 2027-01-01; D377)
+Before you start: the server update done, and the leftover cleanup run (see the update steps).
+- [ ] 94.1 Book yourself on a shoot, then **Remove** the strip. Make a new shoot on the same date and book yourself again. *Expect* no clash warning and one booking in your calendar.
+- [ ] 94.2 Book yourself, mark it **booked**, then drag the shoot to another week. *Expect* your day moved with it and the status is **scheduled** again.
+- [ ] 94.3 On a shoot of three days with you booked, shorten it by one day. *Expect* that day is gone from your calendar and from the equipment calendar.
