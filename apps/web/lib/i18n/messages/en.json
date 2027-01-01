@@ -2297,6 +2297,7 @@
   "sp.endTime": "End time",
   "sp.endTimeDate": "End time {date}",
   "sp.notesDate": "Notes {date}",
+  "ui.time.invalid": "This time is not complete. Type it like 09:30.",
   "it.own": "own",
   "it.notSet": "not set",
   "it.fromDay": "from the day",

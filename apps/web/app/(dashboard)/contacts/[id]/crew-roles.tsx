@@ -226,7 +226,7 @@ export function CrewRolesSection({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t('ct.cr.findHint')}
-              className="mt-1 block h-8 w-40 rounded-md border border-border bg-bg-secondary px-2 text-sm text-text-primary"
+              className="mt-1 block h-8 w-60 max-w-full rounded-md border border-border bg-bg-secondary px-2 text-sm text-text-primary"
             />
           </label>
           <label className="text-xs text-text-secondary">

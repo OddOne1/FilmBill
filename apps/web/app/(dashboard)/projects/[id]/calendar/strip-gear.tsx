@@ -444,7 +444,7 @@ function GearRow({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder={booked ? t('sc.reasonPh') : t('sc.confirmedPh')}
-              className="h-7 w-44 rounded-md border border-border bg-bg-secondary px-2 text-xs"
+              className="h-7 w-56 max-w-full rounded-md border border-border bg-bg-secondary px-2 text-xs"
             />
             {booked ? (
               <span data-testid="strip-gear-booked-mark" className="inline-flex h-7 items-center px-1 text-2xs text-text-tertiary">

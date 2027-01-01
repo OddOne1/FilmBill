@@ -667,3 +667,12 @@ html[data-hide-amounts] input[data-money]:not(:focus),
 html[data-hide-amounts] [data-document] {
   filter: blur(6px);
 }
+
+/* Light look: an empty field's hint has to look empty beside an entered value
+   (Mathias, 2027-01-01). Mixed from the theme's own text colour, so it follows
+   Settings -> Theme colors. `[data-theme] input` also outweighs a component's
+   `placeholder:text-text-tertiary`. */
+[data-theme="light"] input::placeholder,
+[data-theme="light"] textarea::placeholder {
+  color: color-mix(in srgb, var(--text-tertiary) 55%, transparent);
+}

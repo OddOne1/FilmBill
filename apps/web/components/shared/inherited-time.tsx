@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { useT } from '@/components/shared/i18n-provider'
+import { TimeInput } from '@/components/ui/time-input'
 import type { MessageKey } from '@/lib/i18n/keys'
 
 /**
@@ -57,17 +58,13 @@ export function InheritedTime({
   const fallback = inherited ? hhmm(inherited) : ''
   const shown = mine || fallback
   const state: 'own' | 'day' | 'strip' | 'none' = mine ? 'own' : fallback && source ? source : 'none'
-  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-  React.useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current)
-  }, [])
+  // Emptying a field that has no time of its own changes nothing: redraw it.
+  const [redraw, setRedraw] = React.useState(0)
 
   const commit = (next: string) => {
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = null
-    if (next === shown) return
     if (next === '') {
       if (mine) void onChange(null)
+      else setRedraw((n) => n + 1)
       return
     }
     void onChange(next)
@@ -77,25 +74,13 @@ export function InheritedTime({
     state === 'own' ? t('it.own') : state === 'none' ? t('it.notSet') : t(SOURCE_LABEL[state])
 
   return (
-    <span data-testid={testId} data-state={state} className={cn('inline-flex items-center gap-1', className)}>
+    <span data-testid={testId} data-state={state} className={cn('inline-flex max-w-full flex-wrap items-center gap-x-1', className)}>
       {canEdit ? (
-        <input
-          type="time"
+        <TimeInput
+          key={redraw}
           aria-label={label}
-          // A new value from the API (a save, a Reset) redraws the field.
-          key={`${mine}|${fallback}`}
-          defaultValue={shown}
-          onChange={(event) => {
-            // Chrome's Tab moves between the hour and minute parts instead
-            // of leaving the field: a complete time also commits on a pause.
-            const next = event.target.value
-            if (timer.current) clearTimeout(timer.current)
-            timer.current = setTimeout(() => commit(next), 800)
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') (event.target as HTMLInputElement).blur()
-          }}
-          onBlur={(event) => commit(event.target.value)}
+          value={shown}
+          onCommit={commit}
           className={cn(
             'h-7 w-24 rounded border border-border bg-bg-primary px-1 text-xs',
             state === 'own' ? 'text-text-primary' : 'text-text-tertiary',
@@ -104,20 +89,22 @@ export function InheritedTime({
       ) : (
         <span className={cn('text-xs', state === 'own' ? 'text-text-primary' : 'text-text-tertiary')}>{shown || '—'}</span>
       )}
-      <span data-testid={`${testId}-source`} className="text-2xs text-text-tertiary">
-        {tag}
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <span data-testid={`${testId}-source`} className="text-2xs text-text-tertiary">
+          {tag}
+        </span>
+        {state === 'own' && canEdit && (
+          <button
+            type="button"
+            data-testid={`${testId}-reset`}
+            aria-label={t('it.resetAria', { label })}
+            onClick={() => void onChange(null)}
+            className="text-2xs text-accent hover:underline"
+          >
+            {t('it.reset')}
+          </button>
+        )}
       </span>
-      {state === 'own' && canEdit && (
-        <button
-          type="button"
-          data-testid={`${testId}-reset`}
-          aria-label={t('it.resetAria', { label })}
-          onClick={() => void onChange(null)}
-          className="text-2xs text-accent hover:underline"
-        >
-          {t('it.reset')}
-        </button>
-      )}
     </span>
   )
 }

@@ -3,7 +3,8 @@
 import * as React from 'react'
 import { ChevronDown, ChevronRight, Plane, Trash2, X } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
-import { Input } from '@/components/ui/input'
+import { Input, inputClass } from '@/components/ui/input'
+import { TimeInput } from '@/components/ui/time-input'
 import { InheritedTime } from '@/components/shared/inherited-time'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { cn } from '@/lib/utils'
@@ -418,14 +419,8 @@ function Field({ label, className, children }: { label: string; className?: stri
   )
 }
 
-/** Saves on blur (or Enter), only when the value changed.
- *
- *  A time field ALSO saves shortly after a complete time is entered: in
- *  Chrome, Tab inside a time field moves between its hour and minute parts
- *  rather than leaving it, so a time that saved only on blur could sit
- *  unsaved while the person had moved on (found in the B2a preview). Date
- *  fields do not, because a half-typed year is a valid date and each one
- *  would resize the strip. */
+/** Saves on blur (or Enter), only when the value changed. A time is typed in
+ *  the app's own time field. */
 function TextInput({
   label,
   value,
@@ -442,22 +437,19 @@ function TextInput({
   placeholder?: string
 }) {
   const saved = React.useRef(value)
-  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   React.useEffect(() => {
     saved.current = value
   }, [value])
-  React.useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current)
-  }, [])
   const commit = (next: string) => {
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = null
     if (next === saved.current) return
     saved.current = next
     void onSave(next)
   }
   if (!canEdit) {
     return <span className="block truncate text-sm text-text-primary">{value || placeholder || '—'}</span>
+  }
+  if (type === 'time') {
+    return <TimeInput aria-label={label} value={value} onCommit={(next) => void onSave(next)} className={cn(inputClass, 'h-9')} />
   }
   return (
     <Input
@@ -466,12 +458,6 @@ function TextInput({
       defaultValue={value}
       placeholder={placeholder}
       key={value}
-      onChange={(event) => {
-        if (type !== 'time') return
-        const next = event.target.value
-        if (timer.current) clearTimeout(timer.current)
-        timer.current = setTimeout(() => commit(next), 800)
-      }}
       onKeyDown={(event) => {
         if (event.key === 'Enter') (event.target as HTMLInputElement).blur()
       }}

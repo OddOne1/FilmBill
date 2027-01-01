@@ -611,3 +611,14 @@ Before you start: the server update done, a project with a strip in the next two
 - [ ] 90.4 **Release** the sheet and open the PDF. *Expect* the weather as on screen, readable and not cut off.
 - [ ] 90.5 A call sheet made before this update: add **Weather** from the block list in its layout. *Expect* the same block.
 - [ ] 90.6 A day more than 16 days ahead. *Expect* "No forecast yet". A day without a location with coordinates. *Expect* a sentence saying so.
+
+## 94. Day form and time fields (new, 2027-01-01; UI time fields)
+Before you start: the server update done, a project with a strip, German screen language, light look, Safari on the Mac.
+- [ ] 94.1 Project → Calendar → click the strip → click a day. Set a start time. *Expect* "eigene · Zurücksetzen" fully readable, nothing cut off or on top of the next field.
+- [ ] 94.2 Leave one time empty. *Expect* a faint "--:--" in it, clearly weaker than an entered time.
+- [ ] 94.3 Click an empty time field and type 1435 without stopping. *Expect* 14:35. Type the hours, wait a few seconds, type the minutes: the field is still active.
+- [ ] 94.4 Click a filled time field and type 0915. *Expect* the old time is replaced. Press Tab: the time is saved (reload to check).
+- [ ] 94.5 Type only 093 and leave the field. *Expect* a red sentence saying the time is not complete, and nothing saved.
+- [ ] 94.6 The same typing in: the strip's default times, a crew member's days, Drehorte → restaurant booking time, and the daily reminder time.
+- [ ] 94.7 On the iPhone a time field still opens the wheel.
+
