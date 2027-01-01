@@ -23,7 +23,7 @@ from .labels import (
     language_of,
     time_or_tbd,
 )
-from .standard import day_section, key_time_rows, standard_layout
+from .standard import add_day_sections, day_section, key_time_rows, standard_layout
 from .times import day_call, day_wrap, resolve_call, resolve_wrap
 
 __all__ = [
@@ -31,6 +31,7 @@ __all__ = [
     "diff_snapshots",
     "emergency_numbers",
     "LANGUAGES",
+    "add_day_sections",
     "fmt_date",
     "fmt_date_range",
     "fmt_time",
