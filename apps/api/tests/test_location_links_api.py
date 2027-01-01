@@ -38,8 +38,8 @@ from .company_factories import (
 JUL = lambda day: date(2026, 7, day)  # noqa: E731
 ISO = lambda day: f"2026-07-{day:02d}"  # noqa: E731
 
-STUDIO_LINK = "https://www.openstreetmap.org/search?query=Hauptstra%C3%9Fe%201%2C%202340%20M%C3%B6dling%2C%20AT"
-BARN_LINK = "https://www.openstreetmap.org/?mlat=48.3297&mlon=16.0542#map=17/48.3297/16.0542"
+STUDIO_LINK = "https://osm.org/search?query=Hauptstra%C3%9Fe%201%2C%202340%20M%C3%B6dling%2C%20AT"
+BARN_LINK = "https://osm.org/go/0Jpt2JJe6-?m"
 
 
 @pytest.fixture
@@ -280,12 +280,12 @@ def test_the_crew_row_shows_the_stay_and_the_route_from_it(pg_client, pg_db, wor
     assert [(s["hotel"]["name"], s["check_in"], s["check_out"]) for s in stays] == [("Hotel Test", ISO(7), ISO(10))]
     # From the hotel's coordinates to where 7 July happens: Studio Wien.
     assert stays[0]["route_link"] == (
-        "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&from=48.1986%2C16.3417"
-        "&to=Hauptstra%C3%9Fe%201%2C%202340%20M%C3%B6dling%2C%20AT"
+        "https://maps.google.com/?saddr=48.1986,16.3417"
+        "&daddr=Hauptstra%C3%9Fe%201,%202340%20M%C3%B6dling,%20AT"
     )
     _bulk(pg_client, world, [7], world["barn"])
     assert _crew(pg_client, world)["hotel_stays"][0]["route_link"] == (
-        "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=48.1986%2C16.3417%3B48.3297%2C16.0542"
+        "https://maps.google.com/?saddr=48.1986,16.3417&daddr=48.3297,16.0542"
     )
 
 
@@ -300,10 +300,10 @@ def test_two_hotels_the_route_starts_inside_each_stay(pg_client, pg_db, world):
     assert [(s["hotel"]["name"], s["route_link"]) for s in stays] == [
         (
             "Hotel Test",
-            "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&from=48.1986%2C16.3417"
-            "&to=Hauptstra%C3%9Fe%201%2C%202340%20M%C3%B6dling%2C%20AT",
+            "https://maps.google.com/?saddr=48.1986,16.3417"
+            "&daddr=Hauptstra%C3%9Fe%201,%202340%20M%C3%B6dling,%20AT",
         ),
-        ("Hotel Zwei", "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&from=Wien&to=48.3297%2C16.0542"),
+        ("Hotel Zwei", "https://maps.google.com/?saddr=Wien&daddr=48.3297,16.0542"),
     ]
 
 

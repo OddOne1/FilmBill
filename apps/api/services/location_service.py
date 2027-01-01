@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 
 from ..billing.planning import map_links
 from ..core.countries import normalise_country
+from ..models.company import Company
 from ..models.location import (
     LOCATION_USES,
     USE_HOSPITAL,
@@ -763,7 +764,15 @@ class StayRoute:
     missing: Optional[str] = None
 
 
-def stay_route(hotel: Optional[Location], target: Optional[Location], *, has_day: bool, person: str) -> StayRoute:
+def company_map_provider(db: Session, company_id: uuid.UUID) -> str:
+    """Which map this company's sheets and route links go to (D375)."""
+    company = db.get(Company, company_id)
+    return company.map_provider if company is not None else map_links.DEFAULT_MAP_PROVIDER
+
+
+def stay_route(
+    hotel: Optional[Location], target: Optional[Location], *, has_day: bool, person: str, provider: str
+) -> StayRoute:
     if not has_day:
         return StayRoute(missing=ROUTE_NO_DAY.format(name=person))
     # `map_link` is None exactly when a place has neither a position nor an
@@ -772,7 +781,10 @@ def stay_route(hotel: Optional[Location], target: Optional[Location], *, has_day
         return StayRoute(missing=ROUTE_NO_LOCATION)
     if hotel is None or map_links.map_link(hotel) is None:
         return StayRoute(missing=ROUTE_NO_HOTEL_POSITION)
-    return StayRoute(to_location=map_links.directions_link(hotel, target), to_hotel=map_links.directions_link(target, hotel))
+    return StayRoute(
+        to_location=map_links.directions_link(hotel, target, provider),
+        to_hotel=map_links.directions_link(target, hotel, provider),
+    )
 
 
 def stay_routes(db: Session, company_id: uuid.UUID, project_id: uuid.UUID, stays: list, names: dict) -> dict:
@@ -806,6 +818,7 @@ def stay_routes(db: Session, company_id: uuid.UUID, project_id: uuid.UUID, stays
     }
     out = {}
     first: dict = {}
+    provider = company_map_provider(db, company_id)
     for stay in stays:
         mine = [d for d in days if d[0] == stay.party_id and stay.check_in <= d[1] < stay.check_out]
         if mine:
@@ -817,7 +830,7 @@ def stay_routes(db: Session, company_id: uuid.UUID, project_id: uuid.UUID, stays
     for stay in stays:
         out[stay.id] = stay_route(
             places.get(stay.location_id), places.get(first.get(stay.id)), has_day=stay.id in first,
-            person=names.get(stay.party_id, "This person"),
+            person=names.get(stay.party_id, "This person"), provider=provider,
         )
     return out
 

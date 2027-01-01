@@ -254,6 +254,7 @@ def responses(db: Session, membership: Membership, rows: list[CrewAssignment]) -
             wanted_places.add(stay.location_id)
         wanted_places.update(place_of(r, d.date) for d in days[r.id])
     places = location_service.by_id(db, company_id, wanted_places)
+    map_provider = location_service.company_map_provider(db, company_id)
 
     def crew_stays(r) -> list[CrewHotelStay]:
         out = []
@@ -264,7 +265,9 @@ def responses(db: Session, membership: Membership, rows: list[CrewAssignment]) -
                 continue
             target = places.get(place_of(r, inside[0])) if inside else None
             hotel = places.get(stay.location_id)
-            route = location_service.stay_route(hotel, target, has_day=bool(inside), person=names.get(r.party_id, "This person"))
+            route = location_service.stay_route(
+                hotel, target, has_day=bool(inside), person=names.get(r.party_id, "This person"), provider=map_provider
+            )
             out.append(
                 CrewHotelStay(
                     stay_id=stay.id,

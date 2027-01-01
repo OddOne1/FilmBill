@@ -1,5 +1,5 @@
 {
- "readme": "Golden cases for billing/planning/map_links.py (L1). Every number is written out. `parse` cases: the text, then either the two numbers kept to six decimals or the refusal sentence. `map_link` and `directions` cases: the place(s) and the exact URL, or null.",
+ "readme": "Golden cases for billing/planning/map_links.py (L1). Every number is written out. `parse` cases: the text, then either the two numbers kept to six decimals or the refusal sentence. `map_link` and `directions` cases: the place(s) and the exact URL, or null. `link` is OpenStreetMap, `google` the same on Google Maps.",
  "parse": [
   {
    "id": "comma-space",
@@ -96,12 +96,13 @@
  "map_link": [
   {
    "id": "coordinates",
-   "why": "Coordinates 48.208200 / 16.373800 become mlat=48.2082 and mlon=16.3738, and the map hash #map=17/48.2082/16.3738 (trailing zeros dropped).",
+   "why": "Coordinates 48.208200 / 16.373800 become the short link 0JrJIKEJf-?m (zoom 17, with a marker), and the pair itself for Google.",
    "place": {
     "latitude": "48.208200",
     "longitude": "16.373800"
    },
-   "link": "https://www.openstreetmap.org/?mlat=48.2082&mlon=16.3738#map=17/48.2082/16.3738"
+   "link": "https://osm.org/go/0JrJIKEJf-?m",
+   "google": "https://maps.google.com/?q=48.2082,16.3738"
   },
   {
    "id": "coordinates-beat-the-address",
@@ -114,7 +115,8 @@
     "city": "Wien",
     "country": "AT"
    },
-   "link": "https://www.openstreetmap.org/?mlat=48.2207&mlon=16.3477#map=17/48.2207/16.3477"
+   "link": "https://osm.org/go/0JrJEEFcV-?m",
+   "google": "https://maps.google.com/?q=48.2207,16.3477"
   },
   {
    "id": "half-a-pair-uses-the-address",
@@ -123,7 +125,8 @@
     "latitude": "48.220700",
     "city": "Wien"
    },
-   "link": "https://www.openstreetmap.org/search?query=Wien"
+   "link": "https://osm.org/search?query=Wien",
+   "google": "https://maps.google.com/?q=Wien"
   },
   {
    "id": "address-umlauts-and-spaces",
@@ -135,7 +138,8 @@
     "city": "Wien",
     "country": "AT"
    },
-   "link": "https://www.openstreetmap.org/search?query=W%C3%A4hringer%20G%C3%BCrtel%2018-20%2C%20Eingang%20S%C3%BCd%2C%201090%20Wien%2C%20AT"
+   "link": "https://osm.org/search?query=W%C3%A4hringer%20G%C3%BCrtel%2018-20%2C%20Eingang%20S%C3%BCd%2C%201090%20Wien%2C%20AT",
+   "google": "https://maps.google.com/?q=W%C3%A4hringer%20G%C3%BCrtel%2018-20,%20Eingang%20S%C3%BCd,%201090%20Wien,%20AT"
   },
   {
    "id": "only-a-city",
@@ -143,7 +147,8 @@
    "place": {
     "city": "Wien"
    },
-   "link": "https://www.openstreetmap.org/search?query=Wien"
+   "link": "https://osm.org/search?query=Wien",
+   "google": "https://maps.google.com/?q=Wien"
   },
   {
    "id": "negative-coordinates",
@@ -152,7 +157,8 @@
     "latitude": "-33.868800",
     "longitude": "-151.209300"
    },
-   "link": "https://www.openstreetmap.org/?mlat=-33.8688&mlon=-151.2093#map=17/-33.8688/-151.2093"
+   "link": "https://osm.org/go/EnV7kk3~o-?m",
+   "google": "https://maps.google.com/?q=-33.8688,-151.2093"
   },
   {
    "id": "empty",
@@ -161,7 +167,8 @@
     "street": "  ",
     "city": null
    },
-   "link": null
+   "link": null,
+   "google": null
   }
  ],
  "directions": [
@@ -178,7 +185,8 @@
     "city": "Mödling",
     "country": "AT"
    },
-   "link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&from=48.1986%2C16.3417&to=Hauptstra%C3%9Fe%201%2C%202340%20M%C3%B6dling%2C%20AT"
+   "link": "https://osm.org/directions?engine=fossgis_osrm_car&from=48.1986%2C16.3417&to=Hauptstra%C3%9Fe%201%2C%202340%20M%C3%B6dling%2C%20AT",
+   "google": "https://maps.google.com/?saddr=48.1986,16.3417&daddr=Hauptstra%C3%9Fe%201,%202340%20M%C3%B6dling,%20AT"
   },
   {
    "id": "both-coordinates",
@@ -191,7 +199,8 @@
     "latitude": "48.208200",
     "longitude": "16.373800"
    },
-   "link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=48.1986%2C16.3417%3B48.2082%2C16.3738"
+   "link": "https://osm.org/directions?engine=fossgis_osrm_car&route=48.1986%2C16.3417%3B48.2082%2C16.3738",
+   "google": "https://maps.google.com/?saddr=48.1986,16.3417&daddr=48.2082,16.3738"
   },
   {
    "id": "no-destination",
@@ -200,7 +209,8 @@
     "city": "Wien"
    },
    "destination": {},
-   "link": null
+   "link": null,
+   "google": null
   },
   {
    "id": "no-origin",
@@ -209,7 +219,8 @@
    "destination": {
     "city": "Wien"
    },
-   "link": null
+   "link": null,
+   "google": null
   }
  ],
  "map_urls": [

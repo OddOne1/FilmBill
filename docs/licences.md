@@ -108,6 +108,7 @@ Resolved from `apps/api/requirements.txt` in a clean virtualenv with `pip-licens
 | tzdata | 2024.2 | Apache-2.0 |
 | pyotp | 2.9.0 | MIT |
 | qrcode | 7.4.2 | BSD |
+| osm-shortlink | 3.0.4 | 0BSD. Builds the short `osm.org/go/…` location link, no request (D375) |
 | Pillow | 13.0.0 | MIT-CMU (HPND). Since P5 also builds the sRGB colour profile of the PDF/A files (`ImageCms`, LittleCMS inside, MIT) |
 | lxml | 6.2.1 | BSD-3-Clause. Builds the e-invoice XML (P5). Links libxml2 and libxslt (MIT), bundled in the wheel |
 | drafthorse | 2025.2.0 | Apache-2.0 (pretix). Declared **only** for the official Factur-X XSD files it ships (FNFE-MPE, free to use); none of its code is called (P5) |
@@ -239,3 +240,4 @@ Not dependencies of FilmBill, but part of how it is built and run. Listed for co
 | 2026-12-30 | `astral` 3.2 (production) and the Open-Meteo server (`open-meteo` container, C2) | astral Apache-2.0; Open-Meteo AGPL-3.0, its weather data CC BY 4.0 (the printed block carries the credit line) | astral computes sunrise and sunset in the API. The forecast comes from our own Open-Meteo server; its hosted free API is for non-commercial use only and is not used. |
 | 2026-12-13 | `Radicale` 3.9.3 (Unrud and contributors) | GPL-3.0 (read from the installed package's metadata; compatible with this project's AGPL-3.0) | **Tests only**, pinned in `apps/api/requirements.txt` and run as a **separate process** (`tests/radicale_server.py`), never imported: a real CalDAV server for the calendar push to talk to. Its own dependencies (vobject Apache, passlib, defusedxml PSFL, bcrypt Apache) come with it. |
 | 2026-12-29 | `defusedxml` 0.7.1 (Christian Heimes) | PSFL, the Python Software Foundation licence (read from the package metadata; compatible with AGPL-3.0) | Reads the XML a calendar server sends back (`caldav_discovery`, `caldav_client`) without expanding entities, so a hostile server cannot exhaust memory. Already installed through Radicale; now pinned on its own in `apps/api/requirements.txt` because production code uses it. |
+| 2027-01-01 | `osm-shortlink` 3.0.4 (production). Also Google Maps **links** (D375) | 0BSD. The links are plain URLs | Mathias asked for a Google Maps link beside OpenStreetMap. Nothing of Google's is used, loaded or called: no SDK, no API, no key. |

@@ -44,6 +44,7 @@ from apps.api.models.crew import CrewAssignmentDay
 from apps.api.models.party import PartyContactPoint
 from apps.api.models.project import ProjectBlock, ProjectDay
 from apps.api.models.site_settings import SiteSettings
+from apps.api.services import callsheet_service
 
 from .company_factories import (
     auth_headers,
@@ -314,8 +315,8 @@ def test_qr_code_and_map_link_only_with_coordinates(pg_client, pg_db, world):
     sheet = _create(pg_client, world, days=["2026-07-14"])
     entry = _resolved(pg_client, world, sheet["id"])["data"]["locations"]["entries"][0]
     assert entry["name"] == "Studio Wien" and entry["coordinates"] == "48.2082, 16.3738"
-    assert entry["map_link"] == "https://www.openstreetmap.org/?mlat=48.2082&mlon=16.3738#map=17/48.2082/16.3738"
-    assert entry["qr"].startswith("data:image/png;base64,")
+    assert entry["map_link"] == "https://maps.google.com/?q=48.2082,16.3738"
+    assert entry["qr"] == callsheet_service.qr_png(entry["map_link"])
     html = _preview(pg_client, world, sheet["id"])["html"]
     assert '<img class="lc-qr" src="data:image/png;base64,' in html
     assert remote_references(html) == []
@@ -327,6 +328,20 @@ def test_qr_code_and_map_link_only_with_coordinates(pg_client, pg_db, world):
     assert entry["coordinates"] is None and entry["map_link"] is None and entry["qr"] is None
     assert any("“Studio Wien” has no position" in w["message"] for w in resolved["warnings"])
     assert '<img class="lc-qr"' not in _preview(pg_client, world, sheet["id"])["html"]
+
+
+def test_the_company_chooses_the_map_printed_on_the_sheet(pg_client, world):
+    sheet = _create(pg_client, world, days=["2026-07-14"])
+    changed = pg_client.patch("/company", headers=_h(world, "owner"), json={"map_provider": "osm"})
+    assert changed.status_code == 200, changed.text
+    data = _resolved(pg_client, world, sheet["id"])["data"]
+    entry = data["locations"]["entries"][0]
+    assert entry["map_link"] == "https://osm.org/go/0JrJIKEJf-?m"
+    assert entry["qr"] == callsheet_service.qr_png(entry["map_link"])
+    assert data["hotels"]["entries"][0]["route_link"].startswith("https://osm.org/directions?engine=fossgis_osrm_car&")
+    assert "https://osm.org/go/0JrJIKEJf-?m" in _preview(pg_client, world, sheet["id"])["html"]
+    refused = pg_client.patch("/company", headers=_h(world, "owner"), json={"map_provider": "bing"})
+    assert refused.status_code == 422, refused.text
 
 
 def test_an_unverified_hospital_is_marked_and_a_verified_one_says_by_whom(pg_client, pg_db, world):
@@ -363,7 +378,7 @@ def test_hotels_list_guests_of_this_strip_with_a_route(pg_client, world):
     hotels = _resolved(pg_client, world, sheet["id"])["data"]["hotels"]["entries"]
     assert [(h["name"], [g["name"] for g in h["guests"]]) for h in hotels] == [("Hotel Post", ["Anna Berger"])]
     assert hotels[0]["guests"][0]["check_in"] == "Mon 13 Jul" and hotels[0]["guests"][0]["check_out"] == "Thu 16 Jul"
-    assert hotels[0]["route_link"].startswith("https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&")
+    assert hotels[0]["route_link"].startswith("https://maps.google.com/?saddr=")
 
 
 # ─── overrides and hiding ───────────────────────────────────────────────────

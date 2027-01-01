@@ -612,6 +612,19 @@ Before you start: the server update done, a project with a strip in the next two
 - [ ] 90.5 A call sheet made before this update: press **Add weather** under its sections. *Expect* the same block.
 - [ ] 90.6 A day more than 16 days ahead. *Expect* "No forecast yet". A day without a location with coordinates. *Expect* a sentence saying so.
 
+## 91. Overtime steps and night (new, 2027-01-01; OT3)
+Before you start: the server update done, company country Austria, a project with 10 daily hours and an agreed factor of 1.
+- [ ] 91.1 Project → Time, book 08:00 to 21:00 with no break for one person, create the overtime sheet. *Expect* two lines for that day: 2:00 at +50 % and 1:00 at +100 %, the worked hours 13:00 written once.
+- [ ] 91.2 Book 13:00 to 00:30 on another day and create a sheet. *Expect* 10 h normal, then 23:00 to 00:30 all at +100 % (night).
+- [ ] 91.3 A draft sheet made before this update: **Discard** it and create it again. *Expect* the new steps. An approved sheet keeps its old figures.
+
+## 92. Google Maps links (new, 2027-01-01; L2)
+Before you start: the server update done, a project with a shooting location that has coordinates, and a hotel stay.
+- [ ] 92.1 Open the project's **Locations** tab. *Expect* **OpenStreetMap** and **Google Maps** next to the location. Open both on your phone. *Expect* a pin on the same spot.
+- [ ] 92.2 Open a hotel route. *Expect* Google Maps directions from the hotel to the shoot.
+- [ ] 92.3 Open a call sheet PDF. *Expect* a short Google Maps link and its QR code. Scan the code with your iPhone camera.
+- [ ] 92.4 **Settings → Company → General → Map on call sheets**: choose OpenStreetMap, save, open the sheet again. *Expect* a short `osm.org/go/…` link, its QR code, and OpenStreetMap hotel routes. Released sheets keep their old links.
+
 ## 93. Call sheets as fill-in forms (new, 2027-01-01; CS2)
 Before you start: the server update done, a project with a strip and an existing call sheet.
 - [ ] 93.1 Open the existing call sheet. *Expect* a list of sections beside the preview, no block palette, no dragging of blocks, no page settings. The preview looks as it did before.

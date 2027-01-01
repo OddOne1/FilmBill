@@ -97,6 +97,7 @@ class LocationRef(_Coordinates):
     city: Optional[str] = None
     is_active: bool = True
     map_link: Optional[str] = None
+    google_map_link: Optional[str] = None
     #: An OpenStreetMap view of the pin, for an iframe. Built by the server.
     embed_link: Optional[str] = None
 
@@ -133,6 +134,7 @@ class LocationResponse(_Coordinates):
     is_active: bool = True
     #: Built by the server from the coordinates, else the address.
     map_link: Optional[str] = None
+    google_map_link: Optional[str] = None
     embed_link: Optional[str] = None
     #: How many strips, days, strip hotel lists and crew hotels use it.
     in_use: int = 0
@@ -369,6 +371,7 @@ class HospitalOfferResponse(_Coordinates):
     country: Optional[str] = None
     website: Optional[str] = None
     map_link: Optional[str] = None
+    google_map_link: Optional[str] = None
     #: Already a location of the company (added before, maybe elsewhere).
     existing_location_id: Optional[uuid.UUID] = None
     #: Already on this project's list.

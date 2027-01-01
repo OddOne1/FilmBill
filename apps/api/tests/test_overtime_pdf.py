@@ -41,11 +41,10 @@ def test_only_an_approved_sheet_prints_and_states_the_invoices_figures(pg_client
     sheet = _approved_sheet(pg_client, world, crew)
     _pdf(pg_client, world, crew, sheet)
     page = gotenberg_stub["pages"][-1].decode()
-    assert "Anna Huber" in page and "2:30 h" in page and "1:00 h" in page
-    charge = sheet["charges"][0]
-    assert (charge["unit_price"], charge["amount"]) == ("150.00", "525.00")
+    assert "Anna Huber" in page and "2:00 h" in page and "0:30 h" in page and "1:00 h" in page
+    assert [(c["unit_price"], c["amount"]) for c in sheet["charges"]] == [("150.00", "450.00"), ("200.00", "100.00")]
     assert "150,00" in page or "150.00" in page
-    assert page.count("525,00") + page.count("525.00") == 2  # the person's subtotal and the total
+    assert page.count("550,00") + page.count("550.00") == 1  # the total
     assert "{" not in page.split("</style>")[-1]
     _pdf(pg_client, world, crew, sheet, expect=404, role="stranger")
 

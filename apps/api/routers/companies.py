@@ -111,6 +111,7 @@ COMPANY_AUDITED = (
     "archive_date_basis",
     "month_approval_enabled",
     "item_name_languages",
+    "map_provider",
 )
 
 #: `iban` is in, and `services/audit.redact` MASKS it to country code plus

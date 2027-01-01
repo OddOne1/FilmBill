@@ -24,7 +24,6 @@ export interface Copy {
   stop: string
   role: string
   where: string
-  openMap: string
   days: string
   callTime: (time: string) => string
   wrapTime: (time: string) => string
@@ -88,7 +87,6 @@ export const COPY: Record<Lang, Copy> = {
     stop: 'Part',
     role: 'Your role',
     where: 'Where',
-    openMap: 'Open in map',
     days: 'Days',
     callTime: (time) => `Call ${time}`,
     wrapTime: (time) => `Wrap ${time}`,
@@ -150,7 +148,6 @@ export const COPY: Record<Lang, Copy> = {
     stop: 'Abschnitt',
     role: 'Ihre Rolle',
     where: 'Wo',
-    openMap: 'In der Karte öffnen',
     days: 'Tage',
     callTime: (time) => `Call ${time}`,
     wrapTime: (time) => `Wrap ${time}`,
