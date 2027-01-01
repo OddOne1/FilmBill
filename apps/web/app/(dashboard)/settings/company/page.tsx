@@ -63,6 +63,12 @@ const NOT_NULL = new Set([
   'timezone',
 ])
 
+type MapProvider = 'both' | 'google' | 'osm'
+
+function asMapProvider(value: string | null | undefined): MapProvider {
+  return value === 'google' || value === 'osm' ? value : 'both'
+}
+
 /** The twelve month names in the reader's language; the value stays 1–12. */
 function monthNames(locale: string): string[] {
   return Array.from({ length: 12 }, (_, index) =>
@@ -83,8 +89,8 @@ export default function CompanyGeneralPage() {
   const [quoteDays, setQuoteDays] = React.useState('30')
   // UI-2: `en` or `en+de`. Saved with the form; never rewrites a name.
   const [alsoGerman, setAlsoGerman] = React.useState(false)
-  // D375: the map printed on call sheets. Screens show both links.
-  const [mapProvider, setMapProvider] = React.useState<'google' | 'osm'>('google')
+  // D382: the maps printed on call sheets. Screens show both links.
+  const [mapProvider, setMapProvider] = React.useState<MapProvider>('both')
   const [saving, setSaving] = React.useState(false)
   const [saved, setSaved] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -118,7 +124,7 @@ export default function CompanyGeneralPage() {
         setFiscalMonth(company.fiscal_year_start_month)
         setQuoteDays(String(company.quote_valid_days ?? 30))
         setAlsoGerman(company.item_name_languages === 'en+de')
-        setMapProvider(company.map_provider === 'osm' ? 'osm' : 'google')
+        setMapProvider(asMapProvider(company.map_provider))
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof ApiError ? err.detail : t('cg.loadFailed'))
@@ -279,9 +285,10 @@ export default function CompanyGeneralPage() {
               aria-label={t('cg.map')}
               data-testid="company-map-provider"
               value={mapProvider}
-              onChange={(e) => setMapProvider(e.target.value === 'osm' ? 'osm' : 'google')}
+              onChange={(e) => setMapProvider(asMapProvider(e.target.value))}
               className="h-9 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
             >
+              <option value="both">{t('maps.both')}</option>
               <option value="google">{t('maps.google')}</option>
               <option value="osm">{t('maps.osm')}</option>
             </select>

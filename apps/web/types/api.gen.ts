@@ -17118,7 +17118,7 @@ export interface components {
             managing_directors?: string | null;
             /**
              * Map Provider
-             * @default google
+             * @default both
              */
             map_provider: string;
             /**
@@ -17257,7 +17257,7 @@ export interface components {
             /** Managing Directors */
             managing_directors?: string | null;
             /** Map Provider */
-            map_provider?: ("google" | "osm") | null;
+            map_provider?: ("both" | "google" | "osm") | null;
             /** Month Approval Enabled */
             month_approval_enabled?: boolean | null;
             /** Phone */
