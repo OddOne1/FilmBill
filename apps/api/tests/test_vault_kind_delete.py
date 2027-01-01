@@ -1,4 +1,4 @@
-"""Deleting a kind of document (SCOPE D383; Mathias, 2027-01-01).
+"""Deleting a kind of document (SCOPE D386; Mathias, 2027-01-01).
 
 Real PostgreSQL. What these tests are about: a kind nobody uses goes at once; a
 kind in use asks first and says how many documents it touches; after the yes no

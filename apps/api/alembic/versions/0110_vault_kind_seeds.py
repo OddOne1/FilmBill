@@ -1,4 +1,4 @@
-"""A company's standard document kinds are seeded once (D383).
+"""A company's standard document kinds are seeded once (D386).
 
 Until now a company with no `vault_kinds` rows was treated as a company that had
 never looked, and the ten standard kinds were written again. Deleting kinds, the

@@ -452,7 +452,7 @@ def delete_kind(
     db: Session = Depends(get_db),
     membership: Membership = Depends(can_manage),
 ):
-    """Delete a kind of document, a built-in one too (D383). Documents are never deleted: they lose only the kind."""
+    """Delete a kind of document, a built-in one too (D386). Documents are never deleted: they lose only the kind."""
     row = vault_kind_service.get_kind(db, membership, kind_id)
     if row is None:
         _404()

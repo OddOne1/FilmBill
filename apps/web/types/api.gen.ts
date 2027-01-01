@@ -12676,7 +12676,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Kind
-         * @description Delete a kind of document, a built-in one too (D383). Documents are never deleted: they lose only the kind.
+         * @description Delete a kind of document, a built-in one too (D386). Documents are never deleted: they lose only the kind.
          */
         delete: operations["delete_kind_vault_kinds__kind_id__delete"];
         options?: never;
