@@ -1,10 +1,13 @@
 # Overtime rules, Austria (TT2, SCOPE D299). Data, not code: change a number here
 # and the next sheet uses it; a sheet keeps a copy of the rules it was made with.
 #
-# CONFIRMED: false. [Likely] AZG: normal working time 8 h/day, overtime
-# surcharge 50 %, absolute limit 12 h/day. [Guessing] 100 % on Sundays and public
-# holidays. The film collective agreement (KV Filmschaffende, §9-§11) may
-# replace these numbers; nobody has compared them yet.
+# CONFIRMED: false. The surcharge steps are the film collective agreement's
+# (KV Filmschaffende §9 Z 4, quoted by Mathias 2027-01-01): the first 2 hours
+# after the daily normal working time +50 %, then +100 %, overtime at night
+# +100 %. Mathias: the "daily normal working time" is the project's daily hours,
+# so the 2 hours count from there. [Likely] night = 22:00-06:00, normal day = 8 h (seen in search
+# excerpts of the agreement; the text itself was not opened). [Likely] AZG:
+# absolute limit 12 h/day. [Guessing] +100 % on Sundays and public holidays.
 overtime_rules: 1
 name: Österreich
 countries: [AT]
@@ -12,9 +15,14 @@ confirmed: false
 normal_daily_minutes: 480
 max_daily_minutes: 720
 overtime_surcharge_percent: 50
+overtime_first_minutes: 120            # the first step: this many overtime minutes of a day
+overtime_later_surcharge_percent: 100  # every overtime minute after that
+night_start: "22:00"
+night_end: "06:00"
+night_overtime_surcharge_percent: 100
 rest_day_surcharge_percent: 100
 rest_weekday: 6            # Monday = 0 … Sunday = 6
 holidays:
   fixed: ["01-01", "01-06", "05-01", "08-15", "10-26", "11-01", "12-08", "12-25", "12-26"]
   easter_offsets: [1, 39, 50, 60]   # Easter Monday, Ascension, Whit Monday, Corpus Christi
-source: "AZG §3, §6, §9, §10; ARG §6-§7; KV Filmschaffende not read"
+source: "KV Filmschaffende §9 Z 4; AZG §3, §6, §9, §10; ARG §6-§7"

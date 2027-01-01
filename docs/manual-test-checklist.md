@@ -611,3 +611,9 @@ Before you start: the server update done, a project with a strip in the next two
 - [ ] 90.4 **Release** the sheet and open the PDF. *Expect* the weather as on screen, readable and not cut off.
 - [ ] 90.5 A call sheet made before this update: add **Weather** from the block list in its layout. *Expect* the same block.
 - [ ] 90.6 A day more than 16 days ahead. *Expect* "No forecast yet". A day without a location with coordinates. *Expect* a sentence saying so.
+
+## 91. Overtime steps and night (new, 2027-01-01; OT3)
+Before you start: the server update done, company country Austria, a project with 10 daily hours and an agreed factor of 1.
+- [ ] 91.1 Project → Time, book 08:00 to 21:00 with no break for one person, create the overtime sheet. *Expect* two lines for that day: 2:00 at +50 % and 1:00 at +100 %, the worked hours 13:00 written once.
+- [ ] 91.2 Book 13:00 to 00:30 on another day and create a sheet. *Expect* 10 h normal, then 23:00 to 00:30 all at +100 % (night).
+- [ ] 91.3 A draft sheet made before this update: **Discard** it and create it again. *Expect* the new steps. An approved sheet keeps its old figures.

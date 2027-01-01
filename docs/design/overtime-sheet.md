@@ -16,21 +16,21 @@ So every number lives in a **rules file** (`apps/api/overtime_rules/at.yaml`, `d
 
 1. **Project settings (per project):** *Track working hours* on/off; *Base hours per day* (8, 10, 12 or your own number); *Overtime is charged* on/off (off = all-in). With tracking off, the Time tab is hidden and nothing below happens.
 2. **Time tab:** only records hours (unchanged). It shows overtime per day as information.
-3. **Overtime sheet** (per project, or per stop on a multi-stop project): "Create sheet" collects every day with hours beyond the base. One row per person and day: worked, overtime, day type (weekday / Sunday / public holiday by the company's country), surcharge from the rules, hourly price, amount. Days over the legal daily limit are flagged. A row can be left out; the price per person is editable.
+3. **Overtime sheet** (per project, or per stop on a multi-stop project): "Create sheet" collects every day with hours beyond the base. One row per person, day and surcharge: worked, overtime, day type (weekday / Sunday / public holiday by the company's country), surcharge from the rules, hourly price, amount. Days over the legal daily limit are flagged. A row can be left out; the price per person is editable.
 4. **Approve.** An approved sheet is locked (reopen is possible until it is on an invoice; both audited). The sheet needs a price for every included person.
 5. **Add to invoice.** Only an approved sheet can be added, to a **draft invoice** of that project and stop: on the final invoice of a billing plan it goes into "Changes and additions", on any other draft invoice into plain lines. One invoice line per person and surcharge. The sheet then shows the invoice and is final.
 
 ## Rules of calculation (data, guessed where marked)
 
 - Overtime = minutes beyond the project's base hours, per person and day. [as TT1]
-- Charge = overtime hours × hourly price × (1 + surcharge). Surcharge = the larger of the law's overtime surcharge, the rest-day surcharge on a Sunday/holiday, and the project's agreed factor (default 1.5). So a contract that pays more than the law wins, the law is the floor.
+- Charge = overtime hours × hourly price × (1 + surcharge). Surcharge = the larger of the law's overtime surcharge (Austria since OT3: +50 % for the first 2 overtime hours after the project's daily hours, then +100 %, +100 % from 22:00 to 06:00; SCOPE D374), the rest-day surcharge on a Sunday/holiday, and the project's agreed factor (default 1.5). So a contract that pays more than the law wins, the law is the floor.
 - Hourly price suggestion: the role's hourly bill rate, else its day rate ÷ base hours. The surcharge is always added on top.
 - Rounding only through the money module; the sheet total is the sum of the invoice lines.
 - Without a company country, or with one that has no rules file, no sheet can be made, and the message says so.
 
 ## Known limits (not built)
 
-Weekly limits (40 h) and averaging periods; night work; rest between shifts; "over-payment covers the overtime" (Überzahlung); a separate approver (anyone who may edit quotes may approve); company-level rule editing in the UI.
+Weekly limits (40 h) and averaging periods; the night surcharge inside the normal day; rest between shifts; "over-payment covers the overtime" (Überzahlung); a separate approver (anyone who may edit quotes may approve); company-level rule editing in the UI.
 
 ## Removed
 

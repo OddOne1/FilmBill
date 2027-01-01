@@ -2251,3 +2251,4 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 | CAL3 | Busy times from a person's own calendar, shown as a warning when booking them (migration 0103) | [`122-filmbill-CAL3-busy-times.md`](122-filmbill-CAL3-busy-times.md) | _this PR_ | pending |
 | CAL4 | Import from calendar: pick an upcoming entry to start a new project from (no migration) | [`123-filmbill-CAL4-import-from-calendar.md`](123-filmbill-CAL4-import-from-calendar.md) | _this PR_ | pending |
 | C2 | Weather on call sheets from our own Open-Meteo, sunrise and sunset computed locally (D373, migration 0104) | [`131-filmbill-C2-weather.md`](131-filmbill-C2-weather.md) | _this PR_ | pending |
+| OT3 | Austrian film overtime: first 2 hours +50 %, then +100 %, night +100 % (D374, migration 0105) | [`132-filmbill-OT3-surcharge-steps.md`](132-filmbill-OT3-surcharge-steps.md) | _this PR_ | pending |
