@@ -611,3 +611,9 @@ Before you start: the server update done, a project with a strip in the next two
 - [ ] 90.4 **Release** the sheet and open the PDF. *Expect* the weather as on screen, readable and not cut off.
 - [ ] 90.5 A call sheet made before this update: add **Weather** from the block list in its layout. *Expect* the same block.
 - [ ] 90.6 A day more than 16 days ahead. *Expect* "No forecast yet". A day without a location with coordinates. *Expect* a sentence saying so.
+
+## 91. Bookings follow the shoot (new, 2027-01-01; D374)
+Before you start: the server update done, and the leftover cleanup run (see the update steps).
+- [ ] 91.1 Book yourself on a shoot, then **Remove** the strip. Make a new shoot on the same date and book yourself again. *Expect* no clash warning and one booking in your calendar.
+- [ ] 91.2 Book yourself, mark it **booked**, then drag the shoot to another week. *Expect* your day moved with it and the status is **scheduled** again.
+- [ ] 91.3 On a shoot of three days with you booked, shorten it by one day. *Expect* that day is gone from your calendar and from the equipment calendar.
