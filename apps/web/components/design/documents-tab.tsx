@@ -5,6 +5,7 @@ import { Archive, Copy, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useT } from '@/components/shared/i18n-provider'
+import { EditorSplit } from './editor-split'
 import { Field, fieldClass } from './fields'
 import { LayoutEditor } from './layout-editor'
 import { LetterCanvas } from './letter-canvas'
@@ -517,7 +518,17 @@ function DocumentEditor({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
+      <EditorSplit
+        preview={
+          <PreviewPane
+            body={previewBody as never}
+            sampleSize={5}
+            showSampleSize={false}
+            source={LETTER_SOURCE}
+            refreshToken={returned}
+          />
+        }
+      >
         <LetterCanvas
           blocks={blocks}
           catalog={catalog}
@@ -530,16 +541,7 @@ function DocumentEditor({
           absentBlocks={info?.absent_blocks ?? []}
           onChange={setBlocks}
         />
-        <div className="min-h-[640px]">
-          <PreviewPane
-            body={previewBody as never}
-            sampleSize={5}
-            showSampleSize={false}
-            source={LETTER_SOURCE}
-            refreshToken={returned}
-          />
-        </div>
-      </div>
+      </EditorSplit>
 
       <UseFor
         types={DOC_TYPES}

@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Archive, ChevronRight, Copy, ImageIcon } from 'lucide-react'
+import { Archive, ChevronRight, Copy, ImageIcon, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useT, type TranslateFn } from '@/components/shared/i18n-provider'
@@ -9,6 +9,7 @@ import { blockLabel } from './words'
 import { AssetLibrary } from './asset-library'
 import { BlockSettings } from './block-settings'
 import { Canvas, startDrag, type DragPayload } from './canvas'
+import { EditorSplit } from './editor-split'
 import { Field, NumberInput, fieldClass } from './fields'
 import {
   ancestors,
@@ -345,136 +346,128 @@ export function LayoutEditor({
         </p>
       )}
 
-      {/* Side by side from 1900 px; below that the preview goes under the
-          editor at full width, so the canvas keeps room to work in. */}
-      <div className="grid gap-3 lg:grid-cols-[8.5rem_minmax(0,1fr)_19rem] min-[1900px]:grid-cols-[8.5rem_minmax(0,1fr)_19rem_minmax(24rem,32rem)]">
-        {/* ── Palette ── */}
-        <aside className="space-y-2" aria-label={t('dz.e.blocks')}>
-          <h3 className="text-xs font-semibold text-text-secondary">{t('dz.e.blocks')}</h3>
-          {paletteEntries(catalog, t).map((entry) => (
-            <div
-              key={entry.key}
-              draggable={!readOnly}
-              onDragStart={(e) => startDrag(e, { kind: 'new', type: entry.type, mode: entry.mode }, dragging)}
-              onDragEnd={() => {
-                dragging.current = null
-              }}
-              data-testid={`palette-${entry.key}`}
-              className={cn('rounded border border-border bg-bg-secondary p-1.5 text-xs', !readOnly && 'cursor-grab')}
-            >
-              <div className="font-medium text-text-primary">{entry.label}</div>
-              <div className="text-[10px] text-text-tertiary">{entry.note}</div>
-              {!readOnly && (
-                <button type="button" className="mt-1 text-[11px] text-accent hover:underline" onClick={() => add(entry.type, entry.mode)}>
-                  {selected && isContainer(selected.block) ? t('dz.e.addInto') : selected ? t('dz.e.addBelow') : t('dz.e.addEnd')}
-                </button>
-              )}
-            </div>
-          ))}
-          <p className="text-[10px] text-text-tertiary">{t('dz.e.dragHint')}</p>
-        </aside>
-
-        {/* ── The page ── */}
-        <div className="min-w-0 space-y-2">
-          <nav aria-label={t('dz.e.whereYouAre')} className="flex flex-wrap items-center gap-1 text-xs text-text-secondary" data-testid="breadcrumb">
-            <button type="button" className="hover:underline" onClick={() => setSelectedId(null)}>
-              {t('dz.e.page')}
-            </button>
-            {[...trail, ...(selected ? [selected.block] : [])].map((b) => (
-              <React.Fragment key={b.id}>
-                <ChevronRight className="h-3 w-3" />
-                <button type="button" className={cn('hover:underline', b.id === selectedId && 'font-medium text-text-primary')} onClick={() => setSelectedId(b.id)}>
-                  {b.title?.text?.trim() || blockLabel(b.type, catalog.blocks.find((x) => x.type === b.type)?.label ?? b.type, t)}
-                </button>
-              </React.Fragment>
-            ))}
-          </nav>
-          {refusal && (
-            <p role="alert" data-testid="refusal" className="rounded border border-status-error/40 bg-status-error/10 px-2 py-1.5 text-xs text-status-error">
-              {refusal}
-            </p>
-          )}
-          <Canvas
-            layout={layout}
-            check={check}
-            catalog={catalog}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onDrop={onDrop}
-            onFrame={setFrame}
-            readOnly={readOnly}
-            dragging={dragging}
-            snapMm={snapMm}
-          />
-          {(check?.problems ?? []).filter((p) => !p.block_id).length > 0 && (
-            <ul className="space-y-0.5 text-xs text-status-error" role="alert">
-              {check!.problems.filter((p) => !p.block_id).map((p) => (
-                <li key={p.message}>{p.message}</li>
+      <EditorSplit
+        preview={<PreviewPane body={previewBody} sampleSize={sampleSize} onSampleSize={setSampleSize} />}
+      >
+        {/* The page and what is selected on it; the settings move underneath when narrow. */}
+        <div className="flex flex-wrap items-start gap-3">
+          {/* ── The page ── */}
+          <div className="min-w-0 flex-[999_1_24rem] space-y-2">
+            <nav aria-label={t('dz.e.whereYouAre')} className="flex flex-wrap items-center gap-1 text-xs text-text-secondary" data-testid="breadcrumb">
+              <button type="button" className="hover:underline" onClick={() => setSelectedId(null)}>
+                {t('dz.e.page')}
+              </button>
+              {[...trail, ...(selected ? [selected.block] : [])].map((b) => (
+                <React.Fragment key={b.id}>
+                  <ChevronRight className="h-3 w-3" />
+                  <button type="button" className={cn('hover:underline', b.id === selectedId && 'font-medium text-text-primary')} onClick={() => setSelectedId(b.id)}>
+                    {b.title?.text?.trim() || blockLabel(b.type, catalog.blocks.find((x) => x.type === b.type)?.label ?? b.type, t)}
+                  </button>
+                </React.Fragment>
               ))}
-            </ul>
-          )}
-        </div>
-
-        {/* ── Settings: the selected block, or the page ── */}
-        <aside className="min-w-0 space-y-3" aria-label={t('settings.title')}>
-          {selected ? (
-            <>
-            <BlockSettings
-              key={selected.block.id}
-              block={selected.block}
-              location={selected.location}
+            </nav>
+            {refusal && (
+              <p role="alert" data-testid="refusal" className="rounded border border-status-error/40 bg-status-error/10 px-2 py-1.5 text-xs text-status-error">
+                {refusal}
+              </p>
+            )}
+            <Canvas
               layout={layout}
               check={check}
               catalog={catalog}
-              assets={assets}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onDrop={onDrop}
+              onFrame={setFrame}
               readOnly={readOnly}
-              automaticTitle={automaticTitle(catalog, selected.block.type)}
-              actions={{
-                structural: (make) => void structural(make),
-                edit: (change) => edit(selected.block.id, change),
-                move: (m: KeyboardMove) => {
-                  const target = keyboardTarget(layoutRef.current, selected.block.id, m)
-                  if (target) void structural((l) => moveBlock(l, selected.block.id, target))
-                },
-                into: () => {
-                  const container = containerBefore(layoutRef.current, selected.block.id)
-                  if (!container) return
-                  void structural((l) => {
-                    const target = intoContainerTarget(l, container.id)
-                    if (!target) return null
-                    const moved = moveBlock(l, selected.block.id, target)
-                    if (moved && target.kind === 'free') {
-                      return updateBlock(moved, selected.block.id, (b) => void (b.frame = b.frame ?? { x: 0, y: 0, w: 40, h: 15 }))
-                    }
-                    return moved
-                  })
-                },
-                intoBlocked: containerBefore(layout, selected.block.id) ? null : t('dz.e.noContainer'),
-                remove: () => {
-                  setSelectedId(null)
-                  void structural((l) => removeBlock(l, selected.block.id))
-                },
-                setWidth: (width: BlockWidth) => void structural((l) => updateBlock(l, selected.block.id, (b) => void (b.width = width))),
-                setFrame: (frame) => setFrame(selected.block.id, frame),
-                pickImage,
-                openLibrary: () => setLibrary({ open: true }),
-              }}
+              dragging={dragging}
+              snapMm={snapMm}
             />
-            </>
-          ) : (
-            <PageSettings page={page} setPage={setPage} readOnly={readOnly} snapMm={snapMm} setSnapMm={setSnapMm} blockCount={layout.rows.reduce((n, r) => n + r.blocks.reduce((m, b) => m + 1 + countInside(b), 0), 0)} />
-          )}
-        </aside>
+            {(check?.problems ?? []).filter((p) => !p.block_id).length > 0 && (
+              <ul className="space-y-0.5 text-xs text-status-error" role="alert">
+                {check!.problems.filter((p) => !p.block_id).map((p) => (
+                  <li key={p.message}>{p.message}</li>
+                ))}
+              </ul>
+            )}
 
-        {/* ── The preview ── */}
-        <div className="h-[720px] lg:col-span-3 min-[1900px]:col-span-1 min-[1900px]:h-auto min-[1900px]:min-h-[640px]">
-          <PreviewPane
-            body={previewBody}
-            sampleSize={sampleSize}
-            onSampleSize={setSampleSize}
-          />
+            {/* ── Adding a block ── */}
+            {!readOnly && (
+              <div className="flex flex-wrap items-center gap-1.5" aria-label={t('dz.e.blocks')} role="group">
+                <span className="text-xs text-text-secondary">
+                  {selected && isContainer(selected.block) ? t('dz.e.addInto') : selected ? t('dz.e.addBelow') : t('dz.e.addEnd')}
+                </span>
+                {paletteEntries(catalog, t).map((entry) => (
+                  <span
+                    key={entry.key}
+                    draggable
+                    onDragStart={(e) => startDrag(e, { kind: 'new', type: entry.type, mode: entry.mode }, dragging)}
+                    onDragEnd={() => {
+                      dragging.current = null
+                    }}
+                    data-testid={`palette-${entry.key}`}
+                    className="cursor-grab"
+                  >
+                    <Button size="sm" variant="secondary" title={entry.note} onClick={() => add(entry.type, entry.mode)}>
+                      <Plus className="h-3 w-3" /> {entry.label}
+                    </Button>
+                  </span>
+                ))}
+                <p className="basis-full text-[11px] text-text-tertiary">{t('dz.e.dragHint')}</p>
+              </div>
+            )}
+          </div>
+
+          {/* ── Settings: the selected block, or the page ── */}
+          <aside className="min-w-0 flex-[1_1_19rem] space-y-3" aria-label={t('settings.title')}>
+            {selected ? (
+              <BlockSettings
+                key={selected.block.id}
+                block={selected.block}
+                location={selected.location}
+                layout={layout}
+                check={check}
+                catalog={catalog}
+                assets={assets}
+                readOnly={readOnly}
+                automaticTitle={automaticTitle(catalog, selected.block.type)}
+                actions={{
+                  structural: (make) => void structural(make),
+                  edit: (change) => edit(selected.block.id, change),
+                  move: (m: KeyboardMove) => {
+                    const target = keyboardTarget(layoutRef.current, selected.block.id, m)
+                    if (target) void structural((l) => moveBlock(l, selected.block.id, target))
+                  },
+                  into: () => {
+                    const container = containerBefore(layoutRef.current, selected.block.id)
+                    if (!container) return
+                    void structural((l) => {
+                      const target = intoContainerTarget(l, container.id)
+                      if (!target) return null
+                      const moved = moveBlock(l, selected.block.id, target)
+                      if (moved && target.kind === 'free') {
+                        return updateBlock(moved, selected.block.id, (b) => void (b.frame = b.frame ?? { x: 0, y: 0, w: 40, h: 15 }))
+                      }
+                      return moved
+                    })
+                  },
+                  intoBlocked: containerBefore(layout, selected.block.id) ? null : t('dz.e.noContainer'),
+                  remove: () => {
+                    setSelectedId(null)
+                    void structural((l) => removeBlock(l, selected.block.id))
+                  },
+                  setWidth: (width: BlockWidth) => void structural((l) => updateBlock(l, selected.block.id, (b) => void (b.width = width))),
+                  setFrame: (frame) => setFrame(selected.block.id, frame),
+                  pickImage,
+                  openLibrary: () => setLibrary({ open: true }),
+                }}
+              />
+            ) : (
+              <PageSettings page={page} setPage={setPage} readOnly={readOnly} snapMm={snapMm} setSnapMm={setSnapMm} blockCount={layout.rows.reduce((n, r) => n + r.blocks.reduce((m, b) => m + 1 + countInside(b), 0), 0)} />
+            )}
+          </aside>
         </div>
-      </div>
+      </EditorSplit>
 
       <AssetLibrary
         open={library.open}
