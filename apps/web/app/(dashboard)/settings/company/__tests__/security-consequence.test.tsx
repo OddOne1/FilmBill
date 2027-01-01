@@ -34,7 +34,7 @@ function makeCompany(overrides: Partial<Company> = {}): Company {
     id: 'c1',
     legal_name: 'YON Studio OG',
     item_name_languages: 'en',
-    map_provider: 'google',
+    map_provider: 'both',
     trading_name: null,
     legal_form: null,
     register_number: null,

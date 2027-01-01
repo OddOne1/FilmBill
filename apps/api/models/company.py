@@ -145,9 +145,9 @@ class Company(Base):
     #: and its own time zone (`projects.task_reminder_*`).
     task_reminder_time: Mapped[dtime] = mapped_column(Time, nullable=False, server_default="07:00")
     task_reminder_lead_days: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
-    #: D375: which map a call sheet (link, QR code) and a hotel route go to,
-    #: `google` or `osm`. Screens show both links whatever this says.
-    map_provider: Mapped[str] = mapped_column(String(8), nullable=False, server_default="google")
+    #: D382: which maps a call sheet links to, `both`, `google` or `osm`.
+    #: Screens show both links to a place whatever this says.
+    map_provider: Mapped[str] = mapped_column(String(8), nullable=False, server_default="both")
     #: S3 key, not a URL. Browser-facing URLs are minted by the presign
     #: client at read time (CLAUDE.md rule 16); storing one here would freeze
     #: an endpoint into the database and break the moment it changes.
@@ -289,7 +289,7 @@ class Company(Base):
     )
 
     __table_args__ = (
-        CheckConstraint("map_provider IN ('google', 'osm')", name="ck_companies_map_provider"),
+        CheckConstraint("map_provider IN ('both', 'google', 'osm')", name="ck_companies_map_provider"),
         CheckConstraint(
             "item_name_languages IN ('en', 'en+de')", name="ck_companies_item_name_languages"
         ),

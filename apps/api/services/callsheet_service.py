@@ -1228,8 +1228,10 @@ def _locations(ctx: _Context, block: dict, resolved: Resolved) -> dict:
         if typed.get("hidden"):
             continue
         coordinates = _coordinates(location)
-        # D375: one link on paper (text and QR code), the company's choice.
-        link = map_links.place_link(location, ctx.company.map_provider) if coordinates else None
+        # D382: a short link per chosen map; the QR code takes the first
+        # (Google Maps unless the company chose OpenStreetMap only).
+        links = map_links.place_links(location, ctx.company.map_provider) if coordinates else []
+        link = links[0]["url"] if links else None
         if coordinates is None:
             resolved.warn(
                 f"The shooting location “{location.name}” has no position, so the sheet shows no map link or QR code for it. "
@@ -1242,8 +1244,8 @@ def _locations(ctx: _Context, block: dict, resolved: Resolved) -> dict:
             "address": map_links.address_text(location),
             "coordinates": coordinates,
             "map_link": link,
+            "map_links": links,
             "qr": qr_png(link) if link else None,
-            "source_link": location.source_link if (location.source_link or "").startswith(("https://", "http://")) else None,
             "access_notes": (location.access_notes or "").strip() or None,
             "contact": _contact_text(ctx, location),
             "phone": location.phone,
@@ -1286,10 +1288,8 @@ def _hotels(ctx: _Context, block: dict, resolved: Resolved) -> dict:
                 "name": hotel.name,
                 "address": map_links.address_text(hotel),
                 "phone": hotel.phone,
-                "route_link": (
-                    map_links.directions_link(hotel, first_set, ctx.company.map_provider)
-                    if first_set is not None
-                    else None
+                "route_links": (
+                    map_links.route_links(hotel, first_set, ctx.company.map_provider) if first_set is not None else []
                 ),
                 "guests": [],
             }
