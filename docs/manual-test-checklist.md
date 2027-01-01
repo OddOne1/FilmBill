@@ -622,6 +622,12 @@ Before you start: the server update done, a project with a strip and an existing
 - [ ] 93.6 Open the PDF preview. *Expect* the same order as on screen.
 - [ ] 93.7 Settings → Design → Documents: pick a call sheet layout with a free container. *Expect* nothing sticks out of its frame.
 
+## 94. Bookings follow the shoot (new, 2027-01-01; D377)
+Before you start: the server update done, and the leftover cleanup run (see the update steps).
+- [ ] 94.1 Book yourself on a shoot, then **Remove** the strip. Make a new shoot on the same date and book yourself again. *Expect* no clash warning and one booking in your calendar.
+- [ ] 94.2 Book yourself, mark it **booked**, then drag the shoot to another week. *Expect* your day moved with it and the status is **scheduled** again.
+- [ ] 94.3 On a shoot of three days with you booked, shorten it by one day. *Expect* that day is gone from your calendar and from the equipment calendar.
+
 ## 95. Design page: one place for all layouts (new, 2027-01-01; DD8)
 Before you start: the server update done, signed in as owner or admin.
 - [ ] 95.1 Settings → Design → Documents. Open the **Layout** list. *Expect* your document layouts under "Documents" and your call sheet layouts under "Call sheets", and no separate tab for call sheet layouts.
