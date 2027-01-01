@@ -63,7 +63,16 @@ export interface TimeInputProps
   onCommit?: (value: string) => void
 }
 
-export function TimeInput({ value, onChange, onCommit, className, onBlur, onKeyDown, ...props }: TimeInputProps) {
+export function TimeInput({
+  value,
+  onChange,
+  onCommit,
+  className,
+  onBlur,
+  onKeyDown,
+  placeholder = '--:--',
+  ...props
+}: TimeInputProps) {
   const t = useT()
   const touch = useTouchPointer()
   const errorId = React.useId()
@@ -127,7 +136,7 @@ export function TimeInput({ value, onChange, onCommit, className, onBlur, onKeyD
         inputMode="numeric"
         autoComplete="off"
         maxLength={5}
-        placeholder="--:--"
+        placeholder={placeholder}
         value={draft ?? value}
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? errorId : undefined}

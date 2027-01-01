@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { TimeInput } from '@/components/ui/time-input'
 import { cn } from '@/lib/utils'
 import { useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
@@ -41,27 +42,16 @@ export function TimeField({
   disabled?: boolean
 }) {
   const t = useT()
-  const [text, setText] = React.useState(value ?? '')
-  React.useEffect(() => setText(value ?? ''), [value])
   const tbd = !value
-  const commit = () => {
-    const parsed = timeOrNull(text)
-    if (parsed !== (value ?? null)) onChange(parsed)
-    else setText(value ?? '')
-  }
   return (
     <span className="inline-flex items-center gap-1">
-      <input
+      <TimeInput
         aria-label={label}
         className={cn(fieldClass, 'w-16 px-1 text-center')}
         placeholder={t('dz.s.tbd')}
-        value={text}
+        value={value ?? ''}
         disabled={disabled}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') commit()
-        }}
+        onCommit={(next) => onChange(next || null)}
       />
       <label className="flex items-center gap-0.5 text-[11px] text-text-secondary">
         <input

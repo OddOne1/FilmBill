@@ -6105,6 +6105,8 @@
   "cs.ap.when": "When",
   "cs.ap.now": "Send now. You can stop it for {minutes} minutes.",
   "cs.ap.at": "Send at",
+  "cs.ap.atDay": "Date to send it",
+  "cs.ap.atTime": "Time to send it",
   "cs.ap.none": "Approve only. I will send it myself.",
   "cs.ap.firstHint": "{first} becomes each person's first name. Each person also gets their own link below your text.",
   "cs.ap.whyTime": "Choose the date and time to send it at.",

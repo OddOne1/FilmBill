@@ -637,4 +637,4 @@ Before you start: the server update done, a project with a strip, German screen 
 - [ ] 95.5 Type only 093 and leave the field. *Expect* a red sentence saying the time is not complete, and nothing saved.
 - [ ] 95.6 The same typing in: the strip's default times, a crew member's days, Drehorte → restaurant booking time, and the daily reminder time.
 - [ ] 95.7 On the iPhone a time field still opens the wheel.
-
+- [ ] 95.8 Call sheet: type 0730 into a call time. *Expect* 07:30, saved when you leave the field; emptying it gives TBD. Approve → Senden am: pick the day, type the time; the button stays off until both are there.

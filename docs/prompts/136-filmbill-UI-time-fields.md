@@ -6,4 +6,6 @@ Mathias (2027-01-01), with screenshots of the day form in German, light look: "i
 
 **Cause of the stop:** the field saved on an 800 ms pause and was redrawn with the saved value, which drops the focus. Whether Safari also did something of its own could not be checked (no Safari in the sandbox); the new field does not depend on it.
 
-**Not changed:** call sheet screens (their own thread), the time tracker and call sheet time boxes (already plain text), date fields.
+**Also (after #174):** the call sheet's time boxes (`TimeField`) use the same component, and the Approve window's date-and-time field is now a date field and a time field.
+
+**Not changed:** the time tracker's own boxes (already plain text with the same reading of "0930"), date fields.

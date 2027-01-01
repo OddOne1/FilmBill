@@ -6362,6 +6362,8 @@
   "cs.ap.when": "Wann",
   "cs.ap.now": "Jetzt senden. Sie können es {minutes} Minuten lang stoppen.",
   "cs.ap.at": "Senden am",
+  "cs.ap.atDay": "Datum zum Senden",
+  "cs.ap.atTime": "Uhrzeit zum Senden",
   "cs.ap.none": "Nur freigeben. Ich verschicke es selbst.",
   "cs.ap.firstHint": "{first} wird zum Vornamen jeder Person. Jede Person bekommt unter Ihrem Text außerdem ihren eigenen Link.",
   "cs.ap.whyTime": "Wählen Sie Datum und Uhrzeit zum Senden.",
