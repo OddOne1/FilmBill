@@ -183,6 +183,11 @@ export function KindsSettings() {
           {t('vault.error.load')}
         </p>
       )}
+      {!list.data && !list.error && (
+        <p role="status" className="text-sm text-text-secondary">
+          {t('vault.loading')}
+        </p>
+      )}
       <ul className="space-y-3">
         {(list.data?.kinds ?? []).map((kind) => (
           <KindCard key={kind.id} kind={kind} onChanged={() => void list.mutate()} defaultDays={list.data?.default_reminder_days ?? []} />

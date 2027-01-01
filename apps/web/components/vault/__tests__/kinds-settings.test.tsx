@@ -89,6 +89,13 @@ describe('parseDays', () => {
 })
 
 describe('Settings → Documents', () => {
+  it('says it is loading while the kinds have not arrived, and not before the list is drawn', async () => {
+    view()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…')
+    await screen.findAllByTestId('kind-card')
+    expect(screen.queryByText('Loading…')).toBeNull()
+  })
+
   it('shows the standard kinds by their translated names and a company\'s own kind by its own', async () => {
     view()
     const cards = await screen.findAllByTestId('kind-card')
