@@ -218,12 +218,26 @@ describe('the selected block', () => {
   })
 })
 
+describe('adding a block', () => {
+  it('is a button under the page, and the preview is asked with the new block', async () => {
+    renderEditor()
+    await ready()
+    const add = screen.getByRole('group', { name: 'Blocks' })
+    await act(async () => {
+      fireEvent.click(within(add).getByRole('button', { name: /Free text/ }))
+    })
+    await waitFor(() => expect(last(stub.calls.previews).rows).toHaveLength(4), WAIT)
+    expect(screen.getByTestId('dirty-mark')).toHaveTextContent('Unsaved changes')
+  })
+})
+
 describe('without design.edit', () => {
   it('shows everything, changes nothing, and says why', async () => {
     renderEditor({ canEdit: false })
     await ready()
     expect(screen.getByText(/changing designs needs the design editing permission/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save layout' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Blocks' })).not.toBeInTheDocument()
     expect(screen.queryAllByTestId('drop-zone')).toHaveLength(0)
     expect(block('crew')).toHaveAttribute('draggable', 'false')
     fireEvent.click(block('crew'))

@@ -661,6 +661,13 @@ Before you start: the server update done, signed in as owner or admin.
 - [ ] 96.5 **Line columns**: move one with the arrows and untick one. *Expect* the preview to follow, left to right.
 - [ ] 96.6 **New layout** → start from a copy of one of yours. *Expect* the copy to open, used for nothing yet.
 
+## 97. Call sheet layout editor like the document one (new, 2027-01-01; DD9)
+Before you start: the server update done, signed in as owner or admin, on the Mac.
+- [ ] 97.1 Settings → Design → Documents, pick a call sheet layout, browser window wide. *Expect* the preview on the right, as for a document layout.
+- [ ] 97.2 Make the window narrow. *Expect* the preview to move underneath and nothing to scroll sideways.
+- [ ] 97.3 Press one of the add buttons under the page. *Expect* the block at the end of the page and in the preview. Drag another button onto the page. *Expect* it where you dropped it.
+- [ ] 97.4 Click a block on the page. *Expect* its settings beside the page, or under it in a smaller window.
+
 ## 98. Night, Saturday, Sunday and holiday surcharges (new, 2027-01-01; OT4)
 Before you start: the server update done, company country Austria, a project with 10 daily hours, a crew role with a day rate.
 - [ ] 98.1 Project → Settings. Choose **All-in contract**. *Expect* all three boxes under "What the overtime sheet charges" to switch off. Switch **Night surcharges** back on and save.

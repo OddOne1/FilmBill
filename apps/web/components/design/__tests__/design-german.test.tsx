@@ -82,7 +82,7 @@ describe('The layout editor in German', () => {
       ),
     )
     await ready()
-    const palette = screen.getByRole('complementary', { name: 'Blöcke' })
+    const palette = screen.getByRole('group', { name: 'Blöcke' })
     expect(within(palette).getByText('Kopfbereich')).toBeInTheDocument()
     expect(within(palette).getByText('Container (fließend)')).toBeInTheDocument()
     expect(within(palette).getByText('Container (frei)')).toBeInTheDocument()
