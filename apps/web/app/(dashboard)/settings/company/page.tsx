@@ -82,6 +82,8 @@ export default function CompanyGeneralPage() {
   const [quoteDays, setQuoteDays] = React.useState('30')
   // UI-2: `en` or `en+de`. Saved with the form; never rewrites a name.
   const [alsoGerman, setAlsoGerman] = React.useState(false)
+  // D375: the map printed on call sheets. Screens show both links.
+  const [mapProvider, setMapProvider] = React.useState<'google' | 'osm'>('google')
   const [saving, setSaving] = React.useState(false)
   const [saved, setSaved] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -115,6 +117,7 @@ export default function CompanyGeneralPage() {
         setFiscalMonth(company.fiscal_year_start_month)
         setQuoteDays(String(company.quote_valid_days ?? 30))
         setAlsoGerman(company.item_name_languages === 'en+de')
+        setMapProvider(company.map_provider === 'osm' ? 'osm' : 'google')
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof ApiError ? err.detail : t('cg.loadFailed'))
@@ -148,6 +151,7 @@ export default function CompanyGeneralPage() {
       const body: Record<string, unknown> = {
         fiscal_year_start_month: fiscalMonth,
         item_name_languages: alsoGerman ? 'en+de' : 'en',
+        map_provider: mapProvider,
       }
       if (/^\d+$/.test(quoteDays.trim())) body.quote_valid_days = Number(quoteDays.trim())
       for (const { key } of FIELDS) {
@@ -267,6 +271,19 @@ export default function CompanyGeneralPage() {
               />
               <span className="text-sm text-text-secondary">{t('cg.days')}</span>
             </div>
+          </Field>
+
+          <Field label={t('cg.map')} hint={t('cg.mapHint')}>
+            <select
+              aria-label={t('cg.map')}
+              data-testid="company-map-provider"
+              value={mapProvider}
+              onChange={(e) => setMapProvider(e.target.value === 'osm' ? 'osm' : 'google')}
+              className="h-9 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
+            >
+              <option value="google">{t('maps.google')}</option>
+              <option value="osm">{t('maps.osm')}</option>
+            </select>
           </Field>
 
           <Field label={t('cg.itemNames')} hint={t('cg.itemNamesHint')}>

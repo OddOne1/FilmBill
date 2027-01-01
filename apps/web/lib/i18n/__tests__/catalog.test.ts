@@ -82,6 +82,7 @@ describe('message catalogues', () => {
     // translation somebody forgot.
     const sameOnPurpose = new Set([
       'cal.caldav.kind.icloud', 'cal.caldav.kind.nextcloud', // Brand names
+      'maps.osm', 'maps.google', // Brand names
       'cs.wx.show.wind', 'cb.wx.wind', // Wind
       'pn.layerGear', 'pn.entry.ok', // Equipment
       

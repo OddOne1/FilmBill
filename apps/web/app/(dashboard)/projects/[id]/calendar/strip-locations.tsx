@@ -7,6 +7,7 @@ import { useT } from '@/components/shared/i18n-provider'
 import { useCalendarWords } from './shared'
 import type { BlockChange, CalendarDay, CalendarStrip, LocationRef } from '@/types'
 import { LocationPicker } from '@/components/locations/location-picker'
+import { MapLinks } from '@/components/locations/map-links'
 import type { StripActions } from './strip-panel'
 
 /**
@@ -20,7 +21,7 @@ import type { StripActions } from './strip-panel'
  *
  * Hotels and their guests live in the project's Locations tab (L1b).
  *
- * Every link is the API's `map_link`; nothing here builds one.
+ * Every link is the API's; nothing here builds one.
  */
 
 export function StripLocationSection({
@@ -139,11 +140,7 @@ export function PlaceName({ place }: { place: LocationRef | null | undefined }) 
     <span className="inline-flex min-w-0 items-center gap-1">
       <span className="truncate text-text-primary">{place.name}</span>
       {!place.is_active && <span className="rounded bg-bg-tertiary px-1 text-2xs text-text-tertiary">{t('sl.archived')}</span>}
-      {place.map_link && (
-        <a href={place.map_link} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-          {t('sl.map')}
-        </a>
-      )}
+      <MapLinks osm={place.map_link} google={place.google_map_link} />
     </span>
   )
 }

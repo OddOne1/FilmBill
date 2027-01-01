@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { ExternalLink, Loader2, Map as MapIcon, Plus, X } from 'lucide-react'
+import { Loader2, Map as MapIcon, Plus, X } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { Input } from '@/components/ui/input'
 import { usePermissions } from '@/hooks/use-permissions'
@@ -22,6 +22,8 @@ import type {
 import { ALL_USES, LocationForm, usesText } from '@/components/locations/location-form'
 import { LocationPicker } from '@/components/locations/location-picker'
 import { StayRoutes } from './calendar/strip-crew'
+import { TimeInput } from '@/components/ui/time-input'
+import { MapLinks } from '@/components/locations/map-links'
 
 /**
  * Project → Locations (L1b): every place this production uses, by use —
@@ -253,11 +255,7 @@ function LocationCard({
         <span className="text-2xs text-text-tertiary">{usesText(location.uses, t)}</span>
         {location.from_openstreetmap && <span className="text-2xs text-text-tertiary">{t('pl.fromOsm')}</span>}
         <div className="ml-auto flex items-center gap-3 text-xs">
-          {location.map_link && (
-            <a data-testid="project-location-map-link" href={location.map_link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-accent hover:underline">
-              {t('pl.openMaps')} <ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
-          )}
+          <MapLinks osm={location.map_link} google={location.google_map_link} testId="project-location-map-link" />
           {location.embed_link && (
             <button type="button" onClick={() => setShowMap(!showMap)} aria-expanded={showMap} className="inline-flex items-center gap-0.5 text-text-secondary hover:text-text-primary">
               <MapIcon className="h-3 w-3" /> {showMap ? t('pl.hideMap') : t('pl.map')}
@@ -455,8 +453,8 @@ function Bookings({ entry, base, canEdit, run }: { entry: ProjectLocationEntry; 
                     <>
                       <td><input type="date" aria-label={t('pl.b.dateOf', { label })} defaultValue={b.date} key={`d${b.date}`} className={cell}
                         onBlur={(e) => e.target.value && e.target.value !== b.date && void patch(b.id, { date: e.target.value })} /></td>
-                      <td><input type="time" aria-label={t('pl.b.timeOf', { label })} defaultValue={b.time?.slice(0, 5) ?? ''} key={`t${b.time}`} className={cell}
-                        onBlur={(e) => e.target.value !== (b.time?.slice(0, 5) ?? '') && void patch(b.id, { time: e.target.value || null })} /></td>
+                      <td><TimeInput aria-label={t('pl.b.timeOf', { label })} value={b.time?.slice(0, 5) ?? ''} className={`${cell} w-16`}
+                        onCommit={(time) => void patch(b.id, { time: time || null })} /></td>
                       <td><input aria-label={t('pl.b.underOf', { label })} defaultValue={b.booked_under} key={`u${b.booked_under}`} className={cell}
                         onBlur={(e) => e.target.value.trim() !== b.booked_under && void patch(b.id, { booked_under: e.target.value })} /></td>
                       <td><input type="number" min={1} aria-label={t('pl.b.peopleOf', { label })} defaultValue={b.people ?? ''} key={`p${b.people}`} className={`${cell} w-14`}
@@ -493,7 +491,7 @@ function Bookings({ entry, base, canEdit, run }: { entry: ProjectLocationEntry; 
       {canEdit && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <input type="date" aria-label={t('pl.b.newDate', { place: entry.location.name })} value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} className={cell} />
-          <input type="time" aria-label={t('pl.b.newTime', { place: entry.location.name })} value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} className={cell} />
+          <TimeInput aria-label={t('pl.b.newTime', { place: entry.location.name })} value={draft.time} onChange={(time) => setDraft((d) => ({ ...d, time }))} className={`${cell} w-16`} />
           <input aria-label={t('pl.b.newUnder', { place: entry.location.name })} placeholder={t('pl.b.under')} value={draft.booked_under} onChange={(e) => setDraft({ ...draft, booked_under: e.target.value })} className={cell} />
           <input type="number" min={1} aria-label={t('pl.b.newPeople', { place: entry.location.name })} placeholder={t('pl.b.people')} value={draft.people} onChange={(e) => setDraft({ ...draft, people: e.target.value })} className={`${cell} w-16`} />
           <input aria-label={t('pl.b.newReference', { place: entry.location.name })} placeholder={t('pl.b.reference')} value={draft.reference} onChange={(e) => setDraft({ ...draft, reference: e.target.value })} className={cell} />
@@ -695,9 +693,7 @@ function HospitalFinder({ base, canAdd, hasShootWithPin, run }: { base: string; 
                   {offer.emergency ? t('pl.h.emergency') : t('pl.h.emergencyUnconfirmed')}
                   {offer.phone ? ` · ${offer.phone}` : ''}
                 </span>
-                {offer.map_link && (
-                  <a href={offer.map_link} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">{t('pl.h.mapLink')}</a>
-                )}
+                <MapLinks osm={offer.map_link} google={offer.google_map_link} />
                 {offer.in_project ? (
                   <span data-testid="hospital-offer-added" className="ml-auto text-2xs text-text-tertiary">{t('pl.h.onProject')}</span>
                 ) : canAdd ? (

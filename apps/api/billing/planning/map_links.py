@@ -5,13 +5,15 @@ location record already holds — **no key, no account, no request to any
 outside service** (SCOPE, L1). Opening the link is the only moment a map
 provider is involved, and that happens in the person's own browser.
 
-* `map_link(place)` — an OpenStreetMap link: `…/?mlat=…&mlon=…#map=17/…/…`
-  from the coordinates when both exist, else `…/search?query=…` from the
+* `map_link(place)` — a short OpenStreetMap link, `osm.org/go/<code>?m`, from
+  the coordinates when both exist, else `osm.org/search?query=…` from the
   address, else `None`.
-* `directions_link(origin, destination)` — OpenStreetMap's directions page
-  (routing by the open OSRM engine): `…/directions?engine=…&route=a;b` when
-  both ends have coordinates, else `…&from=…&to=…`, each end chosen the same
-  way; `None` when either end has nothing to point at.
+* `google_map_link(place)` — the same place on Google Maps,
+  `maps.google.com/?q=…`, chosen the same way.
+* `directions_link(origin, destination, provider)` — directions on
+  OpenStreetMap (routing by the open OSRM engine) or on Google Maps, each end
+  the coordinates when both exist, else the address; `None` when either end
+  has nothing to point at.
 * `parse_coordinates(text)` — "48.2082, 16.3738", "48.2082 16.3738" or
   "48.2082;16.3738", a decimal comma tolerated ("48,2082; 16,3738"); returns
   a `ParsedCoordinates` with both numbers, or with a `refusal` sentence.
@@ -30,15 +32,23 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Optional, Protocol
 from urllib.parse import quote
 
-# Generated links go to OpenStreetMap, never to a proprietary map service:
-# every tool and service FilmBill uses is open source or self-built
-# (docs/licences.md). Links PASTED INTO FilmBill from Google or Apple Maps are
-# still read (see "Pasted Google / Apple Maps links" below) — that is parsing
-# text the person brought, not sending anybody there.
-MAP_VIEW_URL = "https://www.openstreetmap.org/"
-MAP_SEARCH_URL = "https://www.openstreetmap.org/search?query="
-MAP_DIRECTIONS_URL = "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car"
+import osm_shortlink
+
+# A map link is only an address in a URL: no key, no account, no library or
+# service of the provider, so the open-source rule holds (docs/licences.md).
+# OpenStreetMap is what FilmBill itself uses (search, embedded view); Google
+# Maps is offered beside it because crews navigate with it (Mathias, D375),
+# and Google learns of a place only when somebody opens that link.
+MAP_SHORT_URL = "https://osm.org/go/"
+MAP_SEARCH_URL = "https://osm.org/search?query="
+MAP_DIRECTIONS_URL = "https://osm.org/directions?engine=fossgis_osrm_car"
+GOOGLE_PLACE_URL = "https://maps.google.com/?q="
+GOOGLE_DIRECTIONS_URL = "https://maps.google.com/?saddr="
 MAP_ZOOM = 17
+
+#: Which map a printed sheet or a route link goes to (`companies.map_provider`).
+MAP_PROVIDERS: tuple[str, ...] = ("google", "osm")
+DEFAULT_MAP_PROVIDER = "google"
 
 #: Six decimals, the database column's scale.
 COORDINATE_PLACES = Decimal("0.000001")
@@ -207,21 +217,36 @@ def _encode(text: str) -> str:
 
 
 def map_link(place: Optional[Place]) -> Optional[str]:
-    pair = _coordinates(place)
-    if pair is not None:
-        lat, lng = pair
-        return f"{MAP_VIEW_URL}?mlat={_encode(lat)}&mlon={_encode(lng)}#map={MAP_ZOOM}/{lat}/{lng}"
+    """OpenStreetMap: the short link, with `?m` for a marker on the place."""
+    if _coordinates(place) is not None:
+        code = osm_shortlink.encode(float(place.longitude), float(place.latitude), zoom=MAP_ZOOM)
+        return f"{MAP_SHORT_URL}{code}?m"
     target = _target(place)
     if target is None:
         return None
     return MAP_SEARCH_URL + _encode(target)
 
 
-def directions_link(origin: Optional[Place], destination: Optional[Place]) -> Optional[str]:
+def google_map_link(place: Optional[Place]) -> Optional[str]:
+    target = _target(place)
+    if target is None:
+        return None
+    return GOOGLE_PLACE_URL + quote(target, safe=",")
+
+
+def place_link(place: Optional[Place], provider: str) -> Optional[str]:
+    return map_link(place) if provider == "osm" else google_map_link(place)
+
+
+def directions_link(
+    origin: Optional[Place], destination: Optional[Place], provider: str = DEFAULT_MAP_PROVIDER
+) -> Optional[str]:
     start = _target(origin)
     end = _target(destination)
     if start is None or end is None:
         return None
+    if provider != "osm":
+        return f"{GOOGLE_DIRECTIONS_URL}{quote(start, safe=',')}&daddr={quote(end, safe=',')}"
     if _coordinates(origin) is not None and _coordinates(destination) is not None:
         # Two positions: OpenStreetMap's own `route=lat,lon;lat,lon` form.
         return f"{MAP_DIRECTIONS_URL}&route={_encode(start)}%3B{_encode(end)}"

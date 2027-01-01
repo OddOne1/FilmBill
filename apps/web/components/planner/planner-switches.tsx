@@ -63,7 +63,7 @@ export function PlannerSwitches({
       </button>
 
       <div className={cn('mt-2 space-y-4 md:mt-0 md:block', open ? 'block' : 'hidden')}>
-        <fieldset>
+        <fieldset className="min-w-0">
           <legend className="mb-1 text-xs font-medium uppercase tracking-wide text-text-tertiary">{t('pn.show')}</legend>
           {layers.map((layer) => (
             <label key={layer} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-text-primary max-md:min-h-10">
@@ -73,7 +73,7 @@ export function PlannerSwitches({
           ))}
         </fieldset>
 
-        <fieldset>
+        <fieldset className="min-w-0">
           <legend className="mb-1 text-xs font-medium uppercase tracking-wide text-text-tertiary">{t('pn.projects')}</legend>
           {projects.length === 0 ? (
             <p className="text-sm text-text-tertiary">{t('pn.noProjects')}</p>

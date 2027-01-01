@@ -720,7 +720,7 @@ function UsersTab() {
               placeholder={t("adm.users.search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-8 w-56 text-xs"
+              className="h-8 w-72 max-w-full text-xs"
             />
             <BulkInviteDialog />
           </div>

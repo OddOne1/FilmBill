@@ -24,7 +24,8 @@ const ASK: Page = {
   strip_name: 'Shoot week',
   role_name: 'Gaffer',
   location: 'Studio 3, Vienna',
-  map_url: 'https://www.openstreetmap.org/search?query=Studio%203',
+  map_url: 'https://osm.org/search?query=Studio%203',
+  google_map_url: 'https://maps.google.com/?q=Studio%203',
   days: [
     { date: '2026-12-21', call_time: '07:30:00', wrap_time: '18:00:00', location: 'Studio 3, Vienna', day_type: 'shoot' },
     { date: '2026-12-22', call_time: null, wrap_time: null, location: null, day_type: 'shoot' },
@@ -63,7 +64,8 @@ describe('asking', () => {
     expect(screen.getByText('Gaffer')).toBeInTheDocument()
     expect(screen.getByText(/it does not book you yet/i)).toBeInTheDocument()
     expect(screen.getByText('Call 07:30 · Wrap 18:00')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /open in map/i })).toHaveAttribute('href', ASK.map_url)
+    expect(screen.getByRole('link', { name: 'OpenStreetMap' })).toHaveAttribute('href', ASK.map_url)
+    expect(screen.getByRole('link', { name: 'Google Maps' })).toHaveAttribute('href', ASK.google_map_url)
   })
 
   it('never sends anything just by opening the page', async () => {

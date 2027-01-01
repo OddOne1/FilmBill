@@ -5,6 +5,7 @@ import { ApiError } from '@/lib/api'
 import { useT } from '@/components/shared/i18n-provider'
 import { SaveRow } from '@/components/settings/company-section'
 import { taskApi } from './task-api'
+import { TimeInput } from '@/components/ui/time-input'
 
 const FIELD =
   'h-9 rounded-md border border-border bg-bg-tertiary px-2 text-base text-text-primary focus:outline-none focus:ring-2 focus:ring-accent md:text-sm max-md:h-11'
@@ -99,7 +100,7 @@ export function ReminderForm({ scope, projectId }: { scope: 'company' | 'project
       <div className="flex flex-wrap items-end gap-3">
         <label className="block text-xs text-text-secondary">
           {t('tk.rem.time')}
-          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required={!project} className={`${FIELD} block`} />
+          <TimeInput value={time} onChange={setTime} required={!project} className={`${FIELD} block w-24`} />
         </label>
         {project && (
           <label className="block text-xs text-text-secondary">

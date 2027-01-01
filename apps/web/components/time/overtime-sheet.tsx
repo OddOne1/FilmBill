@@ -98,12 +98,27 @@ export function OvertimeSection({
       {rules && (
         <div data-testid="time-overtime-rules" className="rounded-md border border-border p-3 text-xs text-text-secondary">
           <p>
-            {t('tt.ot.rules', {
-              name: rules.name,
-              ot: pct(rules.overtime_surcharge_percent),
-              rest: pct(rules.rest_day_surcharge_percent),
-              max: String(rules.max_daily_minutes / 60),
-            })}
+            {rules.overtime_first_minutes && rules.overtime_later_surcharge_percent
+              ? t('tt.ot.rulesSteps', {
+                  name: rules.name,
+                  first: String(rules.overtime_first_minutes / 60),
+                  ot: pct(rules.overtime_surcharge_percent),
+                  later: pct(rules.overtime_later_surcharge_percent),
+                  rest: pct(rules.rest_day_surcharge_percent),
+                  max: String(rules.max_daily_minutes / 60),
+                })
+              : t('tt.ot.rules', {
+                  name: rules.name,
+                  ot: pct(rules.overtime_surcharge_percent),
+                  rest: pct(rules.rest_day_surcharge_percent),
+                  max: String(rules.max_daily_minutes / 60),
+                })}
+            {rules.night_start && rules.night_end && rules.night_overtime_surcharge_percent && (
+              <>
+                {' '}
+                {t('tt.ot.rulesNight', { from: rules.night_start, to: rules.night_end, night: pct(rules.night_overtime_surcharge_percent) })}
+              </>
+            )}
           </p>
           {!rules.confirmed && (
             <p data-testid="time-overtime-unconfirmed" className="mt-1 text-status-warning">
@@ -334,43 +349,48 @@ function SheetCard({
           </tr>
         </thead>
         <tbody>
-          {sheet.lines.map((l) => (
-            <tr key={l.id} data-testid="time-sheet-line" className={`align-top ${l.included ? '' : 'opacity-50'}`}>
-              <td className="py-1.5">
-                <input
-                  type="checkbox"
-                  aria-label={t('tt.sh.include', { name: l.person_name, day: l.work_date })}
-                  checked={l.included}
-                  disabled={!editable || busy}
-                  onChange={(event) =>
-                    void run(
-                      async () => setSheet(await api.put<SheetDetail>(`${base}/lines/${l.id}`, { included: event.target.checked })),
-                      t('tt.sh.failed'),
-                      onChanged,
-                    )
-                  }
-                />
-              </td>
-              <td className="py-1.5 tabular-nums">{l.work_date.slice(8)}.{l.work_date.slice(5, 7)}.</td>
-              <td className="py-1.5">
-                <div className="text-text-primary">{l.person_name}</div>
-                {l.role_name && <div className="text-xs text-text-secondary">{l.role_name}</div>}
-              </td>
-              <td className="py-1.5 text-right tabular-nums">
-                {hm(l.worked_minutes)}
-                {l.over_limit && (
-                  <div data-testid="time-sheet-limit" className="text-xs text-status-warning">
-                    {t('tt.sh.overLimit', { max: String(sheet.rules.max_daily_minutes / 60) })}
-                  </div>
-                )}
-              </td>
-              <td className="py-1.5 text-right tabular-nums">{hm(l.overtime_minutes)}</td>
-              <td className="py-1.5 pl-3 text-xs">
-                +{pct(l.surcharge_percent)} %
-                <div className="text-text-secondary">{t(DAY_KIND[l.day_kind as keyof typeof DAY_KIND] ?? DAY_KIND.weekday)}</div>
-              </td>
-            </tr>
-          ))}
+          {sheet.lines.map((l, index) => {
+            // A day with two surcharges has two lines; the worked hours are the day's and show once.
+            const previous = sheet.lines[index - 1]
+            const sameDay = previous?.assignment_id === l.assignment_id && previous.work_date === l.work_date
+            return (
+              <tr key={l.id} data-testid="time-sheet-line" className={`align-top ${l.included ? '' : 'opacity-50'}`}>
+                <td className="py-1.5">
+                  <input
+                    type="checkbox"
+                    aria-label={t('tt.sh.include', { name: l.person_name, day: l.work_date })}
+                    checked={l.included}
+                    disabled={!editable || busy}
+                    onChange={(event) =>
+                      void run(
+                        async () => setSheet(await api.put<SheetDetail>(`${base}/lines/${l.id}`, { included: event.target.checked })),
+                        t('tt.sh.failed'),
+                        onChanged,
+                      )
+                    }
+                  />
+                </td>
+                <td className="py-1.5 tabular-nums">{l.work_date.slice(8)}.{l.work_date.slice(5, 7)}.</td>
+                <td className="py-1.5">
+                  <div className="text-text-primary">{l.person_name}</div>
+                  {l.role_name && <div className="text-xs text-text-secondary">{l.role_name}</div>}
+                </td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {!sameDay && hm(l.worked_minutes)}
+                  {!sameDay && l.over_limit && (
+                    <div data-testid="time-sheet-limit" className="text-xs text-status-warning">
+                      {t('tt.sh.overLimit', { max: String(sheet.rules.max_daily_minutes / 60) })}
+                    </div>
+                  )}
+                </td>
+                <td className="py-1.5 text-right tabular-nums">{hm(l.overtime_minutes)}</td>
+                <td className="py-1.5 pl-3 text-xs">
+                  +{pct(l.surcharge_percent)} %
+                  <div className="text-text-secondary">{t(DAY_KIND[l.day_kind as keyof typeof DAY_KIND] ?? DAY_KIND.weekday)}</div>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
 

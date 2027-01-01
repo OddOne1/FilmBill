@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from apps.api.billing.planning import PlaceData, directions_link, map_link, parse_coordinates
+from apps.api.billing.planning import PlaceData, directions_link, google_map_link, map_link, parse_coordinates
 from apps.api.billing.planning.map_links import coordinates_text
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "map_links" / "cases.json").read_text())
@@ -51,10 +51,13 @@ def _check_parse(case: dict) -> None:
 
 def _check_map(case: dict) -> None:
     assert map_link(_place(case["place"])) == case["link"], case["why"]
+    assert google_map_link(_place(case["place"])) == case["google"], case["why"]
 
 
 def _check_directions(case: dict) -> None:
-    assert directions_link(_place(case["origin"]), _place(case["destination"])) == case["link"], case["why"]
+    origin, destination = _place(case["origin"]), _place(case["destination"])
+    assert directions_link(origin, destination, "osm") == case["link"], case["why"]
+    assert directions_link(origin, destination, "google") == case["google"], case["why"]
 
 
 @pytest.mark.parametrize("case", CASES["parse"], ids=lambda c: c["id"])
@@ -83,7 +86,7 @@ def test_the_scenarios_the_prompt_named_are_all_here():
 
 def test_the_comparison_notices_a_wrong_link():
     case = dict(next(c for c in CASES["map_link"] if c["id"] == "coordinates-beat-the-address"))
-    case["link"] = "https://www.openstreetmap.org/search?query=W%C3%A4hringer%20G%C3%BCrtel%2018-20%2C%201090%20Wien%2C%20AT"
+    case["link"] = "https://osm.org/search?query=W%C3%A4hringer%20G%C3%BCrtel%2018-20%2C%201090%20Wien%2C%20AT"
     with pytest.raises(AssertionError):
         _check_map(case)
 
@@ -93,6 +96,19 @@ def test_the_comparison_notices_a_wrong_number():
     case["longitude"] = "16.373801"
     with pytest.raises(AssertionError):
         _check_parse(case)
+
+
+def test_the_short_link_matches_openstreetmaps_own_encoder():
+    """Codes produced by openstreetmap-website's `lib/short_link.rb` for these
+    positions at zoom 17, so the dependency is held to the site that reads it."""
+    for latitude, longitude, code in (
+        ("48.2082", "16.3738", "0JrJIKEJf-"),
+        ("-33.868820", "151.209290", "uN~ROOX7j-"),
+        ("46.05141", "14.50604", "0Ik3VNr8a-"),
+        ("-89.9", "-179.9", "AAAGGB5gZ-"),
+    ):
+        place = PlaceData(latitude=Decimal(latitude), longitude=Decimal(longitude))
+        assert map_link(place) == f"https://osm.org/go/{code}?m"
 
 
 def test_the_display_text_is_what_the_form_shows_back():
