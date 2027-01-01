@@ -8,11 +8,10 @@ Mathias (2027-01-01), after OT3: build the weekend, holiday and night surcharges
 - Saturday +100 % from the 5th working hour, from 15:00 at the latest.
 - Sunday and public holiday +100 % on the day price, as its own line (quantity in days).
 - One normal hour gets the larger of the night and the Saturday surcharge, not both.
-- §10 Z 4 (no employment 3 days before and after): a tick per person on the sheet leaves the night and weekend surcharges out.
 - Three switches per project: overtime, night, Saturday/Sunday/holiday. All on for a normal project. Choosing all-in switches all three off; each can be switched back on. The overtime switch is the existing all-in setting.
 - The sheet, its PDF and the invoice name each surcharge. A person's price per day (for the Sunday surcharge) comes from the role's day rate, else the hourly price × project hours, and can be typed.
 
-Migration: `charge_night`, `charge_weekend` on projects (off on projects already all-in); `kind` and `exception` on sheet lines.
+Migration: `charge_night`, `charge_weekend` on projects (off on projects already all-in); `kind` and `exception` on sheet lines (`exception` removed again by OT5).
 
 **Readings to confirm:** all of the above defaults for the switches; +100 % on Sunday *overtime* (OT3) is our reading; `confirmed` stays false in `at.yaml`.
 
