@@ -162,11 +162,17 @@ describe('Settings → Documents', () => {
 
 
 describe('deleting a kind of document', () => {
-  it('offers no Delete on a standard kind', async () => {
+  it('offers Delete on a built-in kind too, and says what the app does once it is gone', async () => {
+    const user = userEvent.setup()
     view()
     const cards = await screen.findAllByTestId('kind-card')
-    expect(within(cards[0]).queryByTestId('kind-delete')).toBeNull()
-    expect(within(cards[1]).getByTestId('kind-delete')).toBeInTheDocument()
+    await user.click(within(cards[0]).getByTestId('kind-delete'))
+    const text = (await screen.findByRole('dialog')).textContent ?? ''
+    expect(text).toContain('Delete the kind “Permit”?')
+    expect(text).toContain('2 documents use this kind')
+    expect(text).toContain('This is a built-in kind')
+    expect(text).toContain('Photo button')
+    expect(text).toContain('does not come back')
   })
 
   it('deletes a kind nobody uses after one plain question, without asking the server for a confirmation flag', async () => {

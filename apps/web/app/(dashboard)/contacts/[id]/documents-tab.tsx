@@ -15,7 +15,7 @@ import {
   type VaultFile,
   type VaultFolder,
 } from '@/components/vault/vault-api'
-import { ExpiryChip, FileGlyph, folderName, kindForFolder, useKinds } from '@/components/vault/vault-bits'
+import { ExpiryChip, FileGlyph, folderName, kindForFolder, NO_KIND, useKinds } from '@/components/vault/vault-bits'
 
 /**
  * Contacts → a contact → Documents (vault V3): the stored documents that
@@ -131,7 +131,7 @@ function AddDocument({
   onSaved: () => Promise<void> | void
 }) {
   const t = useT()
-  const { kinds, label: kindOf } = useKinds()
+  const { kinds, label: kindOf, loaded } = useKinds()
   const [folderId, setFolderId] = React.useState(folders[0]?.id ?? '')
   const [kind, setKind] = React.useState('')
   const [file, setFile] = React.useState<File | null>(null)
@@ -140,7 +140,8 @@ function AddDocument({
 
   const chosen = folders.find((f) => f.id === folderId)
   // The folder's own kind first (a Contracts folder suggests Contract); the person may change it.
-  const suggested = kind || kindForFolder(chosen?.template_key)
+  const wanted = kind || kindForFolder(chosen?.template_key)
+  const suggested = !loaded || kinds.some((k) => k.key === wanted) ? wanted : NO_KIND
 
   async function save() {
     if (!file) return setError(t('vault.contact.noFile'))
@@ -176,6 +177,7 @@ function AddDocument({
               {kindOf(k.key)}
             </option>
           ))}
+          <option value={NO_KIND}>{t('vault.kind.untagged')}</option>
         </select>
       </label>
       <label className="block text-sm text-text-secondary">

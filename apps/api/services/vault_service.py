@@ -49,6 +49,7 @@ from ..models.party import Party
 from ..models.project import Project, ProjectStop
 from ..models.user import User
 from ..models.vault import (
+    KIND_KEYS,
     ROOT_KINDS,
     VaultFile,
     VaultFileVersion,
@@ -638,7 +639,11 @@ def add_file(
     """Store a new document: its row and its first version. Also returns the
     files of the same content that this person may already open elsewhere."""
     if kind not in vault_kind_service.active_keys(db, membership):
-        raise QuoteError("Choose what kind of document this is, for example Permit or Contract.")
+        # The app files some things under a standard kind by itself (the Photo button, the default "other"). If the
+        # company deleted that kind, the document is filed without a kind: it is never refused for that (D382).
+        if kind != vault_kind_service.UNTAGGED and kind not in KIND_KEYS:
+            raise QuoteError("Choose what kind of document this is, for example Permit or Contract.")
+        kind = vault_kind_service.UNTAGGED
     _check_party(db, membership, party_id)
     name = _unique_name(db, membership, folder.id, _clean_file_name(display_name or filename, "document"))
     file = VaultFile(

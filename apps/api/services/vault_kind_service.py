@@ -4,7 +4,8 @@ The ten kinds of V1 are seeded as rows the first time a company asks, so a
 file's `kind` (a key) keeps meaning what it meant. A company may change how a
 kind is watched (asks for a date, the reminder days, whether admins hear of it),
 make kinds of its own, and put its own kinds away. A seeded kind cannot be
-renamed or removed: its name is translated by the screen, and files hold its key.
+renamed: its name is translated by the screen, and files hold its key. Any kind
+can be deleted (D382): its documents stay, without a kind.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from ..models.vault import (
     VaultFile,
     VaultFileVersion,
     VaultKind,
+    VaultKindSeed,
 )
 from . import audit
 from .permissions import scoped
@@ -37,19 +39,26 @@ UNTAGGED = "untagged"
 
 
 def ensure_kinds(db: Session, company_id: uuid.UUID) -> None:
-    """Seed the company's kinds if it has none. Safe to call concurrently."""
-    exists = db.query(VaultKind.id).filter(VaultKind.company_id == company_id).first()
-    if exists is not None:
+    """Seed the company's kinds the first time, and only then. Safe to call concurrently.
+
+    The marker (`vault_kind_seeds`) is what stops a kind that was deleted from coming back:
+    a company with no kinds left is not a company that never had any."""
+    if db.query(VaultKindSeed.id).filter(VaultKindSeed.company_id == company_id).first() is not None:
         return
-    rows = [
-        {
-            "id": uuid.uuid4(), "company_id": company_id, "key": key, "name": None, "is_system": True, "has_expiry": has_expiry,
-            "reminder_days": list(DEFAULT_REMINDER_DAYS), "remind_after": True, "notify_admins": key in KINDS_NOTIFYING_ADMINS,
-            "is_active": True, "position": position,
-        }
-        for position, (key, has_expiry) in enumerate(KINDS)
-    ]
-    db.execute(pg_insert(VaultKind).values(rows).on_conflict_do_nothing(constraint="uq_vault_kinds_company_key"))
+    exists = db.query(VaultKind.id).filter(VaultKind.company_id == company_id).first()
+    if exists is None:
+        rows = [
+            {
+                "id": uuid.uuid4(), "company_id": company_id, "key": key, "name": None, "is_system": True, "has_expiry": has_expiry,
+                "reminder_days": list(DEFAULT_REMINDER_DAYS), "remind_after": True, "notify_admins": key in KINDS_NOTIFYING_ADMINS,
+                "is_active": True, "position": position,
+            }
+            for position, (key, has_expiry) in enumerate(KINDS)
+        ]
+        db.execute(pg_insert(VaultKind).values(rows).on_conflict_do_nothing(constraint="uq_vault_kinds_company_key"))
+    db.execute(
+        pg_insert(VaultKindSeed).values(id=uuid.uuid4(), company_id=company_id).on_conflict_do_nothing(constraint="uq_vault_kind_seeds_company")
+    )
     db.flush()
 
 
@@ -171,13 +180,9 @@ def dated_counts(db: Session, membership) -> dict[str, int]:
 
 
 def delete_kind(db: Session, membership, kind: VaultKind, *, confirm_in_use: bool, actor: audit.Actor) -> int:
-    """Delete a kind a company made. Its documents are never deleted: they keep everything and lose only the kind
+    """Delete a kind, a standard one too. Its documents are never deleted: they keep everything and lose only the kind
     (`UNTAGGED`), also the ones in the trash, so restoring one does not bring back a kind that is gone. Returns how
     many documents lost the kind. With documents in it, nothing happens until the caller confirmed."""
-    if kind.is_system:
-        raise QuoteError(
-            "A standard kind of document cannot be deleted. Switch off its date instead, or make a kind of your own."
-        )
     using = files_using(db, membership, kind.key)
     if using and not confirm_in_use:
         raise QuoteConflict(

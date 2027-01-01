@@ -44,13 +44,15 @@ function KindCard({ kind, onChanged, defaultDays }: { kind: VaultKind; onChanged
 
   /** What the person is told before a kind goes: how many documents lose it, and what becomes of their reminders. */
   const deleteText = () => {
-    if (kind.in_use === 0) return t('vault.kinds.deleteNoneText')
+    // A built-in kind: the app files some things under it by itself; say what happens to those once it is gone.
+    const builtIn = kind.is_system ? [t('vault.kinds.deleteBuiltInText')] : []
+    if (kind.in_use === 0) return [t('vault.kinds.deleteNoneText'), ...builtIn].join(' ')
     const parts = [t('vault.kinds.deleteUsedText', { count: kind.in_use })]
     if ((kind.in_use_dated ?? 0) > 0) {
       parts.push(t('vault.kinds.deleteDatedText', { count: kind.in_use_dated ?? 0, days: defaultDays.join(', ') }))
       if (kind.notify_admins) parts.push(t('vault.kinds.deleteAdminsText'))
     }
-    return parts.join(' ')
+    return [...parts, ...builtIn].join(' ')
   }
 
   async function remove() {
@@ -127,11 +129,9 @@ function KindCard({ kind, onChanged, defaultDays }: { kind: VaultKind; onChanged
             {kind.is_active ? t('vault.kinds.putAwayButton') : t('vault.kinds.bringBack')}
           </Button>
         )}
-        {!kind.is_system && (
-          <Button variant="ghost" onClick={() => setConfirmDelete(true)} data-testid="kind-delete">
-            {t('vault.kinds.deleteButton')}
-          </Button>
-        )}
+        <Button variant="ghost" onClick={() => setConfirmDelete(true)} data-testid="kind-delete">
+          {t('vault.kinds.deleteButton')}
+        </Button>
       </fieldset>
       {error && (
         <p role="alert" className="mt-2 text-sm text-status-error">

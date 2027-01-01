@@ -25,6 +25,7 @@ const server = vi.hoisted(() => {
     patches: [] as { path: string; body: Record<string, unknown> }[],
     deletes: [] as string[],
     uploads: [] as { path: string; name: string; kind: string | null; party: string | null }[],
+    kinds: [] as Record<string, unknown>[],
     FakeApiError,
   }
 })
@@ -38,7 +39,7 @@ vi.mock('@/lib/api', () => ({
       server.gets.push(path)
       if (path.startsWith('/vault/search')) return { files: server.files }
       if (path.startsWith('/parties?search=')) return { parties: [{ id: 'orf', name: 'ORF' }, { id: 'zdf', name: 'ZDF' }] }
-      if (path.startsWith('/vault/kinds')) return { kinds: [] }
+      if (path.startsWith('/vault/kinds')) return { kinds: server.kinds, default_reminder_days: [60, 30, 14, 7] }
       if (path === '/vault/folders') return { folders: server.folders, needs_setup: false, can_set_up: false }
       if (path.includes('/email-draft')) {
         return {
@@ -113,7 +114,13 @@ function view(role = 'owner', permissions = ['vault.view', 'vault.edit', 'partie
   )
 }
 
+const STANDARD_KINDS = ['permit', 'contract', 'insurance', 'location_agreement', 'release', 'risk_assessment', 'quote_received', 'photo', 'reference', 'other'].map((key, i) => ({
+  id: `std${i}`, key, name: null, is_system: true, has_expiry: false, reminder_days: [60, 30, 14, 7], remind_after: true, notify_admins: false,
+  is_active: true, in_use: 0, in_use_dated: 0,
+}))
+
 beforeEach(() => {
+  server.kinds = STANDARD_KINDS
   server.files = [file()]
   server.folders = [ROOT, QUOTES, LOOK]
   server.detail = {

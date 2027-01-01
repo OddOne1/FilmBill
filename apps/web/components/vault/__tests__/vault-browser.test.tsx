@@ -129,6 +129,11 @@ function view(role = 'owner', projectId: string | undefined = 'p1') {
   )
 }
 
+const STANDARD_KINDS = ['permit', 'contract', 'insurance', 'location_agreement', 'release', 'risk_assessment', 'quote_received', 'photo', 'reference', 'other'].map((key, i) => ({
+  id: `std${i}`, key, name: null, is_system: true, has_expiry: false, reminder_days: [60, 30, 14, 7], remind_after: true, notify_admins: false,
+  is_active: true, in_use: 0, in_use_dated: 0,
+}))
+
 beforeEach(() => {
   server.list = { folders: [ROOT, PERMITS, IMAGES], needs_setup: false, can_set_up: true }
   server.details = {
@@ -144,7 +149,7 @@ beforeEach(() => {
   server.deletes = []
   server.uploads = []
   server.patches = []
-  server.kinds = { kinds: [] }
+  server.kinds = { kinds: STANDARD_KINDS, default_reminder_days: [60, 30, 14, 7] }
   server.found = []
   window.history.replaceState(null, '', '/')
 })
@@ -189,6 +194,16 @@ describe('a project\'s Files tab', () => {
     await user.upload(input, new File(['x'], 'set.jpg', { type: 'image/jpeg' }))
     await waitFor(() => expect(server.uploads).toEqual([{ path: '/vault/folders/images/files', name: 'set.jpg', kind: 'photo' }]))
     await waitFor(() => expect(server.gets.filter((p) => p === '/vault/folders/images').length).toBeGreaterThan(before))
+  })
+
+  it('files an upload without a kind when the kind the folder would suggest was deleted', async () => {
+    const user = userEvent.setup()
+    server.kinds = { kinds: STANDARD_KINDS.filter((k) => k.key !== 'photo'), default_reminder_days: [60, 30, 14, 7] }
+    view()
+    await user.click(await screen.findByRole('button', { name: /Images/ }))
+    await waitFor(() => expect(server.gets.some((g) => g.startsWith('/vault/kinds'))).toBe(true))
+    await user.upload(await screen.findByTestId('vault-photo-input'), new File(['x'], 'set.jpg', { type: 'image/jpeg' }))
+    await waitFor(() => expect(server.uploads).toEqual([{ path: '/vault/folders/images/files', name: 'set.jpg', kind: 'untagged' }]))
   })
 
   it('says why Add is dead in a folder the person may only view', async () => {

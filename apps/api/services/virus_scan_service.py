@@ -44,6 +44,11 @@ class ScanResult:
     signature: Optional[str] = None
 
 
+#: The settings page asks every time it opens; a scanner that does not answer in this long is "not answering" (it was 5 + 5
+#: seconds, which held the status card back for up to ten).
+STATUS_TIMEOUT_SECONDS = 2
+
+
 def enabled() -> bool:
     return bool(settings.virus_scan)
 
@@ -105,11 +110,11 @@ def status() -> dict:
     if not enabled():
         return {"enabled": False, "reachable": False, "version": None}
     try:
-        sock = _connect(5)
+        sock = _connect(STATUS_TIMEOUT_SECONDS)
     except ScanUnavailable:
         return {"enabled": True, "reachable": False, "version": None}
     try:
-        sock.settimeout(5)
+        sock.settimeout(STATUS_TIMEOUT_SECONDS)
         sock.sendall(b"zVERSION\0")
         version = _answer(sock)
     except (OSError, ScanUnavailable):

@@ -3,7 +3,7 @@
 Real PostgreSQL. What these tests are about: a kind nobody uses goes at once; a
 kind in use asks first and says how many documents it touches; after the yes no
 document is deleted (also not one in the trash) and each stays findable without
-a kind; a standard kind stays; and what becomes of the expiry reminders that
+a kind; a standard kind goes the same way, stays gone after a delete of all of them, and an upload that asks for a standard kind that is gone is filed without one; and what becomes of the expiry reminders that
 came from the kind (they carry on with the standard days and stop reaching the
 admins the kind told).
 """
@@ -90,11 +90,38 @@ def test_a_document_in_the_trash_loses_the_kind_too_so_restoring_it_brings_no_da
     assert restored.status_code == 200 and restored.json()["kind"] == "untagged"
 
 
-def test_a_standard_kind_is_not_deleted(pg_client, world, s3):
+def test_a_standard_kind_is_deleted_the_same_way_and_its_documents_stay(pg_client, world, s3):
+    folders = _setup(pg_client, world)
+    doc = _upload(pg_client, world, folders["Permits"]["id"], kind="permit", filename="drone.pdf")["file"]
     standard = _kinds(pg_client, world)["permit"]
-    refused = _delete(pg_client, world, standard, confirm=True, expect=422).json()["detail"]
-    assert "standard kind of document cannot be deleted" in refused
-    assert "permit" in _kinds(pg_client, world)
+    assert "1 document uses this kind" in _delete(pg_client, world, standard, expect=409).json()["detail"]
+    _delete(pg_client, world, standard, confirm=True)
+    assert "permit" not in _kinds(pg_client, world)
+    assert pg_client.get(f"/vault/files/{doc['id']}", headers=_h(world)).json()["kind"] == "untagged"
+
+
+def test_a_deleted_standard_kind_does_not_come_back_not_even_when_every_kind_is_gone(pg_client, world, s3):
+    for kind in list(_kinds(pg_client, world).values()):
+        _delete(pg_client, world, kind)
+    assert _kinds(pg_client, world) == {}
+    # a later look, as after a restart or an update, seeds nothing
+    assert pg_client.get("/vault/kinds", headers=_h(world)).json()["kinds"] == []
+    assert _kinds(pg_client, world) == {}
+    world["db"].expire_all()
+    assert world["db"].query(VaultKind).count() == 0
+
+
+def test_an_upload_asking_for_a_standard_kind_that_is_gone_is_filed_without_a_kind_not_refused(pg_client, world, s3):
+    folders = _setup(pg_client, world)
+    _delete(pg_client, world, _kinds(pg_client, world)["photo"])
+    _delete(pg_client, world, _kinds(pg_client, world)["other"])
+    picture = _upload(pg_client, world, folders["Images"]["id"], kind="photo", filename="set.pdf")["file"]   # what the Photo button sends
+    plain = _upload(pg_client, world, folders["Permits"]["id"], kind="other", filename="misc.pdf")["file"]   # the default
+    chosen = _upload(pg_client, world, folders["Permits"]["id"], kind="untagged", filename="none.pdf")["file"]
+    assert {picture["kind"], plain["kind"], chosen["kind"]} == {"untagged"}
+    # a kind nobody ever had is still refused, with a sentence
+    refused = _upload(pg_client, world, folders["Permits"]["id"], kind="custom_nonsense", filename="x.pdf", expect=422)
+    assert "Choose what kind of document" in refused["detail"]
 
 
 def test_only_an_owner_or_admin_deletes_and_another_company_cannot(pg_client, world, s3):
