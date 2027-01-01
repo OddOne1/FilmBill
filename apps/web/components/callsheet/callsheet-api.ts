@@ -10,7 +10,6 @@ import { api } from '@/lib/api'
 import { resolveApiMediaUrl } from '@/lib/utils'
 import type { EmailApi } from '@/components/quotes/quote-email'
 import type { components } from '@/types/api.gen'
-import type { LayoutResponse } from '@/components/design/design-api'
 import type { Layout, Page, Row } from '@/components/design/layout-ops'
 import type { PreviewSource } from '@/components/design/preview-pane'
 
@@ -85,25 +84,6 @@ export function previewSource(sheetId: string): PreviewSource {
     preview: (b) => api.post<S['CallSheetPreviewResponse']>(`/call-sheets/${sheetId}/preview`, body(b)),
     previewPdf: (b) => api.postForBlob(`/call-sheets/${sheetId}/preview/pdf`, body(b)),
   }
-}
-
-/** The sheet's own layout as the D1 editor holds a saved layout. */
-export function asLayout(sheet: CallSheet): LayoutResponse {
-  return {
-    id: sheet.id,
-    name: sheet.name,
-    kind: 'sheet',
-    theme_id: sheet.theme_id ?? null,
-    theme_name: null,
-    version: sheet.draft_version,
-    is_active: sheet.is_active,
-    block_count: 0,
-    updated_at: sheet.updated_at,
-    created_at: sheet.created_at,
-    page: sheet.page,
-    rows: sheet.rows,
-    schema_version: sheet.schema_version,
-  } as unknown as LayoutResponse
 }
 
 export function layoutOfSheet(sheet: CallSheet): Layout {
