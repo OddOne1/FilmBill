@@ -17,7 +17,7 @@ type Width = keyof typeof MAIL_WIDTHS
  * layout applies. No mail program renders quite like a browser, which the note
  * says.
  */
-export function MailPreview({ body }: { body: MailPreviewBody }) {
+export function MailPreview({ body, controls }: { body: MailPreviewBody; controls?: React.ReactNode }) {
   const t = useT()
   const [preview, setPreview] = React.useState<Preview | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -85,6 +85,7 @@ export function MailPreview({ body }: { body: MailPreviewBody }) {
           ))}
         </ul>
       )}
+      {controls}
       {preview && (
         <p className="text-xs text-text-secondary">
           {t('dz.m.subject')} <span className="font-medium text-text-primary">{preview.subject}</span>

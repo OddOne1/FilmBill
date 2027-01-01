@@ -170,9 +170,10 @@ describe('arranging the page', () => {
     for (const name of ['Remove Title', 'Remove Totals', 'Remove Items table', 'Remove Letterhead and address']) {
       expect(screen.queryByRole('button', { name })).toBeNull()
     }
-    // A quote can do without payment information; an invoice cannot.
+    // A quote can do without payment information; an invoice cannot. Choosing
+    // what uses the layout is what changes the preview.
     expect(screen.getByRole('button', { name: 'Remove Payment information' })).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Preview as'), { target: { value: 'invoice' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'New document type' }), { target: { value: 'invoice' } })
     expect(screen.queryByRole('button', { name: 'Remove Payment information' })).toBeNull()
   })
 
@@ -182,10 +183,10 @@ describe('arranging the page', () => {
     await waitFor(() => expect(sent('post', '/documents/letter/preview').at(-1)!.body.head_style).toBe('compact'), WAIT)
   })
 
-  it('previews the unsaved page as the chosen document', async () => {
+  it('previews the unsaved page as the document that uses it', async () => {
+    assignments = [{ doc_type: 'invoice', language: null, layout_id: 'l1' }]
     await ready()
     fireEvent.click(screen.getByRole('button', { name: 'Remove Signature' }))
-    fireEvent.change(screen.getByLabelText('Preview as'), { target: { value: 'invoice' } })
     await waitFor(() => {
       const last = sent('post', '/documents/letter/preview').at(-1)!.body
       expect(last.doc_type).toBe('invoice')
@@ -267,8 +268,8 @@ describe('how blocks look and where their words come from', () => {
   })
 
   it('shows the columns an invoice cannot hide as ticked and locked, and says why', async () => {
+    assignments = [{ doc_type: 'invoice', language: null, layout_id: 'l1' }]
     await ready()
-    fireEvent.change(screen.getByLabelText('Preview as'), { target: { value: 'invoice' } })
     for (const name of ['Amount', 'Days', 'VAT']) {
       const box = screen.getByRole('checkbox', { name })
       expect(box).toBeChecked()
@@ -279,8 +280,8 @@ describe('how blocks look and where their words come from', () => {
   })
 
   it('offers a purchase order only the columns it has, and keeps the place of the others', async () => {
+    assignments = [{ doc_type: 'purchase_order', language: null, layout_id: 'l1' }]
     await ready()
-    fireEvent.change(screen.getByLabelText('Preview as'), { target: { value: 'purchase_order' } })
     for (const name of ['Days', 'Discount', 'Description']) expect(screen.queryByRole('checkbox', { name })).toBeNull()
     for (const name of ['Amount', 'Price']) expect(screen.getByRole('checkbox', { name })).toBeDisabled()
     // Price goes above Amount in one step: the absent Days between them is stepped over.
@@ -394,12 +395,63 @@ describe('which documents use it', () => {
     expect(posts().slice(1)).toEqual([['use', 'letter', null], ['standard', 'invoice', null]])
   })
 
-  it('waits for unsaved changes, and says so', async () => {
-    assignments = [{ doc_type: 'invoice', language: null, layout_id: 'l1' }]
+  it('takes a choice while changes are unsaved, and keeps them', async () => {
     await ready()
     fireEvent.click(screen.getByRole('button', { name: 'Remove Signature' }))
-    expect(screen.getByRole('button', { name: 'Invoices, German' })).toBeDisabled()
-    expect(within(screen.getByTestId('use-for')).getByText(/Save or discard your changes/)).toBeInTheDocument()
+    expect(screen.getByTestId('use-for')).toHaveTextContent('saved straight away')
+    const read = () => calls.filter((c) => c.method === 'get' && c.path.startsWith('/documents/letter/layouts')).length
+    const before = read()
+    add('quote')
+    await screen.findByTestId('use-quote', undefined, WAIT)
+    await idle()
+    expect(posts()).toEqual([['use', 'quote', null]])
+    // The page being edited is still the edited one.
+    expect(screen.queryByTestId('block-signature')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save layout' })).toBeEnabled()
+    expect(read()).toBe(before)
+  })
+})
+
+describe('what the preview follows', () => {
+  const last = () => sent('post', '/documents/letter/preview').at(-1)?.body
+  const shows = (doc_type: string, language: string) =>
+    waitFor(() => expect(last()).toMatchObject({ doc_type, language }), WAIT)
+  const languageChoice = () => screen.queryByRole('combobox', { name: 'Preview language' })
+
+  it('there is no choice of document, and one language needs none either', async () => {
+    assignments = [{ doc_type: 'invoice', language: 'en', layout_id: 'l1' }]
+    await ready()
+    await shows('invoice', 'en')
+    expect(screen.queryByRole('combobox', { name: 'Preview as' })).toBeNull()
+    expect(languageChoice()).toBeNull()
+  })
+
+  it('both languages give the choice, right above the preview', async () => {
+    assignments = [{ doc_type: 'quote', language: null, layout_id: 'l1' }]
+    await ready()
+    await shows('quote', 'de')
+    const pane = within(screen.getByTestId('preview-pane'))
+    fireEvent.change(pane.getByRole('combobox', { name: 'Preview language' }), { target: { value: 'en' } })
+    await shows('quote', 'en')
+    expect(pane.getByRole('combobox', { name: 'Head in the preview' })).toBeInTheDocument()
+  })
+
+  it('with several documents, the one picked in the list, until it is taken off', async () => {
+    assignments = [
+      { doc_type: 'quote', language: null, layout_id: 'l1' },
+      { doc_type: 'invoice', language: 'de', layout_id: 'l1' },
+    ]
+    await ready()
+    await shows('quote', 'de')
+    const eye = (type: string) => screen.getByRole('button', { name: `Show ${type} in the preview` })
+    expect(eye('Quotes')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(eye('Invoices'))
+    await shows('invoice', 'de')
+    expect(eye('Invoices')).toHaveAttribute('aria-pressed', 'true')
+    expect(languageChoice()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop using it for Invoices' }))
+    await shows('quote', 'de')
+    await waitFor(() => expect(screen.queryByRole('button', { name: /in the preview$/ })).toBeNull(), WAIT)
   })
 })
 

@@ -656,7 +656,7 @@ Before you start: the server update done, a project with a strip, German screen 
 ## 96. Design page: one place for all layouts (new, 2027-01-01; DD8)
 Before you start: the server update done, signed in as owner or admin.
 - [ ] 96.1 Settings → Design → Documents. Open the **Layout** list. *Expect* your document layouts under "Documents" and your call sheet layouts under "Call sheets", and no separate tab for call sheet layouts.
-- [ ] 96.2 At the bottom of a document layout: *Expect* the document types you had ticked before, each on its own line with the right languages on.
+- [ ] 96.2 At the top of a document layout: *Expect* the document types it is used for, each on its own line with the right languages on.
 - [ ] 96.3 Switch one language off, then try to switch the other off too. *Expect* the first to work and the second to be refused with a sentence.
 - [ ] 96.4 Press **Another document type** and choose one that another layout has. *Expect* a sentence naming that layout, and nothing changed until you press **Use this layout**.
 - [ ] 96.5 **Line columns**: move one with the arrows and untick one. *Expect* the preview to follow, left to right.
@@ -677,6 +677,14 @@ Before you start: the server update done, company country Austria, a project wit
 - [ ] 98.4 Approve, download the PDF and add the sheet to a draft invoice. *Expect* every surcharge named, the Sunday one counted in days.
 - [ ] 98.5 In Project → Settings untick only **Saturday, Sunday and holiday surcharges** and save. Make a new sheet for a long Sunday (discard a draft first). *Expect* overtime at +50 % and +100 % and no Sunday line.
 
+## 99. Layout editor after your test (new, 2027-01-01; DD10)
+Before you start: the server update done, signed in as owner or admin, in Safari.
+- [ ] 99.1 Settings → Design → Documents. Change the name of a layout and do not save. At the top, pick a document type under "Use this layout for". *Expect* it to work, and your changed name to stay.
+- [ ] 99.2 *Expect* no "Preview as". The preview shows the document the layout is used for.
+- [ ] 99.3 With two document types on the layout, press the eye on the second line. *Expect* the preview to change to that document.
+- [ ] 99.4 Switch English off on that line. *Expect* the language choice above the preview to disappear and the preview to be German.
+- [ ] 99.5 Switch English on again. *Expect* the language choice back above the preview, next to the letterhead choice.
+- [ ] 99.6 *Expect* name, theme and the buttons in one straight line.
 ## 100. Settings pages look the same (new, 2027-01-01; UI-S1)
 Before you start: the server update done, signed in as owner or admin, on the Mac in Safari.
 - [ ] 100.1 Open Settings and click through every entry and every tab in Admin. *Expect* the headline in the same place and size on each page, with no icon beside it.

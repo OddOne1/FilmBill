@@ -119,6 +119,14 @@ describe('the email designer', () => {
     await waitFor(() => expect(previewed()?.language).toBe('en'), WAIT)
   })
 
+  it('previews the document and language it is used for, with no choice to make', async () => {
+    assignments = [{ doc_type: 'invoice', language: 'en', layout_id: 'm1' }]
+    await ready()
+    await waitFor(() => expect(previewed()).toMatchObject({ doc_type: 'invoice', language: 'en' }), WAIT)
+    expect(screen.queryByRole('combobox', { name: 'Preview language' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Preview as' })).toBeNull()
+  })
+
   it('shows why a save was refused', async () => {
     refuse = 'The button has no web address. Enter one that starts with https:// or mailto:.'
     await ready()

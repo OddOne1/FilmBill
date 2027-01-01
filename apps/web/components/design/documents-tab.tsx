@@ -12,7 +12,7 @@ import { LetterCanvas } from './letter-canvas'
 import { toSave } from './letter-ops'
 import { PreviewPane, type PreviewSource } from './preview-pane'
 import { RestoreButton, useUnsavedGuard } from './themes-tab'
-import { docTypeKey, UseFor } from './use-for'
+import { PreviewLanguage, UseFor, usePreviewChoice } from './use-for'
 import {
   designApi,
   errorText,
@@ -185,6 +185,16 @@ export function DocumentsTab({
     void show({ kind, id })
   }
 
+  /** Read again after a choice of what uses a layout. Only that: reading the
+   *  layouts again could replace an editor with unsaved work in it. */
+  const reloadUsed = React.useCallback(async () => {
+    try {
+      setAssignments((await designApi.letterAssignments()).assignments)
+    } catch (e) {
+      setError(errorText(e, t('dz.l.loadFailed')))
+    }
+  }, [t])
+
   const current = picked?.kind === 'letter' ? (layouts?.find((l) => l.id === picked.id) ?? null) : null
   const currentSheet = picked?.kind === 'sheet' && sheet?.id === picked.id ? sheet : null
   const loaded = !!layouts && !!sheets
@@ -285,12 +295,16 @@ export function DocumentsTab({
             setDirty(false)
             void load({ kind: 'letter', id })
           }}
-          onUsed={() => load()}
+          onUsed={reloadUsed}
         />
       )}
       {currentSheet &&
         (sheetCatalog ? (
           <div className="min-w-0 space-y-4">
+            <section className="space-y-1 border-b border-border pb-3" data-testid="use-for">
+              <h3 className="text-sm font-semibold text-text-primary">{t('dz.doc.useFor')}</h3>
+              <p className="text-xs text-text-secondary">{t('dz.lay.sheetUse')}</p>
+            </section>
             <LayoutEditor
               key={`${currentSheet.id}:${currentSheet.version}:${currentSheet.is_active}`}
               saved={currentSheet}
@@ -303,10 +317,6 @@ export function DocumentsTab({
                 void load({ kind: 'sheet', id: result.id })
               }}
             />
-            <section className="space-y-1 border-t border-border pt-3" data-testid="use-for">
-              <h3 className="text-sm font-semibold text-text-primary">{t('dz.doc.useFor')}</h3>
-              <p className="text-xs text-text-secondary">{t('dz.lay.sheetUse')}</p>
-            </section>
           </div>
         ) : (
           <p className="text-sm text-text-tertiary">{t('common.loading')}</p>
@@ -343,8 +353,7 @@ function DocumentEditor({
   const [name, setName] = React.useState(saved.name)
   const [themeId, setThemeId] = React.useState(saved.theme_id)
   const [blocks, setBlocks] = React.useState<LetterBlock[]>(savedBlocks)
-  const [docType, setDocType] = React.useState<DocType>(saved.used_for[0]?.doc_type ?? 'quote')
-  const [language, setLanguage] = React.useState<LetterLanguage>(saved.used_for[0]?.language ?? 'de')
+  const { docType, language, oneLanguage, setLanguage, show } = usePreviewChoice(DOC_TYPES, saved.id, assignments, 'quote')
   const [headStyle, setHeadStyle] = React.useState<'letter' | 'compact'>('letter')
   const [busy, setBusy] = React.useState(false)
   const [message, setMessage] = React.useState<string | null>(null)
@@ -400,6 +409,22 @@ function DocumentEditor({
           {saved.is_active ? t('dz.readOnly') : t('dz.doc.archivedNote')}
         </p>
       )}
+      <UseFor
+        types={DOC_TYPES}
+        saved={saved}
+        layouts={layouts}
+        assignments={assignments}
+        blocked={!canEdit ? t('dz.readOnly') : !saved.is_active ? t('dz.doc.archivedNote') : null}
+        note={t('dz.doc.useForNote')}
+        warning={dirty ? t('dz.use.unsaved') : null}
+        preview={docType}
+        onPreview={show}
+        standard={t('dz.use.standardPage')}
+        assign={designApi.useLetterLayout}
+        unassign={designApi.useStandardLetterLayout}
+        onUsed={onUsed}
+      />
+
       <div className="flex flex-wrap items-end gap-3">
         <Field label={t('dz.name')} className="min-w-[14rem]">
           <input className={fieldClass} value={name} disabled={!editable} onChange={(e) => setName(e.target.value)} />
@@ -407,7 +432,7 @@ function DocumentEditor({
         <Field label={t('dz.doc.theme')}>
           <select
             aria-label={t('dz.doc.theme')}
-            className={cn(fieldClass, 'w-56')}
+            className={cn(fieldClass, 'w-64')}
             value={themeId ?? ''}
             disabled={!editable}
             onChange={(e) => setThemeId(e.target.value || null)}
@@ -420,42 +445,34 @@ function DocumentEditor({
             ))}
           </select>
         </Field>
-        <Field label={t('dz.doc.previewAs')}>
-          <select
-            aria-label={t('dz.doc.previewAs')}
-            className={cn(fieldClass, 'w-40')}
-            value={docType}
-            onChange={(e) => setDocType(e.target.value as DocType)}
-          >
-            {DOC_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {t(docTypeKey(type))}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t('dz.doc.previewLanguage')}>
-          <select
-            aria-label={t('dz.doc.previewLanguage')}
-            className={cn(fieldClass, 'w-32')}
-            value={language}
-            onChange={(e) => setLanguage(e.target.value as LetterLanguage)}
-          >
-            <option value="de">{t('dz.doc.lang.de')}</option>
-            <option value="en">{t('dz.doc.lang.en')}</option>
-          </select>
-        </Field>
-        <Field label={t('dz.doc.previewHead')} hint={t('dz.doc.previewHeadHint')}>
-          <select
-            aria-label={t('dz.doc.previewHead')}
-            className={cn(fieldClass, 'w-52')}
-            value={headStyle}
-            onChange={(e) => setHeadStyle(e.target.value as 'letter' | 'compact')}
-          >
-            <option value="letter">{t('docs.headLetter')}</option>
-            <option value="compact">{t('docs.headCompact')}</option>
-          </select>
-        </Field>
+        {canEdit && (
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() =>
+                act(() => designApi.duplicateLetterLayout(saved.id), t('dz.t.duplicateFailed'), (r) => onChanged(r.id))
+              }
+            >
+              <Copy className="h-3.5 w-3.5" /> {t('dz.duplicate')}
+            </Button>
+            {saved.is_active ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() =>
+                  act(() => designApi.archiveLetterLayout(saved.id), t('dz.t.archiveFailed'), (r) => onChanged(r.id))
+                }
+              >
+                <Archive className="h-3.5 w-3.5" /> {t('dz.archive')}
+              </Button>
+            ) : (
+              <RestoreButton id={saved.id} kind="letter" onDone={() => onChanged(saved.id)} />
+            )}
+          </div>
+        )}
       </div>
 
       {message && (
@@ -488,34 +505,6 @@ function DocumentEditor({
             {!name.trim() && <span className="text-xs text-status-error">{t('dz.doc.needsName')}</span>}
           </>
         )}
-        {canEdit && (
-          <div className="ml-auto flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={busy}
-              onClick={() =>
-                act(() => designApi.duplicateLetterLayout(saved.id), t('dz.t.duplicateFailed'), (r) => onChanged(r.id))
-              }
-            >
-              <Copy className="h-3.5 w-3.5" /> {t('dz.duplicate')}
-            </Button>
-            {saved.is_active ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() =>
-                  act(() => designApi.archiveLetterLayout(saved.id), t('dz.t.archiveFailed'), (r) => onChanged(r.id))
-                }
-              >
-                <Archive className="h-3.5 w-3.5" /> {t('dz.archive')}
-              </Button>
-            ) : (
-              <RestoreButton id={saved.id} kind="letter" onDone={() => onChanged(saved.id)} />
-            )}
-          </div>
-        )}
       </div>
 
       <EditorSplit
@@ -526,6 +515,23 @@ function DocumentEditor({
             showSampleSize={false}
             source={LETTER_SOURCE}
             refreshToken={returned}
+            controls={
+              // Tops in line: only one of the two has a sentence under it.
+              <div className="flex flex-wrap items-start gap-3" data-testid="preview-controls">
+                {!oneLanguage && <PreviewLanguage value={language} onChange={setLanguage} />}
+                <Field label={t('dz.doc.previewHead')} hint={t('dz.doc.previewHeadHint')}>
+                  <select
+                    aria-label={t('dz.doc.previewHead')}
+                    className={cn(fieldClass, 'w-52')}
+                    value={headStyle}
+                    onChange={(e) => setHeadStyle(e.target.value as 'letter' | 'compact')}
+                  >
+                    <option value="letter">{t('docs.headLetter')}</option>
+                    <option value="compact">{t('docs.headCompact')}</option>
+                  </select>
+                </Field>
+              </div>
+            }
           />
         }
       >
@@ -542,19 +548,6 @@ function DocumentEditor({
           onChange={setBlocks}
         />
       </EditorSplit>
-
-      <UseFor
-        types={DOC_TYPES}
-        saved={saved}
-        layouts={layouts}
-        assignments={assignments}
-        blocked={!canEdit ? t('dz.readOnly') : !saved.is_active ? t('dz.doc.archivedNote') : dirty ? t('dz.doc.saveFirst') : null}
-        note={t('dz.doc.useForNote')}
-        standard={t('dz.use.standardPage')}
-        assign={designApi.useLetterLayout}
-        unassign={designApi.useStandardLetterLayout}
-        onUsed={onUsed}
-      />
     </div>
   )
 }
