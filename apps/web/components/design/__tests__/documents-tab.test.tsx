@@ -11,6 +11,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import api from './fixtures/api.json'
 import type { LetterAssignment, LetterCatalog, LetterLayout } from '../design-api'
 import { addBlock, moveToZone, zoneBlocks } from '../letter-ops'
+import { savedLayout } from './api-stub'
 
 const holder = vi.hoisted(() => ({ api: null as unknown as Record<string, (...args: unknown[]) => unknown> }))
 vi.mock('@/lib/api', () => ({
@@ -26,10 +27,14 @@ const WAIT = { timeout: 3000 }
 let calls: { method: string; path: string; body?: any }[]
 let layout: LetterLayout
 let assignments: LetterAssignment[]
+let sheets: any[]
+let others: LetterLayout[]
 
 beforeEach(() => {
   calls = []
   assignments = []
+  sheets = []
+  others = []
   layout = {
     id: 'l1',
     name: 'Our letter',
@@ -47,7 +52,9 @@ beforeEach(() => {
     get: vi.fn(async (path: string) => {
       record('get', path)
       if (path === '/documents/letter/catalog') return catalog
-      if (path.startsWith('/documents/letter/layouts')) return { layouts: [layout] }
+      if (path.startsWith('/documents/letter/layouts')) return { layouts: [layout, ...others] }
+      if (path.startsWith('/documents/layouts/')) return savedLayout()
+      if (path.startsWith('/documents/layouts')) return { layouts: sheets }
       if (path === '/documents/letter/assignments') return { assignments }
       if (path.startsWith('/documents/themes')) return { themes: [] }
       if (path === '/documents/assets') {
@@ -58,14 +65,16 @@ beforeEach(() => {
     post: vi.fn(async (path: string, body?: any) => {
       record('post', path, body)
       if (path === '/documents/letter/preview') return { html: '<p>page</p>', warnings: [] }
-      if (path === '/documents/letter/layouts/l1/use') {
-        assignments = [{ doc_type: body.doc_type, language: body.language, layout_id: 'l1' }]
-        return layout
+      if (path === '/documents/letter/layouts/l1/use' || path === '/documents/letter/assignments/standard') {
+        // As the server does: one layout per type and language.
+        assignments = assignments.filter((a) => a.doc_type !== body.doc_type || a.language !== body.language)
+        if (path.endsWith('/use')) assignments.push({ doc_type: body.doc_type, language: body.language, layout_id: 'l1' })
+        return path.endsWith('/use') ? layout : { assignments }
       }
-      if (path === '/documents/letter/assignments/standard') {
-        assignments = []
-        return { assignments }
-      }
+      if (path === '/documents/layouts/check') return api.checks.good
+      if (path === '/documents/preview') return { html: '<p>sheet</p>', warnings: [] }
+      if (path === '/documents/layouts') return { ...savedLayout(), name: body.name }
+      if (path.endsWith('/duplicate')) return path.includes('/letter/') ? layout : savedLayout()
       throw new Error(`unexpected POST ${path}`)
     }),
     patch: vi.fn(async (path: string, body?: any) => {
@@ -232,7 +241,10 @@ describe('how blocks look and where their words come from', () => {
 
   it('hides and reorders the item columns, between a fixed name and sum', async () => {
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'Move Price up' }))
+    const printed = () => Array.from(screen.getByTestId('column-order').children).map((li) => li.textContent)
+    expect(printed()).toEqual(['Name', 'Description / serial', 'Amount', 'Days', 'Price', 'Discount', 'VAT', 'Sum'].map((n) => expect.stringContaining(n)))
+    fireEvent.click(screen.getByRole('button', { name: 'Move Price left' }))
+    expect(printed()[3]).toContain('Price')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Discount' }))
     const settings = await save()
     expect(settings.items_table).toEqual({
@@ -247,8 +259,8 @@ describe('how blocks look and where their words come from', () => {
 
   it('moving a column back and showing it again leaves nothing to save', async () => {
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'Move Days down' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Move Days up' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move Days right' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move Days left' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'VAT' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'VAT' }))
     expect(screen.getByText('Nothing to save')).toBeInTheDocument()
@@ -272,7 +284,7 @@ describe('how blocks look and where their words come from', () => {
     for (const name of ['Days', 'Discount', 'Description']) expect(screen.queryByRole('checkbox', { name })).toBeNull()
     for (const name of ['Amount', 'Price']) expect(screen.getByRole('checkbox', { name })).toBeDisabled()
     // Price goes above Amount in one step: the absent Days between them is stepped over.
-    fireEvent.click(screen.getByRole('button', { name: 'Move Price up' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move Price left' }))
     const settings = await save()
     expect(settings.items_table.column_order).toEqual(['description', 'price', 'days', 'amount', 'discount', 'vat'])
   })
@@ -309,27 +321,138 @@ describe('how blocks look and where their words come from', () => {
 })
 
 describe('which documents use it', () => {
-  it('chooses the layout for a type and goes back to the standard page', async () => {
+  const posts = () =>
+    calls
+      .filter((c) => c.method === 'post' && (c.path.endsWith('/use') || c.path.endsWith('/standard')))
+      .map((c) => [c.path.endsWith('/use') ? 'use' : 'standard', c.body.doc_type, c.body.language])
+  const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
+  const add = (type: string) => fireEvent.change(screen.getByRole('combobox', { name: 'New document type' }), { target: { value: type } })
+  const idle = () => waitFor(() => expect(screen.getByRole('button', { name: 'Quotes, German' })).toBeEnabled(), WAIT)
+
+  it('a type nobody has is chosen in the list and gets both languages at once', async () => {
     await ready()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Quotes, German' }))
-    await waitFor(() =>
-      expect(sent('post', '/documents/letter/layouts/l1/use')[0]?.body).toEqual({ doc_type: 'quote', language: 'de' }),
-    )
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Quotes, German' })).toBeChecked(), WAIT)
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Quotes, German' }))
-    await waitFor(() =>
-      expect(sent('post', '/documents/letter/assignments/standard')[0]?.body).toEqual({
-        doc_type: 'quote',
-        language: 'de',
-      }),
-    )
+    expect(screen.queryByRole('button', { name: 'Another document type' })).toBeNull()
+    add('quote')
+    await screen.findByTestId('use-quote', undefined, WAIT)
+    await idle()
+    expect(posts()).toEqual([['use', 'quote', null]])
+    expect(pressed('Quotes, German')).toBe('true')
+    expect(pressed('Quotes, English')).toBe('true')
+  })
+
+  it('one language stays on, the other falls back, and × stops using the layout', async () => {
+    assignments = [{ doc_type: 'quote', language: null, layout_id: 'l1' }]
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Quotes, English' }))
+    await waitFor(() => expect(pressed('Quotes, English')).toBe('false'), WAIT)
+    await idle()
+    expect(posts()).toEqual([['use', 'quote', 'de'], ['standard', 'quote', null]])
+    expect(screen.getByTestId('use-quote')).toHaveTextContent('English: standard page')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quotes, German' }))
+    expect(screen.getByRole('status')).toHaveTextContent('One language stays on')
+    expect(posts()).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quotes, English' }))
+    await waitFor(() => expect(pressed('Quotes, English')).toBe('true'), WAIT)
+    await idle()
+    // Both again is one assignment, and the German one goes.
+    expect(posts().slice(2)).toEqual([['use', 'quote', null], ['standard', 'quote', 'de']])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop using it for Quotes' }))
+    await waitFor(() => expect(screen.queryByTestId('use-quote')).toBeNull(), WAIT)
+    expect(posts().at(-1)).toEqual(['standard', 'quote', null])
+  })
+
+  it('takes nothing from another layout until it is confirmed', async () => {
+    others = [{ ...layout, id: 'l2', name: 'Their letter' }]
+    assignments = [{ doc_type: 'quote', language: null, layout_id: 'l2' }]
+    await ready()
+    add('quote')
+    expect(screen.getByTestId('use-new')).toHaveTextContent('Quotes now use “Their letter”')
+    fireEvent.click(within(screen.getByTestId('use-new')).getByRole('button', { name: 'Quotes, German' }))
+    expect(posts()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Use this layout' }))
+    await screen.findByTestId('use-quote', undefined, WAIT)
+    // Only English is taken: German stays with the other layout.
+    expect(posts()).toEqual([['use', 'quote', 'en']])
+    expect(screen.getByTestId('use-quote')).toHaveTextContent('German: Their letter')
+  })
+
+  it('the plus button adds another document type, and a line can change its type', async () => {
+    assignments = [{ doc_type: 'quote', language: null, layout_id: 'l1' }]
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Another document type' }))
+    add('invoice')
+    await screen.findByTestId('use-invoice', undefined, WAIT)
+    await idle()
+    expect(posts()).toEqual([['use', 'invoice', null]])
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Document type, now Invoices' }), { target: { value: 'letter' } })
+    await screen.findByTestId('use-letter', undefined, WAIT)
+    await waitFor(() => expect(screen.queryByTestId('use-invoice')).toBeNull(), WAIT)
+    expect(posts().slice(1)).toEqual([['use', 'letter', null], ['standard', 'invoice', null]])
   })
 
   it('waits for unsaved changes, and says so', async () => {
+    assignments = [{ doc_type: 'invoice', language: null, layout_id: 'l1' }]
     await ready()
     fireEvent.click(screen.getByRole('button', { name: 'Remove Signature' }))
-    expect(screen.getByRole('checkbox', { name: 'Invoices, Both languages' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Invoices, German' })).toBeDisabled()
     expect(within(screen.getByTestId('use-for')).getByText(/Save or discard your changes/)).toBeInTheDocument()
+  })
+})
+
+describe('document and call sheet layouts in one list', () => {
+  const sheet = () => {
+    const full = savedLayout()
+    return { id: full.id, name: full.name, is_active: true, theme_id: null, theme_name: null, block_count: 3 }
+  }
+  const picker = () => screen.getByRole('combobox', { name: 'Layout' })
+
+  it('lists both kinds and opens the editor each needs', async () => {
+    sheets = [sheet()]
+    render(<DocumentsTab canEdit sheetCatalog={api.catalog as never} />)
+    await screen.findByTestId('letter-canvas', undefined, WAIT)
+    const groups = Array.from(picker().querySelectorAll('optgroup')).map((g) => g.label)
+    expect(groups).toEqual(['Documents', 'Call sheets'])
+    fireEvent.change(picker(), { target: { value: `sheet:${sheet().id}` } })
+    await screen.findByTestId('breadcrumb', undefined, WAIT)
+    expect(screen.queryByTestId('letter-canvas')).toBeNull()
+    expect(screen.getByTestId('use-for')).toHaveTextContent('when you create a call sheet')
+    expect(screen.getByRole('button', { name: 'Discard changes' })).toBeDisabled()
+    const name = screen.getByLabelText('Name') as HTMLInputElement
+    fireEvent.change(name, { target: { value: 'Renamed' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
+    expect(name.value).toBe(savedLayout().name)
+  })
+
+  it('an old address of the call sheet layouts opens on one', async () => {
+    sheets = [sheet()]
+    render(<DocumentsTab canEdit openCallSheets sheetCatalog={api.catalog as never} />)
+    await screen.findByTestId('breadcrumb', undefined, WAIT)
+    expect((picker() as HTMLSelectElement).value).toBe(`sheet:${sheet().id}`)
+  })
+
+  it('a new layout starts blank or as a copy of one', async () => {
+    sheets = [sheet()]
+    await ready()
+    const start = (value: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'New layout' }))
+      fireEvent.change(screen.getByRole('combobox', { name: 'Start from' }), { target: { value } })
+      fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    }
+    const created = async (path: string) => {
+      await waitFor(() => expect(sent('post', path)).toHaveLength(1), WAIT)
+      await waitFor(() => expect(screen.getByRole('button', { name: 'New layout' })).toBeEnabled(), WAIT)
+      return sent('post', path)[0].body
+    }
+    start('copy:letter:l1')
+    await created('/documents/letter/layouts/l1/duplicate')
+    start(`copy:sheet:${sheet().id}`)
+    await created(`/documents/layouts/${sheet().id}/duplicate`)
+    start('new:sheet')
+    expect(await created('/documents/layouts')).toEqual({ name: "New sheet layout", kind: 'sheet' })
   })
 })
 
