@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import uuid
 from types import SimpleNamespace
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 import pytest
 
@@ -25,7 +25,8 @@ from .company_factories import make_project_block, make_project_stop
 from .test_quotes_api import _h, world  # noqa: F401
 from .test_vault import PDF, _folders, _named, _open_project, _setup, _share, _upload, _user, s3  # noqa: F401
 
-NOON = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
+#: Noon today, never a fixed date: the file lists and counts judge "expired" by the real day.
+NOON = datetime.combine(date.today(), time(12, 0), tzinfo=timezone.utc)
 TODAY = NOON.date()
 
 
@@ -126,7 +127,7 @@ def test_a_reminder_is_written_once_for_each_step_and_never_twice(pg_client, wor
     assert len(_notices(world, "producer")) == 2
     _run(world, NOON + timedelta(days=9))  # the day after
     assert [n.title for n in _notices(world, "producer")] == [
-        "drone.pdf expires in 8 days", "drone.pdf expires in 7 days", "drone.pdf expired on 6 Jan 2027",
+        "drone.pdf expires in 8 days", "drone.pdf expires in 7 days", f"drone.pdf expired on {TODAY + timedelta(days=8):%-d %b %Y}",
     ]
     _run(world, NOON + timedelta(days=20))  # long after: nothing more, ever
     assert len(_notices(world, "producer")) == 3
