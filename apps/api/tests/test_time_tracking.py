@@ -24,6 +24,7 @@ from datetime import date, time
 from decimal import Decimal
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from apps.api.models.audit import AuditEvent
 from apps.api.models.catalog import Item, ItemRate
@@ -278,16 +279,68 @@ def test_the_rules_come_from_the_file_of_the_companys_country_and_easter_moves_t
     assert rules.day_kind(at, date(2026, 7, 12)) == "rest_day" and rules.day_kind(at, date(2026, 7, 13)) == "weekday"
 
 
-def test_the_surcharge_is_the_larger_of_the_law_and_the_agreed_factor():
+def _portions(pack, start, end, *, day=date(2026, 7, 13), base=8, brk=0, factor="1"):
+    """What a shift of `base` normal project hours costs; 2026-07-13 is a Monday."""
     from apps.api.services import overtime_rules as rules
 
-    at, de = rules.rules_for_country("AT"), rules.rules_for_country("DE")
-    sunday, monday = date(2026, 7, 12), date(2026, 7, 13)
-    assert rules.surcharge_percent(at, monday, Decimal("1.5")) == ("weekday", Decimal("50"))
-    assert rules.surcharge_percent(at, monday, Decimal("1.75")) == ("weekday", Decimal("75"))   # the contract pays more
-    assert rules.surcharge_percent(at, sunday, Decimal("1.5")) == ("rest_day", Decimal("100"))  # the law pays more
-    assert rules.surcharge_percent(de, monday, Decimal("1")) == ("weekday", Decimal("0"))        # no statutory surcharge in Germany
-    assert rules.surcharge_percent(de, monday, Decimal("1.5")) == ("weekday", Decimal("50"))
+    first, last = time.fromisoformat(start), time.fromisoformat(end)
+    worked = service.worked_minutes(first, last, brk)
+    kind, found = rules.overtime_portions(
+        rules.rules_for_country(pack), day, end=last, worked_minutes=worked, base_minutes=base * 60,
+        overtime_minutes=worked - base * 60, agreed_factor=Decimal(factor),
+    )
+    return kind, [(int(percent), minutes) for percent, minutes in found]
+
+
+def test_the_first_two_overtime_hours_are_50_percent_and_the_rest_100():
+    assert _portions("AT", "08:00", "18:00") == ("weekday", [(50, 120)])
+    assert _portions("AT", "08:00", "18:01") == ("weekday", [(50, 120), (100, 1)])
+    assert _portions("AT", "08:00", "20:30") == ("weekday", [(50, 120), (100, 150)])
+    # The break is not worked time: the steps move with it.
+    assert _portions("AT", "08:00", "19:00", brk=30) == ("weekday", [(50, 120), (100, 30)])
+
+
+def test_the_two_hours_count_from_the_projects_daily_hours():
+    assert _portions("AT", "08:00", "20:00", base=10) == ("weekday", [(50, 120)])            # hours 11 and 12
+    assert _portions("AT", "08:00", "21:00", base=10) == ("weekday", [(50, 120), (100, 60)])
+
+
+def test_overtime_already_offered_on_an_old_quote_has_used_up_the_first_step():
+    from apps.api.services import overtime_rules as rules
+
+    # 11 h on an 8 h day, the first 2.5 h already quoted: the open half hour is the third hour.
+    assert rules.overtime_portions(
+        rules.rules_for_country("AT"), date(2026, 7, 13), end=time(19), worked_minutes=660, base_minutes=480,
+        overtime_minutes=30, agreed_factor=Decimal(1),
+    ) == ("weekday", [(Decimal(100), 30)])
+
+
+@pytest.mark.parametrize("start,end,expected", [
+    ("13:00", "22:00", [(50, 60)]),                   # ends where the night starts
+    ("13:00", "22:30", [(50, 60), (100, 30)]),        # the second overtime hour runs into the night
+    ("20:00", "05:00", [(100, 60)]),                  # after midnight, still night
+    ("21:00", "07:00", [(50, 60), (100, 60)]),        # overtime 05:00-07:00: night until 06:00, then the first step
+])
+def test_overtime_at_night_is_100_percent(start, end, expected):
+    assert _portions("AT", start, end) == ("weekday", sorted(expected))
+
+
+def test_the_surcharge_is_the_larger_of_the_law_and_the_agreed_factor():
+    sunday = date(2026, 7, 12)
+    assert _portions("AT", "08:00", "19:00", factor="1.75") == ("weekday", [(75, 120), (100, 60)])  # the contract pays more at first
+    assert _portions("AT", "08:00", "19:00", factor="2.5") == ("weekday", [(150, 180)])
+    assert _portions("AT", "08:00", "18:00", day=sunday) == ("rest_day", [(100, 120)])           # the rest day pays more
+    assert _portions("DE", "14:00", "00:00") == ("weekday", [(0, 120)])                          # no statutory surcharge, no night rule
+    assert _portions("DE", "08:00", "19:00", factor="1.5") == ("weekday", [(50, 180)])
+
+
+def test_a_rules_file_with_half_a_night_rule_is_refused(tmp_path):
+    from apps.api.services import overtime_rules as rules
+
+    broken = tmp_path / "xx.yaml"
+    broken.write_text((rules.DIRECTORY / "de.yaml").read_text() + 'night_start: "22:00"\n')
+    with pytest.raises(rules.RulesError, match="belong together"):
+        rules._load(broken)
 
 
 # ─── The overtime sheet ─────────────────────────────────────────────────────
@@ -317,33 +370,53 @@ def test_a_sheet_has_one_line_per_person_and_day_with_the_law_the_suggested_pric
     _put(pg_client, world, crew, "ben", JUL(7), "06:00:00", "20:00:00", brk=0)  # 14 h: over the daily limit of 12 h
     sheet = _make_sheet(pg_client, world, crew)
     assert (sheet["status"], sheet["stop_name"], sheet["rules"]["pack"], sheet["currency"]) == ("draft", "Hamburg", "at", "EUR")
-    # Both prices are suggestions until somebody types another: Anna 3.5 h x 135.00 + Ben 4 h x 120.00 (80.00 + 50 %).
-    assert sheet["total"] == "952.50"
-    rows = {(l["person_name"], l["work_date"]): l for l in sheet["lines"]}
-    assert set(rows) == {("Anna Huber", "2026-07-06"), ("Anna Huber", "2026-07-07"), ("Ben Ohr", "2026-07-07")}
-    anna = rows[("Anna Huber", "2026-07-06")]
-    assert (anna["overtime_minutes"], anna["worked_minutes"], anna["day_kind"], anna["surcharge_percent"], anna["over_limit"]) == (150, 750, "weekday", "50.00", True)  # 12.5 h is over the 12 h limit
+    # Both prices are suggestions until somebody types another. Anna: 3 h x 135.00 + 0.5 h x 180.00;
+    # Ben (80.00 an hour): 2 h x 120.00 + 2 h x 160.00.
+    assert sheet["total"] == "1055.00"
+    rows = {(l["person_name"], l["work_date"], l["surcharge_percent"]): l for l in sheet["lines"]}
+    # A day that crosses the first 2 overtime hours has one line per surcharge.
+    assert {key: l["overtime_minutes"] for key, l in rows.items()} == {
+        ("Anna Huber", "2026-07-06", "50.00"): 120, ("Anna Huber", "2026-07-06", "100.00"): 30,
+        ("Anna Huber", "2026-07-07", "50.00"): 60,
+        ("Ben Ohr", "2026-07-07", "50.00"): 120, ("Ben Ohr", "2026-07-07", "100.00"): 120,
+    }
+    anna = rows[("Anna Huber", "2026-07-06", "50.00")]
+    assert (anna["worked_minutes"], anna["day_kind"], anna["over_limit"]) == (750, "weekday", True)  # 12.5 h is over the 12 h limit
+    assert rows[("Anna Huber", "2026-07-06", "100.00")]["over_limit"] is True
     # The DoP has only a day rate: 900 / 10 h = 90.00 an hour; the gaffer's own hourly price is 80.00. The surcharge is on top.
     assert (anna["hourly_rate"], anna["rate_source"], anna["unit_price"]) == ("90.00", "day", "135.00")
-    assert rows[("Anna Huber", "2026-07-07")]["over_limit"] is False  # 11 h is inside it
-    ben = rows[("Ben Ohr", "2026-07-07")]
-    assert (ben["hourly_rate"], ben["rate_source"], ben["over_limit"], ben["overtime_minutes"]) == ("80.00", "hour", True, 240)
+    assert rows[("Anna Huber", "2026-07-07", "50.00")]["over_limit"] is False  # 11 h is inside it
+    ben = rows[("Ben Ohr", "2026-07-07", "100.00")]
+    assert (ben["hourly_rate"], ben["rate_source"], ben["over_limit"], ben["unit_price"]) == ("80.00", "hour", True, "160.00")
     # Köln is another sheet; the same days cannot be on a second Hamburg sheet.
     assert _make_sheet(pg_client, world, crew, expect=422)["detail"].startswith("There are no days with overtime left")
-    assert len(_make_sheet(pg_client, world, crew, stop="Köln")["lines"]) == 1
+    assert len(_make_sheet(pg_client, world, crew, stop="Köln")["lines"]) == 2  # Cleo: 2 h + 1 h
     assert len(_overtime(pg_client, world, crew)["sheets"]) == 2 and _overtime(pg_client, world, crew)["groups"] == []
+
+
+def test_the_database_refuses_a_second_line_for_the_same_day_and_surcharge(pg_client, pg_db, world, crew):
+    _book_overtime(pg_client, world, crew)
+    _make_sheet(pg_client, world, crew)
+    taken = pg_db.query(OvertimeSheetLine).filter(OvertimeSheetLine.surcharge_percent == Decimal("100")).one()
+    copy = {c.name: getattr(taken, c.name) for c in OvertimeSheetLine.__table__.columns if c.name != "id"}
+    pg_db.add(OvertimeSheetLine(**copy))
+    with pytest.raises(IntegrityError, match="uq_overtime_sheet_lines_entry_surcharge"):
+        pg_db.flush()
+    pg_db.rollback()
 
 
 def test_the_charges_are_hours_times_price_times_one_plus_the_surcharge_and_add_up(pg_client, world, crew):
     _book_overtime(pg_client, world, crew)
     sheet = _make_sheet(pg_client, world, crew)
     sheet = _rate(pg_client, world, crew, sheet, "anna", "100.00")
-    # 3.5 h x (100.00 x 1.5) = 525.00, as one invoice line for Anna.
-    assert [(c["person_name"], c["minutes"], c["unit_price"], c["amount"]) for c in sheet["charges"]] == [("Anna Huber", 210, "150.00", "525.00")]
-    assert sheet["total"] == "525.00"
+    # 3 h x (100.00 x 1.5) + 0.5 h x (100.00 x 2.0), as one invoice line per surcharge.
+    assert [(c["person_name"], c["minutes"], c["unit_price"], c["amount"]) for c in sheet["charges"]] == [
+        ("Anna Huber", 180, "150.00", "450.00"), ("Anna Huber", 30, "200.00", "100.00"),
+    ]
+    assert sheet["total"] == "550.00"
     left_out = next(l for l in sheet["lines"] if l["work_date"] == "2026-07-07")
     sheet = pg_client.put(_sheet_url(crew, sheet["id"], f"/lines/{left_out['id']}"), headers=_h(world), json={"included": False}).json()
-    assert sheet["total"] == "375.00" and sheet["charges"][0]["minutes"] == 150  # 2.5 h x 150.00
+    assert sheet["total"] == "400.00" and sheet["charges"][0]["minutes"] == 120  # 2 h x 150.00 + 0.5 h x 200.00
 
 
 def test_a_sunday_and_a_holiday_carry_the_rest_day_surcharge_and_the_agreed_factor_can_pay_more(pg_client, pg_db, world, crew):
@@ -474,16 +547,18 @@ def test_an_approved_sheet_becomes_one_line_per_person_and_surcharge_on_a_draft_
     targets = pg_client.get(_sheet_url(crew, sheet["id"], "/invoices"), headers=_h(world)).json()
     assert [t["id"] for t in targets] == [invoice["id"]] and targets[0]["plan_final"] is False
     done = _to_invoice(pg_client, world, crew, sheet, invoice)
-    assert done["lines"] == 1 and done["invoice_id"] == invoice["id"] and done["sheet"]["invoice_id"] == invoice["id"]
+    assert done["lines"] == 2 and done["invoice_id"] == invoice["id"] and done["sheet"]["invoice_id"] == invoice["id"]
     pg_db.expire_all()
     lines = pg_db.query(DocumentLine).filter(DocumentLine.document_id == uuid.UUID(invoice["id"]), DocumentLine.is_active.is_(True)).all()
-    assert len(lines) == 1
-    line = lines[0]
-    assert (line.quantity, line.period_unit, line.unit_price, line.kind) == (Decimal("3.5000"), "hour", Decimal("150.0000"), "labor")
-    assert "Anna Huber" in line.name and "2:30 h" in line.description and "surcharge 50 %" in line.description
+    assert len(lines) == 2
+    line, later = sorted(lines, key=lambda l: l.unit_price)
+    assert (line.quantity, line.period_unit, line.unit_price, line.kind) == (Decimal("3.0000"), "hour", Decimal("150.0000"), "labor")
+    assert "Anna Huber" in line.name and "2:00 h" in line.description and "surcharge 50 %" in line.description
+    assert (later.quantity, later.unit_price) == (Decimal("0.5000"), Decimal("200.0000"))
+    assert "0:30 h" in later.description and "surcharge 100 %" in later.description
     doc = pg_db.get(Document, uuid.UUID(invoice["id"]))
     assert doc.status == "draft" and doc.number is None  # the invoice is still a draft; nothing was finalized
-    assert Decimal(pg_client.get(f"/invoices/{invoice['id']}", headers=_h(world)).json()["totals"]["net"]) == Decimal(done["sheet"]["total"]) == Decimal("525.00")
+    assert Decimal(pg_client.get(f"/invoices/{invoice['id']}", headers=_h(world)).json()["totals"]["net"]) == Decimal(done["sheet"]["total"]) == Decimal("550.00")
     # Once only; and a sheet on an invoice cannot be reopened.
     assert "already on a draft invoice" in _to_invoice(pg_client, world, crew, sheet, _draft_invoice(pg_client, world), expect=409)["detail"]
     assert "already on a draft invoice" in _act(pg_client, world, crew, sheet, "reopen", expect=409)["detail"]
@@ -516,7 +591,7 @@ def test_on_the_final_invoice_of_a_billing_plan_the_lines_go_under_changes_and_a
 
     group = pg_db.query(DocumentGroup).filter(DocumentGroup.document_id == uuid.UUID(final["id"]), DocumentGroup.is_addition.is_(True)).one()
     held = pg_db.query(DocumentLine).filter(DocumentLine.group_id == group.id, DocumentLine.is_active.is_(True)).all()
-    assert [l.unit_price for l in held] == [Decimal("150.0000")]
+    assert sorted(l.unit_price for l in held) == [Decimal("150.0000"), Decimal("200.0000")]
 
 
 @pytest.mark.parametrize("role,sees,edits,invoices", [
@@ -562,11 +637,11 @@ def test_a_day_above_the_legal_limit_notifies_the_people_who_run_the_project_onc
     assert len(first) == runners and runners >= 1  # exactly the people who run the project, one notice each
     # And the overtime of that day is still on the sheet, flagged, approvable and chargeable.
     sheet = _make_sheet(pg_client, world, crew)
-    line = sheet["lines"][0]
-    assert line["over_limit"] is True and line["included"] is True and line["overtime_minutes"] == 300
+    assert [l["overtime_minutes"] for l in sheet["lines"]] == [120, 180]
+    assert all(l["over_limit"] is True and l["included"] is True for l in sheet["lines"])
     _rate(pg_client, world, crew, sheet, "anna", "100.00")
     approved = _act(pg_client, world, crew, sheet, "approve")
-    assert approved["status"] == "approved" and approved["charges"][0]["amount"] == "750.00"  # 5 h x 150.00
+    assert approved["status"] == "approved" and approved["total"] == "900.00"  # 2 h x 150.00 + 3 h x 200.00
 
 
 def test_a_producer_may_approve_and_an_accountant_may_not(pg_client, world, crew):

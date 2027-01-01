@@ -250,12 +250,20 @@ def remove_entry(
 # ─── The overtime sheet (TT2) ───────────────────────────────────────────────
 
 
+def _two_places(value: Optional[Decimal]) -> Optional[Decimal]:
+    return None if value is None else value.quantize(Decimal("0.01"))
+
+
 def _rules_info(rules) -> OvertimeRulesInfo:
     return OvertimeRulesInfo(
         pack=rules.pack, name=rules.name, confirmed=rules.confirmed,
         normal_daily_minutes=rules.normal_daily_minutes, max_daily_minutes=rules.max_daily_minutes,
         overtime_surcharge_percent=rules.overtime_surcharge_percent.quantize(Decimal("0.01")),
         rest_day_surcharge_percent=rules.rest_day_surcharge_percent.quantize(Decimal("0.01")), source=rules.source,
+        overtime_first_minutes=rules.overtime_first_minutes,
+        overtime_later_surcharge_percent=_two_places(rules.overtime_later_surcharge_percent),
+        night_start=rules.night_start, night_end=rules.night_end,
+        night_overtime_surcharge_percent=_two_places(rules.night_overtime_surcharge_percent),
     )
 
 

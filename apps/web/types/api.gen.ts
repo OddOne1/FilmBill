@@ -25216,8 +25216,18 @@ export interface components {
             max_daily_minutes: number;
             /** Name */
             name: string;
+            /** Night End */
+            night_end?: string | null;
+            /** Night Overtime Surcharge Percent */
+            night_overtime_surcharge_percent?: string | null;
+            /** Night Start */
+            night_start?: string | null;
             /** Normal Daily Minutes */
             normal_daily_minutes: number;
+            /** Overtime First Minutes */
+            overtime_first_minutes?: number | null;
+            /** Overtime Later Surcharge Percent */
+            overtime_later_surcharge_percent?: string | null;
             /** Overtime Surcharge Percent */
             overtime_surcharge_percent: string;
             /** Pack */

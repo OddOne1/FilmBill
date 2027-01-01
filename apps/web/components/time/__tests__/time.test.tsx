@@ -309,6 +309,31 @@ describe('Time tab: the overtime sheet', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/projects/p1/time/overtime/sheets', { stop_id: 's1' }))
   })
 
+  it('says the two steps and the night rule when the rules have them', async () => {
+    overtime = {
+      ...NO_OVERTIME,
+      rules: { ...RULES, overtime_first_minutes: 120, overtime_later_surcharge_percent: '100.00', night_start: '22:00', night_end: '06:00', night_overtime_surcharge_percent: '100.00' },
+    } as never
+    render(<TimeTab project={project()} canEdit />)
+    const rules = await screen.findByTestId('time-overtime-rules')
+    expect(rules).toHaveTextContent("the first 2 overtime hours after this project's daily hours +50 %, every hour after that +100 %")
+    expect(rules).toHaveTextContent('Overtime between 22:00 and 06:00: +100 %.')
+  })
+
+  it('shows the worked hours of a day once when the day has two surcharges', async () => {
+    detail = sheet({
+      lines: [line({ overtime_minutes: 120 }), line({ id: 'l2', overtime_minutes: 30, surcharge_percent: '100.00', unit_price: '180.00' })],
+    }) as never
+    overtime = { ...NO_OVERTIME, sheets: [summary()] } as never
+    render(<TimeTab project={project()} canEdit />)
+    fireEvent.click(await screen.findByTestId('time-overtime-open'))
+    const [first, second] = await screen.findAllByTestId('time-sheet-line')
+    expect(first).toHaveTextContent('12:30')
+    expect(second).toHaveTextContent('+100 %')
+    expect(second).not.toHaveTextContent('12:30')
+    expect(screen.getAllByTestId('time-sheet-limit')).toHaveLength(1)
+  })
+
   it('says why a sheet cannot be made: the API reason, or the missing permission', async () => {
     overtime = { ...NO_OVERTIME, blocked_reason: 'Your company has no country yet, so the overtime law to apply is unknown.', rules: null } as never
     const { unmount } = render(<TimeTab project={project()} canEdit />)
