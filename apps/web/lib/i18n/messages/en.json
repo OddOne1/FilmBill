@@ -5787,8 +5787,6 @@
   "tt.sh.dayFromHour": "per day: hourly price × {hours} h",
   "tt.sh.dayTyped": "per day",
   "tt.sh.dayPriceMissing": "Type a price per day for {names}.",
-  "tt.sh.short": "Short engagement: no night or weekend surcharges",
-  "tt.sh.shortHelp": "Tick a person who has no employment with you on at least 3 days before and after (film agreement §10 Z 4).",
   "ps.charge.title": "What the overtime sheet charges",
   "ps.charge.help": "An all-in contract switches all three off. You can switch single ones back on.",
   "ps.charge.overtime": "Overtime",

@@ -37,7 +37,6 @@ from ..schemas.time_tracking import (
     SheetCharge,
     SheetCreate,
     SheetDetail,
-    SheetException,
     SheetInvoiced,
     SheetInvoiceRequest,
     SheetLineEdit,
@@ -313,7 +312,6 @@ def _detail(db: Session, membership: Membership, project: Project, sheet: Overti
             SheetLineResponse(
                 id=l.id, assignment_id=l.assignment_id, work_date=l.work_date, person_name=l.person_name, role_name=l.role_name,
                 worked_minutes=l.worked_minutes, overtime_minutes=l.overtime_minutes, kind=l.kind, day_kind=l.day_kind,
-                exception=l.exception,
                 surcharge_percent=l.surcharge_percent, hourly_rate=l.hourly_rate, rate_source=l.rate_source,
                 unit_price=sheets.unit_price(l.hourly_rate, l.surcharge_percent, l.kind) if l.hourly_rate is not None else None,
                 included=l.included, over_limit=l.over_limit,
@@ -442,14 +440,6 @@ def set_sheet_rate(
     db: Session = Depends(get_db), membership: Membership = Depends(can_sheet),
 ):
     return _write(db, membership, project_id, overtime_sheet_id, request, lambda sheet, actor: sheets.set_rate(db, sheet, body.assignment_id, body.hourly_rate, actor=actor, per=body.per))
-
-
-@router.put("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/exception", response_model=SheetDetail)
-def set_sheet_exception(
-    project_id: uuid.UUID, overtime_sheet_id: uuid.UUID, body: SheetException, request: Request,
-    db: Session = Depends(get_db), membership: Membership = Depends(can_sheet),
-):
-    return _write(db, membership, project_id, overtime_sheet_id, request, lambda sheet, actor: sheets.set_exception(db, sheet, body.assignment_id, body.short_engagement, actor=actor))
 
 
 @router.put("/projects/{project_id}/time/overtime/sheets/{overtime_sheet_id}/lines/{sheet_line_id}", response_model=SheetDetail)
