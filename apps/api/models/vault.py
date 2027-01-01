@@ -279,7 +279,7 @@ class VaultKindSeed(CompanyScoped, Base):
 
     Without it, a company that deleted every kind would look like a company that
     never had any, and the ten standard kinds would come back on the next look
-    (SCOPE D382: a deleted kind stays deleted, also after an update or restart).
+    (SCOPE D383: a deleted kind stays deleted, also after an update or restart).
     """
 
     __tablename__ = "vault_kind_seeds"

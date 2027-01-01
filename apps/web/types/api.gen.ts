@@ -12676,7 +12676,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Kind
-         * @description Delete a kind of document the company made (D382). Documents are never deleted: they lose only the kind.
+         * @description Delete a kind of document, a built-in one too (D383). Documents are never deleted: they lose only the kind.
          */
         delete: operations["delete_kind_vault_kinds__kind_id__delete"];
         options?: never;
@@ -17122,7 +17122,7 @@ export interface components {
             managing_directors?: string | null;
             /**
              * Map Provider
-             * @default google
+             * @default both
              */
             map_provider: string;
             /**
@@ -17261,7 +17261,7 @@ export interface components {
             /** Managing Directors */
             managing_directors?: string | null;
             /** Map Provider */
-            map_provider?: ("google" | "osm") | null;
+            map_provider?: ("both" | "google" | "osm") | null;
             /** Month Approval Enabled */
             month_approval_enabled?: boolean | null;
             /** Phone */

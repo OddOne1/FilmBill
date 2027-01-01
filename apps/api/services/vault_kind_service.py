@@ -5,7 +5,7 @@ file's `kind` (a key) keeps meaning what it meant. A company may change how a
 kind is watched (asks for a date, the reminder days, whether admins hear of it),
 make kinds of its own, and put its own kinds away. A seeded kind cannot be
 renamed: its name is translated by the screen, and files hold its key. Any kind
-can be deleted (D382): its documents stay, without a kind.
+can be deleted (D383): its documents stay, without a kind.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from .quote_service import QuoteConflict, QuoteError
 MAX_REMINDERS = 8
 MAX_REMINDER_DAYS = 365
 MAX_CUSTOM_KINDS = 50
-#: What a document holds when its kind was deleted (SCOPE D382): it keeps everything else and waits for a new kind.
+#: What a document holds when its kind was deleted (SCOPE D383): it keeps everything else and waits for a new kind.
 #: Not a row of `vault_kinds`: nobody can choose it, and the screen says "No kind".
 UNTAGGED = "untagged"
 

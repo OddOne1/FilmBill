@@ -640,7 +640,7 @@ def add_file(
     files of the same content that this person may already open elsewhere."""
     if kind not in vault_kind_service.active_keys(db, membership):
         # The app files some things under a standard kind by itself (the Photo button, the default "other"). If the
-        # company deleted that kind, the document is filed without a kind: it is never refused for that (D382).
+        # company deleted that kind, the document is filed without a kind: it is never refused for that (D383).
         if kind != vault_kind_service.UNTAGGED and kind not in KIND_KEYS:
             raise QuoteError("Choose what kind of document this is, for example Permit or Contract.")
         kind = vault_kind_service.UNTAGGED

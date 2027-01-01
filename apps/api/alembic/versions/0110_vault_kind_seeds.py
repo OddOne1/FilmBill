@@ -1,4 +1,4 @@
-"""A company's standard document kinds are seeded once (D382).
+"""A company's standard document kinds are seeded once (D383).
 
 Until now a company with no `vault_kinds` rows was treated as a company that had
 never looked, and the ten standard kinds were written again. Deleting kinds, the
@@ -10,7 +10,7 @@ yet is seeded, and marked, on its first look as before.
 **Down** drops the table. Nothing else changes.
 
 Revision ID: 0110_vault_kind_seeds
-Revises: 0107_surcharge_switches
+Revises: 0108_map_provider_both
 """
 from typing import Sequence, Union
 
@@ -19,7 +19,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0110_vault_kind_seeds"
-down_revision: Union[str, Sequence[str], None] = "0107_surcharge_switches"
+down_revision: Union[str, Sequence[str], None] = "0108_map_provider_both"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

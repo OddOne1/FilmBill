@@ -64,14 +64,14 @@ def _hostile_data(text: str) -> dict:
             "entries": [
                 {
                     "key": "l", "name": text, "address": text, "coordinates": text, "access_notes": text,
-                    "contact": text, "days": [text], "map_link": "javascript:alert(1)", "source_link": text,
+                    "contact": text, "days": [text], "map_links": [{"label": text, "url": "javascript:alert(1)"}],
                     "qr": "http://evil.example/x.png",
                 }
             ],
         },
         "hotels": {
             "title": text,
-            "entries": [{"key": "h", "name": text, "address": text, "phone": text, "route_link": "//evil.example/", "guests": [{"name": text, "check_in": text, "check_out": text}]}],
+            "entries": [{"key": "h", "name": text, "address": text, "phone": text, "route_links": [{"label": text, "url": "//evil.example/"}], "guests": [{"name": text, "check_in": text, "check_out": text}]}],
         },
         "emergency": {
             "title": text,
