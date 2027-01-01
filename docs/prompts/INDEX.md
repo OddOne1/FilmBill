@@ -2251,3 +2251,4 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 | CAL3 | Busy times from a person's own calendar, shown as a warning when booking them (migration 0103) | [`122-filmbill-CAL3-busy-times.md`](122-filmbill-CAL3-busy-times.md) | _this PR_ | pending |
 | CAL4 | Import from calendar: pick an upcoming entry to start a new project from (no migration) | [`123-filmbill-CAL4-import-from-calendar.md`](123-filmbill-CAL4-import-from-calendar.md) | _this PR_ | pending |
 | C2 | Weather on call sheets from our own Open-Meteo, sunrise and sunset computed locally (D373, migration 0104) | [`131-filmbill-C2-weather.md`](131-filmbill-C2-weather.md) | _this PR_ | pending |
+| L2 | Google Maps link beside a shorter OpenStreetMap link, company chooses what call sheets print (D375, migration 0106) | [`133-filmbill-L2-google-maps-links.md`](133-filmbill-L2-google-maps-links.md) | _this PR_ | pending |

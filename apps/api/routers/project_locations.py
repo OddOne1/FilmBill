@@ -610,6 +610,7 @@ def hospital_suggestions(
                         country=o.hospital.country,
                         website=o.hospital.website,
                         map_link=map_links.map_link(PlaceData(latitude=o.hospital.latitude, longitude=o.hospital.longitude)),
+                        google_map_link=map_links.google_map_link(PlaceData(latitude=o.hospital.latitude, longitude=o.hospital.longitude)),
                         existing_location_id=o.existing_location_id,
                         in_project=o.existing_location_id in in_project if o.existing_location_id else False,
                     )

@@ -17100,6 +17100,11 @@ export interface components {
             /** Managing Directors */
             managing_directors?: string | null;
             /**
+             * Map Provider
+             * @default google
+             */
+            map_provider: string;
+            /**
              * Month Approval Enabled
              * @default false
              */
@@ -17234,6 +17239,8 @@ export interface components {
             legal_name?: string | null;
             /** Managing Directors */
             managing_directors?: string | null;
+            /** Map Provider */
+            map_provider?: ("google" | "osm") | null;
             /** Month Approval Enabled */
             month_approval_enabled?: boolean | null;
             /** Phone */
@@ -18083,6 +18090,8 @@ export interface components {
              * @default []
              */
             days: components["schemas"]["CrewLinkDay"][];
+            /** Google Map Url */
+            google_map_url?: string | null;
             /**
              * Language
              * @enum {string}
@@ -21718,6 +21727,8 @@ export interface components {
             emergency?: boolean | null;
             /** Existing Location Id */
             existing_location_id?: string | null;
+            /** Google Map Link */
+            google_map_link?: string | null;
             /**
              * In Project
              * @default false
@@ -23660,6 +23671,8 @@ export interface components {
             city?: string | null;
             /** Embed Link */
             embed_link?: string | null;
+            /** Google Map Link */
+            google_map_link?: string | null;
             /**
              * Id
              * Format: uuid
@@ -23713,6 +23726,8 @@ export interface components {
              * @default false
              */
             from_openstreetmap: boolean;
+            /** Google Map Link */
+            google_map_link?: string | null;
             /**
              * Id
              * Format: uuid

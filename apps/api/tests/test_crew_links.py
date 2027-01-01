@@ -177,10 +177,12 @@ def test_the_page_shows_the_job_and_nothing_that_is_worth_stealing(pg_client, wo
     assert [d["date"] for d in page["days"]] == [d.isoformat() for d in DAYS]
     assert page["days"][0]["call_time"] == "07:00:00" and page["days"][0]["wrap_time"] == "19:00:00"
     assert page["location"] == "Studio 3, Grazer Straße 5, Graz"
-    assert page["map_url"].startswith("https://www.openstreetmap.org/search?query=Studio")
+    assert page["map_url"].startswith("https://osm.org/search?query=Studio")
+    assert page["google_map_url"].startswith("https://maps.google.com/?q=Studio")
     assert page["company_name"] == "YON Studio OG" and page["company_phone"] == "+43 1 2345678"
     assert page["contact_name"] == "Owner Tester"
-    raw = str(page)
+    # The terms hash is hex, so any digits can turn up in it by chance.
+    raw = str({k: v for k, v in page.items() if k != "terms_hash"})
     for secret in ("450", "day_rate", "rate", "Ben", "Huber", "ben@example.com", "budget"):
         assert secret not in raw, f"{secret!r} must not be on the public page"
 

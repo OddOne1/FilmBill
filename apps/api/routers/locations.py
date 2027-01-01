@@ -83,6 +83,7 @@ def ref(row: Optional[Location], membership: Optional[Membership] = None) -> Opt
         longitude=row.longitude,
         is_active=row.is_active,
         map_link=map_links.map_link(row),
+        google_map_link=map_links.google_map_link(row),
     )
 
 
@@ -131,6 +132,7 @@ def responses(db: Session, membership: Membership, rows: list[Location]) -> list
                 verification_note=row.verification_note,
                 is_active=row.is_active,
                 map_link=map_links.map_link(row),
+                google_map_link=map_links.google_map_link(row),
                 embed_link=map_links.embed_link(row.latitude, row.longitude),
                 in_use=counts.get(row.id, 0),
                 created_at=row.created_at,

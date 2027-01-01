@@ -48,6 +48,7 @@ class CrewLinkPage(BaseModel):
     role_name: Optional[str] = None
     location: Optional[str] = None
     map_url: Optional[str] = None
+    google_map_url: Optional[str] = None
     days: list[CrewLinkDay] = []
     #: What the person must send back with their answer.
     terms_hash: Optional[str] = None

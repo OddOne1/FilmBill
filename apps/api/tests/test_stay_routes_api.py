@@ -27,16 +27,28 @@ def test_both_positions_give_two_links_with_the_right_ends(pg_client, world):
     _bulk(pg_client, world, [7, 8, 9], world["barn"])
     _stay(pg_client, world, world["hotel"])
     stay = _crew(pg_client, world)["hotel_stays"][0]
-    hotel, barn = "48.1986%2C16.3417", "48.3297%2C16.0542"
-    route = "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route="
-    assert stay["route_link"] == f"{route}{hotel}%3B{barn}"
-    assert stay["route_back_link"] == f"{route}{barn}%3B{hotel}"
+    hotel, barn = "48.1986,16.3417", "48.3297,16.0542"
+    assert stay["route_link"] == f"https://maps.google.com/?saddr={hotel}&daddr={barn}"
+    assert stay["route_back_link"] == f"https://maps.google.com/?saddr={barn}&daddr={hotel}"
     assert stay["route_missing"] is None
     # The Locations tab's guest row: the same two links.
     _body, guests = _guest(pg_client, world)
     assert (guests[0]["route_link"], guests[0]["route_back_link"], guests[0]["route_missing"]) == (
         stay["route_link"], stay["route_back_link"], None,
     )
+
+
+def test_a_company_on_openstreetmap_gets_openstreetmap_routes_on_both_rows(pg_client, world):
+    changed = pg_client.patch("/company", headers=_h(world), json={"map_provider": "osm"})
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["map_provider"] == "osm"
+    _bulk(pg_client, world, [7, 8, 9], world["barn"])
+    _stay(pg_client, world, world["hotel"])
+    stay = _crew(pg_client, world)["hotel_stays"][0]
+    route = "https://osm.org/directions?engine=fossgis_osrm_car&route="
+    assert stay["route_link"] == f"{route}48.1986%2C16.3417%3B48.3297%2C16.0542"
+    _body, guests = _guest(pg_client, world)
+    assert guests[0]["route_link"] == stay["route_link"]
 
 
 def test_no_strip_location_says_so_instead_of_nothing(pg_client, world):
@@ -61,8 +73,8 @@ def test_the_guest_row_route_uses_the_first_day_inside_the_stay(pg_client, world
     _bulk(pg_client, world, [9], world["barn"])
     _stay(pg_client, world, world["hotel"], 9, 10)
     _body, guests = _guest(pg_client, world)
-    assert guests[0]["route_link"].endswith("%3B48.3297%2C16.0542")
-    assert guests[0]["route_back_link"].startswith("https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=48.3297%2C16.0542%3B")
+    assert guests[0]["route_link"].endswith("&daddr=48.3297,16.0542")
+    assert guests[0]["route_back_link"].startswith("https://maps.google.com/?saddr=48.3297,16.0542&daddr=")
 
 
 def test_a_stay_with_no_working_day_inside_it_says_so_on_the_guest_row(pg_client, world):
@@ -123,6 +135,6 @@ def test_who_may_not_see_hotels_gets_no_stays_routes_or_reasons(pg_client, pg_db
 
 
 def test_the_reasons_are_the_service_sentences():
-    assert location_service.stay_route(None, None, has_day=False, person="Anna").missing == (
+    assert location_service.stay_route(None, None, has_day=False, person="Anna", provider="google").missing == (
         "No route: Anna has no day on this project inside the stay."
     )

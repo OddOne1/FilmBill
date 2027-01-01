@@ -611,3 +611,10 @@ Before you start: the server update done, a project with a strip in the next two
 - [ ] 90.4 **Release** the sheet and open the PDF. *Expect* the weather as on screen, readable and not cut off.
 - [ ] 90.5 A call sheet made before this update: add **Weather** from the block list in its layout. *Expect* the same block.
 - [ ] 90.6 A day more than 16 days ahead. *Expect* "No forecast yet". A day without a location with coordinates. *Expect* a sentence saying so.
+
+## 92. Google Maps links (new, 2027-01-01; L2)
+Before you start: the server update done, a project with a shooting location that has coordinates, and a hotel stay.
+- [ ] 92.1 Open the project's **Locations** tab. *Expect* **OpenStreetMap** and **Google Maps** next to the location. Open both on your phone. *Expect* a pin on the same spot.
+- [ ] 92.2 Open a hotel route. *Expect* Google Maps directions from the hotel to the shoot.
+- [ ] 92.3 Open a call sheet PDF. *Expect* a short Google Maps link and its QR code. Scan the code with your iPhone camera.
+- [ ] 92.4 **Settings → Company → General → Map on call sheets**: choose OpenStreetMap, save, open the sheet again. *Expect* a short `osm.org/go/…` link, its QR code, and OpenStreetMap hotel routes. Released sheets keep their old links.

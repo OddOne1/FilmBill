@@ -122,19 +122,23 @@ function Job({ page, lang, copy }: { page: CrewLinkPage; lang: Lang; copy: Copy 
           <>
             <dt className="text-text-tertiary">{copy.where}</dt>
             <dd>
-              {page.location}
-              {page.map_url && (
-                <>
-                  {' '}
-                  <a
-                    href={page.map_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-12 items-center gap-1 text-accent underline"
-                  >
-                    <MapPin className="h-4 w-4" aria-hidden /> {copy.openMap}
-                  </a>
-                </>
+              <span className="block">{page.location}</span>
+              {[
+                { href: page.map_url, label: 'OpenStreetMap' },
+                { href: page.google_map_url, label: 'Google Maps' },
+              ].map(
+                (map) =>
+                  map.href && (
+                    <a
+                      key={map.label}
+                      href={map.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mr-4 inline-flex min-h-12 items-center gap-1 text-accent underline"
+                    >
+                      <MapPin className="h-4 w-4" aria-hidden /> {map.label}
+                    </a>
+                  ),
               )}
             </dd>
           </>

@@ -132,6 +132,8 @@ class CompanyUpdate(BaseModel):
     #: UI-2: `en` — items are named in English; `en+de` — a new item needs
     #: a German name too. Changing it never rewrites a stored name.
     item_name_languages: Optional[Literal["en", "en+de"]] = None
+    #: D375: the map printed on call sheets and used for hotel routes.
+    map_provider: Optional[Literal["google", "osm"]] = None
     #: Q1: how many days a new quote is valid for, and the managing
     #: directors printed in the document footer.
     quote_valid_days: Optional[int] = Field(default=None, ge=1, le=365)
@@ -181,6 +183,7 @@ class CompanyResponse(BaseModel):
     archive_date_basis: ArchiveDateBasis = "invoice_date"
     month_approval_enabled: bool = False
     item_name_languages: str = "en"
+    map_provider: str = "google"
     quote_valid_days: int = 30
     managing_directors: Optional[str] = None
     created_at: datetime
