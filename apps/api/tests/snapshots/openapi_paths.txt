@@ -12,6 +12,7 @@ DELETE /receipts/{receipt_id}
 DELETE /users/{user_id}
 DELETE /vault/files/{file_id}
 DELETE /vault/folders/{folder_id}
+DELETE /vault/kinds/{kind_id}
 DELETE /year-plan/entries/{year_plan_entry_id}
 GET /admin/users
 GET /auth/invite/{token}

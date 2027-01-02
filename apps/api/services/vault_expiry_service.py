@@ -224,7 +224,9 @@ def _run_company(db: Session, company: Company, now: datetime) -> tuple[int, int
                 )
                 notices += 1
             language = _language(member.user)
-            label = (kind.name if kind and kind.name else None) or _KIND_NAMES[language].get(file.kind) or file.kind
+            label = (kind.name if kind and kind.name else None) or _KIND_NAMES[language].get(
+                "other" if file.kind == vault_kind_service.UNTAGGED else file.kind
+            ) or file.kind
             db.add(
                 Notification(
                     user_id=user_id, type=NotificationType.vault, title=title_for(language, file.name, days_left, version.expires_on),

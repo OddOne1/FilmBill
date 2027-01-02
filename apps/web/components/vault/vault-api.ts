@@ -58,6 +58,8 @@ export const vaultApi = {
   kinds: (all = false) => api.get<KindList>(`/vault/kinds${all ? '?all=true' : ''}`),
   createKind: (body: S['KindCreate']) => api.post<VaultKind>('/vault/kinds', body),
   updateKind: (id: string, body: S['KindUpdate']) => api.patch<VaultKind>(`/vault/kinds/${id}`, body),
+  /** `confirmInUse`: the person was told how many documents lose the kind and said yes. The documents are never deleted. */
+  deleteKind: (id: string, confirmInUse = false) => api.delete<void>(`/vault/kinds/${id}${confirmInUse ? '?confirm_in_use=true' : ''}`),
   upload: (folderId: string, file: File, fields: UploadFields = {}) =>
     api.upload<UploadResult>(`/vault/folders/${folderId}/files`, form(file, fields)),
   addVersion: (fileId: string, file: File, fields: UploadFields = {}) =>

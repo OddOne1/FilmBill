@@ -23,7 +23,7 @@ import {
   type VaultFolder,
   useVaultGet,
 } from './vault-api'
-import { ExpiryChip, FileGlyph, FolderGlyph, ShootChip, folderName, kindForFolder, useKinds } from './vault-bits'
+import { ExpiryChip, FileGlyph, FolderGlyph, ShootChip, folderName, kindForFolder, NO_KIND, useKinds } from './vault-bits'
 
 interface Props {
   /** Set for a project's Files tab; left out for the company-wide Documents page. */
@@ -97,7 +97,7 @@ export function VaultBrowser({ projectId }: Props) {
   const [fileParam, setFileParam] = useUrlParam<string>('file', '')
   const fileId = fileParam || null
   const setFileId = (id: string | null) => setFileParam(id ?? '')
-  const { kinds, label: kindOf } = useKinds()
+  const { kinds, label: kindOf, loaded } = useKinds()
   const [accessOpen, setAccessOpen] = React.useState(false)
   const [newFolderOpen, setNewFolderOpen] = React.useState(false)
   const [renameOpen, setRenameOpen] = React.useState(false)
@@ -122,7 +122,9 @@ export function VaultBrowser({ projectId }: Props) {
   const needsSetup = !!list.data?.needs_setup && (projectId ? !projectRoot : topLevel.length === 0 || !folders.some((f) => f.kind === 'company_root'))
   const isImages = here?.folder.template_key === 'images'
   const grid = gridChoice ?? isImages
-  const kindsForUpload = kindForFolder(here?.folder.template_key)
+  const suggestedKind = kindForFolder(here?.folder.template_key)
+  // A kind the company deleted is not suggested: the document is filed without a kind (the server does the same).
+  const kindsForUpload = !loaded || kinds.some((k) => k.key === suggestedKind) ? suggestedKind : NO_KIND
 
   const reloadAll = React.useCallback(async () => {
     await Promise.all([list.mutate(), detail.mutate(), search.mutate(), trash.mutate()])
@@ -195,6 +197,7 @@ export function VaultBrowser({ projectId }: Props) {
               {kindOf(k.key)}
             </option>
           ))}
+          <option value={NO_KIND}>{t('vault.kind.untagged')}</option>
         </select>
         <button
           type="button"
