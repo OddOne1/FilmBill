@@ -707,3 +707,8 @@ Before you start: the server update done, on the Mac in Safari.
 - [ ] 101.1 Look at the bottom left. *Expect* a gear with **Settings** (German: **Einstellungen**), no name or email.
 - [ ] 101.2 Click it. *Expect* your Profile page, the entry highlighted, and **Log out** further down the page.
 - [ ] 101.3 Click **Collapse**. *Expect* only the gear, and "Settings" when you point at it.
+
+## 104. Calendar entries open the project (new, 2027-01-02)
+Before you start: the server update done, a project with a shoot day and a booked crew member.
+- [ ] 104.1 Dashboard → the calendar widget. Click a day, then the project's entry under the month. *Expect* the project's Kalender tab on that month with that block open, not "page not found".
+- [ ] 104.2 Planner → click a shoot, crew or equipment entry. *Expect* the same.

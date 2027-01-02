@@ -35,7 +35,7 @@ const ev = (over: Record<string, unknown>) => ({
   date: '2026-06-15',
   kind: 'day',
   label: 'Spot Sommer',
-  link: '/projects/p1/calendar',
+  link: '/projects/p1?tab=calendar&month=2026-06&strip=b1',
   detail: null,
   day_type: 'shoot',
   project_id: 'p1',
@@ -84,7 +84,7 @@ describe('the Calendar widget', () => {
     ]
     view()
     expect(await screen.findByText('Spot Sommer: Shoot')).toBeInTheDocument()
-    expect(screen.getByText('Spot Sommer: Shoot').closest('a')).toHaveAttribute('href', '/projects/p1/calendar')
+    expect(screen.getByText('Spot Sommer: Shoot').closest('a')).toHaveAttribute('href', '/projects/p1?tab=calendar&month=2026-06&strip=b1')
     expect(screen.getByText('Invoice AR-1 is due').closest('a')).toHaveAttribute('href', '/invoices/i1')
     expect(screen.getByText('Kunde GmbH')).toBeInTheDocument()
     expect(screen.queryByText('Quote AN-7 expires')).not.toBeInTheDocument()

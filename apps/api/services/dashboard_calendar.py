@@ -137,6 +137,13 @@ def only_projects(query, column, project_id, hidden=()):
     return query
 
 
+def _calendar_tab(project_id, day: date, block_id=None) -> str:
+    """The project's Kalender tab on that day's month, with the strip open.
+    A web address: `/projects/{id}/calendar` is only the API's."""
+    link = f"/projects/{project_id}?tab=calendar&month={day:%Y-%m}"
+    return f"{link}&strip={block_id}" if block_id else link
+
+
 def _project_days(db: Session, membership, start: date, end: date, project_id, hidden=()) -> list[Event]:
     query = (
         scoped(db.query(ProjectDay, Project.name), membership)
@@ -157,7 +164,8 @@ def _project_days(db: Session, membership, start: date, end: date, project_id, h
         if key in seen:
             continue
         seen.add(key)
-        out.append(Event(day.date, "day", name, f"/projects/{day.project_id}/calendar", None, day.type, day.project_id))
+        link = _calendar_tab(day.project_id, day.date, day.block_id)
+        out.append(Event(day.date, "day", name, link, None, day.type, day.project_id))
     return out
 
 
@@ -267,7 +275,7 @@ def _crew_days(
                 day,
                 "crew_day",
                 projects[assignment.project_id],
-                f"/projects/{assignment.project_id}/calendar",
+                _calendar_tab(assignment.project_id, day, assignment.block_id),
                 roles.get(assignment.role_item_id),
                 None,
                 assignment.project_id,
@@ -316,7 +324,7 @@ def _gear_days(db: Session, membership, start: date, end: date, project_id, hidd
                 day,
                 "gear_day",
                 devices.get(booking.device_id) or "",
-                f"/projects/{booking.project_id}/calendar",
+                _calendar_tab(booking.project_id, day, booking.block_id),
                 projects[booking.project_id],
                 None,
                 booking.project_id,

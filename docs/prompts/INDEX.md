@@ -2265,3 +2265,4 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 | V4c | Document vault: delete a kind of document; documents stay without a kind (D386, migration 0110) | [`117-filmbill-V4c-delete-kinds.md`](117-filmbill-V4c-delete-kinds.md) | `22c470b` | done — see SCOPE D386 |
 | UI-S1 | One frame for every settings page; Document texts under Design; Calendars loads after a reload (D385, web only) | [`143-filmbill-UI-settings-frame.md`](143-filmbill-UI-settings-frame.md) | _this PR_ | pending |
 | UI-S2 | The foot of the sidebar is a Settings entry instead of a second user button (D387, web only) | [`144-filmbill-UI-sidebar-settings.md`](144-filmbill-UI-sidebar-settings.md) | _this PR_ | pending |
+| FIX | Calendar entries (dashboard widget and Planner) open the project on its Kalender tab instead of "page not found" (no migration) | [`147-filmbill-FIX-calendar-links.md`](147-filmbill-FIX-calendar-links.md) | _this PR_ | pending |

@@ -84,7 +84,7 @@ import { todayIso } from '@/lib/calendar-dates'
 
 const today = todayIso()
 const entry = (over: Record<string, unknown>) => ({
-  date: today, kind: 'day', label: 'Season', link: '/projects/p1/calendar', detail: null, day_type: 'shoot',
+  date: today, kind: 'day', label: 'Season', link: '/projects/p1?tab=calendar&month=2026-06&strip=b1', detail: null, day_type: 'shoot',
   project_id: 'p1', status: null, person: null, quantity: null, ...over,
 })
 
