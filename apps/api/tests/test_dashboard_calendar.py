@@ -15,6 +15,8 @@ invoice with a due date, a quote with an expiry date. What matters:
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -37,6 +39,20 @@ from .company_factories import (
 
 START = date(2026, 6, 1)
 END = date(2026, 6, 30)
+
+#: The web app's routes are its folders: `app/**/page.tsx`.
+WEB_APP = Path(__file__).resolve().parents[2] / "web" / "app"
+
+
+def opens_a_page(link: str) -> bool:
+    """Whether the web app has a page at this address. A calendar linked to
+    `/projects/{id}/calendar`, which is only an address of the API."""
+    wanted = urlsplit(link).path.strip("/").split("/")
+    for page in WEB_APP.rglob("page.tsx"):
+        route = [part for part in page.parent.relative_to(WEB_APP).parts if not part.startswith("(")]
+        if len(route) == len(wanted) and all(r.startswith("[") or r == w for r, w in zip(route, wanted)):
+            return True
+    return False
 
 
 @pytest.fixture
@@ -97,7 +113,7 @@ def _doc(world, type, status, number, company=None, **fields):
 
 
 def test_a_planner_sees_the_days_of_every_project_in_the_period(pg_client, world):
-    _strip(world, 3, 4)
+    block = _strip(world, 3, 4)
     second = make_project(world["db"], world["company"], name="Zweites", project_number="PRJ-2")
     _strip(world, 10, 10, project=second, type="prep")
     make_project_block(world["db"], world["company"], world["project"], start_date=date(2026, 8, 1), end_date=date(2026, 8, 1))  # outside
@@ -107,7 +123,7 @@ def test_a_planner_sees_the_days_of_every_project_in_the_period(pg_client, world
         ("2026-06-04", "day", "Spot Sommer", "shoot"),
         ("2026-06-10", "day", "Zweites", "prep"),
     ]
-    assert body["events"][0]["link"] == f"/projects/{world['project'].id}/calendar"
+    assert body["events"][0]["link"] == f"/projects/{world['project'].id}?tab=calendar&month=2026-06&strip={block.id}"
     assert body["events"][0]["project_id"] == str(world["project"].id)
 
 
@@ -357,3 +373,27 @@ def test_one_project_limits_crew_and_equipment_too(pg_client, world):
     _crew(world, block, "Mia")
     second = make_project(world["db"], world["company"], name="Zweites", project_number="PRJ-2")
     assert _get(pg_client, world, calendar="company", project_id=str(second.id))["events"] == []
+
+
+# ─── Where an entry leads ───────────────────────────────────────────────────
+
+
+def test_every_entry_of_every_calendar_opens_a_page_that_exists(pg_client, world):
+    block = _strip(world, 3, 4)
+    me = make_party(world["db"], world["company"], type="person", name="Boss", is_crew=True)
+    me.user_id = world["owner"].id
+    world["db"].commit()
+    make_crew_assignment(world["db"], world["company"], world["project"], block, me, status="booked", dates=[date(2026, 6, 4)])
+    _gear(world, block)
+    _doc(world, "invoice", "finalized", "RE-1", due_date=date(2026, 6, 10))
+    _doc(world, "quote", "sent", "AN-1", valid_until=date(2026, 6, 11))
+
+    seen = set()
+    for calendar in ("company", "projects", "people", "equipment", "mine"):
+        for event in _get(pg_client, world, calendar=calendar)["events"]:
+            assert opens_a_page(event["link"]), (calendar, event["kind"], event["link"])
+            seen.add(event["kind"])
+            if event["kind"] in ("day", "crew_day", "gear_day"):
+                month = event["date"][:7]
+                assert event["link"] == f"/projects/{world['project'].id}?tab=calendar&month={month}&strip={block.id}"
+    assert seen == {"day", "my_day", "crew_day", "gear_day", "invoice_due", "quote_expires"}

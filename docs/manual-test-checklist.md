@@ -702,9 +702,20 @@ Before you start: the server update done, signed in as owner or admin, on the Ma
 - [ ] 100.2 Look at the menu. *Expect* **Document texts** directly under **Design**, in the same group.
 - [ ] 100.3 Settings → Calendars, then reload the page (Cmd+R). *Expect* your calendar settings, not an error sentence.
 
+## 101. Settings at the bottom left (new, 2027-01-02; UI-S2)
+Before you start: the server update done, on the Mac in Safari.
+- [ ] 101.1 Look at the bottom left. *Expect* a gear with **Settings** (German: **Einstellungen**), no name or email.
+- [ ] 101.2 Click it. *Expect* your Profile page, the entry highlighted, and **Log out** further down the page.
+- [ ] 101.3 Click **Collapse**. *Expect* only the gear, and "Settings" when you point at it.
+
 ## 102. Stop picker beside the project name (new, 2027-01-02; UI-S3)
 Before you start: the server update done, on the Mac in Safari, in a project with stops.
 - [ ] 102.1 Open the project. *Expect* the stop picker right beside the name, in the same text size, with no word in front of it; then the status; the project number at the far right.
 - [ ] 102.2 Pick a stop. *Expect* the tabs to show only that stop, as before.
 - [ ] 102.3 Open a project without stops. *Expect* the status right after the name.
 - [ ] 102.4 On the iPhone, open the project with stops. *Expect* nothing to scroll sideways.
+
+## 104. Calendar entries open the project (new, 2027-01-02)
+Before you start: the server update done, a project with a shoot day and a booked crew member.
+- [ ] 104.1 Dashboard → the calendar widget. Click a day, then the project's entry under the month. *Expect* the project's Kalender tab on that month with that block open, not "page not found".
+- [ ] 104.2 Planner → click a shoot, crew or equipment entry. *Expect* the same.
