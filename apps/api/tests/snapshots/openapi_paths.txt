@@ -95,6 +95,7 @@ GET /devices/{device_id}/bookings
 GET /devices/{device_id}/dependencies
 GET /devices/{device_id}/dependencies/hint
 GET /documents/assets
+GET /documents/assets/company-logo
 GET /documents/catalog
 GET /documents/layouts
 GET /documents/layouts/{layout_id}

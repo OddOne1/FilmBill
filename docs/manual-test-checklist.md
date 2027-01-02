@@ -715,6 +715,13 @@ Before you start: the server update done, on the Mac in Safari, in a project wit
 - [ ] 102.3 Open a project without stops. *Expect* the status right after the name.
 - [ ] 102.4 On the iPhone, open the project with stops. *Expect* nothing to scroll sideways.
 
+## 103. Logo popup and the editor's spacing (new, 2027-01-02; DD11)
+Before you start: the server update done, signed in as owner or admin, on the Mac in Safari.
+- [ ] 103.1 Settings → Design → Documents. *Expect* the preview to start right beside the layout on a wide window, and underneath it on a narrow one.
+- [ ] 103.2 Press **Change logo**. *Expect* your logo with a window on it. Drag a corner inwards, drag the window to another spot, move **Zoom**. *Expect* "In the logo box" to follow.
+- [ ] 103.3 Press **Apply**, then **Save layout**, then **Render PDF preview**. *Expect* the PDF to show the same part of the logo.
+- [ ] 103.4 Press **Change logo** again. *Expect* the window where you left it. **Show the whole picture**, then **Cancel**: nothing changes.
+
 ## 104. Calendar entries open the project (new, 2027-01-02)
 Before you start: the server update done, a project with a shoot day and a booked crew member.
 - [ ] 104.1 Dashboard → the calendar widget. Click a day, then the project's entry under the month. *Expect* the project's Kalender tab on that month with that block open, not "page not found".

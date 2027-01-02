@@ -144,6 +144,7 @@ export const designApi = {
   check: (layout: Layout) => api.post<LayoutCheck>('/documents/layouts/check', { page: layout.page, rows: layout.rows }),
 
   assets: () => api.get<{ assets: AssetResponse[] }>('/documents/assets'),
+  companyLogo: () => api.get<components['schemas']['CompanyLogoResponse']>('/documents/assets/company-logo'),
   uploadAsset: (file: File) => {
     const form = new FormData()
     form.append('file', file)

@@ -508,8 +508,10 @@ function DocumentEditor({
       </div>
 
       <EditorSplit
+        narrow
         preview={
           <PreviewPane
+            maxScale={1.4}
             body={previewBody as never}
             sampleSize={5}
             showSampleSize={false}

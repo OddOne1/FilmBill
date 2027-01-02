@@ -14,7 +14,7 @@ import datetime as dt
 import uuid
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 WidthUnit = Literal["cols", "mm", "percent", "fill"]
 TitleSource = Literal["auto", "manual"]
@@ -256,6 +256,12 @@ class AssetList(BaseModel):
     assets: list[AssetResponse]
 
 
+class CompanyLogoResponse(BaseModel):
+    #: A token-scoped URL of the logo the letterhead prints when a layout
+    #: names no picture of its own. Null when there is none it can print.
+    url: Optional[str]
+
+
 # ─── preview and the catalog ────────────────────────────────────────────────
 
 
@@ -340,13 +346,22 @@ class LetterBlockSettings(BaseModel):
     align: Optional[Literal["left", "center", "right"]] = None
     separate: Optional[bool] = None
     logo_fit: Optional[Literal["contain", "stretch"]] = None
-    logo_crop_left: Optional[int] = Field(default=None, ge=0, le=45)
-    logo_crop_top: Optional[int] = Field(default=None, ge=0, le=45)
-    logo_crop_right: Optional[int] = Field(default=None, ge=0, le=45)
-    logo_crop_bottom: Optional[int] = Field(default=None, ge=0, le=45)
+    logo_crop_left: Optional[int] = Field(default=None, ge=0, le=90)
+    logo_crop_top: Optional[int] = Field(default=None, ge=0, le=90)
+    logo_crop_right: Optional[int] = Field(default=None, ge=0, le=90)
+    logo_crop_bottom: Optional[int] = Field(default=None, ge=0, le=90)
     logo_asset_id: Optional[uuid.UUID] = None
     column_order: Optional[list[LetterItemColumn]] = Field(default=None, max_length=6)
     hidden_columns: Optional[list[LetterItemColumn]] = Field(default=None, max_length=6)
+
+    @model_validator(mode="after")
+    def _some_of_the_logo_is_left(self):
+        """Opposite sides together leave at least a tenth of the picture."""
+        for one, other in (("left", "right"), ("top", "bottom")):
+            cut = (getattr(self, f"logo_crop_{one}") or 0) + (getattr(self, f"logo_crop_{other}") or 0)
+            if cut > 90:
+                raise ValueError("Your logo is cut off too far. Keep at least a tenth of the picture.")
+        return self
 
 
 class LetterBlockContent(BaseModel):

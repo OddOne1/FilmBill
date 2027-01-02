@@ -654,9 +654,9 @@ class Preview:
     rendered: engine.Rendered
 
 
-def _branding_logo_bytes(db: Session, company_id) -> Optional[tuple[bytes, str]]:
-    """The company's logo, else the installation's light logo (Branding), with
-    what kind of picture it is."""
+def _branding_logo_found(db: Session, company_id) -> Optional[tuple[str, bytes, str]]:
+    """The company's logo, else the installation's light logo (Branding): where
+    it is stored, its bytes and what kind of picture it is."""
     company = db.get(Company, company_id)
     keys = [getattr(company, "logo_s3_key", None)]
     site = db.query(SiteSettings).first()
@@ -667,8 +667,20 @@ def _branding_logo_bytes(db: Session, company_id) -> Optional[tuple[bytes, str]]
         data = _read(key)
         kind = document_images.sniff(data or b"")
         if data and kind:
-            return data, kind
+            return key, data, kind
     return None
+
+
+def _branding_logo_bytes(db: Session, company_id) -> Optional[tuple[bytes, str]]:
+    found = _branding_logo_found(db, company_id)
+    return None if found is None else (found[1], found[2])
+
+
+def branding_logo_key(db: Session, company_id) -> Optional[str]:
+    """Where the picture is that the letterhead prints when a layout names
+    none. None when there is none it can print (an SVG included)."""
+    found = _branding_logo_found(db, company_id)
+    return None if found is None else found[0]
 
 
 def _branding_logo(db: Session, company_id) -> Optional[engine.Asset]:

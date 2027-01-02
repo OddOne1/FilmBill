@@ -12,6 +12,9 @@ import { Field, fieldClass } from './fields'
 export const docTypeKey = (type: string) => `dz.doc.type.${type}` as MessageKey
 const languageKey = (language: LetterLanguage) => `dz.doc.lang.${language}` as MessageKey
 const LANGUAGES: LetterLanguage[] = ['de', 'en']
+/** One step smaller than the editor's own buttons: these lines are a setting
+ *  of the layout, not what is done in it. */
+const SMALL = 'h-7 px-2.5 text-xs'
 
 interface Assignment<T> {
   doc_type: T
@@ -197,7 +200,7 @@ export function UseFor<T extends string>({
   const typeSelect = (value: T | null, onPick: (type: T) => void) => (
     <select
       aria-label={value ? t('dz.use.typeOf', { type: t(docTypeKey(value)) }) : t('dz.use.newType')}
-      className="h-8 w-60 rounded border border-border bg-bg-primary px-2 text-sm text-text-primary"
+      className="h-7 w-48 rounded border border-border bg-bg-primary px-1.5 text-xs text-text-primary"
       value={value ?? ''}
       disabled={disabled}
       onChange={(e) => onPick(e.target.value as T)}
@@ -216,6 +219,7 @@ export function UseFor<T extends string>({
   const languageButton = (type: T | null, language: LetterLanguage, pressed: boolean, onClick: () => void) => (
     <Button
       size="sm"
+      className={SMALL}
       variant={pressed ? 'primary' : 'secondary'}
       aria-pressed={pressed}
       aria-label={type ? `${t(docTypeKey(type))}, ${t(languageKey(language))}` : t(languageKey(language))}
@@ -329,7 +333,7 @@ export function UseFor<T extends string>({
                     name: Array.from(new Set(open.languages.map((l) => nameOf(effective(open.type as T, l)?.layout_id)))).join(', '),
                   })}
                 </span>
-                <Button size="sm" variant="secondary" disabled={disabled} onClick={() => void commit({ ...open, type: open.type as T })}>
+                <Button size="sm" className={SMALL} variant="secondary" disabled={disabled} onClick={() => void commit({ ...open, type: open.type as T })}>
                   {t('dz.use.apply')}
                 </Button>
               </span>
@@ -343,7 +347,7 @@ export function UseFor<T extends string>({
         </p>
       )}
       {!blocked && !open && used.length < types.length && (
-        <Button size="sm" variant="secondary" disabled={busy} onClick={() => setDraft({ type: null, replaces: null, languages: [...LANGUAGES] })}>
+        <Button size="sm" className={SMALL} variant="secondary" disabled={busy} onClick={() => setDraft({ type: null, replaces: null, languages: [...LANGUAGES] })}>
           <Plus className="h-3.5 w-3.5" /> {t('dz.use.add')}
         </Button>
       )}

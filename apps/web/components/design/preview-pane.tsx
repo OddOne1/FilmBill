@@ -63,6 +63,7 @@ export function PreviewPane({
   overlay,
   saidElsewhere = [],
   controls,
+  maxScale = 1,
 }: {
   /** What to render, without the sample size; null = nothing to show yet. */
   body: Omit<PreviewBody, 'sample_size'> | null
@@ -78,6 +79,9 @@ export function PreviewPane({
   saidElsewhere?: string[]
   /** What changes only the preview, shown directly above it. */
   controls?: React.ReactNode
+  /** How far the page may be enlarged past its printed size to fill a wide
+   *  column. */
+  maxScale?: number
 }) {
   const t = useT()
   const [html, setHtml] = React.useState<string | null>(null)
@@ -101,7 +105,7 @@ export function PreviewPane({
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  const scale = Math.min(1, size.width / frameWidth)
+  const scale = Math.min(maxScale, size.width / frameWidth)
   const frame = React.useRef<HTMLIFrameElement>(null)
   const [page, setPage] = React.useState<{ doc: Document; height: number; html: string | null } | null>(null)
   // The string the frame is loading, for the load that follows.
