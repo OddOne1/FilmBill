@@ -12,15 +12,14 @@ import {
   Tags,
   TrendingUp,
   Users,
-  CalendarRange
+  CalendarRange,
+  Settings,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useAuthStore } from '@/stores/auth-store'
 import { useSiteSettings } from '@/hooks/use-site-settings'
 import { usePermissions } from '@/hooks/use-permissions'
 import { financePageAt, financePagesFor } from '@/lib/finance-pages'
 import { useThemeStore } from '@/stores/theme-store'
-import { Avatar } from '@/components/shared/avatar'
 import { ARCHIVE_NAV_ENABLED } from '@/lib/nav-flags'
 import { useT } from '@/components/shared/i18n-provider'
 import type { MessageKey } from '@/lib/i18n/keys'
@@ -106,7 +105,7 @@ interface SidebarProps {
 export function Sidebar({ collapsed, onToggle, mobileOpen = false }: SidebarProps) {
   const t = useT()
   const pathname = usePathname()
-  const { user } = useAuthStore()
+  const inSettings = pathname.startsWith('/settings')
   const { orgName, logoDarkUrl, logoLightUrl } = useSiteSettings()
   const { resolvedTheme } = useThemeStore()
   const { can, loaded: companiesLoaded } = usePermissions()
@@ -225,28 +224,25 @@ export function Sidebar({ collapsed, onToggle, mobileOpen = false }: SidebarProp
 
       {/* Bottom section */}
       <div className="border-t border-nav-border p-2 space-y-1 shrink-0">
-        {/* A plain link, not a menu. Settings gates what each user sees
-            once they arrive, so routing by role here would be picking a
-            destination the destination already handles. Log out lives on
-            the Profile page, which is where this lands. */}
+        {/* Settings, for everybody: the section itself gates what each person
+            sees. It opens on the Profile page, where log out lives. Who is
+            signed in is the top bar's user menu, not a second button here. */}
         <Link
           href="/settings/profile"
-          title={collapsed ? (user?.name ?? t('nav.account')) : undefined}
+          title={collapsed ? t('settings.title') : undefined}
           className={cn(
-            'flex w-full items-center rounded-md text-nav-text/75 hover:bg-nav-text/10 hover:text-nav-text transition-colors',
-            collapsed ? 'justify-center h-9 w-9 mx-auto' : 'gap-2.5 px-2 py-1.5 max-md:min-h-11',
+            'flex items-center rounded-md transition-colors duration-100',
+            collapsed ? 'justify-center h-9 w-9 mx-auto' : 'gap-2.5 px-2.5 h-11 md:h-9',
+            inSettings
+              ? 'bg-nav-text/15 text-nav-text'
+              : 'text-nav-text/75 hover:bg-nav-text/10 hover:text-nav-text',
           )}
         >
-          <Avatar src={user?.avatar_url} name={user?.name} size="sm" />
+          <Settings className="h-[18px] w-[18px] shrink-0" strokeWidth={inSettings ? 2 : 1.5} />
           {!collapsed && (
-            <div className="flex flex-col items-start overflow-hidden min-w-0">
-              <span className="truncate text-[13px] font-medium text-nav-text leading-tight w-full text-left">
-                {user?.name ?? t('nav.user')}
-              </span>
-              <span className="truncate text-[10px] text-nav-text/75 leading-tight w-full text-left">
-                {user?.email ?? ''}
-              </span>
-            </div>
+            <span className={cn('text-[13px]', inSettings && 'font-medium')}>
+              {t('settings.title')}
+            </span>
           )}
         </Link>
 

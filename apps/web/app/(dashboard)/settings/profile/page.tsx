@@ -467,9 +467,8 @@ async function handleAvatarCropped(blob: Blob) {
 
       <TwoFactorSettings />
 
-      {/* Log out lives here now that the sidebar avatar is a plain link
-          rather than a menu. Removing the popup should not remove the
-          only way out. */}
+      {/* The only Log out in the shell: neither the sidebar's Settings entry
+          nor the top bar's user menu has one, and both lead here. */}
       <section className="rounded-lg border border-border bg-bg-secondary p-5">
         <h2 className="text-sm font-semibold text-text-primary">{t('profile.session')}</h2>
         <p className="mt-1 text-xs text-text-tertiary">
