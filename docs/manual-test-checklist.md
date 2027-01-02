@@ -701,3 +701,9 @@ Before you start: the server update done, signed in as owner or admin, on the Ma
 - [ ] 100.1 Open Settings and click through every entry and every tab in Admin. *Expect* the headline in the same place and size on each page, with no icon beside it.
 - [ ] 100.2 Look at the menu. *Expect* **Document texts** directly under **Design**, in the same group.
 - [ ] 100.3 Settings → Calendars, then reload the page (Cmd+R). *Expect* your calendar settings, not an error sentence.
+
+## 101. Settings at the bottom left (new, 2027-01-02; UI-S2)
+Before you start: the server update done, on the Mac in Safari.
+- [ ] 101.1 Look at the bottom left. *Expect* a gear with **Settings** (German: **Einstellungen**), no name or email.
+- [ ] 101.2 Click it. *Expect* your Profile page, the entry highlighted, and **Log out** further down the page.
+- [ ] 101.3 Click **Collapse**. *Expect* only the gear, and "Settings" when you point at it.
