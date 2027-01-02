@@ -214,24 +214,28 @@ export default function ProjectDetailPage() {
         )
       ) : (
         <>
-          <div className="flex flex-wrap items-baseline gap-3">
+          {/* Name, stop, status, and the number at the far end. The stop
+              belongs to the name: it decides what every tab below shows. On a
+              wide screen it is one row (a long name wraps inside itself, a
+              long stop name is cut off); below that the row wraps. */}
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2 lg:flex-nowrap">
             <Link
               href="/projects"
-              className="inline-flex items-center gap-1 self-center text-xs text-text-secondary hover:text-text-primary"
+              className="inline-flex shrink-0 items-center gap-1 self-center text-xs text-text-secondary hover:text-text-primary"
             >
               <ArrowLeft className="h-3 w-3" /> {t('projects.title')}
             </Link>
-            <h1 className="text-lg font-semibold text-text-primary">{project.name}</h1>
-            <span className="font-mono text-xs text-text-tertiary">
-              {project.project_number}
-            </span>
+            <h1 className="min-w-0 break-words text-lg font-semibold text-text-primary">{project.name}</h1>
+            {hasStops && <StopPicker stops={stops} words={words} value={stopFilter} onChange={setStopFilter} />}
             <span
               data-testid="project-status"
-              className="rounded bg-bg-secondary px-2 py-0.5 text-xs text-text-secondary"
+              className="shrink-0 rounded bg-bg-secondary px-2 py-0.5 text-xs text-text-secondary"
             >
               {labels.status(project.status)}
             </span>
-            {hasStops && <StopPicker stops={stops} words={words} value={stopFilter} onChange={setStopFilter} />}
+            <span data-testid="project-number" className="ml-auto shrink-0 font-mono text-xs text-text-tertiary">
+              {project.project_number}
+            </span>
           </div>
 
           {access.loaded && !access.canEdit && <ProjectsReadOnlyNotice />}

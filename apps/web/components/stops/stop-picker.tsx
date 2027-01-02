@@ -38,26 +38,27 @@ export function StopPicker({
 }) {
   const t = useT()
   return (
-    <label className="ml-auto flex items-center gap-2 text-xs text-text-secondary">
-      {t('stops.pickerLabel')}
-      <select
-        aria-label={t('stops.pickerLabel')}
-        data-testid="stop-picker"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-8 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary"
-      >
-        <option value="">{t('stops.allStops', { words: words.words })}</option>
-        {stops
-          .filter((stop) => stop.is_active)
-          .map((stop) => (
-            <option key={stop.id} value={stop.id}>
-              {stop.name}
-            </option>
-          ))}
-        <option value={STOP_NONE}>{t('stops.projectLevel')}</option>
-      </select>
-    </label>
+    <select
+      aria-label={t('stops.pickerLabel')}
+      data-testid="stop-picker"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      // It sits beside the project's name and is read with it, so it has the
+      // name's size and weight. `!` because the phone rule in globals.css
+      // forces every select to 16 px (18 px does not zoom Safari either). A
+      // long stop name is cut off rather than pushing the rest off the row.
+      className="h-9 min-w-0 max-w-full truncate [contain:paint] rounded-md border border-border bg-bg-primary px-2 !text-lg font-semibold text-text-primary sm:max-w-sm"
+    >
+      <option value="">{t('stops.allStops', { words: words.words })}</option>
+      {stops
+        .filter((stop) => stop.is_active)
+        .map((stop) => (
+          <option key={stop.id} value={stop.id}>
+            {stop.name}
+          </option>
+        ))}
+      <option value={STOP_NONE}>{t('stops.projectLevel')}</option>
+    </select>
   )
 }
 

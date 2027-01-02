@@ -701,3 +701,10 @@ Before you start: the server update done, signed in as owner or admin, on the Ma
 - [ ] 100.1 Open Settings and click through every entry and every tab in Admin. *Expect* the headline in the same place and size on each page, with no icon beside it.
 - [ ] 100.2 Look at the menu. *Expect* **Document texts** directly under **Design**, in the same group.
 - [ ] 100.3 Settings → Calendars, then reload the page (Cmd+R). *Expect* your calendar settings, not an error sentence.
+
+## 102. Stop picker beside the project name (new, 2027-01-02; UI-S3)
+Before you start: the server update done, on the Mac in Safari, in a project with stops.
+- [ ] 102.1 Open the project. *Expect* the stop picker right beside the name, in the same text size, with no word in front of it; then the status; the project number at the far right.
+- [ ] 102.2 Pick a stop. *Expect* the tabs to show only that stop, as before.
+- [ ] 102.3 Open a project without stops. *Expect* the status right after the name.
+- [ ] 102.4 On the iPhone, open the project with stops. *Expect* nothing to scroll sideways.
