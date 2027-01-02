@@ -701,3 +701,8 @@ Before you start: the server update done, signed in as owner or admin, on the Ma
 - [ ] 100.1 Open Settings and click through every entry and every tab in Admin. *Expect* the headline in the same place and size on each page, with no icon beside it.
 - [ ] 100.2 Look at the menu. *Expect* **Document texts** directly under **Design**, in the same group.
 - [ ] 100.3 Settings → Calendars, then reload the page (Cmd+R). *Expect* your calendar settings, not an error sentence.
+
+## 101. Calendar entries open the project (new, 2027-01-02)
+Before you start: the server update done, a project with a shoot day and a booked crew member.
+- [ ] 101.1 Dashboard → the calendar widget. Click a day, then the project's entry under the month. *Expect* the project's Kalender tab on that month with that block open, not "page not found".
+- [ ] 101.2 Planner → click a shoot, crew or equipment entry. *Expect* the same.
