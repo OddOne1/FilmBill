@@ -173,6 +173,25 @@ describe('Overview', () => {
       'Project level',
     ])
   })
+
+  it('puts the picker between the name and the status, named for a screen reader only, and the number last', async () => {
+    serve([HAMBURG, KOELN])
+    render(<ProjectDetailPage />)
+    const picker = await screen.findByRole('combobox', { name: 'Show' })
+    expect(picker).toBe(screen.getByTestId('stop-picker'))
+    // No visible word beside it.
+    expect(screen.queryByText('Show')).toBeNull()
+    const row = [
+      screen.getByRole('heading', { level: 1 }),
+      picker,
+      screen.getByTestId('project-status'),
+      screen.getByTestId('project-number'),
+    ]
+    // One row, in this order.
+    expect(new Set(row.map((element) => element.parentElement)).size).toBe(1)
+    const children = Array.from(row[0].parentElement!.children)
+    expect(row.map((element) => children.indexOf(element))).toEqual([1, 2, 3, 4])
+  })
 })
 
 describe('Quotes of one stop', () => {
