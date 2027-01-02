@@ -6,6 +6,7 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { SETTINGS_GROUPS, type SettingsGroupId } from '@/lib/settings-groups'
 import { SettingsGroupTabs } from '@/components/settings/settings-group-tabs'
 import { useT } from '@/components/shared/i18n-provider'
+import { SettingsPage } from '@/components/settings/settings-page'
 
 /**
  * The frame every Settings → Company screen shares.
@@ -64,38 +65,36 @@ export function CompanySection({
     // revoked in another tab. Says which, because "no company" and "that
     // company is gone" lead to different next steps.
     return (
-      <div className="p-4 md:p-8">
-        <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
-        <p className="mt-2 text-sm text-text-secondary">
-          {t('company.noneActive')}
-        </p>
-      </div>
+      <SettingsPage title={title}>
+        <p className="text-sm text-text-secondary">{t('company.noneActive')}</p>
+      </SettingsPage>
     )
   }
 
   if (!can(permission)) {
     return (
-      <div className="p-4 md:p-8">
-        <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
-        <p className="mt-2 text-sm text-text-secondary">
+      <SettingsPage title={title}>
+        <p className="text-sm text-text-secondary">
           {t('settings.noPermission', { company: active.display_name })}
         </p>
-      </div>
+      </SettingsPage>
     )
   }
 
   return (
-    <div className={width === 'wide' ? 'p-4 md:p-8' : 'max-w-3xl p-4 md:p-8'}>
-      <h1 className="text-lg font-semibold text-text-primary">
-        {group ? t(SETTINGS_GROUPS[group].title) : title}
-      </h1>
-      <p className="mt-1 text-sm text-text-secondary">
-        {description ? `${description} ` : ''}
-        <span className="text-text-tertiary">{active.display_name}</span>
-      </p>
-      {group && tab && <SettingsGroupTabs group={group} current={tab} />}
-      <div className="mt-6">{children}</div>
-    </div>
+    <SettingsPage
+      width={width}
+      title={group ? t(SETTINGS_GROUPS[group].title) : title}
+      intro={
+        <>
+          {description ? `${description} ` : ''}
+          <span className="text-text-tertiary">{active.display_name}</span>
+        </>
+      }
+      tabs={group && tab && <SettingsGroupTabs group={group} current={tab} />}
+    >
+      {children}
+    </SettingsPage>
   )
 }
 

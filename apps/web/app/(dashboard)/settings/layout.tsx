@@ -81,6 +81,14 @@ const settingsNavGroups: SettingsNavItem[][] = [
     // change them (`design.edit`, checked on the page). Branding beside it
     // stays the installation's.
     { href: '/settings/design', label: 'settings.nav.design', icon: LayoutTemplate, permission: 'design.view' },
+    {
+      href: '/settings/company/document-texts',
+      label: 'settings.nav.documentTexts',
+      icon: FileText,
+      // Q1: the intro and closing text of a new quote. `quotes.edit`, the
+      // key its endpoints enforce.
+      permission: 'quotes.edit',
+    },
   ],
   // ── The active company ────────────────────────────────────────────────
   //
@@ -108,14 +116,6 @@ const settingsNavGroups: SettingsNavItem[][] = [
       // number series is a structural act — rule 5's gap-free promise is what
       // is at stake — and the endpoints enforce the narrower key.
       permission: 'number_series.manage',
-    },
-    {
-      href: '/settings/company/document-texts',
-      label: 'settings.nav.documentTexts',
-      icon: FileText,
-      // Q1: the intro and closing text of a new quote. `quotes.edit`, the
-      // key its endpoints enforce.
-      permission: 'quotes.edit',
     },
     {
       href: '/settings/documents',

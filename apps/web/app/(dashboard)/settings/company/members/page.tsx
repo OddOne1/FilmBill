@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { usePermissions } from '@/hooks/use-permissions'
 import { CrewCell } from '@/components/settings/team-crew'
 import { useIntlLocale, useT } from '@/components/shared/i18n-provider'
+import { SettingsPage } from '@/components/settings/settings-page'
 import type { MessageKey } from '@/lib/i18n/keys'
 import type { CompanyMember, CompanyRole, CrewRoleSuggestions, LaborItemChoice, TeamMember, TeamPage } from '@/types'
 
@@ -160,25 +161,23 @@ export default function CompanyMembersPage() {
     // Stated, not blank. Rule 17c: a screen that shows nothing and says
     // nothing is the state this codebase has agreed never to produce.
     return (
-      <div className="p-4 md:p-8">
-        <h1 className="text-lg font-semibold text-text-primary">{t('mb.title')}</h1>
-        <p className="mt-2 text-sm text-text-secondary">
+      <SettingsPage title={t('mb.title')}>
+        <p className="text-sm text-text-secondary">
           {t('mb.noPermission', { company: active?.display_name ?? t('mb.thisCompany') })}
         </p>
-      </div>
+      </SettingsPage>
     )
   }
 
   return (
-    <div className="p-4 md:p-8">
-      <h1 className="text-lg font-semibold text-text-primary">{t('mb.title')}</h1>
-      <p className="mt-1 text-sm text-text-secondary">
-        {t('mb.intro', { company: active?.display_name ?? t('mb.thisCompany') })}
-      </p>
-
+    <SettingsPage
+      width="wide"
+      title={t('mb.title')}
+      intro={t('mb.intro', { company: active?.display_name ?? t('mb.thisCompany') })}
+    >
       <form
         onSubmit={invite}
-        className="mt-6 space-y-3 rounded-lg border border-border bg-bg-secondary p-4"
+        className="space-y-3 rounded-lg border border-border bg-bg-secondary p-4"
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
@@ -344,6 +343,6 @@ export default function CompanyMembersPage() {
           </table>
         )}
       </div>
-    </div>
+    </SettingsPage>
   )
 }

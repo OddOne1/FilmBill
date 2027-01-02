@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 
 vi.mock('@/lib/api', () => ({
   api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn(), upload: vi.fn(), download: vi.fn() },
@@ -35,6 +35,7 @@ import { I18nProvider } from '@/components/shared/i18n-provider'
 import CalendarsPage from '@/app/(dashboard)/settings/calendars/page'
 import { ProjectCalendarSync } from '../project-calendar-sync'
 import type { CalendarSettings, ProjectCalendarSync as Sync } from '@/types'
+import { useCompanyStore } from '@/stores/company-store'
 
 /**
  * Calendar sync, the screens (CAL1). What is asserted is what a person sees and
@@ -75,6 +76,7 @@ let current: CalendarSettings
 beforeEach(() => {
   vi.clearAllMocks()
   current = settings()
+  useCompanyStore.setState({ loaded: true, activeCompanyId: 'co-1' })
   vi.mocked(api.get).mockImplementation((async (url: string) => {
     if (url === '/me/calendar') return current
     if (url === '/me/calendar/connections') return { connections: [], google_available: true, google_redirect_uri: 'https://x/api/cb' }
@@ -83,6 +85,15 @@ beforeEach(() => {
 })
 
 describe('Settings → Calendars', () => {
+  it('asks for the settings only once the company is known', async () => {
+    useCompanyStore.setState({ loaded: false, activeCompanyId: null })
+    render(<CalendarsPage />)
+    expect(api.get).not.toHaveBeenCalledWith('/me/calendar')
+    act(() => useCompanyStore.setState({ loaded: true, activeCompanyId: 'co-1' }))
+    expect(await screen.findByTestId('cal-cat-global-strips')).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledWith('/me/calendar')
+  })
+
   it('draws only the categories the role is offered, with the global choice ticked', async () => {
     current = settings({ available: ['due_dates'], categories: ['due_dates'] })
     render(<CalendarsPage />)

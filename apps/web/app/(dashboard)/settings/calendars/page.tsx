@@ -2,9 +2,11 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { CalendarDays, Check, Copy, Loader2 } from 'lucide-react'
+import { Check, Copy, Loader2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { useT } from '@/components/shared/i18n-provider'
+import { useCompanyStore } from '@/stores/company-store'
+import { SettingsPage } from '@/components/settings/settings-page'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { CategoryList } from '@/components/calendar-sync/category-list'
 import { CalendarAddresses } from '@/components/calendar-sync/calendar-addresses'
@@ -41,9 +43,13 @@ export default function CalendarsPage() {
     }
   }, [t])
 
+  // `/me/calendar` is answered for one company. On a reload the page can be
+  // drawn before the company list has answered, so it waits for it.
+  const companiesLoaded = useCompanyStore((state) => state.loaded)
+  const activeCompanyId = useCompanyStore((state) => state.activeCompanyId)
   React.useEffect(() => {
-    void load()
-  }, [load])
+    if (companiesLoaded) void load()
+  }, [load, companiesLoaded, activeCompanyId])
 
   const failure = (err: unknown, fallback: string) => (err instanceof ApiError && err.detail ? err.detail : fallback)
 
@@ -113,23 +119,21 @@ export default function CalendarsPage() {
     categories.length ? categories.map((c) => t(CATEGORY_TEXT[c].label)).join(', ') : t('cal.none')
 
   return (
-    <div className="p-6 max-w-3xl space-y-8">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-muted">
-          <CalendarDays className="h-5 w-5 text-accent" />
-        </div>
-        <div className="flex-1">
-          <h1 className="text-lg font-semibold text-text-primary">{t('cal.title')}</h1>
-          <p className="text-sm text-text-secondary">{t('cal.subtitle')}</p>
-        </div>
-        {saving && <Loader2 className="h-4 w-4 animate-spin text-text-tertiary" />}
-        {saved && !saving && (
-          <span className="text-xs text-text-tertiary" role="status">
-            {t('cal.saved')}
-          </span>
-        )}
-      </div>
-
+    <SettingsPage
+      title={t('cal.title')}
+      intro={t('cal.subtitle')}
+      aside={
+        <>
+          {saving && <Loader2 className="h-4 w-4 animate-spin text-text-tertiary" />}
+          {saved && !saving && (
+            <span className="text-xs text-text-tertiary" role="status">
+              {t('cal.saved')}
+            </span>
+          )}
+        </>
+      }
+    >
+      <div className="space-y-8">
       {error && (
         <p role="alert" className="text-sm text-danger" data-testid="cal-error">
           {error}
@@ -312,6 +316,7 @@ export default function CalendarsPage() {
         variant={confirm === 'remove' ? 'danger' : 'default'}
         onConfirm={() => (confirm === 'replace' ? makeAddress() : removeAddress())}
       />
-    </div>
+      </div>
+    </SettingsPage>
   )
 }

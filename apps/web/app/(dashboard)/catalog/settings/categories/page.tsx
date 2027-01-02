@@ -79,7 +79,7 @@ export default function CategoriesPage() {
     <div className="max-w-4xl py-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-text-primary">{t('cgp.title')}</h2>
+          <h2 className="text-sm font-semibold text-text-primary">{t('cgp.title')}</h2>
           <p className="mt-1 text-sm text-text-secondary">
             {t('cgp.intro')}
           </p>

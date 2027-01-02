@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useT } from '@/components/shared/i18n-provider'
 import { CatalogSettingsNav, CatalogTabs } from '../catalog-chrome'
 
 /**
@@ -12,9 +13,10 @@ import { CatalogSettingsNav, CatalogTabs } from '../catalog-chrome'
  * page shows the read-only sentence when it is missing.
  */
 export default function CatalogSettingsLayout({ children }: { children: React.ReactNode }) {
+  const t = useT()
   return (
     <div className="max-w-6xl px-4 pt-6 md:px-8 md:pt-8">
-      <h1 className="text-lg font-semibold text-text-primary">Catalog</h1>
+      <h1 className="text-lg font-semibold text-text-primary">{t('cat.title')}</h1>
       <CatalogTabs current="/catalog/settings" />
       <div className="flex gap-8 max-md:flex-col max-md:gap-2">
         <CatalogSettingsNav />

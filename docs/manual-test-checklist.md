@@ -695,3 +695,9 @@ Before you start: the server update done, signed in as owner or admin, in Safari
 - [ ] 99.4 Switch English off on that line. *Expect* the language choice above the preview to disappear and the preview to be German.
 - [ ] 99.5 Switch English on again. *Expect* the language choice back above the preview, next to the letterhead choice.
 - [ ] 99.6 *Expect* name, theme and the buttons in one straight line.
+
+## 100. Settings pages look the same (new, 2027-01-01; UI-S1)
+Before you start: the server update done, signed in as owner or admin, on the Mac in Safari.
+- [ ] 100.1 Open Settings and click through every entry and every tab in Admin. *Expect* the headline in the same place and size on each page, with no icon beside it.
+- [ ] 100.2 Look at the menu. *Expect* **Document texts** directly under **Design**, in the same group.
+- [ ] 100.3 Settings → Calendars, then reload the page (Cmd+R). *Expect* your calendar settings, not an error sentence.

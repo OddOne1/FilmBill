@@ -37,6 +37,12 @@ import { useUrlParam } from "@/lib/use-url-state";
 import { usePermissions } from "@/hooks/use-permissions";
 import { CompanySecurityPanel } from "@/components/settings/company-security-panel";
 import { useT, useIntlLocale, type TranslateFn } from "@/components/shared/i18n-provider";
+import {
+  SettingsPage,
+  SETTINGS_FORM_WIDTH,
+  SETTINGS_TAB_BAR,
+  settingsTab,
+} from "@/components/settings/settings-page";
 import { SlotText, SLOT } from "@/components/shared/slot-text";
 import type { MessageKey } from "@/lib/i18n/keys";
 import type { UserStatus, AdminUser } from "@/types";
@@ -825,45 +831,30 @@ export default function AdminPage() {
   if (!tab) return null;
 
   return (
-    <div className="space-y-5 p-6">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-muted">
-          <Shield className="h-5 w-5 text-accent" />
+    <SettingsPage
+      width="wide"
+      title={t("settings.nav.admin")}
+      intro={isSuperAdmin ? t("adm.sub.super") : t("adm.sub.company")}
+      tabs={
+        <div role="tablist" aria-label={t("settings.nav.admin")} className={SETTINGS_TAB_BAR}>
+          {tabs.map(({ value, label }) => (
+            <button
+              key={value}
+              role="tab"
+              type="button"
+              aria-selected={tab === value}
+              onClick={() => setTab(value)}
+              className={settingsTab(tab === value)}
+            >
+              {t(label)}
+            </button>
+          ))}
         </div>
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">{t("settings.nav.admin")}</h1>
-          <p className="text-sm text-text-secondary">
-            {isSuperAdmin
-              ? t("adm.sub.super")
-              : t("adm.sub.company")}
-          </p>
-        </div>
-      </div>
-
-      <div
-        role="tablist"
-        aria-label={t("settings.nav.admin")}
-        className="flex gap-1 border-b border-border"
-      >
-        {tabs.map(({ value, label }) => (
-          <button
-            key={value}
-            role="tab"
-            type="button"
-            aria-selected={tab === value}
-            onClick={() => setTab(value)}
-            className={cn(
-              "border-b-2 px-3 py-2 text-sm",
-              tab === value
-                ? "border-accent font-medium text-text-primary"
-                : "border-transparent text-text-secondary hover:text-text-primary",
-            )}
-          >
-            {t(label)}
-          </button>
-        ))}
-      </div>
-
+      }
+    >
+      {/* The user list is a table and takes the window; the other tabs are
+          short forms. */}
+      <div className={tab === "users" ? undefined : SETTINGS_FORM_WIDTH}>
       {tab === "users" && isSuperAdmin && <UsersTab />}
       {tab === "security" && (
         <div className="space-y-8">
@@ -884,6 +875,7 @@ export default function AdminPage() {
           <ServicesSection />
         </div>
       )}
-    </div>
+      </div>
+    </SettingsPage>
   );
 }

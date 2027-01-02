@@ -2,14 +2,13 @@
 
 import * as React from 'react'
 import { useUrlParam } from '@/lib/use-url-state'
-import { LayoutTemplate } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { usePermissions } from '@/hooks/use-permissions'
 import { designApi, errorText, type Catalog } from '@/components/design/design-api'
 import { ThemesTab } from '@/components/design/themes-tab'
 import { DocumentsTab } from '@/components/design/documents-tab'
 import { EmailsTab } from '@/components/design/emails-tab'
 import { useT } from '@/components/shared/i18n-provider'
+import { SettingsPage, settingsTab } from '@/components/settings/settings-page'
 import { PhoneHint } from '@/components/shared/phone-hint'
 
 type Tab = 'themes' | 'documents' | 'emails'
@@ -52,20 +51,9 @@ export default function DesignPage() {
   }
 
   return (
-    <div className="space-y-5 p-4 md:p-6">
+    <SettingsPage width="wide" title={t('settings.nav.design')} intro={t('dz.subtitle')}>
       <PhoneHint />
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-muted">
-          <LayoutTemplate className="h-5 w-5 text-accent" />
-        </div>
-        <div className="flex-1">
-          <h1 className="text-lg font-semibold text-text-primary">{t('settings.nav.design')}</h1>
-          <p className="text-sm text-text-secondary">
-            {t('dz.subtitle')}
-          </p>
-        </div>
-      </div>
-
+      <div className="space-y-5 max-md:mt-5">
       {loaded && !canView && (
         <p className="rounded border border-border bg-bg-secondary px-3 py-2 text-sm text-text-secondary">
           {t('dz.noView')}
@@ -98,10 +86,7 @@ export default function DesignPage() {
                 role="tab"
                 aria-selected={tab === key}
                 onClick={() => switchTo(key)}
-                className={cn(
-                  '-mb-px border-b-2 px-3 py-1.5 text-sm',
-                  tab === key ? 'border-accent font-medium text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary',
-                )}
+                className={settingsTab(tab === key)}
               >
                 {label}
               </button>
@@ -124,6 +109,7 @@ export default function DesignPage() {
           )}
         </>
       )}
-    </div>
+      </div>
+    </SettingsPage>
   )
 }

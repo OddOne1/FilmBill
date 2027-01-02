@@ -3,6 +3,8 @@
 import * as React from 'react'
 import { ApiError } from '@/lib/api'
 import { useT } from '@/components/shared/i18n-provider'
+import { SETTINGS_SECTION_TITLE } from '@/components/settings/settings-page'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useVaultGet, vaultApi, type KindList, type VaultKind } from './vault-api'
@@ -78,9 +80,9 @@ function KindCard({ kind, onChanged, defaultDays }: { kind: VaultKind; onChanged
   }
 
   return (
-    <li className={`rounded-xl border border-border bg-bg-secondary p-4 ${kind.is_active ? '' : 'opacity-70'}`} data-testid="kind-card">
+    <li className={`rounded-lg border border-border bg-bg-secondary p-4 ${kind.is_active ? '' : 'opacity-70'}`} data-testid="kind-card">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h3 className="text-base font-semibold text-text-primary">{kindName(t, kind)}</h3>
+        <h2 className={SETTINGS_SECTION_TITLE}>{kindName(t, kind)}</h2>
         {kind.is_system && <span className="rounded-full bg-bg-tertiary px-2 py-0.5 text-xs text-text-secondary">{t('vault.kinds.standard')}</span>}
         {!kind.is_active && <span className="rounded-full bg-bg-tertiary px-2 py-0.5 text-xs text-text-secondary">{t('vault.kinds.putAway')}</span>}
         <span className="text-xs text-text-tertiary">{t('vault.kinds.inUse', { count: kind.in_use })}</span>
@@ -176,8 +178,7 @@ export function KindsSettings() {
   }
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <p className="text-sm text-text-secondary">{t('vault.kinds.intro')}</p>
+    <div className="space-y-6">
       {list.error && (
         <p role="alert" className="text-sm text-status-error">
           {t('vault.error.load')}
@@ -193,8 +194,8 @@ export function KindsSettings() {
           <KindCard key={kind.id} kind={kind} onChanged={() => void list.mutate()} defaultDays={list.data?.default_reminder_days ?? []} />
         ))}
       </ul>
-      <form onSubmit={create} className="rounded-xl border border-dashed border-border p-4">
-        <h3 className="mb-2 text-base font-semibold text-text-primary">{t('vault.kinds.new')}</h3>
+      <form onSubmit={create} className="rounded-lg border border-dashed border-border p-4">
+        <h2 className={cn('mb-2', SETTINGS_SECTION_TITLE)}>{t('vault.kinds.new')}</h2>
         <label className="block text-sm text-text-secondary">
           {t('vault.field.name')}
           <input className={`${FIELD} mt-1`} value={name} onChange={(e) => setName(e.target.value)} />

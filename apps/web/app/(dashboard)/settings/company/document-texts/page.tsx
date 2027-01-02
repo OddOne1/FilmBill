@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { CompanySection } from '@/components/settings/company-section'
+import { SETTINGS_SECTION_TITLE, SETTINGS_TAB_BAR, settingsTab } from '@/components/settings/settings-page'
 import { errorText } from '@/components/design/design-api'
 import { fieldClass } from '@/components/design/fields'
 import { cn } from '@/lib/utils'
@@ -75,7 +76,7 @@ export default function DocumentTextsPage() {
           {error}
         </p>
       )}
-      <div role="tablist" aria-label={t('dtx.typeAria')} className="mt-4 flex flex-wrap gap-1 border-b border-border">
+      <div role="tablist" aria-label={t('dtx.typeAria')} className={cn(SETTINGS_TAB_BAR, 'flex-wrap')}>
         {TYPE_ORDER.map((type) => (
           <button
             key={type}
@@ -85,10 +86,7 @@ export default function DocumentTextsPage() {
             aria-selected={tab === type}
             aria-controls={`texts-panel-${type}`}
             onClick={() => setTab(type)}
-            className={cn(
-              '-mb-px border-b-2 px-3 py-1.5 text-sm',
-              tab === type ? 'border-accent text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary',
-            )}
+            className={settingsTab(tab === type)}
           >
             {t(`dtx.tab.${type}` as MessageKey)}
           </button>
@@ -320,7 +318,7 @@ function TextEditor({
   return (
     <section aria-label={label} className="space-y-1.5">
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-medium text-text-primary">{label}</h2>
+        <h2 className={SETTINGS_SECTION_TITLE}>{label}</h2>
         {text.is_default && <span className="text-xs text-text-tertiary">{t('dtx.builtin')}</span>}
         {several && main && (
           <span className="text-xs text-text-tertiary" title={t('dtx.mainNote')}>
