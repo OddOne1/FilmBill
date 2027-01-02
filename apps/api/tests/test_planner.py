@@ -18,7 +18,7 @@ from .company_factories import (
     make_party,
     make_project,
 )
-from .test_dashboard_calendar import END, START, _doc, _member, _strip, world  # noqa: F401
+from .test_dashboard_calendar import END, START, _doc, _member, _strip, opens_a_page, world  # noqa: F401
 
 
 def _events(client, world, user=None, company="company", expect=200, **params):
@@ -212,3 +212,11 @@ def test_a_booking_names_the_person_it_is_for(pg_client, world):
     make_crew_assignment(world["db"], world["company"], world["project"], block, person, status="booked", dates=[date(2026, 6, 3)])
     body = _events(pg_client, world, layer=["crew"])
     assert [(e["person"], e["subject_id"]) for e in body["events"]] == [("Ana", str(person.id))]
+
+
+def test_every_planner_entry_opens_a_page_that_exists(pg_client, world):
+    _everything(world)
+    events = _events(pg_client, world)["events"]
+    assert {"day", "crew_day", "invoice_due", "task_due"} <= {e["kind"] for e in events}
+    for event in events:
+        assert opens_a_page(event["link"]), (event["kind"], event["link"])
