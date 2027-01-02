@@ -78,9 +78,10 @@ TITLE_SIZE_PT = (8, 36)
 ALIGNMENTS = ("left", "center", "right")
 
 #: How the logo fills its box of fixed size, and how much of the image can be
-#: cut off per side, in percent. Left out: scaled to fit, nothing cut off.
+#: cut off per side, in percent (two opposite sides: 90 together). Left out:
+#: scaled to fit, nothing cut off.
 LOGO_FITS = ("contain", "stretch")
-CROP_MAX = 45
+CROP_MAX = 90
 CROP_KEYS = ("logo_crop_left", "logo_crop_top", "logo_crop_right", "logo_crop_bottom")
 
 #: The item columns that can be hidden or reordered, in the standard page's

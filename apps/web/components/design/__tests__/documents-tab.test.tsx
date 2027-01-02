@@ -29,12 +29,14 @@ let layout: LetterLayout
 let assignments: LetterAssignment[]
 let sheets: any[]
 let others: LetterLayout[]
+let companyLogo: string | null
 
 beforeEach(() => {
   calls = []
   assignments = []
   sheets = []
   others = []
+  companyLogo = '/files/main.png'
   layout = {
     id: 'l1',
     name: 'Our letter',
@@ -58,8 +60,9 @@ beforeEach(() => {
       if (path === '/documents/letter/assignments') return { assignments }
       if (path.startsWith('/documents/themes')) return { themes: [] }
       if (path === '/documents/assets') {
-        return { assets: [{ id: 'a1', original_name: 'small-logo.png', width: 200, height: 100, used_by: [], url: null }] }
+        return { assets: [{ id: 'a1', original_name: 'small-logo.png', width: 200, height: 100, used_by: [], url: '/files/a1.png' }] }
       }
+      if (path === '/documents/assets/company-logo') return { url: companyLogo }
       throw new Error(`unexpected GET ${path}`)
     }),
     post: vi.fn(async (path: string, body?: any) => {
@@ -219,25 +222,87 @@ describe('how blocks look and where their words come from', () => {
     expect(settings.intro_text).toBeUndefined()
   })
 
-  it('saves how the logo fills its box, what is cut off and which picture it is', async () => {
+  const openLogo = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Change logo' }))
+    const dialog = await screen.findByRole('dialog', undefined, WAIT)
+    // The picture has arrived and been measured: 200 × 100 on screen.
+    const picture = (await within(dialog).findByAltText('The logo picture', undefined, WAIT)) as HTMLImageElement
+    Object.defineProperty(picture, 'naturalWidth', { value: 200, configurable: true })
+    Object.defineProperty(picture, 'naturalHeight', { value: 100, configurable: true })
+    picture.parentElement!.getBoundingClientRect = () => ({ x: 0, y: 0, width: 200, height: 100 }) as DOMRect
+    fireEvent.load(picture)
+    return within(dialog)
+  }
+  const zoom = (dialog: ReturnType<typeof within>, value: string) =>
+    fireEvent.change(dialog.getByRole('slider', { name: /Zoom/ }), { target: { value } })
+  const window_ = (dialog: ReturnType<typeof within>) =>
+    dialog.getByRole('group', { name: 'Window on the logo: the arrow keys move it' })
+
+  it('saves which picture the logo is, the window cut on it and how it fills the box', async () => {
     await ready()
-    fireEvent.click(screen.getByRole('radio', { name: 'Stretch to fit' }))
-    fireEvent.change(screen.getByRole('slider', { name: 'Cut off on the left' }), { target: { value: '20' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Choose another picture' }))
+    const dialog = await openLogo()
+    fireEvent.click(dialog.getByRole('button', { name: 'Choose another picture' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Choose' }, WAIT))
+    const again = within(await screen.findByRole('dialog', undefined, WAIT))
+    const picture = again.getByAltText('The logo picture') as HTMLImageElement
+    expect(picture.getAttribute('src')).toContain('/files/a1.png')
+    picture.parentElement!.getBoundingClientRect = () => ({ x: 0, y: 0, width: 200, height: 100 }) as DOMRect
+    fireEvent.load(picture)
+    zoom(again, '200') // half as wide and high, around the middle
+    fireEvent.keyDown(window_(again), { key: 'ArrowRight', shiftKey: true }) // 10 px of 200
+    fireEvent.click(again.getByRole('radio', { name: 'Stretch to fit' }))
+    fireEvent.click(again.getByRole('button', { name: 'Apply' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await screen.findByText('small-logo.png', {}, WAIT)).toBeInTheDocument()
     const settings = await save()
-    expect(settings.letterhead).toEqual({ logo_fit: 'stretch', logo_crop_left: 20, logo_asset_id: 'a1' })
+    expect(settings.letterhead).toEqual({
+      logo_fit: 'stretch',
+      logo_crop_left: 30,
+      logo_crop_top: 25,
+      logo_crop_right: 20,
+      logo_crop_bottom: 25,
+      logo_asset_id: 'a1',
+    })
   })
 
-  it('going back to the company logo, scaled and uncut, leaves nothing to save', async () => {
+  it('changes nothing when the logo popup is cancelled', async () => {
+    await ready()
+    const dialog = await openLogo()
+    zoom(dialog, '200')
+    fireEvent.click(dialog.getByRole('radio', { name: 'Stretch to fit' }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('Nothing to save')).toBeInTheDocument()
+    // Opened again, it starts from the layout, not from what was dropped.
+    const again = await openLogo()
+    expect(again.getByRole('slider', { name: /Zoom/ })).toHaveValue('100')
+    fireEvent.click(again.getByRole('button', { name: 'Apply' }))
+    expect(screen.getByText('Nothing to save')).toBeInTheDocument()
+  })
+
+  it('shows a saved cut on the picture, and the whole picture again leaves nothing cut', async () => {
+    layout = {
+      ...layout,
+      blocks: standard.map((b) =>
+        b.type === 'letterhead' ? { ...b, settings: { logo_crop_left: 25, logo_crop_right: 25, logo_crop_top: 25, logo_crop_bottom: 25 } } : b,
+      ),
+    }
     await ready()
     expect(screen.getByTestId('logo-picture')).toHaveTextContent('Your company logo (from Branding)')
-    fireEvent.click(screen.getByRole('radio', { name: 'Stretch to fit' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Scale to fit' }))
-    fireEvent.change(screen.getByRole('slider', { name: 'Cut off at the top' }), { target: { value: '10' } })
-    fireEvent.change(screen.getByRole('slider', { name: 'Cut off at the top' }), { target: { value: '0' } })
-    expect(screen.getByText('Nothing to save')).toBeInTheDocument()
+    const dialog = await openLogo()
+    expect(dialog.getByRole('slider', { name: /Zoom/ })).toHaveValue('200')
+    fireEvent.click(dialog.getByRole('button', { name: 'Show the whole picture' }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply' }))
+    const settings = await save()
+    expect(JSON.parse(JSON.stringify(settings.letterhead))).toEqual({})
+  })
+
+  it('says where to add a logo when the company has none', async () => {
+    companyLogo = null
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Change logo' }))
+    const dialog = within(await screen.findByRole('dialog', undefined, WAIT))
+    expect(await dialog.findByText(/has no logo that can be printed/, undefined, WAIT)).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Choose another picture' })).toBeEnabled()
   })
 
   it('hides and reorders the item columns, between a fixed name and sum', async () => {

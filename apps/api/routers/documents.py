@@ -33,6 +33,7 @@ from ..models.document_design import DocumentAsset, DocumentLayout, DocumentThem
 from ..schemas.document_design import (
     AssetList,
     AssetResponse,
+    CompanyLogoResponse,
     BlockTypeInfo,
     DesignCatalog,
     FontInfo,
@@ -512,6 +513,14 @@ def restore_layout(
 @router.get("/documents/assets", response_model=AssetList)
 def list_assets(db: Session = Depends(get_db), membership: Membership = Depends(require("design.view"))):
     return AssetList(assets=_assets(db, membership, service.assets(db, membership)))
+
+
+@router.get("/documents/assets/company-logo", response_model=CompanyLogoResponse)
+def company_logo(db: Session = Depends(get_db), membership: Membership = Depends(require("design.view"))):
+    """The picture the letterhead prints when a layout names none, so that the
+    editor can show what is being cut."""
+    key = service.branding_logo_key(db, membership.company_id)
+    return CompanyLogoResponse(url=proxy_url_for(key) if key else None)
 
 
 @router.post("/documents/assets", response_model=AssetResponse, status_code=status.HTTP_201_CREATED)

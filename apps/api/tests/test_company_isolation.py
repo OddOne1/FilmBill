@@ -982,6 +982,7 @@ CASES: dict[str, object] = {
     "POST /documents/mail/assignments/standard": {"body": {"doc_type": "quote"}},
     "POST /documents/mail/preview": {"body": {}},
     "GET /documents/assets": {"body": None},
+    "GET /documents/assets/company-logo": {"body": None},
     # Not `_TINY_PNG`: its data stream is broken (Pillow refuses to decode
     # it), which the device case never noticed because it always expects
     # 404. This one is a LEGITIMATE upload for the second test and must be a

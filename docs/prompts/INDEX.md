@@ -2264,4 +2264,4 @@ Sie by default; each person can switch to du (joke question in Appearance, Germa
 | DD10 | Layout editor after the first test: used-for on top and usable with unsaved changes, preview follows it (D384, web only) | [`142-filmbill-DD10-layout-editor-after-test.md`](142-filmbill-DD10-layout-editor-after-test.md) | _this PR_ | pending |
 | V4c | Document vault: delete a kind of document; documents stay without a kind (D386, migration 0110) | [`117-filmbill-V4c-delete-kinds.md`](117-filmbill-V4c-delete-kinds.md) | `22c470b` | done — see SCOPE D386 |
 | UI-S1 | One frame for every settings page; Document texts under Design; Calendars loads after a reload (D385, web only) | [`143-filmbill-UI-settings-frame.md`](143-filmbill-UI-settings-frame.md) | _this PR_ | pending |
-| DD11 | Smaller "used for" dropdown and language buttons (web only) | [`145-filmbill-DD11-smaller-used-for.md`](145-filmbill-DD11-smaller-used-for.md) | _this PR_ | pending |
+| DD11 | Editor tidy-up: smaller "used for", logo popup with a window on the picture, no gap before the preview (D389) | [`146-filmbill-DD11-editor-tidy.md`](146-filmbill-DD11-editor-tidy.md) | _this PR_ | pending |

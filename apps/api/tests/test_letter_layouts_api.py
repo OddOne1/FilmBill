@@ -625,7 +625,53 @@ def test_another_companys_picture_is_not_found_and_nothing_is_stored(pg_client, 
     assert world["db"].query(DocumentLayout).count() == 0
 
 
-@pytest.mark.parametrize("settings", [{"logo_crop_left": 60}, {"logo_fit": "cover"}, {"logo_asset_id": "x"}])
+def test_a_logo_window_far_to_one_side_is_printed_as_cut(pg_client, world, s3):
+    company = world["db"].query(Company).filter(Company.id == world["company"].id).one()
+    company.logo_s3_key = f"documents/{company.id}/main.png"
+    world["db"].commit()
+    s3_service.put_object(company.logo_s3_key, _png(100, 50, (0, 0, 255, 255)), content_type="image/png")
+
+    blocks = _letterhead(logo_crop_left=70, logo_crop_top=60, logo_crop_right=10)
+    saved = pg_client.post(f"{BASE}/layouts", headers=_h(world), json={"name": "Corner", "blocks": blocks})
+    assert saved.status_code == 201, saved.text
+    stored = next(b for b in saved.json()["blocks"] if b["type"] == "letterhead")["settings"]
+    assert (stored["logo_crop_left"], stored["logo_crop_top"], stored["logo_crop_right"]) == (70, 60, 10)
+    response = pg_client.post(f"{BASE}/preview", headers=_h(world), json={"blocks": blocks})
+    assert response.status_code == 200, response.text
+    assert _logo(response.json()["html"])[1].size == (20, 20)
+
+
+def test_the_editor_is_given_the_logo_the_page_prints(pg_client, world, s3, monkeypatch):
+    # The link is followed too, so the file proxy reads the same storage.
+    monkeypatch.setattr("apps.api.routers.files.get_s3_client", lambda *a, **k: s3)
+
+    def url():
+        response = pg_client.get("/documents/assets/company-logo", headers=_h(world))
+        assert response.status_code == 200, response.text
+        return response.json()["url"]
+
+    assert url() is None
+    company = world["db"].query(Company).filter(Company.id == world["company"].id).one()
+    company.logo_s3_key = f"documents/{company.id}/main.png"
+    world["db"].commit()
+    picture = _png(100, 50, (0, 0, 255, 255))
+    s3_service.put_object(company.logo_s3_key, picture, content_type="image/png")
+    assert pg_client.get(url()).content == picture
+    # A file the renderer cannot print is not offered for cutting either.
+    s3_service.put_object(company.logo_s3_key, b"<svg xmlns='http://www.w3.org/2000/svg'/>", content_type="image/svg+xml")
+    assert url() is None
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"logo_crop_left": 91},
+        {"logo_crop_left": 50, "logo_crop_right": 41},
+        {"logo_crop_top": 45, "logo_crop_bottom": 46},
+        {"logo_fit": "cover"},
+        {"logo_asset_id": "x"},
+    ],
+)
 def test_a_logo_setting_the_page_cannot_print_is_refused(pg_client, world, settings):
     refused = pg_client.post(f"{BASE}/layouts", headers=_h(world), json={"name": "L", "blocks": _letterhead(**settings)})
     assert refused.status_code == 422, refused.text

@@ -701,3 +701,10 @@ Before you start: the server update done, signed in as owner or admin, on the Ma
 - [ ] 100.1 Open Settings and click through every entry and every tab in Admin. *Expect* the headline in the same place and size on each page, with no icon beside it.
 - [ ] 100.2 Look at the menu. *Expect* **Document texts** directly under **Design**, in the same group.
 - [ ] 100.3 Settings → Calendars, then reload the page (Cmd+R). *Expect* your calendar settings, not an error sentence.
+
+## 103. Logo popup and the editor's spacing (new, 2027-01-02; DD11)
+Before you start: the server update done, signed in as owner or admin, on the Mac in Safari.
+- [ ] 103.1 Settings → Design → Documents. *Expect* the preview to start right beside the layout on a wide window, and underneath it on a narrow one.
+- [ ] 103.2 Press **Change logo**. *Expect* your logo with a window on it. Drag a corner inwards, drag the window to another spot, move **Zoom**. *Expect* "In the logo box" to follow.
+- [ ] 103.3 Press **Apply**, then **Save layout**, then **Render PDF preview**. *Expect* the PDF to show the same part of the logo.
+- [ ] 103.4 Press **Change logo** again. *Expect* the window where you left it. **Show the whole picture**, then **Cancel**: nothing changes.
