@@ -14,7 +14,14 @@ type Status = components['schemas']['ScannerStatus']
 export function ScannerStatus() {
   const t = useT()
   const { data, error } = useVaultGet<Status>('/vault/scanner')
-  if (!data && !error) return null
+  if (!data && !error) {
+    return (
+      <section aria-labelledby="vault-scan" className="mb-6 rounded-lg border border-border p-4">
+        <h2 id="vault-scan" className="text-sm font-semibold text-text-primary">{t('vault.scan.title')}</h2>
+        <p role="status" data-testid="scan-status" className="mt-1 text-sm text-text-secondary">{t('vault.scan.checking')}</p>
+      </section>
+    )
+  }
   const tone = !data ? 'text-text-secondary' : !data.enabled ? 'text-text-secondary' : data.reachable ? 'text-status-success' : 'text-status-error'
   const text = !data
     ? t('vault.scan.unknown')

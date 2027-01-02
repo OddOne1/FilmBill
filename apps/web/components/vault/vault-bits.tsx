@@ -20,6 +20,9 @@ export function folderName(t: TranslateFn, folder: Pick<VaultFolder | PathItem, 
   return folder.name
 }
 
+/** What a document holds after its kind was deleted (the API's `UNTAGGED`). */
+export const NO_KIND = 'untagged'
+
 export const KIND_KEYS = [
   'permit',
   'contract',
@@ -36,6 +39,7 @@ export const KIND_KEYS = [
 /** A standard kind's name is translated; a company's own kind carries its own name. */
 export function kindName(t: TranslateFn, kind: Pick<VaultKind, 'key' | 'name'>): string {
   if (kind.name) return kind.name
+  if (kind.key === NO_KIND) return t('vault.kind.untagged')
   return (KIND_KEYS as readonly string[]).includes(kind.key) ? t(`vault.kind.${kind.key}` as MessageKey) : kind.key
 }
 

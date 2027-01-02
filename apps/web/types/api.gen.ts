@@ -12657,7 +12657,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Kind
+         * @description Delete a kind of document, a built-in one too (D386). Documents are never deleted: they lose only the kind.
+         */
+        delete: operations["delete_kind_vault_kinds__kind_id__delete"];
         options?: never;
         head?: never;
         /** Update Kind */
@@ -22784,6 +22788,11 @@ export interface components {
         };
         /** KindList */
         KindList: {
+            /**
+             * Default Reminder Days
+             * @default []
+             */
+            default_reminder_days: number[];
             /** Kinds */
             kinds: components["schemas"]["KindOut"][];
         };
@@ -22801,6 +22810,11 @@ export interface components {
              * @default 0
              */
             in_use: number;
+            /**
+             * In Use Dated
+             * @default 0
+             */
+            in_use_dated: number;
             /** Is Active */
             is_active: boolean;
             /** Is System */
@@ -55368,6 +55382,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["KindOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_kind_vault_kinds__kind_id__delete: {
+        parameters: {
+            query?: {
+                /** @description Yes, delete it although documents use it; they stay without a kind. */
+                confirm_in_use?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                kind_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

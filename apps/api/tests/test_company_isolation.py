@@ -1196,6 +1196,7 @@ CASES: dict[str, object] = {
     # V2: the kinds. B has its own, with ids A cannot name.
     "POST /vault/kinds": {"body": {"name": "Crew visa"}},
     "PATCH /vault/kinds/{kind_id}": {"body": {"has_expiry": False}},
+    "DELETE /vault/kinds/{kind_id}": {"body": None},
     # N2: tasks and the daily reminder. B's project and B's task. `/tasks/mine`
     # names no row: it is the caller's own tasks, and A has none of B's.
     "GET /projects/{project_id}/tasks": {"body": None},

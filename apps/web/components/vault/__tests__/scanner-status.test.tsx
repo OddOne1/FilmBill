@@ -35,6 +35,16 @@ describe('the virus scan on the documents settings', () => {
     expect(await screen.findByTestId('scan-status')).toHaveTextContent('On. Every file put into Documents or Receipts is checked first. Scanner: ClamAV 1.5.2/27000')
   })
 
+  it('says it is checking while the scanner has not answered, instead of showing nothing', async () => {
+    let answer: (value: unknown) => void = () => {}
+    const { api } = await import('@/lib/api')
+    vi.mocked(api.get).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+    view()
+    expect(screen.getByTestId('scan-status')).toHaveTextContent('Checking whether the virus scanner answers')
+    answer({ enabled: true, reachable: true, version: 'ClamAV 1.5.2/27000' })
+    expect(await screen.findByText(/^On\./)).toBeInTheDocument()
+  })
+
   it('says plainly when the scan is off', async () => {
     state.status = { enabled: false, reachable: false, version: null }
     view()

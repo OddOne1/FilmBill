@@ -274,6 +274,22 @@ class VaultKind(CompanyScoped, Base):
     )
 
 
+class VaultKindSeed(CompanyScoped, Base):
+    """Marks that a company's standard kinds were seeded, once.
+
+    Without it, a company that deleted every kind would look like a company that
+    never had any, and the ten standard kinds would come back on the next look
+    (SCOPE D386: a deleted kind stays deleted, also after an update or restart).
+    """
+
+    __tablename__ = "vault_kind_seeds"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    seeded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (UniqueConstraint("company_id", name="uq_vault_kind_seeds_company"),)
+
+
 class VaultExpiryNotice(CompanyScoped, Base):
     """A reminder that was decided on for one person and one version.
 

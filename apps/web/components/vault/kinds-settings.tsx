@@ -6,6 +6,7 @@ import { useT } from '@/components/shared/i18n-provider'
 import { SETTINGS_SECTION_TITLE } from '@/components/settings/settings-page'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useVaultGet, vaultApi, type KindList, type VaultKind } from './vault-api'
 import { kindName } from './vault-bits'
 
@@ -18,12 +19,13 @@ export function parseDays(text: string): number[] | null {
   return days.some((d) => Number.isNaN(d)) ? null : days
 }
 
-function KindCard({ kind, onChanged }: { kind: VaultKind; onChanged: () => void }) {
+function KindCard({ kind, onChanged, defaultDays }: { kind: VaultKind; onChanged: () => void; defaultDays: number[] }) {
   const t = useT()
   const [days, setDays] = React.useState(kind.reminder_days.join(', '))
   const [name, setName] = React.useState(kind.name ?? '')
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
+  const [confirmDelete, setConfirmDelete] = React.useState(false)
   React.useEffect(() => {
     setDays(kind.reminder_days.join(', '))
     setName(kind.name ?? '')
@@ -39,6 +41,31 @@ function KindCard({ kind, onChanged }: { kind: VaultKind; onChanged: () => void 
       setError(e instanceof ApiError ? e.detail : t('vault.error.generic'))
     } finally {
       setBusy(false)
+    }
+  }
+
+  /** What the person is told before a kind goes: how many documents lose it, and what becomes of their reminders. */
+  const deleteText = () => {
+    // A built-in kind: the app files some things under it by itself; say what happens to those once it is gone.
+    const builtIn = kind.is_system ? [t('vault.kinds.deleteBuiltInText')] : []
+    if (kind.in_use === 0) return [t('vault.kinds.deleteNoneText'), ...builtIn].join(' ')
+    const parts = [t('vault.kinds.deleteUsedText', { count: kind.in_use })]
+    if ((kind.in_use_dated ?? 0) > 0) {
+      parts.push(t('vault.kinds.deleteDatedText', { count: kind.in_use_dated ?? 0, days: defaultDays.join(', ') }))
+      if (kind.notify_admins) parts.push(t('vault.kinds.deleteAdminsText'))
+    }
+    return [...parts, ...builtIn].join(' ')
+  }
+
+  async function remove() {
+    setError(null)
+    try {
+      await vaultApi.deleteKind(kind.id, kind.in_use > 0)
+      onChanged()
+    } catch (e) {
+      setError(e instanceof ApiError ? e.detail : t('vault.error.generic'))
+      onChanged() // the count may have moved since this screen was drawn
+      throw e
     }
   }
 
@@ -104,12 +131,25 @@ function KindCard({ kind, onChanged }: { kind: VaultKind; onChanged: () => void 
             {kind.is_active ? t('vault.kinds.putAwayButton') : t('vault.kinds.bringBack')}
           </Button>
         )}
+        <Button variant="ghost" onClick={() => setConfirmDelete(true)} data-testid="kind-delete">
+          {t('vault.kinds.deleteButton')}
+        </Button>
       </fieldset>
       {error && (
         <p role="alert" className="mt-2 text-sm text-status-error">
           {error}
         </p>
       )}
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={t('vault.kinds.deleteTitle', { name: kindName(t, kind) })}
+        description={deleteText()}
+        confirmLabel={t('vault.kinds.deleteConfirm')}
+        cancelLabel={t('vault.cancel')}
+        variant="danger"
+        onConfirm={remove}
+      />
     </li>
   )
 }
@@ -144,9 +184,14 @@ export function KindsSettings() {
           {t('vault.error.load')}
         </p>
       )}
+      {!list.data && !list.error && (
+        <p role="status" className="text-sm text-text-secondary">
+          {t('vault.loading')}
+        </p>
+      )}
       <ul className="space-y-3">
         {(list.data?.kinds ?? []).map((kind) => (
-          <KindCard key={kind.id} kind={kind} onChanged={() => void list.mutate()} />
+          <KindCard key={kind.id} kind={kind} onChanged={() => void list.mutate()} defaultDays={list.data?.default_reminder_days ?? []} />
         ))}
       </ul>
       <form onSubmit={create} className="rounded-lg border border-dashed border-border p-4">
